@@ -119,6 +119,7 @@
       defendChosen: false,
       nextFight: null,
       titleChoiceMark: null,
+      championAdviceMark: null,
       record: { w: 0, l: 0, d: 0, ko: 0, fights: 0 },
       streak: 0,
       bestStreak: 0,
@@ -977,6 +978,20 @@
 
     // 王座を保持しているときの選択（企画書 V2：毎期は聞かない）
     if (c.title) {
+      // 30歳を過ぎた王者には、トレーナーが年齢と体のことで声をかける（ユーザーの決定、2026-12-08）。
+      // 受ければ勇退（花道）。断れるが、断った回数と練習の0.9倍はふつうの勧告と同じ
+      if (Dopa.career.championAdviceDue(st, modeOf(st))) {
+        const cadv = config.career.championAdvice;
+        const years = Dopa.career.ageOf(st.term) - cadv.age - modeOf(st).adviceAgeOffset;
+        const bucket = Math.floor(years / Math.max(1, cadv.everyYears));
+        if (c.championAdviceMark !== bucket) {
+          c.championAdviceMark = bucket;
+          const data = { reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals, note: cadv.note };
+          enqueue(st, 'advice', data);
+          events.push({ type: 'adviceOffered', reason: 'championAge', reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals });
+          return;
+        }
+      }
       // 毎期は聞かない（企画書 V2）。出し直すのは、王座が変わったとき、勇退の条件を新しく
       // 満たしたとき、そして防衛を config.career.titleChoiceEvery 回だけ重ねたとき。
       // 最後のひとつがないと、「防衛戦に出る」を選んだあと、勇退・返上して上へ・階級変更の
@@ -1122,14 +1137,18 @@
       reject(events, 'needAnswer');
       return;
     }
+    const entry = front(st);
+    const champion = !!(entry && entry.data && entry.data.champion);
     if (action.yes) {
-      retire(st, events, 'advised');
+      // 王者への勧告を受けた引退は「勇退」（花道）。ふつうの勧告（advised）にはしない
+      retire(st, events, champion ? 'honorable' : 'advised');
       finish(st, events);
       return;
     }
     st.career.refusals += 1;
-    events.push({ type: 'adviceRefused', refusals: st.career.refusals });
-    if (st.career.refusals >= cfg().career.advice.maxRefusals) {
+    events.push({ type: 'adviceRefused', refusals: st.career.refusals, champion });
+    // 王座を保持している選手は、断ってもジムを離れない（信頼だけが下がる）
+    if (!champion && st.career.refusals >= cfg().career.advice.maxRefusals) {
       retire(st, events, 'gymLeft');
       finish(st, events);
       return;

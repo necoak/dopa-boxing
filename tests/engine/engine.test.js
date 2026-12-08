@@ -444,27 +444,83 @@ test('引退勧告は3回断るとジムを離れて終わる（D-016）', () =>
   let gymLeft = 0;
   for (let seed = 1; seed <= 80; seed += 1) {
     const { state } = autoPlay({ seed, chooseAction: refuse });
-    assert.ok(state.career.refusals <= config.career.advice.maxRefusals);
+    // 王者への勧告（30歳超。ユーザーの決定 2026-12-08）は断ってもジムを離れないので、
+    // 王座を持ったまま年を重ねた選手は上限を超えて断ることがある
+    if (state.career.bestTitle === 'none') {
+      assert.ok(state.career.refusals <= config.career.advice.maxRefusals);
+    }
     if (state.ending === 'gymLeft') {
       gymLeft += 1;
-      assert.strictEqual(state.career.refusals, config.career.advice.maxRefusals);
+      // 王者として断った分も積まれるので、ちょうど3回とは限らない
+      assert.ok(
+        state.career.refusals >= config.career.advice.maxRefusals,
+        '上限に届く前にジムを離れた: ' + state.career.refusals
+      );
     }
   }
   assert.ok(gymLeft > 0, '3回断ってジムを離れる引退が1件も出ない');
 });
 
-test('王座を保持している間は引退勧告が出ない（企画書「防衛と、王座を獲ったあとの選択」）', () => {
+test('王座を保持している間に出る勧告は、年齢を理由にした王者への勧告だけ（ユーザーの決定、2026-12-08）', () => {
+  // 成績が落ちたという理由のふつうの勧告は、王座を保持している間は出ない（企画書「引退」）。
+  // 30歳を過ぎた王者にだけ、年齢と体のための勧告が出る。受ければ勇退（花道）
+  const cadv = config.career.championAdvice;
+  let championAdvice = 0;
   for (let seed = 1; seed <= 60; seed += 1) {
     let st = Dopa.engine.create({ seed, mode: 'veryEasy' });
     st = Dopa.engine.apply(st, { type: 'chooseMode', mode: 'veryEasy' }).state;
+    const offset = config.modes.find((m) => m.key === 'veryEasy').adviceAgeOffset;
     let guard = 0;
     while (st.phase !== 'result' && guard < 500) {
       guard += 1;
-      if (st.phase === 'advice') assert.strictEqual(st.career.title, null, '王座を持っているのに勧告された');
+      if (st.phase === 'advice' && st.career.title) {
+        const entry = st.queue[0];
+        assert.ok(entry && entry.data && entry.data.champion, '王座を持っているのに、ふつうの勧告が出た');
+        assert.ok(
+          Dopa.career.ageOf(st.term) >= cadv.age + offset,
+          '30歳（＋モードの差）より前に王者へ勧告が出た: ' + Dopa.career.ageOf(st.term)
+        );
+        championAdvice += 1;
+      }
       const usable = Dopa.engine.actions(st).filter((a) => a.type !== 'back' && a.type !== 'quit');
       st = Dopa.engine.apply(st, usable[0]).state;
     }
   }
+  assert.ok(championAdvice > 0, '王者への勧告が1件も出ない');
+});
+
+test('王者への勧告を受けると「勇退」になり、断ってもジムを離れない（ユーザーの決定、2026-12-08）', () => {
+  let accepted = 0;
+  let refused = 0;
+  for (let seed = 1; seed <= 80; seed += 1) {
+    for (const yes of [true, false]) {
+      let st = Dopa.engine.create({ seed, mode: 'veryEasy' });
+      st = Dopa.engine.apply(st, { type: 'chooseMode', mode: 'veryEasy' }).state;
+      let guard = 0;
+      let answered = false;
+      while (st.phase !== 'result' && guard < 500) {
+        guard += 1;
+        const championAdvice = st.phase === 'advice' && st.queue[0] && st.queue[0].data && st.queue[0].data.champion;
+        if (championAdvice) {
+          st = Dopa.engine.apply(st, { type: 'answer', yes }).state;
+          answered = true;
+          if (yes) {
+            assert.strictEqual(st.ending, 'honorable', '受けたのに勇退にならない: ' + st.ending);
+            assert.ok(Dopa.save.toRecord(st), '勇退が保存されない');
+            accepted += 1;
+            break;
+          }
+          refused += 1;
+          continue;
+        }
+        const usable = Dopa.engine.actions(st).filter((a) => a.type !== 'back' && a.type !== 'quit');
+        st = Dopa.engine.apply(st, usable[0]).state;
+      }
+      if (!yes && answered) assert.notStrictEqual(st.ending, 'gymLeft', '王者が断ってジムを離れた');
+    }
+  }
+  assert.ok(accepted > 0, '王者への勧告を受けた周回が1件もない');
+  assert.ok(refused > 0, '王者への勧告を断った周回が1件もない');
 });
 
 test('勇退は、王座を獲っていて条件を満たすときだけ選べる（D-015）', () => {

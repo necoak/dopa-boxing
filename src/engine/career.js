@@ -177,6 +177,14 @@
     return out;
   };
 
+  // 30歳を過ぎた王者への引退勧告（ユーザーの決定、2026-12-08）。
+  // ふつうの勧告は王座を保持している間は出ないが、これは王者にだけ出る
+  career.championAdviceDue = function (st, mode) {
+    const cfg = Dopa.config.career.championAdvice;
+    if (!cfg || !st.career.title) return false;
+    return career.ageOf(st.term) >= cfg.age + mode.adviceAgeOffset;
+  };
+
   // 続けた場合に王座に届く見込みの目安（勧告の画面に出す。企画書 V8）
   career.titleHopeChance = function (st, mode) {
     const c = st.career;

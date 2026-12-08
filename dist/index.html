@@ -620,6 +620,15 @@ conditions: [
 hopelessRate: 0.05,
 },
 
+
+
+
+championAdvice: {
+age: 30,
+everyYears: 1,
+note: '年齢と体のため、そろそろ潮時だとトレーナーが勧める',
+},
+
 endings: [
 { key: 'honorable', label: '勇退', saved: true },
 { key: 'advised', label: '引退勧告を受けた', saved: true },
@@ -2273,6 +2282,14 @@ return out;
 };
 
 
+
+career.championAdviceDue = function (st, mode) {
+const cfg = Dopa.config.career.championAdvice;
+if (!cfg || !st.career.title) return false;
+return career.ageOf(st.term) >= cfg.age + mode.adviceAgeOffset;
+};
+
+
 career.titleHopeChance = function (st, mode) {
 const c = st.career;
 if (c.title) return 1;
@@ -2690,6 +2707,7 @@ firstTitleAge: null,
 defendChosen: false,
 nextFight: null,
 titleChoiceMark: null,
+championAdviceMark: null,
 record: { w: 0, l: 0, d: 0, ko: 0, fights: 0 },
 streak: 0,
 bestStreak: 0,
@@ -3550,6 +3568,20 @@ return;
 if (c.title) {
 
 
+if (Dopa.career.championAdviceDue(st, modeOf(st))) {
+const cadv = config.career.championAdvice;
+const years = Dopa.career.ageOf(st.term) - cadv.age - modeOf(st).adviceAgeOffset;
+const bucket = Math.floor(years / Math.max(1, cadv.everyYears));
+if (c.championAdviceMark !== bucket) {
+c.championAdviceMark = bucket;
+const data = { reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals, note: cadv.note };
+enqueue(st, 'advice', data);
+events.push({ type: 'adviceOffered', reason: 'championAge', reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals });
+return;
+}
+}
+
+
 
 
 const every = config.career.titleChoiceEvery;
@@ -3693,14 +3725,18 @@ if (typeof action.yes !== 'boolean') {
 reject(events, 'needAnswer');
 return;
 }
+const entry = front(st);
+const champion = !!(entry && entry.data && entry.data.champion);
 if (action.yes) {
-retire(st, events, 'advised');
+
+retire(st, events, champion ? 'honorable' : 'advised');
 finish(st, events);
 return;
 }
 st.career.refusals += 1;
-events.push({ type: 'adviceRefused', refusals: st.career.refusals });
-if (st.career.refusals >= cfg().career.advice.maxRefusals) {
+events.push({ type: 'adviceRefused', refusals: st.career.refusals, champion });
+
+if (!champion && st.career.refusals >= cfg().career.advice.maxRefusals) {
 retire(st, events, 'gymLeft');
 finish(st, events);
 return;
