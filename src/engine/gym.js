@@ -33,44 +33,95 @@
   };
 
   // 序列の基準（企画書「ジム内の序列」の段階ごとの基準の総合 + ジムの offset）
-  gym.rankThreshold = function (key, stage) {
+  // ジム内の「同じ級の仲間」の強さの中心（D-039。ユーザーの決定、2026-12-08）。
+  // 序列は、ジム全体の固定の基準ではなく、同じ級・同じ回戦の仲間との能力の順位で決まる
+  gym.mateLevel = function (key, stage) {
     const def = gym.get(key);
     const base = Dopa.config.gymRank.thresholdByStage[stage];
-    return base + (def.rankThresholdOffset || 0);
+    return base + (def.stable ? def.stable.level : 0);
   };
 
-  // エースを取れる確率（画面の目安にも使う）。基準ちょうどで50%、+5で約85%
+  // 仲間ひとりに勝っている（自分のほうが強い）確率の目安
+  gym.mateBeatChance = function (key, total, stage) {
+    const def = gym.get(key);
+    if (!def.stable) return 1;
+    // 仲間の強さは三角分布（半幅 spread）。目安なので、近い広がりのロジスティックで見る
+    const scale = Math.max(0.5, def.stable.spread * Dopa.config.gymRank.spreadToScale);
+    return Dopa.util.logistic(total - gym.mateLevel(key, stage), scale);
+  };
+
+  function binom(n, k) {
+    let out = 1;
+    for (let i = 0; i < k; i += 1) out = (out * (n - i)) / (i + 1);
+    return out;
+  }
+
+  // 仲間の中で何人までなら二番手以上か
+  gym.secondAllow = function (key) {
+    const def = gym.get(key);
+    if (!def.stable) return 0;
+    return Math.floor(def.stable.mates * Dopa.config.gymRank.secondTopRatio);
+  };
+
+  // エースになれる確率（画面の目安にも使う）＝ 仲間全員より強い確率
   gym.aceChance = function (key, total, stage) {
     const def = gym.get(key);
     if (!def.hasRank) return 1;
-    return Dopa.util.logistic(total - gym.rankThreshold(key, stage), Dopa.config.gymRank.logisticScale);
+    return Math.pow(gym.mateBeatChance(key, total, stage), def.stable.mates);
   };
 
-  // 二番手以上になれる確率（画面の目安）
+  // 二番手以上になれる確率（画面の目安）＝ 自分より強い仲間が secondAllow 人以下
   gym.secondOrBetterChance = function (key, total, stage) {
     const def = gym.get(key);
     if (!def.hasRank) return 1;
-    const ace = gym.aceChance(key, total, stage);
-    const second = Dopa.util.logistic(
-      total - (gym.rankThreshold(key, stage) + Dopa.config.gymRank.secondOffset),
-      Dopa.config.gymRank.logisticScale
-    );
-    return ace + (1 - ace) * second;
+    const p = gym.mateBeatChance(key, total, stage);
+    const n = def.stable.mates;
+    const allow = gym.secondAllow(key);
+    let sum = 0;
+    for (let k = 0; k <= allow; k += 1) sum += binom(n, k) * Math.pow(1 - p, k) * Math.pow(p, n - k);
+    return Dopa.util.clamp(sum, 0, 1);
   };
 
-  // 序列の判定。序列のないジムは null（全員エース扱い）。
-  // keepAce が true なら、いまエースの選手は判定し直さない（級が上がるまで外れない）
+  // 同じ級の仲間を引く（D-039）。仲間は「その級にいる specific な人たち」なので、
+  // 級が変わるまで強さは変わらない。自分が伸びれば追い抜けるし、劣化すれば抜かれる
+  gym.drawMates = function (rng, key, stage) {
+    const def = gym.get(key);
+    if (!def.stable) return [];
+    const center = gym.mateLevel(key, stage);
+    const out = [];
+    for (let i = 0; i < def.stable.mates; i += 1) {
+      const s = def.stable.spread;
+      out.push(Dopa.util.round(center + (rng.float(-s, s) + rng.float(-s, s)) / 2, 2));
+    }
+    return out;
+  };
+
+  // いまの総合が、仲間の中で何番目か。序列のないジムは null（全員エース扱い）
+  gym.rankAmong = function (key, total, mates) {
+    const def = gym.get(key);
+    if (!def.hasRank) return null;
+    let stronger = 0;
+    for (const m of mates || []) if (m > total) stronger += 1;
+    if (stronger === 0) return 'ace';
+    return stronger <= gym.secondAllow(key) ? 'second' : 'buried';
+  };
+
+  // 序列の判定（仲間を引いてから比べる。テストと道具のための入口）
   gym.judgeRank = function (rng, key, total, stage, currentRank, keepAce) {
     const def = gym.get(key);
     if (!def.hasRank) return null;
     if (keepAce && currentRank === 'ace' && Dopa.config.gymRank.aceKeepsUntilClassUp) return 'ace';
-    if (rng.chance(gym.aceChance(key, total, stage))) return 'ace';
-    const secondChance = Dopa.util.logistic(
-      total - (gym.rankThreshold(key, stage) + Dopa.config.gymRank.secondOffset),
-      Dopa.config.gymRank.logisticScale
-    );
-    if (rng.chance(secondChance)) return 'second';
-    return 'buried';
+    return gym.rankAmong(key, total, gym.drawMates(rng, key, stage));
+  };
+
+  // 序列によるマッチメイクの倍率（D-039）。上位の選手から優先的に試合が組まれるので、
+  // 下位は良い興行・良い相手が先に回されて後回しになる
+  gym.matchmakingRate = function (key, rank) {
+    const def = gym.get(key);
+    const cfg = Dopa.config.gymRank;
+    const row = rank && cfg[rank] ? cfg[rank] : null;
+    const byRank = row && row.matchmaking !== undefined ? row.matchmaking : 1;
+    return def.matchmaking * byRank;
   };
 
   // 出稽古ジムの当たり年（毎期抽選）。ほかのジムは null

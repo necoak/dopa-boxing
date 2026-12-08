@@ -33,9 +33,8 @@
     const rec = st.career.record;
     const best = records || { bestTotal: 0, bestStreak: 0 };
     const total = Dopa.util.total(st.abilities);
-    const out = [];
+    const matched = [];
     for (const row of Dopa.config.result.titles) {
-      if (out.length >= Dopa.config.result.maxTitles) break;
       const c = row.cond;
       let ok = true;
       if (c.bestTitle !== undefined && st.career.bestTitle !== c.bestTitle) ok = false;
@@ -50,9 +49,14 @@
       if (c.firstTitleAge !== undefined && (st.career.firstTitleAge === null || st.career.firstTitleAge < c.firstTitleAge)) ok = false;
       if (c.recordBestTotal !== undefined && !(Dopa.util.show(total) > best.bestTotal)) ok = false;
       if (c.recordBestStreak !== undefined && !(st.career.bestStreak > best.bestStreak)) ok = false;
-      if (ok) out.push({ key: row.key, label: row.label, note: row.note });
+      if (ok) matched.push(row);
     }
-    return out;
+    // 引退の形の称号（always）は必ず出す。結果カードのいちばんの読みどころなので、
+    // ほかの称号が3つ埋めても押し出されないようにする
+    const ordered = matched.filter((r) => r.always).concat(matched.filter((r) => !r.always));
+    return ordered
+      .slice(0, Dopa.config.result.maxTitles)
+      .map((row) => ({ key: row.key, label: row.label, note: row.note }));
   };
 
   // 結果カードのための形（docs/api.md 7節の view.result）

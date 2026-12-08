@@ -222,7 +222,7 @@
   // ジム（企画書「ジム」）
   // =========================================================================
   // training: 序列ごとの練習の伸び（ace / second / buried）。hasRank が false なら全員 ace 扱い
-  // rankThresholdOffset: 序列の基準（段階ごとの基準に足す）
+  // stable: ジム内の「同じ級の仲間」（D-039。人数・強さの中心・ばらつき）
   // insight: 開眼（特殊能力）の倍率。matchmaking: 王座挑戦とランキング戦の声がかかる確率の倍率
   // injury: 怪我の抽選の倍率。evaluation: 評価への補正
   const gyms = [
@@ -232,8 +232,10 @@
       nameSuffixes: ['ボクシングジム', 'ジム'],
       always: true, // 候補に必ず1つ出る
       hasRank: true,
-      rankThresholdOffset: -5,
-      training: { ace: 1.1, second: 1.0, buried: 0.8 },
+      // ジム内の「同じ級の仲間」（D-039）。mates 人、強さの中心は段階の基準 + level、
+      // ばらつきは ±spread の三角分布。自分より強い仲間の数で序列が決まる
+      stable: { mates: 3, level: -8, spread: 10 },
+      training: { ace: 1.1, second: 1.0, buried: 0.9 },
       insight: 1.0,
       matchmaking: 1.0,
       injury: 1.0,
@@ -246,8 +248,9 @@
       label: '金満ジム',
       nameSuffixes: ['プロモーション', 'スポーツジム'],
       hasRank: true,
-      rankThresholdOffset: 8, // T-117 で 10 から下げた（I5）
-      training: { ace: 1.35, second: 1.0, buried: 0.4 },
+      // 所属が多く、しかも強い。エースは遠いが、埋もれても練習そのものは良い（D-039）
+      stable: { mates: 7, level: 10, spread: 10 },
+      training: { ace: 1.4, second: 1.2, buried: 1.0 },
       insight: 0.9,
       matchmaking: 1.6,
       injury: 0.7,
@@ -312,20 +315,25 @@
 
   // ジム内の序列（企画書「ジム内の序列」）
   const gymRank = {
-    // 段階ごとの基準の総合（ジムの rankThresholdOffset を足す）
+    // 段階ごとの、同じ級にいる選手の総合の中心（ジムの stable.level を足す）
     // T-117 で下げた（I5）。入門時（高1春）の総合は17前後なので、企画書の 30 では
     // どのジムでも全員が埋もれになり、序列の選び分けが成り立たなかった
     // T-117 の実測（段階ごとの総合の中央値：高校25.7 / C級B級43.2 / A級55.9 / ランカー71.4）に
     // そろえた。企画書の 30/45/58/68 は高校の中央値より高く、どのジムでも高校の前半が
     // 全員埋もれになっていた
     thresholdByStage: { highschool: 26, cb: 43, a: 56, ranked: 71 },
-    secondOffset: -8, // エースを外したあと、二番手は「基準 −8」で判定
+    // D-039：序列はジム内の同じ級の仲間との順位で決める。仲間の上位この割合までが二番手
+    secondTopRatio: 0.7,
+    // 画面の目安を出すときに、三角分布の半幅をロジスティックの傾きに直す係数
+    spreadToScale: 0.25,
     // T-117 で緩めた（基準ちょうどで50%、+5で約73%、−5で約27%）。
     // 2.86 では ±5 で 85% / 15% になり、序列が総合の数点でほぼ決まってしまう
     logisticScale: 4.5,
     aceKeepsUntilClassUp: true, // エースは一度取れば級が上がるまで外れない
-    buried: { opponentBonus: 2, noFightRate: 0.3 }, // 埋もれ：不利な相手、30%で試合が組まれない
-    ace: { opponentBonus: -2 }, // エース：相手を選べる
+    // 埋もれ：良い興行と良い相手が先に上位へ回る（練習の崖ではなくマッチメイクの後回し。D-039）
+    buried: { opponentBonus: 2, noFightRate: 0.25, matchmaking: 0.45 },
+    second: { opponentBonus: 0, matchmaking: 0.95 },
+    ace: { opponentBonus: -2, matchmaking: 1.0 }, // エース：相手を選べる
   };
 
   // ジムの移籍（企画書「ジムの移籍」）
@@ -517,7 +525,7 @@
       // 3つの王座の補正は T-117 でそろえた（I11）。世界 8 / 環太平洋 5 / 国内 3 では、
       // 世界まで行った選手の引退時の総合の高さと重なって、国内との差が8を超えた。
       // ルートの違いは「引退時の総合」と「通算の防衛回数」で付ける
-      byBestTitle: { world: 4, pacific: 4, domestic: 4, ranked: 1, none: 0 },
+      byBestTitle: { world: 4, pacific: 4, domestic: 4, ranked: -2, none: -5 },
       // perDefense と defenseCap は T-117 で大きく上げた（I11）。企画書の「1回ごとに+1、
       // 上限+5」では、返上して世界まで行った選手の引退時の総合の高さに国内王者が追いつけず、
       // 3ルートの評価の差が8を超えた。防衛を重ねた国内王者も、同じくらい良い先輩になる形にする
@@ -667,7 +675,7 @@
       zoneRate: 0.20,
       growthRate: 0.95, // T-117 で 0.8 から上げた。小粒さは能力の上限（85）で作る
       abilityCap: 85,
-      opponentOffset: -8,
+      opponentOffset: -4,
       injuryRate: 0.7,
       severeInjury: true,
       proTestTotal: 24, // T-117 で 34 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）
@@ -727,10 +735,10 @@
       { key: 'twoDivision', label: '2階級制覇', note: '別の階級で王座を2つ以上獲った', cond: { titleClasses: 2 } },
       { key: 'undefeated', label: '無敗', note: '1敗もせずに引退した', cond: { losses: 0, minFights: 10 } },
       { key: 'koArtist', label: 'KOアーティスト', note: 'KO勝ちが10以上', cond: { koWins: 10 } },
-      { key: 'honorable', label: '勇退', note: '王座を持ったまま自分で引退を選んだ', cond: { ending: 'honorable' } },
+      { key: 'honorable', always: true, label: '勇退', note: '王座を持ったまま自分で引退を選んだ', cond: { ending: 'honorable' } },
       { key: 'unbroken', label: '不屈', note: '引退勧告を断って、そのあと勝った', cond: { refusedAdvice: 1, winAfterRefusal: true } },
       { key: 'lateBloomer', label: '遅咲き', note: '28歳以上で初めて王座を獲った', cond: { firstTitleAge: 28 } },
-      { key: 'regret', label: '無念', note: 'ドクターストップで引退した', cond: { ending: 'doctorStop' } },
+      { key: 'regret', always: true, label: '無念', note: 'ドクターストップで引退した', cond: { ending: 'doctorStop' } },
       { key: 'bestTotal', label: '最高総合更新', note: '名鑑の最高総合を更新した', cond: { recordBestTotal: true } },
       { key: 'bestStreak', label: '連勝記録更新', note: '名鑑の最長連勝を更新した', cond: { recordBestStreak: true } },
     ],

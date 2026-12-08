@@ -153,8 +153,13 @@ test('ジムは5種類で、町ジムだけが必ず候補に出る', () => {
   const byKey = Object.fromEntries(config.gyms.map((g) => [g.key, g]));
   // 金満ジムだけが埋もれる（序列があり、基準が町ジムより高い）
   assert.strictEqual(byKey.rich.hasRank, true);
-  assert.ok(byKey.rich.rankThresholdOffset > byKey.town.rankThresholdOffset, '金満ジムのほうが序列がゆるい');
-  assert.ok(byKey.rich.training.buried < byKey.town.training.buried, '金満ジムで埋もれても痛くない');
+  // D-039：序列はジム内の同じ級の仲間との順位。金満ジムは仲間が多くて強いので、埋もれやすい
+  assert.ok(byKey.rich.stable.mates > byKey.town.stable.mates, '金満ジムのほうが仲間が少ない');
+  assert.ok(byKey.rich.stable.level > byKey.town.stable.level, '金満ジムの仲間のほうが弱い');
+  // D-039：埋もれの痛さは練習の崖ではなく「埋もれやすさ」そのもの。
+  // 金満ジムは器具が良いので、埋もれても練習は落ちきらない
+  assert.ok(byKey.rich.training.buried >= byKey.rich.training.ace * 0.5, '埋もれの練習が崖になっている');
+  assert.ok(byKey.rich.training.ace > byKey.town.training.ace, '金満ジムのエースの練習が町ジム以下');
   // 金満ジムはマッチメイクが強く、根性ジムは弱い（企画書「ジム」）
   assert.ok(byKey.rich.matchmaking > 1 && byKey.spirit.matchmaking < 1);
   // 根性ジムは開眼が2倍で怪我も多い
@@ -185,10 +190,21 @@ test('根性ジムの練習倍率は回復力で決まり、回復力が高い�
   assert.ok(rate(15) > t.min, '入門時の回復力で下限に張り付く');
 });
 
-test('序列の基準は段階が上がるほど高い', () => {
+test('同じ級にいる選手の総合の中心は、段階が上がるほど高い', () => {
   const t = config.gymRank.thresholdByStage;
-  assert.ok(t.highschool < t.cb && t.cb < t.a && t.a < t.ranked, '序列の基準が段階の順になっていない');
-  assert.ok(config.gymRank.secondOffset < 0, '二番手の基準がエースより高い');
+  assert.ok(t.highschool < t.cb && t.cb < t.a && t.a < t.ranked, '段階の順になっていない');
+  // D-039：序列はジム内の順位。仲間の上位何割までが二番手か
+  assert.ok(config.gymRank.secondTopRatio > 0 && config.gymRank.secondTopRatio < 1);
+  // 序列ごとのマッチメイクは、上位ほど先に組まれる
+  const r = config.gymRank;
+  assert.ok(r.ace.matchmaking > r.second.matchmaking, 'エースと二番手でマッチメイクが同じ');
+  assert.ok(r.second.matchmaking > r.buried.matchmaking, '二番手と埋もれでマッチメイクが同じ');
+  assert.ok(r.buried.matchmaking > 0, '埋もれると試合がまったく組まれない');
+  // 序列を決める仲間の情報が、序列のあるジムにそろっている
+  for (const g of config.gyms) {
+    if (!g.hasRank) continue;
+    assert.ok(g.stable && g.stable.mates >= 1 && g.stable.spread > 0, g.label + ' に stable がない');
+  }
 });
 
 test('試合は結果7つで、勝ちのほうが伸びて怪我が少ない', () => {

@@ -250,8 +250,10 @@ label: '町ジム',
 nameSuffixes: ['ボクシングジム', 'ジム'],
 always: true,
 hasRank: true,
-rankThresholdOffset: -5,
-training: { ace: 1.1, second: 1.0, buried: 0.8 },
+
+
+stable: { mates: 3, level: -8, spread: 10 },
+training: { ace: 1.1, second: 1.0, buried: 0.9 },
 insight: 1.0,
 matchmaking: 1.0,
 injury: 1.0,
@@ -264,8 +266,9 @@ key: 'rich',
 label: '金満ジム',
 nameSuffixes: ['プロモーション', 'スポーツジム'],
 hasRank: true,
-rankThresholdOffset: 8,
-training: { ace: 1.35, second: 1.0, buried: 0.4 },
+
+stable: { mates: 7, level: 10, spread: 10 },
+training: { ace: 1.4, second: 1.2, buried: 1.0 },
 insight: 0.9,
 matchmaking: 1.6,
 injury: 0.7,
@@ -337,13 +340,18 @@ const gymRank = {
 
 
 thresholdByStage: { highschool: 26, cb: 43, a: 56, ranked: 71 },
-secondOffset: -8,
+
+secondTopRatio: 0.7,
+
+spreadToScale: 0.25,
 
 
 logisticScale: 4.5,
 aceKeepsUntilClassUp: true,
-buried: { opponentBonus: 2, noFightRate: 0.3 },
-ace: { opponentBonus: -2 },
+
+buried: { opponentBonus: 2, noFightRate: 0.25, matchmaking: 0.45 },
+second: { opponentBonus: 0, matchmaking: 0.95 },
+ace: { opponentBonus: -2, matchmaking: 1.0 },
 };
 
 
@@ -535,7 +543,7 @@ evaluationBonus: {
 
 
 
-byBestTitle: { world: 4, pacific: 4, domestic: 4, ranked: 1, none: 0 },
+byBestTitle: { world: 4, pacific: 4, domestic: 4, ranked: -2, none: -5 },
 
 
 
@@ -685,7 +693,7 @@ hugeMultiplier: 1.6,
 zoneRate: 0.20,
 growthRate: 0.95,
 abilityCap: 85,
-opponentOffset: -8,
+opponentOffset: -4,
 injuryRate: 0.7,
 severeInjury: true,
 proTestTotal: 24,
@@ -745,10 +753,10 @@ titles: [
 { key: 'twoDivision', label: '2階級制覇', note: '別の階級で王座を2つ以上獲った', cond: { titleClasses: 2 } },
 { key: 'undefeated', label: '無敗', note: '1敗もせずに引退した', cond: { losses: 0, minFights: 10 } },
 { key: 'koArtist', label: 'KOアーティスト', note: 'KO勝ちが10以上', cond: { koWins: 10 } },
-{ key: 'honorable', label: '勇退', note: '王座を持ったまま自分で引退を選んだ', cond: { ending: 'honorable' } },
+{ key: 'honorable', always: true, label: '勇退', note: '王座を持ったまま自分で引退を選んだ', cond: { ending: 'honorable' } },
 { key: 'unbroken', label: '不屈', note: '引退勧告を断って、そのあと勝った', cond: { refusedAdvice: 1, winAfterRefusal: true } },
 { key: 'lateBloomer', label: '遅咲き', note: '28歳以上で初めて王座を獲った', cond: { firstTitleAge: 28 } },
-{ key: 'regret', label: '無念', note: 'ドクターストップで引退した', cond: { ending: 'doctorStop' } },
+{ key: 'regret', always: true, label: '無念', note: 'ドクターストップで引退した', cond: { ending: 'doctorStop' } },
 { key: 'bestTotal', label: '最高総合更新', note: '名鑑の最高総合を更新した', cond: { recordBestTotal: true } },
 { key: 'bestStreak', label: '連勝記録更新', note: '名鑑の最長連勝を更新した', cond: { recordBestStreak: true } },
 ],
@@ -1222,44 +1230,95 @@ return rng.pick(PREFIX) + rng.pick(def.nameSuffixes);
 };
 
 
-gym.rankThreshold = function (key, stage) {
+
+
+gym.mateLevel = function (key, stage) {
 const def = gym.get(key);
 const base = Dopa.config.gymRank.thresholdByStage[stage];
-return base + (def.rankThresholdOffset || 0);
+return base + (def.stable ? def.stable.level : 0);
+};
+
+
+gym.mateBeatChance = function (key, total, stage) {
+const def = gym.get(key);
+if (!def.stable) return 1;
+
+const scale = Math.max(0.5, def.stable.spread * Dopa.config.gymRank.spreadToScale);
+return Dopa.util.logistic(total - gym.mateLevel(key, stage), scale);
+};
+
+function binom(n, k) {
+let out = 1;
+for (let i = 0; i < k; i += 1) out = (out * (n - i)) / (i + 1);
+return out;
+}
+
+
+gym.secondAllow = function (key) {
+const def = gym.get(key);
+if (!def.stable) return 0;
+return Math.floor(def.stable.mates * Dopa.config.gymRank.secondTopRatio);
 };
 
 
 gym.aceChance = function (key, total, stage) {
 const def = gym.get(key);
 if (!def.hasRank) return 1;
-return Dopa.util.logistic(total - gym.rankThreshold(key, stage), Dopa.config.gymRank.logisticScale);
+return Math.pow(gym.mateBeatChance(key, total, stage), def.stable.mates);
 };
 
 
 gym.secondOrBetterChance = function (key, total, stage) {
 const def = gym.get(key);
 if (!def.hasRank) return 1;
-const ace = gym.aceChance(key, total, stage);
-const second = Dopa.util.logistic(
-total - (gym.rankThreshold(key, stage) + Dopa.config.gymRank.secondOffset),
-Dopa.config.gymRank.logisticScale
-);
-return ace + (1 - ace) * second;
+const p = gym.mateBeatChance(key, total, stage);
+const n = def.stable.mates;
+const allow = gym.secondAllow(key);
+let sum = 0;
+for (let k = 0; k <= allow; k += 1) sum += binom(n, k) * Math.pow(1 - p, k) * Math.pow(p, n - k);
+return Dopa.util.clamp(sum, 0, 1);
 };
 
+
+
+gym.drawMates = function (rng, key, stage) {
+const def = gym.get(key);
+if (!def.stable) return [];
+const center = gym.mateLevel(key, stage);
+const out = [];
+for (let i = 0; i < def.stable.mates; i += 1) {
+const s = def.stable.spread;
+out.push(Dopa.util.round(center + (rng.float(-s, s) + rng.float(-s, s)) / 2, 2));
+}
+return out;
+};
+
+
+gym.rankAmong = function (key, total, mates) {
+const def = gym.get(key);
+if (!def.hasRank) return null;
+let stronger = 0;
+for (const m of mates || []) if (m > total) stronger += 1;
+if (stronger === 0) return 'ace';
+return stronger <= gym.secondAllow(key) ? 'second' : 'buried';
+};
 
 
 gym.judgeRank = function (rng, key, total, stage, currentRank, keepAce) {
 const def = gym.get(key);
 if (!def.hasRank) return null;
 if (keepAce && currentRank === 'ace' && Dopa.config.gymRank.aceKeepsUntilClassUp) return 'ace';
-if (rng.chance(gym.aceChance(key, total, stage))) return 'ace';
-const secondChance = Dopa.util.logistic(
-total - (gym.rankThreshold(key, stage) + Dopa.config.gymRank.secondOffset),
-Dopa.config.gymRank.logisticScale
-);
-if (rng.chance(secondChance)) return 'second';
-return 'buried';
+return gym.rankAmong(key, total, gym.drawMates(rng, key, stage));
+};
+
+
+
+gym.matchmakingRate = function (key, rank) {
+const def = gym.get(key);
+const cfg = Dopa.config.gymRank;
+const row = rank && cfg[rank] ? cfg[rank] : null;
+const byRank = row && row.matchmaking !== undefined ? row.matchmaking : 1;
+return def.matchmaking * byRank;
 };
 
 
@@ -2223,8 +2282,9 @@ const c = st.career;
 if (!c.ranked || c.title || c.nextFight) return 0;
 if (c.rankPos <= 0 || c.rankPos > cfg.challengeFrom) return 0;
 const base = c.rankPos === cfg.top ? cfg.challengeRateAtTop : cfg.challengeRate;
-const gymDef = Dopa.gym.get(st.gym.key);
-return Dopa.util.clamp(base * gymDef.matchmaking * Dopa.perk.matchmakingRate(st.perks), 0, 1);
+
+const rate = Dopa.gym.matchmakingRate(st.gym.key, st.gym.rank);
+return Dopa.util.clamp(base * rate * Dopa.perk.matchmakingRate(st.perks), 0, 1);
 };
 
 
@@ -2358,9 +2418,8 @@ record.titles = function (st, records) {
 const rec = st.career.record;
 const best = records || { bestTotal: 0, bestStreak: 0 };
 const total = Dopa.util.total(st.abilities);
-const out = [];
+const matched = [];
 for (const row of Dopa.config.result.titles) {
-if (out.length >= Dopa.config.result.maxTitles) break;
 const c = row.cond;
 let ok = true;
 if (c.bestTitle !== undefined && st.career.bestTitle !== c.bestTitle) ok = false;
@@ -2375,9 +2434,14 @@ if (c.winAfterRefusal !== undefined && !st.career.winAfterRefusal) ok = false;
 if (c.firstTitleAge !== undefined && (st.career.firstTitleAge === null || st.career.firstTitleAge < c.firstTitleAge)) ok = false;
 if (c.recordBestTotal !== undefined && !(Dopa.util.show(total) > best.bestTotal)) ok = false;
 if (c.recordBestStreak !== undefined && !(st.career.bestStreak > best.bestStreak)) ok = false;
-if (ok) out.push({ key: row.key, label: row.label, note: row.note });
+if (ok) matched.push(row);
 }
-return out;
+
+
+const ordered = matched.filter((r) => r.always).concat(matched.filter((r) => !r.always));
+return ordered
+.slice(0, Dopa.config.result.maxTitles)
+.map((row) => ({ key: row.key, label: row.label, note: row.note }));
 };
 
 
@@ -2707,6 +2771,7 @@ firstTitleAge: null,
 defendChosen: false,
 nextFight: null,
 titleChoiceMark: null,
+titleTerms: 0,
 championAdviceMark: null,
 record: { w: 0, l: 0, d: 0, ko: 0, fights: 0 },
 streak: 0,
@@ -2989,8 +3054,16 @@ return;
 const stage = Dopa.career.stageOf(st);
 const total = u().total(st.abilities);
 const before = st.gym.rank;
-st.gym.rank = Dopa.gym.judgeRank(rng, st.gym.key, total, stage, before, !st.pending.classChangeTerm && st.gym.rankStage === stage);
+
+
+
+if (st.gym.rankStage !== stage || st.gym.rankGym !== st.gym.key || !st.gym.mates) {
+st.gym.mates = Dopa.gym.drawMates(rng, st.gym.key, stage);
 st.gym.rankStage = stage;
+st.gym.rankGym = st.gym.key;
+}
+const keepAce = before === 'ace' && cfg().gymRank.aceKeepsUntilClassUp;
+st.gym.rank = keepAce ? 'ace' : Dopa.gym.rankAmong(st.gym.key, total, st.gym.mates);
 if (announce || before !== st.gym.rank) {
 enqueue(st, 'rankAnnounce', { rank: st.gym.rank });
 events.push({
@@ -3584,8 +3657,10 @@ return;
 
 
 
+
 const every = config.career.titleChoiceEvery;
-const bucket = every > 0 ? Math.floor(c.defenses / every) : 0;
+c.titleTerms = (c.titleTerms || 0) + 1;
+const bucket = every > 0 ? Math.floor(c.titleTerms / every) : 0;
 const mark = c.title + '/' + (Dopa.career.canHonorablyRetire(st) ? 'honorable' : '-') + '/' + bucket;
 if (c.titleChoiceMark !== mark) {
 c.titleChoiceMark = mark;

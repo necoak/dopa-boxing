@@ -119,6 +119,7 @@
       defendChosen: false,
       nextFight: null,
       titleChoiceMark: null,
+      titleTerms: 0,
       championAdviceMark: null,
       record: { w: 0, l: 0, d: 0, ko: 0, fights: 0 },
       streak: 0,
@@ -401,8 +402,16 @@
     const stage = Dopa.career.stageOf(st);
     const total = u().total(st.abilities);
     const before = st.gym.rank;
-    st.gym.rank = Dopa.gym.judgeRank(rng, st.gym.key, total, stage, before, !st.pending.classChangeTerm && st.gym.rankStage === stage);
-    st.gym.rankStage = stage;
+    // 序列は、ジム内の同じ級の仲間との順位（D-039）。仲間は specific な人たちなので、
+    // 顔ぶれ（強さ）を引き直すのは級が上がったときと移籍したときだけ。
+    // そのうえで毎期、いまの総合と比べ直す。伸びれば追い抜けるし、劣化すれば抜かれる
+    if (st.gym.rankStage !== stage || st.gym.rankGym !== st.gym.key || !st.gym.mates) {
+      st.gym.mates = Dopa.gym.drawMates(rng, st.gym.key, stage);
+      st.gym.rankStage = stage;
+      st.gym.rankGym = st.gym.key;
+    }
+    const keepAce = before === 'ace' && cfg().gymRank.aceKeepsUntilClassUp;
+    st.gym.rank = keepAce ? 'ace' : Dopa.gym.rankAmong(st.gym.key, total, st.gym.mates);
     if (announce || before !== st.gym.rank) {
       enqueue(st, 'rankAnnounce', { rank: st.gym.rank });
       events.push({
@@ -993,11 +1002,13 @@
         }
       }
       // 毎期は聞かない（企画書 V2）。出し直すのは、王座が変わったとき、勇退の条件を新しく
-      // 満たしたとき、そして防衛を config.career.titleChoiceEvery 回だけ重ねたとき。
+      // 満たしたとき、そして王座を持ったまま config.career.titleChoiceEvery 期が過ぎたとき。
       // 最後のひとつがないと、「防衛戦に出る」を選んだあと、勇退・返上して上へ・階級変更の
-      // 道が二度と開かない（QA の差し戻し、PO 判断 2026-12-08）
+      // 道が二度と開かない（QA の差し戻し、PO 判断 2026-12-08）。
+      // 防衛の回数ではなく期の数で数えるのは、引き分けが続くと回数が増えないため
       const every = config.career.titleChoiceEvery;
-      const bucket = every > 0 ? Math.floor(c.defenses / every) : 0;
+      c.titleTerms = (c.titleTerms || 0) + 1;
+      const bucket = every > 0 ? Math.floor(c.titleTerms / every) : 0;
       const mark = c.title + '/' + (Dopa.career.canHonorablyRetire(st) ? 'honorable' : '-') + '/' + bucket;
       if (c.titleChoiceMark !== mark) {
         c.titleChoiceMark = mark;

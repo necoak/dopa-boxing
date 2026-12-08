@@ -191,9 +191,14 @@ test('プロテストに通らず終わった選手（再受験をやめる／3�
     assert.ok(rec, 'プロテスト不合格の選手が保存されない');
     assert.strictEqual(rec.ending, 'proTestFailed');
     assert.strictEqual(D.save.parse(D.save.serialize([rec])).records.length, 1);
-    // 最高位・防衛・勇退の補正が付かない（王座経験者の評価にならない）。評価は引退時の総合そのまま
+    // 防衛・勇退の補正は付かない（王座経験者の評価にならない）。
+    // 付くのは「王座に届かなかった」ぶんの補正だけ（config.seniors.evaluationBonus.byBestTitle.none）
     assert.strictEqual(rec.bestTitle, 'none');
-    assert.ok(Math.abs(rec.evaluationScore - rec.total) < 1, '補正が付いている: ' + rec.evaluationScore + ' / ' + rec.total);
+    const none = D.config.seniors.evaluationBonus.byBestTitle.none;
+    assert.ok(
+      Math.abs(rec.evaluationScore - (rec.total + none)) < 1,
+      '最高位のぶん以外の補正が付いている: ' + rec.evaluationScore + ' / ' + rec.total + ' + ' + none
+    );
   }
 });
 
@@ -615,39 +620,29 @@ test('根性ジムは、回復力が高いほど練習が伸びる（同じ乱�
   assert.ok(rows[0].rate < 1.1, '回復力が低いのに、町ジムのエース以上に伸びる');
 });
 
-test('ジム内の序列（エース・二番手・埋もれ）があるのは町ジムと金満ジムだけ。埋もれは金満ジムで特に重い', () => {
-  const result = {};
-  for (const gym of ['town', 'rich', 'spirit', 'science', 'nomad']) {
-    const ranks = new Set();
-    let rateByRank = {};
-    for (let seed = 1; seed <= 25; seed += 1) {
-      drive(Dopa, {
-        state: startInGym(gym, seed, 'normal'),
-        mode: 'normal',
-        onStep: (st) => {
-          if (st.gym) ranks.add(st.gym.rank);
-          if (st.gym && st.gym.rank && st.phase === 'term') {
-            const v = Dopa.engine.view(st).gym.trainingRate;
-            rateByRank[st.gym.rank] = v;
-          }
-        },
-      });
+test('ジム内の序列（エース・二番手・埋もれ）があるのは町ジムと金満ジムだけ。金満ジムのほうが埋もれやすい（D-039）', () => {
+  for (const g of Dopa.config.gyms) {
+    const hasRank = g.key === 'town' || g.key === 'rich';
+    assert.strictEqual(!!g.hasRank, hasRank, g.label + ' の序列の有無が違う');
+    if (!hasRank) {
+      assert.strictEqual(Dopa.gym.judgeRank(Dopa.rng.create(1), g.key, 50, 'a', null, false), null);
     }
-    result[gym] = { ranks: Array.from(ranks), rateByRank };
   }
-  for (const gym of ['spirit', 'science', 'nomad']) {
-    assert.deepStrictEqual(result[gym].ranks, [null], gym + ' に序列がある: ' + JSON.stringify(result[gym].ranks));
-  }
-  for (const gym of ['town', 'rich']) {
-    assert.ok(result[gym].ranks.indexOf('ace') >= 0 || result[gym].ranks.indexOf('second') >= 0, gym + ' に序列がない');
-    assert.ok(result[gym].ranks.indexOf('buried') >= 0, gym + ' に埋もれが出ない');
-  }
-  // 埋もれの練習倍率：町ジム 0.8、金満ジム 0.4（企画書の表より小さく動かすことはあるが、埋もれは必ず二番手以下）
-  assert.ok(result.rich.rateByRank.buried < result.rich.rateByRank.second, '金満の埋もれは二番手より伸びない');
-  assert.ok(result.town.rateByRank.buried < result.town.rateByRank.second, '町の埋もれは二番手より伸びない');
-  assert.ok(result.rich.rateByRank.buried <= result.town.rateByRank.buried, '埋もれの痛さは金満ジムのほうが重い');
+  // 同じ総合なら、金満ジムのほうが埋もれやすい（仲間が多くて強い）
+  const stage = 'a';
+  const total = Dopa.config.gymRank.thresholdByStage[stage];
+  assert.ok(
+    Dopa.gym.aceChance('rich', total, stage) < Dopa.gym.aceChance('town', total, stage),
+    '同じ総合で金満ジムのほうがエースを取りやすい'
+  );
+  // 埋もれの痛さは、練習の崖ではなくマッチメイクの後回し（上位から先に試合が組まれる）
+  const rich = Dopa.gym.get('rich');
+  assert.ok(rich.training.buried >= rich.training.ace * 0.5, '埋もれの練習が崖になっている');
+  assert.ok(
+    Dopa.gym.matchmakingRate('rich', 'buried') < Dopa.gym.matchmakingRate('rich', 'ace'),
+    '埋もれても試合の組まれ方が変わらない'
+  );
 });
-
 // ---------------------------------------------------------------------------
 // 引退勧告（D-016）
 // ---------------------------------------------------------------------------
@@ -714,12 +709,22 @@ test('勧告を断るたびに練習が0.9倍ずつ重なり、3回目でジム�
     const a = basic(st, acts, { mode: 'normal' });
     const out = Dopa.engine.apply(st, a);
     const detail = out.events.find((e) => e.type === 'growthDetail');
-    if (detail) trusts.push(detail.parts.trust);
+    // その期の時点で断っていた回数と、そのときの信頼の倍率を組で残す
+    if (detail) trusts.push({ refusals, trust: detail.parts.trust });
     st = out.state;
   }
   assert.strictEqual(st.ending, 'gymLeft', '3回断ってもジムを離れない: ' + st.ending);
   assert.strictEqual(refusals, 3);
-  assert.deepStrictEqual(trusts.slice(0, 3).map((x) => Math.round(x * 1000) / 1000), [1, 0.9, 0.81]);
+  // 断るたびに 0.9 倍ずつ重なる（期の数ではなく、断った回数で決まる）
+  const rate = Dopa.config.training.distrustRate;
+  for (const row of trusts) {
+    const want = Math.round(Math.pow(rate, row.refusals) * 1000) / 1000;
+    assert.strictEqual(Math.round(row.trust * 1000) / 1000, want, row.refusals + '回断ったあとの信頼が違う');
+  }
+  assert.ok(
+    trusts.some((x) => x.refusals === 0) && trusts.some((x) => x.refusals >= 2),
+    '断る前と、2回以上断ったあとの期がそろっていない'
+  );
   assert.ok(Dopa.save.toRecord(st), 'ジムを離れた引退が保存されない');
 });
 

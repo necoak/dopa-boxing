@@ -363,12 +363,45 @@ test('根性ジムの練習倍率は回復力で決まり、上限と下限で�
   assert.ok(Dopa.gym.spiritTrainingRate(80) > Dopa.gym.spiritTrainingRate(40), '回復力が高いほど伸びない');
 });
 
-test('序列の判定は、総合が基準ちょうどで約50%', () => {
+test('序列は、ジム内の同じ級の仲間との順位で決まる（D-039）', () => {
   const stage = 'highschool';
-  const threshold = Dopa.gym.rankThreshold('town', stage);
-  assert.ok(Math.abs(Dopa.gym.aceChance('town', threshold, stage) - 0.5) < 1e-9);
-  assert.ok(Dopa.gym.aceChance('town', threshold + 5, stage) > 0.6);
-  assert.ok(Dopa.gym.aceChance('town', threshold - 5, stage) < 0.4);
+  // 仲間の強さの中心ちょうどなら、仲間ひとりに勝つ確率は五分
+  const level = Dopa.gym.mateLevel('town', stage);
+  assert.ok(Math.abs(Dopa.gym.mateBeatChance('town', level, stage) - 0.5) < 1e-9);
+  // 強くなるほどエースも二番手以上も取りやすい（単調）
+  for (const key of ['town', 'rich']) {
+    const base = Dopa.gym.mateLevel(key, stage);
+    for (const d of [-10, -5, 0, 5, 10]) {
+      const ace = Dopa.gym.aceChance(key, base + d, stage);
+      const second = Dopa.gym.secondOrBetterChance(key, base + d, stage);
+      assert.ok(ace >= 0 && ace <= 1 && second >= 0 && second <= 1);
+      assert.ok(second >= ace - 1e-9, '二番手以上がエースより低い（' + key + ' ' + d + '）');
+      assert.ok(ace < Dopa.gym.aceChance(key, base + d + 5, stage), '強くしてもエースが近づかない');
+    }
+  }
+  // 仲間が多くて強い金満ジムのほうが、同じ総合ではエースが遠い
+  const t = Dopa.gym.mateLevel('town', stage);
+  assert.ok(Dopa.gym.aceChance('rich', t + 10, stage) < Dopa.gym.aceChance('town', t + 10, stage));
+});
+
+test('序列は級が上がるまで動かない（毎期引き直さない。D-039）', () => {
+  // 同じ級の仲間の顔ぶれは変わらないので、同じ入力なら同じ序列になる
+  const a = Dopa.gym.judgeRank(Dopa.rng.create(7), 'rich', 50, 'a', null, false);
+  const b = Dopa.gym.judgeRank(Dopa.rng.create(7), 'rich', 50, 'a', null, false);
+  assert.strictEqual(a, b);
+  assert.ok(['ace', 'second', 'buried'].indexOf(a) >= 0);
+});
+
+test('埋もれは、練習の崖ではなくマッチメイクの後回しになる（D-039）', () => {
+  const rich = Dopa.gym.get('rich');
+  // 練習は落ちるが、崖（半分以下）にはしない
+  assert.ok(rich.training.buried >= rich.training.ace * 0.5, '埋もれの練習が崖になっている');
+  // 試合の声は上位から先にかかる
+  const ace = Dopa.gym.matchmakingRate('rich', 'ace');
+  const second = Dopa.gym.matchmakingRate('rich', 'second');
+  const buried = Dopa.gym.matchmakingRate('rich', 'buried');
+  assert.ok(ace > second && second > buried, 'マッチメイクが序列の順になっていない');
+  assert.ok(buried > 0, '埋もれると試合がまったく組まれない');
 });
 
 test('序列のないジムは rank が null で、全員エース扱いの倍率になる', () => {
