@@ -167,13 +167,22 @@ test('ジムは5種類で、町ジムだけが必ず候補に出る', () => {
   assert.ok(Math.abs(sum - 1) < 1e-9, `出稽古ジムの抽選の合計が 1 でない（${sum}）`);
 });
 
-test('根性ジムの練習倍率は回復力で決まる（回復力40で0.9、100で1.5）', () => {
+test('根性ジムの練習倍率は回復力で決まり、回復力が高いほどどのジムより伸びる', () => {
+  // 値そのものは T-117 で企画書（回復力40で0.9、100で1.5）から変えた。
+  // 企画書の値では入門時の回復力（15前後）で下限に張り付き、I6 を満たせなかった。
+  // ここでは「式の形」と「ほかのジムとの関係」を守る
   const t = config.gyms.find((g) => g.key === 'spirit').trainingByRecovery;
   const rate = (recovery) => Math.min(t.max, Math.max(t.min, t.base + (recovery - t.at) * t.perPoint));
-  assert.ok(Math.abs(rate(40) - 0.9) < 1e-9, '回復力40で0.9にならない');
-  assert.ok(Math.abs(rate(100) - 1.5) < 1e-9, '回復力100で1.5にならない');
+  assert.strictEqual(rate(t.at), t.base, '基準の回復力で base にならない');
   assert.strictEqual(rate(0), t.min, '下限が効いていない');
+  assert.strictEqual(rate(1000), t.max, '上限が効いていない');
   assert.ok(rate(20) < rate(60) && rate(60) < rate(80), '回復力が上がると伸びるようになっていない');
+  // 回復力が高い選手は、序列のないほかのジムより伸びる（企画書「根性ジムの練習倍率」の意図）
+  const science = config.gyms.find((g) => g.key === 'science').training.ace;
+  const richAce = config.gyms.find((g) => g.key === 'rich').training.ace;
+  assert.ok(rate(80) > science && rate(80) > richAce, '回復力80で科学ジムや金満ジムのエースを超えない');
+  // 入門時（回復力15前後）で下限に張り付かない
+  assert.ok(rate(15) > t.min, '入門時の回復力で下限に張り付く');
 });
 
 test('序列の基準は段階が上がるほど高い', () => {
@@ -268,9 +277,14 @@ test('先輩は3人まで、合計の上限が +15%', () => {
   assert.strictEqual(config.seniors.affinity.length, 4);
   const rates = config.seniors.affinity.map((a) => a.rate);
   assert.strictEqual(Math.max(...rates), config.seniors.affinity[0].rate);
-  // 最高位の補正は、上の王座ほど大きい（企画書「成長ボーナス」）
+  // 最高位の補正は、上の王座ほど大きい（企画書「成長ボーナス」）。
+  // ただし3つの王座の値は T-117 でそろえた（I11：3ルートの評価の差を8以内にする）。
+  // 守るのは「王座 > ランカー > ランカーに届かず」の順と、上の王座が下を下回らないこと
   const t = config.seniors.evaluationBonus.byBestTitle;
-  assert.ok(t.world > t.pacific && t.pacific > t.domestic && t.domestic > t.ranked && t.ranked > t.none);
+  assert.ok(t.world >= t.pacific && t.pacific >= t.domestic, '上の王座の補正が下の王座より小さい');
+  assert.ok(t.domestic > t.ranked && t.ranked > t.none, '王座・ランカー・届かずの順になっていない');
+  // 防衛の補正は、合計の上限が最高位の差より大きい（長く防衛した国内王者が報われる）
+  assert.ok(config.seniors.evaluationBonus.defenseCap > t.world - t.domestic);
 });
 
 test('王座は3段で、上に挑む順につながっている', () => {

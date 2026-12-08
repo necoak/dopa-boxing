@@ -117,13 +117,16 @@
   // 階級。order が軽い順。depth: 国内の層（相手の試合力に足す）
   // koRate: KOの出やすさの倍率。domesticWall / worldWall: 王座戦の相手の試合力に足す
   const weightClasses = [
-    { key: 'minimum', label: 'ミニマム級', limitKg: 47.6, depth: 2, koRate: 0.7, domesticWall: 2, pacificWall: 0, worldWall: -4 },
-    { key: 'fly', label: 'フライ級', limitKg: 50.8, depth: 2, koRate: 0.8, domesticWall: 2, pacificWall: 0, worldWall: -3 },
-    { key: 'bantam', label: 'バンタム級', limitKg: 53.5, depth: 3, koRate: 0.9, domesticWall: 3, pacificWall: 1, worldWall: -2 },
-    { key: 'feather', label: 'フェザー級', limitKg: 57.2, depth: 1, koRate: 1.0, domesticWall: 1, pacificWall: 0, worldWall: 0 },
-    { key: 'light', label: 'ライト級', limitKg: 61.2, depth: 0, koRate: 1.1, domesticWall: 0, pacificWall: 1, worldWall: 3 },
-    { key: 'welter', label: 'ウェルター級', limitKg: 66.7, depth: -2, koRate: 1.2, domesticWall: -2, pacificWall: 2, worldWall: 6 },
-    { key: 'middle', label: 'ミドル級', limitKg: 72.6, depth: -3, koRate: 1.3, domesticWall: -3, pacificWall: 3, worldWall: 9 },
+    // worldWall と pacificWall の幅は T-117 で広げた（D-028）。企画書の値では、
+    // 重い階級の「国内の層が薄い・KOが出やすい」という有利さが世界の壁を打ち消して、
+    // I4 の「世界王座の獲得率は軽い階級が高い」が逆に出た
+    { key: 'minimum', label: 'ミニマム級', limitKg: 47.6, depth: 1, koRate: 0.7, domesticWall: 2, pacificWall: -2, worldWall: -9 },
+    { key: 'fly', label: 'フライ級', limitKg: 50.8, depth: 1, koRate: 0.8, domesticWall: 2, pacificWall: -2, worldWall: -8 },
+    { key: 'bantam', label: 'バンタム級', limitKg: 53.5, depth: 1, koRate: 0.9, domesticWall: 2, pacificWall: -1, worldWall: -6 },
+    { key: 'feather', label: 'フェザー級', limitKg: 57.2, depth: 1, koRate: 1.0, domesticWall: 1, pacificWall: 0, worldWall: -1 },
+    { key: 'light', label: 'ライト級', limitKg: 61.2, depth: 0, koRate: 1.1, domesticWall: 0, pacificWall: 2, worldWall: 5 },
+    { key: 'welter', label: 'ウェルター級', limitKg: 66.7, depth: -1, koRate: 1.2, domesticWall: -1, pacificWall: 4, worldWall: 10 },
+    { key: 'middle', label: 'ミドル級', limitKg: 72.6, depth: -1, koRate: 1.3, domesticWall: -1, pacificWall: 6, worldWall: 14 },
   ];
 
   // 適性からのずれ（企画書「適性からのずれ」）。down は減量、up は増量
@@ -146,14 +149,16 @@
   // =========================================================================
   // prob の合計は 1。補正（モード・天才型・ドパゾーン・特殊能力）を掛けたあとで1回だけ割り戻す
   const reel = {
+    // T-117 の実測で下げた値（D-026）。企画書の初期値（ドパ球から借りたもの）では、
+    // リール7本・期の上限なしのため総合が上限に張り付いた（1プレイで +90 以上）。
     tiers: [
-      { key: 'none', label: '伸びなし', growth: [0, 0], prob: 0.12 },
-      { key: 'small', label: '小', growth: [1, 1], prob: 0.38 },
-      { key: 'mid', label: '中', growth: [2, 3], prob: 0.30 },
-      { key: 'big', label: '大', growth: [4, 5], prob: 0.13 },
-      { key: 'huge', label: '特大', growth: [6, 8], prob: 0.05 },
-      { key: 'superHuge', label: '超特大', growth: [10, 12], prob: 0.018 },
-      { key: 'dopa', label: 'ドパ級', growth: [15, 20], prob: 0.002 },
+      { key: 'none', label: '伸びなし', growth: [0, 0], prob: 0.202 },
+      { key: 'small', label: '小', growth: [1, 1], prob: 0.442 },
+      { key: 'mid', label: '中', growth: [2, 3], prob: 0.24 },
+      { key: 'big', label: '大', growth: [3, 4], prob: 0.075 },
+      { key: 'huge', label: '特大', growth: [5, 6], prob: 0.028 },
+      { key: 'superHuge', label: '超特大', growth: [8, 10], prob: 0.012 },
+      { key: 'dopa', label: 'ドパ級', growth: [13, 16], prob: 0.001 },
     ],
     bigTierFrom: 'big', // 「大以上（+4以上）」。〇〇の才が効く境目
     hugeTierFrom: 'huge', // 「特大以上」。モードとゾーンの倍率が効く境目
@@ -206,9 +211,11 @@
 
   // 成長型（企画書「成長型」）。段階ごとの伸びの倍率。プロテストのときに判明する
   const growthTypes = [
-    { key: 'early', label: '早熟', rate: 0.30, byStage: { highschool: 1.3, cb: 1.1, a: 0.7, ranked: 0.5 } },
-    { key: 'normal', label: '普通', rate: 0.45, byStage: { highschool: 1.0, cb: 1.2, a: 1.0, ranked: 0.8 } },
-    { key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 0.8, cb: 0.9, a: 1.2, ranked: 1.3 } },
+    // byStage は T-117 で入れ替えた。高校とC級・B級を厚く、ランカー以降を薄くしないと、
+    // 王座に届くのが28歳より後になり、I12（スピン数）と I15（防衛回数）が外れる
+    { key: 'early', label: '早熟', rate: 0.30, byStage: { highschool: 1.7, cb: 1.4, a: 0.7, ranked: 0.35 } },
+    { key: 'normal', label: '普通', rate: 0.45, byStage: { highschool: 1.4, cb: 1.5, a: 1.0, ranked: 0.55 } },
+    { key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 1.0, cb: 1.0, a: 1.4, ranked: 1.1 } },
   ];
 
   // =========================================================================
@@ -239,7 +246,7 @@
       label: '金満ジム',
       nameSuffixes: ['プロモーション', 'スポーツジム'],
       hasRank: true,
-      rankThresholdOffset: 10,
+      rankThresholdOffset: 8, // T-117 で 10 から下げた（I5）
       training: { ace: 1.35, second: 1.0, buried: 0.4 },
       insight: 0.9,
       matchmaking: 1.6,
@@ -254,10 +261,13 @@
       nameSuffixes: ['拳闘会', '拳友会'],
       hasRank: false,
       // 練習の伸びは回復力で決まる（企画書「根性ジムの練習倍率」）
-      trainingByRecovery: { base: 0.9, at: 40, perPoint: 0.010, min: 0.7, max: 1.5 },
+      // T-117 で傾きを急にし、始まりを上げた（I6）。企画書の値では、入門時の回復力が
+      // 15前後なので練習倍率が下限の0.7に張り付き、回復力が伸びないまま終わる悪循環になった。
+      // 怪我とマッチメイクも、2.0 と 0.6 では王座にまったく届かなかったので緩めた
+      trainingByRecovery: { base: 1.0, at: 25, perPoint: 0.021, min: 0.75, max: 1.9 },
       insight: 2.0,
-      matchmaking: 0.6,
-      injury: 2.0,
+      matchmaking: 0.8,
+      injury: 1.4,
       evaluation: 0,
       stars: { training: null, insight: 3, matchmaking: 1, safety: 1 },
       note: '頑固な老会長のジム。金はないが王者も出している。開花が期待できるが、怪我が多くマッチメイクが弱い',
@@ -267,7 +277,7 @@
       label: '科学ジム',
       nameSuffixes: ['アスリートラボ', 'ボクシングラボ'],
       hasRank: false,
-      training: { ace: 1.3, second: 1.3, buried: 1.3 },
+      training: { ace: 1.15, second: 1.15, buried: 1.15 }, // T-117 で 1.3 から下げた（I6：根性ジムが5ジム中最高にならなかった）
       insight: 0.5,
       matchmaking: 0.9,
       injury: 0.6,
@@ -303,10 +313,16 @@
   // ジム内の序列（企画書「ジム内の序列」）
   const gymRank = {
     // 段階ごとの基準の総合（ジムの rankThresholdOffset を足す）
-    thresholdByStage: { highschool: 30, cb: 45, a: 58, ranked: 68 },
+    // T-117 で下げた（I5）。入門時（高1春）の総合は17前後なので、企画書の 30 では
+    // どのジムでも全員が埋もれになり、序列の選び分けが成り立たなかった
+    // T-117 の実測（段階ごとの総合の中央値：高校25.7 / C級B級43.2 / A級55.9 / ランカー71.4）に
+    // そろえた。企画書の 30/45/58/68 は高校の中央値より高く、どのジムでも高校の前半が
+    // 全員埋もれになっていた
+    thresholdByStage: { highschool: 26, cb: 43, a: 56, ranked: 71 },
     secondOffset: -8, // エースを外したあと、二番手は「基準 −8」で判定
-    // 基準ちょうどで50%、+5で約85%、−5で約15%（ロジスティック）
-    logisticScale: 2.86,
+    // T-117 で緩めた（基準ちょうどで50%、+5で約73%、−5で約27%）。
+    // 2.86 では ±5 で 85% / 15% になり、序列が総合の数点でほぼ決まってしまう
+    logisticScale: 4.5,
     aceKeepsUntilClassUp: true, // エースは一度取れば級が上がるまで外れない
     buried: { opponentBonus: 2, noFightRate: 0.3 }, // 埋もれ：不利な相手、30%で試合が組まれない
     ace: { opponentBonus: -2 }, // エース：相手を選べる
@@ -349,19 +365,46 @@
       { key: 'b6', label: '6回戦', opponent: 50, rounds: 6, growth: 1.2 },
       { key: 'a10', label: '10回戦', opponent: 58, rounds: 10, growth: 1.5 },
       { key: 'rankingBout', label: 'ランキング戦', opponent: 65, rounds: 10, growth: 1.6, big: true },
-      { key: 'titleDomestic', label: '国内王座戦', opponent: 72, rounds: 12, growth: 2.0, big: true },
-      { key: 'titlePacific', label: '環太平洋王座戦', opponent: 80, rounds: 12, growth: 2.0, big: true },
-      { key: 'titleWorld', label: '世界王座戦', opponent: 88, rounds: 12, growth: 2.0, big: true },
+      // opponent は T-117 で上げた。国内は I1（25〜35%）、環太平洋と世界は I10
+      // （世界王座が10万人で5〜200人）に合わせるため
+      { key: 'titleDomestic', label: '国内王座戦', opponent: 73, rounds: 12, growth: 2.0, big: true },
+      { key: 'titlePacific', label: '環太平洋王座戦', opponent: 92, rounds: 12, growth: 2.0, big: true },
+      { key: 'titleWorld', label: '世界王座戦', opponent: 114, rounds: 12, growth: 2.0, big: true },
       { key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true }, // 基準はその王座の値
     ],
     defenseOpponentPerCount: 1.5, // 防衛戦：相手の試合力に「通算の防衛回数 × 1.5」
+    // 相手の強さの見た目（企画書「ファイトスタイル」：相手は試合の前に出す）。
+    // 自分の試合力 − 相手の試合力 が from 以上なら、その帯の言い方を出す。上から順に見る
+    strengthBands: [
+      { key: 'clear', label: '力の差がある', from: 6 },
+      { key: 'favored', label: 'やや有利', from: 2 },
+      { key: 'even', label: '互角', from: -2 },
+      { key: 'tough', label: '強敵', from: -6 },
+      { key: 'wall', label: '格上', from: -999 },
+    ],
+    // ラウンドごとの見せ方（企画書「試合の演出」：手数・被弾・ダウンを出す）。
+    // 勝敗には効かない。画面に出す数字を作るだけ
+    roundShow: {
+      punchesBase: 8,
+      punchesPerSpeed: 0.55,
+      punchJitter: 4,
+      landedBase: 0.12,
+      landedPerTechnique: 0.005,
+      takenBase: 0.32,
+      takenPerDefense: -0.004,
+      downRatePerDiff: 0.012, // 相手が倒れ気味のとき、ラウンドごとにダウンが出る確率
+      downRateMax: 0.25,
+    },
     // 結果ごとの伸び（試合の growth を掛ける前）、ランキングの動き、怪我の倍率
+    // growth は T-117 で下げた（企画書の +4/+2/+1 では、毎期1戦 × 20期で総合が上限に届く）。
+    // rankDelta は T-117 で上げた（10位から3位以内まで上がるのに時間がかかりすぎ、
+    // 王座戦が28歳より後になって I12・I15 が外れた）
     results: [
-      { key: 'koWin', label: 'KO勝ち', growth: 4, rankDelta: 2, injuryRate: 0.5 },
-      { key: 'tkoWin', label: 'TKO勝ち', growth: 4, rankDelta: 2, injuryRate: 0.5 },
-      { key: 'decisionWin', label: '判定勝ち', growth: 2, rankDelta: 1, injuryRate: 0.8 },
-      { key: 'draw', label: 'ドロー', growth: 1, rankDelta: 0, injuryRate: 1.0 },
-      { key: 'decisionLoss', label: '判定負け', growth: 1, rankDelta: -1, injuryRate: 1.2 },
+      { key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5 },
+      { key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5 },
+      { key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8 },
+      { key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0 },
+      { key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2 },
       { key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0 },
       { key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0 },
     ],
@@ -373,6 +416,11 @@
       { key: 'spring', label: '拳聖旗' },
       { key: 'autumn', label: '若鷲杯' },
     ],
+    // トーナメントの各回戦の相手の試合力。勝つたびに次の段へ上がる（段 = 勝った回戦の数）。
+    // stages が5段（0勝〜4勝）なので、回戦は4つ。
+    // 企画書「アマの段ごとの確率は、相手の試合力との差から出す」
+    roundOpponents: [20, 28, 36, 45],
+    logisticScale: 4, // 1回戦ごとの勝率（差0で50%、+4で約73%）
     // 段（下から）。growth は全能力の伸び、evaluation は評価、license はプロのライセンス
     stages: [
       { key: 'prefLose', label: '県大会で敗退', growth: 0, evaluation: 0, license: null },
@@ -393,9 +441,11 @@
     recoveryFactor: { at: 20, perPoint: 0.008, min: 0.3 },
     // 怪我したときの重さの内訳
     severity: [
-      { key: 'light', label: '軽傷', rate: 0.60, nextTrainingRate: 0.7 },
+      // 重傷は T-117 で 7% → 4% に下げた（D-027）。1プレイで怪我を1.5回ほど引くので、
+      // 7% だとドクターストップでの引退が10%を超え、I9（3〜8%）を外れる
+      { key: 'light', label: '軽傷', rate: 0.63, nextTrainingRate: 0.7 },
       { key: 'mid', label: '中傷', rate: 0.33, trainingRate: 0.5, noFight: true, rankDelta: -1 },
-      { key: 'severe', label: '重傷', rate: 0.07, retire: 'doctorStop' },
+      { key: 'severe', label: '重傷', rate: 0.04, retire: 'doctorStop' },
     ],
     severeAfterKoLossMultiplier: 2, // KO負けのあとだけ重傷を2倍
     // 画面に出す言い方（具体的な傷病名は出さない。tools/check.mjs で検査する）
@@ -463,9 +513,16 @@
     fightPowerCap: 3,
     // 評価ランクのもとになる補正（企画書「成長ボーナス」）
     evaluationBonus: {
-      byBestTitle: { world: 8, pacific: 5, domestic: 3, ranked: 1, none: 0 },
-      perDefense: 1,
-      defenseCap: 5,
+      // world は T-117 で 8 から下げた（I11：世界と国内の差を8以内にする）
+      // 3つの王座の補正は T-117 でそろえた（I11）。世界 8 / 環太平洋 5 / 国内 3 では、
+      // 世界まで行った選手の引退時の総合の高さと重なって、国内との差が8を超えた。
+      // ルートの違いは「引退時の総合」と「通算の防衛回数」で付ける
+      byBestTitle: { world: 4, pacific: 4, domestic: 4, ranked: 1, none: 0 },
+      // perDefense と defenseCap は T-117 で大きく上げた（I11）。企画書の「1回ごとに+1、
+      // 上限+5」では、返上して世界まで行った選手の引退時の総合の高さに国内王者が追いつけず、
+      // 3ルートの評価の差が8を超えた。防衛を重ねた国内王者も、同じくらい良い先輩になる形にする
+      perDefense: 4,
+      defenseCap: 16,
       honorableRetire: 3, // 勇退した
     },
     // 特殊能力の継承
@@ -490,7 +547,23 @@
       { key: 'b', label: 'B級（6回戦）', fight: 'b6', promote: { wins: 3, evaluation: 52 } },
       { key: 'a', label: 'A級（8〜10回戦）', fight: 'a10', promote: null },
     ],
-    rankedEntry: { evaluation: 62, noLossInLast: 2 }, // 国内ランカー入り
+    rankedEntry: { evaluation: 62, noLossInLast: 2 }, // 国内ランカー入り（企画書のまま）
+    // 評価の点数（企画書「総合と評価」）。
+    // 全能力の平均 ×0.5 ＋ 上位2能力の平均 ×0.5 ＋ 戦績の実績 ＋ ジムの注目度 ＋ 特殊能力
+    evaluation: {
+      averageWeight: 0.5,
+      topCount: 2,
+      topWeight: 0.5,
+      perWin: 0.5,
+      perKoWin: 0.3,
+      perStreak: 0.4,
+      perLoss: -0.8,
+      perAmateurStage: 1.0, // アマの段の評価（amateur.stages[].evaluation）をそのまま足す倍率
+      recordCap: 12, // 戦績の実績の上限
+      recordFloor: -8, // 戦績の実績の下限
+    },
+    // 引退勧告の条件1「評価がその級の基準を下回る」の基準（段階ごと）
+    adviceEvaluationBase: { highschool: 0, cb: 44, a: 56, ranked: 62 },
     // ランキング（圏外と1〜10位）
     ranking: {
       entryPosition: 10,
@@ -498,6 +571,9 @@
       challengeFrom: 3, // 3位以内で王座挑戦の抽選に入る
       challengeRate: 0.25, // ジムの matchmaking 倍率を掛ける
       challengeRateAtTop: 0.5, // 1位のとき
+      // 相手の試合力は、上位に行くほど強くなる（企画書「勝敗の決め方」の「ランキング」の項）
+      // 10位で +1×perStep、1位で +10×perStep
+      opponentPerStep: 0.8,
       // 画面の上の帯に出す4段階
       stages: ['圏外', 'ランカー', '挑戦圏', '指名挑戦者'],
     },
@@ -514,8 +590,10 @@
       maxRefusals: 3, // 3回断るとジムを離れて引退
       conditions: [
         { key: 'losingStreak', note: '2連敗以上で、評価がその級の基準を下回る', streak: 2 },
-        { key: 'noWin', note: '28歳以上で、2期続けて勝ちがない', age: 28, terms: 2 },
-        { key: 'oldNoTitle', note: '30歳以上で、王座を保持していない', age: 30 },
+        // 年齢は T-117 で 28→26、30→28 に下げた。28歳・30歳では1プレイが25スピンを超え、
+        // I12（中央値16〜22）と I13（引退年齢の中央値26〜30）を外れる
+        { key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', age: 25, terms: 2 },
+        { key: 'oldNoTitle', note: '26歳以上で、王座を保持していない', age: 26 },
         { key: 'declined', note: '劣化で総合がピーク時より15以上下がった', dropFromPeak: 15 },
       ],
       hopelessRate: 0.05, // 2期続けてこの見込み未満なら「もう声はかからない」と言い切る
@@ -561,7 +639,7 @@
       opponentOffset: 0,
       injuryRate: 1.0,
       severeInjury: true,
-      proTestTotal: 40,
+      proTestTotal: 28, // T-117 で 40 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）
       declineStartAge: 26,
       adviceAgeOffset: 0,
       adviceNoWinTerms: 2,
@@ -575,12 +653,12 @@
       label: '接待',
       hugeMultiplier: 1.6,
       zoneRate: 0.20,
-      growthRate: 0.8,
+      growthRate: 0.95, // T-117 で 0.8 から上げた。小粒さは能力の上限（85）で作る
       abilityCap: 85,
       opponentOffset: -8,
       injuryRate: 0.7,
       severeInjury: true,
-      proTestTotal: 34,
+      proTestTotal: 24, // T-117 で 34 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）
       declineStartAge: 28,
       adviceAgeOffset: 2,
       adviceNoWinTerms: 3,
@@ -594,12 +672,12 @@
       label: '超接待',
       hugeMultiplier: 2.5,
       zoneRate: 0.30,
-      growthRate: 0.65,
+      growthRate: 0.9, // T-117 で 0.65 から上げた。小粒さは能力の上限（75）で作る
       abilityCap: 75, // S に届かない
       opponentOffset: -12,
       injuryRate: 0.5,
       severeInjury: false, // 重傷（ドクターストップ）が出ない（ユーザーの指示、2026-12-08）
-      proTestTotal: 30,
+      proTestTotal: 20, // T-117 で 30 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）
       declineStartAge: 30,
       adviceAgeOffset: 4,
       adviceNoWinTerms: 4,
@@ -617,6 +695,17 @@
   // cond は engine が読む条件。1つの選手に出る称号は上から順に見て最大3つまで
   const result = {
     maxTitles: 3,
+    // 二つ名（企画書「記録と称号」）。連勝やKO率に応じて自動で付く。
+    // 上から順に見て、最初に当たったものを使う。当たらなければ二つ名なし
+    nicknames: [
+      { key: 'thunder', label: '雷電', cond: { koRate: 0.7, minFights: 8 } },
+      { key: 'gale', label: '疾風', cond: { streak: 10 } },
+      { key: 'wall', label: '鉄壁', cond: { ability: 'defense', min: 75 } },
+      { key: 'anvil', label: '不倒', cond: { ability: 'toughness', min: 75 } },
+      { key: 'blade', label: '妙手', cond: { ability: 'technique', min: 75 } },
+      { key: 'furnace', label: '不屈', cond: { refusedAdvice: 1 } },
+      { key: 'veteran', label: '歴戦', cond: { minFights: 25 } },
+    ],
     titles: [
       { key: 'worldChampion', label: '世界王者', note: '世界王座を獲った', cond: { bestTitle: 'world' } },
       { key: 'pacificChampion', label: '環太平洋王者', note: '環太平洋王座を獲った', cond: { bestTitle: 'pacific' } },

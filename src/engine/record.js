@@ -1,0 +1,124 @@
+'use strict';
+// 記録と称号（T-114）。Dopa.record。
+// 企画書「記録と称号」。称号の名前・説明・条件は config.result.titles を正とする。
+// 二つ名は config.result.nicknames。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+
+  const record = {};
+
+  function koRate(rec) {
+    return rec.fights > 0 ? rec.ko / rec.fights : 0;
+  }
+
+  // 二つ名（上から順に見て、最初に当たったもの）
+  record.nickname = function (st) {
+    const rec = st.career.record;
+    for (const row of Dopa.config.result.nicknames) {
+      const c = row.cond;
+      if (c.minFights !== undefined && rec.fights < c.minFights) continue;
+      if (c.koRate !== undefined && koRate(rec) < c.koRate) continue;
+      if (c.streak !== undefined && st.career.bestStreak < c.streak) continue;
+      if (c.ability !== undefined && st.abilities[c.ability] < c.min) continue;
+      if (c.refusedAdvice !== undefined && st.career.refusals < c.refusedAdvice) continue;
+      return row.label;
+    }
+    return null;
+  };
+
+  // 称号（config を正とする。上から順に見て最大 maxTitles 個）
+  // records は名鑑の通算（{ bestTotal, bestStreak }）
+  record.titles = function (st, records) {
+    const rec = st.career.record;
+    const best = records || { bestTotal: 0, bestStreak: 0 };
+    const total = Dopa.util.total(st.abilities);
+    const out = [];
+    for (const row of Dopa.config.result.titles) {
+      if (out.length >= Dopa.config.result.maxTitles) break;
+      const c = row.cond;
+      let ok = true;
+      if (c.bestTitle !== undefined && st.career.bestTitle !== c.bestTitle) ok = false;
+      if (c.defenses !== undefined && st.career.defenses < c.defenses) ok = false;
+      if (c.titleClasses !== undefined && st.career.titleClasses.length < c.titleClasses) ok = false;
+      if (c.losses !== undefined && rec.l !== c.losses) ok = false;
+      if (c.minFights !== undefined && rec.fights < c.minFights) ok = false;
+      if (c.koWins !== undefined && rec.ko < c.koWins) ok = false;
+      if (c.ending !== undefined && st.ending !== c.ending) ok = false;
+      if (c.refusedAdvice !== undefined && st.career.refusals < c.refusedAdvice) ok = false;
+      if (c.winAfterRefusal !== undefined && !st.career.winAfterRefusal) ok = false;
+      if (c.firstTitleAge !== undefined && (st.career.firstTitleAge === null || st.career.firstTitleAge < c.firstTitleAge)) ok = false;
+      if (c.recordBestTotal !== undefined && !(Dopa.util.show(total) > best.bestTotal)) ok = false;
+      if (c.recordBestStreak !== undefined && !(st.career.bestStreak > best.bestStreak)) ok = false;
+      if (ok) out.push({ key: row.key, label: row.label, note: row.note });
+    }
+    return out;
+  };
+
+  // 結果カードのための形（docs/api.md 7節の view.result）
+  record.toResult = function (st, records) {
+    const endingDef = Dopa.util.find(Dopa.config.career.endings, st.ending);
+    const total = Dopa.util.total(st.abilities);
+    const seniorRank = Dopa.util.rankOf(
+      Dopa.senior.evaluationScore({
+        total,
+        mode: st.mode,
+        bestTitle: st.career.bestTitle,
+        defenses: st.career.defenses,
+        ending: st.ending,
+      })
+    );
+    return {
+      name: st.boxer.name,
+      nickname: record.nickname(st),
+      style: st.boxer.style,
+      styleLabel: Dopa.boxer.style(st.boxer.style).label,
+      weightClass: st.boxer.weightClass,
+      weightClassLabel: Dopa.weight.get(st.boxer.weightClass).label,
+      classHistory: st.boxer.classHistory.slice(),
+      gym: { key: st.gym.key, label: Dopa.gym.get(st.gym.key).label, name: st.gym.name },
+      gymHistory: st.gym.history.slice(),
+      age: Dopa.career.ageOf(st.term),
+      terms: st.spins,
+      total: Dopa.util.show(total),
+      totalRank: Dopa.util.rankOf(total),
+      abilities: Dopa.config.abilityKeys.map((key) => ({
+        key,
+        label: Dopa.util.find(Dopa.config.abilities, key).label,
+        value: Dopa.util.show(st.abilities[key]),
+        rank: Dopa.util.rankOf(st.abilities[key]),
+      })),
+      perks: st.perks.map((key) => {
+        const def = Dopa.perk.get(key);
+        return { key, label: def ? def.label : key, kind: Dopa.perk.kindOf(key) };
+      }),
+      growthType: st.boxer.growthType,
+      growthTypeLabel: Dopa.util.find(Dopa.config.growthTypes, st.boxer.growthType).label,
+      genius: st.boxer.genius,
+      record: Object.assign({}, st.career.record),
+      bestStreak: st.career.bestStreak,
+      bestTitle: st.career.bestTitle,
+      bestTitleLabel: Dopa.career.titleDef(st.career.bestTitle)
+        ? Dopa.career.titleDef(st.career.bestTitle).label
+        : st.career.bestTitle === 'ranked'
+          ? '国内ランカー'
+          : 'ランカーに届かず',
+      defenses: st.career.defenses,
+      titleClasses: st.career.titleClasses.slice(),
+      rankHistory: st.career.rankHistory.slice(),
+      fights: st.history.fights.slice(),
+      injuries: st.history.injuries.slice(),
+      refusals: st.career.refusals,
+      ending: st.ending,
+      endingLabel: endingDef ? endingDef.label : st.ending,
+      saved: !!(endingDef && endingDef.saved),
+      mode: st.mode,
+      seniorRank,
+      seniorsUsed: st.seniors.map((s) => ({ id: s.id, name: s.name })),
+      inheritedPerks: st.history.inherited.slice(),
+      titles: record.titles(st, records),
+    };
+  };
+
+  Dopa.record = record;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

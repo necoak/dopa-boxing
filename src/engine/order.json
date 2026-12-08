@@ -1,5 +1,18 @@
 [
   "config.js",
   "util.js",
-  "rng.js"
+  "rng.js",
+  "boxer.js",
+  "weight.js",
+  "gym.js",
+  "slot.js",
+  "fight.js",
+  "injury.js",
+  "aging.js",
+  "perk.js",
+  "senior.js",
+  "career.js",
+  "record.js",
+  "save.js",
+  "engine.js"
 ]
