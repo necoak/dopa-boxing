@@ -1,3 +1,5 @@
 [
-  "config.js"
+  "config.js",
+  "util.js",
+  "rng.js"
 ]
