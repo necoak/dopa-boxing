@@ -583,6 +583,9 @@
       { key: 'pacific', label: '環太平洋王座', fight: 'titlePacific', wall: 'pacificWall', next: 'world' },
       { key: 'world', label: '世界王座', fight: 'titleWorld', wall: 'worldWall', next: null },
     ],
+    // 王座を保持している間、何回の防衛ごとに選択（防衛／返上して上へ／階級／勇退）を出し直すか。
+    // 0 なら出し直さない。毎期は聞かない（企画書 V2）が、0 にすると道が閉じる
+    titleChoiceEvery: 2,
     // 勇退の条件（どちらかを満たす）
     honorableRetire: { minAge: 28, minDefenses: 3 },
     // トレーナーからの引退勧告（企画書「トレーナーからの引退勧告」）

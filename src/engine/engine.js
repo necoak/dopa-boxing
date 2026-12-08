@@ -257,7 +257,7 @@
         break;
       case 'classChange':
         if (type === 'chooseWeightClass') return onClassChange(st, action, events);
-        if (type === 'cancel') return popQueue(st);
+        if (type === 'cancel') return onClassChangeCancel(st);
         break;
       case 'result':
         if (type === 'finish') {
@@ -476,6 +476,8 @@
     const metricStage = Dopa.career.metricStageOf(st);
     const gymDef = Dopa.gym.get(st.gym.key);
     st.spins += 1;
+    // 画面が「前の期からの差」を描けるように、スピンの前の能力を控える（docs/api.md 7節）
+    st.prevAbilities = u().clone(st.abilities);
 
     // 1. 出稽古ジムの当たり年
     let lottery = null;
@@ -935,6 +937,7 @@
   function progressEndOfTerm(st, events, rng, mode) {
     const config = cfg();
     const c = st.career;
+    noteRank(st);
 
     // 高校の終わり → プロテスト
     if (c.classKey === 'highschool') {
@@ -954,6 +957,8 @@
       enqueue(st, 'promote', { kind: 'class', from: promo.from, to: promo.to });
       events.push({ type: 'promoted', from: promo.from, to: promo.to });
       runMilestone(st, events, rng, promo.to === 'b' ? 'classB' : 'classA');
+      // 階級を変えられるのは、プロ転向・各級の昇格・王座を返上して上に挑むとき（企画書「階級の変更」）
+      if (c.classChanges < config.classShift.maxChanges) enqueue(st, 'classChange', { at: 'promote', to: promo.to });
       if (promo.to === 'a') offerTransfer(st, events, rng, 'classA');
       return;
     }
@@ -963,6 +968,7 @@
       c.ranked = true;
       c.rankPos = config.career.ranking.entryPosition;
       c.bestTitle = betterTitle(c.bestTitle, 'ranked');
+      noteRank(st);
       enqueue(st, 'promote', { kind: 'ranked', rankPos: c.rankPos });
       events.push({ type: 'promoted', from: 'a', to: 'ranked' });
       runMilestone(st, events, rng, 'ranked');
@@ -971,7 +977,13 @@
 
     // 王座を保持しているときの選択（企画書 V2：毎期は聞かない）
     if (c.title) {
-      const mark = c.title + '/' + (Dopa.career.canHonorablyRetire(st) ? 'honorable' : '-');
+      // 毎期は聞かない（企画書 V2）。出し直すのは、王座が変わったとき、勇退の条件を新しく
+      // 満たしたとき、そして防衛を config.career.titleChoiceEvery 回だけ重ねたとき。
+      // 最後のひとつがないと、「防衛戦に出る」を選んだあと、勇退・返上して上へ・階級変更の
+      // 道が二度と開かない（QA の差し戻し、PO 判断 2026-12-08）
+      const every = config.career.titleChoiceEvery;
+      const bucket = every > 0 ? Math.floor(c.defenses / every) : 0;
+      const mark = c.title + '/' + (Dopa.career.canHonorablyRetire(st) ? 'honorable' : '-') + '/' + bucket;
       if (c.titleChoiceMark !== mark) {
         c.titleChoiceMark = mark;
         enqueue(st, 'titleChoice', { title: c.title });
@@ -1198,10 +1210,34 @@
       c.defendChosen = false;
       c.titleChoiceMark = null;
       c.targetTitle = cfg().career.titles[0].key;
+      // 新しい階級ではランキング圏外から入り直す（ランカーとしての評価は保つ）。
+      // ranked を立てたまま rankPos を 0 にすると、順位が動かず王座にも二度と挑めなくなる
+      c.ranked = false;
       c.rankPos = 0;
       c.nextFight = null;
     }
+    noteRank(st);
     popQueue(st);
+  }
+
+  // 階級変更をやめたとき。戻ることで何かを失ったり得たりしない（企画書「始めるまでの『戻る』」の考え方）。
+  // 王座を返上して上に挑むか迷ってやめたのなら、その期は防衛戦のまま進む
+  function onClassChangeCancel(st) {
+    const entry = front(st);
+    if (entry && entry.data.at === 'titleVacate' && st.career.title) {
+      st.career.defendChosen = true;
+    }
+    popQueue(st);
+  }
+
+  // ランキングの推移を残す（企画書「結果カード」「保存する選手データ」）。
+  // 同じ値が続くときは足さない
+  function noteRank(st) {
+    const c = st.career;
+    const pos = c.ranked ? c.rankPos : 0;
+    const last = c.rankHistory[c.rankHistory.length - 1];
+    if (last && last.pos === pos && last.title === (c.title || null)) return;
+    c.rankHistory.push({ term: st.term, pos, title: c.title || null });
   }
 
   // =========================================================================
@@ -1349,7 +1385,8 @@
         label: u().find(config.abilities, key).label,
         value: u().show(st.abilities[key]),
         rank: u().rankOf(st.abilities[key]),
-        delta: 0,
+        // 前の期からの差（docs/api.md 7節）。画面に出すのと同じ丸めで引く
+        delta: st.prevAbilities ? u().show(st.abilities[key]) - u().show(st.prevAbilities[key]) : 0,
       }));
       view.total = u().show(u().total(st.abilities));
       view.totalRank = u().rankOf(u().total(st.abilities));

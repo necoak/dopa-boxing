@@ -409,7 +409,12 @@ test('防衛戦の相手は、防衛を重ねるほど強くなる（1回につ�
   }
 });
 
-test('防衛を続ける期は毎期は聞かない（V2）。ただし1つの王座の間に聞かれるのは、獲ったときと、勇退の条件を満たしたときだけ', () => {
+test('防衛を続ける期は毎期は聞かない（V2）。聞かれるのは、獲ったとき・勇退の条件を満たしたとき・防衛を config の回数だけ重ねたとき', () => {
+  // PO 判断（2026-12-08）：「防衛戦に出る」を選んだあと、勇退・返上して上へ・階級変更の道が
+  // 二度と開かないのは企画書 V2 の意図と違う。config.career.titleChoiceEvery 回の防衛ごとに
+  // 出し直す。ここで守るのは「毎期は聞かない」こと
+  const every = Dopa.config.career.titleChoiceEvery;
+  assert.ok(every >= 2, '毎期（1回ごと）に聞く設定になっている');
   let reigns = 0;
   for (let seed = 1; seed <= 80; seed += 1) {
     const prompts = []; // 王座を獲るたび（titleWon）に1つ
@@ -420,14 +425,21 @@ test('防衛を続ける期は毎期は聞かない（V2）。ただし1つの�
       decide: (st) => (st.phase === 'advice' ? { type: 'answer', yes: false } : null),
       onStep: (st, action, out) => {
         if (out.events.some((e) => e.type === 'titleWon')) {
-          current = { n: 0 };
+          current = { n: 0, terms: 0 };
           prompts.push(current);
           reigns += 1;
         }
-        if (st.phase === 'titleChoice' && current) current.n += 1;
+        if (!current) return;
+        if (action.type === 'spin') current.terms += 1;
+        if (st.phase === 'titleChoice') current.n += 1;
       },
     });
-    for (const p of prompts) assert.ok(p.n <= 2, '同じ王座の間に何度も聞いている: ' + p.n);
+    for (const p of prompts) {
+      // 獲ったときの1回 ＋ 勇退の条件を満たしたときの1回 ＋ 防衛 every 回ごと
+      const most = 2 + Math.floor(p.terms / every) + 1;
+      assert.ok(p.n <= most, '同じ王座の間に聞きすぎ: ' + p.n + '回／' + p.terms + '期');
+      assert.ok(p.n <= p.terms + 1, '期の数より多く聞いている: ' + p.n + '回／' + p.terms + '期');
+    }
   }
   assert.ok(reigns > 10);
 });
@@ -715,7 +727,7 @@ test('勧告を断るたびに練習が0.9倍ずつ重なり、3回目でジム�
 // 仕様と食い違うもの（todo）。直ったら todo を外す
 // ---------------------------------------------------------------------------
 
-test('階級を変えて王座を返上したあと、ランキングに入り直せる（企画書「防衛と、王座を獲ったあとの選択」「キャリアの進み方」）', { todo: '差し戻し：返上後 ranked=true のまま rankPos=0 になり、勝ってもランキングが動かず、王座に二度と挑めない' }, () => {
+test('階級を変えて王座を返上したあと、ランキングに入り直せる（企画書「防衛と、王座を獲ったあとの選択」「キャリアの進み方」）', () => {
   let checked = 0;
   for (const st0 of findTitleChoice(6)) {
     let st = Dopa.engine.apply(st0, { type: 'titleAction', choice: 'changeClass' }).state;
@@ -739,7 +751,7 @@ test('階級を変えて王座を返上したあと、ランキングに入り�
   assert.ok(checked > 0);
 });
 
-test('王座を持ったまま階級変更をやめる（cancel）と、次の期は防衛戦のまま', { todo: '差し戻し：cancel のあと次の期が「ランキング戦」になり、防衛戦を1回飛ばす' }, () => {
+test('王座を持ったまま階級変更をやめる（cancel）と、次の期は防衛戦のまま', () => {
   let checked = 0;
   for (const st0 of findTitleChoice(10)) {
     let st = Dopa.engine.apply(st0, { type: 'titleAction', choice: 'changeClass' }).state;
@@ -755,7 +767,7 @@ test('王座を持ったまま階級変更をやめる（cancel）と、次の�
   assert.ok(checked > 0);
 });
 
-test('「防衛を続ける」を選んだあとでも、勇退の条件を満たしている間は、また勇退を選べる（D-008「王座を保持している間、期ごとに選ぶ」）', { todo: 'PO判断：api.md 4節どおり titleChoice は獲った期と勇退の条件を満たした期の1回ずつだけ。defend を選ぶと、そのあと引退勧告も出ず、勇退・返上して上へ・階級変更の道がなくなる（自分でやめる＝quit しか残らない）' }, () => {
+test('「防衛を続ける」を選んだあとでも、勇退の条件を満たしている間は、また勇退を選べる（D-008「王座を保持している間、期ごとに選ぶ」）', () => {
   let reached = 0;
   for (let seed = 1; seed <= 60; seed += 1) {
     const { st } = drive(Dopa, { seed, mode: 'veryEasy', stop: (s) => s.phase === 'titleChoice' && Dopa.career.canHonorablyRetire(s) });
@@ -776,7 +788,7 @@ test('「防衛を続ける」を選んだあとでも、勇退の条件を満�
   assert.ok(reached > 0);
 });
 
-test('階級を変えられるのは、プロ転向・各級の昇格・王座を返上して上に挑むとき（企画書「階級の変更」）', { todo: '差し戻し：classChange が積まれるのはプロ転向のときと、王座を獲ったあとの選択だけ。昇格（B級・A級）のときに出ない' }, () => {
+test('階級を変えられるのは、プロ転向・各級の昇格・王座を返上して上に挑むとき（企画書「階級の変更」）', () => {
   let promotions = 0;
   for (let seed = 1; seed <= 60; seed += 1) {
     drive(Dopa, {
@@ -793,7 +805,7 @@ test('階級を変えられるのは、プロ転向・各級の昇格・王座�
   assert.ok(promotions > 0);
 });
 
-test('結果カードに「ランキングの推移」が残る（企画書「結果カード」「保存する選手データ」）', { todo: '差し戻し：career.rankHistory がどこにも書き込まれず、結果カードの rankHistory が常に空' }, () => {
+test('結果カードに「ランキングの推移」が残る（企画書「結果カード」「保存する選手データ」）', () => {
   let ranked = 0;
   for (let seed = 1; seed <= 40; seed += 1) {
     const { st } = drive(Dopa, { seed, mode: 'veryEasy' });
@@ -804,7 +816,7 @@ test('結果カードに「ランキングの推移」が残る（企画書「�
   assert.ok(ranked > 0);
 });
 
-test('view.abilities の delta は前の期からの差（docs/api.md 7節）', { todo: '差し戻し：delta が常に 0（engine.js の view で固定）' }, () => {
+test('view.abilities の delta は前の期からの差（docs/api.md 7節）', () => {
   let st = reachPro(3, 'normal');
   const before = Dopa.engine.view(st).abilities.map((a) => a.value);
   st = Dopa.engine.apply(st, { type: 'spin' }).state;

@@ -602,6 +602,9 @@ titles: [
 { key: 'world', label: '世界王座', fight: 'titleWorld', wall: 'worldWall', next: null },
 ],
 
+
+titleChoiceEvery: 2,
+
 honorableRetire: { minAge: 28, minDefenses: 3 },
 
 advice: {
@@ -2825,7 +2828,7 @@ if (type === 'titleAction') return onTitleAction(st, action, events, rng);
 break;
 case 'classChange':
 if (type === 'chooseWeightClass') return onClassChange(st, action, events);
-if (type === 'cancel') return popQueue(st);
+if (type === 'cancel') return onClassChangeCancel(st);
 break;
 case 'result':
 if (type === 'finish') {
@@ -3044,6 +3047,8 @@ const stage = Dopa.career.stageOf(st);
 const metricStage = Dopa.career.metricStageOf(st);
 const gymDef = Dopa.gym.get(st.gym.key);
 st.spins += 1;
+
+st.prevAbilities = u().clone(st.abilities);
 
 
 let lottery = null;
@@ -3503,6 +3508,7 @@ growthType: revealed ? st.boxer.growthType : null,
 function progressEndOfTerm(st, events, rng, mode) {
 const config = cfg();
 const c = st.career;
+noteRank(st);
 
 
 if (c.classKey === 'highschool') {
@@ -3522,6 +3528,8 @@ c.classKoWins = 0;
 enqueue(st, 'promote', { kind: 'class', from: promo.from, to: promo.to });
 events.push({ type: 'promoted', from: promo.from, to: promo.to });
 runMilestone(st, events, rng, promo.to === 'b' ? 'classB' : 'classA');
+
+if (c.classChanges < config.classShift.maxChanges) enqueue(st, 'classChange', { at: 'promote', to: promo.to });
 if (promo.to === 'a') offerTransfer(st, events, rng, 'classA');
 return;
 }
@@ -3531,6 +3539,7 @@ if (Dopa.career.rankedEntry(st)) {
 c.ranked = true;
 c.rankPos = config.career.ranking.entryPosition;
 c.bestTitle = betterTitle(c.bestTitle, 'ranked');
+noteRank(st);
 enqueue(st, 'promote', { kind: 'ranked', rankPos: c.rankPos });
 events.push({ type: 'promoted', from: 'a', to: 'ranked' });
 runMilestone(st, events, rng, 'ranked');
@@ -3539,7 +3548,13 @@ return;
 
 
 if (c.title) {
-const mark = c.title + '/' + (Dopa.career.canHonorablyRetire(st) ? 'honorable' : '-');
+
+
+
+
+const every = config.career.titleChoiceEvery;
+const bucket = every > 0 ? Math.floor(c.defenses / every) : 0;
+const mark = c.title + '/' + (Dopa.career.canHonorablyRetire(st) ? 'honorable' : '-') + '/' + bucket;
 if (c.titleChoiceMark !== mark) {
 c.titleChoiceMark = mark;
 enqueue(st, 'titleChoice', { title: c.title });
@@ -3766,10 +3781,34 @@ c.title = null;
 c.defendChosen = false;
 c.titleChoiceMark = null;
 c.targetTitle = cfg().career.titles[0].key;
+
+
+c.ranked = false;
 c.rankPos = 0;
 c.nextFight = null;
 }
+noteRank(st);
 popQueue(st);
+}
+
+
+
+function onClassChangeCancel(st) {
+const entry = front(st);
+if (entry && entry.data.at === 'titleVacate' && st.career.title) {
+st.career.defendChosen = true;
+}
+popQueue(st);
+}
+
+
+
+function noteRank(st) {
+const c = st.career;
+const pos = c.ranked ? c.rankPos : 0;
+const last = c.rankHistory[c.rankHistory.length - 1];
+if (last && last.pos === pos && last.title === (c.title || null)) return;
+c.rankHistory.push({ term: st.term, pos, title: c.title || null });
 }
 
 
@@ -3917,7 +3956,8 @@ key,
 label: u().find(config.abilities, key).label,
 value: u().show(st.abilities[key]),
 rank: u().rankOf(st.abilities[key]),
-delta: 0,
+
+delta: st.prevAbilities ? u().show(st.abilities[key]) - u().show(st.prevAbilities[key]) : 0,
 }));
 view.total = u().show(u().total(st.abilities));
 view.totalRank = u().rankOf(u().total(st.abilities));
