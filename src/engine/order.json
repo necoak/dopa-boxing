@@ -14,5 +14,6 @@
   "career.js",
   "record.js",
   "save.js",
-  "engine.js"
+  "engine.js",
+  "sim.js"
 ]

@@ -1,0 +1,249 @@
+'use strict';
+// 多数回の自動プレイ（T-116）。Dopa.sim。
+// `?sim`（ブラウザ）と `tools/sim.mjs`（Node）が同じこのコードを使う（docs/dev-plan.md 8節）。
+// 企画書「試算の前提」の自動プレイの方針：
+//   (a) 王座を獲ったら防衛を続け、勇退の条件を満たしたら勇退する（policy 'defend'）
+//   (b) 王座を獲ったら必ず返上して上に挑む（policy 'moveUp'）
+//   (c) 勧告をすべて受ける（advice 'accept'）／(d) 3回とも断る（advice 'refuse'）
+//   I12〜I15 は (a)+(c) を正とする。
+// policy 'mixed' は PM が足したもの（T-116）：若いうちは上の王座に挑み、年がいったら勇退する。
+// (a) は返上して上に挑まないので、環太平洋・世界の王座が1人も出ず、I4・I10・I11 が測れない。
+// 上の2つの方針の間を取った「ふつうの遊び方」として、それらを 'mixed' で測る。
+// 先輩は、成長ボーナスの合計（0%、+9%、+15%）を直接与えて回す。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+
+  const sim = {};
+
+  const TITLE_ORDER = ['none', 'ranked', 'domestic', 'pacific', 'world'];
+
+  function hasTitle(bestTitle) {
+    return TITLE_ORDER.indexOf(bestTitle) >= TITLE_ORDER.indexOf('domestic');
+  }
+
+  sim.percentile = function (sorted, p) {
+    if (!sorted.length) return 0;
+    const i = Dopa.util.clamp(Math.floor((sorted.length - 1) * p), 0, sorted.length - 1);
+    return sorted[i];
+  };
+
+  sim.median = function (values) {
+    const s = values.slice().sort((a, b) => a - b);
+    return sim.percentile(s, 0.5);
+  };
+
+  // =========================================================================
+  // 1人分の自動プレイ
+  // =========================================================================
+  // options: { seed, mode, policy, advice, seniorBonus, style, weightClass, gym }
+  sim.playOne = function (options) {
+    const o = options || {};
+    const mode = o.mode || 'normal';
+    const policy = o.policy || 'defend';
+    const advice = o.advice || 'accept';
+    const seniorBonus = o.seniorBonus || 0;
+    // 選び分けの乱数（エンジンの乱数とは別にする。同じシードなら同じ選択になる）
+    const pick = Dopa.rng.create(Dopa.rng.toSeed(o.seed) ^ 0x9e3779b9);
+
+    let st = Dopa.engine.create({ seed: o.seed, mode, saved: [] });
+    let guard = 0;
+    let everRichAce = false;
+    let initialTotal = 0;
+
+    while (st.phase !== 'result') {
+      guard += 1;
+      if (guard > 4000) throw new Error('自動プレイが終わらない（phase=' + st.phase + '）');
+      // 測る軸を固定するための差し替え（測る道具の特権）。操作を決める前に行う
+      // ジムを固定して測るとき：候補に入っていなければ候補を差し替える
+      if (st.phase === 'gym' && o.gym && !st.gymCandidates.some((c) => c.key === o.gym)) {
+        st = Dopa.util.clone(st);
+        st.gymCandidates = [{ key: o.gym, name: Dopa.gym.get(o.gym).label }];
+      }
+      // 階級を固定して測るとき：選べるのは適性±1 なので、身長の抽選次第ではその階級を選べない。
+      // 差し替えないと、黙って適性階級に落ちて「階級ごと」の集合にならない（T-117 で分かった）
+      if (st.phase === 'weightClass' && o.weightClass && Dopa.weight.get(o.weightClass)) {
+        if (Dopa.weight.selectable(st.boxer.fitClasses).indexOf(o.weightClass) < 0) {
+          st = Dopa.util.clone(st);
+          st.boxer.fitClasses = [o.weightClass];
+        }
+      }
+
+      const action = decide(st, { mode, policy, advice, style: o.style, weightClass: o.weightClass, gym: o.gym }, pick);
+      if (!action) throw new Error('出せる操作がない（phase=' + st.phase + '）');
+
+      const out = Dopa.engine.apply(st, action);
+      for (const e of out.events) {
+        if (e.type === 'rejected') throw new Error('操作がはじかれた（phase=' + st.phase + ' / ' + action.type + ' / ' + e.reason + '）');
+      }
+      st = out.state;
+
+      // 先輩の成長ボーナスを直接与える（企画書「試算の前提」）
+      if (st.career && seniorBonus && st.seniorBonus !== seniorBonus) st.seniorBonus = seniorBonus;
+      if (st.career && !initialTotal) initialTotal = Dopa.util.total(st.abilities);
+      if (st.gym && st.gym.key === 'rich' && st.gym.rank === 'ace') everRichAce = true;
+    }
+
+    const result = st.result;
+    return {
+      seed: o.seed,
+      mode,
+      policy,
+      advice,
+      seniorBonus,
+      spins: st.spins,
+      age: result.age,
+      ending: st.ending,
+      saved: result.saved,
+      bestTitle: result.bestTitle,
+      title: hasTitle(result.bestTitle),
+      worldTitle: result.bestTitle === 'world',
+      pacificTitle: result.bestTitle === 'pacific',
+      domesticTitle: result.bestTitle === 'domestic',
+      defenses: result.defenses,
+      total: result.total,
+      recovery: Dopa.util.show(st.abilities.recovery),
+      initialTotal: Dopa.util.show(initialTotal),
+      gym: st.gym.key,
+      richAce: everRichAce,
+      genius: st.boxer.genius,
+      weightClass: st.boxer.weightClass,
+      record: result.record,
+      seniorRank: result.seniorRank,
+      seniorScore: Dopa.senior.evaluationScore({
+        total: result.total,
+        mode: st.mode,
+        bestTitle: result.bestTitle,
+        defenses: result.defenses,
+        ending: st.ending,
+      }),
+      titleCount: result.titleClasses.length,
+    };
+  };
+
+  function decide(st, o, pick) {
+    switch (st.phase) {
+      case 'mode':
+        return { type: 'chooseMode', mode: o.mode };
+      case 'create':
+        return { type: 'createBoxer', name: '', style: o.style || pick.pick(Dopa.config.styles).key };
+      case 'created':
+        return { type: 'next' };
+      case 'weightClass': {
+        const selectable = Dopa.weight.selectable(st.boxer.fitClasses);
+        let key;
+        if (o.weightClass && selectable.indexOf(o.weightClass) >= 0) key = o.weightClass;
+        else if (o.weightClass === 'down1' || o.weightClass === 'up1') {
+          const fit = st.boxer.fitClasses;
+          const idx = Dopa.weight.indexOf(fit[o.weightClass === 'down1' ? 0 : fit.length - 1]);
+          const want = Dopa.config.weightClasses[idx + (o.weightClass === 'down1' ? -1 : 1)];
+          key = want && selectable.indexOf(want.key) >= 0 ? want.key : fit[0];
+        } else {
+          // 適性のまま（適性階級の中から1つ）
+          key = pick.pick(st.boxer.fitClasses);
+        }
+        return { type: 'chooseWeightClass', weightClass: key };
+      }
+      case 'seniors':
+        return { type: 'chooseSeniors', ids: [] };
+      case 'gym': {
+        if (o.gym) return { type: 'chooseGym', gym: o.gym };
+        return { type: 'chooseGym', gym: pick.pick(st.gymCandidates).key };
+      }
+      case 'term':
+        return { type: 'spin' };
+      case 'rankAnnounce':
+      case 'promote':
+      case 'milestone':
+      case 'injury':
+        return { type: 'next' };
+      case 'proTest':
+        if (st.queue.length && st.queue[0].data.ask) return { type: 'answer', yes: true };
+        return { type: 'next' };
+      case 'transfer':
+        return { type: 'answer', yes: false }; // ジムを固定して測る（企画書「試算の前提」）
+      case 'advice':
+        return { type: 'answer', yes: o.advice === 'accept' };
+      case 'titleChoice': {
+        const def = Dopa.career.titleDef(st.career.title);
+        const canUp = !!(def && def.next);
+        // (b) いつでも上に挑む
+        if (o.policy === 'moveUp' && canUp) return { type: 'titleAction', choice: 'moveUp' };
+        // 'mixed'：勇退の年齢に届く前なら上に挑み、届いたら勇退する
+        if (o.policy === 'mixed' && canUp && Dopa.career.ageOf(st.term) < Dopa.config.career.honorableRetire.minAge) {
+          return { type: 'titleAction', choice: 'moveUp' };
+        }
+        if (Dopa.career.canHonorablyRetire(st)) return { type: 'titleAction', choice: 'retire' };
+        if (canUp && o.policy === 'moveUp') return { type: 'titleAction', choice: 'moveUp' };
+        return { type: 'titleAction', choice: 'defend' };
+      }
+      case 'classChange':
+        return { type: 'cancel' };
+      default:
+        return null;
+    }
+  }
+
+  // =========================================================================
+  // まとめて回す
+  // =========================================================================
+  sim.many = function (options) {
+    const o = options || {};
+    const n = o.n || 1000;
+    const seed0 = o.seed0 === undefined ? 1 : o.seed0;
+    const rows = [];
+    for (let i = 0; i < n; i += 1) {
+      rows.push(sim.playOne(Object.assign({}, o, { seed: seed0 + i })));
+    }
+    return rows;
+  };
+
+  sim.stats = function (rows) {
+    const spins = rows.map((r) => r.spins).sort((a, b) => a - b);
+    const ages = rows.map((r) => r.age).sort((a, b) => a - b);
+    const totals = rows.map((r) => r.total).sort((a, b) => b - a); // 大きい順
+    const titled = rows.filter((r) => r.title);
+    const defenses = titled.map((r) => r.defenses).sort((a, b) => a - b);
+    const endings = {};
+    for (const row of rows) endings[row.ending] = (endings[row.ending] || 0) + 1;
+
+    return {
+      n: rows.length,
+      titleRate: titled.length / rows.length,
+      domesticRate: rows.filter((r) => r.domesticTitle).length / rows.length,
+      pacificRate: rows.filter((r) => r.pacificTitle).length / rows.length,
+      worldRate: rows.filter((r) => r.worldTitle).length / rows.length,
+      spinMedian: sim.percentile(spins, 0.5),
+      spinP90: sim.percentile(spins, 0.9),
+      spinMax: spins[spins.length - 1] || 0,
+      spinMean: Dopa.util.round(Dopa.util.average(spins), 2),
+      ageMedian: sim.percentile(ages, 0.5),
+      age34Rate: rows.filter((r) => r.age >= 34).length / rows.length,
+      topTotal1: Dopa.util.round(Dopa.util.average(totals.slice(0, Math.max(1, Math.round(rows.length * 0.01)))), 2),
+      topTotal01: Dopa.util.round(Dopa.util.average(totals.slice(0, Math.max(1, Math.round(rows.length * 0.001)))), 2),
+      totalMean: Dopa.util.round(Dopa.util.average(totals), 2),
+      endings,
+      doctorStopRate: (endings.doctorStop || 0) / rows.length,
+      advisedRate: (endings.advised || 0) / rows.length,
+      ageLimitRate: (endings.ageLimit || 0) / rows.length,
+      honorableAmongTitled: titled.length ? titled.filter((r) => r.ending === 'honorable').length / titled.length : 0,
+      defenseMedian: sim.percentile(defenses, 0.5),
+      defense10Rate: titled.length ? titled.filter((r) => r.defenses >= 10).length / titled.length : 0,
+      savedRate: rows.filter((r) => r.saved).length / rows.length,
+    };
+  };
+
+  // 上位の帯の中で、ある条件に当たる割合（I8 に使う）
+  sim.topShare = function (rows, p, test) {
+    const sorted = rows.slice().sort((a, b) => b.total - a.total);
+    const count = Math.max(1, Math.round(rows.length * p));
+    const top = sorted.slice(0, count);
+    return {
+      top: top.filter(test).length / top.length,
+      all: rows.filter(test).length / rows.length,
+      count,
+    };
+  };
+
+  Dopa.sim = sim;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
