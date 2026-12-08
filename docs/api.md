@@ -1,6 +1,8 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-08（M0。PO が置いた初版。以後の変更は PM の承認が要る）
+更新日：2026-12-08（M1 で PM が追記。初版は M0 で PO が置いた）
+
+M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
 エンジン（`src/engine/`）とUI（`src/ui/`）が同時に作れるように、両者の境目を決めます。M2 はこの約束に沿った仮のエンジンで画面を作り、M3 で本物とつなぎます。
 
@@ -59,11 +61,12 @@ Dopa.engine.actions(state) -> [action] // いま出せる操作（UI はこれ�
 | `seniors` | 先輩選択 | `chooseSeniors`、`back` |
 | `gym` | ジム選択 | `chooseGym`、`back` |
 | `rankAnnounce` | 序列の発表 | `next` |
-| `term` | 練習（スピン） | `spin` |
+| `term` | 練習（スピン） | `spin`、`quit`（自分でやめられるときだけ） |
 | `proTest` | プロテスト | `next`（再受験するかを聞くときは `answer`） |
 | `promote` | 昇格・ランカー入り・挑戦の声 | `next` |
 | `titleChoice` | 王座を獲ったあとの選択 | `titleAction` |
 | `advice` | 引退勧告 | `answer`（`accept` / `refuse`） |
+| `injury` | 怪我の知らせ（中傷・重傷のときだけ。軽傷は帯だけ） | `next` |
 | `milestone` | 節目のまとめ（克服・開眼・継承） | `next` |
 | `classChange` | 階級の変更 | `chooseWeightClass`、`cancel` |
 | `transfer` | ジムの移籍の話 | `answer` |
@@ -71,6 +74,8 @@ Dopa.engine.actions(state) -> [action] // いま出せる操作（UI はこれ�
 
 - **何も起きなかった節目のまとめは出さない**（企画書 V3）。`milestone` は、克服・開眼・継承・成長型の判明のどれかがあるときだけ入る
 - `rankAnnounce` は、段階の最初の期と立場が変わった期だけ入る（序列のあるジムだけ）
+- 止まる画面は `state.queue`（待ち行列）に積む。`state.phase` は待ち行列の先頭で、空なら `term`。いまの画面に出す中身は `view.current`（待ち行列の先頭のデータ）に入る
+- `titleChoice` は毎期は出さない（企画書 V2）。王座を獲った期と、勇退の条件を満たした期に出る。それ以外の期は「防衛を続ける」とみなして `spin` で流す
 
 ## 5. 操作（action）
 
@@ -115,6 +120,20 @@ UI は events を順に演出します。エンジンは、演出に要る値を
 | `adviceOffered` | `reason`、`chance`、`refusals` |
 | `retired` | `ending`、`saved`（保存するかどうか） |
 | `rejected` | `reason` |
+| `titleDefended` | `title`、`titleLabel`、`weightClass`、`defenses` |
+
+M1 で足したイベント（どれも新しい知らせで、既存のものの意味は変えていない）。
+
+| type | 主な中身 |
+| --- | --- |
+| `boxerCreated` | `name`、`style`、`height`、`reach`、`genius`、`fitClasses`、`perks` |
+| `proTestResult` | `passed`、`exempt`、`license`、`startClass`、`total`、`need`、`attempts` |
+| `transferred` | `gym`、`name` |
+| `adviceRefused` | `refusals` |
+| `titleVacated` | `title`、`to`（返上して挑む上の王座。階級変更のときは null） |
+| `classChanged` | `from`、`to`、`changes`（通算の変更回数） |
+| `declined` | `changes`（劣化で下がった能力ごとの幅） |
+| `finished` | （結果カードで `finish` を押したとき） |
 
 ## 7. view（画面が読む形）
 
@@ -130,7 +149,13 @@ UI は events を順に演出します。エンジンは、演出に要る値を
   zone: { active, terms },
   seniors: [{ id, name, bonus, affinity }],
   choices: [...],                                    // いまの画面の選択肢（カードなど）
-  result: { ... }                                    // phase === 'result' のとき
+  result: { ... },                                   // phase === 'result' のとき
+  // M1 で足したもの
+  modeLabel,                                         // モードの表示名
+  total, totalRank,                                  // 総合（切り捨て）とそのランク
+  queue: [phase, ...],                               // これから出る画面の並び
+  current,                                           // いまの画面のデータ（待ち行列の先頭）
+  ending                                             // 引退の形（引退していなければ null）
 }
 ```
 
@@ -143,7 +168,10 @@ UI は events を順に演出します。エンジンは、演出に要る値を
 Dopa.save.toRecord(state) -> record | null   // 保存しない引退なら null
 Dopa.save.serialize(records) -> string
 Dopa.save.parse(string) -> { records, broken }
+Dopa.save.summary(records) -> { count, titleHolders, defenses, bestTitle, bestTotal, bestStreak, honorable, record }
 ```
+
+`Dopa.save.summary` は名鑑の先頭に出す通算の記録（企画書「記録と称号」）。M1 で追加。
 
 - 保存するのは、ドクターストップ以外で引退した選手（企画書「引退」）
 - キーは `dopaken.v1`。効果音の設定は `dopaken.v1.sound`、前回の設定は `dopaken.v1.last`、控えは `dopaken.v1.bak`
@@ -173,6 +201,21 @@ Dopa.save.parse(string) -> { records, broken }
 | `?selftest` | 画面内の自己テストを走らせる |
 | `?sim` | 同じエンジンで数万人分を回し、結果を出す |
 | `?name=long` | 選手の名前を8文字の見本にする（名前の折れの確認） |
+
+## 9.5 バランス検証の入口（M1 で追加）
+
+```js
+Dopa.sim.playOne(options) -> summary     // 1人分の自動プレイ
+Dopa.sim.many(options) -> [summary]      // n 人分
+Dopa.sim.stats(rows) -> stats            // 王座獲得率、スピン数、引退の形などのまとめ
+Dopa.sim.topShare(rows, p, test) -> ...  // 上位の帯での割合（I8 に使う）
+```
+
+`options` は `seed` / `mode` / `policy` / `advice` / `seniorBonus` / `style` / `weightClass` / `gym`。
+
+- `policy`：`'defend'`（防衛を続けて、勇退の条件を満たしたら勇退）／`'moveUp'`（必ず返上して上へ）／`'mixed'`（若いうちは上へ、年がいったら勇退）
+- `advice`：`'accept'`（勧告をすべて受ける）／`'refuse'`（3回とも断る）
+- ブラウザの `?sim` と `tools/sim.mjs` が同じこのコードを使う（`docs/dev-plan.md` 8節）
 
 ## 10. 変えるとき
 

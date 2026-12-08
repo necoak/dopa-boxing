@@ -135,13 +135,16 @@ fitByHeight: [
 
 
 const weightClasses = [
-{ key: 'minimum', label: 'ミニマム級', limitKg: 47.6, depth: 2, koRate: 0.7, domesticWall: 2, pacificWall: 0, worldWall: -4 },
-{ key: 'fly', label: 'フライ級', limitKg: 50.8, depth: 2, koRate: 0.8, domesticWall: 2, pacificWall: 0, worldWall: -3 },
-{ key: 'bantam', label: 'バンタム級', limitKg: 53.5, depth: 3, koRate: 0.9, domesticWall: 3, pacificWall: 1, worldWall: -2 },
-{ key: 'feather', label: 'フェザー級', limitKg: 57.2, depth: 1, koRate: 1.0, domesticWall: 1, pacificWall: 0, worldWall: 0 },
-{ key: 'light', label: 'ライト級', limitKg: 61.2, depth: 0, koRate: 1.1, domesticWall: 0, pacificWall: 1, worldWall: 3 },
-{ key: 'welter', label: 'ウェルター級', limitKg: 66.7, depth: -2, koRate: 1.2, domesticWall: -2, pacificWall: 2, worldWall: 6 },
-{ key: 'middle', label: 'ミドル級', limitKg: 72.6, depth: -3, koRate: 1.3, domesticWall: -3, pacificWall: 3, worldWall: 9 },
+
+
+
+{ key: 'minimum', label: 'ミニマム級', limitKg: 47.6, depth: 1, koRate: 0.7, domesticWall: 2, pacificWall: -2, worldWall: -9 },
+{ key: 'fly', label: 'フライ級', limitKg: 50.8, depth: 1, koRate: 0.8, domesticWall: 2, pacificWall: -2, worldWall: -8 },
+{ key: 'bantam', label: 'バンタム級', limitKg: 53.5, depth: 1, koRate: 0.9, domesticWall: 2, pacificWall: -1, worldWall: -6 },
+{ key: 'feather', label: 'フェザー級', limitKg: 57.2, depth: 1, koRate: 1.0, domesticWall: 1, pacificWall: 0, worldWall: -1 },
+{ key: 'light', label: 'ライト級', limitKg: 61.2, depth: 0, koRate: 1.1, domesticWall: 0, pacificWall: 2, worldWall: 5 },
+{ key: 'welter', label: 'ウェルター級', limitKg: 66.7, depth: -1, koRate: 1.2, domesticWall: -1, pacificWall: 4, worldWall: 10 },
+{ key: 'middle', label: 'ミドル級', limitKg: 72.6, depth: -1, koRate: 1.3, domesticWall: -1, pacificWall: 6, worldWall: 14 },
 ];
 
 
@@ -164,14 +167,16 @@ up: [
 
 
 const reel = {
+
+
 tiers: [
-{ key: 'none', label: '伸びなし', growth: [0, 0], prob: 0.12 },
-{ key: 'small', label: '小', growth: [1, 1], prob: 0.38 },
-{ key: 'mid', label: '中', growth: [2, 3], prob: 0.30 },
-{ key: 'big', label: '大', growth: [4, 5], prob: 0.13 },
-{ key: 'huge', label: '特大', growth: [6, 8], prob: 0.05 },
-{ key: 'superHuge', label: '超特大', growth: [10, 12], prob: 0.018 },
-{ key: 'dopa', label: 'ドパ級', growth: [15, 20], prob: 0.002 },
+{ key: 'none', label: '伸びなし', growth: [0, 0], prob: 0.202 },
+{ key: 'small', label: '小', growth: [1, 1], prob: 0.442 },
+{ key: 'mid', label: '中', growth: [2, 3], prob: 0.24 },
+{ key: 'big', label: '大', growth: [3, 4], prob: 0.075 },
+{ key: 'huge', label: '特大', growth: [5, 6], prob: 0.028 },
+{ key: 'superHuge', label: '超特大', growth: [8, 10], prob: 0.012 },
+{ key: 'dopa', label: 'ドパ級', growth: [13, 16], prob: 0.001 },
 ],
 bigTierFrom: 'big',
 hugeTierFrom: 'huge',
@@ -224,9 +229,11 @@ startMinusRate: 0.1,
 
 
 const growthTypes = [
-{ key: 'early', label: '早熟', rate: 0.30, byStage: { highschool: 1.3, cb: 1.1, a: 0.7, ranked: 0.5 } },
-{ key: 'normal', label: '普通', rate: 0.45, byStage: { highschool: 1.0, cb: 1.2, a: 1.0, ranked: 0.8 } },
-{ key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 0.8, cb: 0.9, a: 1.2, ranked: 1.3 } },
+
+
+{ key: 'early', label: '早熟', rate: 0.30, byStage: { highschool: 1.7, cb: 1.4, a: 0.7, ranked: 0.35 } },
+{ key: 'normal', label: '普通', rate: 0.45, byStage: { highschool: 1.4, cb: 1.5, a: 1.0, ranked: 0.55 } },
+{ key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 1.0, cb: 1.0, a: 1.4, ranked: 1.1 } },
 ];
 
 
@@ -257,7 +264,7 @@ key: 'rich',
 label: '金満ジム',
 nameSuffixes: ['プロモーション', 'スポーツジム'],
 hasRank: true,
-rankThresholdOffset: 10,
+rankThresholdOffset: 8,
 training: { ace: 1.35, second: 1.0, buried: 0.4 },
 insight: 0.9,
 matchmaking: 1.6,
@@ -272,10 +279,13 @@ label: '根性ジム',
 nameSuffixes: ['拳闘会', '拳友会'],
 hasRank: false,
 
-trainingByRecovery: { base: 0.9, at: 40, perPoint: 0.010, min: 0.7, max: 1.5 },
+
+
+
+trainingByRecovery: { base: 1.0, at: 25, perPoint: 0.021, min: 0.75, max: 1.9 },
 insight: 2.0,
-matchmaking: 0.6,
-injury: 2.0,
+matchmaking: 0.8,
+injury: 1.4,
 evaluation: 0,
 stars: { training: null, insight: 3, matchmaking: 1, safety: 1 },
 note: '頑固な老会長のジム。金はないが王者も出している。開花が期待できるが、怪我が多くマッチメイクが弱い',
@@ -285,7 +295,7 @@ key: 'science',
 label: '科学ジム',
 nameSuffixes: ['アスリートラボ', 'ボクシングラボ'],
 hasRank: false,
-training: { ace: 1.3, second: 1.3, buried: 1.3 },
+training: { ace: 1.15, second: 1.15, buried: 1.15 },
 insight: 0.5,
 matchmaking: 0.9,
 injury: 0.6,
@@ -321,10 +331,16 @@ confirmBelowRate: 0.2,
 
 const gymRank = {
 
-thresholdByStage: { highschool: 30, cb: 45, a: 58, ranked: 68 },
+
+
+
+
+
+thresholdByStage: { highschool: 26, cb: 43, a: 56, ranked: 71 },
 secondOffset: -8,
 
-logisticScale: 2.86,
+
+logisticScale: 4.5,
 aceKeepsUntilClassUp: true,
 buried: { opponentBonus: 2, noFightRate: 0.3 },
 ace: { opponentBonus: -2 },
@@ -367,19 +383,46 @@ kinds: [
 { key: 'b6', label: '6回戦', opponent: 50, rounds: 6, growth: 1.2 },
 { key: 'a10', label: '10回戦', opponent: 58, rounds: 10, growth: 1.5 },
 { key: 'rankingBout', label: 'ランキング戦', opponent: 65, rounds: 10, growth: 1.6, big: true },
-{ key: 'titleDomestic', label: '国内王座戦', opponent: 72, rounds: 12, growth: 2.0, big: true },
-{ key: 'titlePacific', label: '環太平洋王座戦', opponent: 80, rounds: 12, growth: 2.0, big: true },
-{ key: 'titleWorld', label: '世界王座戦', opponent: 88, rounds: 12, growth: 2.0, big: true },
+
+
+{ key: 'titleDomestic', label: '国内王座戦', opponent: 73, rounds: 12, growth: 2.0, big: true },
+{ key: 'titlePacific', label: '環太平洋王座戦', opponent: 92, rounds: 12, growth: 2.0, big: true },
+{ key: 'titleWorld', label: '世界王座戦', opponent: 114, rounds: 12, growth: 2.0, big: true },
 { key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true },
 ],
 defenseOpponentPerCount: 1.5,
 
+
+strengthBands: [
+{ key: 'clear', label: '力の差がある', from: 6 },
+{ key: 'favored', label: 'やや有利', from: 2 },
+{ key: 'even', label: '互角', from: -2 },
+{ key: 'tough', label: '強敵', from: -6 },
+{ key: 'wall', label: '格上', from: -999 },
+],
+
+
+roundShow: {
+punchesBase: 8,
+punchesPerSpeed: 0.55,
+punchJitter: 4,
+landedBase: 0.12,
+landedPerTechnique: 0.005,
+takenBase: 0.32,
+takenPerDefense: -0.004,
+downRatePerDiff: 0.012,
+downRateMax: 0.25,
+},
+
+
+
+
 results: [
-{ key: 'koWin', label: 'KO勝ち', growth: 4, rankDelta: 2, injuryRate: 0.5 },
-{ key: 'tkoWin', label: 'TKO勝ち', growth: 4, rankDelta: 2, injuryRate: 0.5 },
-{ key: 'decisionWin', label: '判定勝ち', growth: 2, rankDelta: 1, injuryRate: 0.8 },
-{ key: 'draw', label: 'ドロー', growth: 1, rankDelta: 0, injuryRate: 1.0 },
-{ key: 'decisionLoss', label: '判定負け', growth: 1, rankDelta: -1, injuryRate: 1.2 },
+{ key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5 },
+{ key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5 },
+{ key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8 },
+{ key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0 },
+{ key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2 },
 { key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0 },
 { key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0 },
 ],
@@ -391,6 +434,11 @@ tournaments: [
 { key: 'spring', label: '拳聖旗' },
 { key: 'autumn', label: '若鷲杯' },
 ],
+
+
+
+roundOpponents: [20, 28, 36, 45],
+logisticScale: 4,
 
 stages: [
 { key: 'prefLose', label: '県大会で敗退', growth: 0, evaluation: 0, license: null },
@@ -411,9 +459,11 @@ base: { fight: 0.10, training: 0.03 },
 recoveryFactor: { at: 20, perPoint: 0.008, min: 0.3 },
 
 severity: [
-{ key: 'light', label: '軽傷', rate: 0.60, nextTrainingRate: 0.7 },
+
+
+{ key: 'light', label: '軽傷', rate: 0.63, nextTrainingRate: 0.7 },
 { key: 'mid', label: '中傷', rate: 0.33, trainingRate: 0.5, noFight: true, rankDelta: -1 },
-{ key: 'severe', label: '重傷', rate: 0.07, retire: 'doctorStop' },
+{ key: 'severe', label: '重傷', rate: 0.04, retire: 'doctorStop' },
 ],
 severeAfterKoLossMultiplier: 2,
 
@@ -481,9 +531,16 @@ fightPowerPerPercent: 0.2,
 fightPowerCap: 3,
 
 evaluationBonus: {
-byBestTitle: { world: 8, pacific: 5, domestic: 3, ranked: 1, none: 0 },
-perDefense: 1,
-defenseCap: 5,
+
+
+
+
+byBestTitle: { world: 4, pacific: 4, domestic: 4, ranked: 1, none: 0 },
+
+
+
+perDefense: 4,
+defenseCap: 16,
 honorableRetire: 3,
 },
 
@@ -510,12 +567,31 @@ classes: [
 ],
 rankedEntry: { evaluation: 62, noLossInLast: 2 },
 
+
+evaluation: {
+averageWeight: 0.5,
+topCount: 2,
+topWeight: 0.5,
+perWin: 0.5,
+perKoWin: 0.3,
+perStreak: 0.4,
+perLoss: -0.8,
+perAmateurStage: 1.0,
+recordCap: 12,
+recordFloor: -8,
+},
+
+adviceEvaluationBase: { highschool: 0, cb: 44, a: 56, ranked: 62 },
+
 ranking: {
 entryPosition: 10,
 top: 1,
 challengeFrom: 3,
 challengeRate: 0.25,
 challengeRateAtTop: 0.5,
+
+
+opponentPerStep: 0.8,
 
 stages: ['圏外', 'ランカー', '挑戦圏', '指名挑戦者'],
 },
@@ -532,8 +608,10 @@ advice: {
 maxRefusals: 3,
 conditions: [
 { key: 'losingStreak', note: '2連敗以上で、評価がその級の基準を下回る', streak: 2 },
-{ key: 'noWin', note: '28歳以上で、2期続けて勝ちがない', age: 28, terms: 2 },
-{ key: 'oldNoTitle', note: '30歳以上で、王座を保持していない', age: 30 },
+
+
+{ key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', age: 25, terms: 2 },
+{ key: 'oldNoTitle', note: '26歳以上で、王座を保持していない', age: 26 },
 { key: 'declined', note: '劣化で総合がピーク時より15以上下がった', dropFromPeak: 15 },
 ],
 hopelessRate: 0.05,
@@ -579,7 +657,7 @@ abilityCap: 100,
 opponentOffset: 0,
 injuryRate: 1.0,
 severeInjury: true,
-proTestTotal: 40,
+proTestTotal: 28,
 declineStartAge: 26,
 adviceAgeOffset: 0,
 adviceNoWinTerms: 2,
@@ -593,12 +671,12 @@ key: 'easy',
 label: '接待',
 hugeMultiplier: 1.6,
 zoneRate: 0.20,
-growthRate: 0.8,
+growthRate: 0.95,
 abilityCap: 85,
 opponentOffset: -8,
 injuryRate: 0.7,
 severeInjury: true,
-proTestTotal: 34,
+proTestTotal: 24,
 declineStartAge: 28,
 adviceAgeOffset: 2,
 adviceNoWinTerms: 3,
@@ -612,12 +690,12 @@ key: 'veryEasy',
 label: '超接待',
 hugeMultiplier: 2.5,
 zoneRate: 0.30,
-growthRate: 0.65,
+growthRate: 0.9,
 abilityCap: 75,
 opponentOffset: -12,
 injuryRate: 0.5,
 severeInjury: false,
-proTestTotal: 30,
+proTestTotal: 20,
 declineStartAge: 30,
 adviceAgeOffset: 4,
 adviceNoWinTerms: 4,
@@ -635,6 +713,17 @@ note: 'いちばん王座を獲りやすい。ドクターストップで終わ�
 
 const result = {
 maxTitles: 3,
+
+
+nicknames: [
+{ key: 'thunder', label: '雷電', cond: { koRate: 0.7, minFights: 8 } },
+{ key: 'gale', label: '疾風', cond: { streak: 10 } },
+{ key: 'wall', label: '鉄壁', cond: { ability: 'defense', min: 75 } },
+{ key: 'anvil', label: '不倒', cond: { ability: 'toughness', min: 75 } },
+{ key: 'blade', label: '妙手', cond: { ability: 'technique', min: 75 } },
+{ key: 'furnace', label: '不屈', cond: { refusedAdvice: 1 } },
+{ key: 'veteran', label: '歴戦', cond: { minFights: 25 } },
+],
 titles: [
 { key: 'worldChampion', label: '世界王者', note: '世界王座を獲った', cond: { bestTitle: 'world' } },
 { key: 'pacificChampion', label: '環太平洋王者', note: '環太平洋王座を獲った', cond: { bestTitle: 'pacific' } },
@@ -691,6 +780,3510 @@ result,
 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/engine/config.js
+</script>
+<script>
+/* ---- src/engine/util.js ---- */
+'use strict';
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const util = {};
+
+util.clamp = function (value, min, max) {
+if (value < min) return min;
+if (value > max) return max;
+return value;
+};
+
+
+util.show = function (value) {
+return Math.floor(value);
+};
+
+
+util.rankOf = function (value) {
+const ranks = Dopa.config.ranks;
+const v = util.show(value);
+for (const r of ranks) if (v >= r.min) return r.rank;
+return ranks[ranks.length - 1].rank;
+};
+
+
+util.rankScore = function (rank) {
+const ranks = Dopa.config.ranks;
+const i = ranks.findIndex((r) => r.rank === rank);
+return i < 0 ? 0 : ranks.length - 1 - i;
+};
+
+util.average = function (values) {
+if (!values.length) return 0;
+let sum = 0;
+for (const v of values) sum += v;
+return sum / values.length;
+};
+
+
+util.total = function (abilities) {
+return util.average(Dopa.config.abilityKeys.map((k) => abilities[k]));
+};
+
+
+util.topAverage = function (abilities, n) {
+const values = Dopa.config.abilityKeys.map((k) => abilities[k]).sort((a, b) => b - a);
+return util.average(values.slice(0, n));
+};
+
+
+util.logistic = function (diff, scale) {
+return 1 / (1 + Math.exp(-diff / scale));
+};
+
+util.find = function (list, key) {
+for (const item of list) if (item.key === key) return item;
+return null;
+};
+
+util.keyed = function (list) {
+const out = {};
+for (const item of list) out[item.key] = item;
+return out;
+};
+
+
+
+util.clone = function (value) {
+if (value === null || typeof value !== 'object') return value;
+if (Array.isArray(value)) {
+const out = new Array(value.length);
+for (let i = 0; i < value.length; i += 1) out[i] = util.clone(value[i]);
+return out;
+}
+const out = {};
+for (const key of Object.keys(value)) {
+const v = value[key];
+if (v === undefined) continue;
+out[key] = util.clone(v);
+}
+return out;
+};
+
+
+util.round = function (value, digits) {
+const p = Math.pow(10, digits || 0);
+return Math.round(value * p) / p;
+};
+
+Dopa.util = util;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/util.js
+</script>
+<script>
+/* ---- src/engine/rng.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+
+function toSeed(value) {
+if (typeof value === 'number' && Number.isFinite(value)) return value >>> 0;
+const text = String(value === undefined || value === null ? '' : value);
+let h = 2166136261 >>> 0;
+for (let i = 0; i < text.length; i += 1) {
+h ^= text.charCodeAt(i);
+h = Math.imul(h, 16777619);
+}
+return h >>> 0;
+}
+
+function create(seed) {
+let a = toSeed(seed);
+
+
+function next() {
+a = (a + 0x6d2b79f5) >>> 0;
+let t = Math.imul(a ^ (a >>> 15), 1 | a);
+t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+const rng = {
+next,
+
+int(n) {
+if (n <= 0) return 0;
+return Math.floor(next() * n);
+},
+
+between(min, max) {
+if (max <= min) return min;
+return min + Math.floor(next() * (max - min + 1));
+},
+
+float(min, max) {
+return min + next() * (max - min);
+},
+chance(p) {
+if (p <= 0) return false;
+if (p >= 1) return true;
+return next() < p;
+},
+pick(list) {
+if (!list || !list.length) return null;
+return list[Math.floor(next() * list.length)];
+},
+
+weighted(list, weightOf) {
+if (!list || !list.length) return null;
+const weight = weightOf || ((item) => (item.rate !== undefined ? item.rate : item.prob));
+let sum = 0;
+for (const item of list) sum += Math.max(0, weight(item));
+if (sum <= 0) return list[0];
+let r = next() * sum;
+for (const item of list) {
+r -= Math.max(0, weight(item));
+if (r < 0) return item;
+}
+return list[list.length - 1];
+},
+
+shuffle(list) {
+const out = list.slice();
+for (let i = out.length - 1; i > 0; i -= 1) {
+const j = Math.floor(next() * (i + 1));
+const t = out[i];
+out[i] = out[j];
+out[j] = t;
+}
+return out;
+},
+save() {
+return a >>> 0;
+},
+};
+
+return rng;
+}
+
+Dopa.rng = { create, toSeed };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/rng.js
+</script>
+<script>
+/* ---- src/engine/boxer.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const boxer = {};
+
+
+
+const FAMILY = ['鉄火', '風間', '岩倉', '黒瀬', '天童', '轟', '雷堂', '氷室', '紅林', '白鷺', '剛田', '疾川', '虎丸', '狼谷', '静間'];
+const GIVEN = ['一真', '隼人', '拳正', '剛', '勇気', '大地', '誠', '海斗', '翔', '龍之介', '蓮', '武', '颯', '稜', '新'];
+
+boxer.randomName = function (rng) {
+return rng.pick(FAMILY) + rng.pick(GIVEN);
+};
+
+
+boxer.cleanName = function (name, rng) {
+let text = typeof name === 'string' ? name : '';
+
+text = text.replace(/[\u0000-\u001f\u007f\u0080-\u009f]/g, '').trim();
+if (!text) return boxer.randomName(rng);
+const max = Dopa.config.create.nameMaxLength;
+return Array.from(text).slice(0, max).join('');
+};
+
+boxer.style = function (key) {
+return Dopa.util.find(Dopa.config.styles, key) || Dopa.config.styles[0];
+};
+
+
+
+boxer.roll = function (rng, options) {
+const config = Dopa.config;
+const mode = options.mode;
+const style = boxer.style(options.style);
+const phys = config.physique;
+
+
+const height = rng.between(phys.height.min, phys.height.max);
+const offset = rng.between(phys.reachOffset.min, phys.reachOffset.max);
+const reach = height + offset;
+const fitClasses = Dopa.weight.fitClasses(height);
+
+
+const abilities = {};
+for (const key of config.abilityKeys) {
+abilities[key] = rng.between(config.create.initialAbility.min, config.create.initialAbility.max);
+}
+
+for (const key of style.bonus) abilities[key] += config.create.styleBonus;
+
+const rb = phys.reachBonus;
+let reachKind = 'even';
+if (offset >= rb.threshold) {
+reachKind = 'long';
+for (const key of rb.long) abilities[key] += rng.between(rb.min, rb.max);
+} else if (offset <= -rb.threshold) {
+reachKind = 'short';
+for (const key of rb.short) abilities[key] += rng.between(rb.min, rb.max);
+}
+
+
+const growthType = rng.weighted(config.growthTypes).key;
+
+
+const genius = rng.chance(mode.geniusRate);
+const perks = [];
+if (genius) {
+for (const key of config.abilityKeys) abilities[key] += mode.geniusBonus;
+
+perks.push(rng.pick(config.perks.rare).key);
+} else {
+
+if (rng.chance(config.create.startPerkRate)) perks.push(rng.pick(config.perks.talents).key);
+if (rng.chance(config.create.startMinusRate)) perks.push(rng.pick(config.perks.minus).key);
+}
+
+
+for (const key of config.abilityKeys) {
+abilities[key] = Dopa.util.clamp(abilities[key], 0, mode.abilityCap);
+}
+
+return {
+name: boxer.cleanName(options.name, rng),
+style: style.key,
+height,
+reach,
+reachKind,
+fitClasses,
+growthType,
+genius,
+abilities,
+perks,
+};
+};
+
+Dopa.boxer = boxer;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/boxer.js
+</script>
+<script>
+/* ---- src/engine/weight.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const weight = {};
+
+weight.list = function () {
+return Dopa.config.weightClasses;
+};
+
+weight.indexOf = function (key) {
+return Dopa.config.weightClasses.findIndex((c) => c.key === key);
+};
+
+weight.get = function (key) {
+return Dopa.util.find(Dopa.config.weightClasses, key);
+};
+
+
+weight.fitClasses = function (height) {
+const rows = Dopa.config.physique.fitByHeight;
+for (const row of rows) if (height <= row.maxHeight) return row.classes.slice();
+return rows[rows.length - 1].classes.slice();
+};
+
+
+weight.diffFromFit = function (fitClasses, key) {
+const idx = weight.indexOf(key);
+let best = null;
+for (const fit of fitClasses) {
+const d = idx - weight.indexOf(fit);
+if (best === null || Math.abs(d) < Math.abs(best)) best = d;
+}
+return best === null ? 0 : best;
+};
+
+
+weight.selectable = function (fitClasses) {
+const classes = Dopa.config.weightClasses;
+const range = Dopa.config.classShift.selectableRange;
+const indexes = fitClasses.map((k) => weight.indexOf(k));
+const min = Dopa.util.clamp(Math.min.apply(null, indexes) - range, 0, classes.length - 1);
+const max = Dopa.util.clamp(Math.max.apply(null, indexes) + range, 0, classes.length - 1);
+const out = [];
+for (let i = min; i <= max; i += 1) out.push(classes[i].key);
+return out;
+};
+
+
+weight.shift = function (fitClasses, key, perks) {
+const cfg = Dopa.config.classShift;
+const diff = weight.diffFromFit(fitClasses, key);
+const out = { diff, staminaToughnessRate: 1, injuryRate: 1, powerRate: 1, opponentBonus: 0 };
+if (diff === 0) return out;
+const has = (k) => !!perks && perks.indexOf(k) >= 0;
+if (diff < 0) {
+
+if (has('weightMaster')) return out;
+const row = cfg.down.find((r) => r.diff === Math.abs(diff)) || cfg.down[cfg.down.length - 1];
+const mul = has('weightTrouble') ? Dopa.util.find(Dopa.config.perks.minus, 'weightTrouble').effect.downPenaltyMultiplier : 1;
+
+out.staminaToughnessRate = Dopa.util.clamp(1 - (1 - row.staminaToughnessRate) * mul, 0, 1);
+out.injuryRate = 1 + (row.injuryRate - 1) * mul;
+} else {
+const row = cfg.up.find((r) => r.diff === diff) || cfg.up[cfg.up.length - 1];
+out.powerRate = row.powerRate;
+out.opponentBonus = row.opponentBonus;
+}
+return out;
+};
+
+Dopa.weight = weight;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/weight.js
+</script>
+<script>
+/* ---- src/engine/gym.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const gym = {};
+
+
+const PREFIX = ['青嵐', '不動', '曙', '剛心', '大鷲', '黎明', '蒼天', '轟雷', '金剛', '白虎', '紅蓮', '鋼羅', '疾雷', '天雲', '巌', '朔風'];
+
+gym.get = function (key) {
+return Dopa.util.find(Dopa.config.gyms, key);
+};
+
+
+gym.candidates = function (rng) {
+const all = Dopa.config.gyms;
+const always = all.filter((g) => g.always).map((g) => g.key);
+const rest = all.filter((g) => !g.always).map((g) => g.key);
+const pickCount = Dopa.config.gymSelect.candidates - always.length;
+const picked = rng.shuffle(rest).slice(0, Math.max(0, pickCount));
+
+const chosen = always.concat(picked);
+return all.filter((g) => chosen.indexOf(g.key) >= 0).map((g) => g.key);
+};
+
+gym.makeName = function (rng, key) {
+const def = gym.get(key);
+return rng.pick(PREFIX) + rng.pick(def.nameSuffixes);
+};
+
+
+gym.rankThreshold = function (key, stage) {
+const def = gym.get(key);
+const base = Dopa.config.gymRank.thresholdByStage[stage];
+return base + (def.rankThresholdOffset || 0);
+};
+
+
+gym.aceChance = function (key, total, stage) {
+const def = gym.get(key);
+if (!def.hasRank) return 1;
+return Dopa.util.logistic(total - gym.rankThreshold(key, stage), Dopa.config.gymRank.logisticScale);
+};
+
+
+gym.secondOrBetterChance = function (key, total, stage) {
+const def = gym.get(key);
+if (!def.hasRank) return 1;
+const ace = gym.aceChance(key, total, stage);
+const second = Dopa.util.logistic(
+total - (gym.rankThreshold(key, stage) + Dopa.config.gymRank.secondOffset),
+Dopa.config.gymRank.logisticScale
+);
+return ace + (1 - ace) * second;
+};
+
+
+
+gym.judgeRank = function (rng, key, total, stage, currentRank, keepAce) {
+const def = gym.get(key);
+if (!def.hasRank) return null;
+if (keepAce && currentRank === 'ace' && Dopa.config.gymRank.aceKeepsUntilClassUp) return 'ace';
+if (rng.chance(gym.aceChance(key, total, stage))) return 'ace';
+const secondChance = Dopa.util.logistic(
+total - (gym.rankThreshold(key, stage) + Dopa.config.gymRank.secondOffset),
+Dopa.config.gymRank.logisticScale
+);
+if (rng.chance(secondChance)) return 'second';
+return 'buried';
+};
+
+
+gym.drawLottery = function (rng, key) {
+const def = gym.get(key);
+if (!def.lottery) return null;
+const row = rng.weighted(def.lottery);
+return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone };
+};
+
+
+
+gym.spiritTrainingRate = function (recovery) {
+const t = gym.get('spirit').trainingByRecovery;
+return Dopa.util.clamp(t.base + (recovery - t.at) * t.perPoint, t.min, t.max);
+};
+
+
+gym.trainingRate = function (key, rank, abilities, lottery) {
+const def = gym.get(key);
+if (def.trainingByRecovery) return gym.spiritTrainingRate(abilities.recovery);
+if (def.lottery) return lottery ? lottery.training : 1;
+if (!def.hasRank) return def.training.ace;
+return def.training[rank || 'second'];
+};
+
+
+gym.opponentBonus = function (rank) {
+const cfg = Dopa.config.gymRank;
+if (rank === 'ace') return cfg.ace.opponentBonus;
+if (rank === 'buried') return cfg.buried.opponentBonus;
+return 0;
+};
+
+
+gym.transferOffer = function (rng, currentKey, at) {
+if (Dopa.config.gymTransfer.offerAt.indexOf(at) < 0) return null;
+if (!rng.chance(Dopa.config.gymTransfer.offerRate)) return null;
+const others = Dopa.config.gyms.filter((g) => g.key !== currentKey).map((g) => g.key);
+const key = rng.pick(others);
+return { key, label: gym.get(key).label, name: gym.makeName(rng, key) };
+};
+
+Dopa.gym = gym;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/gym.js
+</script>
+<script>
+/* ---- src/engine/slot.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const slot = {};
+
+slot.tiers = function () {
+return Dopa.config.reel.tiers;
+};
+
+slot.tierIndex = function (key) {
+return Dopa.config.reel.tiers.findIndex((t) => t.key === key);
+};
+
+
+
+
+slot.tierProbabilities = function (ctx) {
+const config = Dopa.config;
+const reel = config.reel;
+const bigFrom = slot.tierIndex(reel.bigTierFrom);
+const hugeFrom = slot.tierIndex(reel.hugeTierFrom);
+const perks = ctx.perks || [];
+const has = (k) => perks.indexOf(k) >= 0;
+
+
+const talent = config.perks.talents.find((t) => t.ability === ctx.abilityKey);
+const talentOn = talent ? has(talent.key) : false;
+
+const demon = Dopa.util.find(config.perks.rare, 'trainingDemon');
+const demonOn = has('trainingDemon');
+
+const raw = reel.tiers.map((tier, i) => {
+let p = tier.prob;
+if (i >= hugeFrom) {
+p *= ctx.mode.hugeMultiplier;
+if (ctx.genius) p *= ctx.mode.geniusHugeMultiplier;
+if (ctx.zoneActive) p *= config.zone.hugeMultiplier;
+}
+if (i >= bigFrom && talentOn) p *= config.perks.talentBigMultiplier;
+if (i === 0 && demonOn) p *= demon.effect.noneTierRate;
+return { tier, prob: p };
+});
+
+let sum = 0;
+for (const row of raw) sum += row.prob;
+if (sum <= 0) return reel.tiers.map((tier) => ({ tier, prob: 1 / reel.tiers.length }));
+return raw.map((row) => ({ tier: row.tier, prob: row.prob / sum }));
+};
+
+slot.drawTier = function (rng, ctx) {
+const rows = slot.tierProbabilities(ctx);
+return rng.weighted(rows, (r) => r.prob).tier;
+};
+
+
+slot.rawGrowth = function (rng, tier) {
+return rng.between(tier.growth[0], tier.growth[1]);
+};
+
+
+
+
+function formatRate(value) {
+
+const total = Math.round(value * 100);
+const wari = Math.floor(total / 10);
+const bu = total % 10;
+if (wari === 0) return bu + '分';
+if (bu === 0) return wari + '割';
+return wari + '割' + bu + '分';
+}
+
+
+
+
+slot.metric = function (abilityKey, tierKey, beforeValue, stage) {
+const cfg = Dopa.config.reelMetrics;
+const def = cfg.byAbility[abilityKey];
+const tiers = Dopa.config.reel.tiers;
+const i = slot.tierIndex(tierKey);
+let step = i;
+if (beforeValue >= cfg.rankShift.upFrom) step += cfg.rankShift.up;
+else if (beforeValue <= cfg.rankShift.downTo) step += cfg.rankShift.down;
+step = Dopa.util.clamp(step, 0, def.steps.length - 1);
+
+const raw = def.steps[step];
+const scale = cfg.stageScale[stage] !== undefined ? cfg.stageScale[stage] : 1;
+let text;
+let value;
+if (def.kind === 'count') {
+value = Math.max(1, Math.round(raw * scale));
+text = value + def.unit;
+} else if (def.kind === 'rate') {
+value = raw;
+text = formatRate(raw);
+} else {
+
+value = raw;
+text = value + def.unit;
+}
+return {
+label: def.label,
+text,
+value,
+unit: def.unit,
+lowerIsBetter: !!def.lowerIsBetter,
+mark: i >= slot.tierIndex(Dopa.config.reel.superFrom) ? '！！' : i >= slot.tierIndex(Dopa.config.reel.bigTierFrom) ? '！' : '',
+tierLabel: tiers[i].label,
+};
+};
+
+
+slot.noMetric = function (tierKey) {
+const tiers = Dopa.config.reel.tiers;
+const i = slot.tierIndex(tierKey);
+return {
+label: Dopa.config.reelMetrics.noMetricLabel,
+text: null,
+value: null,
+unit: '',
+lowerIsBetter: false,
+mark: i >= slot.tierIndex(Dopa.config.reel.superFrom) ? '！！' : i >= slot.tierIndex(Dopa.config.reel.bigTierFrom) ? '！' : '',
+tierLabel: tiers[i].label,
+};
+};
+
+
+
+
+
+slot.zoneStep = function (rng, zone, mode, perks, forced) {
+const cfg = Dopa.config.zone;
+const has = (k) => (perks || []).indexOf(k) >= 0;
+const next = { active: zone.active, terms: zone.terms };
+let event = null;
+if (next.active) {
+if (next.terms >= cfg.maxTerms || !rng.chance(cfg.continueRate)) {
+next.active = false;
+next.terms = 0;
+event = 'zoneEnd';
+} else {
+next.terms += 1;
+event = 'zoneContinue';
+}
+
+if (forced && !next.active) {
+next.active = true;
+next.terms = 1;
+event = 'zoneEnter';
+}
+} else {
+const zoneRate = Dopa.util.find(Dopa.config.perks.rare, 'zoneBody').effect.zoneRate;
+const rate = mode.zoneRate * (has('zoneBody') ? zoneRate : 1);
+if (forced || rng.chance(rate)) {
+next.active = true;
+next.terms = 1;
+event = 'zoneEnter';
+}
+}
+return { zone: next, event };
+};
+
+Dopa.slot = slot;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/slot.js
+</script>
+<script>
+/* ---- src/engine/fight.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const fight = {};
+
+
+const OPP_FAMILY = ['大峰', '鷲尾', '鬼頭', '神代', '荒木田', '猪狩', '月影', '釘宮', '竜崎', '岩戸', '颯崎', '虎走', '雷見', '銀林', '牙城', '闘馬'];
+const OPP_GIVEN = ['豪', '鉄平', '京介', '直人', '烈', '尊', '将太', '英明', '徹', '駿', '仁', '克也', '昇', '良', '巌'];
+
+fight.kind = function (key) {
+return Dopa.util.find(Dopa.config.fight.kinds, key);
+};
+
+fight.result = function (key) {
+return Dopa.util.find(Dopa.config.fight.results, key);
+};
+
+fight.staminaWeight = function (rounds) {
+const table = Dopa.config.fight.staminaWeightByRounds;
+if (table[rounds] !== undefined) return table[rounds];
+
+const keys = Object.keys(table).map(Number).sort((a, b) => a - b);
+let best = keys[0];
+for (const k of keys) if (Math.abs(k - rounds) < Math.abs(best - rounds)) best = k;
+return table[best];
+};
+
+
+
+fight.ownPower = function (ctx) {
+const config = Dopa.config;
+const style = Dopa.boxer.style(ctx.style);
+const shift = ctx.shift || { staminaToughnessRate: 1, powerRate: 1 };
+const perks = ctx.perks || [];
+const has = (k) => perks.indexOf(k) >= 0;
+
+const weights = {};
+for (const key of config.abilityKeys) weights[key] = style.weights[key] || 0;
+weights.stamina *= fight.staminaWeight(ctx.rounds);
+weights.stamina *= shift.staminaToughnessRate;
+weights.toughness *= shift.staminaToughnessRate;
+weights.power *= shift.powerRate;
+
+let sum = 0;
+let wsum = 0;
+for (const key of config.abilityKeys) {
+sum += ctx.abilities[key] * weights[key];
+wsum += weights[key];
+}
+const base = wsum > 0 ? sum / wsum : 0;
+
+const parts = { base: Dopa.util.round(base, 2) };
+let value = base;
+
+if (ctx.big) {
+if (has('bigStage')) {
+const v = Dopa.util.find(config.perks.rare, 'bigStage').effect.bigFightPower;
+value += v;
+parts.bigStage = v;
+}
+if (has('chokeUp')) {
+const v = Dopa.util.find(config.perks.minus, 'chokeUp').effect.bigFightPower;
+value += v;
+parts.chokeUp = v;
+}
+}
+
+if (ctx.seniorBonus) {
+const v = Math.min(ctx.seniorBonus * 100 * config.seniors.fightPowerPerPercent, config.seniors.fightPowerCap);
+value += v;
+parts.seniors = Dopa.util.round(v, 2);
+}
+if (ctx.zoneActive) {
+value += config.zone.fightPowerBonus;
+parts.zone = config.zone.fightPowerBonus;
+}
+
+if (ctx.opponentStyle && config.styleMatchup.weakTo[style.key] === ctx.opponentStyle) {
+value += config.styleMatchup.penalty;
+parts.matchup = config.styleMatchup.penalty;
+}
+return { value, parts };
+};
+
+
+
+fight.opponentPower = function (rng, ctx) {
+const config = Dopa.config;
+const kind = fight.kind(ctx.kindKey);
+const wc = Dopa.weight.get(ctx.weightClass);
+const parts = {};
+let value;
+
+if (Array.isArray(kind.opponent)) {
+value = kind.opponent[0];
+} else if (kind.opponent === null) {
+
+const title = Dopa.util.find(config.career.titles, ctx.titleKey);
+value = fight.kind(title.fight).opponent;
+} else {
+value = kind.opponent;
+}
+parts.base = value;
+
+const isTitle = ctx.kindKey === 'defense' || /^title/.test(ctx.kindKey);
+if (isTitle) {
+
+const titleKey = ctx.kindKey === 'defense' ? ctx.titleKey : Dopa.config.career.titles.find((t) => t.fight === ctx.kindKey).key;
+const wall = wc[Dopa.util.find(config.career.titles, titleKey).wall];
+value += wall;
+parts.wall = wall;
+if (ctx.kindKey === 'defense') {
+const add = (ctx.defenses || 0) * config.fight.defenseOpponentPerCount;
+value += add;
+parts.defenses = Dopa.util.round(add, 2);
+}
+} else if (ctx.kindKey !== 'amaLocal' && ctx.kindKey !== 'amaNational') {
+
+value += wc.depth;
+parts.depth = wc.depth;
+}
+
+
+if (ctx.ranked && ctx.rankPos > 0 && !isTitle) {
+const add = (config.career.ranking.entryPosition + 1 - ctx.rankPos) * config.career.ranking.opponentPerStep;
+value += add;
+parts.ranking = Dopa.util.round(add, 2);
+}
+
+const gymBonus = Dopa.gym.opponentBonus(ctx.gymRank);
+if (gymBonus) {
+value += gymBonus;
+parts.gymRank = gymBonus;
+}
+
+if (ctx.shift && ctx.shift.opponentBonus) {
+value += ctx.shift.opponentBonus;
+parts.classShift = ctx.shift.opponentBonus;
+}
+
+if (kind.big && ctx.mode.opponentOffset) {
+value += ctx.mode.opponentOffset;
+parts.mode = ctx.mode.opponentOffset;
+}
+const jitter = rng.between(-config.fight.opponentJitter, config.fight.opponentJitter);
+value += jitter;
+parts.jitter = jitter;
+
+return { value, parts };
+};
+
+fight.makeOpponent = function (rng, ctx) {
+const styleKey = rng.pick(Dopa.config.styles).key;
+const power = fight.opponentPower(rng, Object.assign({}, ctx, { opponentStyle: null }));
+return {
+name: rng.pick(OPP_FAMILY) + rng.pick(OPP_GIVEN),
+style: styleKey,
+styleLabel: Dopa.boxer.style(styleKey).label,
+power: power.value,
+powerParts: power.parts,
+};
+};
+
+
+fight.koChance = function (attackPower, defendToughness, weightClassKey, perks, forLoss) {
+const cfg = Dopa.config.fight.ko;
+const wc = Dopa.weight.get(weightClassKey);
+const has = (k) => (perks || []).indexOf(k) >= 0;
+let p = Dopa.util.clamp(cfg.base + (attackPower - defendToughness) * cfg.perDiff, cfg.min, cfg.max);
+p *= wc.koRate;
+if (forLoss) {
+if (has('ironChin')) p *= Dopa.util.find(Dopa.config.perks.rare, 'ironChin').effect.koLossRate;
+if (has('wildSwing')) p *= Dopa.util.find(Dopa.config.perks.minus, 'wildSwing').effect.koLossRate;
+} else {
+if (has('oneShot')) p *= Dopa.util.find(Dopa.config.perks.rare, 'oneShot').effect.koWinRate;
+if (has('wildSwing')) p *= Dopa.util.find(Dopa.config.perks.minus, 'wildSwing').effect.koWinRate;
+}
+return Dopa.util.clamp(p, 0, 1);
+};
+
+
+
+fight.resolve = function (rng, ctx) {
+const cfg = Dopa.config.fight;
+const diff = ctx.own - ctx.opponentPower;
+
+
+if (Math.abs(diff) <= cfg.drawDiffWindow && rng.chance(cfg.drawRate)) {
+return { key: 'draw', diff, finishRound: ctx.rounds, won: false, lost: false };
+}
+
+const won = rng.chance(Dopa.util.logistic(diff, cfg.logisticScale));
+if (won) {
+const p = fight.koChance(ctx.abilities.power, ctx.opponentPower, ctx.weightClass, ctx.perks, false);
+if (rng.chance(p)) {
+const tko = rng.chance(cfg.ko.tkoShare);
+return { key: tko ? 'tkoWin' : 'koWin', diff, finishRound: rng.between(1, ctx.rounds), won: true, lost: false };
+}
+return { key: 'decisionWin', diff, finishRound: ctx.rounds, won: true, lost: false };
+}
+const p = fight.koChance(ctx.opponentPower, ctx.abilities.toughness, ctx.weightClass, ctx.perks, true);
+if (rng.chance(p)) {
+const tko = rng.chance(cfg.ko.tkoShare);
+return { key: tko ? 'tkoLoss' : 'koLoss', diff, finishRound: rng.between(1, ctx.rounds), won: false, lost: true };
+}
+return { key: 'decisionLoss', diff, finishRound: ctx.rounds, won: false, lost: true };
+};
+
+
+fight.roundLog = function (rng, ctx, outcome) {
+const show = Dopa.config.fight.roundShow;
+const rounds = Math.min(outcome.finishRound, ctx.rounds);
+const log = [];
+const ownPunchBase = show.punchesBase + ctx.abilities.speed * show.punchesPerSpeed;
+const landRate = Dopa.util.clamp(show.landedBase + ctx.abilities.technique * show.landedPerTechnique, 0.05, 0.6);
+const takenRate = Dopa.util.clamp(show.takenBase + ctx.abilities.defense * show.takenPerDefense, 0.04, 0.6);
+const oppPunchBase = show.punchesBase + ctx.opponentPower * show.punchesPerSpeed;
+for (let r = 1; r <= rounds; r += 1) {
+const last = r === rounds;
+const ownPunches = Math.max(1, Math.round(ownPunchBase + rng.between(-show.punchJitter, show.punchJitter)));
+const oppPunches = Math.max(1, Math.round(oppPunchBase + rng.between(-show.punchJitter, show.punchJitter)));
+const downRate = Dopa.util.clamp(Math.abs(outcome.diff) * show.downRatePerDiff, 0, show.downRateMax);
+let ownDown = 0;
+let oppDown = 0;
+if (last && (outcome.key === 'koWin' || outcome.key === 'tkoWin')) oppDown = 1;
+else if (last && (outcome.key === 'koLoss' || outcome.key === 'tkoLoss')) ownDown = 1;
+else if (outcome.diff > 0 && rng.chance(downRate)) oppDown = 1;
+else if (outcome.diff < 0 && rng.chance(downRate)) ownDown = 1;
+log.push({
+round: r,
+own: { punches: ownPunches, landed: Math.round(ownPunches * landRate), down: ownDown },
+opponent: { punches: oppPunches, landed: Math.round(oppPunches * takenRate), down: oppDown },
+});
+}
+return log;
+};
+
+
+
+fight.amateurTournament = function (rng, ownPower) {
+const cfg = Dopa.config.amateur;
+let stage = 0;
+const rounds = [];
+for (let i = 0; i < cfg.roundOpponents.length; i += 1) {
+const opponent = cfg.roundOpponents[i];
+const p = Dopa.util.logistic(ownPower - opponent, cfg.logisticScale);
+const won = rng.chance(p);
+rounds.push({ opponent, won });
+if (!won) break;
+stage = i + 1;
+}
+const index = Dopa.util.clamp(stage, 0, cfg.stages.length - 1);
+return { stage: index, def: cfg.stages[index], rounds };
+};
+
+Dopa.fight = fight;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/fight.js
+</script>
+<script>
+/* ---- src/engine/injury.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const injury = {};
+
+
+injury.recoveryFactor = function (recovery) {
+const cfg = Dopa.config.injury.recoveryFactor;
+return Math.max(cfg.min, 1 - (recovery - cfg.at) * cfg.perPoint);
+};
+
+
+
+injury.chance = function (ctx) {
+const config = Dopa.config;
+const base = config.injury.base[ctx.at];
+const gymDef = Dopa.gym.get(ctx.gymKey);
+const style = Dopa.boxer.style(ctx.styleKey);
+const resultDef = ctx.resultKey ? Dopa.fight.result(ctx.resultKey) : null;
+const has = (k) => (ctx.perks || []).indexOf(k) >= 0;
+
+let p = base;
+p *= gymDef.injury;
+p *= style.injuryRate;
+if (resultDef) p *= resultDef.injuryRate;
+if (ctx.shift) p *= ctx.shift.injuryRate;
+p *= injury.recoveryFactor(ctx.abilities.recovery);
+p *= ctx.mode.injuryRate;
+if (has('fragile')) p *= Dopa.util.find(config.perks.minus, 'fragile').effect.injuryRate;
+return Dopa.util.clamp(p, 0, 1);
+};
+
+
+
+
+injury.severityWeights = function (mode, afterKoLoss) {
+const config = Dopa.config.injury;
+const rows = config.severity.map((s) => ({ def: s, weight: s.rate }));
+const severe = rows.find((r) => r.def.key === 'severe');
+const mid = rows.find((r) => r.def.key === 'mid');
+if (!mode.severeInjury) {
+mid.weight += severe.weight;
+severe.weight = 0;
+} else if (afterKoLoss) {
+severe.weight *= config.severeAfterKoLossMultiplier;
+}
+return rows;
+};
+
+
+injury.draw = function (rng, ctx) {
+const p = injury.chance(ctx);
+if (!rng.chance(p)) return null;
+const afterKoLoss = ctx.resultKey === 'koLoss';
+const rows = injury.severityWeights(ctx.mode, afterKoLoss);
+const row = rng.weighted(rows, (r) => r.weight);
+const def = row.def;
+return {
+severity: def.key,
+label: def.label,
+note: Dopa.config.injury.labels[def.key],
+at: ctx.at,
+nextTrainingRate: def.nextTrainingRate || def.trainingRate || null,
+noFight: !!def.noFight,
+rankDelta: def.rankDelta || 0,
+retire: def.retire || null,
+};
+};
+
+Dopa.injury = injury;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/injury.js
+</script>
+<script>
+/* ---- src/engine/aging.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const aging = {};
+
+
+
+aging.effectiveAge = function (age, mode) {
+const shift = mode.declineStartAge - Dopa.config.aging.declineStartAge;
+return age - shift;
+};
+
+aging.row = function (age, mode) {
+const rows = Dopa.config.aging.byAge;
+const a = aging.effectiveAge(age, mode);
+let found = rows[0];
+for (const row of rows) if (a >= row.from) found = row;
+return found;
+};
+
+
+aging.trainingRate = function (age, mode) {
+return aging.row(age, mode).trainingRate;
+};
+
+
+aging.decline = function (age, mode) {
+const row = aging.row(age, mode);
+if (!row.decline) return null;
+const out = {};
+for (const key of Object.keys(row.decline)) {
+if (Dopa.config.aging.noDecline.indexOf(key) >= 0) continue;
+out[key] = row.decline[key];
+}
+return Object.keys(out).length ? out : null;
+};
+
+
+aging.label = function (age, mode) {
+const a = aging.effectiveAge(age, mode);
+const rows = Dopa.config.aging.byAge;
+if (a < rows[1].from) return null;
+if (a < rows[2].from) return 'ピークを過ぎた';
+return '下り坂';
+};
+
+Dopa.aging = aging;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/aging.js
+</script>
+<script>
+/* ---- src/engine/perk.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const perk = {};
+
+perk.all = function () {
+const p = Dopa.config.perks;
+return p.talents.concat(p.rare, p.minus);
+};
+
+perk.get = function (key) {
+return Dopa.util.find(perk.all(), key);
+};
+
+perk.kindOf = function (key) {
+const p = Dopa.config.perks;
+if (Dopa.util.find(p.talents, key)) return 'talent';
+if (Dopa.util.find(p.rare, key)) return 'rare';
+if (Dopa.util.find(p.minus, key)) return 'minus';
+return 'unknown';
+};
+
+perk.isMinus = function (key) {
+return perk.kindOf(key) === 'minus';
+};
+
+
+perk.evaluationOf = function (keys) {
+let sum = 0;
+for (const key of keys || []) {
+const def = perk.get(key);
+if (def) sum += def.evaluation || 0;
+}
+return sum;
+};
+
+
+perk.matchmakingRate = function (keys) {
+if ((keys || []).indexOf('headliner') < 0) return 1;
+return Dopa.util.find(Dopa.config.perks.rare, 'headliner').effect.matchmaking;
+};
+
+perk.evaluationExtra = function (keys) {
+if ((keys || []).indexOf('headliner') < 0) return 0;
+return Dopa.util.find(Dopa.config.perks.rare, 'headliner').effect.evaluationBonus;
+};
+
+perk.ignoreHalfGrowth = function (keys) {
+return (keys || []).indexOf('noCeiling') >= 0;
+};
+
+
+
+
+perk.milestone = function (rng, ctx) {
+const config = Dopa.config;
+const cfg = config.perks;
+const gymDef = Dopa.gym.get(ctx.gymKey);
+let held = (ctx.perks || []).slice();
+const overcome = [];
+const gained = [];
+const inherited = [];
+const inheritedFrom = Object.assign({}, ctx.inheritedFrom || {});
+
+
+for (const key of held.slice()) {
+if (!perk.isMinus(key)) continue;
+if (rng.chance(cfg.overcomeRate)) {
+held = held.filter((k) => k !== key);
+overcome.push(key);
+}
+}
+
+const room = () => held.length < cfg.max;
+
+
+if (room() && rng.chance(cfg.insight.normalRate * gymDef.insight)) {
+const candidates = cfg.talents.filter((t) => held.indexOf(t.key) < 0);
+if (candidates.length) {
+const key = rng.pick(candidates).key;
+held.push(key);
+gained.push(key);
+}
+}
+if (room() && rng.chance(cfg.insight.rareRate * gymDef.insight)) {
+const candidates = cfg.rare.filter((t) => held.indexOf(t.key) < 0);
+if (candidates.length) {
+const key = rng.pick(candidates).key;
+held.push(key);
+gained.push(key);
+}
+}
+
+
+for (const senior of ctx.seniors || []) {
+if (!room()) break;
+if ((inheritedFrom[senior.id] || 0) >= config.seniors.inherit.perSeniorPerRun) continue;
+let rate = config.seniors.inherit.base;
+if (senior.style === ctx.ownStyle) rate += config.seniors.inherit.sameStyle;
+if (senior.bestTitle === 'world') rate += config.seniors.inherit.worldChampion;
+if (!rng.chance(rate)) continue;
+const candidates = (senior.perks || []).filter((k) => !perk.isMinus(k) && held.indexOf(k) < 0);
+if (!candidates.length) continue;
+const key = rng.pick(candidates);
+held.push(key);
+inherited.push({ perk: key, from: senior.name, seniorId: senior.id });
+inheritedFrom[senior.id] = (inheritedFrom[senior.id] || 0) + 1;
+}
+
+return { perks: held, overcome, gained, inherited, inheritedFrom };
+};
+
+
+perk.fromReel = function (rng, abilityKey, held) {
+const cfg = Dopa.config.perks;
+if ((held || []).length >= cfg.max) return null;
+const def = cfg.talents.find((t) => t.ability === abilityKey);
+if (!def || held.indexOf(def.key) >= 0) return null;
+if (!rng.chance(Dopa.config.reel.talentFromReelRate)) return null;
+return def.key;
+};
+
+Dopa.perk = perk;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/perk.js
+</script>
+<script>
+/* ---- src/engine/senior.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const senior = {};
+
+
+
+senior.evaluationScore = function (record) {
+const cfg = Dopa.config.seniors.evaluationBonus;
+let score = record.total || 0;
+
+if (record.mode === 'normal') {
+score += cfg.byBestTitle[record.bestTitle] !== undefined ? cfg.byBestTitle[record.bestTitle] : 0;
+}
+
+score += Math.min((record.defenses || 0) * cfg.perDefense, cfg.defenseCap);
+if (record.ending === 'honorable') score += cfg.honorableRetire;
+return score;
+};
+
+senior.rankOf = function (record) {
+return Dopa.util.rankOf(senior.evaluationScore(record));
+};
+
+
+senior.affinity = function (ownStyle, ownClass, s) {
+const rows = Dopa.util.keyed(Dopa.config.seniors.affinity);
+const sameStyle = s.style === ownStyle;
+const near = Math.abs(Dopa.weight.indexOf(s.weightClass) - Dopa.weight.indexOf(ownClass)) <= 1;
+if (sameStyle && near) return rows.sameStyleNearClass;
+if (sameStyle) return rows.sameStyle;
+if (near) return rows.nearClass;
+return rows.other;
+};
+
+
+senior.bonusOf = function (ownStyle, ownClass, s) {
+const cfg = Dopa.config.seniors;
+const rank = s.rank || senior.rankOf(s);
+let bonus = cfg.bonusByRank[rank] !== undefined ? cfg.bonusByRank[rank] : cfg.bonusByRank.D;
+
+if ((s.perks || []).indexOf('gymFace') >= 0) {
+bonus += Dopa.util.find(Dopa.config.perks.rare, 'gymFace').effect.seniorBonus;
+}
+return bonus * senior.affinity(ownStyle, ownClass, s).rate;
+};
+
+
+senior.totalBonus = function (ownStyle, ownClass, list) {
+let sum = 0;
+for (const s of list || []) sum += senior.bonusOf(ownStyle, ownClass, s);
+return Math.min(sum, Dopa.config.seniors.totalCap);
+};
+
+
+senior.describe = function (ownStyle, ownClass, s) {
+const aff = senior.affinity(ownStyle, ownClass, s);
+return {
+id: s.id,
+name: s.name,
+style: s.style,
+weightClass: s.weightClass,
+rank: s.rank || senior.rankOf(s),
+bestTitle: s.bestTitle,
+defenses: s.defenses || 0,
+ending: s.ending,
+perks: (s.perks || []).slice(),
+affinity: aff.key,
+affinityLabel: aff.label,
+bonus: Dopa.util.round(senior.bonusOf(ownStyle, ownClass, s), 4),
+};
+};
+
+Dopa.senior = senior;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/senior.js
+</script>
+<script>
+/* ---- src/engine/career.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const career = {};
+
+
+career.ageOf = function (term) {
+const cfg = Dopa.config.career;
+return cfg.startAge + Math.floor(term / cfg.termsPerYear);
+};
+
+career.isSpring = function (term) {
+return term % Dopa.config.career.termsPerYear === 0;
+};
+
+
+career.termLabel = function (st) {
+const cfg = Dopa.config.career;
+const season = career.isSpring(st.term) ? '春' : '秋';
+if (st.career.classKey === 'highschool') {
+const year = Math.floor(st.term / cfg.termsPerYear) + 1;
+return '高' + year + season;
+}
+return career.ageOf(st.term) + '歳 ' + season;
+};
+
+
+career.stageOf = function (st) {
+if (st.career.classKey === 'highschool') return 'highschool';
+if (st.career.ranked || st.career.title) return 'ranked';
+if (st.career.classKey === 'a') return 'a';
+return 'cb';
+};
+
+
+career.metricStageOf = function (st) {
+const stage = career.stageOf(st);
+if (stage === 'highschool') return 'highschool';
+if (stage === 'cb') return 'cb';
+return 'a';
+};
+
+career.classDef = function (classKey) {
+return Dopa.util.find(Dopa.config.career.classes, classKey);
+};
+
+career.titleDef = function (key) {
+return Dopa.util.find(Dopa.config.career.titles, key);
+};
+
+
+career.evaluation = function (st) {
+const cfg = Dopa.config.career.evaluation;
+const abilities = st.abilities;
+const base =
+Dopa.util.total(abilities) * cfg.averageWeight + Dopa.util.topAverage(abilities, cfg.topCount) * cfg.topWeight;
+const rec = st.career.record;
+const raw =
+rec.w * cfg.perWin +
+rec.ko * cfg.perKoWin +
+st.career.streak * cfg.perStreak +
+rec.l * cfg.perLoss +
+st.career.amaEvaluation * cfg.perAmateurStage;
+const record = Dopa.util.clamp(raw, cfg.recordFloor, cfg.recordCap);
+const gymDef = Dopa.gym.get(st.gym.key);
+return base + record + gymDef.evaluation + Dopa.perk.evaluationOf(st.perks) + Dopa.perk.evaluationExtra(st.perks);
+};
+
+
+career.fightKindFor = function (st) {
+if (st.career.classKey === 'highschool') return 'amaLocal';
+if (st.career.nextFight) return st.career.nextFight;
+if (st.career.title && st.career.defendChosen) return 'defense';
+if (st.career.ranked) return 'rankingBout';
+return career.classDef(st.career.classKey).fight;
+};
+
+
+career.promotion = function (st) {
+const c = st.career;
+if (c.classKey === 'highschool' || c.ranked || c.title) return null;
+const def = career.classDef(c.classKey);
+if (!def || !def.promote) return null;
+const p = def.promote;
+let ok = false;
+if (p.wins !== undefined && c.classWins >= p.wins) ok = true;
+if (p.koWins !== undefined && c.classKoWins >= p.koWins) ok = true;
+if (p.evaluation !== undefined && career.evaluation(st) >= p.evaluation) ok = true;
+if (!ok) return null;
+const classes = Dopa.config.career.classes;
+const i = classes.findIndex((x) => x.key === c.classKey);
+const next = classes[i + 1];
+return next ? { from: c.classKey, to: next.key } : null;
+};
+
+
+career.rankedEntry = function (st) {
+const c = st.career;
+if (c.ranked || c.title || c.classKey !== 'a') return false;
+const cfg = Dopa.config.career.rankedEntry;
+if (career.evaluation(st) < cfg.evaluation) return false;
+const last = c.lastResults.slice(-cfg.noLossInLast);
+for (const key of last) {
+const def = Dopa.fight.result(key);
+if (def && def.rankDelta < 0) return false;
+}
+return true;
+};
+
+
+career.challengeChance = function (st) {
+const cfg = Dopa.config.career.ranking;
+const c = st.career;
+if (!c.ranked || c.title || c.nextFight) return 0;
+if (c.rankPos <= 0 || c.rankPos > cfg.challengeFrom) return 0;
+const base = c.rankPos === cfg.top ? cfg.challengeRateAtTop : cfg.challengeRate;
+const gymDef = Dopa.gym.get(st.gym.key);
+return Dopa.util.clamp(base * gymDef.matchmaking * Dopa.perk.matchmakingRate(st.perks), 0, 1);
+};
+
+
+career.progress = function (st) {
+const cfg = Dopa.config.career.ranking;
+const c = st.career;
+let stage;
+if (c.title) stage = '王者';
+else if (c.nextFight) stage = cfg.stages[3];
+else if (c.ranked && c.rankPos > 0 && c.rankPos <= cfg.challengeFrom) stage = cfg.stages[2];
+else if (c.ranked) stage = cfg.stages[1];
+else stage = cfg.stages[0];
+let nextGoal = null;
+if (c.title) nextGoal = career.titleDef(c.title).next ? career.titleDef(career.titleDef(c.title).next).label : '防衛';
+else if (c.ranked) nextGoal = career.titleDef(c.targetTitle).label;
+else if (c.classKey === 'highschool') nextGoal = 'プロテスト';
+else if (c.classKey === 'a') nextGoal = '国内ランカー';
+else nextGoal = career.classDef(c.classKey) ? '昇格' : null;
+return { stage, nextGoal, chance: Dopa.util.round(career.challengeChance(st), 3) };
+};
+
+
+career.canHonorablyRetire = function (st) {
+const cfg = Dopa.config.career.honorableRetire;
+if (!st.career.title) return false;
+if (st.career.bestTitle === 'none' || st.career.bestTitle === 'ranked') return false;
+return career.ageOf(st.term) >= cfg.minAge || st.career.defenses >= cfg.minDefenses;
+};
+
+
+career.canQuit = function (st) {
+if (st.career.classKey === 'highschool') return false;
+if (st.career.ranked || st.career.title) return true;
+const last = st.career.lastResults[st.career.lastResults.length - 1];
+if (!last) return false;
+const def = Dopa.fight.result(last);
+return !!def && def.rankDelta < 0;
+};
+
+
+
+career.adviceReasons = function (st, mode) {
+if (st.career.title) return [];
+if (st.career.classKey === 'highschool') return [];
+const conds = Dopa.util.keyed(Dopa.config.career.advice.conditions);
+const age = career.ageOf(st.term);
+const out = [];
+
+const base = Dopa.config.career.adviceEvaluationBase[career.stageOf(st)];
+if (st.career.lossStreak >= conds.losingStreak.streak && career.evaluation(st) < base) out.push('losingStreak');
+if (age >= conds.noWin.age + mode.adviceAgeOffset && st.career.noWinTerms >= mode.adviceNoWinTerms) out.push('noWin');
+if (age >= conds.oldNoTitle.age + mode.adviceAgeOffset) out.push('oldNoTitle');
+if (st.peakTotal - Dopa.util.total(st.abilities) >= conds.declined.dropFromPeak) out.push('declined');
+return out;
+};
+
+
+career.titleHopeChance = function (st, mode) {
+const c = st.career;
+if (c.title) return 1;
+if (!c.ranked) {
+
+const need = Dopa.config.career.rankedEntry.evaluation;
+return Dopa.util.round(Dopa.util.logistic(career.evaluation(st) - need, Dopa.config.fight.logisticScale) * 0.3, 3);
+}
+const challenge = career.challengeChance(st);
+const titleKind = career.titleDef(c.targetTitle).fight;
+const kind = Dopa.fight.kind(titleKind);
+const wc = Dopa.weight.get(st.boxer.weightClass);
+const wall = wc[career.titleDef(c.targetTitle).wall];
+const own = Dopa.fight.ownPower({
+abilities: st.abilities,
+style: st.boxer.style,
+perks: st.perks,
+seniorBonus: st.seniorBonus,
+zoneActive: false,
+shift: st.boxer.shift,
+rounds: kind.rounds,
+big: true,
+}).value;
+const win = Dopa.util.logistic(own - (kind.opponent + wall + mode.opponentOffset), Dopa.config.fight.logisticScale);
+return Dopa.util.round(Math.max(challenge, 0.01) * win, 3);
+};
+
+Dopa.career = career;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/career.js
+</script>
+<script>
+/* ---- src/engine/record.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const record = {};
+
+function koRate(rec) {
+return rec.fights > 0 ? rec.ko / rec.fights : 0;
+}
+
+
+record.nickname = function (st) {
+const rec = st.career.record;
+for (const row of Dopa.config.result.nicknames) {
+const c = row.cond;
+if (c.minFights !== undefined && rec.fights < c.minFights) continue;
+if (c.koRate !== undefined && koRate(rec) < c.koRate) continue;
+if (c.streak !== undefined && st.career.bestStreak < c.streak) continue;
+if (c.ability !== undefined && st.abilities[c.ability] < c.min) continue;
+if (c.refusedAdvice !== undefined && st.career.refusals < c.refusedAdvice) continue;
+return row.label;
+}
+return null;
+};
+
+
+
+record.titles = function (st, records) {
+const rec = st.career.record;
+const best = records || { bestTotal: 0, bestStreak: 0 };
+const total = Dopa.util.total(st.abilities);
+const out = [];
+for (const row of Dopa.config.result.titles) {
+if (out.length >= Dopa.config.result.maxTitles) break;
+const c = row.cond;
+let ok = true;
+if (c.bestTitle !== undefined && st.career.bestTitle !== c.bestTitle) ok = false;
+if (c.defenses !== undefined && st.career.defenses < c.defenses) ok = false;
+if (c.titleClasses !== undefined && st.career.titleClasses.length < c.titleClasses) ok = false;
+if (c.losses !== undefined && rec.l !== c.losses) ok = false;
+if (c.minFights !== undefined && rec.fights < c.minFights) ok = false;
+if (c.koWins !== undefined && rec.ko < c.koWins) ok = false;
+if (c.ending !== undefined && st.ending !== c.ending) ok = false;
+if (c.refusedAdvice !== undefined && st.career.refusals < c.refusedAdvice) ok = false;
+if (c.winAfterRefusal !== undefined && !st.career.winAfterRefusal) ok = false;
+if (c.firstTitleAge !== undefined && (st.career.firstTitleAge === null || st.career.firstTitleAge < c.firstTitleAge)) ok = false;
+if (c.recordBestTotal !== undefined && !(Dopa.util.show(total) > best.bestTotal)) ok = false;
+if (c.recordBestStreak !== undefined && !(st.career.bestStreak > best.bestStreak)) ok = false;
+if (ok) out.push({ key: row.key, label: row.label, note: row.note });
+}
+return out;
+};
+
+
+record.toResult = function (st, records) {
+const endingDef = Dopa.util.find(Dopa.config.career.endings, st.ending);
+const total = Dopa.util.total(st.abilities);
+const seniorRank = Dopa.util.rankOf(
+Dopa.senior.evaluationScore({
+total,
+mode: st.mode,
+bestTitle: st.career.bestTitle,
+defenses: st.career.defenses,
+ending: st.ending,
+})
+);
+return {
+name: st.boxer.name,
+nickname: record.nickname(st),
+style: st.boxer.style,
+styleLabel: Dopa.boxer.style(st.boxer.style).label,
+weightClass: st.boxer.weightClass,
+weightClassLabel: Dopa.weight.get(st.boxer.weightClass).label,
+classHistory: st.boxer.classHistory.slice(),
+gym: { key: st.gym.key, label: Dopa.gym.get(st.gym.key).label, name: st.gym.name },
+gymHistory: st.gym.history.slice(),
+age: Dopa.career.ageOf(st.term),
+terms: st.spins,
+total: Dopa.util.show(total),
+totalRank: Dopa.util.rankOf(total),
+abilities: Dopa.config.abilityKeys.map((key) => ({
+key,
+label: Dopa.util.find(Dopa.config.abilities, key).label,
+value: Dopa.util.show(st.abilities[key]),
+rank: Dopa.util.rankOf(st.abilities[key]),
+})),
+perks: st.perks.map((key) => {
+const def = Dopa.perk.get(key);
+return { key, label: def ? def.label : key, kind: Dopa.perk.kindOf(key) };
+}),
+growthType: st.boxer.growthType,
+growthTypeLabel: Dopa.util.find(Dopa.config.growthTypes, st.boxer.growthType).label,
+genius: st.boxer.genius,
+record: Object.assign({}, st.career.record),
+bestStreak: st.career.bestStreak,
+bestTitle: st.career.bestTitle,
+bestTitleLabel: Dopa.career.titleDef(st.career.bestTitle)
+? Dopa.career.titleDef(st.career.bestTitle).label
+: st.career.bestTitle === 'ranked'
+? '国内ランカー'
+: 'ランカーに届かず',
+defenses: st.career.defenses,
+titleClasses: st.career.titleClasses.slice(),
+rankHistory: st.career.rankHistory.slice(),
+fights: st.history.fights.slice(),
+injuries: st.history.injuries.slice(),
+refusals: st.career.refusals,
+ending: st.ending,
+endingLabel: endingDef ? endingDef.label : st.ending,
+saved: !!(endingDef && endingDef.saved),
+mode: st.mode,
+seniorRank,
+seniorsUsed: st.seniors.map((s) => ({ id: s.id, name: s.name })),
+inheritedPerks: st.history.inherited.slice(),
+titles: record.titles(st, records),
+};
+};
+
+Dopa.record = record;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/record.js
+</script>
+<script>
+/* ---- src/engine/save.js ---- */
+'use strict';
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const save = {};
+
+const FORMAT = 1;
+
+
+save.toRecord = function (state) {
+if (!state || !state.ending) return null;
+const endingDef = Dopa.util.find(Dopa.config.career.endings, state.ending);
+if (!endingDef || !endingDef.saved) return null;
+
+const total = Dopa.util.total(state.abilities);
+const base = {
+id: state.boxer.id,
+name: state.boxer.name,
+nickname: Dopa.record.nickname(state),
+style: state.boxer.style,
+height: state.boxer.height,
+reach: state.boxer.reach,
+createdTerm: state.spins,
+abilities: Object.assign({}, state.abilities),
+total: Dopa.util.show(total),
+perks: state.perks.slice(),
+growthType: state.boxer.growthType,
+genius: state.boxer.genius,
+gym: state.gym.key,
+gymHistory: state.gym.history.slice(),
+weightClass: state.boxer.weightClass,
+classHistory: state.boxer.classHistory.slice(),
+mode: state.mode,
+age: Dopa.career.ageOf(state.term),
+record: Object.assign({}, state.career.record),
+bestStreak: state.career.bestStreak,
+bestTitle: state.career.bestTitle,
+defenses: state.career.defenses,
+titleClasses: state.career.titleClasses.slice(),
+ending: state.ending,
+refusals: state.career.refusals,
+titles: Dopa.record.titles(state, state.records).map((t) => t.key),
+seniors: state.seniors.map((s) => s.id),
+inherited: state.history.inherited.slice(),
+};
+
+base.rank = Dopa.senior.rankOf(base);
+base.evaluationScore = Dopa.util.round(Dopa.senior.evaluationScore(base), 2);
+return base;
+};
+
+save.serialize = function (records) {
+return JSON.stringify({ format: FORMAT, version: Dopa.config.version, records: records || [] });
+};
+
+
+save.parse = function (text) {
+if (typeof text !== 'string' || !text) return { records: [], broken: 0 };
+let data;
+try {
+data = JSON.parse(text);
+} catch (e) {
+return { records: [], broken: 1 };
+}
+if (!data || typeof data !== 'object' || !Array.isArray(data.records)) return { records: [], broken: 1 };
+if (data.format !== FORMAT) return { records: [], broken: 1 };
+const records = [];
+let broken = 0;
+for (const row of data.records) {
+if (save.isValid(row)) records.push(row);
+else broken += 1;
+}
+return { records, broken };
+};
+
+save.isValid = function (row) {
+if (!row || typeof row !== 'object') return false;
+if (typeof row.id !== 'string' || !row.id) return false;
+if (typeof row.name !== 'string' || !row.name) return false;
+if (!Dopa.boxer.style(row.style) || !Dopa.util.find(Dopa.config.styles, row.style)) return false;
+if (!Dopa.weight.get(row.weightClass)) return false;
+if (!row.abilities || typeof row.abilities !== 'object') return false;
+for (const key of Dopa.config.abilityKeys) {
+const v = row.abilities[key];
+if (typeof v !== 'number' || !Number.isFinite(v)) return false;
+}
+if (!row.record || typeof row.record !== 'object') return false;
+for (const key of ['w', 'l', 'd', 'ko', 'fights']) {
+if (typeof row.record[key] !== 'number' || !Number.isFinite(row.record[key])) return false;
+}
+if (!Dopa.util.find(Dopa.config.career.endings, row.ending)) return false;
+if (row.ending === 'doctorStop') return false;
+return true;
+};
+
+
+save.summary = function (records) {
+const list = records || [];
+const out = {
+count: list.length,
+titleHolders: 0,
+titleWins: 0,
+defenses: 0,
+bestTitle: 'none',
+bestTotal: 0,
+bestStreak: 0,
+honorable: 0,
+record: { w: 0, l: 0, d: 0, ko: 0, fights: 0 },
+};
+const order = ['none', 'ranked', 'domestic', 'pacific', 'world'];
+for (const row of list) {
+if (order.indexOf(row.bestTitle) >= order.indexOf('domestic')) {
+out.titleHolders += 1;
+out.titleWins += 1;
+}
+out.defenses += row.defenses || 0;
+if (order.indexOf(row.bestTitle) > order.indexOf(out.bestTitle)) out.bestTitle = row.bestTitle;
+if ((row.total || 0) > out.bestTotal) out.bestTotal = row.total;
+if ((row.bestStreak || 0) > out.bestStreak) out.bestStreak = row.bestStreak;
+if (row.ending === 'honorable') out.honorable += 1;
+for (const key of ['w', 'l', 'd', 'ko', 'fights']) out.record[key] += (row.record && row.record[key]) || 0;
+}
+return out;
+};
+
+Dopa.save = save;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/save.js
+</script>
+<script>
+/* ---- src/engine/engine.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const engine = {};
+
+const LICENSE_ORDER = [null, 'testExempt', 'classB', 'classA'];
+const TITLE_ORDER = ['none', 'ranked', 'domestic', 'pacific', 'world'];
+
+function cfg() {
+return Dopa.config;
+}
+
+function modeOf(st) {
+return Dopa.util.find(cfg().modes, st.mode) || cfg().modes[0];
+}
+
+function u() {
+return Dopa.util;
+}
+
+function betterLicense(a, b) {
+return LICENSE_ORDER.indexOf(a) >= LICENSE_ORDER.indexOf(b) ? a : b;
+}
+
+function betterTitle(a, b) {
+return TITLE_ORDER.indexOf(a) >= TITLE_ORDER.indexOf(b) ? a : b;
+}
+
+function licenseToClass(license) {
+if (license === 'classA') return 'a';
+if (license === 'classB') return 'b';
+return 'c';
+}
+
+function titleKeyOfFight(fightKey) {
+const def = cfg().career.titles.find((t) => t.fight === fightKey);
+return def ? def.key : null;
+}
+
+
+
+
+engine.create = function (options) {
+const o = options || {};
+const config = cfg();
+const seed = o.seed === undefined || o.seed === null ? 1 : o.seed;
+const savedList = Array.isArray(o.saved) ? o.saved.slice() : [];
+const summary = Dopa.save.summary(savedList);
+
+return {
+version: config.version,
+seed,
+rng: Dopa.rng.toSeed(seed),
+mode: Dopa.util.find(config.modes, o.mode) ? o.mode : config.modes[0].key,
+phase: 'mode',
+setupHistory: [],
+savedList,
+records: { bestTotal: summary.bestTotal, bestStreak: summary.bestStreak },
+boxer: null,
+abilities: null,
+perks: [],
+peakTotal: 0,
+gym: null,
+gymCandidates: [],
+seniors: [],
+seniorBonus: 0,
+inheritedFrom: {},
+zone: { active: false, terms: 0 },
+term: 0,
+spins: 0,
+pending: emptyPending(),
+career: null,
+queue: [],
+ending: null,
+result: null,
+history: { terms: [], fights: [], injuries: [], inherited: [] },
+};
+};
+
+function emptyPending() {
+return {
+trainingRate: 1,
+noFight: false,
+handInjury: false,
+classChangeTerm: false,
+transferTerm: false,
+injuryLabel: null,
+};
+}
+
+function newCareer() {
+return {
+classKey: 'highschool',
+license: null,
+retake: false,
+proTestAttempts: 0,
+nationalWins: 0,
+amaEvaluation: 0,
+ranked: false,
+rankPos: 0,
+rankHistory: [],
+title: null,
+targetTitle: cfg().career.titles[0].key,
+bestTitle: 'none',
+defenses: 0,
+titleWins: 0,
+titleClasses: [],
+firstTitleAge: null,
+defendChosen: false,
+nextFight: null,
+titleChoiceMark: null,
+record: { w: 0, l: 0, d: 0, ko: 0, fights: 0 },
+streak: 0,
+bestStreak: 0,
+classWins: 0,
+classKoWins: 0,
+lossStreak: 0,
+noWinTerms: 0,
+lastResults: [],
+refusals: 0,
+winAfterRefusal: false,
+classChanges: 0,
+};
+}
+
+
+
+
+engine.apply = function (state, action) {
+const st = u().clone(state);
+const events = [];
+const rng = Dopa.rng.create(st.rng);
+handle(st, action || {}, events, rng);
+st.rng = rng.save();
+return { state: st, events };
+};
+
+function reject(events, reason) {
+events.push({ type: 'rejected', reason });
+}
+
+function snapshot(st) {
+const copy = u().clone(st);
+copy.setupHistory = [];
+return copy;
+}
+
+function pushSnapshot(st) {
+st.setupHistory.push(snapshot(st));
+}
+
+function goBack(st, events) {
+const prev = st.setupHistory.pop();
+if (!prev) {
+reject(events, 'noPrevious');
+return;
+}
+const history = st.setupHistory;
+for (const key of Object.keys(st)) delete st[key];
+Object.assign(st, u().clone(prev));
+st.setupHistory = history;
+}
+
+
+function popQueue(st) {
+st.queue.shift();
+advance(st);
+}
+
+function advance(st) {
+if (st.ending) {
+st.phase = 'result';
+return;
+}
+st.phase = st.queue.length ? st.queue[0].phase : 'term';
+}
+
+function enqueue(st, phase, data) {
+st.queue.push({ phase, data: data || {} });
+}
+
+function front(st) {
+return st.queue.length ? st.queue[0] : null;
+}
+
+function handle(st, action, events, rng) {
+const type = action.type;
+if (type === 'back') {
+if (st.career) {
+reject(events, 'alreadyStarted');
+return;
+}
+goBack(st, events);
+return;
+}
+
+switch (st.phase) {
+case 'mode':
+if (type === 'chooseMode') return onChooseMode(st, action, events);
+break;
+case 'create':
+if (type === 'createBoxer') return onCreateBoxer(st, action, events, rng);
+break;
+case 'created':
+if (type === 'next') {
+pushSnapshot(st);
+st.phase = 'weightClass';
+return;
+}
+break;
+case 'weightClass':
+if (type === 'chooseWeightClass') return onChooseWeightClass(st, action, events, rng);
+break;
+case 'seniors':
+if (type === 'chooseSeniors') return onChooseSeniors(st, action, events, rng);
+break;
+case 'gym':
+if (type === 'chooseGym') return onChooseGym(st, action, events, rng);
+break;
+case 'term':
+if (type === 'spin') return runTerm(st, events, rng);
+if (type === 'quit') {
+if (!Dopa.career.canQuit(st)) {
+reject(events, 'cannotQuit');
+return;
+}
+retire(st, events, 'quit');
+return;
+}
+break;
+case 'rankAnnounce':
+case 'promote':
+case 'milestone':
+case 'injury':
+if (type === 'next') return popQueue(st);
+break;
+case 'proTest':
+return onProTest(st, action, events, rng);
+case 'transfer':
+if (type === 'answer') return onTransfer(st, action, events, rng);
+break;
+case 'advice':
+if (type === 'answer') return onAdvice(st, action, events);
+break;
+case 'titleChoice':
+if (type === 'titleAction') return onTitleAction(st, action, events, rng);
+break;
+case 'classChange':
+if (type === 'chooseWeightClass') return onClassChange(st, action, events);
+if (type === 'cancel') return popQueue(st);
+break;
+case 'result':
+if (type === 'finish') {
+events.push({ type: 'finished' });
+return;
+}
+break;
+default:
+break;
+}
+reject(events, 'notAllowed');
+}
+
+
+
+
+function onChooseMode(st, action, events) {
+if (!u().find(cfg().modes, action.mode)) {
+reject(events, 'unknownMode');
+return;
+}
+pushSnapshot(st);
+st.mode = action.mode;
+st.phase = 'create';
+}
+
+function onCreateBoxer(st, action, events, rng) {
+if (!u().find(cfg().styles, action.style)) {
+reject(events, 'unknownStyle');
+return;
+}
+pushSnapshot(st);
+const mode = modeOf(st);
+const rolled = Dopa.boxer.roll(rng, { name: action.name, style: action.style, mode });
+st.boxer = {
+id: 'b' + st.seed + '-' + rng.int(1000000),
+name: rolled.name,
+style: rolled.style,
+height: rolled.height,
+reach: rolled.reach,
+reachKind: rolled.reachKind,
+fitClasses: rolled.fitClasses,
+growthType: rolled.growthType,
+growthTypeKnown: false,
+genius: rolled.genius,
+weightClass: null,
+classHistory: [],
+shift: { diff: 0, staminaToughnessRate: 1, injuryRate: 1, powerRate: 1, opponentBonus: 0 },
+};
+st.abilities = rolled.abilities;
+st.perks = rolled.perks;
+st.peakTotal = u().total(st.abilities);
+st.phase = 'created';
+events.push({
+type: 'boxerCreated',
+name: st.boxer.name,
+style: st.boxer.style,
+height: st.boxer.height,
+reach: st.boxer.reach,
+genius: st.boxer.genius,
+fitClasses: st.boxer.fitClasses.slice(),
+perks: st.perks.slice(),
+});
+for (const key of st.perks) events.push({ type: 'perkGained', perk: key, from: 'create' });
+}
+
+function onChooseWeightClass(st, action, events, rng) {
+const selectable = Dopa.weight.selectable(st.boxer.fitClasses);
+if (selectable.indexOf(action.weightClass) < 0) {
+reject(events, 'notSelectableClass');
+return;
+}
+pushSnapshot(st);
+setWeightClass(st, action.weightClass);
+st.phase = 'seniors';
+}
+
+function setWeightClass(st, key) {
+st.boxer.weightClass = key;
+st.boxer.shift = Dopa.weight.shift(st.boxer.fitClasses, key, st.perks);
+if (st.boxer.classHistory[st.boxer.classHistory.length - 1] !== key) st.boxer.classHistory.push(key);
+}
+
+function onChooseSeniors(st, action, events, rng) {
+const ids = Array.isArray(action.ids) ? action.ids : [];
+if (ids.length > cfg().seniors.max) {
+reject(events, 'tooManySeniors');
+return;
+}
+const seen = {};
+const chosen = [];
+for (const id of ids) {
+if (seen[id]) {
+reject(events, 'duplicateSenior');
+return;
+}
+seen[id] = true;
+const row = st.savedList.find((s) => s.id === id);
+if (!row) {
+reject(events, 'unknownSenior');
+return;
+}
+chosen.push(row);
+}
+pushSnapshot(st);
+st.seniors = chosen.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
+st.seniorBonus = u().round(Dopa.senior.totalBonus(st.boxer.style, st.boxer.weightClass, chosen), 4);
+
+st.gymCandidates = Dopa.gym.candidates(rng).map((key) => ({ key, name: Dopa.gym.makeName(rng, key) }));
+st.phase = 'gym';
+}
+
+function onChooseGym(st, action, events, rng) {
+const found = st.gymCandidates.find((c) => c.key === action.gym);
+if (!found) {
+reject(events, 'notCandidateGym');
+return;
+}
+st.gym = {
+key: found.key,
+name: found.name,
+rank: null,
+lottery: null,
+history: [{ key: found.key, name: found.name, term: 0 }],
+};
+st.career = newCareer();
+st.setupHistory = [];
+st.queue = [];
+judgeGymRank(st, events, rng, true);
+advance(st);
+}
+
+
+function judgeGymRank(st, events, rng, announce) {
+const gymDef = Dopa.gym.get(st.gym.key);
+if (!gymDef.hasRank) {
+st.gym.rank = null;
+return;
+}
+const stage = Dopa.career.stageOf(st);
+const total = u().total(st.abilities);
+const before = st.gym.rank;
+st.gym.rank = Dopa.gym.judgeRank(rng, st.gym.key, total, stage, before, !st.pending.classChangeTerm && st.gym.rankStage === stage);
+st.gym.rankStage = stage;
+if (announce || before !== st.gym.rank) {
+enqueue(st, 'rankAnnounce', { rank: st.gym.rank });
+events.push({
+type: 'rankAnnounced',
+rank: st.gym.rank,
+chance: u().round(Dopa.gym.aceChance(st.gym.key, total, stage), 3),
+});
+}
+}
+
+
+
+
+function trainingMultipliers(st, mode, stage) {
+const config = cfg();
+const parts = {};
+let total = 1;
+
+parts.growthType = u().find(config.growthTypes, st.boxer.growthType).byStage[stage];
+total *= parts.growthType;
+
+parts.gym = Dopa.gym.trainingRate(st.gym.key, st.gym.rank, st.abilities, st.gym.lottery);
+total *= parts.gym;
+
+parts.seniors = 1 + st.seniorBonus;
+total *= parts.seniors;
+
+parts.mode = mode.growthRate;
+total *= parts.mode;
+
+parts.injury = st.pending.trainingRate;
+total *= parts.injury;
+
+parts.classChange = st.pending.classChangeTerm ? config.classShift.changeTrainingRate : 1;
+total *= parts.classChange;
+
+parts.transfer = st.pending.transferTerm ? config.gymTransfer.trainingRate : 1;
+total *= parts.transfer;
+
+parts.age = Dopa.aging.trainingRate(Dopa.career.ageOf(st.term), mode);
+total *= parts.age;
+
+parts.trust = Math.pow(config.training.distrustRate, st.career.refusals);
+total *= parts.trust;
+
+parts.total = u().round(total, 4);
+return { total, parts };
+}
+
+
+function addToAll(st, amount, mode) {
+const config = cfg();
+const ignoreHalf = Dopa.perk.ignoreHalfGrowth(st.perks);
+const changes = {};
+for (const key of config.abilityKeys) {
+let g = amount;
+if (!ignoreHalf && st.abilities[key] >= config.halfGrowthAt) g *= config.halfGrowthRate;
+const before = st.abilities[key];
+st.abilities[key] = u().clamp(before + g, 0, mode.abilityCap);
+changes[key] = u().round(st.abilities[key] - before, 2);
+}
+return changes;
+}
+
+
+
+
+function runTerm(st, events, rng) {
+const config = cfg();
+const mode = modeOf(st);
+const stage = Dopa.career.stageOf(st);
+const metricStage = Dopa.career.metricStageOf(st);
+const gymDef = Dopa.gym.get(st.gym.key);
+st.spins += 1;
+
+
+let lottery = null;
+if (gymDef.lottery) {
+lottery = Dopa.gym.drawLottery(rng, st.gym.key);
+st.gym.lottery = lottery;
+events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training });
+} else {
+st.gym.lottery = null;
+}
+
+
+const z = Dopa.slot.zoneStep(rng, st.zone, mode, st.perks, !!(lottery && lottery.enterZone));
+st.zone = z.zone;
+if (z.event) events.push({ type: z.event, terms: st.zone.terms });
+
+
+let noFightReason = null;
+if (st.career.retake) noFightReason = 'retake';
+else if (st.pending.noFight) noFightReason = 'injury';
+else if (st.pending.handInjury) noFightReason = 'hand';
+else if (st.gym.rank === 'buried' && rng.chance(config.gymRank.buried.noFightRate)) noFightReason = 'buried';
+const showMetric = !(st.gym.rank === 'buried' || noFightReason);
+
+
+const mult = trainingMultipliers(st, mode, stage);
+const ignoreHalf = Dopa.perk.ignoreHalfGrowth(st.perks);
+const superFrom = Dopa.slot.tierIndex(config.reel.superFrom);
+for (const key of config.abilityKeys) {
+const before = st.abilities[key];
+const tier = Dopa.slot.drawTier(rng, {
+mode,
+genius: st.boxer.genius,
+zoneActive: st.zone.active,
+perks: st.perks,
+abilityKey: key,
+});
+const raw = Dopa.slot.rawGrowth(rng, tier);
+let growth = raw * mult.total;
+
+const halved = !ignoreHalf && before >= config.halfGrowthAt;
+if (halved) growth *= config.halfGrowthRate;
+const after = u().clamp(before + growth, 0, mode.abilityCap);
+st.abilities[key] = after;
+events.push({
+type: 'reelStopped',
+ability: key,
+tier: tier.key,
+growth: u().round(after - before, 2),
+before: u().show(before),
+after: u().show(after),
+metric: showMetric ? Dopa.slot.metric(key, tier.key, before, metricStage) : Dopa.slot.noMetric(tier.key),
+rankUp: u().rankOf(after) !== u().rankOf(before),
+halved,
+});
+
+if (Dopa.slot.tierIndex(tier.key) >= superFrom) {
+const got = Dopa.perk.fromReel(rng, key, st.perks);
+if (got) {
+st.perks.push(got);
+events.push({ type: 'perkGained', perk: got, from: 'reel' });
+}
+}
+}
+events.push({ type: 'growthDetail', parts: mult.parts });
+
+
+let fightResultKey = null;
+if (stage === 'highschool' && !st.career.retake) {
+runAmateur(st, events, rng, mode);
+} else if (!noFightReason) {
+fightResultKey = runProFight(st, events, rng, mode);
+} else {
+st.career.noWinTerms += 1;
+events.push({ type: 'fightResult', result: 'noFight', reason: noFightReason });
+}
+
+
+const total = u().total(st.abilities);
+if (total > st.peakTotal) st.peakTotal = total;
+
+
+const nextPending = emptyPending();
+let stopped = false;
+if (fightResultKey) {
+stopped = drawInjury(st, events, rng, mode, 'fight', fightResultKey, nextPending);
+}
+if (!stopped) stopped = drawInjury(st, events, rng, mode, 'training', null, nextPending);
+if (stopped) {
+finishTermBookkeeping(st, nextPending, mode, events, rng, true);
+return;
+}
+
+
+const decline = Dopa.aging.decline(Dopa.career.ageOf(st.term), mode);
+if (decline) {
+const changes = {};
+for (const key of Object.keys(decline)) {
+const before = st.abilities[key];
+st.abilities[key] = u().clamp(before + decline[key], 0, mode.abilityCap);
+changes[key] = u().round(st.abilities[key] - before, 2);
+}
+events.push({ type: 'declined', changes });
+}
+
+
+if (st.perks.indexOf('glassHands') >= 0) {
+const rate = u().find(config.perks.minus, 'glassHands').effect.handInjuryRate;
+if (rng.chance(rate)) nextPending.handInjury = true;
+}
+
+
+progressEndOfTerm(st, events, rng, mode);
+
+finishTermBookkeeping(st, nextPending, mode, events, rng, false);
+}
+
+function finishTermBookkeeping(st, nextPending, mode, events, rng, stopped) {
+st.history.terms.push({
+term: st.term,
+age: Dopa.career.ageOf(st.term),
+classKey: st.career.classKey,
+gymRank: st.gym.rank,
+total: u().show(u().total(st.abilities)),
+});
+st.pending = nextPending;
+if (st.ending) {
+finish(st, events);
+return;
+}
+
+st.term += 1;
+
+if (Dopa.career.ageOf(st.term) >= cfg().career.hardRetireAge) {
+retire(st, events, 'ageLimit');
+return;
+}
+if (!stopped) judgeGymRank(st, events, rng, false);
+advance(st);
+}
+
+
+
+
+function runAmateur(st, events, rng, mode) {
+const config = cfg();
+const kind = Dopa.fight.kind('amaLocal');
+const tour = config.amateur.tournaments[st.term % config.amateur.tournaments.length];
+const own = Dopa.fight.ownPower({
+abilities: st.abilities,
+style: st.boxer.style,
+perks: st.perks,
+seniorBonus: st.seniorBonus,
+zoneActive: st.zone.active,
+shift: st.boxer.shift,
+rounds: kind.rounds,
+big: false,
+});
+events.push({
+type: 'fightStarted',
+kind: 'amateur',
+label: tour.label,
+rounds: kind.rounds,
+titleAtStake: null,
+opponent: null,
+});
+const t = Dopa.fight.amateurTournament(rng, own.value);
+const growth = t.def.growth * kind.growth * mode.growthRate;
+const changes = addToAll(st, growth, mode);
+st.career.amaEvaluation += t.def.evaluation;
+if (t.def.key === 'nationalWin') st.career.nationalWins += 1;
+if (t.def.license) st.career.license = betterLicense(st.career.license, t.def.license);
+if (st.career.nationalWins >= 2) st.career.license = betterLicense(st.career.license, config.amateur.twoNationalWinsLicense);
+st.history.fights.push({
+term: st.term,
+kind: 'amateur',
+label: tour.label,
+result: t.def.key,
+resultLabel: t.def.label,
+});
+events.push({
+type: 'fightResult',
+result: t.def.key,
+label: t.def.label,
+stage: t.stage,
+growth: changes,
+rounds: t.rounds,
+record: null,
+license: st.career.license,
+});
+}
+
+
+
+
+function strengthLabel(diff) {
+for (const band of cfg().fight.strengthBands) if (diff >= band.from) return band.label;
+return cfg().fight.strengthBands[cfg().fight.strengthBands.length - 1].label;
+}
+
+function runProFight(st, events, rng, mode) {
+const config = cfg();
+const kindKey = Dopa.career.fightKindFor(st);
+const kind = Dopa.fight.kind(kindKey);
+const isTitleFight = /^title/.test(kindKey);
+const titleAtStake = kindKey === 'defense' ? st.career.title : isTitleFight ? titleKeyOfFight(kindKey) : null;
+
+const opponent = Dopa.fight.makeOpponent(rng, {
+kindKey,
+weightClass: st.boxer.weightClass,
+titleKey: kindKey === 'defense' ? st.career.title : st.career.targetTitle,
+defenses: st.career.defenses,
+ranked: st.career.ranked,
+rankPos: st.career.rankPos,
+gymRank: st.gym.rank,
+shift: st.boxer.shift,
+mode,
+});
+const own = Dopa.fight.ownPower({
+abilities: st.abilities,
+style: st.boxer.style,
+perks: st.perks,
+seniorBonus: st.seniorBonus,
+zoneActive: st.zone.active,
+shift: st.boxer.shift,
+rounds: kind.rounds,
+big: !!kind.big,
+opponentStyle: opponent.style,
+});
+
+events.push({
+type: 'fightStarted',
+kind: kindKey,
+label: kind.label,
+rounds: kind.rounds,
+titleAtStake,
+opponent: {
+name: opponent.name,
+style: opponent.style,
+styleLabel: opponent.styleLabel,
+strength: strengthLabel(own.value - opponent.power),
+},
+});
+
+const outcome = Dopa.fight.resolve(rng, {
+own: own.value,
+opponentPower: opponent.power,
+abilities: st.abilities,
+weightClass: st.boxer.weightClass,
+perks: st.perks,
+rounds: kind.rounds,
+});
+const log = Dopa.fight.roundLog(
+rng,
+{ abilities: st.abilities, opponentPower: opponent.power, rounds: kind.rounds },
+outcome
+);
+for (const row of log) events.push({ type: 'fightRound', round: row.round, own: row.own, opponent: row.opponent });
+
+const resultDef = Dopa.fight.result(outcome.key);
+const c = st.career;
+
+
+c.record.fights += 1;
+if (outcome.won) {
+c.record.w += 1;
+if (outcome.key === 'koWin' || outcome.key === 'tkoWin') {
+c.record.ko += 1;
+c.classKoWins += 1;
+}
+c.classWins += 1;
+c.streak += 1;
+if (c.streak > c.bestStreak) c.bestStreak = c.streak;
+c.lossStreak = 0;
+c.noWinTerms = 0;
+if (c.refusals > 0) c.winAfterRefusal = true;
+} else if (outcome.lost) {
+c.record.l += 1;
+c.streak = 0;
+c.lossStreak += 1;
+c.noWinTerms += 1;
+} else {
+c.record.d += 1;
+c.streak = 0;
+c.noWinTerms += 1;
+}
+c.lastResults.push(outcome.key);
+if (c.lastResults.length > 5) c.lastResults.shift();
+
+
+let rankDelta = 0;
+if (c.ranked && c.rankPos > 0) {
+const before = c.rankPos;
+c.rankPos = u().clamp(c.rankPos - resultDef.rankDelta, config.career.ranking.top, config.career.ranking.entryPosition);
+rankDelta = before - c.rankPos;
+}
+
+
+const growth = resultDef.growth * kind.growth * mode.growthRate;
+const changes = addToAll(st, growth, mode);
+
+st.history.fights.push({
+term: st.term,
+kind: kindKey,
+label: kind.label,
+result: outcome.key,
+resultLabel: resultDef.label,
+opponent: opponent.name,
+opponentStyle: opponent.style,
+rounds: Math.min(outcome.finishRound, kind.rounds),
+titleAtStake,
+});
+
+events.push({
+type: 'fightResult',
+result: outcome.key,
+label: resultDef.label,
+rounds: Math.min(outcome.finishRound, kind.rounds),
+growth: changes,
+record: Object.assign({}, c.record),
+rankDelta,
+rankAfter: c.rankPos,
+streak: c.streak,
+});
+
+
+if (isTitleFight) {
+c.nextFight = null;
+const titleKey = titleAtStake;
+if (outcome.won) {
+c.title = titleKey;
+c.bestTitle = betterTitle(c.bestTitle, titleKey);
+c.titleWins += 1;
+c.defendChosen = false;
+c.titleChoiceMark = null;
+if (c.titleClasses.indexOf(st.boxer.weightClass) < 0) c.titleClasses.push(st.boxer.weightClass);
+if (c.firstTitleAge === null) c.firstTitleAge = Dopa.career.ageOf(st.term);
+c.ranked = true;
+c.rankPos = config.career.ranking.top;
+events.push({
+type: 'titleWon',
+title: titleKey,
+titleLabel: Dopa.career.titleDef(titleKey).label,
+weightClass: st.boxer.weightClass,
+defenses: c.defenses,
+});
+runMilestone(st, events, rng, 'titleWin');
+} else {
+c.targetTitle = titleKey;
+}
+} else if (kindKey === 'defense') {
+if (outcome.won) {
+c.defenses += 1;
+events.push({
+type: 'titleDefended',
+title: c.title,
+titleLabel: Dopa.career.titleDef(c.title).label,
+weightClass: st.boxer.weightClass,
+defenses: c.defenses,
+});
+} else {
+const lost = c.title;
+c.title = null;
+c.targetTitle = lost;
+c.defendChosen = false;
+c.titleChoiceMark = null;
+c.rankPos = config.career.ranking.top;
+events.push({
+type: 'titleLost',
+title: lost,
+titleLabel: Dopa.career.titleDef(lost).label,
+weightClass: st.boxer.weightClass,
+defenses: c.defenses,
+});
+}
+}
+return outcome.key;
+}
+
+
+
+
+function drawInjury(st, events, rng, mode, at, resultKey, nextPending) {
+const hurt = Dopa.injury.draw(rng, {
+at,
+gymKey: st.gym.key,
+styleKey: st.boxer.style,
+resultKey,
+shift: st.boxer.shift,
+abilities: st.abilities,
+mode,
+perks: st.perks,
+});
+if (!hurt) return false;
+st.history.injuries.push({ term: st.term, severity: hurt.severity, at });
+events.push({
+type: 'injury',
+severity: hurt.severity,
+label: hurt.label,
+note: hurt.note,
+at,
+effect: hurt.retire ? 'retire' : hurt.noFight ? 'noFight' : 'training',
+});
+if (hurt.retire) {
+retire(st, events, 'doctorStop');
+return true;
+}
+if (hurt.nextTrainingRate) nextPending.trainingRate = hurt.nextTrainingRate;
+if (hurt.noFight) nextPending.noFight = true;
+if (hurt.rankDelta && st.career.ranked && st.career.rankPos > 0) {
+st.career.rankPos = u().clamp(
+st.career.rankPos - hurt.rankDelta,
+cfg().career.ranking.top,
+cfg().career.ranking.entryPosition
+);
+}
+nextPending.injuryLabel = hurt.label;
+
+if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
+return false;
+}
+
+
+
+
+function runMilestone(st, events, rng, at, extra) {
+const out = Dopa.perk.milestone(rng, {
+perks: st.perks,
+gymKey: st.gym.key,
+seniors: st.seniors,
+inheritedFrom: st.inheritedFrom,
+ownStyle: st.boxer.style,
+});
+st.perks = out.perks;
+st.inheritedFrom = out.inheritedFrom;
+for (const key of out.overcome) events.push({ type: 'perkOvercome', perk: key });
+for (const key of out.gained) events.push({ type: 'perkGained', perk: key, from: at });
+for (const row of out.inherited) {
+events.push({ type: 'perkInherited', perk: row.perk, from: row.from });
+st.history.inherited.push({ perk: row.perk, from: row.from, seniorId: row.seniorId });
+}
+const revealed = !!(extra && extra.revealGrowthType);
+const anything = out.overcome.length || out.gained.length || out.inherited.length || revealed;
+if (!anything) return;
+enqueue(st, 'milestone', {
+at,
+overcome: out.overcome,
+gained: out.gained,
+inherited: out.inherited,
+growthType: revealed ? st.boxer.growthType : null,
+});
+}
+
+
+
+
+function progressEndOfTerm(st, events, rng, mode) {
+const config = cfg();
+const c = st.career;
+
+
+if (c.classKey === 'highschool') {
+if (c.retake || st.term + 1 >= config.career.highschoolTerms) {
+if (!c.retake) runMilestone(st, events, rng, 'highschoolEnd');
+doProTest(st, events, rng, mode);
+}
+return;
+}
+
+
+const promo = Dopa.career.promotion(st);
+if (promo) {
+c.classKey = promo.to;
+c.classWins = 0;
+c.classKoWins = 0;
+enqueue(st, 'promote', { kind: 'class', from: promo.from, to: promo.to });
+events.push({ type: 'promoted', from: promo.from, to: promo.to });
+runMilestone(st, events, rng, promo.to === 'b' ? 'classB' : 'classA');
+if (promo.to === 'a') offerTransfer(st, events, rng, 'classA');
+return;
+}
+
+
+if (Dopa.career.rankedEntry(st)) {
+c.ranked = true;
+c.rankPos = config.career.ranking.entryPosition;
+c.bestTitle = betterTitle(c.bestTitle, 'ranked');
+enqueue(st, 'promote', { kind: 'ranked', rankPos: c.rankPos });
+events.push({ type: 'promoted', from: 'a', to: 'ranked' });
+runMilestone(st, events, rng, 'ranked');
+return;
+}
+
+
+if (c.title) {
+const mark = c.title + '/' + (Dopa.career.canHonorablyRetire(st) ? 'honorable' : '-');
+if (c.titleChoiceMark !== mark) {
+c.titleChoiceMark = mark;
+enqueue(st, 'titleChoice', { title: c.title });
+} else if (!c.defendChosen) {
+c.defendChosen = true;
+}
+return;
+}
+
+
+const chance = Dopa.career.challengeChance(st);
+if (chance > 0 && rng.chance(chance)) {
+const titleDef = Dopa.career.titleDef(c.targetTitle);
+c.nextFight = titleDef.fight;
+enqueue(st, 'promote', { kind: 'challenge', title: c.targetTitle });
+events.push({ type: 'challengeOffered', title: c.targetTitle, titleLabel: titleDef.label, chance: u().round(chance, 3) });
+return;
+}
+
+
+const reasons = Dopa.career.adviceReasons(st, mode);
+if (reasons.length) {
+const hope = Dopa.career.titleHopeChance(st, mode);
+enqueue(st, 'advice', { reasons, chance: hope, refusals: c.refusals });
+events.push({ type: 'adviceOffered', reason: reasons[0], reasons, chance: hope, refusals: c.refusals });
+}
+}
+
+function doProTest(st, events, rng, mode) {
+const config = cfg();
+const c = st.career;
+c.retake = false;
+if (c.license) {
+const startClass = licenseToClass(c.license);
+enqueue(st, 'proTest', { passed: true, exempt: true, license: c.license, startClass });
+events.push({ type: 'proTestResult', passed: true, exempt: true, license: c.license, startClass });
+return;
+}
+const total = u().total(st.abilities);
+if (total >= mode.proTestTotal) {
+enqueue(st, 'proTest', { passed: true, exempt: false, license: null, startClass: 'c', total: u().show(total) });
+events.push({ type: 'proTestResult', passed: true, exempt: false, startClass: 'c', total: u().show(total) });
+return;
+}
+c.proTestAttempts += 1;
+const canRetry = c.proTestAttempts < config.career.proTest.maxAttempts;
+enqueue(st, 'proTest', {
+passed: false,
+ask: canRetry,
+attempts: c.proTestAttempts,
+maxAttempts: config.career.proTest.maxAttempts,
+total: u().show(total),
+need: mode.proTestTotal,
+});
+events.push({
+type: 'proTestResult',
+passed: false,
+attempts: c.proTestAttempts,
+total: u().show(total),
+need: mode.proTestTotal,
+});
+if (!canRetry) retire(st, events, 'proTestFailed');
+}
+
+function onProTest(st, action, events, rng) {
+const entry = front(st);
+if (!entry) {
+reject(events, 'notAllowed');
+return;
+}
+const data = entry.data;
+if (data.ask) {
+if (action.type !== 'answer' || typeof action.yes !== 'boolean') {
+reject(events, 'needAnswer');
+return;
+}
+if (action.yes) {
+st.career.retake = true;
+popQueue(st);
+} else {
+retire(st, events, 'proTestFailed');
+finish(st, events);
+}
+return;
+}
+if (action.type !== 'next') {
+reject(events, 'notAllowed');
+return;
+}
+if (data.passed) {
+enterPro(st, events, rng, data.startClass);
+}
+popQueue(st);
+}
+
+function enterPro(st, events, rng, startClass) {
+const c = st.career;
+c.classKey = startClass;
+c.classWins = 0;
+c.classKoWins = 0;
+
+st.boxer.growthTypeKnown = true;
+runMilestone(st, events, rng, 'proTestPass', { revealGrowthType: true });
+
+enqueue(st, 'classChange', { at: 'proDebut' });
+offerTransfer(st, events, rng, 'proDebut');
+}
+
+function offerTransfer(st, events, rng, at) {
+const offer = Dopa.gym.transferOffer(rng, st.gym.key, at);
+if (!offer) return;
+enqueue(st, 'transfer', { at, gym: offer.key, label: offer.label, name: offer.name });
+}
+
+function onTransfer(st, action, events, rng) {
+const entry = front(st);
+if (!entry || typeof action.yes !== 'boolean') {
+reject(events, 'needAnswer');
+return;
+}
+if (action.yes) {
+st.gym.key = entry.data.gym;
+st.gym.name = entry.data.name;
+st.gym.rank = null;
+st.gym.rankStage = null;
+st.gym.history.push({ key: entry.data.gym, name: entry.data.name, term: st.term });
+st.pending.transferTerm = true;
+events.push({ type: 'transferred', gym: entry.data.gym, name: entry.data.name });
+judgeGymRank(st, events, rng, true);
+}
+popQueue(st);
+}
+
+function onAdvice(st, action, events) {
+if (typeof action.yes !== 'boolean') {
+reject(events, 'needAnswer');
+return;
+}
+if (action.yes) {
+retire(st, events, 'advised');
+finish(st, events);
+return;
+}
+st.career.refusals += 1;
+events.push({ type: 'adviceRefused', refusals: st.career.refusals });
+if (st.career.refusals >= cfg().career.advice.maxRefusals) {
+retire(st, events, 'gymLeft');
+finish(st, events);
+return;
+}
+popQueue(st);
+}
+
+function onTitleAction(st, action, events, rng) {
+const c = st.career;
+const choice = action.choice;
+if (choice === 'defend') {
+c.defendChosen = true;
+popQueue(st);
+return;
+}
+if (choice === 'moveUp') {
+const next = Dopa.career.titleDef(c.title).next;
+if (!next) {
+reject(events, 'noUpperTitle');
+return;
+}
+events.push({ type: 'titleVacated', title: c.title, to: next });
+c.title = null;
+c.targetTitle = next;
+c.nextFight = Dopa.career.titleDef(next).fight;
+c.defendChosen = false;
+c.titleChoiceMark = null;
+c.rankPos = cfg().career.ranking.top;
+popQueue(st);
+return;
+}
+if (choice === 'changeClass') {
+if (c.classChanges >= cfg().classShift.maxChanges) {
+reject(events, 'noClassChangeLeft');
+return;
+}
+st.queue[0] = { phase: 'classChange', data: { at: 'titleVacate' } };
+st.phase = 'classChange';
+return;
+}
+if (choice === 'retire') {
+if (!Dopa.career.canHonorablyRetire(st)) {
+reject(events, 'cannotHonorablyRetire');
+return;
+}
+retire(st, events, 'honorable');
+finish(st, events);
+return;
+}
+reject(events, 'unknownChoice');
+}
+
+function onClassChange(st, action, events) {
+const c = st.career;
+const entry = front(st);
+const selectable = Dopa.weight.selectable(st.boxer.fitClasses);
+if (selectable.indexOf(action.weightClass) < 0) {
+reject(events, 'notSelectableClass');
+return;
+}
+if (action.weightClass === st.boxer.weightClass) {
+popQueue(st);
+return;
+}
+if (c.classChanges >= cfg().classShift.maxChanges) {
+reject(events, 'noClassChangeLeft');
+return;
+}
+const from = st.boxer.weightClass;
+setWeightClass(st, action.weightClass);
+c.classChanges += 1;
+st.pending.classChangeTerm = true;
+events.push({ type: 'classChanged', from, to: action.weightClass, changes: c.classChanges });
+
+if (entry && entry.data.at === 'titleVacate') {
+events.push({ type: 'titleVacated', title: c.title, to: null });
+c.title = null;
+c.defendChosen = false;
+c.titleChoiceMark = null;
+c.targetTitle = cfg().career.titles[0].key;
+c.rankPos = 0;
+c.nextFight = null;
+}
+popQueue(st);
+}
+
+
+
+
+function retire(st, events, ending) {
+if (st.ending) return;
+st.ending = ending;
+const def = u().find(cfg().career.endings, ending);
+events.push({ type: 'retired', ending, label: def ? def.label : ending, saved: !!(def && def.saved) });
+
+
+finish(st, events);
+}
+
+function finish(st, events) {
+st.result = Dopa.record.toResult(st, st.records);
+st.phase = 'result';
+st.queue = [];
+}
+
+
+
+
+engine.actions = function (state) {
+const st = state;
+const out = [];
+const canBack = !st.career && st.setupHistory && st.setupHistory.length > 0;
+switch (st.phase) {
+case 'mode':
+for (const m of cfg().modes) out.push({ type: 'chooseMode', mode: m.key });
+break;
+case 'create':
+for (const s of cfg().styles) out.push({ type: 'createBoxer', style: s.key });
+break;
+case 'created':
+out.push({ type: 'next' });
+break;
+case 'weightClass':
+for (const key of Dopa.weight.selectable(st.boxer.fitClasses)) out.push({ type: 'chooseWeightClass', weightClass: key });
+break;
+case 'seniors':
+out.push({ type: 'chooseSeniors', ids: [] });
+break;
+case 'gym':
+for (const c of st.gymCandidates) out.push({ type: 'chooseGym', gym: c.key });
+break;
+case 'term':
+out.push({ type: 'spin' });
+if (Dopa.career.canQuit(st)) out.push({ type: 'quit' });
+break;
+case 'rankAnnounce':
+case 'promote':
+case 'milestone':
+case 'injury':
+out.push({ type: 'next' });
+break;
+case 'proTest':
+if (st.queue.length && st.queue[0].data.ask) {
+out.push({ type: 'answer', yes: true });
+out.push({ type: 'answer', yes: false });
+} else {
+out.push({ type: 'next' });
+}
+break;
+case 'transfer':
+case 'advice':
+out.push({ type: 'answer', yes: true });
+out.push({ type: 'answer', yes: false });
+break;
+case 'titleChoice': {
+out.push({ type: 'titleAction', choice: 'defend' });
+if (Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next) {
+out.push({ type: 'titleAction', choice: 'moveUp' });
+}
+if (st.career.classChanges < cfg().classShift.maxChanges) out.push({ type: 'titleAction', choice: 'changeClass' });
+if (Dopa.career.canHonorablyRetire(st)) out.push({ type: 'titleAction', choice: 'retire' });
+break;
+}
+case 'classChange':
+for (const key of Dopa.weight.selectable(st.boxer.fitClasses)) out.push({ type: 'chooseWeightClass', weightClass: key });
+out.push({ type: 'cancel' });
+break;
+case 'result':
+out.push({ type: 'finish' });
+break;
+default:
+break;
+}
+if (canBack) out.push({ type: 'back' });
+return out;
+};
+
+
+
+
+engine.view = function (state) {
+const st = state;
+const config = cfg();
+const view = {
+phase: st.phase,
+mode: st.mode,
+modeLabel: modeOf(st).label,
+version: st.version,
+boxer: null,
+abilities: [],
+perks: [],
+gym: null,
+career: null,
+progress: null,
+zone: { active: st.zone.active, terms: st.zone.terms },
+seniors: st.seniors.map((s) => Object.assign({}, s)),
+choices: [],
+queue: st.queue.map((q) => q.phase),
+current: st.queue.length ? u().clone(st.queue[0].data) : null,
+result: st.result ? u().clone(st.result) : null,
+ending: st.ending,
+};
+
+if (st.boxer) {
+view.boxer = {
+name: st.boxer.name,
+style: st.boxer.style,
+styleLabel: Dopa.boxer.style(st.boxer.style).label,
+weightClass: st.boxer.weightClass,
+weightClassLabel: st.boxer.weightClass ? Dopa.weight.get(st.boxer.weightClass).label : null,
+fitClasses: st.boxer.fitClasses.slice(),
+height: st.boxer.height,
+reach: st.boxer.reach,
+age: st.career ? Dopa.career.ageOf(st.term) : config.career.startAge,
+term: st.term,
+label: st.career ? Dopa.career.termLabel(st) : null,
+genius: st.boxer.genius,
+
+growthType: st.boxer.growthTypeKnown ? st.boxer.growthType : null,
+growthTypeLabel: st.boxer.growthTypeKnown
+? u().find(config.growthTypes, st.boxer.growthType).label
+: null,
+agingLabel: st.career ? Dopa.aging.label(Dopa.career.ageOf(st.term), modeOf(st)) : null,
+};
+}
+if (st.abilities) {
+view.abilities = config.abilityKeys.map((key) => ({
+key,
+label: u().find(config.abilities, key).label,
+value: u().show(st.abilities[key]),
+rank: u().rankOf(st.abilities[key]),
+delta: 0,
+}));
+view.total = u().show(u().total(st.abilities));
+view.totalRank = u().rankOf(u().total(st.abilities));
+}
+view.perks = st.perks.map((key) => {
+const def = Dopa.perk.get(key);
+return { key, label: def ? def.label : key, note: def ? def.note || '' : '', kind: Dopa.perk.kindOf(key) };
+});
+if (st.gym) {
+const def = Dopa.gym.get(st.gym.key);
+view.gym = {
+key: st.gym.key,
+label: def.label,
+name: st.gym.name,
+rank: st.gym.rank,
+trainingRate: u().round(
+Dopa.gym.trainingRate(st.gym.key, st.gym.rank, st.abilities, st.gym.lottery),
+3
+),
+lottery: st.gym.lottery ? u().clone(st.gym.lottery) : null,
+};
+}
+if (st.career) {
+const c = st.career;
+view.career = {
+classKey: c.classKey,
+classLabel: c.classKey === 'highschool' ? '高校' : Dopa.career.classDef(c.classKey).label,
+ranking: c.rankPos,
+ranked: c.ranked,
+title: c.title,
+titleLabel: c.title ? Dopa.career.titleDef(c.title).label : null,
+bestTitle: c.bestTitle,
+defenses: c.defenses,
+record: Object.assign({}, c.record),
+streak: c.streak,
+bestStreak: c.bestStreak,
+refusals: c.refusals,
+classChanges: c.classChanges,
+evaluation: u().round(Dopa.career.evaluation(st), 2),
+};
+view.progress = Dopa.career.progress(st);
+}
+view.choices = buildChoices(st);
+return view;
+};
+
+function buildChoices(st) {
+const config = cfg();
+switch (st.phase) {
+case 'mode':
+return config.modes.map((m) => ({
+key: m.key,
+label: m.label,
+note: m.note,
+abilityCap: m.abilityCap,
+}));
+case 'create':
+return config.styles.map((s) => ({ key: s.key, label: s.label, note: s.note, bonus: s.bonus.slice() }));
+case 'weightClass':
+case 'classChange':
+if (!st.boxer) return [];
+return Dopa.weight.selectable(st.boxer.fitClasses).map((key) => {
+const wc = Dopa.weight.get(key);
+const shift = Dopa.weight.shift(st.boxer.fitClasses, key, st.perks);
+return {
+key,
+label: wc.label,
+limitKg: wc.limitKg,
+depth: wc.depth,
+koRate: wc.koRate,
+domesticWall: wc.domesticWall,
+worldWall: wc.worldWall,
+fit: shift.diff === 0,
+diff: shift.diff,
+penalty: shift,
+};
+});
+case 'seniors':
+return st.savedList.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
+case 'gym':
+return st.gymCandidates.map((c) => {
+const def = Dopa.gym.get(c.key);
+const stage = 'highschool';
+const total = u().total(st.abilities);
+return {
+key: c.key,
+label: def.label,
+name: c.name,
+note: def.note,
+stars: Object.assign({}, def.stars),
+aceChance: def.hasRank ? u().round(Dopa.gym.aceChance(c.key, total, stage), 3) : null,
+secondChance: def.hasRank ? u().round(Dopa.gym.secondOrBetterChance(c.key, total, stage), 3) : null,
+trainingRate: u().round(Dopa.gym.trainingRate(c.key, 'ace', st.abilities, null), 3),
+needsConfirm:
+def.hasRank && Dopa.gym.secondOrBetterChance(c.key, total, stage) < config.gymSelect.confirmBelowRate,
+};
+});
+case 'titleChoice': {
+const out = [{ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses }];
+const next = Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next;
+if (next) out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next });
+if (st.career.classChanges < config.classShift.maxChanges) out.push({ key: 'changeClass', label: '階級を変える' });
+if (Dopa.career.canHonorablyRetire(st)) out.push({ key: 'retire', label: '勇退する' });
+return out;
+}
+default:
+return [];
+}
+}
+
+Dopa.engine = engine;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/engine.js
+</script>
+<script>
+/* ---- src/engine/sim.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const sim = {};
+
+const TITLE_ORDER = ['none', 'ranked', 'domestic', 'pacific', 'world'];
+
+function hasTitle(bestTitle) {
+return TITLE_ORDER.indexOf(bestTitle) >= TITLE_ORDER.indexOf('domestic');
+}
+
+sim.percentile = function (sorted, p) {
+if (!sorted.length) return 0;
+const i = Dopa.util.clamp(Math.floor((sorted.length - 1) * p), 0, sorted.length - 1);
+return sorted[i];
+};
+
+sim.median = function (values) {
+const s = values.slice().sort((a, b) => a - b);
+return sim.percentile(s, 0.5);
+};
+
+
+
+
+
+sim.playOne = function (options) {
+const o = options || {};
+const mode = o.mode || 'normal';
+const policy = o.policy || 'defend';
+const advice = o.advice || 'accept';
+const seniorBonus = o.seniorBonus || 0;
+
+const pick = Dopa.rng.create(Dopa.rng.toSeed(o.seed) ^ 0x9e3779b9);
+
+let st = Dopa.engine.create({ seed: o.seed, mode, saved: [] });
+let guard = 0;
+let everRichAce = false;
+let initialTotal = 0;
+
+while (st.phase !== 'result') {
+guard += 1;
+if (guard > 4000) throw new Error('自動プレイが終わらない（phase=' + st.phase + '）');
+
+
+if (st.phase === 'gym' && o.gym && !st.gymCandidates.some((c) => c.key === o.gym)) {
+st = Dopa.util.clone(st);
+st.gymCandidates = [{ key: o.gym, name: Dopa.gym.get(o.gym).label }];
+}
+
+
+if (st.phase === 'weightClass' && o.weightClass && Dopa.weight.get(o.weightClass)) {
+if (Dopa.weight.selectable(st.boxer.fitClasses).indexOf(o.weightClass) < 0) {
+st = Dopa.util.clone(st);
+st.boxer.fitClasses = [o.weightClass];
+}
+}
+
+const action = decide(st, { mode, policy, advice, style: o.style, weightClass: o.weightClass, gym: o.gym }, pick);
+if (!action) throw new Error('出せる操作がない（phase=' + st.phase + '）');
+
+const out = Dopa.engine.apply(st, action);
+for (const e of out.events) {
+if (e.type === 'rejected') throw new Error('操作がはじかれた（phase=' + st.phase + ' / ' + action.type + ' / ' + e.reason + '）');
+}
+st = out.state;
+
+
+if (st.career && seniorBonus && st.seniorBonus !== seniorBonus) st.seniorBonus = seniorBonus;
+if (st.career && !initialTotal) initialTotal = Dopa.util.total(st.abilities);
+if (st.gym && st.gym.key === 'rich' && st.gym.rank === 'ace') everRichAce = true;
+}
+
+const result = st.result;
+return {
+seed: o.seed,
+mode,
+policy,
+advice,
+seniorBonus,
+spins: st.spins,
+age: result.age,
+ending: st.ending,
+saved: result.saved,
+bestTitle: result.bestTitle,
+title: hasTitle(result.bestTitle),
+worldTitle: result.bestTitle === 'world',
+pacificTitle: result.bestTitle === 'pacific',
+domesticTitle: result.bestTitle === 'domestic',
+defenses: result.defenses,
+total: result.total,
+recovery: Dopa.util.show(st.abilities.recovery),
+initialTotal: Dopa.util.show(initialTotal),
+gym: st.gym.key,
+richAce: everRichAce,
+genius: st.boxer.genius,
+weightClass: st.boxer.weightClass,
+record: result.record,
+seniorRank: result.seniorRank,
+seniorScore: Dopa.senior.evaluationScore({
+total: result.total,
+mode: st.mode,
+bestTitle: result.bestTitle,
+defenses: result.defenses,
+ending: st.ending,
+}),
+titleCount: result.titleClasses.length,
+};
+};
+
+function decide(st, o, pick) {
+switch (st.phase) {
+case 'mode':
+return { type: 'chooseMode', mode: o.mode };
+case 'create':
+return { type: 'createBoxer', name: '', style: o.style || pick.pick(Dopa.config.styles).key };
+case 'created':
+return { type: 'next' };
+case 'weightClass': {
+const selectable = Dopa.weight.selectable(st.boxer.fitClasses);
+let key;
+if (o.weightClass && selectable.indexOf(o.weightClass) >= 0) key = o.weightClass;
+else if (o.weightClass === 'down1' || o.weightClass === 'up1') {
+const fit = st.boxer.fitClasses;
+const idx = Dopa.weight.indexOf(fit[o.weightClass === 'down1' ? 0 : fit.length - 1]);
+const want = Dopa.config.weightClasses[idx + (o.weightClass === 'down1' ? -1 : 1)];
+key = want && selectable.indexOf(want.key) >= 0 ? want.key : fit[0];
+} else {
+
+key = pick.pick(st.boxer.fitClasses);
+}
+return { type: 'chooseWeightClass', weightClass: key };
+}
+case 'seniors':
+return { type: 'chooseSeniors', ids: [] };
+case 'gym': {
+if (o.gym) return { type: 'chooseGym', gym: o.gym };
+return { type: 'chooseGym', gym: pick.pick(st.gymCandidates).key };
+}
+case 'term':
+return { type: 'spin' };
+case 'rankAnnounce':
+case 'promote':
+case 'milestone':
+case 'injury':
+return { type: 'next' };
+case 'proTest':
+if (st.queue.length && st.queue[0].data.ask) return { type: 'answer', yes: true };
+return { type: 'next' };
+case 'transfer':
+return { type: 'answer', yes: false };
+case 'advice':
+return { type: 'answer', yes: o.advice === 'accept' };
+case 'titleChoice': {
+const def = Dopa.career.titleDef(st.career.title);
+const canUp = !!(def && def.next);
+
+if (o.policy === 'moveUp' && canUp) return { type: 'titleAction', choice: 'moveUp' };
+
+if (o.policy === 'mixed' && canUp && Dopa.career.ageOf(st.term) < Dopa.config.career.honorableRetire.minAge) {
+return { type: 'titleAction', choice: 'moveUp' };
+}
+if (Dopa.career.canHonorablyRetire(st)) return { type: 'titleAction', choice: 'retire' };
+if (canUp && o.policy === 'moveUp') return { type: 'titleAction', choice: 'moveUp' };
+return { type: 'titleAction', choice: 'defend' };
+}
+case 'classChange':
+return { type: 'cancel' };
+default:
+return null;
+}
+}
+
+
+
+
+sim.many = function (options) {
+const o = options || {};
+const n = o.n || 1000;
+const seed0 = o.seed0 === undefined ? 1 : o.seed0;
+const rows = [];
+for (let i = 0; i < n; i += 1) {
+rows.push(sim.playOne(Object.assign({}, o, { seed: seed0 + i })));
+}
+return rows;
+};
+
+sim.stats = function (rows) {
+const spins = rows.map((r) => r.spins).sort((a, b) => a - b);
+const ages = rows.map((r) => r.age).sort((a, b) => a - b);
+const totals = rows.map((r) => r.total).sort((a, b) => b - a);
+const titled = rows.filter((r) => r.title);
+const defenses = titled.map((r) => r.defenses).sort((a, b) => a - b);
+const endings = {};
+for (const row of rows) endings[row.ending] = (endings[row.ending] || 0) + 1;
+
+return {
+n: rows.length,
+titleRate: titled.length / rows.length,
+domesticRate: rows.filter((r) => r.domesticTitle).length / rows.length,
+pacificRate: rows.filter((r) => r.pacificTitle).length / rows.length,
+worldRate: rows.filter((r) => r.worldTitle).length / rows.length,
+spinMedian: sim.percentile(spins, 0.5),
+spinP90: sim.percentile(spins, 0.9),
+spinMax: spins[spins.length - 1] || 0,
+spinMean: Dopa.util.round(Dopa.util.average(spins), 2),
+ageMedian: sim.percentile(ages, 0.5),
+age34Rate: rows.filter((r) => r.age >= 34).length / rows.length,
+topTotal1: Dopa.util.round(Dopa.util.average(totals.slice(0, Math.max(1, Math.round(rows.length * 0.01)))), 2),
+topTotal01: Dopa.util.round(Dopa.util.average(totals.slice(0, Math.max(1, Math.round(rows.length * 0.001)))), 2),
+totalMean: Dopa.util.round(Dopa.util.average(totals), 2),
+endings,
+doctorStopRate: (endings.doctorStop || 0) / rows.length,
+advisedRate: (endings.advised || 0) / rows.length,
+ageLimitRate: (endings.ageLimit || 0) / rows.length,
+honorableAmongTitled: titled.length ? titled.filter((r) => r.ending === 'honorable').length / titled.length : 0,
+defenseMedian: sim.percentile(defenses, 0.5),
+defense10Rate: titled.length ? titled.filter((r) => r.defenses >= 10).length / titled.length : 0,
+savedRate: rows.filter((r) => r.saved).length / rows.length,
+};
+};
+
+
+sim.topShare = function (rows, p, test) {
+const sorted = rows.slice().sort((a, b) => b.total - a.total);
+const count = Math.max(1, Math.round(rows.length * p));
+const top = sorted.slice(0, count);
+return {
+top: top.filter(test).length / top.length,
+all: rows.filter(test).length / rows.length,
+count,
+};
+};
+
+Dopa.sim = sim;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/sim.js
 </script>
 <script>
 /* ---- src/ui/boot.js ---- */
