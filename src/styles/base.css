@@ -1,0 +1,85 @@
+/* ドパ拳の土台の見た目（M0）。
+   明るめの配色（企画書「色」の節）。リングのキャンバスの白と照明の明るさを基調に、
+   赤コーナー・青コーナーをアクセントにする。本文のコントラストは 4.5:1 以上を保つ。
+   画面ごとの見た目は M2 以降に src/styles/ へ足す（order.json の順に埋め込む）。 */
+
+:root {
+  /* 色 */
+  --bg: #f2f4f7;          /* 会場の明るい床 */
+  --canvas: #ffffff;      /* リングのキャンバス */
+  --ink: #1b2430;         /* 本文（#f2f4f7 に対して 13.2:1） */
+  --ink-weak: #4d5a68;    /* 副文（#f2f4f7 に対して 6.5:1） */
+  --line: #c9d2dc;
+  --red: #c0304a;         /* 赤コーナー */
+  --blue: #1f5fa8;        /* 青コーナー */
+  --gold: #a8730a;        /* ベルト・王座 */
+  --win: #1d7a4b;
+  --lose: #8a3b3b;
+
+  /* 字の大きさ（企画書 U6：最小12px、ラベルと項目名は13px以上） */
+  --fs-min: 12px;
+  --fs-label: 13px;
+  --fs-body: 15px;
+  --fs-head: 20px;
+
+  /* 1画面の幅（企画書「画面構成・UI」：基準360〜430px、320pxでも崩さない） */
+  --app-max: 430px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  /* 横スクロールを作らない（品質ゲートの「画面」で見る） */
+  overflow-x: hidden;
+}
+
+#app {
+  max-width: var(--app-max);
+  margin: 0 auto;
+  min-height: 100vh;
+  background: var(--canvas);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.noscript {
+  margin: 24px 16px;
+  font-size: var(--fs-body);
+}
+
+/* 準備中の表示（M0。M2 で本物の画面に差し替える） */
+.boot {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.boot h1 {
+  margin: 0 0 4px;
+  font-size: 28px;
+  letter-spacing: 0.08em;
+}
+
+.boot p {
+  margin: 4px 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+}
+
+/* 動きを減らす設定では演出を短くする（品質ゲートの「画面」で見る） */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
