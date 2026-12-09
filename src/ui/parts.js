@@ -12,6 +12,9 @@
 //   p.backButton(onClick)                       画面の上の行に置く「戻る」
 //   p.page('画面名')                            <section class="screen 画面名 page">（縦に1画面の入れ物）
 //   p.head('見出し', backButton)                 上の行（「戻る」と見出し）
+//   p.pct(0.382)                                 割合（0〜1）を「N%」の数の文字に（小数1桁まで。末尾の 0 は出さない → '38.2'）。
+//                                                表示の形を整えるだけで、値は計算しない（T-207）
+//   p.rate(1.1)                                  倍率を「×N」の文字に（整数は小数1桁で出す → '×1.0'。T-207）
 //
 // ラベルの目印（docs/api.md 9節に足す候補）：
 //   data-label … ラベルと項目名（能力名、カードの見出し、ボタンの文字）。文字の大きさは CSS の --fs-label（13px）以上。
@@ -63,5 +66,13 @@
     return row;
   }
 
-  ui.parts = { el, button, backButton, page, head };
+  function pct(v) {
+    return String(Math.round(v * 1000) / 10);
+  }
+
+  function rate(v) {
+    return '×' + (Number.isInteger(v) ? v.toFixed(1) : String(v));
+  }
+
+  ui.parts = { el, button, backButton, page, head, pct, rate };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

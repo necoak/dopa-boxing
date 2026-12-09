@@ -33,6 +33,12 @@
 
 /* ---- src/styles/seniors.css ---- */
 .seniors{gap:10px;height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding-bottom:16px}.seniors-lead{margin:0;color:var(--ink-weak);font-size:var(--fs-label);line-height:1.4}.seniors-list{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;margin:0 -4px;padding:2px 4px 4px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.seniors-empty{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 8px;text-align:center}.seniors-empty-mark{margin:0;font-size:18px;font-weight:800}.seniors-empty-note{margin:0;color:var(--ink-weak);font-size:var(--fs-label);line-height:1.5}.scard{flex:0 0 auto;display:flex;flex-direction:column;gap:3px;width:100%;padding:8px 10px 9px;border:2px solid var(--line);border-radius:12px;background:var(--canvas);color:var(--ink);text-align:left;font-weight:400;letter-spacing:0}.scard-champ{border-left:6px solid var(--gold);padding-left:6px}.scard-on{border-color:var(--red);background:#fdf1f3;box-shadow:0 2px 0 #8e1f33}.scard-champ.scard-on{border-left-color:var(--gold)}.scard-blocked{border-style:dashed;background:var(--bg);cursor:default}.scard-champ.scard-blocked{border-left-style:solid}.scard-top{display:flex;align-items:center;gap:8px;min-width:0}.scard-check{flex:0 0 auto;position:relative;width:22px;height:22px;border:2px solid var(--line);border-radius:50%;background:var(--canvas)}.scard-on .scard-check{border-color:var(--red);background:var(--red)}.scard-on .scard-check::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #ffffff;border-width:0 3px 3px 0;transform:rotate(45deg)}.scard-name{min-width:0;font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.scard-rank{flex:0 0 auto;display:inline-flex;align-items:baseline;gap:4px;margin-left:auto;padding:0 8px;border-radius:8px;background:var(--ink);color:#ffffff}.scard-rank-label{font-size:var(--fs-label);font-weight:700;white-space:nowrap}.scard-rank-value{font-size:18px;font-weight:800;line-height:1.4;white-space:nowrap}.scard-sub{padding-left:30px;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;line-height:1.3;white-space:nowrap}.scard-row{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:var(--fs-label);line-height:1.4}.scard-label{flex:0 0 4.5em;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.scard-value{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:0 8px;min-width:0}.scard-best-value,.scard-record-value{font-weight:700;white-space:nowrap}.scard-champ .scard-best-value{color:#7a5200}.scard-perk{font-weight:700;white-space:nowrap}.scard-perk-none{color:var(--ink-weak);font-weight:400}.scard-perk-minus{color:var(--lose);text-decoration:underline dotted}.scard-aff-value{color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}.scard-bonus{flex:0 0 auto;align-self:center;color:var(--win);font-size:17px;font-weight:800;white-space:nowrap}.seniors-foot{flex:0 0 auto;display:flex;flex-direction:column;gap:8px}.seniors-total{display:flex;align-items:baseline;gap:8px;padding:4px 12px;border-radius:10px;background:var(--bg)}.seniors-total-label{font-size:var(--fs-label);font-weight:700;white-space:nowrap}.seniors-total-value{color:var(--win);font-size:22px;font-weight:800;line-height:1.3;white-space:nowrap}.seniors-total-note{margin-left:auto;color:var(--ink-weak);font-size:var(--fs-min);font-weight:700;white-space:nowrap}
+
+/* ---- src/styles/gym.css ---- */
+.gym{gap:10px}.gcard-list{display:flex;flex-direction:column;gap:8px}.gcard{display:flex;flex-direction:column;gap:4px;width:100%;min-height:var(--tap-min);padding:7px 10px 8px;border:2px solid var(--line);border-radius:12px;background:var(--canvas);color:var(--ink);text-align:left;font-weight:400;letter-spacing:0}.gcard-primary{border-color:var(--red);box-shadow:0 2px 0 #8e1f33}.gcard-confirm{border-left:6px solid var(--gold);padding-left:6px}.gcard-armed{border-color:var(--red);border-left-color:var(--red);background:#fff0f2;box-shadow:0 0 0 2px var(--red) inset}.gcard-top{display:flex;align-items:center;gap:8px;min-width:0}.gcard-name{min-width:0;font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.gcard-kind{flex:0 0 auto;margin-left:auto;padding:1px 8px;border-radius:999px;background:var(--ink);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.4;white-space:nowrap}.gcard-note{color:var(--ink-weak);font-size:var(--fs-min);line-height:1.4}.gcard-stars{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1px 10px}.gcard-star{display:flex;align-items:baseline;gap:6px;min-width:0}.gcard-star-words-box{display:flex;flex-direction:column;min-width:0}.gcard-star-label{flex:0 0 auto;min-width:2.2em;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;line-height:1.4;white-space:nowrap}.gstars{display:inline-flex;gap:1px;font-size:14px;line-height:1.3;white-space:nowrap}.gstar-on{color:var(--gold)}.gstar-off{color:#d5dbe2}.gcard-star-text{font-size:var(--fs-label);font-weight:800;line-height:1.4;white-space:nowrap}.gcard-star-rate{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;line-height:1.4;white-space:nowrap}.gcard-odds{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:var(--fs-label);font-weight:700;line-height:1.4}.gcard-odds-label{color:var(--ink-weak);white-space:nowrap}.gcard-odds-item{white-space:nowrap}.gcard-hint{align-self:flex-start;padding:0 8px;border-radius:999px;background:#fff4e0;color:#6b3d00;font-size:var(--fs-label);font-weight:800;line-height:1.5;white-space:nowrap}.gcard-armed .gcard-hint{background:var(--red);color:#ffffff}
+
+/* ---- src/styles/gymrank.css ---- */
+.gymrank{gap:10px}.grank-gym{display:flex;align-items:center;gap:8px;margin:0;min-width:0}.grank-gym-name{min-width:0;font-size:var(--fs-body);font-weight:800;white-space:nowrap}.grank-gym-kind{flex:0 0 auto;padding:1px 8px;border-radius:999px;background:var(--ink);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.4;white-space:nowrap}.grank-stage{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 12px 12px;border:2px solid var(--line);border-radius:14px;background:var(--bg);text-align:center}.grank-stage-ace{border-color:var(--gold);background:#fff8e8}.grank-stage-second{border-color:var(--blue);background:#eef4fb}.grank-name{margin:0;font-size:40px;font-weight:900;line-height:1.15;letter-spacing:0.08em;white-space:nowrap}.grank-stage-ace .grank-name{color:#8a5d00}.grank-stage-second .grank-name{color:var(--blue)}.grank-stage-buried .grank-name{color:var(--ink-weak)}.grank-note{margin:0;font-size:14px;font-weight:700;line-height:1.4}.grank-ladder{display:flex;gap:6px;margin-top:2px}.grank-step{padding:1px 10px;border:1px solid var(--line);border-radius:999px;background:var(--canvas);color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;line-height:1.5;white-space:nowrap}.grank-step-on{border-color:var(--ink);background:var(--ink);color:#ffffff}.grank-effects{display:flex;flex-direction:column;gap:2px;padding:6px 12px;border-radius:10px;background:var(--bg)}.grank-row{display:flex;align-items:baseline;gap:10px}.grank-row-label{flex:0 0 auto;min-width:6.2em;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.grank-row-value{min-width:0;font-size:14px;font-weight:700;line-height:1.4}.grank-foot{margin:0;color:var(--ink-weak);font-size:var(--fs-min);line-height:1.4}.grank-menu{display:flex;flex-direction:column;margin-top:auto}
 </style>
 </head>
 <body>
@@ -4705,6 +4711,9 @@ tests.push({ name: String(name), fn: fn, screen: opts && opts.screen ? String(op
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -4750,9 +4759,77 @@ row.appendChild(h);
 return row;
 }
 
-ui.parts = { el, button, backButton, page, head };
+function pct(v) {
+return String(Math.round(v * 1000) / 10);
+}
+
+function rate(v) {
+return '×' + (Number.isInteger(v) ? v.toFixed(1) : String(v));
+}
+
+ui.parts = { el, button, backButton, page, head, pct, rate };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/parts.js
+</script>
+<script>
+/* ---- src/ui/timing.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+
+const WAITS = {
+
+gymrank: 1800,
+};
+
+const timers = new Set();
+
+function wait(name) {
+if (!Object.prototype.hasOwnProperty.call(WAITS, name)) throw new Error('timing: 待ち時間の表にない名前です: ' + name);
+return WAITS[name];
+}
+
+function after(name, fn) {
+const ms = wait(name);
+let id = null;
+const cancel = () => {
+if (id === null) return;
+global.clearTimeout(id);
+timers.delete(cancel);
+id = null;
+};
+id = global.setTimeout(() => {
+timers.delete(cancel);
+id = null;
+fn();
+}, ms);
+timers.add(cancel);
+return cancel;
+}
+
+function cancelAll() {
+Array.from(timers).forEach((cancel) => cancel());
+}
+
+ui.timing = { wait, after, cancelAll, pending: () => timers.size, names: () => Object.keys(WAITS) };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/timing.js
 </script>
 <script>
 /* ---- src/ui/app.js ---- */
@@ -4830,6 +4907,8 @@ const html = doc.documentElement;
 const def = defs[screen];
 if (!def) throw new Error('登録されていない画面です: ' + screen);
 
+if (ui.timing) ui.timing.cancelAll();
+
 root.textContent = '';
 root.setAttribute('data-screen', screen);
 if (o.unknown) root.setAttribute('data-screen-unknown', o.unknown);
@@ -4849,6 +4928,7 @@ def.render(root, { screen, preset: o.preset || null, props: o.props || {}, param
 function clearForPending(phase) {
 const root = doc.getElementById('app');
 const html = doc.documentElement;
+if (ui.timing) ui.timing.cancelAll();
 root.textContent = '';
 root.removeAttribute('data-screen');
 root.setAttribute('data-screen-unknown', phase);
@@ -4960,6 +5040,9 @@ else global.setTimeout(render, 0);
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -4995,7 +5078,7 @@ SCREEN_PHASES[PHASE_SCREENS[phase]] = phase;
 let current = null;
 
 function emptyDraft() {
-return { name: '', style: null, suggest: 0, seniors: [] };
+return { name: '', style: null, suggest: 0, seniors: [], gym: null };
 }
 
 
@@ -5051,6 +5134,7 @@ act,
 state: () => current && current.state,
 draft: current.draft,
 saved: current.saved.slice(),
+opened: !!current.opened,
 };
 }
 
@@ -5107,7 +5191,7 @@ ui.show(screen);
 
 function open(screen, preset) {
 const built = ui.presets.build(screen, preset || null, { name: ui.params ? ui.params.name : null });
-current = { state: built.state, events: built.events, draft: Object.assign(emptyDraft(), built.draft || {}), saved: built.saved };
+current = { state: built.state, events: built.events, draft: Object.assign(emptyDraft(), built.draft || {}), saved: built.saved, opened: true };
 }
 
 ui.game = {
@@ -6701,6 +6785,481 @@ expect: (view) => (view.choices.length === Dopa.config.storage.maxBoxers ? true 
 });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-seniors.js
+</script>
+<script>
+/* ---- src/ui/screen-gym.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+
+const STARS = [
+{ key: 'training', label: '練習' },
+{ key: 'insight', label: '開花' },
+{ key: 'matchmaking', label: 'マッチメイク' },
+{ key: 'safety', label: '安全' },
+];
+
+function gymDef(config, key) {
+return (config.gyms || []).find((g) => g.key === key) || null;
+}
+
+
+function starMax(config) {
+let max = 0;
+(config.gyms || []).forEach((g) => {
+Object.keys(g.stars || {}).forEach((k) => {
+const v = g.stars[k];
+if (typeof v === 'number' && v > max) max = v;
+});
+});
+return max;
+}
+
+
+function trainingWords(config, choice) {
+const def = gymDef(config, choice.key);
+if (def && def.trainingByRecovery) return { kind: 'recovery', text: '回復力次第', rate: choice.trainingRate };
+if (def && def.lottery) return { kind: 'lottery', text: '毎期抽選', rate: null };
+return null;
+}
+
+
+function primaryKey(config, choices) {
+const town = choices.find((c) => {
+const def = gymDef(config, c.key);
+return def && def.always;
+});
+if (town && !town.needsConfirm) return town.key;
+const free = choices.find((c) => !c.needsConfirm);
+return free ? free.key : null;
+}
+
+
+function ordered(config, choices) {
+const key = primaryKey(config, choices);
+const rest = choices.filter((c) => c.key !== key);
+const last = choices.filter((c) => c.key === key);
+return rest.concat(last);
+}
+
+function stars(p, max, n) {
+const box = p.el('span', 'gstars');
+box.setAttribute('data-stars', String(n));
+box.setAttribute('aria-label', '★' + n);
+for (let i = 0; i < max; i += 1) box.appendChild(p.el('span', i < n ? 'gstar gstar-on' : 'gstar gstar-off', '★'));
+return box;
+}
+
+
+function card(choice, config, opts) {
+const p = ui.parts;
+const o = opts || {};
+const node = p.button(null, { action: 'gym', primary: o.primary, confirm: !!choice.needsConfirm, onClick: o.onClick });
+node.className = 'btn gcard gcard-' + choice.key + (o.primary ? ' gcard-primary' : '') + (choice.needsConfirm ? ' gcard-confirm' : '');
+node.setAttribute('data-gym', choice.key);
+
+
+const top = p.el('span', 'gcard-top');
+const name = p.el('span', 'gcard-name', choice.name);
+name.setAttribute('data-label', '');
+name.setAttribute('data-nowrap', '');
+top.appendChild(name);
+const kind = p.el('span', 'gcard-kind', choice.label);
+kind.setAttribute('data-label', '');
+kind.setAttribute('data-nowrap', '');
+top.appendChild(kind);
+node.appendChild(top);
+
+
+node.appendChild(p.el('span', 'gcard-note', choice.note));
+
+
+const grid = p.el('span', 'gcard-stars');
+STARS.forEach((s) => {
+const v = choice.stars ? choice.stars[s.key] : null;
+const words = s.key === 'training' && (v === null || v === undefined) ? trainingWords(config, choice) : null;
+const cell = p.el('span', 'gcard-star' + (words ? ' gcard-star-words' : ''));
+cell.setAttribute('data-star', s.key);
+const l = p.el('span', 'gcard-star-label', s.label);
+l.setAttribute('data-label', '');
+l.setAttribute('data-nowrap', '');
+cell.appendChild(l);
+if (words) {
+
+const box = p.el('span', 'gcard-star-words-box');
+const w = p.el('span', 'gcard-star-text', words.text);
+w.setAttribute('data-words', words.kind);
+w.setAttribute('data-nowrap', '');
+box.appendChild(w);
+if (words.rate !== null && words.rate !== undefined) {
+const r = p.el('span', 'gcard-star-rate', 'いま' + p.rate(words.rate));
+r.setAttribute('data-nowrap', '');
+box.appendChild(r);
+}
+cell.appendChild(box);
+} else if (typeof v === 'number') {
+cell.appendChild(stars(p, o.max, v));
+}
+grid.appendChild(cell);
+});
+node.appendChild(grid);
+
+
+if (choice.aceChance !== null && choice.aceChance !== undefined) {
+const odds = p.el('span', 'gcard-odds');
+const l = p.el('span', 'gcard-odds-label', '目安');
+l.setAttribute('data-label', '');
+l.setAttribute('data-nowrap', '');
+odds.appendChild(l);
+const ace = p.el('span', 'gcard-odds-item gcard-odds-ace', 'エース ' + p.pct(choice.aceChance) + '%');
+ace.setAttribute('data-nowrap', '');
+odds.appendChild(ace);
+const second = p.el('span', 'gcard-odds-item gcard-odds-second', '二番手以上 ' + p.pct(choice.secondChance) + '%');
+second.setAttribute('data-nowrap', '');
+odds.appendChild(second);
+node.appendChild(odds);
+}
+
+
+if (choice.needsConfirm) {
+const hint = p.el('span', 'gcard-hint', '埋もれやすい。2回押すと決定');
+hint.setAttribute('data-label', '');
+hint.setAttribute('data-nowrap', '');
+node.appendChild(hint);
+}
+return node;
+}
+
+function render(root, ctx) {
+const game = ctx.game;
+if (!game) throw new Error('gym の画面に進行（ctx.game）がありません');
+const p = ui.parts;
+const config = ctx.config;
+const view = game.view;
+const choices = view.choices || [];
+const draft = game.draft;
+const max = starMax(config);
+
+
+if (!choices.some((c) => c.key === draft.gym && c.needsConfirm)) draft.gym = null;
+
+const page = p.page('gym');
+const back = game.can({ type: 'back' })
+? p.backButton(() => {
+draft.gym = null;
+game.act({ type: 'back' });
+})
+: null;
+page.appendChild(p.head('ジム選択', back));
+
+const list = p.el('div', 'gcard-list');
+const cards = [];
+const first = primaryKey(config, choices);
+ordered(config, choices).forEach((c) => {
+const can = game.can({ type: 'chooseGym', gym: c.key });
+if (!can) return;
+const node = card(c, config, {
+primary: c.key === first,
+max,
+onClick: () => {
+if (c.needsConfirm && draft.gym !== c.key) {
+arm(c.key);
+return;
+}
+draft.gym = null;
+game.act({ type: 'chooseGym', gym: c.key });
+},
+});
+cards.push({ key: c.key, node });
+list.appendChild(node);
+});
+page.appendChild(list);
+root.appendChild(page);
+
+
+function arm(key) {
+draft.gym = key;
+cards.forEach((c) => {
+const on = c.key === key;
+c.node.classList.toggle('gcard-armed', on);
+if (on) c.node.setAttribute('data-armed', '');
+else c.node.removeAttribute('data-armed');
+const hint = c.node.querySelector('.gcard-hint');
+if (hint) hint.textContent = on ? 'もう一度押すと決定' : '埋もれやすい。2回押すと決定';
+});
+}
+
+if (draft.gym) arm(draft.gym);
+}
+
+ui.gymView = { STARS, starMax, trainingWords, primaryKey, ordered };
+
+
+const STEPS = [
+{ type: 'createBoxer', style: 'fighter' },
+{ type: 'next' },
+(view) => ({ type: 'chooseWeightClass', weightClass: view.choices.find((c) => c.fit).key }),
+{ type: 'chooseSeniors', ids: [] },
+];
+
+const keysOf = (view) => view.choices.map((c) => c.key).join(',');
+const find = (view, key) => view.choices.find((c) => c.key === key) || null;
+
+ui.registerScreen('gym', {
+render,
+
+
+
+base: {
+seed: 2,
+mode: 'normal',
+steps: STEPS,
+expect: (view) =>
+find(view, 'town') && !find(view, 'town').needsConfirm && find(view, 'rich') && find(view, 'rich').needsConfirm
+? true
+: '町ジム（確認なし）と金満ジム（確認あり）の候補ではない（' + keysOf(view) + '）',
+},
+presets: {
+
+special: {
+seed: 11,
+mode: 'normal',
+steps: STEPS,
+expect: (view) =>
+find(view, 'spirit') && find(view, 'nomad') && find(view, 'spirit').stars.training === null && find(view, 'nomad').stars.training === null
+? true
+: '根性ジムと出稽古ジムの候補ではない（' + keysOf(view) + '）',
+},
+
+confirm: {
+seed: 2,
+mode: 'normal',
+steps: STEPS,
+draft: ({ view }) => ({ gym: view.choices.find((c) => c.key === 'rich' && c.needsConfirm).key }),
+expect: (view) => (find(view, 'rich') && find(view, 'rich').needsConfirm ? true : '確認の要る金満ジムがない（' + keysOf(view) + '）'),
+},
+
+'town-confirm': {
+seed: 13,
+mode: 'normal',
+steps: STEPS,
+expect: (view) =>
+find(view, 'town') && find(view, 'town').needsConfirm && view.choices.some((c) => !c.needsConfirm)
+? true
+: '町ジムに確認が要る候補ではない（' + keysOf(view) + '）',
+},
+},
+});
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-gym.js
+</script>
+<script>
+/* ---- src/ui/screen-gymrank.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+
+const RANK_WORDS = {
+ace: { label: 'エース', note: 'ジムの看板。相手を選んでもらえる' },
+second: { label: '二番手', note: 'エースを追う立場。試合はふつうに組まれる' },
+buried: { label: '埋もれ', note: '良い興行と相手は、先に上の選手へ回る' },
+};
+const RANK_ORDER = ['ace', 'second', 'buried'];
+
+function rankLabel(rank) {
+return RANK_WORDS[rank] ? RANK_WORDS[rank].label : rank;
+}
+
+
+function opponentWords(bonus) {
+if (bonus < 0) return '弱めの相手を選べる';
+if (bonus > 0) return '不利な相手が回ってくる';
+return 'ふつう';
+}
+
+function row(p, label, value, cls) {
+const r = p.el('div', 'grank-row' + (cls ? ' ' + cls : ''));
+const l = p.el('span', 'grank-row-label', label);
+l.setAttribute('data-label', '');
+l.setAttribute('data-nowrap', '');
+r.appendChild(l);
+const v = p.el('span', 'grank-row-value', value);
+r.appendChild(v);
+return r;
+}
+
+
+function effects(view, config) {
+const p = ui.parts;
+const rank = view.gym.rank;
+const def = (config.gymRank && config.gymRank[rank]) || {};
+const out = [
+{ key: 'training', label: '練習の伸び', value: p.rate(view.gym.trainingRate) },
+{ key: 'opponent', label: '試合の相手', value: opponentWords(def.opponentBonus || 0) },
+];
+if (typeof def.noFightRate === 'number' && def.noFightRate > 0) {
+out.push({ key: 'noFight', label: '試合の機会', value: p.pct(def.noFightRate) + '%の期は試合なし' });
+}
+out.push({ key: 'matchmaking', label: '王座挑戦の声', value: p.rate(def.matchmaking === undefined ? 1 : def.matchmaking) + '（立場の分）' });
+return out;
+}
+
+function render(root, ctx) {
+const game = ctx.game;
+if (!game) throw new Error('gymrank の画面に進行（ctx.game）がありません');
+const p = ui.parts;
+const config = ctx.config;
+const view = game.view;
+if (!view.gym || !view.gym.rank) throw new Error('gymrank の画面に序列（view.gym.rank）がありません');
+const rank = view.gym.rank;
+
+const page = p.page('gymrank');
+page.setAttribute('data-rank', rank);
+page.appendChild(p.head('序列の発表', null));
+
+
+const gym = p.el('p', 'grank-gym');
+const gname = p.el('span', 'grank-gym-name', view.gym.name);
+gname.setAttribute('data-nowrap', '');
+gym.appendChild(gname);
+const gkind = p.el('span', 'grank-gym-kind', view.gym.label);
+gkind.setAttribute('data-label', '');
+gkind.setAttribute('data-nowrap', '');
+gym.appendChild(gkind);
+page.appendChild(gym);
+
+
+const stage = p.el('div', 'grank-stage grank-stage-' + rank);
+const big = p.el('p', 'grank-name', rankLabel(rank));
+big.setAttribute('data-label', '');
+big.setAttribute('data-nowrap', '');
+stage.appendChild(big);
+stage.appendChild(p.el('p', 'grank-note', RANK_WORDS[rank] ? RANK_WORDS[rank].note : ''));
+
+const ladder = p.el('div', 'grank-ladder');
+RANK_ORDER.forEach((key) => {
+const step = p.el('span', 'grank-step' + (key === rank ? ' grank-step-on' : ''), rankLabel(key));
+step.setAttribute('data-step', key);
+step.setAttribute('data-label', '');
+step.setAttribute('data-nowrap', '');
+if (key === rank) step.setAttribute('aria-current', 'true');
+ladder.appendChild(step);
+});
+stage.appendChild(ladder);
+page.appendChild(stage);
+
+
+const box = p.el('div', 'grank-effects');
+effects(view, config).forEach((e) => {
+const r = row(p, e.label, e.value, 'grank-row-' + e.key);
+r.setAttribute('data-effect', e.key);
+box.appendChild(r);
+});
+page.appendChild(box);
+
+
+const keep = config.gymRank && config.gymRank.aceKeepsUntilClassUp;
+page.appendChild(p.el('p', 'grank-foot', keep ? '立場は毎期の初めに見直す。エースは級が上がるまで外れない' : '立場は毎期の初めに見直す'));
+
+
+const menu = p.el('div', 'grank-menu');
+let cancel = null;
+if (game.can({ type: 'next' })) {
+menu.appendChild(
+p.button('次へ', {
+action: 'next',
+cls: 'btn-primary',
+primary: true,
+onClick: () => {
+if (cancel) cancel();
+game.act({ type: 'next' });
+},
+})
+);
+
+if (!game.opened && ui.timing) {
+const at = game.state();
+page.setAttribute('data-auto-next', String(ui.timing.wait('gymrank')));
+cancel = ui.timing.after('gymrank', () => {
+if (game.state() !== at || ui.game.phase() !== 'rankAnnounce') return;
+game.act({ type: 'next' });
+});
+}
+}
+page.appendChild(menu);
+
+root.appendChild(page);
+}
+
+ui.gymRankView = { RANK_WORDS, RANK_ORDER, rankLabel, opponentWords, effects };
+
+
+const steps = (gym) => [
+{ type: 'createBoxer', style: 'fighter' },
+{ type: 'next' },
+(view) => ({ type: 'chooseWeightClass', weightClass: view.choices.find((c) => c.fit).key }),
+{ type: 'chooseSeniors', ids: [] },
+{ type: 'chooseGym', gym },
+];
+
+const expectRank = (rank) => (view) =>
+view.current && view.current.rank === rank && view.gym && view.gym.rank === rank
+? true
+: '立場が ' + rank + ' ではない（' + JSON.stringify(view.current) + '）';
+
+ui.registerScreen('gymrank', {
+render,
+
+
+base: { seed: 8, mode: 'normal', steps: steps('town'), expect: expectRank('ace') },
+presets: {
+
+second: { seed: 1, mode: 'normal', steps: steps('town'), expect: expectRank('second') },
+
+buried: { seed: 2, mode: 'normal', steps: steps('rich'), expect: expectRank('buried') },
+},
+});
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-gymrank.js
 </script>
 </body>
 </html>

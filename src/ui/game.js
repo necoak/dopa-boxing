@@ -14,8 +14,11 @@
 //                      （{ ok: true, events } を返す）。rejected が返ったら、画面も状態も変えずに
 //                      { ok: false, reason } を返す（例外も console.error も出さない）
 //   ctx.game.state()   いまの状態（3節の suggestName・seniorBonus のように state を渡す入口に使う。書き換えない）
-//   ctx.game.draft     画面だけが持つ入力の状態（{ name, style, suggest, seniors }。選手作成の入力欄と、先輩選択で選んでいる
-//                      先輩の id の並び。書き換えてよい。同じゲームのあいだ残る。created の「戻る」で create に戻ると、入れていたものが出る）
+//   ctx.game.draft     画面だけが持つ入力の状態（{ name, style, suggest, seniors, gym }。選手作成の入力欄と、先輩選択で選んでいる
+//                      先輩の id の並び、ジム選択で1回押した（確かめの見た目の）ジムのキー。書き換えてよい。同じゲームのあいだ残る。
+//                      created の「戻る」で create に戻ると、入れていたものが出る）
+//   ctx.game.opened    いまの状態が ?screen= で直接開いた見本の状態なら true（遊んで着いた状態なら false）。
+//                      タップなしで先へ進む画面（gymrank）は、true のときは進まない（docs/backlog.md K3。T-207）
 //   ctx.game.saved     このゲームの create に渡した保存した選手の記録（Dopa.save の形。先輩選択のカードの戦績を出す。T-206）。
 //                      読むだけ。M2 の本物の起動では保存を読まないので []（保存の読み書きは M3 の T-302）
 //   Dopa.ui.game.quit('title')   状態を捨てて、エンジンの外の画面へ移る（mode の「戻る」→ title）
@@ -63,7 +66,7 @@
   let current = null;
 
   function emptyDraft() {
-    return { name: '', style: null, suggest: 0, seniors: [] };
+    return { name: '', style: null, suggest: 0, seniors: [], gym: null };
   }
 
   // ?seed=N の N（整数のときだけ）。なければ null
@@ -119,6 +122,7 @@
       state: () => current && current.state,
       draft: current.draft,
       saved: current.saved.slice(),
+      opened: !!current.opened,
     };
   }
 
@@ -175,7 +179,7 @@
   // ?name=long なら見本の選手の名前を8文字にする（docs/api.md 9節）
   function open(screen, preset) {
     const built = ui.presets.build(screen, preset || null, { name: ui.params ? ui.params.name : null });
-    current = { state: built.state, events: built.events, draft: Object.assign(emptyDraft(), built.draft || {}), saved: built.saved };
+    current = { state: built.state, events: built.events, draft: Object.assign(emptyDraft(), built.draft || {}), saved: built.saved, opened: true };
   }
 
   ui.game = {

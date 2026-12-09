@@ -19,7 +19,7 @@
 //   エンジンの局面の画面（mode など。局面と画面名の対応は src/ui/game.js の PHASE_SCREENS）は、ctx.game に進行が入る
 //   （ctx.game.view・actions・events・act・can。くわしくは src/ui/game.js の先頭）
 //
-// 読み込みの順（src/ui/order.json）：testapi.js → parts.js → app.js → game.js → screen-*.js → selftest*.js。
+// 読み込みの順（src/ui/order.json）：testapi.js → parts.js → timing.js → app.js → game.js → screen-*.js → selftest*.js。
 // 描くのは DOMContentLoaded のあと（全部の画面が登録を済ませてから）。
 
 (function (global) {
@@ -71,6 +71,8 @@
     const html = doc.documentElement;
     const def = defs[screen];
     if (!def) throw new Error('登録されていない画面です: ' + screen);
+    // 前の画面の自動で進む予約を取り消す（src/ui/timing.js）
+    if (ui.timing) ui.timing.cancelAll();
 
     root.textContent = '';
     root.setAttribute('data-screen', screen);
@@ -91,6 +93,7 @@
   function clearForPending(phase) {
     const root = doc.getElementById('app');
     const html = doc.documentElement;
+    if (ui.timing) ui.timing.cancelAll();
     root.textContent = '';
     root.removeAttribute('data-screen');
     root.setAttribute('data-screen-unknown', phase);

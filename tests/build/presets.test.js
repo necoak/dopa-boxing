@@ -105,7 +105,35 @@ const WANT = {
     r.view.choices.some((c) => Array.from(c.name).length === config.create.nameMaxLength) &&
     r.view.choices.some((c) => config.career.titles.some((t) => t.key === c.bestTitle)) &&
     r.view.choices.some((c) => !config.career.titles.some((t) => t.key === c.bestTitle)),
+  // T-207（ジム選択と序列の発表）
+  gym: (r) =>
+    r.view.phase === 'gym' &&
+    r.view.choices.length === config.gymSelect.candidates &&
+    r.draft === null &&
+    gymChoice(r, 'town') && !gymChoice(r, 'town').needsConfirm &&
+    gymChoice(r, 'rich') && gymChoice(r, 'rich').needsConfirm,
+  'gym:special': (r) =>
+    r.view.phase === 'gym' &&
+    r.draft === null &&
+    !!gymChoice(r, 'spirit') && gymChoice(r, 'spirit').stars.training === null && typeof gymChoice(r, 'spirit').trainingRate === 'number' &&
+    !!gymChoice(r, 'nomad') && gymChoice(r, 'nomad').stars.training === null,
+  'gym:confirm': (r) =>
+    r.view.phase === 'gym' &&
+    r.draft !== null && r.draft.gym === 'rich' &&
+    !!gymChoice(r, 'rich') && gymChoice(r, 'rich').needsConfirm === true,
+  'gym:town-confirm': (r) =>
+    r.view.phase === 'gym' &&
+    r.draft === null &&
+    !!gymChoice(r, 'town') && gymChoice(r, 'town').needsConfirm === true &&
+    r.view.choices.some((c) => !c.needsConfirm),
+  gymrank: (r) => r.view.phase === 'rankAnnounce' && r.view.current.rank === 'ace' && r.view.gym.rank === 'ace',
+  'gymrank:second': (r) => r.view.phase === 'rankAnnounce' && r.view.current.rank === 'second' && r.view.gym.rank === 'second',
+  'gymrank:buried': (r) => r.view.phase === 'rankAnnounce' && r.view.current.rank === 'buried' && r.view.gym.rank === 'buried',
 };
+
+function gymChoice(r, key) {
+  return r.view.choices.find((c) => c.key === key) || null;
+}
 
 function build(t, name) {
   const b = ui.presets.build(t.screen, t.preset, { name });
@@ -125,6 +153,18 @@ test('見本：T-205 の画面と見本が登録されている（名前は docs
 test('見本：T-206 の画面と見本が登録されている（名前は docs/backlog.md の見本の表）', () => {
   const names = targets().map(key);
   for (const n of ['seniors', 'seniors:three', 'seniors:full']) assert.ok(names.includes(n), `${n} がない`);
+});
+
+test('見本：T-207 の画面と見本が登録されている（名前は docs/backlog.md の見本の表）', () => {
+  const names = targets().map(key);
+  for (const n of ['gym', 'gym:special', 'gym:confirm', 'gym:town-confirm', 'gymrank', 'gymrank:second', 'gymrank:buried']) assert.ok(names.includes(n), `${n} がない`);
+});
+
+test('見本：gym:confirm は gym の既定と同じ候補で、1回押した入力（draft.gym）だけが違う', () => {
+  const base = build({ screen: 'gym', preset: null }, null);
+  const confirm = build({ screen: 'gym', preset: 'confirm' }, null);
+  assert.equal(JSON.stringify(confirm.state), JSON.stringify(base.state));
+  assert.equal(confirm.draft.gym, 'rich');
 });
 
 test('見本：seniors の見本の保存した選手は src/ui/samples.js の先頭から（手で書いていない）', () => {

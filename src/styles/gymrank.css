@@ -1,0 +1,158 @@
+/* 序列の発表（T-207。src/ui/screen-gymrank.js）。プレイ中の画面なので 360×560 でも1画面に収める。
+   上に見出し、ジム名と種類、立場の名前（大きく）とひとことと3つの立場の並び、練習と試合への効き方、
+   立場の見直しの一言、いちばん下に主ボタン「次へ」（遊んで着いたときは待ち時間のあとにタップなしで進む）。
+   動きは付けない（演出は M4。src/ui/timing.js が入口） */
+
+.gymrank {
+  gap: 10px;
+}
+
+.grank-gym {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+
+.grank-gym-name {
+  min-width: 0;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.grank-gym-kind {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffffff; /* --ink に対して 15:1 */
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* ---- 立場の名前 ---- */
+
+.grank-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px 12px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  text-align: center;
+}
+
+.grank-stage-ace {
+  border-color: var(--gold);
+  background: #fff8e8;
+}
+
+.grank-stage-second {
+  border-color: var(--blue);
+  background: #eef4fb;
+}
+
+.grank-name {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.grank-stage-ace .grank-name {
+  color: #8a5d00; /* #fff8e8 に対して 5.6:1 */
+}
+
+.grank-stage-second .grank-name {
+  color: var(--blue);
+}
+
+.grank-stage-buried .grank-name {
+  color: var(--ink-weak);
+}
+
+.grank-note {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* 3つの立場の並び（いまの立場に印） */
+.grank-ladder {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.grank-step {
+  padding: 1px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--canvas);
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.grank-step-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff; /* --ink に対して 15:1 */
+}
+
+/* ---- 効き方 ---- */
+
+.grank-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.grank-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.grank-row-label {
+  flex: 0 0 auto;
+  min-width: 6.2em;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.grank-row-value {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.grank-foot {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  line-height: 1.4;
+}
+
+.grank-menu {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+}
