@@ -1,1 +1,1 @@
-["testapi.js", "app.js", "screen-title.js", "selftest.js", "selftest-title.js"]
+["testapi.js", "parts.js", "app.js", "game.js", "screen-title.js", "screen-mode.js", "selftest.js", "selftest-title.js", "selftest-mode.js"]

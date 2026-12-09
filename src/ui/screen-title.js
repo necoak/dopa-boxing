@@ -2,8 +2,9 @@
 // タイトル画面（T-201。企画書17節「画面一覧」のタイトル）。
 // ロゴ、副題、版、ボタン「選手名鑑」「遊び方」「前回と同じ設定で」（前回の設定があるときだけ）「はじめる」。
 // 「はじめる」が主ボタンで、いちばん下（企画書 V1）。
-// ボタンの行き先はまだつながない（T-203）。押しても何も起きない。
-// 行き先は data-action に名前だけ置く（book・howto・again・start）。
+// T-203：「はじめる」で新しいゲームを始める（src/ui/game.js の ui.game.start → 局面 mode の画面）。
+// 「選手名鑑」（T-216）「遊び方」（T-217）「前回と同じ設定で」（M3 の T-302）はまだつながない。押しても何も起きない。
+// 行き先は data-action に名前だけ置く（book・howto・again・start）。ボタンは共通の部品（src/ui/parts.js）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -20,12 +21,7 @@
     ['line', { class: 'title-ring-rope title-ring-rope-blue', x1: 26, y1: 74, x2: 294, y2: 74 }],
   ];
 
-  function el(tag, cls, text) {
-    const node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
+  const el = (tag, cls, text) => ui.parts.el(tag, cls, text);
 
   // SVG は HTML の解析に作らせる（名前空間の URL を成果物に書かない。CLAUDE.md「外部通信の禁止」）
   function ring() {
@@ -38,11 +34,13 @@
     return holder.firstChild;
   }
 
-  function button(label, action, cls) {
-    const b = el('button', 'title-btn' + (cls ? ' ' + cls : ''), label);
-    b.type = 'button';
-    b.setAttribute('data-action', action);
-    return b;
+  function button(label, action, cls, onClick) {
+    return ui.parts.button(label, { action, cls, onClick });
+  }
+
+  // 「はじめる」：新しいゲームを始める（seed は ?seed= があればそれ。src/ui/game.js）
+  function start() {
+    ui.game.start();
   }
 
   function render(root, ctx) {
@@ -69,9 +67,9 @@
     menu.appendChild(row);
     // 前回の設定があるときだけ（M2 では見本 returning の中だけ。本物の読み込みは M3 の T-302）
     if (ctx.props.returning) menu.appendChild(button('前回と同じ設定で', 'again', 'title-btn-again'));
-    const start = button('はじめる', 'start', 'title-btn-primary');
-    start.setAttribute('data-primary', '');
-    menu.appendChild(start);
+    const go = button('はじめる', 'start', 'btn-primary', start);
+    go.setAttribute('data-primary', '');
+    menu.appendChild(go);
     screen.appendChild(menu);
 
     root.appendChild(screen);

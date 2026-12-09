@@ -1,0 +1,104 @@
+/* モード選択（T-203。src/ui/screen-mode.js）。
+   上の行に「戻る」と見出し、下に大きなボタン3つ。主ボタン（通常）がいちばん下（企画書 V1）。
+   ボタンの土台は parts.css の .btn。ここはカードの中の並びと色だけ。 */
+
+.mode {
+  background: radial-gradient(120% 50% at 50% 0%, #ffffff 0%, #ffffff 50%, var(--bg) 100%);
+}
+
+.mode-lead {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-body);
+  text-align: center;
+}
+
+.mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mode-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-left-width: 8px;
+  border-color: var(--line);
+  border-left-color: var(--blue);
+  text-align: left;
+}
+
+.mode-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mode-name {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.mode-cap {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.mode-cap-label {
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+
+.mode-cap-value {
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+
+.mode-note {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  line-height: 1.4;
+  /* 狭い幅で2行になるとき、1文字だけが次の行に残らないようにする（効かない端末では、ふつうに折り返す） */
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 主ボタン（通常）。赤コーナーの色で塗る */
+.mode-btn-primary {
+  border-color: var(--red);
+  border-left-color: #8e1f33;
+  background: var(--red);
+  color: #ffffff; /* --red に対して 5.6:1 */
+  box-shadow: 0 3px 0 #8e1f33;
+}
+
+.mode-btn-primary .mode-note {
+  color: #ffffff;
+}
+
+.mode-btn-primary .mode-cap {
+  background: #ffffff;
+  color: var(--red); /* 白に対して 5.6:1 */
+}
+
+.mode-btn-primary:active {
+  box-shadow: 0 2px 0 #8e1f33;
+}

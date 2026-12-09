@@ -10,10 +10,14 @@
 //       render: function (root, ctx) { ... },   // root は #app（空にしてから呼ぶ）。DOM を足すだけ
 //       presets: { '見本名': { ...見本の中身 } }, // なくてよい。登録した順に listPresets() に並ぶ
 //     });
-//   ctx は { screen, preset（見本名か null）, props（見本の中身。見本でなければ {}）, params（ui.params）, config（Dopa.config） }
+//   ctx は { screen, preset（見本名か null）, props（見本の中身。見本でなければ {}）, params（ui.params）, config（Dopa.config）,
+//            game（エンジンの局面の画面なら進行。ほかは null） }
 //   見た目は src/styles/画面名.css（src/styles/order.json に足す）。画面だけの自己テストは src/ui/selftest-画面名.js
 //
-// 読み込みの順（src/ui/order.json）：testapi.js → app.js → screen-*.js → selftest*.js。
+//   エンジンの局面の画面（mode など。局面と画面名の対応は src/ui/game.js の PHASE_SCREENS）は、ctx.game に進行が入る
+//   （ctx.game.view・actions・events・act・can。くわしくは src/ui/game.js の先頭）
+//
+// 読み込みの順（src/ui/order.json）：testapi.js → parts.js → app.js → game.js → screen-*.js → selftest*.js。
 // 描くのは DOMContentLoaded のあと（全部の画面が登録を済ませてから）。
 
 (function (global) {
@@ -56,6 +60,49 @@
     }
   }
 
+  // 画面を出す（起動のときと、画面を移るとき。画面を移るのは src/ui/game.js の進行と、エンジンの外の画面へ戻るとき）。
+  // opts: { preset, props, unknown }。preset は見本名（なければ null）、unknown は知らない ?screen= の値（起動のときだけ）。
+  // 画面がエンジンの局面の画面なら、ctx.game に進行（ui.game.context()）を渡す。エンジンの前と外の画面（title など）は null
+  function show(screen, opts) {
+    const o = opts || {};
+    const root = doc.getElementById('app');
+    const html = doc.documentElement;
+    const def = defs[screen];
+    if (!def) throw new Error('登録されていない画面です: ' + screen);
+
+    root.textContent = '';
+    root.setAttribute('data-screen', screen);
+    if (o.unknown) root.setAttribute('data-screen-unknown', o.unknown);
+    else root.removeAttribute('data-screen-unknown');
+    html.removeAttribute('data-preset');
+    html.removeAttribute('data-preset-unknown');
+    if (o.preset) html.setAttribute('data-preset', o.preset);
+    if (o.presetUnknown) html.setAttribute('data-preset-unknown', o.presetUnknown);
+    if (global.scrollTo) global.scrollTo(0, 0);
+
+    const game = ui.game && ui.game.isEngineScreen(screen) ? ui.game.context() : null;
+    def.render(root, { screen, preset: o.preset || null, props: o.props || {}, params: ui.params || {}, config: Dopa.config, game });
+  }
+
+  // 画面のない局面の受け皿（src/ui/game.js が描く）を出す前に、#app を空にして目印を立てる。
+  // data-screen は外し（出ているのは登録した画面ではない）、data-screen-unknown に局面の名前を立てる
+  function clearForPending(phase) {
+    const root = doc.getElementById('app');
+    const html = doc.documentElement;
+    root.textContent = '';
+    root.removeAttribute('data-screen');
+    root.setAttribute('data-screen-unknown', phase);
+    html.removeAttribute('data-preset');
+    html.removeAttribute('data-preset-unknown');
+    if (global.scrollTo) global.scrollTo(0, 0);
+    return root;
+  }
+
+  ui.show = show;
+  ui.clearForPending = clearForPending;
+  ui.hasScreen = (name) => !!defs[name];
+
+  // 起動：URL の引数を読み、最初の画面を出す。html[data-ready] を立て、?selftest なら自己テストを走らせる
   function render() {
     if (!doc) return;
     const root = doc.getElementById('app');
@@ -70,30 +117,26 @@
     const known = !!defs[want];
     const screen = known ? want : DEFAULT_SCREEN;
 
-    root.textContent = '';
-    root.setAttribute('data-screen', screen);
-    if (known) root.removeAttribute('data-screen-unknown');
-    else root.setAttribute('data-screen-unknown', want);
-
-    // 見本：知っている名前なら html[data-preset] を立てる。知らない名前は既定の状態で出し、data-preset-unknown を立てる
-    html.removeAttribute('data-preset');
-    html.removeAttribute('data-preset-unknown');
+    // 見本：知っている名前なら html[data-preset] を立てる。知らない名前は既定の状態で出し、data-preset-unknown を立てる。
+    // 知らない ?screen= のときは ?preset= を見ない
     const def = defs[screen];
     let preset = null;
     let props = {};
+    let presetUnknown = null;
     const wantPreset = known ? ui.params.preset : null;
     if (wantPreset && def && Object.prototype.hasOwnProperty.call(def.presets, wantPreset)) {
       preset = wantPreset;
       props = def.presets[wantPreset] || {};
-      html.setAttribute('data-preset', preset);
     } else if (wantPreset) {
-      html.setAttribute('data-preset-unknown', wantPreset);
+      presetUnknown = wantPreset;
     }
 
     let failure = null;
     try {
       if (!def) throw new Error('既定の画面 ' + DEFAULT_SCREEN + ' が登録されていません');
-      def.render(root, { screen, preset, props, params: ui.params, config: Dopa.config });
+      // エンジンの局面の画面を直接開いたときは、進行に状態を用意してから描く（src/ui/game.js の ui.game.open）
+      if (ui.game && ui.game.isEngineScreen(screen)) ui.game.open(screen);
+      show(screen, { preset, props, presetUnknown, unknown: known ? null : want });
       html.setAttribute('data-ready', '1');
     } catch (e) {
       html.setAttribute('data-ready', 'error');

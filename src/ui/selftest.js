@@ -12,6 +12,8 @@
 //
 // 画面側の目印
 //   data-primary        : その画面でふつうに進む主ボタン
+//   data-label          : ラベルと項目名（能力名、カードの見出し、ボタンの文字）。CSS の --fs-label（13px）以上（企画書 U6）。
+//                         ボタンがじかに持つ文字は目印なしでも数える。文字を入れ子で持つボタンは、中のラベルに付ける
 //   data-confirm        : 2回押しのボタン（引退する・勇退する・返上する・削除など取り返せない選択）。いちばん下には置かない（企画書 V1）
 //   data-nowrap         : 1行で見せる文字（能力名など）。折れたら不合格
 //   data-name           : 選手の名前。"clip" は末尾を「…」で省いてよい小さな枠
@@ -313,6 +315,67 @@
       if (size + 0.01 < min) bad.push(describe(node) + ' ' + size + 'px');
     }
     return listResult(bad, count + '個、最小 ' + min + 'px');
+  });
+
+  // 企画書 V1・docs/backlog.md K7：画面に主ボタン（data-primary）がちょうど1つある（T-203）。
+  // 見えているかは問わない（隠した主ボタンも数える。2つ目を置かない）
+  ui.registerSelfTest('主ボタンがちょうど1つある', function (ctx) {
+    var nodes = ctx.root ? ctx.root.querySelectorAll('[data-primary]') : [];
+    if (nodes.length !== 1) {
+      var names = Array.prototype.map.call(nodes, describe);
+      return '主ボタンが ' + nodes.length + '個' + (names.length ? ': ' + names.slice(0, MAX_LISTED).join(' / ') : '');
+    }
+    return { ok: true, detail: describe(nodes[0]) };
+  });
+
+  // 企画書 U6：ラベルと項目名（能力名、カードの見出し、ボタンの文字）は13px以上（T-203）。大きさは CSS の --fs-label から読む。
+  // 目印（docs/api.md 9節に足す候補）：
+  //   [data-label] … ラベルと項目名。その要素と中の要素のうち、じかに文字を持つものを全部見る
+  //   ボタン（button・[role="button"]）… じかに持つ文字は、目印がなくてもラベルとして見る。
+  //     文字を入れ子で持つボタン（カード形のボタンなど）は、中に [data-label] が1つ以上ないと不合格（目印の付け忘れ）
+  function fsLabel() {
+    var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-label'));
+    return isFinite(v) && v > 0 ? v : null;
+  }
+
+  function ownText(node) {
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3 && c.nodeValue.trim()) return true;
+    }
+    return false;
+  }
+
+  ui.labelSizeProblems = function (root, min) {
+    var bad = [];
+    var seen = [];
+    if (!root) return { bad: bad, count: 0 };
+    function check(node) {
+      if (seen.indexOf(node) >= 0 || !ownText(node) || !isVisible(node)) return;
+      seen.push(node);
+      var size = parseFloat(getComputedStyle(node).fontSize);
+      if (size + 0.01 < min) bad.push(describe(node) + ' ' + size + 'px');
+    }
+    var labels = root.querySelectorAll('[data-label]');
+    for (var i = 0; i < labels.length; i++) {
+      check(labels[i]);
+      var inner = labels[i].querySelectorAll('*');
+      for (var j = 0; j < inner.length; j++) check(inner[j]);
+    }
+    var buttons = root.querySelectorAll(BTN_SELECTOR);
+    for (var k = 0; k < buttons.length; k++) {
+      var b = buttons[k];
+      if (!isVisible(b)) continue;
+      if (ownText(b)) check(b);
+      else if ((b.textContent || '').trim() && !b.querySelector('[data-label]')) bad.push(describe(b) + ' 文字を入れ子で持つが、中に data-label がない');
+    }
+    return { bad: bad, count: seen.length };
+  };
+
+  ui.registerSelfTest('ラベルと項目名が13px以上（U6）', function (ctx) {
+    var min = fsLabel();
+    if (min === null) return 'CSS 変数 --fs-label が読めません';
+    var r = ui.labelSizeProblems(ctx.root, min);
+    return listResult(r.bad, r.count + '個、最小 ' + min + 'px');
   });
 
   // ---- 実行 ----

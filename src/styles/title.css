@@ -1,5 +1,5 @@
 /* タイトル画面（T-201。src/ui/screen-title.js）。
-   上にロゴとリングの飾り、下にボタン。「はじめる」がいちばん下（企画書 V1）。
+   上にロゴとリングの飾り、下にボタン（ボタンの見た目は parts.css）。「はじめる」がいちばん下（企画書 V1）。
    高さは表示領域に合わせ、ボタンを画面の下に寄せる（幅320×高さ568でも1画面に収める）。 */
 
 .title {
@@ -102,47 +102,13 @@
   gap: 12px;
 }
 
-.title-row .title-btn {
+.title-row .btn {
   flex: 1 1 0;
   min-width: 0;
 }
 
-.title-btn {
-  display: block;
-  width: 100%;
-  min-height: var(--tap-min);
-  padding: 10px 12px;
-  border: 2px solid var(--line);
-  border-radius: 12px;
-  background: var(--canvas);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  line-height: 1.3;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
+/* ボタンの見た目は共通の部品（parts.css の .btn・.btn-primary）。ここはタイトルだけの色 */
 .title-btn-again {
   border-color: var(--blue);
   color: var(--blue);
-}
-
-.title-btn-primary {
-  min-height: 60px;
-  border-color: var(--red);
-  background: var(--red);
-  color: #ffffff; /* --red に対して 5.6:1 */
-  font-size: var(--fs-head);
-  letter-spacing: 0.2em;
-  box-shadow: 0 3px 0 #8e1f33;
-}
-
-.title-btn:active {
-  transform: translateY(1px);
-}
-
-.title-btn-primary:active {
-  box-shadow: 0 2px 0 #8e1f33;
 }
