@@ -1,3 +1,10 @@
 [
+  "core.js",
+  "frame.js",
+  "setup.js",
+  "play.js",
+  "result.js",
+  "preview.js",
+  "selftest.js",
   "boot.js"
 ]
