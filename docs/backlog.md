@@ -204,7 +204,7 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | T-204 | 見本の仕組みと、選手作成（入力・抽選の結果） | dev-ui | 完了（e2e は回せていない。宿題 H5・H6） |
 | T-205 | 階級選択と、階級の変更 | dev-ui | 完了（e2e は回せていない。宿題 H7・H8） |
 | T-206 | 先輩選択（保存した選手の見本のデータを含む） | dev-ui | 完了（e2e は回せていない。宿題 H9・H10） |
-| T-207 | ジム選択と、序列の発表 | dev-ui | 作業中 |
+| T-207 | ジム選択と、序列の発表 | dev-ui | 完了（e2e は回せていない。宿題 H11・H12） |
 | T-208 | 練習（1）：上の帯、リール7本、能力一覧、スピンで1期が進む | dev-ui | 未着手 |
 | T-209 | 練習（2）：上の帯の状態（ランカー、王者、無敗、劣化、軽傷）と「自分でやめる」 | dev-ui | 未着手 |
 | T-210 | 練習（3）：リールまわりの状態（埋もれ、ドパゾーン、伸びの内訳、試合なし、当たり年） | dev-ui | 未着手 |
@@ -252,6 +252,8 @@ e2e が回せないセッション（`npm run e2e -- --check` が OK と出な�
 | H8 | T-205 | `tests/e2e/flow.e2e.mjs`（T-205 で書き換えた flow path・choose・seed・create と、新しい flow weight・flow classchange・flow classchange vacate）を初めて回す。4つの環境で何も変えずに2回続けて合格。`targets.json`（12件）が `targets.e2e.mjs` に合うこと。H4・H6 と同じ回にまとめる | 未済 |
 | H9 | T-206 | 基準画像12枚（`seniors`・`seniors-three`・`seniors-full` を4つの環境で）を足し、見本の表と突き合わせて目で見る。`SHORT_SCREENS` は変えない | 未済 |
 | H10 | T-206 | `tests/e2e/flow.e2e.mjs`（T-206 で書き換えた flow path・choose・seed と、新しい flow seniors・flow seniors pick）を初めて回す。4つの環境で何も変えずに2回続けて合格。`targets.json`（15件）が `targets.e2e.mjs` に合うこと。H4・H6・H8 と同じ回にまとめる。あわせて qa の指摘：flow seniors pick の「合計が動く」を、ボーナスの小さい3枚を選んで毎回数が変わるまで見る形に強める | 未済 |
+| H11 | T-207 | 基準画像31枚（`gym`・`gym-special`・`gym-confirm`・`gym-town-confirm`・`gymrank`・`gymrank-second`・`gymrank-buried` を4つの環境で28枚、`gymrank` 3見本の 360×560 で3枚）を足し、見本の表と突き合わせて目で見る。`SHORT_SCREENS` に `gymrank` は T-207 で足し済み | 未済 |
+| H12 | T-207 | `tests/e2e/flow.e2e.mjs`（T-207 で書き換えた flow path・choose・seed〔`advance()` で自動で進む画面は待つ〕と、新しい flow gym・flow gym confirm・flow gymrank auto・flow gymrank opened）を初めて回す。4つの環境で何も変えずに2回続けて合格。`targets.json`（22件）が `targets.e2e.mjs` に合うこと。flow gymrank auto は待ち時間の半分を壁時計で測るので、WebKit で揺れないかも見る。H4・H6・H8・H10 と同じ回にまとめる | 未済 |
 
 ### タスクごとの完了条件
 
@@ -720,6 +722,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | M3 の PM（T-204 の qa の指摘。PO が 2026-12-09 に足した） | (1) M3 に dev-engine のタスクを1つ：`view.perks` の `note` を「〇〇の才」（`config.perks.talents`）にも入れ、`src/ui/screen-created.js` の `perkNote`（config の値を並べて説明を組み立てている。M2 では PO の暫定で許した）を消す。(2) PO の暫定：成長型の行を「？（プロテストでわかる）」で出すのは「成長型は出ていない」を満たす。(3) PO の確認待ち：特殊能力の説明文（企画書467行「ランキング戦と王座戦で試合力+4」など）に「試合力」という内部の言葉が出る。企画書 U9 とぶつかる。M2 ではそのまま出し、ユーザーに最終報告で確認する |
 | M3 の PM（T-205 の qa の指摘。PO が 2026-12-09 に足した） | (1) M3 の dev-engine のタスクに足す：階級の変更の残りの回数を view に入れ（例 `view.current.changesLeft`）、`src/ui/screen-classchange.js` の引き算（`config.classShift.maxChanges − view.career.classChanges`。M2 では PO の暫定で許した）を消す。(2) classChange でいまと同じ階級を chooseWeightClass すると受け付けられる（画面は押せなくしている）。エンジンの扱い（拒む／cancel と同じ）を決めて api.md 4節・5節に書く。(3) 見本の書き方 `then`（T-205 で presets.js に足した）を api.md 9節に |
 | M3 の PM（T-206 の qa の指摘。PO が 2026-12-09 に足した） | (1) M3 の dev-engine のタスクに足す：`view.choices`（seniors）に `record`・`bestTitleLabel`・perks の `label`/`kind` を入れ、`src/ui/screen-seniors.js` の記録の引き当てと「国内ランカー」「ランカーに届かず」の言葉の二重持ち（M2 では PO の暫定で許した）を消す。(2) 保存の記録の作成日 `createdAt`（見本では `src/ui/samples.js` がミリ秒で入れている）の名前と形を T-302 で決め、api.md 8節に書く。(3) エンジンの名前の表（createBoxer・suggestName が使う）に「剛田武」がある。有名な漫画の登場人物と同じ名前なので、dev-engine が別の架空の名前に替える（見本のシードの行き先が変わるので、K4 のテストで見本を探し直す）。(4) `src/ui/samples.js` の SAVED の行のメモ（「王座なし」など）を確かめるテストがない |
+| M3 の PM（T-207 の qa の指摘。PO が 2026-12-09 に足した） | (1) M3 の dev-engine のタスクに足す：序列の立場の名前（エース・二番手・埋もれ。いまは `src/ui/screen-gymrank.js` の RANK_WORDS）と、練習の★がない理由（回復力／抽選。いまは画面が config.gyms の有無で見分ける）を view か config に入れ、画面から消す。(2) api.md 9節に ctx.game の `opened`・`draft.gym`、`data-auto-next`、`Dopa.ui.timing` を書く。(3) 見た目の直し（dev-ui。T-208 以降のどこかで）：町ジムのひとことの「皿」1文字の折れ、gymrank の注記の折れと、エース以外にも「エースは級が上がるまで外れない」が出ること、gym:confirm の確かめの枠と主ボタンの枠が同じ赤で近いこと。(4) PO の確認待ち：ジム選択から「戻る」で先輩選択に戻って進み直すと、ジムの候補が引き直される（M1 からのエンジンの動き。行き来で選び直せる）。ユーザーに最終報告で確認する。(5) 企画書6節の埋もれの試合なし30%と config の25%のずれは M5 の T-502 |
 | qa | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
