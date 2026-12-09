@@ -80,6 +80,31 @@ const WANT = {
     r.view.current.at === 'titleVacate' &&
     !!r.view.career.title &&
     r.view.career.classChanges < config.classShift.maxChanges,
+  // T-206（保存した選手は src/ui/samples.js。名前・王座の混ざり方は tests/build/samples.test.js）
+  seniors: (r) =>
+    r.view.phase === 'seniors' &&
+    r.view.choices.length === 0 &&
+    r.saved.length === 0 &&
+    r.draft === null &&
+    Dopa.engine.seniorBonus(r.state, []) === 0,
+  'seniors:three': (r) =>
+    r.view.phase === 'seniors' &&
+    r.view.choices.length === 5 &&
+    r.saved.length === 5 &&
+    r.draft.seniors.length === config.seniors.max &&
+    new Set(r.draft.seniors).size === config.seniors.max &&
+    r.view.choices.some((c) => r.draft.seniors.includes(c.id) && config.career.titles.some((t) => t.key === c.bestTitle)) &&
+    r.view.choices.some((c) => !config.career.titles.some((t) => t.key === c.bestTitle)) &&
+    Dopa.engine.seniorBonus(r.state, r.draft.seniors) > 0 &&
+    // 選んだ3人の上に、もう1人は選べない（上限に達した見本）
+    r.view.choices.filter((c) => !r.draft.seniors.includes(c.id)).every((c) => Dopa.engine.seniorBonus(r.state, r.draft.seniors.concat([c.id])) === null),
+  'seniors:full': (r) =>
+    r.view.phase === 'seniors' &&
+    r.view.choices.length === config.storage.maxBoxers &&
+    r.draft === null &&
+    r.view.choices.some((c) => Array.from(c.name).length === config.create.nameMaxLength) &&
+    r.view.choices.some((c) => config.career.titles.some((t) => t.key === c.bestTitle)) &&
+    r.view.choices.some((c) => !config.career.titles.some((t) => t.key === c.bestTitle)),
 };
 
 function build(t, name) {
@@ -95,6 +120,20 @@ test('見本：T-204 の画面と見本が登録されている（名前は docs
 test('見本：T-205 の画面と見本が登録されている（名前は docs/backlog.md の見本の表）', () => {
   const names = targets().map(key);
   for (const n of ['weight', 'weight:single', 'classchange', 'classchange:vacate']) assert.ok(names.includes(n), `${n} がない`);
+});
+
+test('見本：T-206 の画面と見本が登録されている（名前は docs/backlog.md の見本の表）', () => {
+  const names = targets().map(key);
+  for (const n of ['seniors', 'seniors:three', 'seniors:full']) assert.ok(names.includes(n), `${n} がない`);
+});
+
+test('見本：seniors の見本の保存した選手は src/ui/samples.js の先頭から（手で書いていない）', () => {
+  const three = build({ screen: 'seniors', preset: 'three' }, null);
+  const full = build({ screen: 'seniors', preset: 'full' }, null);
+  assert.equal(JSON.stringify(three.saved), JSON.stringify(ui.samples.saved(5)));
+  assert.equal(JSON.stringify(full.saved), JSON.stringify(ui.samples.saved()));
+  // view.choices は渡した記録の順
+  assert.equal(JSON.stringify(full.view.choices.map((c) => c.id)), JSON.stringify(full.saved.map((s) => s.id)));
 });
 
 test('見本：エンジンの局面の画面には、?screen= だけで開く既定の状態（base）がある', () => {

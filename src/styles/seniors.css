@@ -1,0 +1,292 @@
+/* 先輩選択（T-206。src/ui/screen-seniors.js）。
+   上の行に「戻る」と見出し、1行の説明、保存した選手のカード一覧（中の箱 .scroll だけが縦に動く）、
+   下に「合計 +N%」と主ボタン（画面の下に見えたまま）。保存0人のときは、一覧の代わりに先輩がいないことの1行。 */
+
+/* 画面の高さを表示領域に合わせ、一覧の箱だけを縮めて縦に動かす（.page の min-height と同じ式で height を決める） */
+.seniors {
+  gap: 10px;
+  height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding-bottom: 16px;
+}
+
+.seniors-lead {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+}
+
+/* ---- 一覧（中だけが縦に動く箱） ---- */
+
+.seniors-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 -4px;
+  padding: 2px 4px 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ---- 保存0人 ---- */
+
+.seniors-empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.seniors-empty-mark {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.seniors-empty-note {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.5;
+}
+
+/* ---- カード ---- */
+
+.scard {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px 9px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  text-align: left;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* 王座経験者：左に金の帯（帯 6px＋余白 6px＝ほかのカードの枠 2px＋余白 10px） */
+.scard-champ {
+  border-left: 6px solid var(--gold);
+  padding-left: 6px;
+}
+
+/* 選んだカード：赤コーナーの枠と薄い赤の地、左上の印が塗られる */
+.scard-on {
+  border-color: var(--red);
+  background: #fdf1f3;
+  box-shadow: 0 2px 0 #8e1f33;
+}
+
+.scard-champ.scard-on {
+  border-left-color: var(--gold);
+}
+
+/* 上限に達して選べないカード（aria-disabled）。字の色は保ち、地だけを沈める */
+.scard-blocked {
+  border-style: dashed;
+  background: var(--bg);
+  cursor: default;
+}
+
+.scard-champ.scard-blocked {
+  border-left-style: solid;
+}
+
+.scard-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 選んだ印（字を使わず CSS で描く） */
+.scard-check {
+  flex: 0 0 auto;
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--canvas);
+}
+
+.scard-on .scard-check {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+.scard-on .scard-check::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid #ffffff;
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+
+.scard-name {
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.scard-rank {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.scard-rank-label {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scard-rank-value {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.scard-sub {
+  padding-left: 30px;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 項目の行（ラベルと値） */
+.scard-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fs-label);
+  line-height: 1.4;
+}
+
+.scard-label {
+  flex: 0 0 4.5em;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scard-value {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-width: 0;
+}
+
+.scard-best-value,
+.scard-record-value {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scard-champ .scard-best-value {
+  color: #7a5200; /* 金の字。白に対して 7:1 */
+}
+
+.scard-perk {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scard-perk-none {
+  color: var(--ink-weak);
+  font-weight: 400;
+}
+
+/* マイナス能力は濃い赤の字に下線で見分ける */
+.scard-perk-minus {
+  color: var(--lose);
+  text-decoration: underline dotted;
+}
+
+.scard-aff-value {
+  color: var(--ink);
+  /* 言葉の途中で折らず「、」と空白で折る（狭い幅で「階／級」と切れないように）。それでも入らなければどこでも折る */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 相性をかけたあとのボーナス（行の右端） */
+.scard-bonus {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--win);
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ---- 下：合計と主ボタン ---- */
+
+.seniors-foot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seniors-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.seniors-total-label {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.seniors-total-value {
+  color: var(--win);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.seniors-total-note {
+  margin-left: auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  font-weight: 700;
+  white-space: nowrap;
+}

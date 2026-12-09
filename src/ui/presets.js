@@ -26,7 +26,8 @@
 //     seed     整数。必須
 //     mode     モードのキー（Dopa.config.modes）。最初の操作として { type: 'chooseMode', mode } を渡す
 //     saved    () => [保存した選手の記録, ...]。Dopa.engine.create の options.saved に渡す（T-206 から。記録は
-//              本物のエンジンを回して Dopa.save.toRecord で作る。手で書かない）
+//              本物のエンジンを回して Dopa.save.toRecord で作る。手で書かない。決まったものは src/ui/samples.js の
+//              Dopa.ui.samples.saved(n)。例 saved: () => Dopa.ui.samples.saved(5)）
 //     steps    操作の配列。要素は操作そのもの（docs/api.md 5節）か、(view, state) => 操作 の関数
 //              （候補のジムのように、シードで決まる中身から選ぶとき）。
 //              createBoxer で name を省くと、見本の選手の名前を入れる（下の「名前」）
@@ -110,7 +111,8 @@
   }
 
   // 見本を作る。screen は画面名、preset は見本名（null なら既定の状態）。opts.name は ?name= の値。
-  // 返す：{ state, events, draft, playerName, steps }（steps は渡した操作の数）。届かなければ例外
+  // 返す：{ state, events, draft, playerName, steps, saved }（steps は渡した操作の数、saved は create に渡した保存した選手の記録。
+  // なければ []）。届かなければ例外
   function build(screen, preset, opts) {
     const o = opts || {};
     const where = '見本 ' + label(screen, preset);
@@ -169,7 +171,7 @@
       if (ok !== true) throw new Error(where + ' が狙った状態ではありません: ' + (typeof ok === 'string' ? ok : String(ok)));
     }
     const draft = typeof recipe.draft === 'function' ? recipe.draft({ playerName, view }) : null;
-    return { state, events, draft, playerName, steps: count };
+    return { state, events, draft, playerName, steps: count, saved: saved || [] };
   }
 
   ui.presets = { build, autoAction, longName, KEYS: KEYS.slice(), AUTO_MAX };

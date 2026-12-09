@@ -14,8 +14,10 @@
 //                      （{ ok: true, events } を返す）。rejected が返ったら、画面も状態も変えずに
 //                      { ok: false, reason } を返す（例外も console.error も出さない）
 //   ctx.game.state()   いまの状態（3節の suggestName・seniorBonus のように state を渡す入口に使う。書き換えない）
-//   ctx.game.draft     画面だけが持つ入力の状態（{ name, style, suggest }。選手作成の入力欄。書き換えてよい。
-//                      同じゲームのあいだ残る。created の「戻る」で create に戻ると、入れていたものが出る）
+//   ctx.game.draft     画面だけが持つ入力の状態（{ name, style, suggest, seniors }。選手作成の入力欄と、先輩選択で選んでいる
+//                      先輩の id の並び。書き換えてよい。同じゲームのあいだ残る。created の「戻る」で create に戻ると、入れていたものが出る）
+//   ctx.game.saved     このゲームの create に渡した保存した選手の記録（Dopa.save の形。先輩選択のカードの戦績を出す。T-206）。
+//                      読むだけ。M2 の本物の起動では保存を読まないので []（保存の読み書きは M3 の T-302）
 //   Dopa.ui.game.quit('title')   状態を捨てて、エンジンの外の画面へ移る（mode の「戻る」→ title）
 //   Dopa.ui.game.start()         新しいゲームを始める（title の「はじめる」）
 //
@@ -55,13 +57,13 @@
     SCREEN_PHASES[PHASE_SCREENS[phase]] = phase;
   });
 
-  // いまのゲーム（{ state, events, draft }）。エンジンの前と外の画面では null。
+  // いまのゲーム（{ state, events, draft, saved }）。saved は create に渡した保存した選手の記録。エンジンの前と外の画面では null。
   // draft は画面だけが持つ入力の状態（エンジンの状態ではない）。選手作成の名前の欄と選んだスタイル、
   // 「おまかせ」を押した回数。created の「戻る」で create に戻ったとき、入れていたものを残すためにここに置く
   let current = null;
 
   function emptyDraft() {
-    return { name: '', style: null, suggest: 0 };
+    return { name: '', style: null, suggest: 0, seniors: [] };
   }
 
   // ?seed=N の N（整数のときだけ）。なければ null
@@ -83,7 +85,9 @@
 
   function newGame() {
     const seed = seedFromParams();
-    current = { state: Dopa.engine.create({ seed: seed === null ? makeSeed() : seed }), events: [], draft: emptyDraft() };
+    // 保存した選手は M3（T-302）で localStorage から読んで create の saved に渡す。M2 は読まない（先輩選択は0人で出る）
+    const saved = [];
+    current = { state: Dopa.engine.create({ seed: seed === null ? makeSeed() : seed, saved }), events: [], draft: emptyDraft(), saved };
   }
 
   // 操作 a が actions にあるか。actions 側の項目のうち、文字・数・真偽のものだけを比べる
@@ -114,6 +118,7 @@
       act,
       state: () => current && current.state,
       draft: current.draft,
+      saved: current.saved.slice(),
     };
   }
 
@@ -131,7 +136,7 @@
     const r = Dopa.engine.apply(current.state, action);
     const rejected = r.events.find((e) => e.type === 'rejected');
     if (rejected) return { ok: false, reason: rejected.reason };
-    current = { state: r.state, events: r.events, draft: current.draft };
+    current = { state: r.state, events: r.events, draft: current.draft, saved: current.saved };
     showPhase();
     return { ok: true, events: r.events.slice() };
   }
@@ -170,7 +175,7 @@
   // ?name=long なら見本の選手の名前を8文字にする（docs/api.md 9節）
   function open(screen, preset) {
     const built = ui.presets.build(screen, preset || null, { name: ui.params ? ui.params.name : null });
-    current = { state: built.state, events: built.events, draft: Object.assign(emptyDraft(), built.draft || {}) };
+    current = { state: built.state, events: built.events, draft: Object.assign(emptyDraft(), built.draft || {}), saved: built.saved };
   }
 
   ui.game = {
