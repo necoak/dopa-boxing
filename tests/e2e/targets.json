@@ -46,5 +46,17 @@
  {
   "screen": "classchange",
   "preset": "vacate"
+ },
+ {
+  "screen": "seniors",
+  "preset": null
+ },
+ {
+  "screen": "seniors",
+  "preset": "three"
+ },
+ {
+  "screen": "seniors",
+  "preset": "full"
  }
 ]

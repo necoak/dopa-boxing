@@ -12,6 +12,15 @@
 //                 「戻る」→ create で、入れていた名前と選んでいたスタイルが残る。「次へ」→ 次の局面（weight）
 // - flow weight ：階級選択の【動き】（T-205 の完了条件2・3）。主ボタンは適性の軽いほうのカード。どのカードを押しても
 //                 次の局面（先輩選択）へ進み、押した階級が選手の階級になる。「戻る」→ created
+// - flow seniors ：先輩選択の【動き】（T-206 の完了条件3〜5。本物の起動の道）。保存した選手が0人でも画面が出て（飛ばさない）、
+//                 カードはなく、主ボタンは「先輩なしで進む」。「戻る」→ weight。主ボタン → 次の局面（gym）で、ボーナスは 0
+// - flow seniors pick：選び方の【動き】（T-206 の完了条件3・4。保存した選手は M2 の本物の起動では0人なので、見本を開く）。
+//                 ?screen=seniors&preset=full（20人、選んでいない）で、カードを押すと選ばれ、もう一度で外れる。
+//                 Dopa.config.seniors.max 人まで選べて、その次は選べない（aria-disabled。押しても選ばれない。aria-disabled の
+//                 カードは Playwright の click が待ち続けるので、そこだけページの中の click() で押す）。
+//                 選ぶたびに「合計 +N%」が変わり、Dopa.engine.seniorBonus(state, 選んだ id) と同じ。主ボタンの言い方が人数どおり。
+//                 主ボタン → 次の局面へ進み、view.seniorBonus が選んだ合計と同じ。?screen=seniors&preset=three（5人、3人を
+//                 選んだ）も、開いたときの印・合計と、主ボタンで進んだあとの view.seniorBonus を確かめる
 // - flow classchange       ：階級の変更の【動き】（T-205 の完了条件4・5。プロ転向のとき）。主ボタンの道には出ないので、
 //                 見本 ?screen=classchange を開いて確かめる。いまの階級は押せない。「変えない」（主ボタン、cancel）は
 //                 何も失わずに次の局面へ。いまと違う階級は1回押すと変わる（2回押しではない）
@@ -32,7 +41,7 @@ import { expect } from 'e2e';
 import { PAGE, guard, waitReady } from './support.mjs';
 
 // いま通るはずの道（「準備中:局面」は、まだ画面のない局面の受け皿）
-const PATH = ['title', 'mode', 'create', 'created', 'weight', '準備中:seniors'];
+const PATH = ['title', 'mode', 'create', 'created', 'weight', 'seniors', '準備中:gym'];
 const SEED = 20261209;
 const OTHER_SEED = 20261210;
 const MAX_STEPS = 400; // 主ボタンを押す回数の上限（止まらないときの歯止め）
@@ -181,7 +190,7 @@ test('flow choose', async ({ app, browser }) => {
   // 主ボタンで「準備中」まで進み、その主ボタン「タイトルへ」→ title（状態を捨てる）
   let s = await press(browser, '#app [data-primary]'); // 主ボタンのモード（いちばん下）
   expect(s.label).toBe('create');
-  for (let i = 0; i < MAX_STEPS && !s.pending; i++) s = await press(browser, '#app [data-primary]'); // 決定 → created、次へ → weight、適性のカード → 準備中（PATH と同じ道）
+  for (let i = 0; i < MAX_STEPS && !s.pending; i++) s = await press(browser, '#app [data-primary]'); // 決定 → created、次へ → weight、適性のカード → seniors、先輩なしで進む → 準備中（PATH と同じ道）
   expect(s.pending).toBe(true);
   s = await press(browser, '#app [data-primary]');
   issues.push(...issuesOf(s, net));
@@ -214,7 +223,7 @@ test('flow seed', async ({ app, browser }) => {
   // ?screen= で局面の画面を直接開いたときは、見本のシードを使い ?seed= を見ない（T-204）。
   // ?seed= を付けても付けなくても、違う ?seed= でも、同じシードと同じ状態になる。その見本のシードは ?seed= の値ではない
   // [画面, 局面]（画面名と局面の名前が違うものがある：weight は weightClass、classchange は classChange）
-  for (const [screen, phase] of [['mode', 'mode'], ['create', 'create'], ['created', 'created'], ['weight', 'weightClass'], ['classchange', 'classChange']]) {
+  for (const [screen, phase] of [['mode', 'mode'], ['create', 'create'], ['created', 'created'], ['weight', 'weightClass'], ['classchange', 'classChange'], ['seniors', 'seniors']]) {
     const direct = [];
     for (const query of [`screen=${screen}`, `screen=${screen}&seed=${SEED}`, `screen=${screen}&seed=${OTHER_SEED}`]) {
       const d = await open(app, browser, query);
@@ -481,5 +490,204 @@ test('flow classchange vacate', async ({ app, browser }) => {
   expect([now.phase, now.weightClass, now.classChanges, now.classChangeTerm, now.title])
     .toEqual([kept.phase, b.key, before.classChanges + 1, true, null]);
   expect(now.events).toEqual(['classChanged', 'titleVacated']);
+  expect([...new Set(issues)]).toEqual([]);
+});
+
+// 先輩選択で見る値。カードの印は DOM から、選んでいる id は進行の draft.seniors（主ボタンで chooseSeniors に渡す並び）から、
+// 合計の正しい値はエンジン（その並びの Dopa.engine.seniorBonus）から、進んだあとの値は view から読む（エンジンの内部は読まない）。
+// 選んでいる id がテストの押した並びと同じことは pickIssues が確かめる（evaluate に引数を渡さない形にしてある）
+const seniorsOf = (browser) => browser.evaluate(() => {
+  const ui = globalThis.Dopa.ui;
+  const g = ui.game.context();
+  const v = g.view;
+  const root = document.getElementById('app');
+  const cards = [...root.querySelectorAll('.scard[data-senior]')];
+  const primary = [...root.querySelectorAll('[data-primary]')];
+  const total = root.querySelector('.seniors-total-value');
+  const name = ui.game.phaseScreen(v.phase);
+  return {
+    phase: v.phase,
+    phaseLabel: name && ui.hasScreen(name) ? name : `準備中:${v.phase}`,
+    choices: (v.choices || []).map((c) => c.id),
+    cards: cards.map((n) => n.getAttribute('data-senior')),
+    buttons: cards.every((n) => n.tagName === 'BUTTON'),
+    pressed: cards.filter((n) => n.getAttribute('aria-pressed') === 'true').map((n) => n.getAttribute('data-senior')),
+    disabled: cards.filter((n) => n.getAttribute('aria-disabled') === 'true').map((n) => n.getAttribute('data-senior')),
+    primary: primary.map((b) => (b.textContent || '').trim()),
+    total: total ? (total.textContent || '').trim() : null,
+    empty: root.querySelectorAll('.seniors-empty').length,
+    draft: (g.draft.seniors || []).slice(),
+    // 選んでいる並びでの合計（エンジンの値。null は選べない並び）
+    want: v.phase === 'seniors' ? globalThis.Dopa.engine.seniorBonus(g.state(), (g.draft.seniors || []).slice()) : null,
+    viewBonus: v.seniorBonus,
+    max: globalThis.Dopa.config.seniors.max,
+  };
+});
+
+// 「合計 +N%」の数の形（割合 0〜1 を、小数1桁までの %。末尾の 0 は出さない）。値はエンジンの seniorBonus
+const pctOf = (v) => `+${Math.round(v * 1000) / 10}%`;
+const NONE_LABEL = '先輩なしで進む';
+const cardSel = (id) => `#app button[data-senior=${JSON.stringify(id)}]`;
+const sorted = (a) => [...a].sort();
+
+// 選べない印（aria-disabled="true"）のカードの最初か最後を、ページの中の click() で押し、押したカードの id を返す。
+// Playwright の locator.click() は aria-disabled の要素を「押せない」とみなして待ち続けるので、ここだけページの中で押す
+// （指で触ったときと同じく click は届く。画面がそれを無視するかを見る）。evaluate に引数を渡さないため、最初と最後で分ける
+const tapBlockedFirst = (browser) => browser.evaluate(() => {
+  const n = document.querySelector('#app .scard[data-senior][aria-disabled="true"]');
+  if (!n) return null;
+  n.click();
+  return n.getAttribute('data-senior');
+});
+const tapBlockedLast = (browser) => browser.evaluate(() => {
+  const all = document.querySelectorAll('#app .scard[data-senior][aria-disabled="true"]');
+  const n = all[all.length - 1];
+  if (!n) return null;
+  n.click();
+  return n.getAttribute('data-senior');
+});
+
+// 選んでいる id が ids のときに、画面が守るはずのこと（印、選べない印、合計、主ボタンの言い方）。問題の一覧を返す
+async function pickIssues(browser, ids, where) {
+  const x = await seniorsOf(browser);
+  const out = [];
+  const at = `${where}（選んだ ${ids.length}人）`;
+  if (x.phase !== 'seniors') out.push(`${at}: 局面が ${x.phase}`);
+  if (JSON.stringify(sorted(x.pressed)) !== JSON.stringify(sorted(ids))) out.push(`${at}: 選んだ印が ${x.pressed.join(',')}`);
+  if (JSON.stringify(sorted(x.draft)) !== JSON.stringify(sorted(ids))) out.push(`${at}: 選んでいる id（draft）が ${x.draft.join(',')}`);
+  if (typeof x.want !== 'number') out.push(`${at}: seniorBonus が ${x.want}`);
+  else if (x.total !== pctOf(x.want)) out.push(`${at}: 合計が「${x.total}」（seniorBonus は ${x.want}）`);
+  // 上限に達したら、選んでいないカードは全部選べない印。達していなければ、選べない印はない
+  const rest = x.cards.filter((id) => !ids.includes(id));
+  const wantDisabled = ids.length >= x.max ? rest : [];
+  if (JSON.stringify(sorted(x.disabled)) !== JSON.stringify(sorted(wantDisabled))) out.push(`${at}: 選べない印が [${x.disabled.join(',')}]`);
+  if (x.primary.length !== 1) out.push(`${at}: 主ボタンが ${x.primary.length}個`);
+  else if (ids.length === 0 ? x.primary[0] !== NONE_LABEL : !(x.primary[0] !== NONE_LABEL && x.primary[0].includes(`${ids.length}人`))) {
+    out.push(`${at}: 主ボタンが「${x.primary[0]}」`);
+  }
+  return { x, issues: out };
+}
+
+test('flow seniors', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const issues = [];
+  // title → mode → create → created → weight → seniors（主ボタンだけ。本物の起動は保存した選手が0人）
+  let s = await open(app, browser, `seed=${SEED}`);
+  for (let i = 0; i < 5; i++) s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['seniors', 'seniors']);
+
+  // 保存0人でも画面は出る。カードも合計もなく、先輩がまだいないことの1行と「先輩なしで進む」
+  let x = await seniorsOf(browser);
+  expect([x.choices, x.cards, x.total, x.empty, x.primary]).toEqual([[], [], null, 1, [NONE_LABEL]]);
+
+  // 「戻る」→ weight。もう一度、適性のカード（主ボタン）→ seniors
+  s = await press(browser, '#app .page-head [data-action="back"]');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['weight', 'weightClass']);
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['seniors', 'seniors']);
+
+  // 「先輩なしで進む」→ 次の局面（gym）。ボーナスは 0
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  x = await seniorsOf(browser);
+  expect([s.phase, s.label, x.viewBonus]).toEqual(['gym', x.phaseLabel, 0]);
+  expect([...new Set(issues)]).toEqual([]);
+});
+
+test('flow seniors pick', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const issues = [];
+
+  // full：保存20人、選んでいない
+  let s = await open(app, browser, 'screen=seniors&preset=full');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['seniors', 'seniors']);
+  let x = await seniorsOf(browser);
+  expect(x.cards).toEqual(x.choices); // カードは view.choices の順
+  expect(x.cards.length > x.max).toBe(true);
+  expect(x.buttons).toBe(true);
+  expect(x.empty).toBe(0);
+  issues.push(...(await pickIssues(browser, [], 'full')).issues);
+
+  // 1枚ずつ max 人まで選ぶ。選ぶたびに印・合計・主ボタンの言い方が変わる
+  const ids = [];
+  const totals = [];
+  for (const id of x.cards.slice(0, x.max)) {
+    s = await tap(browser, cardSel(id));
+    ids.push(id);
+    issues.push(...issuesOf(s, net));
+    const r = await pickIssues(browser, ids, 'full');
+    issues.push(...r.issues);
+    totals.push(r.x.total);
+  }
+  // 選ぶたびの合計は、毎回その並びの seniorBonus と同じ（上で確かめた）。上限 config.seniors.totalCap に届くと、
+  // 次の1人で合計の数は変わらないことがある（full の先頭3人は 2人目で +15% に届く）。数が動くことは最初の1人で見る
+  expect(totals[0] === pctOf(0)).toBe(false);
+
+  // 上限に達した：残りは選べない。選べない印のカードを押しても選ばれない（印・合計・主ボタンが変わらない）
+  const blocked = x.cards.filter((id) => !ids.includes(id));
+  const tappedBlocked = [];
+  for (const tapBlocked of [tapBlockedFirst, tapBlockedLast]) {
+    const id = await tapBlocked(browser);
+    tappedBlocked.push(id);
+    s = await look(browser);
+    issues.push(...issuesOf(s, net));
+    expect([s.label, s.phase]).toEqual(['seniors', 'seniors']);
+    issues.push(...(await pickIssues(browser, ids, `full の選べないカード ${id} を押した`)).issues);
+  }
+  expect(tappedBlocked).toEqual([blocked[0], blocked[blocked.length - 1]]);
+
+  // 選んだカードをもう一度押すと外れる（選べない印も消える）。もう一度押すと、また選ばれる
+  const off = ids[1];
+  s = await tap(browser, cardSel(off));
+  const without = ids.filter((id) => id !== off);
+  issues.push(...(await pickIssues(browser, without, `full で ${off} を外した`)).issues);
+  s = await tap(browser, cardSel(off));
+  const again = [...without, off];
+  issues.push(...(await pickIssues(browser, again, `full で ${off} を選び直した`)).issues);
+
+  // 主ボタン → 次の局面。view.seniorBonus が、選んだ並びの seniorBonus（押す前にエンジンに聞いた値）と同じ
+  const want = (await seniorsOf(browser)).want;
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  x = await seniorsOf(browser);
+  expect([s.phase === 'seniors', s.label, x.viewBonus]).toEqual([false, x.phaseLabel, want]);
+
+  // full で、選んだあと全部外すと「先輩なしで進む」に戻り、進むとボーナスは 0
+  await open(app, browser, 'screen=seniors&preset=full');
+  const first = (await seniorsOf(browser)).cards[0];
+  s = await tap(browser, cardSel(first));
+  issues.push(...(await pickIssues(browser, [first], 'full で1人選んだ')).issues);
+  s = await tap(browser, cardSel(first));
+  issues.push(...(await pickIssues(browser, [], 'full で1人選んで外した')).issues);
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  x = await seniorsOf(browser);
+  expect([s.phase === 'seniors', s.label, x.viewBonus]).toEqual([false, x.phaseLabel, 0]);
+
+  // three：保存5人、1・3・4枚目を選んだ見本。開いたときに印・選べない印・合計・主ボタンが選んだ3人どおり
+  s = await open(app, browser, 'screen=seniors&preset=three');
+  issues.push(...issuesOf(s, net));
+  x = await seniorsOf(browser);
+  const three = [x.choices[0], x.choices[2], x.choices[3]];
+  expect(x.cards).toEqual(x.choices);
+  expect(three.length).toBe(x.max);
+  issues.push(...(await pickIssues(browser, three, 'three')).issues);
+  // 選べない印の2枚目を押しても選ばれない。選んだ1枚を外すと、選べない印が消える
+  expect(await tapBlockedFirst(browser)).toBe(x.choices[1]);
+  issues.push(...(await pickIssues(browser, three, 'three の選べないカードを押した')).issues);
+  s = await tap(browser, cardSel(three[0]));
+  issues.push(...(await pickIssues(browser, three.slice(1), 'three で1枚目を外した')).issues);
+  s = await tap(browser, cardSel(three[0]));
+  issues.push(...(await pickIssues(browser, [...three.slice(1), three[0]], 'three で1枚目を選び直した')).issues);
+  const wantThree = (await seniorsOf(browser)).want;
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  x = await seniorsOf(browser);
+  expect([s.phase === 'seniors', s.label, x.viewBonus]).toEqual([false, x.phaseLabel, wantThree]);
+  expect(wantThree > 0).toBe(true);
   expect([...new Set(issues)]).toEqual([]);
 });
