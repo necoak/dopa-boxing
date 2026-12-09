@@ -1,6 +1,10 @@
 [
  {
-  "screen": "boot",
+  "screen": "title",
   "preset": null
+ },
+ {
+  "screen": "title",
+  "preset": "returning"
  }
 ]
