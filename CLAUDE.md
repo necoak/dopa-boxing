@@ -28,7 +28,7 @@
 4. qa が合格を出したら（`docs/qa/log.md` に合格の行）、POかPMがタスク単位でコミットし、POが push する
 5. 困ったら、POがシニアPM（`senior-pm`）に相談する。マイルストーンの終わりとセッションを終える前に、POがPMO（`pmo`）を起動する
 
-バックグラウンド起動と SendMessage での再開は使わない。並行させるときは、1つのメッセージで複数の Agent 呼び出しを出す（同時にファイルを書くのは2体まで、持ち場が重ならない組み合わせだけ）。くわしくは `docs/dev-plan.md` の3節。
+バックグラウンド起動と SendMessage での再開は使わない。実装 → 検証 → コミットは1つずつ順に進める。**検証（e2e・qa）が動いているあいだは、ほかのエージェントに作業ツリーを書かせない**（検証役は、止まっている作業ツリーを見る。わざと壊して確かめて戻すこともある）。同じときに2体を動かしてよいのは、持ち場が重ならず、どちらもビルドしない組み合わせだけ。くわしくは `docs/dev-plan.md` の3節。
 
 ## 外部通信の禁止
 
@@ -53,7 +53,7 @@ GitHubへの `git push` と `git pull` 以外の外部通信はしない。
 
 | 目的 | コマンド |
 | --- | --- |
-| **全ゲートを順に回して1つの表にする** | `node tools/gate.mjs`（バランスを省くなら `--quick`。実装の担当は `--quick --shot`） |
+| **全ゲートを順に回して1つの表にする** | `node tools/gate.mjs`（バランスを省くなら `--quick`）。実装の担当（dev-engine・dev-ui）は必ず `--shot` を付ける（e2e を回さない。e2e は基準画像のない画面の画像を書き足すので、回すのはテストエージェントと qa と PO） |
 | ビルド | `node tools/build.mjs` |
 | テスト | `node --test tests/` |
 | バランス検証 | `node tools/sim.mjs` |
@@ -66,7 +66,7 @@ GitHubへの `git push` と `git pull` 以外の外部通信はしない。
 
 ## ディレクトリの持ち主
 
-自分の持ち場以外のファイルは書き換えない。必要ならPO（PMが動いているときはPM）に頼む。ツールが生成するもの（`dist/` と `docs/qa/shots/`）は持ち場の対象外で、誰がツールを動かして更新してもよい。
+自分の持ち場以外のファイルは書き換えない。必要ならPOに頼む。ツールが生成するもの（`dist/` と `docs/qa/shots/`）は持ち場の対象外で、誰がツールを動かして更新してもよい。`docs/qa/shots/` はその場で見るためのもので、リポジトリには入れない（見た目の記録は e2e の基準画像が正。D-048）。
 
 | パス | 持ち主 |
 | --- | --- |
@@ -76,7 +76,9 @@ GitHubへの `git push` と `git pull` 以外の外部通信はしない。
 | `tests/e2e/`（基準画像を含む）、`e2e.config.mjs`、`tools/e2e.mjs` | e2e（テストエージェント） |
 | `docs/backlog.md`、`docs/decisions.md`、`docs/api.md` | pm |
 | `docs/status.md` | pmo |
-| `docs/game-design.md`、`docs/dev-plan.md`、`CLAUDE.md`、`.claude/`、`package.json`、`package-lock.json`、`.gitignore`、`tools/cloud-setup.sh` | PO（メインセッション） |
+| `docs/game-design.md`、`docs/dev-plan.md`、`CLAUDE.md`、`README.md`、`.claude/`、`package.json`、`package-lock.json`、`.gitignore`、`tools/cloud-setup.sh` | PO（メインセッション） |
+
+`docs/backlog.md` のタスクの状態の列（未着手・作業中・QA待ち・完了・差し戻し）と、宿題の行の追加は、POも書いてよい（起動の前後に書く。PMを毎回起動しなくて済むように）。
 
 ## コードの決まり
 
@@ -91,7 +93,9 @@ GitHubへの `git push` と `git pull` 以外の外部通信はしない。
 
 ## 検証の決まり
 
-- 合格・完了と言えるのは、自分で回して見たものだけ。見ていないもの（演出のテンポ、音、振動、実機での見え方）は合格にせず、`docs/qa/device-check.md` に回す
+- 合格・完了と言えるのは、自分で回して見たものだけ。記録（`docs/backlog.md` の「完了」、`docs/status.md`）を、事実より先に進めない。検証の前に「合格」「完了」と書かない
+- ゲートの表の「回していないもの」と「注意」の行は、合格の行と同じ重さで読む（回していないものを合格と数えない）
+- 見ていないもの（演出のテンポ、音、振動、実機での見え方）は合格にせず、`docs/qa/device-check.md` に回す
 - 通すためにテストを緩めない：テストを外す・飛ばす、しきい値や許容画素を上げる、塗りつぶしを足す、合格するまで回し直す、をしない。必要だと思ったら、理由を添えてPOに上げる
 - e2e の基準画像を足す・更新するのは、タスクが「見た目を変える」と書いた画面だけ。更新した画像は、テストエージェントと qa が自分の目で見る
 

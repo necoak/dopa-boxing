@@ -97,8 +97,9 @@
   });
 
   // 縦に1画面に収まっているかを調べ、問題の一覧を返す。
-  // .app は高さが表示領域ちょうどで overflow:hidden なので、html の scrollHeight だけでは
-  // はみ出しが見えない。そこで #app の中の要素の上端・下端を、#app が中身を切る枠（と表示領域）と比べる。
+  // まず html の scrollHeight を表示領域の高さと比べる。画面の入れ物が高さを表示領域に合わせて
+  // 中身を切る作り（overflow:hidden）だと、それだけでははみ出しが見えないので、
+  // #app の中の要素の上端・下端も、#app の枠（と表示領域）と比べる。
   // .scroll（中だけが動く箱）と [data-allow-overflow] の中の要素は比べない（箱そのものは比べる）
   ui.fitProblems = function (root) {
     var bad = [];

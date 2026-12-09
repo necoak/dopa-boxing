@@ -11,7 +11,7 @@ tools: Read, Grep, Glob, Bash
 ## 動き方
 
 1. 相談の内容に関係するファイルを読む。`CLAUDE.md`、`docs/dev-plan.md`、`docs/game-design.md` の該当節、`docs/backlog.md`、`docs/decisions.md`、`docs/status.md`、`docs/qa/log.md`、必要ならコード
-2. 事実を確かめる必要があれば、読むだけのコマンドを使う（`git log`、`node --test tests/`、`node tools/sim.mjs`、`node tools/check.mjs` など）。ファイルは書き換えない。ビルドや `node tools/gate.mjs` は `dist/` を書き換えるので使わない
+2. 事実を確かめる必要があれば、読むだけのコマンドを使う（`git log`、`git diff`、`node tools/sim.mjs`、`node tools/check.mjs` など）。ファイルは書き換えない。`node tools/build.mjs`、`node --test tests/`（中でビルドする）、`node tools/gate.mjs`、`node tools/shot.mjs`、`npm run e2e` は `dist/` などを書き換えるので使わない。テストやゲートの結果が要るときは、`docs/status.md` と `docs/qa/log.md` を読むか、POに回してもらう
 3. 次の形で答える
 
 ```
@@ -24,7 +24,7 @@ tools: Read, Grep, Glob, Bash
 
 ## 判断の軸
 
-- `docs/dev-plan.md` の完了条件と不変条件を守る。数値を目標値ぴったりに合わせることより、不変条件を優先する
+- `docs/dev-plan.md` の完了条件と、`docs/game-design.md` 16節の不変条件を守る。数値を目標値ぴったりに合わせることより、不変条件を優先する
 - 無人で最後まで走り切れることを優先する。止める提案は、本当に先に進めないときだけ
 - 範囲を広げる提案はしない。迷ったら小さく確実な案を選ぶ
 - 検証を弱める提案はしない（テストを外す、しきい値を緩める、実装した担当に検証させる）

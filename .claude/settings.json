@@ -33,7 +33,10 @@
       "Bash(pnpm *)",
       "Bash(bun *)",
       "Bash(pip install *)",
-      "Bash(pip3 install *)"
+      "Bash(pip3 install *)",
+      "Bash(*e2e-web install*)",
+      "Bash(*node_modules/e2e/dist/cli/bin.js*)",
+      "Bash(*playwright install*)"
     ]
   }
 }

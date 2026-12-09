@@ -18,13 +18,13 @@ disallowedTools: WebFetch, WebSearch, Agent
 
 | 項目 | 取り方 |
 | --- | --- |
-| ゲート | `node tools/gate.mjs`（ビルド、テスト、静的チェック、画面、バランスを1つの表で出す。数分かかる）。表をそのまま貼る。「回していないもの」の行も必ず写す |
+| ゲート | `node tools/gate.mjs`（ビルド、テスト、静的チェック、画面、バランスを1つの表で出す。数分かかる）。表をそのまま貼る。「回していないもの」と「注意」の行も必ず写す |
 | コミット | `git log --oneline -30` と `git status --short`（未コミットの変更が残っていないか） |
 | push | `git status -sb` の先頭行（リモートより進んでいるコミットがあれば「未 push」と書く） |
 | タスクの状態 | `docs/backlog.md` |
 | 検証 | `docs/qa/log.md` の新しい行（差し戻しの回数） |
 | 決定 | `docs/decisions.md` の新しい行 |
-| バランスの中身 | `node tools/sim.mjs` の表を、`docs/dev-plan.md` の不変条件と並べる |
+| バランスの中身 | `node tools/sim.mjs` の表（目標と実測が並んで出る。不変条件の正は `docs/game-design.md` 16節） |
 
 コマンドやファイルがまだない場合は、「未整備」と書く。推測で埋めない。ゲートが不合格でも、直さずにそのまま書く。
 

@@ -23,7 +23,7 @@
 //   --no-presets        見本を撮らない（画面そのものだけ）
 //   --eval FILE         撮ったあと、各ページで FILE の JavaScript（式）を評価し、結果を出す（多数の seed を通しで回す検査など）。
 //                       結果が { ok: false, ... } なら問題として数える。文字列ならそのまま出す
-//   --no-extra          画面ごとの追加サイズ（EXTRA_SIZES。play の 360x560 など）を撮らない
+//   --no-extra          画面ごとの追加サイズ（EXTRA_SIZES。practice の 360x560 など）を撮らない
 //   --dist PATH         撮る HTML を指定する（既定 dist/index.test.html）。一時コピーに不具合を入れて、自己テストが気づくかを
 //                       確かめるときに使う。Chrome の起動と通信止めの設定は既定と同じ。指定したときはビルドしない。
 //                       自己テストの入っていない1枚（本番の dist/index.html）を指定したときは、
@@ -50,7 +50,8 @@ let OUT_DIR = DEFAULT_OUT_DIR;
 const DEFAULT_SIZES = '390x844,360x640';
 // 画面ごとに既定へ足すサイズ（--sizes を指定したときと --no-extra のときは足さない）。
 // プレイ画面は高さ560以上でどの局面でも1画面に収める（POの暫定の決定）ので、下限の高さも撮る
-const EXTRA_SIZES = { play: ['360x560'] };
+// 高さ560でも1画面に収める約束の画面（プレイ中の画面）。tests/e2e/support.mjs の SHORT_SCREENS と同じ名前にそろえる
+const EXTRA_SIZES = { practice: ['360x560'], fight: ['360x560'] };
 const DEFAULT_CHROME = '/usr/bin/google-chrome';
 
 // 待ち時間（ミリ秒）

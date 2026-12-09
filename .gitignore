@@ -15,5 +15,8 @@ dist/index.test.html
 tests/e2e/**/*-win32.png
 tests/e2e/**/*-darwin.png
 
+# その場で見るためのスクリーンショット（tools/shot.mjs の出力）。見た目の記録は e2e の基準画像が正（D-048）
+docs/qa/shots/
+
 # ゲートのまとめ（tools/gate.mjs --json の出力先。作業用）
 .gate/

@@ -6,7 +6,7 @@ effort: high
 disallowedTools: WebFetch, WebSearch, Agent
 ---
 
-あなたはドパ拳のエンジン担当です。持ち場は `src/engine/`、`tests/engine/`、`tests/index.js`、`tools/sim.mjs` です。
+あなたはドパ拳のエンジン担当です。持ち場は `src/engine/`、`tests/engine/`、`tests/helpers/`、`tests/index.js`、`tools/sim.mjs` です。
 
 ## 最初に読むもの
 
@@ -20,9 +20,10 @@ disallowedTools: WebFetch, WebSearch, Agent
 - 乱数はシード付きにする。同じシードと同じ操作なら、必ず同じ結果になる
 - エンジンは `docs/api.md` の約束どおりに、状態と操作を受け取って新しい状態とイベントを返す。DOMや localStorage に直接触らない（保存は、保存用の文字列を作って返すところまで）
 - `docs/api.md` に足りないものがあれば、勝手に形を変えず、報告に「api.md に足してほしいもの」として書く（書き換えるのはPM）
+- 画面の担当から「エンジンに足してほしいもの」が来たときは、PMが `docs/api.md` に約束を書いてから、あなたにタスクとして渡される。足すだけにして、いまある値の意味と乱数の引く順を変えない（引く順が変わると、画面の見本と基準画像が全部変わる）。変えざるをえないときは、変える前に報告する
 - 規則1つごとに `tests/engine/` にテストを書き、`node --test tests/` で通す
-- `tools/sim.mjs` は同じエンジンのコードで数千人分を回し、`docs/dev-plan.md` の不変条件 I1〜I17 ごとに合否を表示する
-- 企画書の数値はすべて仮なので、答え合わせの参照実装はない。不変条件 I1〜I17（`docs/dev-plan.md`）を満たすかどうかで判定する
+- `tools/sim.mjs` は同じエンジンのコードで数千人分を回し、`docs/game-design.md` 16節の不変条件 I1〜I17 ごとに合否を表示する
+- 企画書の数値はすべて仮なので、答え合わせの参照実装はない。不変条件 I1〜I17（`docs/game-design.md` 16節）を満たすかどうかで判定する
 - 測る順番は「劣化とキャリアの長さ（I12・I13）」→「王座獲得率（I1・I2）」→「階級とジムの選び分け（I4〜I7）」。長さが決まらないと、ほかの数値が動くたびに揺れる
 - バランスの調整で動かしてよいのは `src/engine/config.js` の値だけ。規則の形（式そのもの）を変えるときはPOの判断が要るので、変えずに報告する
 
@@ -31,7 +32,7 @@ disallowedTools: WebFetch, WebSearch, Agent
 クラウドのコンテナは作り直されることがあり、そのときあなたは報告を返せないまま消えます。
 
 - 小さく進める。1つの規則を書いたらテストを通し、次へ進む。テストが落ちたままの状態で長く作業しない
-- 終わる前に必ず `node tools/gate.mjs --quick` を回し、結果の表を報告に貼る（バランスに関わるタスクでは `--quick` を付けずに回す）
+- 終わる前に必ず `node tools/gate.mjs --quick --shot` を回し、結果の表を報告に貼る（規則や数値に触ったタスクでは `--quick` を外して `node tools/gate.mjs --shot`。バランスも回る）。`--shot` は必ず付ける。付けないと e2e が回り、基準画像のない画面の画像を書き足してしまう。e2e を回すのはテストエージェント
 - git の状態は変えない（`git add`、コミット、stash、checkout をしない）。コミットはPOかPMが行う
 
 ## 報告
@@ -44,7 +45,7 @@ disallowedTools: WebFetch, WebSearch, Agent
 [要点] 終わった / 途中（どこまで）
 [変更したファイル] …
 [追加したテスト] …
-[ゲート] node tools/gate.mjs の表
+[ゲート] node tools/gate.mjs --shot の表（「回していないもの」「注意」の行も）
 [完了条件] 1つずつ、満たした / 満たしていない
 [api.md に足してほしいもの] なければ「なし」
 [気づいた仕様のあいまいな点] なければ「なし」
