@@ -1,0 +1,206 @@
+// 流れのテスト（T-203 から。持ち主：e2e）。画面をまたぐ【動き】の条件を、本物のクリックで確かめる。
+// - flow path   ：title から主ボタン（data-primary）を押し続け、通った画面名を記録して、「準備中」の受け皿
+//                 （#app[data-screen-unknown]。まだ画面のない局面）に着いたら止まる。道が PATH と同じか
+// - flow back   ：mode の「戻る」→ title（状態を捨てる）。もう一度「はじめる」→ mode（新しいゲーム）
+// - flow choose ：mode の3つのボタンのどれを選んでも、次の局面（create）へ進み、選んだモードが状態に入る。
+//                 「準備中」の「戻る」（エンジンの back）→ mode、「タイトルへ」→ title
+// - flow seed   ：?seed=N があればそのシードを使う（title から始めても、?screen=mode で直接開いても）。
+//                 同じシードなら同じ状態、違うシードなら違う状態。?seed= がなければ起動のたびに作る
+// 各歩で、主ボタンがちょうど1つ、横スクロールなし、例外・console.error・外部への通信なしも見る。基準画像は撮らない
+// （見た目は screens.e2e.mjs が比べる）。?selftest は付けない（自己テストがボタンを押したり進行に操作を渡したりするので、
+// 流れと混ざらないようにする。各画面の自己テストは screens.e2e.mjs が回す）。
+//
+// あとの回で伸ばすところ：画面を足したタスクの検証の回で、PATH に通るはずの画面名を足す（着く所が先へ伸びる）。
+// 主ボタンで先へ進めない画面（2回押し・入力が要るなど）が道に入ったら、press の前に、その画面での押し方を足す。
+// 「準備中」は T-217 で消える。そのときは止まる所を result にする（T-218 で通しのテストに仕上げる）。
+// 局面と状態は Dopa.ui.game（src/ui/game.js の進行）から読む。エンジンの内部は読まない。
+import { test } from '@e2e-dev/web';
+import { expect } from 'e2e';
+import { PAGE, guard, waitReady } from './support.mjs';
+
+// いま通るはずの道（「準備中:局面」は、まだ画面のない局面の受け皿）
+const PATH = ['title', 'mode', '準備中:create'];
+const SEED = 20261209;
+const OTHER_SEED = 20261210;
+const MAX_STEPS = 400; // 主ボタンを押す回数の上限（止まらないときの歯止め）
+const CHANGE_TIMEOUT_MS = 5_000; // 押してから画面が変わるまでの上限
+
+// いまの画面の様子。label は画面名か「準備中:局面」
+async function look(browser) {
+  return browser.evaluate(() => {
+    const root = document.getElementById('app');
+    const screen = root.getAttribute('data-screen');
+    const unknown = root.getAttribute('data-screen-unknown');
+    const game = globalThis.Dopa.ui.game;
+    return {
+      label: screen !== null ? screen : unknown !== null ? `準備中:${unknown}` : '(なし)',
+      pending: screen === null && unknown !== null,
+      phase: game.phase(),
+      primary: root.querySelectorAll('[data-primary]').length,
+      sig: `${screen}|${unknown}|${game.phase()}|${root.innerHTML}`,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth,
+      ready: document.documentElement.getAttribute('data-ready'),
+      problems: window.__dopaProblems || ['記録がない（guard を呼んでいない）'],
+    };
+  });
+}
+
+// 押したあと、画面（#app の中身・目印・局面）が変わるのを待つ
+async function waitChange(browser, before) {
+  const until = Date.now() + CHANGE_TIMEOUT_MS;
+  while (Date.now() < until) {
+    const s = await look(browser);
+    if (s.sig !== before.sig) return s;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`「${before.label}」で押しても ${CHANGE_TIMEOUT_MS / 1000} 秒のあいだ画面が変わらない`);
+}
+
+// 1つだけあるはずのボタンを本物のクリックで押し、画面が変わるのを待つ（locator は1つに決まらないと落ちる）
+async function press(browser, selector) {
+  const before = await look(browser);
+  await browser.locator(selector).click();
+  return waitChange(browser, before);
+}
+
+// 開いて準備を待つ
+async function open(app, browser, query) {
+  await app.open(query ? `${PAGE}?${query}` : PAGE);
+  await waitReady(browser);
+  return look(browser);
+}
+
+// どの歩でも守ること（主ボタンがちょうど1つ、横スクロールなし、例外・console.error・外部への通信なし）。問題の一覧を返す
+function issuesOf(s, net) {
+  const out = [];
+  if (s.ready !== '1') out.push(`${s.label}: data-ready=${s.ready}`);
+  if (s.primary !== 1) out.push(`${s.label}: 主ボタンが ${s.primary}個`);
+  if (s.scrollWidth > s.innerWidth) out.push(`${s.label}: 横スクロール（${s.scrollWidth} > ${s.innerWidth}）`);
+  for (const p of [...s.problems, ...net]) out.push(`${s.label}: ${p}`);
+  return out;
+}
+
+const seedOf = (browser) => browser.evaluate(() => {
+  const g = globalThis.Dopa.ui.game.context();
+  return g ? g.seed : null;
+});
+const stateOf = (browser) => browser.evaluate(() => {
+  const g = globalThis.Dopa.ui.game.context();
+  return g ? JSON.stringify(g.state()) : null;
+});
+
+// title から主ボタンを押し続け、「準備中」に着いたら止まる。通った画面名（続けて同じ名前は1つにまとめる）と問題を返す
+async function walk(app, browser, net, query) {
+  let s = await open(app, browser, query);
+  const path = [s.label];
+  const issues = [...issuesOf(s, net)];
+  for (let i = 0; i < MAX_STEPS && !s.pending; i++) {
+    s = await press(browser, '#app [data-primary]');
+    if (path[path.length - 1] !== s.label) path.push(s.label);
+    issues.push(...issuesOf(s, net));
+  }
+  return { path, issues: [...new Set(issues)], last: s };
+}
+
+test('flow path', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const { path, issues, last } = await walk(app, browser, net, `seed=${SEED}`);
+  expect.soft(issues).toEqual([]);
+  expect(path).toEqual(PATH);
+  expect(last.pending).toBe(true);
+  expect(await seedOf(browser)).toBe(SEED); // 歩いたゲームが ?seed= のシードで作られている
+});
+
+test('flow back', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const issues = [];
+  let s = await open(app, browser, `seed=${SEED}`);
+  expect(s.label).toBe('title');
+  s = await press(browser, '#app [data-primary]'); // はじめる
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['mode', 'mode']);
+
+  // 「戻る」は画面の上の行（.page-head）にあり、押すと title。状態を捨てる（進行の局面がなくなる）
+  s = await press(browser, '#app .page-head [data-action="back"]');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['title', null]);
+
+  // もう一度「はじめる」→ mode（新しいゲーム。?seed= があるので同じシード）
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['mode', 'mode']);
+  expect(await seedOf(browser)).toBe(SEED);
+  expect([...new Set(issues)]).toEqual([]);
+});
+
+test('flow choose', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const issues = [];
+  await open(app, browser, `seed=${SEED}`);
+  await press(browser, '#app [data-primary]'); // はじめる → mode
+  // 押すボタンは画面から読む（モードの名前をテストに書かない。並びと中身は mode の自己テストが view と突き合わせる）
+  const keys = await browser.evaluate(() => [...document.querySelectorAll('#app button[data-mode]')].map((b) => b.getAttribute('data-mode')));
+  expect(keys.length).toBe(3);
+
+  const chosen = [];
+  for (const key of keys) {
+    let s = await look(browser);
+    expect(s.label).toBe('mode');
+    s = await press(browser, `#app button[data-mode="${key}"]`);
+    issues.push(...issuesOf(s, net));
+    const mode = await browser.evaluate(() => globalThis.Dopa.ui.game.context().state().mode);
+    chosen.push([key, s.label, s.phase, mode]);
+
+    // 「準備中」の「戻る」（エンジンの back が出せるときだけある）→ mode。同じゲームのまま、局面が mode に戻る
+    s = await press(browser, '#app .page-head [data-action="back"]');
+    issues.push(...issuesOf(s, net));
+    expect([s.label, s.phase]).toEqual(['mode', 'mode']);
+  }
+  expect(chosen).toEqual(keys.map((k) => [k, '準備中:create', 'create', k]));
+
+  // 「準備中」の主ボタン「タイトルへ」→ title（状態を捨てる）
+  let s = await press(browser, '#app [data-primary]'); // 主ボタンのモード（いちばん下）
+  expect(s.label).toBe('準備中:create');
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['title', null]);
+  expect([...new Set(issues)]).toEqual([]);
+});
+
+test('flow seed', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const issues = [];
+
+  // title から：?seed=N のシードでゲームが作られ、同じシードなら mode を選んだあとの状態も同じ
+  const runFromTitle = async (query) => {
+    await open(app, browser, query);
+    await press(browser, '#app [data-primary]'); // はじめる → mode
+    const seed = await seedOf(browser);
+    const s = await press(browser, '#app [data-primary]'); // 通常 → create（準備中）
+    issues.push(...issuesOf(s, net));
+    return { seed, label: s.label, state: await stateOf(browser) };
+  };
+  const a = await runFromTitle(`seed=${SEED}`);
+  const b = await runFromTitle(`seed=${SEED}`);
+  const c = await runFromTitle(`seed=${OTHER_SEED}`);
+  expect([a.seed, a.label]).toEqual([SEED, '準備中:create']);
+  expect(b.seed).toBe(SEED);
+  expect(b.state).toBe(a.state);
+  expect(c.seed).toBe(OTHER_SEED);
+  expect(c.state === a.state).toBe(false);
+
+  // ?screen=mode で直接開いても、?seed= のシードを使う
+  const d = await open(app, browser, `screen=mode&seed=${SEED}`);
+  issues.push(...issuesOf(d, net));
+  expect([d.label, d.phase]).toEqual(['mode', 'mode']);
+  expect(await seedOf(browser)).toBe(SEED);
+
+  // ?seed= がなければ起動のたびに作る（整数。2回の起動で違う）
+  const e = await runFromTitle('');
+  const f = await runFromTitle('');
+  expect(Number.isSafeInteger(e.seed)).toBe(true);
+  expect(Number.isSafeInteger(f.seed)).toBe(true);
+  expect(e.seed === f.seed).toBe(false);
+  expect([...new Set(issues)]).toEqual([]);
+});

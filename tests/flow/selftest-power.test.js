@@ -36,6 +36,14 @@ const CASES = [
   { key: 'font', item: '文字が最小の大きさ以上（U6）', what: '11px の文字（最小は12px）', js: "add('span', 'position:absolute;left:0;top:0;font-size:11px;color:transparent', null, 'あ')" },
   { key: 'confirm', item: 'いちばん下のボタンが主ボタン（V1）', what: 'いちばん下に2回押しのボタン', js: "add('button', 'position:fixed;left:0;bottom:0;width:100px;height:48px;opacity:0;border:0;padding:0', { 'data-confirm': '' })" },
   { key: 'nowrap', item: '1行の文字が折れていない', what: '折れた data-nowrap', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-nowrap': '' }, 'ああああああああ')" },
+  // T-203 で共通の自己テストに足した2項目（主ボタンがちょうど1つ。ラベルと項目名が13px以上）。
+  // not：その違反では不合格にならないはずの項目（別の項目のしきい値に引っかかって通っていないこと）
+  { key: 'primary0', item: '主ボタンがちょうど1つある', what: '主ボタンが0個（data-primary を全部外した）', js: "app.querySelectorAll('[data-primary]').forEach(function (e) { e.removeAttribute('data-primary'); })" },
+  { key: 'primary2', item: '主ボタンがちょうど1つある', what: '主ボタンが2個（data-primary をもう1つ足した）', js: "add('button', 'position:absolute;left:0;top:0;width:48px;height:48px;opacity:0;border:0;padding:0', { 'data-primary': '' })" },
+  { key: 'label12', item: 'ラベルと項目名が13px以上（U6）', what: '12px の data-label（最小の12pxには合う。ラベルの13pxに足りない）', js: "add('span', 'position:absolute;left:0;top:0;font-size:12px;color:transparent', { 'data-label': '' }, 'あ')", not: ['文字が最小の大きさ以上（U6）'] },
+  { key: 'label129', item: 'ラベルと項目名が13px以上（U6）', what: '12.9px の data-label（13pxの、わずかに外）', js: "add('span', 'position:absolute;left:0;top:0;font-size:12.9px;color:transparent', { 'data-label': '' }, 'あ')" },
+  { key: 'labelbtn', item: 'ラベルと項目名が13px以上（U6）', what: '12px の文字をじかに持つボタン（目印なしでもラベルとして見る）', js: "add('button', 'position:absolute;left:0;top:0;width:48px;height:48px;opacity:0;border:0;padding:0;font-size:12px', null, 'あ')", not: ['文字が最小の大きさ以上（U6）'] },
+  { key: 'labelnest', item: 'ラベルと項目名が13px以上（U6）', what: '文字を入れ子で持つのに data-label がないボタン（目印の付け忘れ）', js: "(function () { var b = document.createElement('button'); b.style.cssText = 'position:absolute;left:0;top:0;width:48px;height:48px;opacity:0;border:0;padding:0'; var s = document.createElement('span'); s.textContent = 'あ'; b.appendChild(s); app.appendChild(b); })()" },
   { key: 'name', item: '名前が1行で枠に収まる', what: '2行になった data-name', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-name': '' }, 'ああああああああ')" },
 ];
 
@@ -121,5 +129,6 @@ for (const c of CASES) {
     assert.ok(r, '撮れていない');
     assert.equal(r.status, 1, `違反を入れたのに tools/shot.mjs が ${r.status} で終わった（1 のはず）\n${r.out}`);
     assert.ok(r.out.includes(`自己テスト「${c.item}」`), `「${c.item}」が不合格になっていない\n${r.out}`);
+    for (const other of c.not || []) assert.ok(!r.out.includes(`自己テスト「${other}」`), `「${other}」まで不合格になっている（この違反は「${c.item}」だけで止まるはず）\n${r.out}`);
   });
 }

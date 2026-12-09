@@ -200,7 +200,7 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | --- | --- | --- | --- |
 | T-201 | 入口を本物に置き換えて、タイトルを出す（`boot` を消す。体制の最初の実走） | dev-ui | 完了（e2e は回せていない。宿題：title の基準画像8枚・`entry.e2e.mjs` の初回の実行。「e2e の宿題」の H1・H2） |
 | T-202 | 画面が要る値をエンジンに足す（足すだけ。5件） | dev-engine | 完了（qa 合格。画面なし） |
-| T-203 | 進行の土台（エンジンの状態を持つ、phase で画面を選ぶ）とモード選択 | dev-ui | 作業中 |
+| T-203 | 進行の土台（エンジンの状態を持つ、phase で画面を選ぶ）とモード選択 | dev-ui | 完了（e2e は回せていない。宿題 H3・H4） |
 | T-204 | 見本の仕組みと、選手作成（入力・抽選の結果） | dev-ui | 未着手 |
 | T-205 | 階級選択と、階級の変更 | dev-ui | 未着手 |
 | T-206 | 先輩選択（保存した選手の見本のデータを含む） | dev-ui | 未着手 |
@@ -244,6 +244,8 @@ e2e が回せないセッション（`npm run e2e -- --check` が OK と出な�
 | --- | --- | --- | --- |
 | H1 | T-201 | `title` の基準画像8枚（`title`・`title-returning` を `chromium-390x844`・`chromium-360x640`・`chromium-320x568`・`webkit-390x844` で）を足す。`boot` の4枚の削除と `dist/index.html` は T-201 のコミットに入れた | 未済 |
 | H2 | T-201 | `tests/e2e/entry.e2e.mjs`（`?screen=` なし・知らない `?screen=zzz`）を初めて回す。WebKit を含む4つの環境で、何も変えずに2回続けて合格 | 未済 |
+| H3 | T-203 | `mode` の基準画像4枚（見本なし。`chromium-390x844`・`chromium-360x640`・`chromium-320x568`・`webkit-390x844`）を足す。`SHORT_SCREENS` は変えない | 未済 |
+| H4 | T-203 | `tests/e2e/flow.e2e.mjs`（`flow path`・`flow back`・`flow choose`・`flow seed`）を初めて回す。4つの環境で何も変えずに2回続けて合格。作り直した `targets.json`（`mode`）が `targets.e2e.mjs` に合うことも確かめる。`browser.locator(sel).click()` が e2e 0.26.1 にあるかは未確認（落ちたら e2e が直す） | 未済 |
 
 ### タスクごとの完了条件
 
@@ -708,6 +710,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | 回3 の PM | 済（D-052）：E1〜E5（3節・7節）、4節の画面名の列と、局面と1対1でない画面5つ、9節の `data-preset`・`data-preset-unknown`・`Dopa.ui.params`・画面の登録口。残り：T-203 のあとで、13px の目印（9節）を PM が足す |
 | M5（T-501） | バランスの値を動かすと、見本のシードが別の状態に着く。K4 のテストが届かなくなった見本を教えるので、シードを探し直し、基準画像は「全部の見本が変わる」前提で更新する |
 | M4 | 待ち時間は `src/ui/` の1か所にまとまっている（T-208）。`gymrank` と `fight` の自動で進む所が、演出の入口になる |
+| 次の PM（T-203 の qa の指摘。PO が 2026-12-09 に足した） | (1) `docs/api.md` 4節の表は mode の操作に `back` と書くが、エンジンは mode の back を rejected（noPrevious）にする。画面は「戻る」を title につないでいる（エンジンの外）。表を実際に合わせる。(2) `docs/api.md` 9節に `data-label`（13px の目印）、準備中の受け皿（`data-screen` を外して `data-screen-unknown` に局面名）、ctx の `game` を足す。(3) PO の暫定：T-203 完了条件5の「1行の説明」は「短い1文」の意味で、幅によって折れてよい（decisions に記録） |
 | qa | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存

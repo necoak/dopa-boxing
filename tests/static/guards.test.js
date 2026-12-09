@@ -238,7 +238,24 @@ test('CSS：タップする場所の最小は 44px、文字の最小は 12px（�
   }
 });
 
-test('自己テスト：全画面に共通の11項目が登録されている（消えていない）', () => {
+// T-203 で足した：ラベルと項目名の物差し --fs-label（13px。企画書 U6）も、(o) と同じ形で緩められる。
+// 自己テストは CSS から読むので、--fs-label を 10px にすれば、ラベルが小さくても合格になってしまう
+test('CSS：ラベルと項目名の最小は 13px（企画書 U6）。--fs-label をほかの場所で上書きしない', () => {
+  const dir = path.join(ROOT, 'src', 'styles');
+  const found = [];
+  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.css'))) {
+    const css = fs.readFileSync(path.join(dir, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of css.matchAll(/--fs-label\s*:\s*([^;}]+)/g)) found.push(`${name}: ${m[1].trim()}`);
+  }
+  assert.deepEqual(found, ['base.css: 13px']);
+  const ui = path.join(ROOT, 'src', 'ui');
+  for (const name of fs.readdirSync(ui).filter((n) => n.endsWith('.js') && !/^selftest/.test(n))) {
+    const code = fs.readFileSync(path.join(ui, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    assert.ok(!/--fs-label/.test(code), `src/ui/${name} が --fs-label に触っている（コメント以外）`);
+  }
+});
+
+test('自己テスト：全画面に共通の13項目が登録されている（消えていない）', () => {
   const code = read('src', 'ui', 'selftest.js');
   const names = [...code.matchAll(/ui\.registerSelfTest\('([^']+)',\s*function/g)].map((m) => m[1]);
   assert.deepEqual(names, [
@@ -253,6 +270,8 @@ test('自己テスト：全画面に共通の11項目が登録されている（
     'いちばん下のボタンが主ボタン（V1）',
     'タップ領域が最小値以上',
     '文字が最小の大きさ以上（U6）',
+    '主ボタンがちょうど1つある',
+    'ラベルと項目名が13px以上（U6）',
   ]);
   // 共通の項目は、画面を絞らない（{ screen } を付けると、その画面でしか動かない）
   assert.ok(!/registerSelfTest\([^;]*\{\s*screen\s*:/.test(code.replace(/\/\/.*$/gm, '')), 'selftest.js の共通の項目に screen の絞り込みがある');

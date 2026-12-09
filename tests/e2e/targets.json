@@ -6,5 +6,9 @@
  {
   "screen": "title",
   "preset": "returning"
+ },
+ {
+  "screen": "mode",
+  "preset": null
  }
 ]
