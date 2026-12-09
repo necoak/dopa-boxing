@@ -33,6 +33,8 @@
 //     until    (view, events, state) => 真偽。steps のあと、これが真になるまで、各局面の主ボタンの操作
 //              （autoAction。下）を1つずつ渡す。max 回で届かなければ例外
 //     max      until で進める操作の上限（省くと AUTO_MAX）
+//     then     until で止めたあとに、順に apply する操作の並び（書き方は steps と同じ。T-205）。
+//              王座を獲ったあとの選択で「階級を変える」を選ぶ、のように、主ボタンでない操作で止める局面に入るとき
 //     phase    着くはずの局面。省くと画面名から決まる（src/ui/game.js の局面と画面の対応）。
 //              fight のように局面と1対1でない画面は書く
 //     expect   (view, events, state) => true か、不合格の理由の文字列。着いた状態が狙いどおりかを確かめる。
@@ -46,6 +48,8 @@
 //   （空だとエンジンが乱数で名前を引き、そのあとの乱数の進み方が変わって、?name=long で別の状態に着いてしまう）。
 //   名前は表示にしか使われないので、?name=long でも同じ状態に着く（tests/build/presets.test.js が確かめる）
 //
+//   進める順：mode → steps → until（主ボタンの操作で進める）→ then
+//
 //   最後の操作のイベント：画面に ctx.game.events として渡るのは、最後に渡した操作が返したイベント。
 //   steps も until もない見本（create の既定など）では、最後の操作は chooseMode（モードもなければ []）
 
@@ -58,7 +62,7 @@
   // ?name=long の名前のもと（架空。実在のボクサー名にしない）。nameMaxLength 文字に切って使う
   const LONG_NAME_SOURCE = 'ドーパミン拳太郎';
 
-  const KEYS = ['seed', 'mode', 'saved', 'steps', 'until', 'max', 'phase', 'expect', 'longName', 'draft'];
+  const KEYS = ['seed', 'mode', 'saved', 'steps', 'until', 'max', 'then', 'phase', 'expect', 'longName', 'draft'];
 
   // nameMaxLength 文字ちょうどの名前（もとを繰り返して切る。数を画面のコードに書かない）
   function longName() {
@@ -151,6 +155,11 @@
         n += 1;
       }
     }
+
+    (recipe.then || []).forEach((step, i) => {
+      const action = typeof step === 'function' ? step(Dopa.engine.view(state), state) : step;
+      apply(action, '止めたあとの ' + (i + 1) + '番目の操作');
+    });
 
     const want = recipe.phase || (ui.game ? ui.game.screenPhase(screen) : null);
     if (want && state.phase !== want) throw new Error(where + ' が局面 ' + state.phase + ' に着きました（狙いは ' + want + '）');

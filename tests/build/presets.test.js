@@ -60,6 +60,26 @@ const WANT = {
     kinds(r.view) === 'talent,minus' &&
     Array.from(r.view.boxer.name).length === config.create.nameMaxLength &&
     r.view.boxer.growthType === null,
+  // T-205
+  weight: (r) =>
+    r.view.phase === 'weightClass' &&
+    r.view.choices.length === 4 &&
+    r.view.choices.filter((c) => c.fit).length === 2 &&
+    r.view.choices.filter((c) => !c.fit).every((c) => c.diff !== 0 && c.penalty),
+  'weight:single': (r) =>
+    r.view.phase === 'weightClass' &&
+    r.view.choices.length === 2 &&
+    r.view.choices.filter((c) => c.fit).map((c) => c.key).join(',') === 'middle',
+  classchange: (r) =>
+    r.view.phase === 'classChange' &&
+    r.view.current.at === 'proDebut' &&
+    r.view.career.classChanges === 0 &&
+    r.view.choices.some((c) => c.key === r.view.boxer.weightClass),
+  'classchange:vacate': (r) =>
+    r.view.phase === 'classChange' &&
+    r.view.current.at === 'titleVacate' &&
+    !!r.view.career.title &&
+    r.view.career.classChanges < config.classShift.maxChanges,
 };
 
 function build(t, name) {
@@ -70,6 +90,11 @@ function build(t, name) {
 test('見本：T-204 の画面と見本が登録されている（名前は docs/backlog.md の見本の表）', () => {
   const names = targets().map(key);
   for (const n of ['mode', 'create', 'create:filled', 'created', 'created:genius', 'created:perks']) assert.ok(names.includes(n), `${n} がない`);
+});
+
+test('見本：T-205 の画面と見本が登録されている（名前は docs/backlog.md の見本の表）', () => {
+  const names = targets().map(key);
+  for (const n of ['weight', 'weight:single', 'classchange', 'classchange:vacate']) assert.ok(names.includes(n), `${n} がない`);
 });
 
 test('見本：エンジンの局面の画面には、?screen= だけで開く既定の状態（base）がある', () => {
@@ -164,6 +189,23 @@ test('仕組み：止める条件（until）まで主ボタンの操作で進む
   assert.ok(ok.steps > steps.length + 1, '止める条件まで操作を進めていない');
   // 上限の回数で届かない
   assert.throws(tryRecipe({ seed: 1, mode: 'normal', phase: 'proTest', steps, until: () => false, max: 3 }), /3 回の操作で届きません/);
+});
+
+test('仕組み：then は止める条件のあとに順に渡す（T-205）。受け付けられなければ例外', () => {
+  const steps = [
+    { type: 'createBoxer', style: 'fighter' },
+    { type: 'next' },
+    (view) => ({ type: 'chooseWeightClass', weightClass: view.choices[0].key }),
+    { type: 'chooseSeniors', ids: [] },
+    (view) => ({ type: 'chooseGym', gym: view.choices[0].key }),
+  ];
+  const until = (view) => view.phase === 'proTest';
+  const plain = tryRecipe({ seed: 1, mode: 'normal', phase: 'proTest', steps, until })();
+  // then の操作は until が真になった局面から渡る（proTest の「次へ」で、プロテストの次の局面へ進む）
+  const r = tryRecipe({ seed: 1, mode: 'normal', phase: 'milestone', steps, until, then: [{ type: 'next' }] })();
+  assert.equal(r.steps, plain.steps + 1);
+  assert.equal(r.state.phase, 'milestone');
+  assert.throws(tryRecipe({ seed: 1, mode: 'normal', phase: 'proTest', steps, until, then: [{ type: 'spin' }] }), /止めたあとの 1番目の操作（spin）が受け付けられません/);
 });
 
 test('仕組み：?name=long の名前は nameMaxLength 文字ちょうど', () => {

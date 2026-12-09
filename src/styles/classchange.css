@@ -1,0 +1,87 @@
+/* 階級の変更（T-205。src/ui/screen-classchange.js）。プレイ中の画面なので 360×560 でも1画面に収める。
+   上に見出しと一言、変えたときの影響と残りの回数、（王座を返上するときは）注意、選べる階級のカード（.wcard は weight.css）、
+   いちばん下に主ボタン「変えない」。 */
+
+.classchange {
+  gap: 10px;
+}
+
+.cc-lead {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.cc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.cc-info-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.cc-info-label {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cc-info-value {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* 王座の返上の注意（金の帯。字は濃い茶） */
+.cc-warn {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 5px solid var(--gold);
+  border-radius: 6px;
+  background: #fff6e0;
+  color: #5a3c00; /* #fff6e0 に対して 10:1 */
+  line-height: 1.4;
+}
+
+.cc-warn-main {
+  display: block;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cc-warn-note {
+  display: block;
+  font-size: var(--fs-min);
+  font-weight: 700;
+}
+
+/* いまの階級（押せない）。地を少し沈める */
+.wcard-current {
+  background: var(--bg);
+}
+
+/* 2回押しの1回目（確かめの見た目） */
+.wcard-armed {
+  border-color: var(--red);
+  background: #fff0f2;
+  box-shadow: 0 0 0 2px var(--red) inset;
+}
+
+.cc-menu {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+}
