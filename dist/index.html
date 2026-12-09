@@ -8,7 +8,7 @@
 <title>ドパ拳</title>
 <style>
 /* ---- src/styles/base.css ---- */
-:root{--bg:#f2f4f7;--canvas:#ffffff;--ink:#1b2430;--ink-weak:#4d5a68;--line:#c9d2dc;--red:#c0304a;--blue:#1f5fa8;--gold:#a8730a;--win:#1d7a4b;--lose:#8a3b3b;--fs-min:12px;--fs-label:13px;--fs-body:15px;--fs-head:20px;--app-max:430px}*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:var(--fs-body);line-height:1.5;-webkit-text-size-adjust:100%}body{overflow-x:hidden}#app{max-width:var(--app-max);margin:0 auto;min-height:100vh;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.noscript{margin:24px 16px;font-size:var(--fs-body)}.boot{padding:24px 16px;text-align:center}.boot h1{margin:0 0 4px;font-size:28px;letter-spacing:0.08em}.boot p{margin:4px 0;color:var(--ink-weak);font-size:var(--fs-label)}@media (prefers-reduced-motion:reduce){*{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important}}
+:root{--bg:#f2f4f7;--canvas:#ffffff;--ink:#1b2430;--ink-weak:#4d5a68;--line:#c9d2dc;--red:#c0304a;--blue:#1f5fa8;--gold:#a8730a;--win:#1d7a4b;--lose:#8a3b3b;--fs-min:12px;--fs-label:13px;--fs-body:15px;--fs-head:20px;--tap-min:44px;--app-max:430px}*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:var(--fs-body);line-height:1.5;-webkit-text-size-adjust:100%}body{overflow-x:hidden}#app{max-width:var(--app-max);margin:0 auto;min-height:100vh;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.noscript{margin:24px 16px;font-size:var(--fs-body)}.boot{padding:24px 16px;text-align:center}.boot h1{margin:0 0 4px;font-size:28px;letter-spacing:0.08em}.boot p{margin:4px 0;color:var(--ink-weak);font-size:var(--fs-label)}@media (prefers-reduced-motion:reduce){*{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important}}
 </style>
 </head>
 <body>
@@ -4437,6 +4437,39 @@ Dopa.sim = sim;
 //# sourceURL=src/engine/sim.js
 </script>
 <script>
+/* ---- src/ui/testapi.js ---- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function () {
+'use strict';
+var Dopa = (globalThis.Dopa = globalThis.Dopa || {});
+var ui = (Dopa.ui = Dopa.ui || {});
+
+var tests = (ui.selfTests = ui.selfTests || []);
+
+ui.registerSelfTest = function (name, fn, opts) {
+if (!name || typeof fn !== 'function') throw new Error('registerSelfTest: 名前と関数が要ります: ' + name);
+tests.push({ name: String(name), fn: fn, screen: opts && opts.screen ? String(opts.screen) : null });
+};
+})();
+//# sourceURL=src/ui/testapi.js
+</script>
+<script>
 /* ---- src/ui/boot.js ---- */
 'use strict';
 
@@ -4503,14 +4536,22 @@ root.setAttribute('data-screen', screen);
 if (known) root.removeAttribute('data-screen-unknown');
 else root.setAttribute('data-screen-unknown', want);
 
+
+const q = params();
+ui.params = { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest') };
+
+let failure = null;
 try {
 renderBoot(root, Dopa.config);
 html.setAttribute('data-ready', '1');
 } catch (e) {
 html.setAttribute('data-ready', 'error');
 html.setAttribute('data-error', String(e && e.message ? e.message : e));
-throw e;
+failure = e;
 }
+
+if (ui.params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
+if (failure) throw failure;
 }
 
 ui.render = render;
