@@ -27,7 +27,7 @@ const isPath = (p) => /[/.]/.test(p) && !/\s/.test(p);
 
 // ---- 禁止と入口 ----
 
-test('.claude/settings.json：deny の18項目がすべてある（CLAUDE.md「外部通信の禁止」）', () => {
+test('.claude/settings.json：deny の21項目がすべてある（CLAUDE.md「外部通信の禁止」）', () => {
   const deny = JSON.parse(read('.claude', 'settings.json')).permissions.deny;
   const need = [
     'WebFetch', 'WebSearch', 'Bash(curl *)', 'Bash(wget *)',
@@ -35,6 +35,8 @@ test('.claude/settings.json：deny の18項目がすべてある（CLAUDE.md「�
     'Bash(npm ci)', 'Bash(npm ci *)', 'Bash(npm exec *)', 'Bash(npm update*)',
     'Bash(npx *)', 'Bash(yarn *)', 'Bash(pnpm *)', 'Bash(bun *)',
     'Bash(pip install *)', 'Bash(pip3 install *)',
+    // ブラウザの取得と、入口（tools/e2e.mjs）を通さない e2e の直接の実行（T-159 の再検証で足した）
+    'Bash(*e2e-web install*)', 'Bash(*node_modules/e2e/dist/cli/bin.js*)', 'Bash(*playwright install*)',
   ];
   assert.deepEqual(need.filter((n) => !deny.includes(n)), [], 'deny から抜けたものがある');
 });
@@ -56,6 +58,65 @@ test('tools/e2e.mjs と tools/gate.mjs：自分からは基準画像の更新・
     assert.ok(!/--retries/.test(code), `tools/${name} のコードに --retries がある`);
   }
   assert.match(read('tools', 'e2e.mjs'), /^let runArgs = \['run', \.\.\.args\];$/m, 'e2e run に渡す引数の作り方が変わった');
+});
+
+// ---- T-159 の差し戻しで直したもの（再検証で確かめて、戻らないように足した） ----
+
+test('実装の担当の定義：node tools/gate.mjs には必ず --shot が付く（e2e を回すのはテストエージェントと qa と PO）', () => {
+  for (const role of ['dev-engine', 'dev-ui']) {
+    const body = read('.claude', 'agents', `${role}.md`);
+    const cmds = backticked(body).filter((c) => /tools\/gate\.mjs/.test(c));
+    assert.ok(cmds.length > 0, `定義 ${role} に node tools/gate.mjs の指示がない`);
+    assert.deepEqual(cmds.filter((c) => !/--shot\b/.test(c)), [], `定義 ${role} に --shot のない gate の指示がある`);
+  }
+  assert.match(read('.claude', 'agents', 'dev-ui.md'), /`npm run e2e` は回さない/, '定義 dev-ui から「npm run e2e は回さない」が消えた');
+  assert.match(read('CLAUDE.md'), /実装の担当（dev-engine・dev-ui）は必ず `--shot` を付ける/, 'CLAUDE.md から --shot の決まりが消えた');
+});
+
+test('不変条件 I1〜I17 の表は企画書16節にあり、定義はそこを指す（計画書を指さない）', () => {
+  const design = read('docs', 'game-design.md');
+  const start = design.indexOf('\n## 16. ');
+  assert.ok(start >= 0, '企画書に16節がない');
+  const section = design.slice(start, design.indexOf('\n## ', start + 1));
+  const ids = [...section.matchAll(/^\| (I\d+) \|/gm)].map((m) => m[1]);
+  assert.deepEqual(ids, Array.from({ length: 17 }, (_, i) => `I${i + 1}`), '企画書16節の不変条件の表が I1〜I17 でない');
+  for (const name of fs.readdirSync(path.join(ROOT, '.claude', 'agents')).filter((n) => n.endsWith('.md'))) {
+    for (const line of read('.claude', 'agents', name).split('\n')) {
+      if (!/不変条件/.test(line) || !/docs\/[a-z-]+\.md/.test(line)) continue;
+      // 「`docs/X.md` の不変条件」「`docs/X.md` 16節の不変条件」「不変条件 …（`docs/X.md` …）」「不変条件の正は `docs/X.md`」の X
+      const where = [
+        ...line.matchAll(/`(docs\/[a-z-]+\.md)`\s*(?:\d+節)?\s*の不変条件/g),
+        ...line.matchAll(/不変条件[^（。、]*（`(docs\/[a-z-]+\.md)`/g),
+        ...line.matchAll(/不変条件の正は `(docs\/[a-z-]+\.md)`/g),
+      ].map((m) => m[1]);
+      assert.deepEqual(where.filter((w) => w !== 'docs/game-design.md'), [], `定義 ${name} が不変条件の場所を間違えている：${line.trim().slice(0, 80)}`);
+    }
+  }
+});
+
+test('docs/qa/shots/ はリポジトリに入れない（D-048）', () => {
+  const ignore = read('.gitignore').split('\n').map((l) => l.trim());
+  assert.ok(ignore.includes('docs/qa/shots/'), '.gitignore に docs/qa/shots/ がない');
+  // git の中でだけ確かめる（取り出しただけのフォルダでは見られない）
+  if (fs.existsSync(path.join(ROOT, '.git'))) {
+    const r = require('node:child_process').spawnSync('git', ['ls-files', '--', 'docs/qa/shots'], { cwd: ROOT, encoding: 'utf8' });
+    assert.equal(r.status, 0, 'git ls-files が動かない');
+    assert.equal(r.stdout.trim(), '', 'docs/qa/shots/ の中のファイルが git に入っている');
+  }
+});
+
+test('tools/cloud-setup.sh：環境の欄に貼れる大きさ（100行・1行200バイトまで）で、最後は必ず exit 0', () => {
+  const text = read('tools', 'cloud-setup.sh');
+  assert.ok(!text.includes('\r'), '改行に CR が入っている');
+  const lines = text.replace(/\n$/, '').split('\n');
+  assert.ok(lines.length <= 100, `${lines.length}行ある（100行まで）`);
+  const long = lines.map((l, i) => [i + 1, Buffer.byteLength(l, 'utf8')]).filter(([, n]) => n > 200);
+  assert.deepEqual(long, [], '200バイトを超える行がある（[行, バイト]）');
+  assert.equal(lines[lines.length - 1], 'exit 0', '最後の行が exit 0 でない');
+  const code = lines.filter((l) => !/^\s*#/.test(l)).join('\n');
+  assert.ok(!/^\s*set\s+-[a-z]*e/m.test(code), 'set -e がある（途中の失敗でセッションが始まらなくなる）');
+  // 結果の行は3通り：足りない（問題があれば DRY でもこれ）／判定していない（DRY）／OK
+  assert.match(code, /if \[ -n "\$problems" \]; then log "e2e の準備：足りない → \$problems"\nelif \[ -n "\$DRY" \]; then log "e2e の準備：判定していない/, 'DRY のときに「OK」と出る形に戻っている');
 });
 
 // ---- e2e の比較 ----
@@ -178,15 +239,12 @@ test('持ち場：CLAUDE.md の表と、計画書の体制の表（書けるも�
   assert.deepEqual(plan['シニアPM'], [], 'シニアPM は書けるものを持たない');
 });
 
-// T-159 で差し戻した食い違い（docs/qa/log.md）。直るまで todo にして、ほかの作業のゲートを止めない。
-// 直ったら、再検証の qa がここから外す（todo の件数は tools/gate.mjs の表に出る）
-const TODO_T159 = {
-  'dev-engine': 'T-159 差し戻し：定義 dev-engine の持ち場に tests/helpers/ がない（CLAUDE.md と計画書にはある）',
-  README: 'T-159 差し戻し：README.md に持ち主がいない（CLAUDE.md「ディレクトリの持ち主」）',
-};
+// T-159 の1回目の検証で差し戻した2件（定義 dev-engine の持ち場に tests/helpers/ がない、README.md に持ち主がいない）は、
+// 再検証（2026-12-09、docs/qa/log.md）で直ったことを確かめて、todo から外した。
+// 差し戻した食い違いを直るまで置くときは、test の第2引数に { todo: '理由' } を付ける（件数は tools/gate.mjs の「注意」に出る）
 
 for (const role of Object.keys(RULE_NAME)) {
-  test(`持ち場：定義 ${role} の言う持ち場が、CLAUDE.md の表と同じ`, { todo: TODO_T159[role] || false }, () => {
+  test(`持ち場：定義 ${role} の言う持ち場が、CLAUDE.md の表と同じ`, () => {
     const body = read('.claude', 'agents', `${role}.md`);
     // 「持ち場は `a`、`b` です」か、PMO の「書き換えてよいのは `a` だけです」
     const m = body.match(/(?:持ち場は|書き換えてよいのは)([^。\n]*?)(?:です|だけです)/);
@@ -195,7 +253,7 @@ for (const role of Object.keys(RULE_NAME)) {
   });
 }
 
-test('持ち場：リポジトリのどのファイルにも、持ち主がちょうど1人いる', { todo: TODO_T159.README }, () => {
+test('持ち場：リポジトリのどのファイルにも、持ち主がちょうど1人いる', () => {
   const rules = ownersFromRules();
   // ツールが作るもの・入れないもの（CLAUDE.md「ディレクトリの持ち主」の前書きと .gitignore）
   const SKIP = ['.git/', 'node_modules/', 'dist/', 'docs/qa/shots/', '.e2e/', '.gate/'];
