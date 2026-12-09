@@ -58,5 +58,9 @@
     root.appendChild(page);
   }
 
-  ui.registerScreen('mode', { render });
+  ui.registerScreen('mode', {
+    render,
+    // ?screen=mode だけで開く状態（見本の作り方は src/ui/presets.js）。作ったばかりのゲーム（局面 mode）
+    base: { seed: 1 },
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

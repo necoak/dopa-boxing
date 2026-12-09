@@ -14,6 +14,8 @@
 //                      （{ ok: true, events } を返す）。rejected が返ったら、画面も状態も変えずに
 //                      { ok: false, reason } を返す（例外も console.error も出さない）
 //   ctx.game.state()   いまの状態（3節の suggestName・seniorBonus のように state を渡す入口に使う。書き換えない）
+//   ctx.game.draft     画面だけが持つ入力の状態（{ name, style, suggest }。選手作成の入力欄。書き換えてよい。
+//                      同じゲームのあいだ残る。created の「戻る」で create に戻ると、入れていたものが出る）
 //   Dopa.ui.game.quit('title')   状態を捨てて、エンジンの外の画面へ移る（mode の「戻る」→ title）
 //   Dopa.ui.game.start()         新しいゲームを始める（title の「はじめる」）
 //
@@ -53,8 +55,14 @@
     SCREEN_PHASES[PHASE_SCREENS[phase]] = phase;
   });
 
-  // いまのゲーム（{ state, events }）。エンジンの前と外の画面では null
+  // いまのゲーム（{ state, events, draft }）。エンジンの前と外の画面では null。
+  // draft は画面だけが持つ入力の状態（エンジンの状態ではない）。選手作成の名前の欄と選んだスタイル、
+  // 「おまかせ」を押した回数。created の「戻る」で create に戻ったとき、入れていたものを残すためにここに置く
   let current = null;
+
+  function emptyDraft() {
+    return { name: '', style: null, suggest: 0 };
+  }
 
   // ?seed=N の N（整数のときだけ）。なければ null
   function seedFromParams() {
@@ -75,7 +83,7 @@
 
   function newGame() {
     const seed = seedFromParams();
-    current = { state: Dopa.engine.create({ seed: seed === null ? makeSeed() : seed }), events: [] };
+    current = { state: Dopa.engine.create({ seed: seed === null ? makeSeed() : seed }), events: [], draft: emptyDraft() };
   }
 
   // 操作 a が actions にあるか。actions 側の項目のうち、文字・数・真偽のものだけを比べる
@@ -105,6 +113,7 @@
       can: (a) => canIn(actions, a),
       act,
       state: () => current && current.state,
+      draft: current.draft,
     };
   }
 
@@ -122,7 +131,7 @@
     const r = Dopa.engine.apply(current.state, action);
     const rejected = r.events.find((e) => e.type === 'rejected');
     if (rejected) return { ok: false, reason: rejected.reason };
-    current = { state: r.state, events: r.events };
+    current = { state: r.state, events: r.events, draft: current.draft };
     showPhase();
     return { ok: true, events: r.events.slice() };
   }
@@ -155,15 +164,13 @@
     ui.show(screen);
   }
 
-  // ?screen= でエンジンの局面の画面を直接開いたとき（src/ui/app.js の起動から呼ばれる）。新しいゲームを作り、
-  // その画面の局面にいることを確かめる。いま作れるのは最初の局面（mode）だけ。
-  // ほかの局面の状態は、T-204 の見本の仕組み（決まったシードと操作の並び）でここに足す
-  function open(screen) {
-    newGame();
-    const want = SCREEN_PHASES[screen];
-    if (current.state.phase !== want) {
-      throw new Error('画面 ' + screen + '（局面 ' + want + '）を直接開く状態の作り方がまだありません');
-    }
+  // ?screen= でエンジンの局面の画面を直接開いたとき（src/ui/app.js の起動から呼ばれる）。
+  // 見本の作り方（registerScreen の base か presets）で本物のエンジンをそこまで進めた状態を持つ（src/ui/presets.js）。
+  // preset は見本名（null なら既定の状態）。シードは見本に書いたもの（?seed= は見ない。開くたびに同じ見た目にする）。
+  // ?name=long なら見本の選手の名前を8文字にする（docs/api.md 9節）
+  function open(screen, preset) {
+    const built = ui.presets.build(screen, preset || null, { name: ui.params ? ui.params.name : null });
+    current = { state: built.state, events: built.events, draft: Object.assign(emptyDraft(), built.draft || {}) };
   }
 
   ui.game = {

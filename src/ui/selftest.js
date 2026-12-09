@@ -378,6 +378,16 @@
     return listResult(r.bad, r.count + '個、最小 ' + min + 'px');
   });
 
+  // 知らない見本名（T-204。docs/api.md 9節の html[data-preset-unknown]）。知っている画面に、その画面にない ?preset= が来ると、
+  // 画面は既定の状態で出る。見本の名前を変えたのに撮る一覧（tests/e2e/targets.json）が古いと、既定の状態が
+  // 見本の名前の基準画像として撮られてしまうので、目印が立っていたら不合格にする（理由に知らない見本名を出す）
+  ui.registerSelfTest('知らない見本名で開いていない', function () {
+    var unknown = document.documentElement.getAttribute('data-preset-unknown');
+    if (unknown !== null) return '知らない見本名: ' + unknown + '（この画面の見本にない。既定の状態で出ている）';
+    var preset = document.documentElement.getAttribute('data-preset');
+    return { ok: true, detail: preset ? '見本 ' + preset : '見本なし' };
+  });
+
   // ---- 実行 ----
 
   // 画面が分けて計算している途中なら（ui.screenBusy に Promise を置く。バランス検証など）、終わるのを待ってから測る。

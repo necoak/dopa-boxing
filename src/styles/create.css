@@ -1,0 +1,161 @@
+/* 選手作成（入力）（T-204。src/ui/screen-create.js）。
+   上の行に「戻る」と見出し、名前の欄と「おまかせ」、ファイトスタイルのカード3枚、いちばん下に主ボタン「決定」。
+   ボタンの土台は parts.css の .btn。ここは並びと、選ばれたカードの色だけ。 */
+
+.create {
+  gap: 12px;
+}
+
+.create-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.create-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.create-label {
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.create-limit {
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  white-space: nowrap;
+}
+
+.create-name-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* 名前の欄。16px 以上にする（iOS は 16px 未満の入力欄で画面を拡大する） */
+.create-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.create-input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+.create-suggest {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 8px 14px;
+  border-color: var(--blue);
+  color: var(--blue);
+  font-size: var(--fs-label);
+  white-space: nowrap;
+}
+
+.create-hint {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  line-height: 1.4;
+}
+
+/* ---- ファイトスタイル ---- */
+
+.style-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.style-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 12px;
+  border-left-width: 6px;
+  border-left-color: var(--line);
+  font-weight: 500;
+  text-align: left;
+}
+
+.style-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.style-name {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 選ばれていないカードでは場所だけ取って見せない（選んでも高さが変わらない） */
+.style-mark {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #ffffff; /* --blue に対して 6.4:1 */
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.style-note {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+.style-bonus {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.style-bonus-value {
+  color: var(--win);
+  font-weight: 800;
+}
+
+/* 選ばれているカード：青コーナーの色の枠と、薄い青の地 */
+.style-card-on {
+  border-color: var(--blue);
+  background: #eaf1fa;
+}
+
+.style-card-on .style-mark {
+  visibility: visible;
+}
+
+/* ---- 決定（いちばん下） ---- */
+
+.create-menu {
+  margin-top: auto;
+}

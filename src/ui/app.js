@@ -8,8 +8,10 @@
 //   画面ごとに src/ui/screen-画面名.js を作り、読み込みのときに登録する:
 //     Dopa.ui.registerScreen('画面名', {
 //       render: function (root, ctx) { ... },   // root は #app（空にしてから呼ぶ）。DOM を足すだけ
+//       base: { ...見本の作り方 },               // エンジンの局面の画面だけ。?screen=画面名 だけで開く既定の状態（T-204）
 //       presets: { '見本名': { ...見本の中身 } }, // なくてよい。登録した順に listPresets() に並ぶ
 //     });
+//   エンジンの局面の画面の base と presets の中身は「見本の作り方」（シード、モード、操作の並び、止める条件。src/ui/presets.js）
 //   ctx は { screen, preset（見本名か null）, props（見本の中身。見本でなければ {}）, params（ui.params）, config（Dopa.config）,
 //            game（エンジンの局面の画面なら進行。ほかは null） }
 //   見た目は src/styles/画面名.css（src/styles/order.json に足す）。画面だけの自己テストは src/ui/selftest-画面名.js
@@ -35,7 +37,7 @@
   ui.registerScreen = function (name, def) {
     if (!name || !def || typeof def.render !== 'function') throw new Error('registerScreen: 名前と render が要ります: ' + name);
     if (defs[name]) throw new Error('registerScreen: 同じ名前の画面が2回登録されました: ' + name);
-    defs[name] = { render: def.render, presets: def.presets || {} };
+    defs[name] = { render: def.render, presets: def.presets || {}, base: def.base || null };
     order.push(name);
   };
 
@@ -98,6 +100,15 @@
     return root;
   }
 
+  // 見本の作り方（src/ui/presets.js が読む）。preset が null なら ?screen= だけで開く既定の状態（base）、
+  // 名前なら presets の中身。登録されていない画面と見本は null
+  ui.screenRecipe = function (screen, preset) {
+    const def = defs[screen];
+    if (!def) return null;
+    if (preset === null || preset === undefined) return def.base;
+    return Object.prototype.hasOwnProperty.call(def.presets, preset) ? def.presets[preset] : null;
+  };
+
   ui.show = show;
   ui.clearForPending = clearForPending;
   ui.hasScreen = (name) => !!defs[name];
@@ -134,8 +145,9 @@
     let failure = null;
     try {
       if (!def) throw new Error('既定の画面 ' + DEFAULT_SCREEN + ' が登録されていません');
-      // エンジンの局面の画面を直接開いたときは、進行に状態を用意してから描く（src/ui/game.js の ui.game.open）
-      if (ui.game && ui.game.isEngineScreen(screen)) ui.game.open(screen);
+      // エンジンの局面の画面を直接開いたときは、見本の作り方（src/ui/presets.js）で本物のエンジンをそこまで進め、
+      // 進行に状態を用意してから描く（src/ui/game.js の ui.game.open）。知らない見本は既定の状態（base）
+      if (ui.game && ui.game.isEngineScreen(screen)) ui.game.open(screen, preset);
       show(screen, { preset, props, presetUnknown, unknown: known ? null : want });
       html.setAttribute('data-ready', '1');
     } catch (e) {

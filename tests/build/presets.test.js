@@ -1,0 +1,171 @@
+'use strict';
+// 見本の仕組み（src/ui/presets.js。T-204、docs/backlog.md の K4）の回帰テスト。持ち主：dev-ui。
+//
+// エンジン（src/engine/order.json の順）と画面のファイル（src/ui/order.json の順）を、DOM なしで1つの vm に読み込み、
+// 画面に登録された全部の見本（listPresets）と、エンジンの局面の画面の既定の状態（?screen=画面 だけ。registerScreen の base）を
+// 本物のエンジンで作って、狙った局面と状態に届くことを確かめる。config を動かして届かなくなったら、ここで落ちる。
+//
+// 見本を足したタスクは、下の WANT に「狙った状態」を1行足す（見本の expect とは別に、ここでも確かめる。
+// 見本の expect を緩めても、ここで気づけるように）。WANT にない見本は、届くこと（局面と expect）だけを見る。
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { engineFiles, ROOT } = require('../helpers/engine.js');
+
+const UI_DIR = path.join(ROOT, 'src', 'ui');
+
+// エンジンと画面のファイルを読み込んだ Dopa を返す（呼ぶたびに新しいコンテキスト）。
+// 画面のファイルは読み込みのときに DOM に触らない（描くのは DOMContentLoaded のあと）ので、document なしで読める
+function load() {
+  const sandbox = { console, URLSearchParams };
+  sandbox.globalThis = sandbox;
+  const context = vm.createContext(sandbox);
+  for (const file of engineFiles()) vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: path.relative(ROOT, file) });
+  const order = JSON.parse(fs.readFileSync(path.join(UI_DIR, 'order.json'), 'utf8'));
+  for (const name of order) vm.runInContext(fs.readFileSync(path.join(UI_DIR, name), 'utf8'), context, { filename: `src/ui/${name}` });
+  return sandbox.Dopa;
+}
+
+const Dopa = load();
+const ui = Dopa.ui;
+const config = Dopa.config;
+
+// 作る対象：エンジンの局面の画面の既定の状態（preset: null）と、全部の見本
+function targets() {
+  const out = [];
+  for (const screen of ui.listScreens()) if (ui.game.isEngineScreen(screen)) out.push({ screen, preset: null });
+  for (const p of ui.listPresets()) if (ui.game.isEngineScreen(p.screen)) out.push(p);
+  return out;
+}
+
+const key = (t) => (t.preset ? `${t.screen}:${t.preset}` : t.screen);
+const kinds = (view) => view.perks.map((p) => p.kind).join(',');
+
+// 見本ごとの「狙った状態」（docs/backlog.md M2 の、各タスクの見本の表）。build の結果 r を受け取り、合っていれば true
+const WANT = {
+  mode: (r) => r.view.phase === 'mode',
+  create: (r) => r.view.phase === 'create' && r.draft === null,
+  'create:filled': (r) =>
+    r.view.phase === 'create' &&
+    Array.from(r.draft.name).length === config.create.nameMaxLength &&
+    r.draft.style !== null &&
+    r.draft.style !== r.view.choices[0].key,
+  created: (r) => r.view.phase === 'created' && !r.view.boxer.genius && r.view.perks.length === 0 && r.view.boxer.growthType === null,
+  'created:genius': (r) => r.view.boxer.genius === true && kinds(r.view) === 'rare' && r.view.boxer.growthType === null,
+  'created:perks': (r) =>
+    !r.view.boxer.genius &&
+    kinds(r.view) === 'talent,minus' &&
+    Array.from(r.view.boxer.name).length === config.create.nameMaxLength &&
+    r.view.boxer.growthType === null,
+};
+
+function build(t, name) {
+  const b = ui.presets.build(t.screen, t.preset, { name });
+  return Object.assign({}, b, { view: Dopa.engine.view(b.state) });
+}
+
+test('見本：T-204 の画面と見本が登録されている（名前は docs/backlog.md の見本の表）', () => {
+  const names = targets().map(key);
+  for (const n of ['mode', 'create', 'create:filled', 'created', 'created:genius', 'created:perks']) assert.ok(names.includes(n), `${n} がない`);
+});
+
+test('見本：エンジンの局面の画面には、?screen= だけで開く既定の状態（base）がある', () => {
+  for (const screen of ui.listScreens().filter((s) => ui.game.isEngineScreen(s))) {
+    assert.ok(ui.screenRecipe(screen, null), `${screen} に base がない`);
+  }
+});
+
+for (const t of targets()) {
+  test(`見本 ${key(t)}：本物のエンジンで狙った局面と状態に届く`, () => {
+    const r = build(t, null);
+    assert.equal(r.state.phase, ui.screenRecipe(t.screen, t.preset).phase || ui.game.screenPhase(t.screen));
+    if (WANT[key(t)]) assert.equal(WANT[key(t)](r), true, `${key(t)} が狙った状態ではない`);
+  });
+
+  test(`見本 ${key(t)}：何度作っても同じ（状態・イベント・入力の状態）`, () => {
+    const a = build(t, null);
+    const b = build(t, null);
+    assert.equal(JSON.stringify(b.state), JSON.stringify(a.state));
+    assert.equal(JSON.stringify(b.events), JSON.stringify(a.events));
+    assert.equal(JSON.stringify(b.draft), JSON.stringify(a.draft));
+  });
+
+  test(`見本 ${key(t)}：?name=long でも同じ状態に着き、選手の名前だけが8文字になる`, () => {
+    const a = build(t, null);
+    const b = build(t, 'long');
+    assert.equal(Array.from(b.playerName).length, config.create.nameMaxLength);
+    if (WANT[key(t)]) assert.equal(WANT[key(t)](b), true);
+    if (b.state.boxer) assert.equal(b.state.boxer.name, b.playerName);
+    // 名前を目印に置き換えると、状態・イベントが一字一句同じ（名前は表示にしか使われない）
+    const mask = (x, name) => JSON.stringify(x).split(name).join('@name');
+    assert.equal(mask(b.state, b.playerName), mask(a.state, a.playerName));
+    assert.equal(mask(b.events, b.playerName), mask(a.events, a.playerName));
+  });
+}
+
+test('見本：最後の操作のイベントが画面に渡る（created は boxerCreated）', () => {
+  for (const t of targets().filter((x) => x.screen === 'created')) {
+    const r = build(t, null);
+    const ev = r.events.find((e) => e.type === 'boxerCreated');
+    assert.ok(ev, `${key(t)} に boxerCreated がない`);
+    assert.equal(ev.name, r.state.boxer.name);
+  }
+});
+
+test('見本：created:perks は ?name=long がなくても名前が8文字（longName）', () => {
+  const r = build({ screen: 'created', preset: 'perks' }, null);
+  assert.equal(Array.from(r.state.boxer.name).length, config.create.nameMaxLength);
+  assert.equal(r.state.boxer.name, ui.presets.longName());
+});
+
+// ---- 仕組みそのものの検出力（届かない見本・書き間違いで、黙って違う状態にならない） ----
+
+// 試しの画面を登録した別のコンテキストで作る（本物の一覧を汚さない）
+function tryRecipe(recipe) {
+  const D = load();
+  D.ui.registerScreen('zzzcheck', { render() {}, base: recipe });
+  return () => D.ui.presets.build('zzzcheck', null, {});
+}
+
+test('仕組み：着いた局面が狙い（phase）と違えば例外', () => {
+  assert.throws(tryRecipe({ seed: 1, mode: 'normal', phase: 'created' }), /局面 create に着きました/);
+});
+
+test('仕組み：expect が true でなければ例外（理由が出る）', () => {
+  assert.throws(tryRecipe({ seed: 1, mode: 'normal', phase: 'create', expect: () => '違う' }), /狙った状態ではありません: 違う/);
+});
+
+test('仕組み：受け付けられない操作があれば例外', () => {
+  assert.throws(tryRecipe({ seed: 1, mode: 'normal', phase: 'create', steps: [{ type: 'spin' }] }), /受け付けられません/);
+});
+
+test('仕組み：知らない項目を書くと例外（書き間違い）', () => {
+  assert.throws(tryRecipe({ seed: 1, mode: 'normal', phase: 'create', step: [] }), /知らない項目 step/);
+});
+
+test('仕組み：seed は整数が必須', () => {
+  assert.throws(tryRecipe({ mode: 'normal', phase: 'mode' }), /seed が整数ではありません/);
+});
+
+test('仕組み：止める条件（until）まで主ボタンの操作で進む。届かなければ例外', () => {
+  const steps = [
+    { type: 'createBoxer', style: 'fighter' },
+    { type: 'next' },
+    (view) => ({ type: 'chooseWeightClass', weightClass: view.choices[0].key }),
+    { type: 'chooseSeniors', ids: [] },
+    (view) => ({ type: 'chooseGym', gym: view.choices[0].key }),
+  ];
+  // プロテストの局面まで進める（スピンと、途中の知らせの「次へ」）
+  const ok = tryRecipe({ seed: 1, mode: 'normal', phase: 'proTest', steps, until: (view) => view.phase === 'proTest' })();
+  assert.equal(ok.state.phase, 'proTest');
+  assert.ok(ok.steps > steps.length + 1, '止める条件まで操作を進めていない');
+  // 上限の回数で届かない
+  assert.throws(tryRecipe({ seed: 1, mode: 'normal', phase: 'proTest', steps, until: () => false, max: 3 }), /3 回の操作で届きません/);
+});
+
+test('仕組み：?name=long の名前は nameMaxLength 文字ちょうど', () => {
+  assert.equal(Array.from(ui.presets.longName()).length, config.create.nameMaxLength);
+});
