@@ -95,6 +95,7 @@
       classChangeTerm: false,
       transferTerm: false,
       injuryLabel: null,
+      injurySeverity: null, // M2（T-202 E4）：view.condition に重さを出すため。injuryLabel と同じ怪我
     };
   }
 
@@ -130,6 +131,8 @@
       noWinTerms: 0,
       lastResults: [],
       refusals: 0,
+      // M2（T-202 E2）：勧告の見込み（titleHopeChance）が hopelessRate 未満の期が続いた数
+      hopelessTerms: 0,
       winAfterRefusal: false,
       classChanges: 0,
     };
@@ -343,30 +346,37 @@
     if (st.boxer.classHistory[st.boxer.classHistory.length - 1] !== key) st.boxer.classHistory.push(key);
   }
 
-  function onChooseSeniors(st, action, events, rng) {
-    const ids = Array.isArray(action.ids) ? action.ids : [];
-    if (ids.length > cfg().seniors.max) {
-      reject(events, 'tooManySeniors');
-      return;
-    }
+  // 先輩の ids を検める。はじくときは { reason }、通すときは { chosen }（保存した選手の行）。
+  // chooseSeniors と seniorBonus（docs/api.md 3節 E3）が同じ検め方を使う
+  function pickSeniors(st, rawIds) {
+    const ids = Array.isArray(rawIds) ? rawIds : [];
+    if (ids.length > cfg().seniors.max) return { reason: 'tooManySeniors' };
     const seen = {};
     const chosen = [];
     for (const id of ids) {
-      if (seen[id]) {
-        reject(events, 'duplicateSenior');
-        return;
-      }
+      if (seen[id]) return { reason: 'duplicateSenior' };
       seen[id] = true;
       const row = st.savedList.find((s) => s.id === id);
-      if (!row) {
-        reject(events, 'unknownSenior');
-        return;
-      }
+      if (!row) return { reason: 'unknownSenior' };
       chosen.push(row);
     }
+    return { chosen };
+  }
+
+  function seniorTotal(st, chosen) {
+    return u().round(Dopa.senior.totalBonus(st.boxer.style, st.boxer.weightClass, chosen), 4);
+  }
+
+  function onChooseSeniors(st, action, events, rng) {
+    const picked = pickSeniors(st, action.ids);
+    if (picked.reason) {
+      reject(events, picked.reason);
+      return;
+    }
+    const chosen = picked.chosen;
     pushSnapshot(st);
     st.seniors = chosen.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
-    st.seniorBonus = u().round(Dopa.senior.totalBonus(st.boxer.style, st.boxer.weightClass, chosen), 4);
+    st.seniorBonus = seniorTotal(st, chosen);
     // ジムの候補をここで決める（戻って入り直すと引き直す）
     st.gymCandidates = Dopa.gym.candidates(rng).map((key) => ({ key, name: Dopa.gym.makeName(rng, key) }));
     st.phase = 'gym';
@@ -905,6 +915,7 @@
       );
     }
     nextPending.injuryLabel = hurt.label;
+    nextPending.injurySeverity = hurt.severity;
     // 中傷・重傷は1画面出す（企画書「怪我の知らせ」。軽傷は帯だけ）
     if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
     return false;
@@ -948,6 +959,7 @@
     const config = cfg();
     const c = st.career;
     noteRank(st);
+    countHopelessTerms(st, mode);
 
     // 高校の終わり → プロテスト
     if (c.classKey === 'highschool') {
@@ -995,7 +1007,10 @@
         const bucket = Math.floor(years / Math.max(1, cadv.everyYears));
         if (c.championAdviceMark !== bucket) {
           c.championAdviceMark = bucket;
-          const data = { reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals, note: cadv.note };
+          const data = Object.assign(
+            { reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals, note: cadv.note },
+            adviceOutlook(st, true)
+          );
           enqueue(st, 'advice', data);
           events.push({ type: 'adviceOffered', reason: 'championAge', reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals });
           return;
@@ -1033,9 +1048,36 @@
     const reasons = Dopa.career.adviceReasons(st, mode);
     if (reasons.length) {
       const hope = Dopa.career.titleHopeChance(st, mode);
-      enqueue(st, 'advice', { reasons, chance: hope, refusals: c.refusals });
+      enqueue(st, 'advice', Object.assign({ reasons, chance: hope, refusals: c.refusals }, adviceOutlook(st, false)));
       events.push({ type: 'adviceOffered', reason: reasons[0], reasons, chance: hope, refusals: c.refusals });
     }
+  }
+
+  // 「もう挑戦の声はかからない」の数え方（docs/api.md 7節 E2）。
+  // 王座を保持していないプロの選手について、勧告を出すかどうかに関わらず毎期の終わりに、
+  // 勧告の chance と同じ見込みの目安を測り、hopelessRate 未満の期が続いた数を数える。
+  // 見込みが基準以上の期、王座を保持している期、高校の期（受け直しを含む）は0に戻す。
+  // 乱数を引かない（titleHopeChance は乱数を使わない）
+  function countHopelessTerms(st, mode) {
+    const c = st.career;
+    if (c.classKey === 'highschool' || c.title) {
+      c.hopelessTerms = 0;
+      return;
+    }
+    const hope = Dopa.career.titleHopeChance(st, mode);
+    c.hopelessTerms = hope < cfg().career.advice.hopelessRate ? (c.hopelessTerms || 0) + 1 : 0;
+  }
+
+  // 勧告の画面に出す、断ったときの見通し（docs/api.md 7節 E2）
+  function adviceOutlook(st, champion) {
+    const config = cfg();
+    const c = st.career;
+    const next = c.refusals + 1;
+    return {
+      hopeless: !champion && (c.hopelessTerms || 0) >= config.career.advice.hopelessTerms,
+      refuseTrainingRate: u().round(Math.pow(config.training.distrustRate, next), 3),
+      leavesIfRefused: !champion && next >= config.career.advice.maxRefusals,
+    };
   }
 
   function doProTest(st, events, rng, mode) {
@@ -1290,6 +1332,24 @@
   }
 
   // =========================================================================
+  // M2 で足した入口（docs/api.md 3節 ★）。どちらも state を書き換えず、state.rng も進めない
+  // =========================================================================
+
+  // E5：「おまかせ」の名前。state.seed と n だけで決まり、n と n + 1 では必ず違う
+  engine.suggestName = function (state, n) {
+    return Dopa.boxer.suggestName(state ? state.seed : undefined, n);
+  };
+
+  // E3：先輩を ids にしたら付く成長ボーナスの合計（相性と上限をかけたあと。小数4桁）。
+  // chooseSeniors がはじく ids と、phase が seniors でないときは null
+  engine.seniorBonus = function (state, ids) {
+    if (!state || state.phase !== 'seniors' || !state.boxer) return null;
+    const picked = pickSeniors(state, ids);
+    if (picked.reason) return null;
+    return seniorTotal(state, picked.chosen);
+  };
+
+  // =========================================================================
   // actions（いま出せる操作。UI はこれでボタンを出す）
   // =========================================================================
   engine.actions = function (state) {
@@ -1385,6 +1445,9 @@
       current: st.queue.length ? u().clone(st.queue[0].data) : null,
       result: st.result ? u().clone(st.result) : null,
       ending: st.ending,
+      // M2（T-202）で足したもの（docs/api.md 7節 ★）
+      seniorBonus: st.seniorBonus || 0, // E3
+      condition: buildCondition(st), // E4
     };
 
     if (st.boxer) {
@@ -1463,6 +1526,37 @@
     return view;
   };
 
+  // E4：次の spin（今期）に効くことが、もう決まっている状態（docs/api.md 7節）。
+  // spin の中で引く抽選（埋もれの期に試合が組まれない、など）は入らない
+  function buildCondition(st) {
+    if (!st.career) return null;
+    const config = cfg();
+    const p = st.pending || emptyPending();
+    let injury = null;
+    if (p.injuryLabel) {
+      const severity = p.injurySeverity || (p.noFight ? 'mid' : 'light');
+      injury = {
+        severity,
+        label: p.injuryLabel,
+        note: config.injury.labels[severity] || '',
+        trainingRate: u().round(p.trainingRate, 3),
+      };
+    }
+    // 理由の順は runTerm の「その期に試合があるか」と同じ。
+    // 高校の期（受け直しでない）は、怪我でもアマの大会に出る（runTerm がそう進む）ので null
+    let noFight = null;
+    if (st.career.retake) noFight = 'retake';
+    else if (st.career.classKey === 'highschool') noFight = null;
+    else if (p.noFight) noFight = 'injury';
+    else if (p.handInjury) noFight = 'hand';
+    return {
+      injury,
+      noFight,
+      classChange: !!p.classChangeTerm,
+      transfer: !!p.transferTerm,
+    };
+  }
+
   function buildChoices(st) {
     const config = cfg();
     switch (st.phase) {
@@ -1515,9 +1609,21 @@
           };
         });
       case 'titleChoice': {
-        const out = [{ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses }];
+        // E1：次の期にその試合をしたときに勝つ見込みの目安と、相手の強さの言い方（docs/api.md 7節）
+        const mode = modeOf(st);
+        const outlook = (choice) => {
+          const o = Dopa.career.titleFightOutlook(st, mode, choice);
+          return o ? { winChance: o.winChance, strength: strengthLabel(o.diff) } : { winChance: null, strength: null };
+        };
+        const out = [
+          Object.assign({ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses }, outlook('defend')),
+        ];
         const next = Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next;
-        if (next) out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next });
+        if (next) {
+          out.push(
+            Object.assign({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next }, outlook('moveUp'))
+          );
+        }
         if (st.career.classChanges < config.classShift.maxChanges) out.push({ key: 'changeClass', label: '階級を変える' });
         if (Dopa.career.canHonorablyRetire(st)) out.push({ key: 'retire', label: '勇退する' });
         return out;

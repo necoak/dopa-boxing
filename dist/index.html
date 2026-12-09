@@ -629,6 +629,7 @@ conditions: [
 { key: 'declined', note: '劣化で総合がピーク時より15以上下がった', dropFromPeak: 15 },
 ],
 hopelessRate: 0.05,
+hopelessTerms: 2,
 },
 
 
@@ -1029,6 +1030,28 @@ const GIVEN = ['一真', '隼人', '拳正', '剛', '勇気', '大地', '誠', '
 boxer.randomName = function (rng) {
 return rng.pick(FAMILY) + rng.pick(GIVEN);
 };
+
+
+
+
+
+
+const NAME_STRIDE = 97;
+
+boxer.suggestName = function (seed, n) {
+const size = FAMILY.length * GIVEN.length;
+const start = Dopa.rng.toSeed('suggestName:' + String(seed)) % size;
+const raw = Math.floor(Number(n));
+const k = Number.isFinite(raw) && raw > 0 ? raw % size : 0;
+const stride = gcd(NAME_STRIDE, size) === 1 ? NAME_STRIDE : 1;
+const i = (start + k * stride) % size;
+const name = FAMILY[i % FAMILY.length] + GIVEN[Math.floor(i / FAMILY.length)];
+return Array.from(name).slice(0, Dopa.config.create.nameMaxLength).join('');
+};
+
+function gcd(a, b) {
+return b === 0 ? a : gcd(b, a % b);
+}
 
 
 boxer.cleanName = function (name, rng) {
@@ -1636,6 +1659,17 @@ return { value, parts };
 
 
 fight.opponentPower = function (rng, ctx) {
+const out = fight.opponentBase(ctx);
+const jitter = rng.between(-Dopa.config.fight.opponentJitter, Dopa.config.fight.opponentJitter);
+out.value += jitter;
+out.parts.jitter = jitter;
+return out;
+};
+
+
+
+
+fight.opponentBase = function (ctx) {
 const config = Dopa.config;
 const kind = fight.kind(ctx.kindKey);
 const wc = Dopa.weight.get(ctx.weightClass);
@@ -1693,10 +1727,6 @@ if (kind.big && ctx.mode.opponentOffset) {
 value += ctx.mode.opponentOffset;
 parts.mode = ctx.mode.opponentOffset;
 }
-const jitter = rng.between(-config.fight.opponentJitter, config.fight.opponentJitter);
-value += jitter;
-parts.jitter = jitter;
-
 return { value, parts };
 };
 
@@ -2380,6 +2410,60 @@ const win = Dopa.util.logistic(own - (kind.opponent + wall + mode.opponentOffset
 return Dopa.util.round(Math.max(challenge, 0.01) * win, 3);
 };
 
+
+
+
+
+
+
+career.titleFightOutlook = function (st, mode, choice) {
+const c = st.career;
+if (!c || !c.title) return null;
+const holding = career.titleDef(c.title);
+if (!holding) return null;
+let kindKey;
+let titleKey;
+if (choice === 'defend') {
+kindKey = 'defense';
+titleKey = c.title;
+} else if (choice === 'moveUp') {
+if (!holding.next) return null;
+titleKey = holding.next;
+kindKey = career.titleDef(titleKey).fight;
+} else {
+return null;
+}
+const kind = Dopa.fight.kind(kindKey);
+const opponent = Dopa.fight.opponentBase({
+kindKey,
+weightClass: st.boxer.weightClass,
+titleKey,
+defenses: c.defenses,
+ranked: c.ranked,
+rankPos: c.rankPos,
+gymRank: st.gym.rank,
+shift: st.boxer.shift,
+mode,
+}).value;
+const own = Dopa.fight.ownPower({
+abilities: st.abilities,
+style: st.boxer.style,
+perks: st.perks,
+seniorBonus: st.seniorBonus,
+zoneActive: false,
+shift: st.boxer.shift,
+rounds: kind.rounds,
+big: true,
+}).value;
+const diff = own - opponent;
+return {
+kind: kindKey,
+title: titleKey,
+diff,
+winChance: Dopa.util.round(Dopa.util.logistic(diff, Dopa.config.fight.logisticScale), 3),
+};
+};
+
 Dopa.career = career;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/engine/career.js
@@ -2750,6 +2834,7 @@ handInjury: false,
 classChangeTerm: false,
 transferTerm: false,
 injuryLabel: null,
+injurySeverity: null,
 };
 }
 
@@ -2785,6 +2870,8 @@ lossStreak: 0,
 noWinTerms: 0,
 lastResults: [],
 refusals: 0,
+
+hopelessTerms: 0,
 winAfterRefusal: false,
 classChanges: 0,
 };
@@ -2998,30 +3085,37 @@ st.boxer.shift = Dopa.weight.shift(st.boxer.fitClasses, key, st.perks);
 if (st.boxer.classHistory[st.boxer.classHistory.length - 1] !== key) st.boxer.classHistory.push(key);
 }
 
-function onChooseSeniors(st, action, events, rng) {
-const ids = Array.isArray(action.ids) ? action.ids : [];
-if (ids.length > cfg().seniors.max) {
-reject(events, 'tooManySeniors');
-return;
-}
+
+
+function pickSeniors(st, rawIds) {
+const ids = Array.isArray(rawIds) ? rawIds : [];
+if (ids.length > cfg().seniors.max) return { reason: 'tooManySeniors' };
 const seen = {};
 const chosen = [];
 for (const id of ids) {
-if (seen[id]) {
-reject(events, 'duplicateSenior');
-return;
-}
+if (seen[id]) return { reason: 'duplicateSenior' };
 seen[id] = true;
 const row = st.savedList.find((s) => s.id === id);
-if (!row) {
-reject(events, 'unknownSenior');
-return;
-}
+if (!row) return { reason: 'unknownSenior' };
 chosen.push(row);
 }
+return { chosen };
+}
+
+function seniorTotal(st, chosen) {
+return u().round(Dopa.senior.totalBonus(st.boxer.style, st.boxer.weightClass, chosen), 4);
+}
+
+function onChooseSeniors(st, action, events, rng) {
+const picked = pickSeniors(st, action.ids);
+if (picked.reason) {
+reject(events, picked.reason);
+return;
+}
+const chosen = picked.chosen;
 pushSnapshot(st);
 st.seniors = chosen.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
-st.seniorBonus = u().round(Dopa.senior.totalBonus(st.boxer.style, st.boxer.weightClass, chosen), 4);
+st.seniorBonus = seniorTotal(st, chosen);
 
 st.gymCandidates = Dopa.gym.candidates(rng).map((key) => ({ key, name: Dopa.gym.makeName(rng, key) }));
 st.phase = 'gym';
@@ -3560,6 +3654,7 @@ cfg().career.ranking.entryPosition
 );
 }
 nextPending.injuryLabel = hurt.label;
+nextPending.injurySeverity = hurt.severity;
 
 if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
 return false;
@@ -3603,6 +3698,7 @@ function progressEndOfTerm(st, events, rng, mode) {
 const config = cfg();
 const c = st.career;
 noteRank(st);
+countHopelessTerms(st, mode);
 
 
 if (c.classKey === 'highschool') {
@@ -3650,7 +3746,10 @@ const years = Dopa.career.ageOf(st.term) - cadv.age - modeOf(st).adviceAgeOffset
 const bucket = Math.floor(years / Math.max(1, cadv.everyYears));
 if (c.championAdviceMark !== bucket) {
 c.championAdviceMark = bucket;
-const data = { reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals, note: cadv.note };
+const data = Object.assign(
+{ reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals, note: cadv.note },
+adviceOutlook(st, true)
+);
 enqueue(st, 'advice', data);
 events.push({ type: 'adviceOffered', reason: 'championAge', reasons: ['championAge'], champion: true, chance: 1, refusals: c.refusals });
 return;
@@ -3688,9 +3787,36 @@ return;
 const reasons = Dopa.career.adviceReasons(st, mode);
 if (reasons.length) {
 const hope = Dopa.career.titleHopeChance(st, mode);
-enqueue(st, 'advice', { reasons, chance: hope, refusals: c.refusals });
+enqueue(st, 'advice', Object.assign({ reasons, chance: hope, refusals: c.refusals }, adviceOutlook(st, false)));
 events.push({ type: 'adviceOffered', reason: reasons[0], reasons, chance: hope, refusals: c.refusals });
 }
+}
+
+
+
+
+
+
+function countHopelessTerms(st, mode) {
+const c = st.career;
+if (c.classKey === 'highschool' || c.title) {
+c.hopelessTerms = 0;
+return;
+}
+const hope = Dopa.career.titleHopeChance(st, mode);
+c.hopelessTerms = hope < cfg().career.advice.hopelessRate ? (c.hopelessTerms || 0) + 1 : 0;
+}
+
+
+function adviceOutlook(st, champion) {
+const config = cfg();
+const c = st.career;
+const next = c.refusals + 1;
+return {
+hopeless: !champion && (c.hopelessTerms || 0) >= config.career.advice.hopelessTerms,
+refuseTrainingRate: u().round(Math.pow(config.training.distrustRate, next), 3),
+leavesIfRefused: !champion && next >= config.career.advice.maxRefusals,
+};
 }
 
 function doProTest(st, events, rng, mode) {
@@ -3947,6 +4073,24 @@ st.queue = [];
 
 
 
+
+
+engine.suggestName = function (state, n) {
+return Dopa.boxer.suggestName(state ? state.seed : undefined, n);
+};
+
+
+
+engine.seniorBonus = function (state, ids) {
+if (!state || state.phase !== 'seniors' || !state.boxer) return null;
+const picked = pickSeniors(state, ids);
+if (picked.reason) return null;
+return seniorTotal(state, picked.chosen);
+};
+
+
+
+
 engine.actions = function (state) {
 const st = state;
 const out = [];
@@ -4040,6 +4184,9 @@ queue: st.queue.map((q) => q.phase),
 current: st.queue.length ? u().clone(st.queue[0].data) : null,
 result: st.result ? u().clone(st.result) : null,
 ending: st.ending,
+
+seniorBonus: st.seniorBonus || 0,
+condition: buildCondition(st),
 };
 
 if (st.boxer) {
@@ -4118,6 +4265,37 @@ view.choices = buildChoices(st);
 return view;
 };
 
+
+
+function buildCondition(st) {
+if (!st.career) return null;
+const config = cfg();
+const p = st.pending || emptyPending();
+let injury = null;
+if (p.injuryLabel) {
+const severity = p.injurySeverity || (p.noFight ? 'mid' : 'light');
+injury = {
+severity,
+label: p.injuryLabel,
+note: config.injury.labels[severity] || '',
+trainingRate: u().round(p.trainingRate, 3),
+};
+}
+
+
+let noFight = null;
+if (st.career.retake) noFight = 'retake';
+else if (st.career.classKey === 'highschool') noFight = null;
+else if (p.noFight) noFight = 'injury';
+else if (p.handInjury) noFight = 'hand';
+return {
+injury,
+noFight,
+classChange: !!p.classChangeTerm,
+transfer: !!p.transferTerm,
+};
+}
+
 function buildChoices(st) {
 const config = cfg();
 switch (st.phase) {
@@ -4170,9 +4348,21 @@ def.hasRank && Dopa.gym.secondOrBetterChance(c.key, total, stage) < config.gymSe
 };
 });
 case 'titleChoice': {
-const out = [{ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses }];
+
+const mode = modeOf(st);
+const outlook = (choice) => {
+const o = Dopa.career.titleFightOutlook(st, mode, choice);
+return o ? { winChance: o.winChance, strength: strengthLabel(o.diff) } : { winChance: null, strength: null };
+};
+const out = [
+Object.assign({ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses }, outlook('defend')),
+];
 const next = Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next;
-if (next) out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next });
+if (next) {
+out.push(
+Object.assign({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next }, outlook('moveUp'))
+);
+}
 if (st.career.classChanges < config.classShift.maxChanges) out.push({ key: 'changeClass', label: '階級を変える' });
 if (Dopa.career.canHonorablyRetire(st)) out.push({ key: 'retire', label: '勇退する' });
 return out;

@@ -17,6 +17,28 @@
     return rng.pick(FAMILY) + rng.pick(GIVEN);
   };
 
+  // 「おまかせ」の名前（docs/api.md 3節 E5）。シードと n だけで決まり、乱数を引かない。
+  // 表は randomName と同じ（FAMILY × GIVEN）。並びの i 番目は FAMILY[i % 姓の数] + GIVEN[i / 姓の数]。
+  // n が1つ進むごとに表の中を NAME_STRIDE ずつ進む。NAME_STRIDE は表の大きさと互いに素なので、
+  // 表の大きさの回数までは同じ名前が出ず、n と n + 1 では必ず違う名前になる。
+  // 始まりの位置だけをシードから決める（同じシードなら同じ並び）
+  const NAME_STRIDE = 97;
+
+  boxer.suggestName = function (seed, n) {
+    const size = FAMILY.length * GIVEN.length;
+    const start = Dopa.rng.toSeed('suggestName:' + String(seed)) % size;
+    const raw = Math.floor(Number(n));
+    const k = Number.isFinite(raw) && raw > 0 ? raw % size : 0;
+    const stride = gcd(NAME_STRIDE, size) === 1 ? NAME_STRIDE : 1;
+    const i = (start + k * stride) % size;
+    const name = FAMILY[i % FAMILY.length] + GIVEN[Math.floor(i / FAMILY.length)];
+    return Array.from(name).slice(0, Dopa.config.create.nameMaxLength).join('');
+  };
+
+  function gcd(a, b) {
+    return b === 0 ? a : gcd(b, a % b);
+  }
+
   // 名前を整える。全角8文字まで、制御文字は落とす（企画書「プレイヤーが決めるもの」）
   boxer.cleanName = function (name, rng) {
     let text = typeof name === 'string' ? name : '';

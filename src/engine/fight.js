@@ -90,6 +90,17 @@
   // 相手の試合力（企画書「勝敗の決め方」2）
   // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound }
   fight.opponentPower = function (rng, ctx) {
+    const out = fight.opponentBase(ctx);
+    const jitter = rng.between(-Dopa.config.fight.opponentJitter, Dopa.config.fight.opponentJitter);
+    out.value += jitter;
+    out.parts.jitter = jitter;
+    return out;
+  };
+
+  // 相手の試合力のうち、乱れ（opponentJitter）を入れる前の部分。乱数を引かない。
+  // 試合の前の目安（王座を獲ったあとの選択の勝つ見込み。docs/api.md 7節 E1）にも使う。
+  // 足す順は opponentPower と同じ（同じシードなら同じ値になるように、ここで足し終えてから乱れを足す）
+  fight.opponentBase = function (ctx) {
     const config = Dopa.config;
     const kind = fight.kind(ctx.kindKey);
     const wc = Dopa.weight.get(ctx.weightClass);
@@ -147,10 +158,6 @@
       value += ctx.mode.opponentOffset;
       parts.mode = ctx.mode.opponentOffset;
     }
-    const jitter = rng.between(-config.fight.opponentJitter, config.fight.opponentJitter);
-    value += jitter;
-    parts.jitter = jitter;
-
     return { value, parts };
   };
 

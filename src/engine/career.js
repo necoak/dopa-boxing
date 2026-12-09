@@ -214,5 +214,59 @@
     return Dopa.util.round(Math.max(challenge, 0.01) * win, 3);
   };
 
+  // 王座を獲ったあとの選択で、次の期にその試合をしたときに勝つ見込みの目安（docs/api.md 7節 E1。
+  // 企画書「防衛と、王座を獲ったあとの選択」：上の王座戦と次の防衛戦の勝率の目安を並べて出す）。
+  // choice: 'defend'（次の防衛戦）／'moveUp'（返上して挑む上の王座戦）。当てはまらなければ null。
+  // 相手は乱れ（opponentJitter）とスタイルの相性を入れない（まだ決まっていない）。
+  // 自分は大きな試合として測り、ドパゾーンは入れない。乱数を引かない。
+  // diff（自分 − 相手）も返す。強さの言い方（strengthBands）はこの diff で選ぶ
+  career.titleFightOutlook = function (st, mode, choice) {
+    const c = st.career;
+    if (!c || !c.title) return null;
+    const holding = career.titleDef(c.title);
+    if (!holding) return null;
+    let kindKey;
+    let titleKey;
+    if (choice === 'defend') {
+      kindKey = 'defense';
+      titleKey = c.title;
+    } else if (choice === 'moveUp') {
+      if (!holding.next) return null;
+      titleKey = holding.next;
+      kindKey = career.titleDef(titleKey).fight;
+    } else {
+      return null;
+    }
+    const kind = Dopa.fight.kind(kindKey);
+    const opponent = Dopa.fight.opponentBase({
+      kindKey,
+      weightClass: st.boxer.weightClass,
+      titleKey,
+      defenses: c.defenses,
+      ranked: c.ranked,
+      rankPos: c.rankPos,
+      gymRank: st.gym.rank,
+      shift: st.boxer.shift,
+      mode,
+    }).value;
+    const own = Dopa.fight.ownPower({
+      abilities: st.abilities,
+      style: st.boxer.style,
+      perks: st.perks,
+      seniorBonus: st.seniorBonus,
+      zoneActive: false,
+      shift: st.boxer.shift,
+      rounds: kind.rounds,
+      big: true,
+    }).value;
+    const diff = own - opponent;
+    return {
+      kind: kindKey,
+      title: titleKey,
+      diff,
+      winChance: Dopa.util.round(Dopa.util.logistic(diff, Dopa.config.fight.logisticScale), 3),
+    };
+  };
+
   Dopa.career = career;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
