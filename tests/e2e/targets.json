@@ -10,5 +10,25 @@
  {
   "screen": "mode",
   "preset": null
+ },
+ {
+  "screen": "create",
+  "preset": null
+ },
+ {
+  "screen": "create",
+  "preset": "filled"
+ },
+ {
+  "screen": "created",
+  "preset": null
+ },
+ {
+  "screen": "created",
+  "preset": "genius"
+ },
+ {
+  "screen": "created",
+  "preset": "perks"
  }
 ]

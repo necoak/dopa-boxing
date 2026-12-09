@@ -44,6 +44,9 @@ const CASES = [
   { key: 'label129', item: 'ラベルと項目名が13px以上（U6）', what: '12.9px の data-label（13pxの、わずかに外）', js: "add('span', 'position:absolute;left:0;top:0;font-size:12.9px;color:transparent', { 'data-label': '' }, 'あ')" },
   { key: 'labelbtn', item: 'ラベルと項目名が13px以上（U6）', what: '12px の文字をじかに持つボタン（目印なしでもラベルとして見る）', js: "add('button', 'position:absolute;left:0;top:0;width:48px;height:48px;opacity:0;border:0;padding:0;font-size:12px', null, 'あ')", not: ['文字が最小の大きさ以上（U6）'] },
   { key: 'labelnest', item: 'ラベルと項目名が13px以上（U6）', what: '文字を入れ子で持つのに data-label がないボタン（目印の付け忘れ）', js: "(function () { var b = document.createElement('button'); b.style.cssText = 'position:absolute;left:0;top:0;width:48px;height:48px;opacity:0;border:0;padding:0'; var s = document.createElement('span'); s.textContent = 'あ'; b.appendChild(s); app.appendChild(b); })()" },
+  // T-204 で共通の自己テストに足した1項目（知らない見本名で開いていない。完了条件2a）。目印 html[data-preset-unknown] を立てる。
+  // 本物の URL（?preset=zzz）で開いて、この項目だけが不合格になることは、下の「知らない ?preset=」のテストで確かめる
+  { key: 'presetunknown', item: '知らない見本名で開いていない', what: '知らない見本名の目印（html[data-preset-unknown]）', js: "document.documentElement.setAttribute('data-preset-unknown', 'zzz')", not: ['起動エラーなし', '画面が描かれた', 'はみ出しなし', '主ボタンがちょうど1つある'] },
   { key: 'name', item: '名前が1行で枠に収まる', what: '2行になった data-name', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-name': '' }, 'ああああああああ')" },
 ];
 
