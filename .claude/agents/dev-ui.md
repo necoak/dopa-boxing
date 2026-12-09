@@ -41,7 +41,7 @@ disallowedTools: WebFetch, WebSearch, Agent
 
 クラウドでは実機で見られない。代わりに、ヘッドレスのブラウザで確かめる。
 
-- `node tools/shot.mjs` は `dist/index.test.html` を `file://` で開き、画面と見本ごとに幅390×高さ844と幅360×高さ640で撮り、`docs/qa/shots/` に保存する。`--sizes 320x568` で幅320も撮る
+- `node tools/shot.mjs` は `dist/index.test.html` を `file://` で開き、画面と見本ごとに幅390×高さ844と幅360×高さ640で撮り、`docs/qa/shots/` に保存する。`--sizes 320x568` で幅320も撮る。高さ560でも収める約束の画面（360×560 でも撮る画面）の名前は、`tests/e2e/support.mjs` の `SHORT_SCREENS` から読む（足すのはテストエージェント。プレイ中の画面を足したら報告に書く）
 - `?selftest` を付けて開くと画面内の自己テストが走り、結果を DOM に書く（`docs/api.md` 9節）。`tools/shot.mjs` がそれを読み、合否を表示する
 - 撮ったスクリーンショットは自分でも見て、横スクロール、文字のはみ出し、重なりがないか確かめる
 - **Chrome を自分で直接起動しない**（`google-chrome --dump-dom` など）。通信止めの設定なしで起動すると、Chrome が部品の更新を取りに行く（ドパ球の D-035）。必ず `tools/shot.mjs` を通す

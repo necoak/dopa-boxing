@@ -39,7 +39,7 @@ e2e の使い方は、入っている版に同梱の説明書 `node_modules/e2e/
 - `screens.e2e.mjs`：`tests/e2e/targets.json` の全画面・全見本を `index.test.html?screen=…&preset=…&selftest` で開き、自己テストの不合格、横スクロール、例外・console.error・外部への通信を確かめてから、基準画像と比べる
 - `targets.e2e.mjs`：`targets.json` が dist の `Dopa.ui.listScreens()`・`listPresets()` と同じか
 - `harness.e2e.mjs`：下ごしらえ（`support.mjs` の `guard`）が、エラーと外部への通信を捕まえ、「操作の直後」の状態を止めているか。開いているのが自己テスト入りの1枚か
-- 共通の下ごしらえは `support.mjs`（`PAGE`、`guard`、`readSelftest`、`settle`、比較の設定 `SHOT`）
+- 共通の下ごしらえは `support.mjs`（`PAGE`、`guard`、`readSelftest`、`settle`、比較の設定 `SHOT`）。**`tools/shot.mjs` も、このファイルの `SHORT_SCREENS`・`SHORT_VIEWPORT` を読む**（e2e が回せないセッションでも同じ画面を 360×560 で撮るため）。だから `support.mjs` には `node:` で始まる標準機能しか import しない（`@e2e-dev/web` などを足すと、`node_modules` のない環境で shot が動かなくなる。`tests/static/guards.test.js` が見る）
 - ブラウザを動かして確かめるテスト（古い保存データの読み込み、押しっぱなし、音が鳴る条件、完了条件の【動き】）は、手で組むコマンドにせず、最初から `tests/e2e/*.e2e.mjs` に書く
 
 ## 手順（画面に関わるタスクのあと）

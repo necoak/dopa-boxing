@@ -119,6 +119,69 @@ test('tools/cloud-setup.sh：環境の欄に貼れる大きさ（100行・1行20
   assert.match(code, /if \[ -n "\$problems" \]; then log "e2e の準備：足りない → \$problems"\nelif \[ -n "\$DRY" \]; then log "e2e の準備：判定していない/, 'DRY のときに「OK」と出る形に戻っている');
 });
 
+// T-160 で足した。tools/cloud-setup.sh の「set -e なし」を、書き方が変わっても見張る。
+// 上の正規表現は `set -u -e`・`set -o errexit` を見逃す（書き方が `set +e -u` に変わったとき、見る形も変えた）
+test('tools/cloud-setup.sh：set +e が明示され、どんな書き方でも errexit を入れない（T-160）', () => {
+  const code = read('tools', 'cloud-setup.sh').split('\n').filter((l) => !/^\s*#/.test(l));
+  const sets = code.map((l) => l.trim()).filter((l) => /^set\s/.test(l));
+  assert.ok(sets.some((l) => /^set\s+(\S+\s+)*\+e(\s|$)/.test(l) || /^set\s+\+[a-z]*e/.test(l)), 'set +e が明示されていない（bash -e で起動されても止まらないための明示）');
+  for (const l of sets) {
+    const words = l.split(/\s+/).slice(1);
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      assert.ok(!/^-[a-zA-Z]*e/.test(w), `errexit を入れる書き方がある：${l}`);
+      assert.ok(!(w === '-o' && words[i + 1] === 'errexit'), `errexit を入れる書き方がある：${l}`);
+    }
+  }
+  assert.ok(!code.some((l) => /\btrap\b[^#]*\bERR\b/.test(l)), 'trap ... ERR がある');
+});
+
+test('tools/cloud-setup.sh：bash -e で起動され、Node も npm もなくても、最後まで進んで 0 で終わる（DOPA_SETUP_DRY。何も入れない）（T-160）', () => {
+  const { spawnSync } = require('node:child_process');
+  const os = require('node:os');
+  const bash = ['/bin/bash', '/usr/bin/bash'].find((p) => fs.existsSync(p));
+  if (!bash) return; // bash のない OS では、スクリプトも動かない
+  // 最小の道具だけの PATH（node がないので「Node の版が足りない」が起き、途中のコマンドの失敗が続く）
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'dopa-setup-bin-'));
+  try {
+    for (const cmd of ['id', 'tr', 'ls', 'basename', 'wc']) {
+      const real = ['/usr/bin', '/bin'].map((d) => path.join(d, cmd)).find((p) => fs.existsSync(p));
+      if (!real) return; // 道具がそろわない環境では確かめられない
+      fs.symlinkSync(real, path.join(bin, cmd));
+    }
+    const r = spawnSync(bash, ['-e', '-o', 'pipefail', path.join(ROOT, 'tools', 'cloud-setup.sh')], {
+      cwd: ROOT, encoding: 'utf8', env: { PATH: bin, HOME: os.tmpdir(), DOPA_SETUP_DRY: '1' },
+    });
+    assert.equal(r.status, 0, `終了コードが 0 でない（${r.status}）\n${r.stderr}`);
+    const last = r.stdout.trim().split('\n').pop();
+    assert.match(last, /e2e の準備：足りない → .*Node の版が足りない/, '途中で止まったか、最後の結果の行が出ていない：' + last);
+    assert.ok(!/npm ci（/.test(r.stdout), 'DRY なのに npm ci をする行が出ている');
+  } finally {
+    fs.rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+// T-160 で足した。tools/shot.mjs（持ち主：dev-ui）は tests/e2e/support.mjs（持ち主：e2e）から
+// 「高さ560でも収める画面」を読む。片方だけ変えて、もう片方が気づかないことを止める
+test('tools/shot.mjs が tests/e2e/support.mjs の SHORT_SCREENS・SHORT_VIEWPORT を読み、support.mjs は node の標準機能だけを読む（T-160）', async () => {
+  const shot = read('tools', 'shot.mjs');
+  assert.match(shot, /import \{ SHORT_SCREENS, SHORT_VIEWPORT \} from '\.\.\/tests\/e2e\/support\.mjs';/, 'shot.mjs が support.mjs から読んでいない');
+  assert.match(shot, /const EXTRA_SIZES = Object\.fromEntries\(SHORT_SCREENS\.map\(/, 'EXTRA_SIZES が SHORT_SCREENS から作られていない（直書きに戻っている）');
+  assert.ok(!/EXTRA_SIZES\s*=\s*\{\s*\w+\s*:/.test(shot), 'EXTRA_SIZES に画面名が直書きされている');
+  // node_modules がない環境（e2e が回せないセッション）でも shot は動く。support.mjs が外のパッケージを読むと動かなくなる
+  const support = read('tests', 'e2e', 'support.mjs');
+  const specs = [...support.matchAll(/^\s*import\b[^'"]*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+  assert.deepEqual(specs.filter((s) => !s.startsWith('node:')), [], 'support.mjs が node 以外のものを import している（shot.mjs が node_modules なしで動かなくなる）');
+  assert.ok(!/\bimport\s*\(/.test(support) && !/\brequire\s*\(/.test(support), 'support.mjs が動的 import / require をしている');
+  // 値の形：shot が `${幅}x${高さ}` の文字列にする
+  const mod = await import(require('node:url').pathToFileURL(path.join(ROOT, 'tests', 'e2e', 'support.mjs')).href);
+  assert.ok(Array.isArray(mod.SHORT_SCREENS) && mod.SHORT_SCREENS.length > 0, 'SHORT_SCREENS が空か配列でない');
+  for (const s of mod.SHORT_SCREENS) assert.match(s, /^[a-z][a-z0-9-]*$/, `SHORT_SCREENS の名前が画面名の形でない：${s}`);
+  assert.equal(new Set(mod.SHORT_SCREENS).size, mod.SHORT_SCREENS.length, 'SHORT_SCREENS に重複がある');
+  assert.ok(Number.isInteger(mod.SHORT_VIEWPORT.width) && Number.isInteger(mod.SHORT_VIEWPORT.height), 'SHORT_VIEWPORT が整数の幅と高さでない');
+  assert.equal(mod.SHORT_VIEWPORT.height, 560, '企画書 V：高さ560でも1画面に収める');
+});
+
 // ---- e2e の比較 ----
 
 const E2E_DIR = path.join(ROOT, 'tests', 'e2e');
