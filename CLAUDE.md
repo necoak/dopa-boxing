@@ -40,7 +40,7 @@ GitHubへの `git push` と `git pull` 以外の外部通信はしない。
 - 成果物の中に `http://` や `https://` の参照を入れない（`tools/check.mjs` で検査する）
 - ヘッドレスのブラウザは、必ず `tools/shot.mjs` か `npm run e2e` から起動する（通信止めの設定が付く）。`google-chrome` を直接起動しない
 
-例外は、画面の回帰テストの e2e だけ（D-042。ユーザーの指示：2026-12-09。ドパ球の D-105 と同じ形）。
+例外は、画面の回帰テストの e2e だけ（D-042。ユーザーの承認：2026-12-09、D-050。ドパ球の D-105 と同じ形）。
 
 - テスト専用に `e2e` 0.26.1 と `@e2e-dev/web` 0.17.2 を devDependencies に入れる（`package.json`・`package-lock.json` で版を固定）。dist には入れない。ゲーム本体は引き続き Node.js の標準機能と外部参照なしで作る
 - パッケージ（`npm ci`）と、足りないときのブラウザ（Chromium・WebKit）を入れるのは、クラウド環境のセットアップスクリプト（`tools/cloud-setup.sh`）だけ。エージェントは `npm install`・`npm ci`・`npx`・ブラウザの取得を使わない。足りなければ（`npm run e2e -- --check` が OK と出なければ）報告し、画面の確認は `tools/shot.mjs` で行う
