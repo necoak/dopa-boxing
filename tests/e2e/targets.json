@@ -30,5 +30,21 @@
  {
   "screen": "created",
   "preset": "perks"
+ },
+ {
+  "screen": "weight",
+  "preset": null
+ },
+ {
+  "screen": "weight",
+  "preset": "single"
+ },
+ {
+  "screen": "classchange",
+  "preset": null
+ },
+ {
+  "screen": "classchange",
+  "preset": "vacate"
  }
 ]

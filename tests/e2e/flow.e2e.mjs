@@ -9,13 +9,22 @@
 //                 シードを使い ?seed= を見ない（T-204。開くたびに同じ見た目にする）
 // - flow create ：選手作成の【動き】（T-204 の完了条件4・5）。「おまかせ」で入力欄にエンジンの名前が入り、押すたびに
 //                 変わる。名前が空のまま「決定」してよい（エンジンが名前を付ける）。「決定」→ created。created の
-//                 「戻る」→ create で、入れていた名前と選んでいたスタイルが残る。「次へ」→ 次の局面
+//                 「戻る」→ create で、入れていた名前と選んでいたスタイルが残る。「次へ」→ 次の局面（weight）
+// - flow weight ：階級選択の【動き】（T-205 の完了条件2・3）。主ボタンは適性の軽いほうのカード。どのカードを押しても
+//                 次の局面（先輩選択）へ進み、押した階級が選手の階級になる。「戻る」→ created
+// - flow classchange       ：階級の変更の【動き】（T-205 の完了条件4・5。プロ転向のとき）。主ボタンの道には出ないので、
+//                 見本 ?screen=classchange を開いて確かめる。いまの階級は押せない。「変えない」（主ボタン、cancel）は
+//                 何も失わずに次の局面へ。いまと違う階級は1回押すと変わる（2回押しではない）
+// - flow classchange vacate：王座の返上を伴うとき（見本 ?screen=classchange&preset=vacate）。「変えない」は王座も階級も
+//                 失わない。カードは2回押し：1回目は確かめの見た目だけで何も変わらず、ほかのカードを押すと確かめが移り、
+//                 同じカードの2回目で階級が変わって王座を返上する
 // 各歩で、主ボタンがちょうど1つ、横スクロールなし、例外・console.error・外部への通信なしも見る。基準画像は撮らない
 // （見た目は screens.e2e.mjs が比べる）。?selftest は付けない（自己テストがボタンを押したり進行に操作を渡したりするので、
 // 流れと混ざらないようにする。各画面の自己テストは screens.e2e.mjs が回す）。
 //
 // あとの回で伸ばすところ：画面を足したタスクの検証の回で、PATH に通るはずの画面名を足す（着く所が先へ伸びる）。
 // 主ボタンで先へ進めない画面（2回押し・入力が要るなど）が道に入ったら、press の前に、その画面での押し方を足す。
+// 主ボタンの道に出ない画面（classchange など）は、見本を ?screen=…&preset=… で開いて確かめる（selftest は付けない）。
 // 「準備中」は T-217 で消える。そのときは止まる所を result にする（T-218 で通しのテストに仕上げる）。
 // 局面と状態は Dopa.ui.game（src/ui/game.js の進行）から読む。エンジンの内部は読まない。
 import { test } from '@e2e-dev/web';
@@ -23,7 +32,7 @@ import { expect } from 'e2e';
 import { PAGE, guard, waitReady } from './support.mjs';
 
 // いま通るはずの道（「準備中:局面」は、まだ画面のない局面の受け皿）
-const PATH = ['title', 'mode', 'create', 'created', '準備中:weightClass'];
+const PATH = ['title', 'mode', 'create', 'created', 'weight', '準備中:seniors'];
 const SEED = 20261209;
 const OTHER_SEED = 20261210;
 const MAX_STEPS = 400; // 主ボタンを押す回数の上限（止まらないときの歯止め）
@@ -172,7 +181,7 @@ test('flow choose', async ({ app, browser }) => {
   // 主ボタンで「準備中」まで進み、その主ボタン「タイトルへ」→ title（状態を捨てる）
   let s = await press(browser, '#app [data-primary]'); // 主ボタンのモード（いちばん下）
   expect(s.label).toBe('create');
-  for (let i = 0; i < MAX_STEPS && !s.pending; i++) s = await press(browser, '#app [data-primary]'); // 決定 → created、次へ → 準備中（PATH と同じ道）
+  for (let i = 0; i < MAX_STEPS && !s.pending; i++) s = await press(browser, '#app [data-primary]'); // 決定 → created、次へ → weight、適性のカード → 準備中（PATH と同じ道）
   expect(s.pending).toBe(true);
   s = await press(browser, '#app [data-primary]');
   issues.push(...issuesOf(s, net));
@@ -204,14 +213,15 @@ test('flow seed', async ({ app, browser }) => {
 
   // ?screen= で局面の画面を直接開いたときは、見本のシードを使い ?seed= を見ない（T-204）。
   // ?seed= を付けても付けなくても、違う ?seed= でも、同じシードと同じ状態になる。その見本のシードは ?seed= の値ではない
-  for (const screen of ['mode', 'create', 'created']) {
+  // [画面, 局面]（画面名と局面の名前が違うものがある：weight は weightClass、classchange は classChange）
+  for (const [screen, phase] of [['mode', 'mode'], ['create', 'create'], ['created', 'created'], ['weight', 'weightClass'], ['classchange', 'classChange']]) {
     const direct = [];
     for (const query of [`screen=${screen}`, `screen=${screen}&seed=${SEED}`, `screen=${screen}&seed=${OTHER_SEED}`]) {
       const d = await open(app, browser, query);
       issues.push(...issuesOf(d, net));
       direct.push({ label: d.label, phase: d.phase, seed: await seedOf(browser), state: await stateOf(browser) });
     }
-    expect(direct.map((x) => [x.label, x.phase])).toEqual([[screen, screen], [screen, screen], [screen, screen]]);
+    expect(direct.map((x) => [x.label, x.phase])).toEqual([[screen, phase], [screen, phase], [screen, phase]]);
     expect(Number.isSafeInteger(direct[0].seed)).toBe(true);
     expect(direct[0].seed === SEED || direct[0].seed === OTHER_SEED).toBe(false);
     expect(direct[1]).toEqual(direct[0]);
@@ -288,14 +298,14 @@ test('flow create', async ({ app, browser }) => {
   expect(await inputValue()).toBe(names[2]);
   expect(await checkedStyles()).toEqual([other]);
 
-  // もう一度「決定」→ created、「次へ」→ 次の局面（階級選択。画面ができるまでは「準備中」）
+  // もう一度「決定」→ created、「次へ」→ 次の局面（階級選択）
   s = await press(browser, '#app [data-primary]');
   issues.push(...issuesOf(s, net));
   expect([s.label, s.phase]).toEqual(['created', 'created']);
   expect(await boxer()).toEqual({ name: names[2], style: other });
   s = await press(browser, '#app [data-primary]');
   issues.push(...issuesOf(s, net));
-  expect([s.label, s.phase]).toEqual(['準備中:weightClass', 'weightClass']);
+  expect([s.label, s.phase]).toEqual(['weight', 'weightClass']);
 
   // 名前が空のまま「決定」してよい：新しいゲームで、入力欄を空のまま押すと、エンジンが名前を付けた選手ができる
   await open(app, browser, `seed=${SEED}`);
@@ -308,5 +318,168 @@ test('flow create', async ({ app, browser }) => {
   expect([s.label, s.phase]).toEqual(['created', 'created']);
   const auto = await boxer();
   expect(typeof auto.name === 'string' && auto.name.length > 0).toBe(true);
+  expect([...new Set(issues)]).toEqual([]);
+});
+
+// 階級の変更まわりで見る値（view から読む。エンジンの内部は読まない）
+const classOf = (browser) => browser.evaluate(() => {
+  const ui = globalThis.Dopa.ui;
+  const g = ui.game.context();
+  const v = g.view;
+  const name = ui.game.phaseScreen(v.phase);
+  return {
+    phase: v.phase,
+    // その局面で出るはずの画面の名前（画面のある局面はその画面、ない局面は「準備中:局面」。look の label と比べる）
+    phaseLabel: name && ui.hasScreen(name) ? name : `準備中:${v.phase}`,
+    at: v.current ? v.current.at || null : null,
+    weightClass: v.boxer.weightClass,
+    classChanges: v.career ? v.career.classChanges : null,
+    title: v.career ? v.career.title : null,
+    classChangeTerm: v.condition ? v.condition.classChange : null,
+    events: g.events.map((e) => e.type),
+    boxer: JSON.stringify(v.boxer),
+    career: JSON.stringify(v.career),
+  };
+});
+const cardsOf = (browser) => browser.evaluate(() => [...document.querySelectorAll('#app .wcard[data-weight]')].map((n) => ({
+  key: n.getAttribute('data-weight'),
+  button: n.tagName === 'BUTTON',
+  current: n.hasAttribute('data-current'),
+  confirm: n.hasAttribute('data-confirm'),
+  armed: n.hasAttribute('data-armed'),
+  primary: n.hasAttribute('data-primary'),
+})));
+
+test('flow weight', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const issues = [];
+  // title → mode → create → created → weight（主ボタンだけ）
+  let s = await open(app, browser, `seed=${SEED}`);
+  for (let i = 0; i < 4; i++) s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['weight', 'weightClass']);
+
+  // カードは view.choices の順。主ボタンは適性の最初（軽いほう）。どれも1回押しで決まる
+  const choices = await browser.evaluate(() => globalThis.Dopa.ui.game.context().view.choices.map((c) => ({ key: c.key, fit: c.fit })));
+  const cards = await cardsOf(browser);
+  expect(choices.length >= 2).toBe(true);
+  expect(cards.map((c) => c.key)).toEqual(choices.map((c) => c.key));
+  expect(cards.filter((c) => c.primary).map((c) => c.key)).toEqual([choices.find((c) => c.fit).key]);
+  expect(cards.every((c) => c.button && !c.confirm)).toBe(true);
+
+  // 「戻る」→ created。もう一度「次へ」→ weight
+  s = await press(browser, '#app .page-head [data-action="back"]');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['created', 'created']);
+  s = await press(browser, '#app [data-primary]');
+  expect([s.label, s.phase]).toEqual(['weight', 'weightClass']);
+
+  // どのカードを押しても、次の局面（先輩選択）へ進み、押した階級が選手の階級になる。
+  // 次の局面の「戻る」（エンジンの back）で weight に戻して、次のカードを試す
+  for (const c of choices) {
+    s = await press(browser, `#app button[data-weight="${c.key}"]`);
+    issues.push(...issuesOf(s, net));
+    const chosen = await classOf(browser);
+    expect([c.key, s.phase, s.label, chosen.weightClass]).toEqual([c.key, 'seniors', chosen.phaseLabel, c.key]);
+    s = await press(browser, '#app .page-head [data-action="back"]');
+    issues.push(...issuesOf(s, net));
+    expect([s.label, s.phase]).toEqual(['weight', 'weightClass']);
+  }
+  expect([...new Set(issues)]).toEqual([]);
+});
+
+test('flow classchange', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const issues = [];
+  let s = await open(app, browser, 'screen=classchange');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['classchange', 'classChange']);
+  const before = await classOf(browser);
+  expect(before.at).toBe('proDebut');
+  expect(before.classChangeTerm).toBe(false);
+
+  // いまの階級には印があり、押せない（ボタンでない。押しても何も起きない）。ほかの階級は1回押し
+  const cards = await cardsOf(browser);
+  const current = cards.filter((c) => c.current);
+  expect(current.map((c) => [c.key, c.button])).toEqual([[before.weightClass, false]]);
+  const others = cards.filter((c) => !c.current);
+  expect(others.length >= 1).toBe(true);
+  expect(others.every((c) => c.button && !c.confirm && !c.primary)).toBe(true);
+  s = await tap(browser, '#app .wcard[data-current]');
+  expect([s.label, s.phase]).toEqual(['classchange', 'classChange']);
+  expect((await classOf(browser)).boxer).toBe(before.boxer);
+
+  // 「変えない」（主ボタン、cancel）：何も失わずに次の局面へ。選手と経歴は開いたときのまま。今期の練習も下がらない
+  expect(await browser.evaluate(() => [...document.querySelectorAll('#app [data-primary]')].map((b) => b.getAttribute('data-action')))).toEqual(['cancel']);
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  const kept = await classOf(browser);
+  expect(kept.phase === 'classChange').toBe(false);
+  expect(s.label).toBe(kept.phaseLabel);
+  expect([kept.boxer, kept.career, kept.classChangeTerm, kept.events]).toEqual([before.boxer, before.career, false, []]);
+
+  // いまと違う階級を押すと、1回で変わる（王座の返上を伴わないので2回押しではない）。変えた期になり、回数が1つ増える。
+  // 次の局面は「変えない」と同じ
+  for (const c of others) {
+    s = await open(app, browser, 'screen=classchange');
+    s = await press(browser, `#app button[data-weight="${c.key}"]`);
+    issues.push(...issuesOf(s, net));
+    const changed = await classOf(browser);
+    expect([c.key, changed.phase, changed.weightClass, changed.classChanges, changed.classChangeTerm, changed.title])
+      .toEqual([c.key, kept.phase, c.key, before.classChanges + 1, true, before.title]);
+    expect(changed.events).toEqual(['classChanged']);
+  }
+  expect([...new Set(issues)]).toEqual([]);
+});
+
+test('flow classchange vacate', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const issues = [];
+  let s = await open(app, browser, 'screen=classchange&preset=vacate');
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['classchange', 'classChange']);
+  const before = await classOf(browser);
+  expect(before.at).toBe('titleVacate');
+  expect(typeof before.title === 'string' && before.title.length > 0).toBe(true); // 王座を持っている
+
+  // 返上の注意が出て、いまの階級でないカードは全部2回押し（data-confirm）
+  expect(await browser.evaluate(() => document.querySelectorAll('#app [data-warning="titleVacate"]').length)).toBe(1);
+  const others = (await cardsOf(browser)).filter((c) => !c.current);
+  expect(others.length >= 2).toBe(true);
+  expect(others.every((c) => c.button && c.confirm && !c.armed)).toBe(true);
+
+  // 「変えない」：王座も階級も失わずに次の局面へ
+  s = await press(browser, '#app [data-primary]');
+  issues.push(...issuesOf(s, net));
+  const kept = await classOf(browser);
+  expect(kept.phase === 'classChange').toBe(false);
+  expect(s.label).toBe(kept.phaseLabel);
+  expect([kept.boxer, kept.career, kept.title, kept.classChangeTerm, kept.events]).toEqual([before.boxer, before.career, before.title, false, []]);
+
+  // 1回目：確かめの見た目になるだけで、局面も階級も王座も変わらない
+  const [a, b] = others;
+  await open(app, browser, 'screen=classchange&preset=vacate');
+  s = await press(browser, `#app button[data-weight="${a.key}"]`); // 見た目（確かめの印）は変わる
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['classchange', 'classChange']);
+  expect((await cardsOf(browser)).filter((c) => c.armed).map((c) => c.key)).toEqual([a.key]);
+  let now = await classOf(browser);
+  expect([now.boxer, now.career, now.events]).toEqual([before.boxer, before.career, []]);
+
+  // ほかのカードを押すと、確かめはそちらへ移る（まだ何も変わらない）
+  s = await press(browser, `#app button[data-weight="${b.key}"]`);
+  issues.push(...issuesOf(s, net));
+  expect([s.label, s.phase]).toEqual(['classchange', 'classChange']);
+  expect((await cardsOf(browser)).filter((c) => c.armed).map((c) => c.key)).toEqual([b.key]);
+  now = await classOf(browser);
+  expect([now.boxer, now.career, now.events]).toEqual([before.boxer, before.career, []]);
+
+  // 同じカードの2回目：階級が変わり、王座を返上する。次の局面は「変えない」と同じ
+  s = await press(browser, `#app button[data-weight="${b.key}"]`);
+  issues.push(...issuesOf(s, net));
+  now = await classOf(browser);
+  expect([now.phase, now.weightClass, now.classChanges, now.classChangeTerm, now.title])
+    .toEqual([kept.phase, b.key, before.classChanges + 1, true, null]);
+  expect(now.events).toEqual(['classChanged', 'titleVacated']);
   expect([...new Set(issues)]).toEqual([]);
 });

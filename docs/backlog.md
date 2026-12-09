@@ -202,7 +202,7 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | T-202 | 画面が要る値をエンジンに足す（足すだけ。5件） | dev-engine | 完了（qa 合格。画面なし） |
 | T-203 | 進行の土台（エンジンの状態を持つ、phase で画面を選ぶ）とモード選択 | dev-ui | 完了（e2e は回せていない。宿題 H3・H4） |
 | T-204 | 見本の仕組みと、選手作成（入力・抽選の結果） | dev-ui | 完了（e2e は回せていない。宿題 H5・H6） |
-| T-205 | 階級選択と、階級の変更 | dev-ui | 作業中 |
+| T-205 | 階級選択と、階級の変更 | dev-ui | 完了（e2e は回せていない。宿題 H7・H8） |
 | T-206 | 先輩選択（保存した選手の見本のデータを含む） | dev-ui | 未着手 |
 | T-207 | ジム選択と、序列の発表 | dev-ui | 未着手 |
 | T-208 | 練習（1）：上の帯、リール7本、能力一覧、スピンで1期が進む | dev-ui | 未着手 |
@@ -248,6 +248,8 @@ e2e が回せないセッション（`npm run e2e -- --check` が OK と出な�
 | H4 | T-203 | `tests/e2e/flow.e2e.mjs`（`flow path`・`flow back`・`flow choose`・`flow seed`）を初めて回す。4つの環境で何も変えずに2回続けて合格。作り直した `targets.json`（`mode`）が `targets.e2e.mjs` に合うことも確かめる。`browser.locator(sel).click()` が e2e 0.26.1 にあるかは未確認（落ちたら e2e が直す） | 未済 |
 | H5 | T-204 | 基準画像20枚（`create`・`create-filled`・`created`・`created-genius`・`created-perks` を4つの環境で）を足し、見本の表と突き合わせて目で見る。`SHORT_SCREENS` は変えない | 未済 |
 | H6 | T-204 | `tests/e2e/flow.e2e.mjs`（T-204 で書き換えた flow path・choose・seed と新しい flow create）を初めて回す。4つの環境で何も変えずに2回続けて合格。`targets.json`（T-204 の5件）が `targets.e2e.mjs` に合うこと。H4 と同じ回にまとめて済ませる | 未済 |
+| H7 | T-205 | 基準画像18枚（`weight`・`weight-single`・`classchange`・`classchange-vacate` を4つの環境で16枚、`classchange`・`classchange-vacate` の 360×560 で2枚）を足し、見本の表と突き合わせて目で見る。`SHORT_SCREENS` に `classchange` は T-205 で足し済み | 未済 |
+| H8 | T-205 | `tests/e2e/flow.e2e.mjs`（T-205 で書き換えた flow path・choose・seed・create と、新しい flow weight・flow classchange・flow classchange vacate）を初めて回す。4つの環境で何も変えずに2回続けて合格。`targets.json`（12件）が `targets.e2e.mjs` に合うこと。H4・H6 と同じ回にまとめる | 未済 |
 
 ### タスクごとの完了条件
 
@@ -714,6 +716,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | M4 | 待ち時間は `src/ui/` の1か所にまとまっている（T-208）。`gymrank` と `fight` の自動で進む所が、演出の入口になる |
 | 次の PM（T-203 の qa の指摘。PO が 2026-12-09 に足した） | (1) `docs/api.md` 4節の表は mode の操作に `back` と書くが、エンジンは mode の back を rejected（noPrevious）にする。画面は「戻る」を title につないでいる（エンジンの外）。表を実際に合わせる。(2) `docs/api.md` 9節に `data-label`（13px の目印）、準備中の受け皿（`data-screen` を外して `data-screen-unknown` に局面名）、ctx の `game` を足す。(3) PO の暫定：T-203 完了条件5の「1行の説明」は「短い1文」の意味で、幅によって折れてよい（decisions に記録） |
 | M3 の PM（T-204 の qa の指摘。PO が 2026-12-09 に足した） | (1) M3 に dev-engine のタスクを1つ：`view.perks` の `note` を「〇〇の才」（`config.perks.talents`）にも入れ、`src/ui/screen-created.js` の `perkNote`（config の値を並べて説明を組み立てている。M2 では PO の暫定で許した）を消す。(2) PO の暫定：成長型の行を「？（プロテストでわかる）」で出すのは「成長型は出ていない」を満たす。(3) PO の確認待ち：特殊能力の説明文（企画書467行「ランキング戦と王座戦で試合力+4」など）に「試合力」という内部の言葉が出る。企画書 U9 とぶつかる。M2 ではそのまま出し、ユーザーに最終報告で確認する |
+| M3 の PM（T-205 の qa の指摘。PO が 2026-12-09 に足した） | (1) M3 の dev-engine のタスクに足す：階級の変更の残りの回数を view に入れ（例 `view.current.changesLeft`）、`src/ui/screen-classchange.js` の引き算（`config.classShift.maxChanges − view.career.classChanges`。M2 では PO の暫定で許した）を消す。(2) classChange でいまと同じ階級を chooseWeightClass すると受け付けられる（画面は押せなくしている）。エンジンの扱い（拒む／cancel と同じ）を決めて api.md 4節・5節に書く。(3) 見本の書き方 `then`（T-205 で presets.js に足した）を api.md 9節に |
 | qa | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
