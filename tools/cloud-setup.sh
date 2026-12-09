@@ -10,7 +10,7 @@
 # - 通信先：registry.npmjs.org。ブラウザを取得するときだけ cdn.playwright.dev、
 #   playwright.download.prss.microsoft.com、Ubuntu のパッケージの置き場（root のとき）
 # - DOPA_SETUP_DRY=1：何も入れずに、するはずのことだけを出す。全体は100行・1行200バイトまで
-set -u
+set +e -u
 export E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 NO_UPDATE_NOTIFIER=1
 INSTALL_DIR=/opt/ms-playwright                  # 取得するときの置き場
 BROWSER_DIRS=("$INSTALL_DIR" /opt/pw-browsers)  # 探す置き場（tools/e2e.mjs と同じ順）

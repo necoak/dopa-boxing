@@ -39,6 +39,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { SHORT_SCREENS, SHORT_VIEWPORT } from '../tests/e2e/support.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // 既定は自己テスト入りの検査用の1枚（本番の dist/index.html には自己テストが入らない）
@@ -50,8 +51,9 @@ let OUT_DIR = DEFAULT_OUT_DIR;
 const DEFAULT_SIZES = '390x844,360x640';
 // 画面ごとに既定へ足すサイズ（--sizes を指定したときと --no-extra のときは足さない）。
 // プレイ画面は高さ560以上でどの局面でも1画面に収める（POの暫定の決定）ので、下限の高さも撮る
-// 高さ560でも1画面に収める約束の画面（プレイ中の画面）。tests/e2e/support.mjs の SHORT_SCREENS と同じ名前にそろえる
-const EXTRA_SIZES = { practice: ['360x560'], fight: ['360x560'] };
+// 高さ560でも1画面に収める約束の画面（プレイ中の画面）。名前と大きさは tests/e2e/support.mjs の1か所に置く
+// （テストエージェントが画面を足すと、e2e が回せないセッションの shot でも同じ画面を 360x560 で撮る）
+const EXTRA_SIZES = Object.fromEntries(SHORT_SCREENS.map((s) => [s, [`${SHORT_VIEWPORT.width}x${SHORT_VIEWPORT.height}`]]));
 const DEFAULT_CHROME = '/usr/bin/google-chrome';
 
 // 待ち時間（ミリ秒）

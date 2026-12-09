@@ -53,7 +53,7 @@ GitHubへの `git push` と `git pull` 以外の外部通信はしない。
 
 | 目的 | コマンド |
 | --- | --- |
-| **全ゲートを順に回して1つの表にする** | `node tools/gate.mjs`（バランスを省くなら `--quick`）。実装の担当（dev-engine・dev-ui）は必ず `--shot` を付ける（e2e を回さない。e2e は基準画像のない画面の画像を書き足すので、回すのはテストエージェントと qa と PO） |
+| **全ゲートを順に回して1つの表にする** | `node tools/gate.mjs`（バランスを省くなら `--quick`）。実装の担当（dev-engine・dev-ui）は必ず `--shot` を付ける（e2e を回さない。e2e は基準画像のない画面の画像を書き足すので、回すのはテストエージェントと qa と PO と、コミットが済んだ状態で回す PMO） |
 | ビルド | `node tools/build.mjs` |
 | テスト | `node --test tests/` |
 | バランス検証 | `node tools/sim.mjs` |
@@ -78,7 +78,7 @@ GitHubへの `git push` と `git pull` 以外の外部通信はしない。
 | `docs/status.md` | pmo |
 | `docs/game-design.md`、`docs/dev-plan.md`、`CLAUDE.md`、`README.md`、`.claude/`、`package.json`、`package-lock.json`、`.gitignore`、`tools/cloud-setup.sh` | PO（メインセッション） |
 
-`docs/backlog.md` のタスクの状態の列（未着手・作業中・QA待ち・完了・差し戻し）と、宿題の行の追加は、POも書いてよい（起動の前後に書く。PMを毎回起動しなくて済むように）。
+`docs/backlog.md` のタスクの状態の列（未着手・作業中・QA待ち・完了・差し戻し）、宿題の行の追加、PMに聞かれたことへのPOの返事は、POも書いてよい（起動の前後に書く。PMを毎回起動しなくて済むように）。
 
 ## コードの決まり
 
