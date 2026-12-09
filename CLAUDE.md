@@ -7,26 +7,45 @@
 - 仕様：`docs/game-design.md`（変更できるのはPOだけ）
 - 開発計画と体制：`docs/dev-plan.md`
 - エンジンとUIの約束：`docs/api.md`（変更はPMの承認が必要）
-- タスク：`docs/backlog.md`（PMが更新）
-- 進捗：`docs/status.md`（PMOが更新）
+- タスクと割り当て表：`docs/backlog.md`（PMが更新）
+- 進捗：`docs/status.md`（PMOが更新。次のセッションのPOが最初に読む）
 - 決定記録：`docs/decisions.md`（決定はPO、記入はPM）
+- 検証の記録：`docs/qa/log.md`（qaが追記）
 
-長時間の作業では会話が要約されるので、決まったことと進み具合は必ず上のファイルに書く。会話の記憶を当てにしない。
+長時間の作業では会話が要約され、コンテナが作り直されるとサブエージェントも消える。決まったことと進み具合は必ず上のファイルに書く。会話の記憶を当てにしない。
 
 ## 言語
 
 報告、ドキュメント、コミットメッセージは日本語で書く。コードの識別子とファイル名は英語。
 
+## 体制（誰が誰を起動するか）
+
+サブエージェントは、さらにサブエージェントを起動できない（D-043）。だから、**エージェントを起動するのはPO（メインセッション）だけ**。
+
+1. POがPM（`pm`）を起動し、マイルストーンの計画と**割り当て表**（`docs/backlog.md`）を受け取る
+2. POが割り当て表の回の順に、実行部隊（`dev-engine`、`dev-ui`）を前面で起動する。1回の起動は1タスク（近いものの小さな束）
+3. 実装のあと、画面に関わるタスクはテストエージェント（`e2e`）を、続けて `qa` を起動する。**実装した担当に検証させない。POが自分で実装したものも、必ず別に起動した qa が検証する**
+4. qa が合格を出したら（`docs/qa/log.md` に合格の行）、POかPMがタスク単位でコミットし、POが push する
+5. 困ったら、POがシニアPM（`senior-pm`）に相談する。マイルストーンの終わりとセッションを終える前に、POがPMO（`pmo`）を起動する
+
+バックグラウンド起動と SendMessage での再開は使わない。並行させるときは、1つのメッセージで複数の Agent 呼び出しを出す（同時にファイルを書くのは2体まで、持ち場が重ならない組み合わせだけ）。くわしくは `docs/dev-plan.md` の3節。
+
 ## 外部通信の禁止
 
-GitHubへの `git push` と `git pull` 以外の外部通信はしない。例外はない。
+GitHubへの `git push` と `git pull` 以外の外部通信はしない。
 
 - `npm install`、`npm ci`、`npx`、`pip install` を使わない。Node.js の標準機能だけで作る
 - CDN、Webフォント、外部画像を使わない。フォントは端末のシステムフォント
 - WebFetch、WebSearch、MCPサーバー、ブラウザのダウンロードを使わない
 - 成果物の中に `http://` や `https://` の参照を入れない（`tools/check.mjs` で検査する）
+- ヘッドレスのブラウザは、必ず `tools/shot.mjs` か `npm run e2e` から起動する（通信止めの設定が付く）。`google-chrome` を直接起動しない
 
-画面の回帰テスト（e2e）は、ドパ球では D-105 で例外として入れた。ドパ拳では入れない。必要になったらPOがユーザーに確認してから決める。画面の確認は `tools/shot.mjs`（ヘッドレスChrome）で行う。
+例外は、画面の回帰テストの e2e だけ（D-042。ユーザーの指示：2026-12-09。ドパ球の D-105 と同じ形）。
+
+- テスト専用に `e2e` 0.26.1 と `@e2e-dev/web` 0.17.2 を devDependencies に入れる（`package.json`・`package-lock.json` で版を固定）。dist には入れない。ゲーム本体は引き続き Node.js の標準機能と外部参照なしで作る
+- パッケージ（`npm ci`）と、足りないときのブラウザ（Chromium・WebKit）を入れるのは、クラウド環境のセットアップスクリプト（`tools/cloud-setup.sh`）だけ。エージェントは `npm install`・`npm ci`・`npx`・ブラウザの取得を使わない。足りなければ（`npm run e2e -- --check` が OK と出なければ）報告し、画面の確認は `tools/shot.mjs` で行う
+- e2e の利用統計と新しい版の確認は止める（`npm run e2e` の入口 `tools/e2e.mjs` が環境変数を付ける）。e2e の AI の機能（agent ステップ、`e2e mcp`）は使わない
+- e2e で開くページの外部への通信は、テストの下ごしらえ（`tests/e2e/support.mjs` の `guard`）がすべて止める
 
 ## 成果物とコマンド
 
@@ -34,38 +53,53 @@ GitHubへの `git push` と `git pull` 以外の外部通信はしない。例�
 
 | 目的 | コマンド |
 | --- | --- |
+| **全ゲートを順に回して1つの表にする** | `node tools/gate.mjs`（バランスを省くなら `--quick`。実装の担当は `--quick --shot`） |
 | ビルド | `node tools/build.mjs` |
 | テスト | `node --test tests/` |
 | バランス検証 | `node tools/sim.mjs` |
 | 静的チェック | `node tools/check.mjs` |
-| 画面のスクリーンショットと自己テスト | `node tools/shot.mjs`（ヘッドレスChrome、`$CHROME_PATH`） |
+| 画面のスクリーンショットと自己テスト | `node tools/shot.mjs`（ヘッドレスChrome、`$CHROME_PATH`。幅320は `--sizes 320x568`） |
+| 画面の回帰テスト（基準画像との比較と自己テスト。回すのはテストエージェント `e2e`） | `npm run e2e`（絞るときは `npm run e2e -- --grep title`、`-- --target chromium-390x844`） |
+| e2e が回せるかだけを確かめる | `npm run e2e -- --check` |
+| 意図した見た目の変化を基準画像にする | `npm run e2e:update -- --grep <画面>` |
+| 画面と見本の一覧を作り直す | `npm run e2e:targets` |
 
 ## ディレクトリの持ち主
 
-自分の持ち場以外のファイルは書き換えない。必要ならPMに頼む。ツールが生成するもの（`dist/` と `docs/qa/shots/`）は持ち場の対象外で、誰がツールを動かして更新してもよい。
+自分の持ち場以外のファイルは書き換えない。必要ならPO（PMが動いているときはPM）に頼む。ツールが生成するもの（`dist/` と `docs/qa/shots/`）は持ち場の対象外で、誰がツールを動かして更新してもよい。
 
 | パス | 持ち主 |
 | --- | --- |
-| `src/engine/`、`tests/engine/`、`tests/index.js`、`tools/sim.mjs` | dev-engine |
+| `src/engine/`、`tests/engine/`、`tests/helpers/`、`tests/index.js`、`tools/sim.mjs` | dev-engine |
 | `src/ui/`、`src/styles/`、`src/index.html`、`tools/build.mjs`、`tools/minify.mjs`、`tools/shot.mjs`、`tests/build/` | dev-ui |
-| `tests/flow/`、`tests/static/`、`tools/check.mjs`、`docs/qa/` | qa |
+| `tests/flow/`、`tests/static/`、`tools/check.mjs`、`tools/gate.mjs`、`docs/qa/` | qa |
+| `tests/e2e/`（基準画像を含む）、`e2e.config.mjs`、`tools/e2e.mjs` | e2e（テストエージェント） |
 | `docs/backlog.md`、`docs/decisions.md`、`docs/api.md` | pm |
 | `docs/status.md` | pmo |
-| `docs/game-design.md`、`docs/dev-plan.md`、`CLAUDE.md` | PO（メインセッション） |
+| `docs/game-design.md`、`docs/dev-plan.md`、`CLAUDE.md`、`.claude/`、`package.json`、`package-lock.json`、`.gitignore`、`tools/cloud-setup.sh` | PO（メインセッション） |
 
 ## コードの決まり
 
 - ゲームの数値はすべて `src/engine/config.js` に置く。コードに数値を直書きしない
 - エンジンは画面に依存しない純粋な関数にする。乱数はシード付きにして、同じシードなら同じ結果にする
 - UIはゲームのルールを持たない。エンジンの状態とイベントを描くだけ
+- 画面を足したら、`Dopa.ui.listScreens()` と見本（`listPresets()`）と自己テスト（`registerSelfTest`）に登録する。登録のない画面は、画面のゲートに検査されない
 - localStorage の読み書きは必ず try/catch で包み、使えなくても遊べるようにする
 - 実在のジム名、実在のボクサー名、実在の団体名（世界の4団体や国内の統括団体など）、実在の興行名、既存のボクシングゲームの能力名を使わない。王座名・大会名・ジム名・対戦相手名はすべて架空にする
 - 階級名（フライ級など）とパンチの名前（ジャブなど）は競技の一般名詞なので使ってよい
 - 怪我は「ドクターストップ」と出し、具体的な傷病名を画面に出さない
 
+## 検証の決まり
+
+- 合格・完了と言えるのは、自分で回して見たものだけ。見ていないもの（演出のテンポ、音、振動、実機での見え方）は合格にせず、`docs/qa/device-check.md` に回す
+- 通すためにテストを緩めない：テストを外す・飛ばす、しきい値や許容画素を上げる、塗りつぶしを足す、合格するまで回し直す、をしない。必要だと思ったら、理由を添えてPOに上げる
+- e2e の基準画像を足す・更新するのは、タスクが「見た目を変える」と書いた画面だけ。更新した画像は、テストエージェントと qa が自分の目で見る
+
 ## Git
 
-- 作業ブランチは `claude/great-galileo-1pf6y6`
-- コミットするのはPMだけ。QAの合格後に、タスク単位でコミットする（例：`T-102: 練習のスロットと成長を実装`）
-- push するのはPOだけ。マイルストーンを受け入れたときに行う
-- `gh` は認証されていない。PRは作らず、push後に `https://github.com/necoak/dopa-boxing/compare/claude/great-galileo-1pf6y6` を報告する
+- 作業ブランチは、セッション開始時にチェックアウトされているブランチ（クラウドが決める。`docs/status.md` に書く）。ほかのブランチには push しない
+- 実行部隊（dev-engine、dev-ui、qa、e2e、pmo、senior-pm）は git の状態を変えない
+- コミットするのはPOかPM。QAの合格（`docs/qa/log.md` の行）を確かめてから、タスク単位でコミットする（例：`T-202: タイトルとモード選択の画面`）
+- 途中で途切れそうなとき（長い作業の区切り、セッションを終える前）は、POが `T-番号（途中）: 作業を退避する` でコミットしてよい。QAの合格は要らないが、タスクは「完了」にしない
+- push するのはPOだけ。**タスクのコミットごとに push する**（コンテナが作り直されると、push していないものは消える）
+- PRは、ユーザーが頼んだときだけ作る。ふだんは push 後に `https://github.com/necoak/dopa-boxing/compare/<ブランチ>` を報告する

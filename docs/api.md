@@ -178,18 +178,32 @@ Dopa.save.summary(records) -> { count, titleHolders, defenses, bestTitle, bestTo
 - 読み書きは UI 側で必ず try/catch に包む。使えなくても遊べる（`CLAUDE.md`）
 - `?seed=` 付きの URL で開いたときは保存しない
 
-## 9. 画面の約束（tools/shot.mjs と品質ゲートが読む）
+## 9. 画面の約束（tools/shot.mjs と e2e と品質ゲートが読む）
 
 | 約束 | 中身 |
 | --- | --- |
 | `Dopa.ui.listScreens()` | 撮れる画面の名前の配列 |
 | `Dopa.ui.listPresets()` | 見本の配列（`{ screen, preset }`）。`?screen=X&preset=名前` で開ける |
-| `Dopa.ui.runSelfTest()` | 画面内の自己テスト（`src/ui/selftest*.js`。本番の1枚には入らない） |
+| `Dopa.ui.registerSelfTest(名前, fn, { screen })` | 自己テストの項目を足す登録口（`src/ui/testapi.js`。本番の1枚にも入る）。`fn(ctx)` は `true` / `false` / 文字列（不合格の理由）/ `{ ok, detail }` を返す。Promise でもよい。`screen` を付けるとその画面のときだけ動く |
+| `Dopa.ui.runSelfTest()` | 登録された項目を走らせる（`src/ui/selftest*.js`。検査用の `dist/index.test.html` にだけ入り、本番の1枚には入らない）。全画面に共通の項目は `src/ui/selftest.js` |
 | `<html data-ready="1">` | 起動が終わったら立てる。失敗したら `data-ready="error"` と `data-error` |
-| `<html data-selftest="pass" / "fail">` | `?selftest` のとき |
-| `<pre id="selftest-result">` | 自己テストの結果の JSON（`{ passed, failed, items }`） |
+| `<html data-selftest="running" / "pass" / "fail">` | `?selftest` のとき。項目が0件でも `fail` |
+| `<pre id="selftest-result">` | 自己テストの結果の JSON（`{ screen, viewport: { width, height }, passed, failed, results: [{ name, ok, detail }] }`） |
 | `#app[data-screen="名前"]` | いま出ている画面 |
 | `#app[data-screen-unknown="値"]` | 知らない `?screen=` が来たとき |
+
+### 画面側の目印（自己テストが読む）
+
+| 目印 | 中身 |
+| --- | --- |
+| `data-primary` | その画面でふつうに進む主ボタン（企画書 V1） |
+| `data-confirm` | 2回押しのボタン（引退する・勇退する・返上する・削除など）。いちばん下の行に置かない |
+| `data-nowrap` | 1行で見せる文字（能力名など）。折れたら不合格 |
+| `data-name` | 選手の名前。`"clip"` は末尾を「…」で省いてよい小さな枠 |
+| `data-allow-overflow` / `data-allow-scroll` | はみ出し／縦に1画面の検査から外す（意図したものだけ） |
+| CSS の `--tap-min`・`--fs-min` | タップする場所の最小（44px）と、文字の最小（12px。企画書 U6） |
+
+見本（`listPresets()`）は、開くたびに同じ見た目になるようにする（乱数を固定し、時刻や終わらないアニメーションを入れない）。e2e が基準画像と許容0画素で比べる（D-042）。
 
 ### URL の引数
 

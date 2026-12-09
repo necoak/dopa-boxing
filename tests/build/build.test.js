@@ -59,17 +59,21 @@ test('dist に viewport の指定がある（スマホの縦画面）', () => {
 
 test('engine と ui は order.json の順に埋め込まれる', () => {
   build();
-  const html = fs.readFileSync(DIST, 'utf8');
   const order = [
     ...JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'engine', 'order.json'), 'utf8')).map((n) => `src/engine/${n}`),
     ...JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'order.json'), 'utf8')).map((n) => `src/ui/${n}`),
   ];
-  let at = -1;
-  for (const name of order) {
-    const found = html.indexOf(name);
-    assert.ok(found >= 0, `${name} が埋め込まれていない`);
-    assert.ok(found > at, `${name} の順が order.json と違う`);
-    at = found;
+  // 検査用の1枚には全部が入る。本番の1枚には自己テスト（src/ui/selftest*.js）だけが入らない（tests/build/two-files.test.js）
+  const isSelfTest = (name) => /^src\/ui\/selftest/.test(name);
+  for (const [file, names] of [[DIST_TEST, order], [DIST, order.filter((n) => !isSelfTest(n))]]) {
+    const html = fs.readFileSync(file, 'utf8');
+    let at = -1;
+    for (const name of names) {
+      const found = html.indexOf(`/* ---- ${name} ---- */`);
+      assert.ok(found >= 0, `${path.basename(file)} に ${name} が埋め込まれていない`);
+      assert.ok(found > at, `${path.basename(file)} の ${name} の順が order.json と違う`);
+      at = found;
+    }
   }
 });
 

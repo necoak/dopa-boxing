@@ -63,14 +63,22 @@
     if (known) root.removeAttribute('data-screen-unknown');
     else root.setAttribute('data-screen-unknown', want);
 
+    // 自己テストに渡す URL の引数（src/ui/testapi.js の ctx.params）
+    const q = params();
+    ui.params = { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest') };
+
+    let failure = null;
     try {
       renderBoot(root, Dopa.config);
       html.setAttribute('data-ready', '1');
     } catch (e) {
       html.setAttribute('data-ready', 'error');
       html.setAttribute('data-error', String(e && e.message ? e.message : e));
-      throw e;
+      failure = e;
     }
+    // 画面の描画で例外が出ても自己テストは走らせ、結果を DOM に残す（src/ui/selftest.js。検査用の1枚にだけ入る）
+    if (ui.params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
+    if (failure) throw failure;
   }
 
   ui.render = render;
