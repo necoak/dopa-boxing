@@ -1,6 +1,6 @@
 # ドパ拳 決定記録
 
-更新日：2026-12-09（D-051）
+更新日：2026-12-09（D-052）
 
 持ち主：記入はPM（M0 はPO）、決定はPO。ユーザーの決定は「ユーザー」と書く。
 
@@ -139,3 +139,4 @@
 | # | 決定 | 理由 | 日 |
 | --- | --- | --- | --- |
 | D-051 | **e2e が回せないセッションでも、qa が `tools/shot.mjs` で合格を出したタスクは「完了（宿題あり）」としてコミットする。** 回せなかったもの（基準画像、e2e のテストの初回の実行）は `docs/backlog.md` の M2 の節「e2e の宿題」の表に1行ずつ足し、タスクの状態の欄からその行を指す。e2e が回せるセッションになったら、PO は次の実装の回より先に宿題の回（e2e → qa → コミット）を入れる。M2 の総合検証（T-219）の前に、宿題を全部済ませる。最初の適用は T-201（H1：`title` の基準画像8枚、H2：`tests/e2e/entry.e2e.mjs` の初回の実行）。あわせて、T-201 の qa の指摘のうち、`selftest-title.js` の「押しても画面が変わらない」を外すことを T-203 の完了条件7に、知らない `?preset=` を見張る共通の自己テストを T-204 の完了条件2a に入れた（PM の判断） | このセッション（`charming-volta`）は環境のセットアップスクリプトが古く、`node_modules` がない（ユーザーの手作業 R2 が済んでいない）。宿題を状態の欄の文だけで持つと、どのタスクのどの画像が足りないかが散らばり、回せるセッションで漏れる。宿題を残したまま次のタスクの検証で `npm run e2e` を回すと、基準画像のない見本の画像を e2e が黙って書き足し、どのタスクの画像かが混ざる | 2026-12-09 |
+| D-052 | **`docs/api.md` に、M2 の画面が要るものを足した（足すだけ。消したもの・意味を変えたものはない。PM 承認）。** (1) E1：phase `titleChoice` の `view.choices` の `defend`・`moveUp` に `winChance`（勝つ見込みの目安。乱れと相手のスタイルの相性を入れない）と `strength`（`strengthBands` の言い方）。(2) E2：phase `advice` の `view.current` に `hopeless`（見込みが `hopelessRate` 未満の期が `hopelessTerms` 期続いた。毎期の終わりに数える。config に `career.advice.hopelessTerms: 2` を足す）、`refuseTrainingRate`、`leavesIfRefused`。(3) E3：`Dopa.engine.seniorBonus(state, ids)` と `view.seniorBonus`。計画の案（`chooseSeniors` を試しにかけた先の view を読む）から、入口を足す形に変えた。(4) E4：`view.condition`（`injury`・`noFight`・`classChange`・`transfer`）。(5) E5：`Dopa.engine.suggestName(state, n)`（`state.seed` と n だけで決まる。n と n+1 で必ず違う）。(6) 4節に画面名の列と、局面と1対1でない画面5つ（`title`・`fight`・`honor`・`book`・`howto`）。(7) 9節に `<html data-preset>`・`<html data-preset-unknown>`・`Dopa.ui.params`・画面の登録口 `Dopa.ui.registerScreen` と `ctx` の形（T-201 で dev-ui が決めたもの） | E1〜E5 は、画面を企画書どおりに作るのに view とイベントだけでは足りない値（`docs/backlog.md` の M2 の節「T-202 でエンジンに足すもの」）。画面に確率・上限・回数の計算をさせない（K5）。E3 を入口にしたのは、試しに `chooseSeniors` をかけるとジムの候補の抽選まで進み、画面が乱数の進んだ state を作ってしまうため。9節の3つは、`tools/shot.mjs`・e2e・自己テストがもう使っているのに約束に書かれていなかった（T-201 の qa の指摘 (2)） | 2026-12-09 |
