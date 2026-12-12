@@ -1,8 +1,10 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-12（M1.6 の issue 対応で PM が追記。M1 で PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-12（M1.6 の結果を実装に合わせて PM が追記。M1.6 の issue 対応で PM が追記。M1 で PM が追記。初版は M0 で PO が置いた）
 
 M1.6 で足したもの（PM 承認。`docs/decisions.md` D-060。issue #2〜#5）：操作 `reroll`、イベント `boxerRerolled`、`boxerCreated` の `reels`・`reroll`、view の `reroll`・`gacha`、モードの選択肢の `growthRate`、`Dopa.save` の `isFull`・`add`・`replace`・`remove`。これも**足すだけ**で、消したもの・意味を変えたものはない。各節の「M1.6 で足したもの」に書いた。実装するのは T-170〜T-172（`docs/backlog.md`）。
+
+M1.6 の結果で足したもの（PM。PO の決定 D-065・D-066、`docs/decisions.md` D-068・D-069）：拒否の理由 `modeLocked`、モードの選択肢の `usesReroll`・`locked`、引き直す前の決め直しの扱い（5節）、`Dopa.save` の細かい決まり（8節）。これも**足すだけ・広げるだけ**で、既存の名前は消していない。
 
 M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
@@ -56,8 +58,8 @@ Dopa.engine.actions(state) -> [action] // いま出せる操作（UI はこれ�
 
 | phase | 画面 | 出せる操作 |
 | --- | --- | --- |
-| `mode` | モード選択 | `chooseMode`、`back` |
-| `create` | 選手作成（入力） | `createBoxer`、`back` |
+| `mode` | モード選択 | `chooseMode`（選べないモードは出さない。M1.6、D-066）、`back` |
+| `create` | 選手作成（入力） | `createBoxer`（記録と違うモードで残り0なら `modeLocked`。M1.6、D-066）、`back` |
 | `created` | 選手作成（抽選の結果。ガチャの目） | `next`、`reroll`（引き直しが残っているときだけ。M1.6）、`back` |
 | `weightClass` | 階級選択 | `chooseWeightClass`、`back` |
 | `seniors` | 先輩選択 | `chooseSeniors`、`back` |
@@ -78,6 +80,7 @@ Dopa.engine.actions(state) -> [action] // いま出せる操作（UI はこれ�
 - `rankAnnounce` は、段階の最初の期と立場が変わった期だけ入る（序列のあるジムだけ）
 - 止まる画面は `state.queue`（待ち行列）に積む。`state.phase` は待ち行列の先頭で、空なら `term`。いまの画面に出す中身は `view.current`（待ち行列の先頭のデータ）に入る
 - `titleChoice` は毎期は出さない（企画書 V2）。王座を獲った期と、勇退の条件を満たした期に出る。それ以外の期は「防衛を続ける」とみなして `spin` で流す
+- 局面 `mode` で、もう選手を引いていて（抽選の記録がある）、記録と**別のモード**を選ぶと引き直しを1回使う。引き直しの残りが0なら、そのモードの `chooseMode` は `actions` に出ず、渡すと `rejected`（`reason: 'modeLocked'`）。局面 `create` の `createBoxer` も同じ守りで `modeLocked` を返す（M1.6、D-066。5節）
 
 ## 5. 操作（action）
 
@@ -105,8 +108,11 @@ Dopa.engine.actions(state) -> [action] // いま出せる操作（UI はこれ�
 - 出せるのは局面 `created` で、残りが1回以上のときだけ（`actions` に出る）。残り0で渡すと `rejected`（`reason: 'noRerollLeft'`）、ほかの局面では `rejected`（`notAllowed`）
 - 名前・スタイル・モードはそのまま。体格・7能力・成長型・天才型・最初から持つ特殊能力を、1回目と同じ抽選で、いまの乱数から引き直す。名前は引き直さない。局面は `created` のまま
 - 回数の上限は `Dopa.config.create.rerollMax`（3）。1つの state（`Dopa.engine.create` で作ったもの）の中で数え、`back` で戻っても戻らない。0 に戻るのは新しい state を作ったときだけ（画面ではタイトルまで戻ったとき）
-- 1回でも引き直したあとに `back` で `create` へ戻って `createBoxer` し直すと、**最後に引いた結果**が出る（名前とスタイルは決め直したもの。スタイルの+5 は新しいスタイルにかかる）。1回目の結果には戻れない（企画書「前の結果には戻れない」。D-061）
-- **引き直さなければ、乱数の進み方も結果も M1.6 の前と同じ**。バランスの測定（`Dopa.sim`）は引き直さない1回目の抽選で測る
+- **戻っても引き直しにはならない**（D-065。D-061 を広げた）：引き直す前でも後でも、`back` で `create`（や `mode`）へ戻って同じモードで `createBoxer` し直すと、**記録した結果**（引き直す前なら1回目、引き直したあとなら最後に引いた結果）が出る。抽選の乱数も id の乱数も引かない。名前とスタイルは決め直したもので、スタイルの+5 と、天才型の分・上限はかけ直す。新しく抽選するのは、`Dopa.engine.create` で作った新しい state の最初の `createBoxer` だけ。1人の選手で出る抽選の結果は「1回目＋引き直し3回」まで
+- **抽選の結果は、引いたときのモードに結びつく**（D-066）：`mode` まで戻って記録と**別のモード**を選び、`createBoxer` すると、記録を捨てて、いまの乱数からそのモードで新しく引く。これは**引き直しを1回使う**：イベントは `boxerRerolled` → `boxerCreated` →（特殊能力があれば）`perkGained`、`used` が1増える。id は変わらない。残りが0なら、別のモードの `chooseMode` は `actions` に出ず `rejected`（`modeLocked`）。画面は `view.choices` の `usesReroll`・`locked` で見せる（7節）
+- 決め直すときに名前が空なら、おまかせの名前のために乱数を引く（抽選の乱数は引かない）。同じシードでも、名前が空かどうかで以降の乱数が変わる
+- 引き直しの記録は `state.reroll = { used, last }`（`last.mode` は引いたときのモード）。これは state の内部の記録で、画面は読まない。画面は `view.reroll` と `view.gacha` を読む（D-069）
+- **引き直さず、`created` より前に戻って決め直さなければ、乱数の進み方も結果も M1.6 の前と同じ**。バランスの測定（`Dopa.sim`）は引き直さない1回目の抽選で測る
 
 ## 6. イベント（events）
 
@@ -124,7 +130,7 @@ UI は events を順に演出します。エンジンは、演出に要る値を
 | `fightResult` | `result`、`rounds`、`growth`、`record`（通算戦績）、`rankDelta`、`rankAfter` |
 | `titleWon` / `titleLost` / `titleDefended` | `title`、`weightClass`、`defenses` |
 | `injury` | `severity`、`label`、`effect` |
-| `perkGained` / `perkOvercome` / `perkInherited` | `perk`、`from`（継承のとき先輩） |
+| `perkGained` / `perkOvercome` / `perkInherited` | `perk`、`from`（継承のとき先輩。選手作成で持ったときは `'create'`。引き直し・決め直しでも `'create'`） |
 | `declined` | `changes`（能力ごとの下がり幅） |
 | `promoted` | `from`、`to` |
 | `challengeOffered` | `title`、`chance` |
@@ -150,7 +156,7 @@ M1.6 で足したイベントと項目（T-172）。
 
 | type | 主な中身 |
 | --- | --- |
-| `boxerRerolled` | `used`、`left`、`max`（引き直したあとの回数）。このあとに `boxerCreated` と、特殊能力があれば `perkGained` が続く |
+| `boxerRerolled` | `used`、`left`、`max`（引き直したあとの回数）。このあとに `boxerCreated` と、特殊能力があれば `perkGained`（`from: 'create'`）が続く。`reroll` の操作のときと、記録と別のモードで `createBoxer` したとき（D-066）に出る |
 | `boxerCreated`（足した項目） | `reels`（ガチャの目。形は7節の `view.gacha.reels` と同じ）、`reroll`（`{ max, used, left }`）。1回目の抽選でも引き直しでも付く |
 
 ## 7. view（画面が読む形）
@@ -203,7 +209,10 @@ M1.6 で足したイベントと項目（T-172）。
 - `gold` は、素質の目で、天才型かレアの特殊能力を持つときだけ true。ほかの目はいつも false
 - **成長型の手がかりを入れない**（成長型はプロテストまで伏せる）
 
-モード選択の選択肢（局面が `mode` の `view.choices`）は `{ key, label, note, abilityCap, growthRate }`。M1.6 で `growthRate`（経験値の基礎の倍率。`Dopa.config.modes` の値。通常 1.0）を足した。`abilityCap` は残すが、M1.6 からはどのモードも100（企画書14節。画面には出さない）。
+モード選択の選択肢（局面が `mode` の `view.choices`）は `{ key, label, note, abilityCap, growthRate, usesReroll, locked }`。M1.6 で `growthRate`（経験値の基礎の倍率。`Dopa.config.modes` の値。通常 1.0）を足した。`abilityCap` は残すが、M1.6 からはどのモードも100（企画書14節。画面には出さない）。
+
+- `usesReroll`（T-172、D-066）：そのモードを選んで決め直すと、引き直しを1回使う（もう選手を引いていて、引いたときと別のモード）。まだ選手を引いていない state と、引いたときと同じモードでは false
+- `locked`（T-172、D-066）：`usesReroll` が true で、引き直しの残りが0。そのモードは選べない（`actions` に `chooseMode` が出ない）。画面は、選べないことが分かる見た目で出す（押せるボタンにしない）
 
 ## 8. 保存
 
@@ -234,6 +243,8 @@ Dopa.save.remove(records, id) -> { ok, records, removed, reason }
 - `add`：名鑑が上限でなければ、末尾に足して `ok: true`
 - `replace`：`removeId` の選手を消し、残りの順を保ったまま、新しい選手を末尾に足す（件数は変わらない）。名鑑が上限でなくても動く。`removed` は消した記録
 - `remove`：`id` の選手を消す（名鑑の削除。残りの順を保つ）。`removed` は消した記録
+- 成功のときは `ok: true`、`reason: null`。`add` の返り値に `removed` はない。`replace`・`remove` が失敗したときの `removed` は null
+- `records` に null・undefined を渡したら、空の名鑑として扱う
 - 失敗のときは `ok: false` と `reason`。`reason` は次のどれか
 
 | reason | いつ | 返す関数 |
@@ -244,6 +255,8 @@ Dopa.save.remove(records, id) -> { ok, records, removed, reason }
 | `noRemoveId` | `removeId`・`id` が空か、文字列でない | `replace`・`remove` |
 | `notFound` | `removeId`・`id` の選手が名鑑にいない | `replace`・`remove` |
 
+- 理由が重なったときに返す順（先に当てはまったものを返す。T-171、D-068）：`add` は `noRecord` → `full` → `duplicateId`。`replace` は `noRecord` → `noRemoveId` → `notFound` → `duplicateId`。`remove` は `noRemoveId` → `notFound`
+- `replace` で、消す選手と同じ `id` の新しい選手は入れ替えてよい（`duplicateId` は消したあとの残りで見る）
 - `parse` は、50人を超えるデータも切り捨てずに全部返す（そのとき `isFull` は true。入れ替えで減らせる）
 - 大きさの目安：長いキャリアの選手50人の `serialize` が200,000文字以下、1人4,000文字以下（D-064。T-171 のテストで確かめる）
 - 上限のまま引退したときの流れ（UI）：結果カードのあとに「保存がいっぱい」の画面を出し、消す選手を選んで `replace`、または保存しないで終える。決めるまでは名鑑を書き換えない（企画書12節）
