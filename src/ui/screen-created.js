@@ -8,8 +8,8 @@
 // - 抽選の演出（体格と初期能力、天才型の金色の演出）は M4。M2 は止まった見た目だけ
 //
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
-// 出す値は view と config から取る（画面で計算し直さない）。〇〇の才の説明だけは view の note が空なので、
-// config（perks.talents の能力、reel の「大」の名前、perks.talentBigMultiplier）から文にする（エンジンに note を足す依頼を報告に書いた）
+// 出す値は view と config から取る（画面で計算し直さない）。特殊能力の説明は view.perks[].note、
+// 種類の名前は config.perks.kindLabels（T-221。D-059）
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -24,19 +24,6 @@
   function classLabels(config, keys) {
     return keys.map((k) => (findKey(config.weightClasses, k) || { label: k }).label).join('・');
   }
-
-  // 特殊能力の説明。view の note を使い、空のとき（〇〇の才）だけ config から文にする
-  function perkNote(config, perk) {
-    if (perk.note) return perk.note;
-    if (perk.kind !== 'talent') return '';
-    const def = findKey(config.perks.talents, perk.key);
-    const ability = def ? findKey(config.abilities, def.ability) : null;
-    const tier = findKey(config.reel.tiers, config.reel.bigTierFrom);
-    if (!ability || !tier) return '';
-    return ability.label + 'の' + tier.label + '以上の確率が' + config.perks.talentBigMultiplier + '倍';
-  }
-
-  const KIND_LABEL = { talent: '特殊能力', rare: 'レア', minus: 'マイナス' };
 
   function render(root, data, ctx) {
     const el = ui.parts.el;
@@ -96,10 +83,10 @@
         perks.appendChild(
           el('div', { class: 'created-perk created-perk-' + p.kind, 'data-perk': p.key, 'data-kind': p.kind }, [
             el('div', { class: 'created-perk-top' }, [
-              el('span', { class: 'created-perk-kind', 'data-nowrap': '', text: KIND_LABEL[p.kind] || '' }),
+              el('span', { class: 'created-perk-kind', 'data-nowrap': '', text: config.perks.kindLabels[p.kind] || '' }),
               label(p.label, { class: 'created-perk-name', 'data-nowrap': '' }),
             ]),
-            el('div', { class: 'created-perk-note', 'data-note': '', text: perkNote(config, p) }),
+            el('div', { class: 'created-perk-note', 'data-note': '', text: p.note }),
           ])
         );
       }

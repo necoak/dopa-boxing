@@ -1,7 +1,7 @@
 'use strict';
 // 先輩選択の画面だけの自己テスト（T-206）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
-// 正は view（Dopa.ui.game.current() の data.view）・data.saved（保存の記録）・config。画面がそれをそのまま出しているかを見る。
+// 正は view（Dopa.ui.game.current() の data.view。戦績は view.choices[].record、最高位は bestTitleLabel）と config。画面がそれをそのまま出しているかを見る。
 // 選ぶ・外す・上限・合計が変わる【動き】は、押して確かめる必要があるので e2e（tests/e2e/）が見る。
 
 (function (global) {
@@ -15,11 +15,6 @@
   function dataOf() {
     const data = ui.game.current();
     return data && data.view && data.view.phase === 'seniors' ? data : null;
-  }
-
-  function savedOf(data, id) {
-    for (const r of data.saved || []) if (r.id === id) return r;
-    return null;
   }
 
   // 割合の書き方（画面とは別に書く。0.045 → +4.5%）
@@ -44,14 +39,14 @@
       if (text(card.querySelector('[data-rank]')) !== c.rank) return who + 'の評価ランクが「' + text(card.querySelector('[data-rank]')) + '」（view は ' + c.rank + '）';
       const best = card.querySelector('[data-best]');
       if (!best || best.getAttribute('data-best') !== c.bestTitle || !text(best)) return who + 'の最高位がありません';
+      if (!c.bestTitleLabel || text(best) !== c.bestTitleLabel) return who + 'の最高位が「' + text(best) + '」（view は ' + c.bestTitleLabel + '）';
       const title = titles.filter((t) => t.key === c.bestTitle)[0];
-      if (title && text(best) !== title.label) return who + 'の最高位が「' + text(best) + '」（config は ' + title.label + '）';
+      if (title && c.bestTitleLabel !== title.label) return who + 'の最高位の表示名 ' + c.bestTitleLabel + ' が config の王座名 ' + title.label + ' と違います';
       if (!!title !== card.hasAttribute('data-champion')) return who + 'の王座経験者の印が違います';
-      const saved = savedOf(data, c.id);
-      if (!saved) return who + 'の保存の記録が data.saved にありません';
-      const r = saved.record;
+      const r = c.record;
+      if (!r) return who + 'の戦績が view.choices[].record にありません';
       const want = r.w + '勝' + r.l + '敗' + r.d + '分 ' + r.ko + 'KO';
-      if (text(card.querySelector('[data-record]')) !== want) return who + 'の戦績が「' + text(card.querySelector('[data-record]')) + '」（保存は ' + want + '）';
+      if (text(card.querySelector('[data-record]')) !== want) return who + 'の戦績が「' + text(card.querySelector('[data-record]')) + '」（view は ' + want + '）';
       const perks = Array.prototype.map.call(card.querySelectorAll('[data-perk]'), (n) => n.getAttribute('data-perk'));
       if (perks.join(',') !== c.perks.join(',')) return who + 'の特殊能力が ' + perks.join(',') + '（view は ' + c.perks.join(',') + '）';
       if (!c.perks.length && !card.querySelector('[data-perk-none]')) return who + 'に特殊能力が「なし」と出ていません';

@@ -10,7 +10,7 @@
 // - 「変えない」は cancel をかける（何も失わない）
 //
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
-// 出す値は view と config から取る。残りの回数は config.classShift.maxChanges から view.career.classChanges を引いたもの。
+// 出す値は view と config から取る。残りの回数は view.career.classChangesLeft（T-221。D-059）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -46,7 +46,7 @@
 
     const reason = el('p', { class: 'cc-reason' + (vacate ? ' cc-reason-vacate' : ''), 'data-reason': '', text: reasonText(config, view) });
 
-    const remaining = config.classShift.maxChanges - view.career.classChanges;
+    const remaining = view.career.classChangesLeft;
     const fact = (name, value, attrs) =>
       el('span', { class: 'cc-fact' }, [label(name, { class: 'cc-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'cc-fact-value', 'data-nowrap': '', text: value }, attrs))]);
     const facts = el('div', { class: 'cc-facts' }, [
@@ -56,7 +56,7 @@
 
     // 出せる操作（actions）にある階級だけ。いまの階級は押せないカード（div）にする
     const choices = view.choices.filter((c) => game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key));
-    const list = el('div', { class: 'wc-list cc-list' }, [ui.weightCard.columns()]);
+    const list = el('div', { class: 'wc-list cc-list' }, [ui.weightCard.columns(config)]);
     const armedText = (choice) => 'もう一度押すと、' + choice.label + 'に変えて' + (view.career.titleLabel || '王座') + 'を返上します';
     // 2回押しの組（ui.parts.confirmGroup）。1回目でそのカードだけを構えた状態にし、注意の文を替える（画面の高さは変えない）
     const group = ui.parts.confirmGroup((card) => {

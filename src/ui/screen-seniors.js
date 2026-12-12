@@ -11,11 +11,10 @@
 // - 選びかけは画面だけが持つ（エンジンには主ボタンで初めて渡す）。game.memo('seniors') に控え、ジム選択から戻ってきたときに出し直す。
 //   見本は data.draft.ids から始める（src/ui/presets.js の seniors:three）
 //
-// 状態（data）：src/ui/game.js の { state, view, actions, events }（と、あれば saved）。見本は src/ui/presets.js の表から作る。
-// 出す値は view.choices（docs/api.md 7節。Dopa.senior.describe の形）・view.seniorBonus・config から取る。
-// 戦績は view.choices にないので、data.saved（create に渡した保存した選手。Dopa.save の記録）を id で引いて出す
-// （エンジンに足してほしいもの：view.choices に record と、最高位の表示名。報告に書いた）。
-// 最高位の「国内ランカー」「ランカーに届かず」は config に表示名がないので、エンジンの結果カード（record.js）と同じ言い方をここに置く。
+// 状態（data）：src/ui/game.js の { state, view, actions, events }（と、あれば saved。この画面は読まない）。見本は src/ui/presets.js の表から作る。
+// 出す値は view.choices（docs/api.md 7節。Dopa.senior.describe の形と、E8 の record・bestTitleLabel）・view.seniorBonus・config から取る。
+// 戦績は view.choices[].record、最高位の表示名は view.choices[].bestTitleLabel（T-221。D-059）。data.saved は読まない
+// （data.saved を持ち越す進行は src/ui/game.js に残る）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -26,14 +25,10 @@
     return null;
   }
 
-  // 王座に届かなかった最高位の言い方（エンジンの結果カードの bestTitleLabel と同じ）
-  const BEST_BELOW_TITLE = { ranked: '国内ランカー', none: 'ランカーに届かず' };
-
-  // 最高位の表示名と、王座経験者か
-  function bestOf(config, key) {
-    const title = findKey(config.career.titles, key);
-    if (title) return { label: title.label, champion: true };
-    return { label: BEST_BELOW_TITLE[key] || BEST_BELOW_TITLE.none, champion: false };
+  // 最高位の表示名と、王座経験者か。表示名は呼ぶ側がエンジンから受け取ったもの（先輩選択は view.choices[].bestTitleLabel）を渡す。
+  // 王座経験者か（王座のキーか）だけを config.career.titles で見る
+  function bestOf(config, key, label) {
+    return { label: label || '', champion: !!findKey(config.career.titles, key) };
   }
 
   // 戦績（N勝N敗N分 NKO）。保存の記録の record から
@@ -67,12 +62,6 @@
     return { label: choice.affinityLabel || (def ? def.label : ''), rate: def ? def.rate : null };
   }
 
-  // 保存の記録を id で引く
-  function savedOf(data, id) {
-    for (const r of (data && data.saved) || []) if (r.id === id) return r;
-    return null;
-  }
-
   // 主ボタンの言い方
   function primaryText(count) {
     return count ? '先輩' + count + '人と進む' : '先輩なしで進む';
@@ -81,11 +70,10 @@
   ui.seniorCard = { bestOf: bestOf, recordText: recordText, percent: percent, perkOf: perkOf, affinityOf: affinityOf, primaryText: primaryText };
 
   // カード1枚
-  function card(config, data, choice) {
+  function card(config, choice) {
     const el = ui.parts.el;
     const label = ui.parts.label;
-    const best = bestOf(config, choice.bestTitle);
-    const saved = savedOf(data, choice.id);
+    const best = bestOf(config, choice.bestTitle, choice.bestTitleLabel);
     const aff = affinityOf(config, choice);
 
     const top = el('span', { class: 'sn-top' }, [
@@ -105,7 +93,7 @@
       el('span', { class: 'sn-fact' }, [label(name, { class: 'sn-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'sn-fact-value', 'data-nowrap': '', text: value }, attrs))]);
     const facts = el('span', { class: 'sn-facts' }, [
       fact('最高位', best.label, { 'data-best': choice.bestTitle }),
-      fact('戦績', saved ? recordText(saved.record) : '—', { 'data-record': '' }),
+      fact('戦績', choice.record ? recordText(choice.record) : '—', { 'data-record': '' }),
     ]);
 
     const perks = el('span', { class: 'sn-perks', 'data-perks': '' }, [label('特殊能力', { class: 'sn-fact-name', 'data-nowrap': '' })]);
@@ -173,7 +161,7 @@
     if (choices.length) {
       const list = el('div', { class: 'seniors-list scroll', 'data-list': '' });
       for (const c of choices) {
-        const node = card(config, data, c);
+        const node = card(config, c);
         node.addEventListener('click', () => toggle(c.id));
         cards.push(node);
         list.appendChild(node);

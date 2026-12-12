@@ -6191,19 +6191,6 @@ function classLabels(config, keys) {
 return keys.map((k) => (findKey(config.weightClasses, k) || { label: k }).label).join('・');
 }
 
-
-function perkNote(config, perk) {
-if (perk.note) return perk.note;
-if (perk.kind !== 'talent') return '';
-const def = findKey(config.perks.talents, perk.key);
-const ability = def ? findKey(config.abilities, def.ability) : null;
-const tier = findKey(config.reel.tiers, config.reel.bigTierFrom);
-if (!ability || !tier) return '';
-return ability.label + 'の' + tier.label + '以上の確率が' + config.perks.talentBigMultiplier + '倍';
-}
-
-const KIND_LABEL = { talent: '特殊能力', rare: 'レア', minus: 'マイナス' };
-
 function render(root, data, ctx) {
 const el = ui.parts.el;
 const label = ui.parts.label;
@@ -6262,10 +6249,10 @@ for (const p of view.perks) {
 perks.appendChild(
 el('div', { class: 'created-perk created-perk-' + p.kind, 'data-perk': p.key, 'data-kind': p.kind }, [
 el('div', { class: 'created-perk-top' }, [
-el('span', { class: 'created-perk-kind', 'data-nowrap': '', text: KIND_LABEL[p.kind] || '' }),
+el('span', { class: 'created-perk-kind', 'data-nowrap': '', text: config.perks.kindLabels[p.kind] || '' }),
 label(p.label, { class: 'created-perk-name', 'data-nowrap': '' }),
 ]),
-el('div', { class: 'created-perk-note', 'data-note': '', text: perkNote(config, p) }),
+el('div', { class: 'created-perk-note', 'data-note': '', text: p.note }),
 ])
 );
 }
@@ -6306,16 +6293,10 @@ render: render,
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
-
-
-const METERS = [
-{ key: 'depth', label: '国内の層' },
-{ key: 'worldWall', label: '世界の壁' },
-{ key: 'koRate', label: 'KO' },
-];
 
 function findKey(list, key) {
 for (const x of list || []) if (x.key === key) return x;
@@ -6361,10 +6342,10 @@ return parts.length ? parts.join('・') : 'ペナルティなし';
 }
 
 
-function columns() {
+function columns(config) {
 const el = ui.parts.el;
 const row = el('div', { class: 'wc-columns', 'aria-hidden': 'true' }, [el('span', { class: 'wc-columns-blank' })]);
-for (const m of METERS) row.appendChild(ui.parts.label(m.label, { class: 'wc-column', 'data-column': m.key, 'data-nowrap': '' }));
+for (const m of config.weightClassTraits) row.appendChild(ui.parts.label(m.label, { class: 'wc-column', 'data-column': m.key, 'data-nowrap': '' }));
 return row;
 }
 
@@ -6381,7 +6362,7 @@ if (o.kg) sub.appendChild(el('span', { class: 'wc-kg', 'data-kg': '', 'data-nowr
 const nodes = [
 el('span', { class: 'wc-name' }, [ui.parts.label(choice.label, { class: 'wc-label', 'data-nowrap': '' }), sub]),
 ];
-for (const m of METERS) {
+for (const m of config.weightClassTraits) {
 const value = choice[m.key];
 const meter = el('span', { class: 'wc-meter', 'data-meter': m.key, 'data-value': String(value), style: '--f:' + position(config, m.key, value) }, [
 el('span', { class: 'wc-bar' }, [el('span', { class: 'wc-fill' })]),
@@ -6394,7 +6375,7 @@ if (penalty) nodes.push(el('span', { class: 'wc-penalty', 'data-penalty': '', te
 return nodes;
 }
 
-ui.weightCard = { METERS: METERS, columns: columns, body: cardBody, penaltyText: penaltyText, koText: koText, position: position };
+ui.weightCard = { columns: columns, body: cardBody, penaltyText: penaltyText, koText: koText, position: position };
 
 function render(root, data, ctx) {
 const el = ui.parts.el;
@@ -6415,7 +6396,7 @@ const facts = el('div', { class: 'weight-facts' }, [fact('身長', boxer.height 
 const choices = view.choices.filter((c) => game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key));
 const primary = choices.filter((c) => c.fit)[0] || null;
 
-const list = el('div', { class: 'wc-list' }, [columns()]);
+const list = el('div', { class: 'wc-list' }, [columns(config)]);
 for (const c of choices) {
 const action = game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key);
 const attrs = { type: 'button', class: 'wc-card' + (c.fit ? ' wc-card-fit' : '') + (c === primary ? ' wc-card-primary' : ''), 'data-weight': c.key, 'data-diff': String(c.diff) };
@@ -6490,7 +6471,7 @@ const head = ui.parts.header('階級の変更', null);
 
 const reason = el('p', { class: 'cc-reason' + (vacate ? ' cc-reason-vacate' : ''), 'data-reason': '', text: reasonText(config, view) });
 
-const remaining = config.classShift.maxChanges - view.career.classChanges;
+const remaining = view.career.classChangesLeft;
 const fact = (name, value, attrs) =>
 el('span', { class: 'cc-fact' }, [label(name, { class: 'cc-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'cc-fact-value', 'data-nowrap': '', text: value }, attrs))]);
 const facts = el('div', { class: 'cc-facts' }, [
@@ -6500,7 +6481,7 @@ fact('変えられる残り', remaining + '回', { 'data-remaining': '' }),
 
 
 const choices = view.choices.filter((c) => game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key));
-const list = el('div', { class: 'wc-list cc-list' }, [ui.weightCard.columns()]);
+const list = el('div', { class: 'wc-list cc-list' }, [ui.weightCard.columns(config)]);
 const armedText = (choice) => 'もう一度押すと、' + choice.label + 'に変えて' + (view.career.titleLabel || '王座') + 'を返上します';
 
 const group = ui.parts.confirmGroup((card) => {
@@ -6564,7 +6545,6 @@ render: render,
 
 
 
-
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -6575,13 +6555,9 @@ return null;
 }
 
 
-const BEST_BELOW_TITLE = { ranked: '国内ランカー', none: 'ランカーに届かず' };
 
-
-function bestOf(config, key) {
-const title = findKey(config.career.titles, key);
-if (title) return { label: title.label, champion: true };
-return { label: BEST_BELOW_TITLE[key] || BEST_BELOW_TITLE.none, champion: false };
+function bestOf(config, key, label) {
+return { label: label || '', champion: !!findKey(config.career.titles, key) };
 }
 
 
@@ -6616,12 +6592,6 @@ return { label: choice.affinityLabel || (def ? def.label : ''), rate: def ? def.
 }
 
 
-function savedOf(data, id) {
-for (const r of (data && data.saved) || []) if (r.id === id) return r;
-return null;
-}
-
-
 function primaryText(count) {
 return count ? '先輩' + count + '人と進む' : '先輩なしで進む';
 }
@@ -6629,11 +6599,10 @@ return count ? '先輩' + count + '人と進む' : '先輩なしで進む';
 ui.seniorCard = { bestOf: bestOf, recordText: recordText, percent: percent, perkOf: perkOf, affinityOf: affinityOf, primaryText: primaryText };
 
 
-function card(config, data, choice) {
+function card(config, choice) {
 const el = ui.parts.el;
 const label = ui.parts.label;
-const best = bestOf(config, choice.bestTitle);
-const saved = savedOf(data, choice.id);
+const best = bestOf(config, choice.bestTitle, choice.bestTitleLabel);
 const aff = affinityOf(config, choice);
 
 const top = el('span', { class: 'sn-top' }, [
@@ -6653,7 +6622,7 @@ const fact = (name, value, attrs) =>
 el('span', { class: 'sn-fact' }, [label(name, { class: 'sn-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'sn-fact-value', 'data-nowrap': '', text: value }, attrs))]);
 const facts = el('span', { class: 'sn-facts' }, [
 fact('最高位', best.label, { 'data-best': choice.bestTitle }),
-fact('戦績', saved ? recordText(saved.record) : '—', { 'data-record': '' }),
+fact('戦績', choice.record ? recordText(choice.record) : '—', { 'data-record': '' }),
 ]);
 
 const perks = el('span', { class: 'sn-perks', 'data-perks': '' }, [label('特殊能力', { class: 'sn-fact-name', 'data-nowrap': '' })]);
@@ -6721,7 +6690,7 @@ let totalValue = null;
 if (choices.length) {
 const list = el('div', { class: 'seniors-list scroll', 'data-list': '' });
 for (const c of choices) {
-const node = card(config, data, c);
+const node = card(config, c);
 node.addEventListener('click', () => toggle(c.id));
 cards.push(node);
 list.appendChild(node);
@@ -6807,9 +6776,6 @@ return null;
 }
 
 
-const STAR_LABELS = { training: '練習', insight: '開花', matchmaking: 'マッチメイク', safety: '安全' };
-
-
 function starMax(config) {
 let max = 0;
 for (const g of config.gyms) for (const k of Object.keys(g.stars || {})) if (g.stars[k] > max) max = g.stars[k];
@@ -6824,13 +6790,6 @@ return String(Math.round(rate * 100)) + '%';
 
 function times(rate) {
 return '×' + String(Number(rate.toFixed(2)));
-}
-
-
-function trainingWord(def) {
-if (def && def.trainingByRecovery) return '回復力次第';
-if (def && def.lottery) return '毎期抽選';
-return '—';
 }
 
 
@@ -6857,16 +6816,19 @@ label(choice.label, { class: 'gy-kind gy-kind-' + choice.key, 'data-kind': '', '
 const note = el('span', { class: 'gy-note', 'data-note': '', text: choice.note });
 
 const stars = el('span', { class: 'gy-stars', 'data-stars': '' });
-for (const key of Object.keys(choice.stars)) {
+
+for (const item of config.gymStars) {
+const key = item.key;
+if (!(key in choice.stars)) continue;
 const n = choice.stars[key];
 const value =
 n === null
-? el('span', { class: 'gy-star-word', 'data-star-word': '', 'data-nowrap': '', text: trainingWord(def) })
+? el('span', { class: 'gy-star-word', 'data-star-word': '', 'data-nowrap': '', text: choice.trainingNote || '—' })
 : el('span', { class: 'gy-star-value', 'data-star-count': String(n), 'data-nowrap': '', 'aria-label': n + '/' + max }, [
 el('span', { class: 'gy-star-on', text: '★'.repeat(n) }),
 el('span', { class: 'gy-star-off', text: '★'.repeat(Math.max(0, max - n)) }),
 ]);
-stars.appendChild(el('span', { class: 'gy-star', 'data-star': key }, [label(STAR_LABELS[key] || key, { class: 'gy-star-name', 'data-nowrap': '' }), value]));
+stars.appendChild(el('span', { class: 'gy-star', 'data-star': key }, [label(item.label, { class: 'gy-star-name', 'data-nowrap': '' }), value]));
 }
 
 
@@ -6983,11 +6945,6 @@ const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
 
 
-const RANK_LABELS = { ace: 'エース', second: '二番手', buried: '埋もれ' };
-
-const RANK_NOTES = { ace: 'ジムのいちばん手。いい興行と相手が先に回ってくる', second: 'エースの次。ふつうに試合が組まれる', buried: 'ほかの選手に埋もれた。良い興行は先に上へ回る' };
-
-
 function times(rate) {
 return '×' + String(Number(Number(rate).toFixed(2)));
 }
@@ -6995,13 +6952,6 @@ return '×' + String(Number(Number(rate).toFixed(2)));
 
 function percent(rate) {
 return String(Math.round(rate * 100)) + '%';
-}
-
-
-function opponentText(bonus) {
-if (bonus < 0) return '相手を選べる';
-if (bonus > 0) return '不利な相手';
-return 'ふつうの相手';
 }
 
 function rankOf(view) {
@@ -7026,16 +6976,16 @@ el('span', { class: 'gr-class', 'data-class': '', 'data-nowrap': '', text: view.
 
 const badge = el('div', { class: 'gr-badge gr-badge-' + rank, 'data-rank': rank || '' }, [
 el('span', { class: 'gr-badge-lead', 'data-nowrap': '', text: 'ジムでの立場は' }),
-el('span', { class: 'gr-rank', 'data-rank-label': '', 'data-nowrap': '', text: RANK_LABELS[rank] || '—' }),
-el('span', { class: 'gr-note', 'data-rank-note': '', text: RANK_NOTES[rank] || '' }),
+el('span', { class: 'gr-rank', 'data-rank-label': '', 'data-nowrap': '', text: row.label || '—' }),
+el('span', { class: 'gr-note', 'data-rank-note': '', text: row.note || '' }),
 ]);
 
 const fact = (name, value, attrs) =>
 el('div', { class: 'gr-fact' }, [label(name, { class: 'gr-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'gr-fact-value', 'data-nowrap': '', text: value }, attrs || {}))]);
 const facts = [
 fact('練習の伸び', times(view.gym.trainingRate), { 'data-training-rate': '' }),
-fact('試合の相手', opponentText(row.opponentBonus || 0), { 'data-opponent': '' }),
-fact('挑戦の声', times(row.matchmaking === undefined ? 1 : row.matchmaking), { 'data-matchmaking': '' }),
+fact('試合の相手', row.opponentLabel || '', { 'data-opponent': '' }),
+fact('挑戦の声', times(view.gym.matchmakingRate), { 'data-matchmaking': '' }),
 ];
 if (row.noFightRate) facts.push(fact('試合が組まれない期', percent(row.noFightRate), { 'data-nofight': '' }));
 const effects = el('div', { class: 'gr-facts', 'data-effects': '' }, facts);

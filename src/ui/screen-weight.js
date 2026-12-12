@@ -7,7 +7,8 @@
 // - 「戻る」は画面の上の行で、back をかけて選手作成（抽選の結果）へ
 //
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
-// 出す値は view.choices と config から取る（画面で計算し直さない）。バーの長さは、その値を config.weightClasses の
+// 出す値は view.choices と config から取る（画面で計算し直さない）。3つの違いの列の名前と順は config.weightClassTraits
+// （key は view.choices の項目名。T-221。D-059）。バーの長さは、その値を config.weightClasses の
 // 全階級の最小〜最大の中に置いた位置（見比べるための目盛り。ゲームの数値ではない）。
 //
 // カードの中身（階級名・札・バー・ペナルティ）は、階級の変更の画面（screen-classchange.js）でも使うので、
@@ -16,13 +17,6 @@
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
-
-  // 3つの違い（列の順）。key は view.choices の項目名、label は列の見出し
-  const METERS = [
-    { key: 'depth', label: '国内の層' },
-    { key: 'worldWall', label: '世界の壁' },
-    { key: 'koRate', label: 'KO' },
-  ];
 
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;
@@ -67,11 +61,11 @@
     return parts.length ? parts.join('・') : 'ペナルティなし';
   }
 
-  // 列の見出し（カードのバーと同じ列）
-  function columns() {
+  // 列の見出し（カードのバーと同じ列。名前と順は config.weightClassTraits）
+  function columns(config) {
     const el = ui.parts.el;
     const row = el('div', { class: 'wc-columns', 'aria-hidden': 'true' }, [el('span', { class: 'wc-columns-blank' })]);
-    for (const m of METERS) row.appendChild(ui.parts.label(m.label, { class: 'wc-column', 'data-column': m.key, 'data-nowrap': '' }));
+    for (const m of config.weightClassTraits) row.appendChild(ui.parts.label(m.label, { class: 'wc-column', 'data-column': m.key, 'data-nowrap': '' }));
     return row;
   }
 
@@ -88,7 +82,7 @@
     const nodes = [
       el('span', { class: 'wc-name' }, [ui.parts.label(choice.label, { class: 'wc-label', 'data-nowrap': '' }), sub]),
     ];
-    for (const m of METERS) {
+    for (const m of config.weightClassTraits) {
       const value = choice[m.key];
       const meter = el('span', { class: 'wc-meter', 'data-meter': m.key, 'data-value': String(value), style: '--f:' + position(config, m.key, value) }, [
         el('span', { class: 'wc-bar' }, [el('span', { class: 'wc-fill' })]),
@@ -101,7 +95,7 @@
     return nodes;
   }
 
-  ui.weightCard = { METERS: METERS, columns: columns, body: cardBody, penaltyText: penaltyText, koText: koText, position: position };
+  ui.weightCard = { columns: columns, body: cardBody, penaltyText: penaltyText, koText: koText, position: position };
 
   function render(root, data, ctx) {
     const el = ui.parts.el;
@@ -122,7 +116,7 @@
     const choices = view.choices.filter((c) => game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key));
     const primary = choices.filter((c) => c.fit)[0] || null;
 
-    const list = el('div', { class: 'wc-list' }, [columns()]);
+    const list = el('div', { class: 'wc-list' }, [columns(config)]);
     for (const c of choices) {
       const action = game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key);
       const attrs = { type: 'button', class: 'wc-card' + (c.fit ? ' wc-card-fit' : '') + (c === primary ? ' wc-card-primary' : ''), 'data-weight': c.key, 'data-diff': String(c.diff) };

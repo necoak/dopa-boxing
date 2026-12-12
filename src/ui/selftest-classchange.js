@@ -38,13 +38,14 @@
     return { ok: true, detail: 'いまの階級は ' + view.boxer.weightClassLabel };
   }, { screen: 'classchange' });
 
-  // 変えた期の練習の倍率は config.classShift.changeTrainingRate、残りの回数は上限から変えた回数を引いたもの
+  // 変えた期の練習の倍率は config.classShift.changeTrainingRate、残りの回数は view.career.classChangesLeft
   ui.registerSelfTest('階級の変更：変えた期の練習の倍率と、変えられる残りの回数', function (ctx) {
     const view = viewOf();
     if (!view) return '画面の状態が読めません';
     const rate = text(ctx.root.querySelector('[data-training-rate]'));
     if (rate !== '×' + Dopa.config.classShift.changeTrainingRate) return '練習の倍率が「' + rate + '」';
-    const left = Dopa.config.classShift.maxChanges - view.career.classChanges;
+    const left = view.career.classChangesLeft;
+    if (typeof left !== 'number' || left < 0) return 'view.career.classChangesLeft が 0 以上の数ではありません（' + left + '）';
     const remaining = text(ctx.root.querySelector('[data-remaining]'));
     if (remaining !== left + '回') return '残りの回数が「' + remaining + '」（狙いは ' + left + '回）';
     return { ok: true, detail: rate + '・残り ' + remaining };

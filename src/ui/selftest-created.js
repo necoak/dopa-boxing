@@ -78,8 +78,10 @@
       const row = ctx.root.querySelector('[data-perk="' + p.key + '"]');
       if (!row) return p.label + ' がありません';
       if (text(row.querySelector('.created-perk-name')) !== p.label) return p.key + ' の名前が違います';
-      if (!text(row.querySelector('[data-note]'))) return p.label + ' の説明が空です';
-      if (p.note && text(row.querySelector('[data-note]')) !== p.note) return p.label + ' の説明が view と違います';
+      if (!p.note) return p.label + ' の説明が view で空です';
+      if (text(row.querySelector('[data-note]')) !== p.note) return p.label + ' の説明が view と違います';
+      const kindLabel = Dopa.config.perks.kindLabels[p.kind];
+      if (!kindLabel || text(row.querySelector('.created-perk-kind')) !== kindLabel) return p.label + ' の種類の名前が config.perks.kindLabels と違います';
       if (row.getAttribute('data-kind') !== p.kind) return p.label + ' の種類の印が違います';
       seen.push(p.label + '（' + p.kind + '）');
     }

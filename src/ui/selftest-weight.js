@@ -45,7 +45,10 @@
   ui.registerSelfTest('階級選択：国内の層・世界の壁・KOのバーが、値の大きさの順に長い', function (ctx) {
     const view = viewOf();
     if (!view) return '画面の状態が読めません';
-    const meters = ui.weightCard.METERS;
+    // 列の名前と順は config.weightClassTraits
+    const meters = Dopa.config.weightClassTraits;
+    const order = Array.prototype.map.call(ctx.root.querySelectorAll('[data-column]'), (n) => n.getAttribute('data-column'));
+    if (order.join(',') !== meters.map((m) => m.key).join(',')) return '列の並びが ' + order.join(',') + '（config.weightClassTraits は ' + meters.map((m) => m.key).join(',') + '）';
     for (const m of meters) {
       const heads = ctx.root.querySelectorAll('[data-column="' + m.key + '"]');
       if (heads.length !== 1 || text(heads[0]) !== m.label) return '列の見出し「' + m.label + '」がありません';

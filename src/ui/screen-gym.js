@@ -1,9 +1,9 @@
 'use strict';
 // ジム選択の画面（企画書6節「ジム選択の画面」・17節「画面一覧」のジム選択。T-207）。始めるまでの画面（縦に1画面に収める）。
 // 上の行に「戻る」と見出し。ジムのカード3枚（ジム名、種類、ひとこと、★4項目：練習・開花・マッチメイク・安全、目安の行）。
-// - ★は view.choices の stars をそのまま出す（★の数の上限は config.gyms の★の最大）。練習の★がないジム（stars.training が null）は、
-//   根性ジム（config のジムに trainingByRecovery がある）なら「回復力次第」と、いまの回復力での練習の倍率（view の trainingRate）、
-//   出稽古ジム（config のジムに lottery がある）なら「毎期抽選」
+// - ★は view.choices の stars をそのまま出す（★の数の上限は config.gyms の★の最大）。項目の名前と並びは config.gymStars。
+//   練習の★がないジム（stars.training が null）は、view.choices の trainingNote（根性ジム「回復力次第」・出稽古ジム「毎期抽選」）。
+//   根性ジム（config のジムに trainingByRecovery がある）は、いまの回復力での練習の倍率（view の trainingRate）も出す
 // - 序列のあるジム（aceChance が null でない）は「エース N%・二番手以上 N%」の目安（aceChance・secondChance をそのまま%に）
 // - 確認の要るカード（needsConfirm）は2回押し（data-confirm。ui.parts.confirmGroup）。1回目でそのカードを構えて（data-armed）
 //   カードの中の注意の行を「もう一度押すと…」に替え、2回目で決まる。ほかの確認の要るカードを押すと構えが移る
@@ -24,9 +24,6 @@
     return null;
   }
 
-  // ★4項目の名前（並びは view.choices の stars のキーの順）
-  const STAR_LABELS = { training: '練習', insight: '開花', matchmaking: 'マッチメイク', safety: '安全' };
-
   // ★の数の上限（config.gyms の★の最大。画面に数を書かない）
   function starMax(config) {
     let max = 0;
@@ -42,13 +39,6 @@
   // 倍率の書き方（0.874 → 「×0.87」。小数2桁まで）
   function times(rate) {
     return '×' + String(Number(rate.toFixed(2)));
-  }
-
-  // 練習の★がないジムの言い方（config のジムの定義で分ける）
-  function trainingWord(def) {
-    if (def && def.trainingByRecovery) return '回復力次第';
-    if (def && def.lottery) return '毎期抽選';
-    return '—';
   }
 
   // いちばん下に置くカード（主ボタン）
@@ -75,16 +65,19 @@
     const note = el('span', { class: 'gy-note', 'data-note': '', text: choice.note });
 
     const stars = el('span', { class: 'gy-stars', 'data-stars': '' });
-    for (const key of Object.keys(choice.stars)) {
+    // ★4項目の名前と並びは config.gymStars（キーは view.choices の stars のキー）
+    for (const item of config.gymStars) {
+      const key = item.key;
+      if (!(key in choice.stars)) continue;
       const n = choice.stars[key];
       const value =
         n === null
-          ? el('span', { class: 'gy-star-word', 'data-star-word': '', 'data-nowrap': '', text: trainingWord(def) })
+          ? el('span', { class: 'gy-star-word', 'data-star-word': '', 'data-nowrap': '', text: choice.trainingNote || '—' })
           : el('span', { class: 'gy-star-value', 'data-star-count': String(n), 'data-nowrap': '', 'aria-label': n + '/' + max }, [
               el('span', { class: 'gy-star-on', text: '★'.repeat(n) }),
               el('span', { class: 'gy-star-off', text: '★'.repeat(Math.max(0, max - n)) }),
             ]);
-      stars.appendChild(el('span', { class: 'gy-star', 'data-star': key }, [label(STAR_LABELS[key] || key, { class: 'gy-star-name', 'data-nowrap': '' }), value]));
+      stars.appendChild(el('span', { class: 'gy-star', 'data-star': key }, [label(item.label, { class: 'gy-star-name', 'data-nowrap': '' }), value]));
     }
 
     // 目安の行：序列のあるジムは目安、根性ジムはいまの練習の倍率、ほかは序列なし

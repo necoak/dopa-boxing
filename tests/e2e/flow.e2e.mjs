@@ -526,7 +526,7 @@ test('flow weight back', async ({ app, browser }) => {
   await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', 'もう一度「先輩なしで進む」');
   await setScale(browser, 100); // gymrank を自動で進ませない（「次へ」で進むことを見る）
   // 主ボタンのジム（完了条件1）：町ジムに確認が要らなければ町ジム、要れば確認の要らない最初のジム。いちばん下に置く。
-  // このシードと操作の並びでは、町ジムに確認が要る（序列のない科学ジムが主ボタン。gym の候補は先輩選択から進むたびに引き直される）
+  // gym の候補は、一度引いたら戻っても引き直さない（E13。D-060。T-220 から）。戻ったあとも、上で見た gym と同じ候補（flow gym same candidates が見る）
   let g = await readGym(browser);
   const town = g.choices.find((x) => x.key === 'town');
   const want = town && !town.needsConfirm ? 'town' : (g.choices.find((x) => !x.needsConfirm) || {}).key;
@@ -1072,6 +1072,71 @@ const readGym = (browser) => browser.evaluate(() => {
     nofight: !!app.querySelector('[data-nofight]'),
     html: app.outerHTML,
   };
+});
+
+// gym の候補3つ：view.choices（キーと名前）と、画面のカード（data-gym と名前の文字）を並びのまま読む
+const readGymCandidates = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const cur = globalThis.Dopa.ui.game.current();
+  const v = cur && cur.view;
+  return {
+    screen: app.getAttribute('data-screen'),
+    phase: cur ? cur.state.phase : null,
+    view: v && v.choices ? v.choices.map((c) => ({ key: c.key, name: c.name })) : [],
+    cards: Array.from(app.querySelectorAll('[data-gym]')).map((n) => {
+      const name = n.querySelector('[data-gym-name]');
+      return { key: n.getAttribute('data-gym'), name: name ? name.textContent.trim() : null };
+    }),
+  };
+});
+
+// T-220 の E13【動き】（docs/api.md 5節。PO の決定 D-060。割り当て表の回19）：ジムの候補（3つのジムと、その名前）は、
+// 一度引いたら戻っても引き直さない。本物のゲーム（シード13）で gym を開き、
+// (1) gym の「戻る」→ seniors で決め直す、(2) さらに weight まで戻って階級を選び直す、(3) created まで戻って「次へ」から進み直す、
+// のどれでも、gym の候補3つ（view.choices のキーと名前と順）が最初と同じ。画面のカードも最初と同じ並びと名前
+test('flow gym same candidates', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await toCreate(app, browser, 13);
+  await tap(browser, '#app [data-action="decide"][data-primary]', '「決定」');
+  await tap(browser, '#app [data-action="next"][data-primary]', 'created の「次へ」');
+  await tap(browser, '#app [data-weight][data-primary]', 'weight の主ボタンのカード');
+  await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', '「先輩なしで進む」');
+  const first = await readGymCandidates(browser);
+  expect.soft({ screen: first.screen, phase: first.phase, count: first.view.length }, '最初の gym').toEqual({ screen: 'gym', phase: 'gym', count: 3 });
+  expect.soft(first.view.every((c) => typeof c.name === 'string' && c.name.length > 0), '候補に名前がある').toBe(true);
+  const byKey = (list) => list.slice().sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  // カードの並びは view.choices の順で、主ボタンのジムだけいちばん下（T-207）。だから比べるのは中身（キーと名前）
+  expect.soft(byKey(first.cards), '最初の gym：カードのキーと名前が view.choices と同じ').toEqual(byKey(first.view));
+
+  const same = (now, where) => {
+    expect.soft({ screen: now.screen, phase: now.phase }, `${where}：画面`).toEqual({ screen: 'gym', phase: 'gym' });
+    expect.soft(now.view, `${where}：view.choices の候補（キーと名前と順）が最初と同じ`).toEqual(first.view);
+    expect.soft(now.cards, `${where}：カードの並びと名前が最初と同じ`).toEqual(first.cards);
+  };
+
+  // (1) gym → seniors → gym
+  await tap(browser, '#app button[data-action="back"]', 'gym の「戻る」');
+  await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', 'もう一度「先輩なしで進む」');
+  same(await readGymCandidates(browser), 'seniors で決め直したあと');
+
+  // (2) gym → seniors → weight → seniors → gym
+  await tap(browser, '#app button[data-action="back"]', 'gym の「戻る」');
+  await tap(browser, '#app button[data-action="back"]', 'seniors の「戻る」');
+  await tap(browser, '#app [data-weight][data-primary]', 'もう一度 weight の主ボタンのカード');
+  await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', 'もう一度「先輩なしで進む」');
+  same(await readGymCandidates(browser), 'weight まで戻って進み直したあと');
+
+  // (3) gym → seniors → weight → created → weight → seniors → gym
+  await tap(browser, '#app button[data-action="back"]', 'gym の「戻る」');
+  await tap(browser, '#app button[data-action="back"]', 'seniors の「戻る」');
+  await tap(browser, '#app button[data-action="back"]', 'weight の「戻る」');
+  await tap(browser, '#app [data-action="next"][data-primary]', 'もう一度 created の「次へ」');
+  await tap(browser, '#app [data-weight][data-primary]', 'もう一度 weight の主ボタンのカード');
+  await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', 'もう一度「先輩なしで進む」');
+  same(await readGymCandidates(browser), 'created まで戻って進み直したあと');
+
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
 });
 
 // gym の見た目を測る（2回押しの1回目で画面がずれないか、構えたカードが見分けられるか、注意の行が切れないか）

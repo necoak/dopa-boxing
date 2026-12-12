@@ -16,23 +16,26 @@
     return data && data.view && data.view.phase === 'rankAnnounce' ? data : null;
   }
 
-  const LABELS = { ace: 'エース', second: '二番手', buried: '埋もれ' };
   const times = (rate) => '×' + Number(Number(rate).toFixed(2));
 
-  // 立場の名前が view.current.rank のもの
+  // 立場の名前とひとことが、view.current.rank の立場の config.gymRank の label・note
   ui.registerSelfTest('序列の発表：立場の名前', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
     const rank = data.view.current && data.view.current.rank;
-    if (!LABELS[rank]) return '立場が読めません: ' + rank;
+    const row = Dopa.config.gymRank[rank];
+    if (!row || !row.label) return '立場が読めません: ' + rank;
     const shown = text(ctx.root.querySelector('[data-rank-label]'));
-    if (shown !== LABELS[rank]) return '立場が「' + shown + '」（view は ' + rank + '）';
+    if (shown !== row.label) return '立場が「' + shown + '」（config.gymRank.' + rank + '.label は ' + row.label + '）';
+    const note = text(ctx.root.querySelector('[data-rank-note]'));
+    if (!row.note || note !== row.note) return '立場のひとことが「' + note + '」（config.gymRank.' + rank + '.note は ' + row.note + '）';
     if (ctx.root.querySelector('[data-rank]').getAttribute('data-rank') !== rank) return '札の目印が違います';
     if (text(ctx.root.querySelector('[data-gym-name]')) !== data.view.gym.name) return 'ジム名が違います';
     return { ok: true, detail: shown };
   }, { screen: 'gymrank' });
 
-  // 効き方：練習の伸びは view.gym.trainingRate、挑戦の声は config.gymRank の立場の matchmaking、試合が組まれない期は noFightRate があるときだけ
+  // 効き方：練習の伸びは view.gym.trainingRate、挑戦の声は view.gym.matchmakingRate、試合の相手は config.gymRank の立場の opponentLabel、
+  // 試合が組まれない期は noFightRate があるときだけ
   ui.registerSelfTest('序列の発表：練習と試合への効き方が view と config のまま', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
@@ -41,11 +44,10 @@
     const rate = text(ctx.root.querySelector('[data-training-rate]'));
     if (rate !== times(data.view.gym.trainingRate)) return '練習の伸びが「' + rate + '」（view は ' + data.view.gym.trainingRate + '）';
     const mm = text(ctx.root.querySelector('[data-matchmaking]'));
-    if (mm !== times(row.matchmaking === undefined ? 1 : row.matchmaking)) return '挑戦の声が「' + mm + '」';
+    if (typeof data.view.gym.matchmakingRate !== 'number') return 'view.gym.matchmakingRate が数ではありません';
+    if (mm !== times(data.view.gym.matchmakingRate)) return '挑戦の声が「' + mm + '」（view は ' + data.view.gym.matchmakingRate + '）';
     const opp = text(ctx.root.querySelector('[data-opponent]'));
-    const bonus = row.opponentBonus || 0;
-    const wantOpp = bonus < 0 ? '相手を選べる' : bonus > 0 ? '不利な相手' : 'ふつうの相手';
-    if (opp !== wantOpp) return '試合の相手が「' + opp + '」（狙いは ' + wantOpp + '）';
+    if (!row.opponentLabel || opp !== row.opponentLabel) return '試合の相手が「' + opp + '」（config.gymRank.' + rank + '.opponentLabel は ' + row.opponentLabel + '）';
     const nofight = ctx.root.querySelector('[data-nofight]');
     if (!!row.noFightRate !== !!nofight) return '試合が組まれない期の有無が config と違います';
     if (nofight && text(nofight) !== Math.round(row.noFightRate * 100) + '%') return '試合が組まれない期が「' + text(nofight) + '」';

@@ -37,21 +37,24 @@
       if (text(card.querySelector('[data-gym-name]')) !== c.name) return c.key + ' のジム名が違います';
       if (text(card.querySelector('[data-kind]')) !== c.label) return c.key + ' の種類が違います';
       if (text(card.querySelector('[data-note]')) !== c.note) return c.key + ' のひとことが違います';
+      // ★の項目の名前と並びは config.gymStars。view の stars のキーと同じ組であること
+      const items = Dopa.config.gymStars;
       const stars = card.querySelectorAll('[data-star]');
-      const keys = Object.keys(c.stars);
-      if (stars.length !== keys.length) return c.key + ' の★の項目が ' + stars.length + '個';
-      for (let i = 0; i < keys.length; i++) {
-        const k = keys[i];
+      if (Object.keys(c.stars).slice().sort().join(',') !== items.map((x) => x.key).sort().join(',')) return c.key + ' の view の★のキーが config.gymStars と違います';
+      if (stars.length !== items.length) return c.key + ' の★の項目が ' + stars.length + '個（config.gymStars は ' + items.length + '個）';
+      for (let i = 0; i < items.length; i++) {
+        const k = items[i].key;
         const cell = stars[i];
-        if (cell.getAttribute('data-star') !== k) return c.key + ' の★の並びが違います';
+        if (cell.getAttribute('data-star') !== k) return c.key + ' の★の並びが config.gymStars と違います';
+        if (text(cell.querySelector('.gy-star-name')) !== items[i].label) return c.key + ' の★の名前「' + text(cell.querySelector('.gy-star-name')) + '」が config.gymStars の ' + items[i].label + ' と違います';
         const n = c.stars[k];
         if (n === null) {
-          const def = findKey(Dopa.config.gyms, c.key);
-          const want = def && def.trainingByRecovery ? '回復力次第' : def && def.lottery ? '毎期抽選' : null;
+          const want = c.trainingNote;
           const got = text(cell.querySelector('[data-star-word]'));
-          if (!want || got !== want) return c.key + ' の ' + k + ' が「' + got + '」（狙いは ' + want + '）';
+          if (!want || got !== want) return c.key + ' の ' + k + ' が「' + got + '」（view の trainingNote は ' + want + '）';
           words.push(c.label + ' ' + got);
         } else {
+          if (k === 'training' && c.trainingNote !== null) return c.key + ' は練習の★があるのに view の trainingNote が null ではありません';
           const v = cell.querySelector('[data-star-count]');
           if (!v || v.getAttribute('data-star-count') !== String(n) || text(v.querySelector('.gy-star-on')) !== '★'.repeat(n)) return c.key + ' の ' + k + ' の★が view（' + n + '）と違います';
         }
