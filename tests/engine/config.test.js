@@ -17,7 +17,7 @@ test('保存のキーは dopaken.v1 系（企画書「技術方針」）', () =>
   assert.strictEqual(config.storage.key, 'dopaken.v1');
   assert.strictEqual(config.storage.soundKey, 'dopaken.v1.sound');
   assert.strictEqual(config.storage.lastKey, 'dopaken.v1.last');
-  assert.strictEqual(config.storage.maxBoxers, 50);
+  assert.strictEqual(config.storage.maxBoxers, 200); // 企画書12節・19節 #9（T-173）
 });
 
 test('ランクは G〜S の8段階で、SS のような上位ランクを作らない', () => {

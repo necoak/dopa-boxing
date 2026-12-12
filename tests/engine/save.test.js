@@ -1,6 +1,6 @@
 'use strict';
-// 保存の上限と入れ替え（T-171。企画書12節「引退」、docs/api.md 8節「M1.6 で足したもの」）。
-// Dopa.save.isFull・add・replace・remove と、50人分の大きさ（D-064）を確かめる。
+// 保存の上限と入れ替え（T-171・T-173。企画書12節「引退」、docs/api.md 8節「M1.6 で足したもの」）。
+// Dopa.save.isFull・add・replace・remove と、200人分の大きさ（D-064 を200人に読み替え）を確かめる。
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -55,8 +55,8 @@ function deepFreeze(value) {
 // ---------------------------------------------------------------------------
 // 上限
 // ---------------------------------------------------------------------------
-test('保存の上限は50人（企画書12節、D-055）', () => {
-  assert.strictEqual(MAX, 50);
+test('保存の上限は200人（企画書12節・19節 #9。ユーザーの指示 2026-12-12、T-173）', () => {
+  assert.strictEqual(MAX, 200);
 });
 
 test('isFull は件数が上限以上で true、null・undefined・空は false', () => {
@@ -66,6 +66,12 @@ test('isFull は件数が上限以上で true、null・undefined・空は false'
   assert.strictEqual(Dopa.save.isFull(list(MAX - 1)), false);
   assert.strictEqual(Dopa.save.isFull(list(MAX)), true);
   assert.strictEqual(Dopa.save.isFull(list(MAX + 3)), true);
+  // 上限の前後を数で書いておく（199・200・201。T-173）
+  assert.strictEqual(Dopa.save.isFull(list(199)), false);
+  assert.strictEqual(Dopa.save.isFull(list(200)), true);
+  assert.strictEqual(Dopa.save.isFull(list(201)), true);
+  // 前の上限（50人）では、まだ上限ではない
+  assert.strictEqual(Dopa.save.isFull(list(50)), false);
 });
 
 // ---------------------------------------------------------------------------
@@ -90,6 +96,15 @@ test('add は上限の1人手前なら足せて、上限なら full', () => {
   assert.strictEqual(full.ok, false);
   assert.strictEqual(full.reason, 'full');
   assert.deepStrictEqual(ids(full.records), ids(almost.records));
+
+  // 数で書いた前後：199人なら足せて200人、200人・201人なら full（T-173）
+  assert.strictEqual(Dopa.save.add(list(199), rec('n')).ok, true);
+  assert.strictEqual(Dopa.save.add(list(199), rec('n')).records.length, 200);
+  assert.strictEqual(Dopa.save.add(list(200), rec('n')).reason, 'full');
+  assert.strictEqual(Dopa.save.add(list(201), rec('n')).reason, 'full');
+  assert.strictEqual(Dopa.save.add(list(201), rec('n')).records.length, 201);
+  // 前の上限（50人）では、まだ足せる
+  assert.strictEqual(Dopa.save.add(list(50), rec('n')).ok, true);
 });
 
 test('add は保存しない引退と形の正しくない記録を noRecord ではじく', () => {
@@ -244,7 +259,7 @@ test('結果は JSON にできる素の値だけ', () => {
 // ---------------------------------------------------------------------------
 // parse は上限を超えても切り捨てない
 // ---------------------------------------------------------------------------
-test('parse は50人を超えるデータも全部返し、そのとき isFull が true', () => {
+test('parse は200人を超えるデータも全部返し、そのとき isFull が true', () => {
   const over = list(MAX + 5);
   const out = Dopa.save.parse(Dopa.save.serialize(over));
   assert.strictEqual(out.broken, 0);
@@ -253,15 +268,26 @@ test('parse は50人を超えるデータも全部返し、そのとき isFull �
   assert.strictEqual(Dopa.save.isFull(out.records), true);
 });
 
+test('parse は200人ちょうどと199人も切り捨てない（T-173）', () => {
+  for (const n of [199, 200]) {
+    const data = list(n);
+    const out = Dopa.save.parse(Dopa.save.serialize(data));
+    assert.strictEqual(out.broken, 0, String(n));
+    assert.strictEqual(out.records.length, n, String(n));
+    assert.deepStrictEqual(ids(out.records), ids(data));
+    assert.strictEqual(Dopa.save.isFull(out.records), n >= 200, String(n));
+  }
+});
+
 // ---------------------------------------------------------------------------
-// 大きさ（D-064）
+// 大きさ（D-064 を200人に読み替え。T-173）
 // ---------------------------------------------------------------------------
 // 本物のエンジンで、長いキャリアを引退まで回す。勧告を断り続け、王座は防衛を続ける。
 // 名前は上限の8文字。先輩は先に保存できた3人を連れていく（継承の記録が増えるほうに倒す）
 const CREATED_AT = '2026-12-12T00:00:00.000Z'; // ISO 形式の24文字。作成日は M3 で UI が足す見込み
 const SIZE_SEEDS = 600;
-const SIZE_LIMIT_TOTAL = 200000;
 const SIZE_LIMIT_ONE = 4000;
+const SIZE_LIMIT_TOTAL = SIZE_LIMIT_ONE * 200; // 800,000文字（1人4,000文字 × 200人。T-173）
 
 function longName() {
   const chars = '長い名前の選手名です';
@@ -290,7 +316,10 @@ function playLong(seed, mode, style, saved) {
   return st;
 }
 
-test('長いキャリアの50人が200,000文字以下、1人4,000文字以下で、読み戻すと50人そろう（D-064）', () => {
+test('長いキャリアの200人が800,000文字以下、1人4,000文字以下で、読み戻すと200人そろう（D-064、T-173）', () => {
+  const started = Date.now();
+  assert.strictEqual(MAX, 200);
+  assert.strictEqual(SIZE_LIMIT_TOTAL, 800000);
   assert.strictEqual(CREATED_AT.length, 24);
   assert.strictEqual(longName().length, config.create.nameMaxLength);
   const modes = config.modes.map((m) => m.key);
@@ -307,17 +336,17 @@ test('長いキャリアの50人が200,000文字以下、1人4,000文字以下�
     if (pool.length < 3) pool.push(record);
     rows.push({ record, length: Dopa.save.serialize([record]).length });
   }
-  assert.ok(rows.length >= MAX, '保存できた選手が50人に届かない: ' + rows.length);
+  assert.ok(rows.length >= MAX, '保存できた選手が200人に届かない: ' + rows.length);
   rows.sort((a, b) => b.length - a.length);
   const top = rows.slice(0, MAX).map((r) => r.record);
   const text = Dopa.save.serialize(top);
   const one = rows[0].length;
   assert.ok(one <= SIZE_LIMIT_ONE, '1人の最大が4,000文字を超えた: ' + one);
-  assert.ok(text.length <= SIZE_LIMIT_TOTAL, '50人で200,000文字を超えた: ' + text.length);
+  assert.ok(text.length <= SIZE_LIMIT_TOTAL, '200人で800,000文字を超えた: ' + text.length);
   const back = Dopa.save.parse(text);
   assert.strictEqual(back.broken, 0);
   assert.strictEqual(back.records.length, MAX);
   assert.strictEqual(Dopa.save.isFull(back.records), true);
   // 測った値（qa と PM が報告で読む）
-  console.log('[T-171 大きさ] シード ' + SIZE_SEEDS + ' 個 / 保存 ' + rows.length + ' 人 / 1人の最大 ' + one + ' 文字 / 長い順50人 ' + text.length + ' 文字');
+  console.log('[T-173 大きさ] シード ' + SIZE_SEEDS + ' 個 / 保存 ' + rows.length + ' 人 / 1人の最大 ' + one + ' 文字 / 長い順200人 ' + text.length + ' 文字 / ' + ((Date.now() - started) / 1000).toFixed(1) + ' 秒');
 });
