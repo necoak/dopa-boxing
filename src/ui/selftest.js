@@ -11,10 +11,12 @@
 // このファイルは検査用の1枚（dist/index.test.html）にだけ入り、登録された項目（ui.selfTests）を走らせる。
 //
 // 画面側の目印
-//   data-primary        : その画面でふつうに進む主ボタン
+//   data-primary        : その画面でふつうに進む主ボタン。どの画面にもちょうど1つ（T-203）
 //   data-confirm        : 2回押しのボタン（引退する・勇退する・返上する・削除など取り返せない選択）。いちばん下には置かない（企画書 V1）
 //   data-nowrap         : 1行で見せる文字（能力名など）。折れたら不合格
 //   data-name           : 選手の名前。"clip" は末尾を「…」で省いてよい小さな枠
+//   data-label          : ラベルと項目名（能力名、カードの見出し、項目名）。その要素と子孫の文字は --fs-label（13px）以上（U6）。
+//                         ボタン（button と [role="button"]）の文字は、目印がなくても同じに見る（T-203）
 //   data-allow-overflow : この要素とその子孫は「はみ出し」の検査から外す（意図した飾りなど）
 //   data-allow-scroll   : #app の中にこの属性があれば「縦に1画面に収まる」の検査を外す（名鑑など、縦に長い画面）
 //   .scroll             : 中だけが縦に動く箱。箱の中の要素は「縦に1画面に収まる」で比べない（箱そのものは比べる）
@@ -313,6 +315,57 @@
       if (size + 0.01 < min) bad.push(describe(node) + ' ' + size + 'px');
     }
     return listResult(bad, count + '個、最小 ' + min + 'px');
+  });
+
+  // 主ボタン（企画書 V1、docs/backlog.md M2 の K7）：どの画面にも、ふつうに進む主ボタン（[data-primary]）がちょうど1つある。
+  // 0個だと進み方がわからず、2個以上だと「主ボタンを押し続ければ先へ進める」（流れのテストの前提）が崩れる。見えているものを数える
+  ui.registerSelfTest('主ボタンがちょうど1つある', function (ctx) {
+    var nodes = ctx.root ? ctx.root.querySelectorAll('[data-primary]') : [];
+    var shown = [];
+    for (var i = 0; i < nodes.length; i++) if (isVisible(nodes[i])) shown.push(nodes[i]);
+    if (shown.length === 1) return { ok: true, detail: describe(shown[0]) };
+    return { ok: false, detail: '見えている主ボタンが ' + shown.length + '個' + (shown.length ? ': ' + shown.slice(0, MAX_LISTED).map(describe).join(' / ') : '') };
+  });
+
+  // ラベルと項目名の文字の大きさ（企画書 U6「ラベルと項目名は13px以上」）：最小は CSS の --fs-label（13px）。
+  // 目印は data-label（能力名、カードの見出し、項目名など。src/ui/parts.js）。ボタン（button と [role="button"]）の文字は
+  // 目印がなくてもラベルとして見る。目印の要素とその子孫のうち、じかに文字を持つ見えている要素を全部見る
+  var LABEL_SELECTOR = '[data-label], button, [role="button"]';
+  function fsLabel() {
+    var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-label'));
+    return isFinite(v) && v > 0 ? v : null;
+  }
+
+  function hasOwnText(node) {
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3 && c.nodeValue.trim()) return true;
+    }
+    return false;
+  }
+
+  ui.labelSizeProblems = function (root, min) {
+    var bad = [];
+    var seen = [];
+    var marks = root ? root.querySelectorAll(LABEL_SELECTOR) : [];
+    for (var i = 0; i < marks.length; i++) {
+      var group = [marks[i]].concat(Array.prototype.slice.call(marks[i].querySelectorAll('*')));
+      for (var j = 0; j < group.length; j++) {
+        var node = group[j];
+        if (seen.indexOf(node) >= 0) continue;
+        seen.push(node);
+        if (!hasOwnText(node) || !isVisible(node)) continue;
+        var size = parseFloat(getComputedStyle(node).fontSize);
+        if (size + 0.01 < min) bad.push(describe(node) + ' ' + size + 'px');
+      }
+    }
+    return { bad: bad, count: seen.filter(function (n) { return hasOwnText(n) && isVisible(n); }).length };
+  };
+
+  ui.registerSelfTest('ラベルと項目名が13px以上（U6）', function (ctx) {
+    var min = fsLabel();
+    if (min === null) return 'CSS 変数 --fs-label が読めません';
+    var r = ui.labelSizeProblems(ctx.root, min);
+    return listResult(r.bad, r.count + '個、最小 ' + min + 'px');
   });
 
   // ---- 実行 ----

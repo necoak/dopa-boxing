@@ -1,8 +1,10 @@
 'use strict';
 // タイトルの画面（企画書17節「画面一覧」のタイトル。T-201）。
 // ロゴ、選手名鑑、遊び方、（前回の設定があるときだけ）前回と同じ設定で、はじめる（主ボタン、いちばん下）、版の表示。
-// ボタンの行き先は T-201 ではつながない（T-203 でモード選択、T-216 で名鑑、T-217 で遊び方、M3 で前回の設定）。
+// ボタンの行き先：「はじめる」→ モード選択（T-203。新しいゲームを作る。src/ui/game.js）。
+// 「選手名鑑」（T-216）、「遊び方」（T-217）、「前回と同じ設定で」（M3）はまだつながない（押しても何も起きない）。
 // 版の表示は Dopa.config.version から出す。
+// 13px の目印（data-label。src/ui/parts.js）：ボタンの文字と版の表示。見た目は T-201 と同じ。
 //
 // 状態（data）：{ hasLast: 前回の設定があるか }
 // - 既定（?screen=title）：初めての人。前回の設定はない（PM が決めたこと4：押せないボタンを置かない）
@@ -13,15 +15,7 @@
   const ui = (Dopa.ui = Dopa.ui || {});
   const doc = global.document;
 
-  function el(tag, attrs, children) {
-    const node = doc.createElement(tag);
-    for (const k of Object.keys(attrs || {})) {
-      if (k === 'text') node.textContent = attrs[k];
-      else node.setAttribute(k, attrs[k]);
-    }
-    for (const c of children || []) node.appendChild(c);
-    return node;
-  }
+  const el = ui.parts.el;
 
   // リングの絵（赤コーナーと青コーナーの柱、ロープ3本）。飾りなので読み上げない。
   // HTML の解析に任せて SVG の名前空間に入れる（名前空間の URL を成果物に書かない。tools/check.mjs）
@@ -46,7 +40,7 @@
   }
 
   function button(label, attrs) {
-    return el('button', Object.assign({ type: 'button', class: 'title-btn' }, attrs), [el('span', { 'data-nowrap': '', text: label })]);
+    return el('button', Object.assign({ type: 'button', class: 'title-btn' }, attrs), [el('span', { 'data-nowrap': '', 'data-label': '', text: label })]);
   }
 
   function render(root, data, ctx) {
@@ -67,8 +61,10 @@
       ]),
     ]);
     if (data && data.hasLast) menu.appendChild(button('前回と同じ設定で', { 'data-action': 'last', class: 'title-btn title-btn-last' }));
-    menu.appendChild(button('はじめる', { 'data-action': 'start', 'data-primary': '', class: 'title-btn title-btn-primary' }));
-    menu.appendChild(el('p', { class: 'title-version', 'data-version': '', 'data-nowrap': '', text: 'ver ' + config.version }));
+    const start = button('はじめる', { 'data-action': 'start', 'data-primary': '', class: 'title-btn title-btn-primary' });
+    start.addEventListener('click', () => ui.game.begin());
+    menu.appendChild(start);
+    menu.appendChild(el('p', { class: 'title-version', 'data-version': '', 'data-nowrap': '', 'data-label': '', text: 'ver ' + config.version }));
 
     root.appendChild(el('div', { class: 'title' }, [hero, menu]));
   }

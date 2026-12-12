@@ -16,6 +16,7 @@
 //   画面の自己テストは src/ui/selftest-画面名.js で Dopa.ui.registerSelfTest(…, { screen: '画面名' }) を呼ぶ。
 //
 // 起動の順：このファイルと画面のファイルが全部読み込まれたあと（DOMContentLoaded）に1回だけ描く。
+// 起動のあとの画面の移り変わり（エンジンの状態を持ち、局面で画面を選ぶ）は src/ui/game.js（T-203）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -111,9 +112,21 @@
     if (failure) throw failure;
   }
 
+  // 登録した画面か（T-203 の進行が、局面に画面があるかを見る）
+  ui.hasScreen = (name) => !!table[name];
+
+  // 画面を既定の状態（def.data）で開く（T-203。進行が「戻る」でタイトルへ帰るときなどに使う）
+  function open(name) {
+    const def = table[name];
+    if (!def) throw new Error('画面が登録されていません: ' + name);
+    const ctx = { screen: name, preset: null, params: ui.params, config: Dopa.config };
+    show(name, def.data ? def.data(ctx) : null, null);
+  }
+
   ui.start = start;
-  // 画面を切り替える口（T-203 の進行が使う。いまは start だけが呼ぶ）
+  // 画面を切り替える口（T-203 の進行 src/ui/game.js が使う）
   ui.show = show;
+  ui.open = open;
 
   if (doc) {
     // 画面のファイル（このファイルより後ろの <script>）が読み込まれてから描く

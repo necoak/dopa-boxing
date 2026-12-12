@@ -1,0 +1,103 @@
+/* モード選択の画面（T-203）。
+   上の行に「戻る」と見出し。下に大きなボタン3つ（親指の届く下寄せ）。主ボタン（通常）をいちばん下に置く（企画書 V1）。
+   主ボタンはタイトルの「はじめる」と同じ赤コーナーの色。動きはない（M4 で演出を足す）。 */
+
+.mode {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-height: 84px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mode-card:active { background: var(--bg); }
+.mode-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.mode-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mode-card-label {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.mode-card-cap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.mode-card-cap-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+
+.mode-card-cap-value {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.mode-card-note {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  /* 狭い幅で2行になるときは、文節で折る（対応していないブラウザではふつうに折る） */
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 主ボタン（通常）：赤コーナーの色。白い文字は #c0304a に対して 5.4:1 */
+.mode-card-primary {
+  border-color: var(--red);
+  background: var(--red);
+  color: #ffffff;
+}
+
+.mode-card-primary .mode-card-cap-name,
+.mode-card-primary .mode-card-note { color: #ffffff; }
+
+.mode-card-primary:active { background: #a32840; }
+
+/* 幅320前後：説明が1行に収まるように余白を詰める */
+@media (max-width: 340px) {
+  .mode { padding-left: 10px; padding-right: 10px; }
+  .mode-card { padding-left: 10px; padding-right: 10px; }
+}

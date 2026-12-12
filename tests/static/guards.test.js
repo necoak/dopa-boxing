@@ -238,7 +238,7 @@ test('CSS：タップする場所の最小は 44px、文字の最小は 12px（�
   }
 });
 
-test('自己テスト：全画面に共通の11項目が登録されている（消えていない）', () => {
+test('自己テスト：全画面に共通の13項目が登録されている（消えていない。T-203 で主ボタン・13pxを足した）', () => {
   const code = read('src', 'ui', 'selftest.js');
   const names = [...code.matchAll(/ui\.registerSelfTest\('([^']+)',\s*function/g)].map((m) => m[1]);
   assert.deepEqual(names, [
@@ -253,6 +253,9 @@ test('自己テスト：全画面に共通の11項目が登録されている（
     'いちばん下のボタンが主ボタン（V1）',
     'タップ領域が最小値以上',
     '文字が最小の大きさ以上（U6）',
+    // T-203（K7・K8）：どの画面にも主ボタンがちょうど1つ。ラベルと項目名は13px以上（企画書 U6）
+    '主ボタンがちょうど1つある',
+    'ラベルと項目名が13px以上（U6）',
   ]);
   // 共通の項目は、画面を絞らない（{ screen } を付けると、その画面でしか動かない）
   assert.ok(!/registerSelfTest\([^;]*\{\s*screen\s*:/.test(code.replace(/\/\/.*$/gm, '')), 'selftest.js の共通の項目に screen の絞り込みがある');

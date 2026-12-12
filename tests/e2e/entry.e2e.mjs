@@ -1,6 +1,7 @@
 // 入口の動き（T-201 の完了条件2・5。持ち主：e2e）
 // - ?screen= なしで開くと title が出る。知らない ?screen=zzz は title を出して #app[data-screen-unknown="zzz"] を立てる
-// - タイトルのボタンは、まだ行き先がない。押しても画面は変わらず、例外も console.error も出ない
+// - タイトルのボタン：「はじめる」はモード選択（mode）へ移る（T-203）。ほかのボタンはまだ行き先がなく、
+//   押しても画面は変わらない（選手名鑑は T-216、遊び方は T-217、前回と同じ設定では M3）。どれも例外も console.error も出ない
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
@@ -53,27 +54,38 @@ test('entry unknown screen', async ({ app, browser }) => {
   expect([...r.problems, ...net]).toEqual([]);
 });
 
-// 押しても何も起きない（行き先は T-203 以降でつなぐ）。見本 returning で「前回と同じ設定で」も押す
+// 「はじめる」だけが mode へ移り、ほかのボタンは押しても何も起きない。見本 returning で「前回と同じ設定で」も押す。
+// ボタンごとに開き直す（押す順に左右されない）。「はじめる」の先の流れは flow.e2e.mjs が見る
+const MOVES = { はじめる: 'mode' };
 for (const t of [{ name: 'entry title buttons', query: 'screen=title' }, { name: 'entry title-returning buttons', query: 'screen=title&preset=returning' }]) {
   test(t.name, async ({ app, browser, screen }) => {
     const net = await guard(browser);
     await app.open(`${PAGE}?${t.query}`);
     await waitReady(browser);
-    const before = await browser.evaluate(() => document.getElementById('app').outerHTML);
     const labels = (await marks(browser)).buttons;
     expect(labels.length).toBeGreaterThanOrEqual(3);
+    expect(labels).toContain('はじめる');
     for (const label of labels) {
+      await app.open(`${PAGE}?${t.query}`);
+      await waitReady(browser);
+      const before = await browser.evaluate(() => document.getElementById('app').outerHTML);
       await screen.getByRole('button', label).tap();
       await new Promise((r) => setTimeout(r, 300));
       const after = await browser.evaluate(() => ({
         app: document.getElementById('app').outerHTML,
+        screen: document.getElementById('app').getAttribute('data-screen'),
+        unknown: document.getElementById('app').getAttribute('data-screen-unknown'),
         ready: document.documentElement.getAttribute('data-ready'),
         problems: window.__dopaProblems,
       }));
       expect.soft(after.ready, `「${label}」を押したあと`).toBe('1');
-      expect.soft(after.app === before, `「${label}」を押したら #app が変わった`).toBe(true);
+      if (MOVES[label]) {
+        expect.soft({ screen: after.screen, unknown: after.unknown }, `「${label}」を押したあとの画面`).toEqual({ screen: MOVES[label], unknown: null });
+      } else {
+        expect.soft(after.app === before, `「${label}」を押したら #app が変わった`).toBe(true);
+      }
       expect.soft([...after.problems, ...net], `「${label}」を押したあと`).toEqual([]);
+      expect(await browser.evaluate(() => location.search)).toBe(`?${t.query}`);
     }
-    expect(await browser.evaluate(() => location.search)).toBe(`?${t.query}`);
   });
 }

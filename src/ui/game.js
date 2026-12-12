@@ -1,0 +1,197 @@
+'use strict';
+// ゲームの進行（T-203）。エンジンの状態を1か所で持ち、局面（phase）で画面を選ぶ。
+// UI はゲームのルールを持たない（CLAUDE.md「コードの決まり」）。使うエンジンの名前は docs/api.md 2節のものだけ
+// （Dopa.engine の create・apply・view・actions。K5）。
+//
+// 画面が受け取る状態（data。エンジンの局面を描く画面は全部この形）
+//   { state, view, actions, events }
+//   - state   : エンジンの状態（画面は直接読まない。進めるときに game.act へそのまま返す）
+//   - view    : Dopa.engine.view(state)。画面はこれを描く
+//   - actions : Dopa.engine.actions(state)。この中にない操作のボタンは出さない
+//   - events  : この状態に来たときの操作が返したイベント（起動直後や見本の既定は []）
+//   作るのは game.frame(state, events)。見本も同じ形で作る（T-204 の見本の仕組みはこれに合わせる）。
+//
+// 画面からの進め方
+//   Dopa.ui.game.act(data, action)  data.state に action をかけ、返った状態の局面の画面へ移る。
+//                                   rejected が返ったら画面を変えずに { ok: false, reason } を返す（例外も console.error も出さない）
+//   Dopa.ui.game.find(data, test)   data.actions から test(action) に合う操作を1つ探す（なければ null）
+//   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
+//   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）
+//   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
+//   Dopa.ui.game.screenFor(phase)   局面に対応する画面名（docs/api.md 4節の表。画面がまだなくても名前は返す）
+//   Dopa.ui.game.current()          最後に frame で作った data（検査用）
+//
+// シード（docs/api.md 3節「create の options」）：?seed=N（整数）があればそれ、なければ起動のたびに作る。
+// ?screen= で直接開いた画面の既定の状態は、開くたびに同じ見た目にするため、?seed= がなければ PRESET_SEED を使う。
+//
+// まだ画面のない局面に進んだら「準備中」の受け皿を出す（#app[data-screen-unknown="局面の名前"] を立て、
+// data-screen は外す。listScreens() には登録しない。T-217 で消す）。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+  const doc = global.document;
+
+  // 局面 → 画面名（docs/api.md 4節の表、docs/backlog.md M2「画面の名前」）
+  const PHASE_SCREEN = {
+    mode: 'mode',
+    create: 'create',
+    created: 'created',
+    weightClass: 'weight',
+    seniors: 'seniors',
+    gym: 'gym',
+    rankAnnounce: 'gymrank',
+    term: 'practice',
+    proTest: 'protest',
+    promote: 'promote',
+    titleChoice: 'titlechoice',
+    advice: 'advice',
+    injury: 'injury',
+    milestone: 'milestone',
+    classChange: 'classchange',
+    transfer: 'transfer',
+    result: 'result',
+  };
+
+  // エンジンの外の画面（タイトル）
+  const TITLE = 'title';
+
+  // ?screen= で直接開いた画面の既定の状態に使うシード（?seed= がないとき）。ゲームの数値ではなく、見本を固定するための印
+  const PRESET_SEED = 1;
+
+  let last = null;
+
+  function engine() {
+    return Dopa.engine;
+  }
+
+  // ?seed=N を整数として読む。なければ（整数でなければ）null
+  function seedParam() {
+    const raw = ui.params && ui.params.seed;
+    if (raw === null || raw === undefined || !/^-?\d+$/.test(String(raw).trim())) return null;
+    const n = Number(String(raw).trim());
+    return Number.isSafeInteger(n) ? n : null;
+  }
+
+  // 起動のたびに作るシード（32ビットの符号なし整数）
+  function randomSeed() {
+    const c = global.crypto;
+    if (c && typeof c.getRandomValues === 'function') return c.getRandomValues(new Uint32Array(1))[0];
+    return Math.floor(Math.random() * 0x100000000) >>> 0;
+  }
+
+  // 新しいゲームのシード。preset が真なら、?seed= がなくても決まったシードにする
+  function seedFor(preset) {
+    const fixed = seedParam();
+    if (fixed !== null) return fixed;
+    return preset ? PRESET_SEED : randomSeed();
+  }
+
+  function frame(state, events) {
+    const e = engine();
+    last = { state: state, view: e.view(state), actions: e.actions(state), events: events || [] };
+    return last;
+  }
+
+  // 新しいゲームの最初の状態（局面 mode）。preset は ?screen= で直接開いたときの既定の状態か
+  function fresh(preset) {
+    return engine().create({ seed: seedFor(preset) });
+  }
+
+  function screenFor(phase) {
+    return PHASE_SCREEN[phase] || null;
+  }
+
+  function rejectedOf(events) {
+    for (const ev of events || []) if (ev && ev.type === 'rejected') return ev;
+    return null;
+  }
+
+  // 起動が立てた目印（見本・知らない画面）を外す。進行で画面が移ったら、もう見本でも知らない画面でもない
+  function clearMarks(root) {
+    root.removeAttribute('data-screen-unknown');
+    root.removeAttribute('data-preset-unknown');
+    doc.documentElement.removeAttribute('data-preset');
+  }
+
+  // 状態の局面の画面を描く。画面がまだなければ「準備中」
+  function go(state, events) {
+    const data = frame(state, events);
+    const root = doc.getElementById('app');
+    clearMarks(root);
+    const name = screenFor(state.phase);
+    if (name && ui.hasScreen(name)) {
+      ui.show(name, data, null);
+      return data;
+    }
+    pending(root, data);
+    return data;
+  }
+
+  // 「準備中」の受け皿（T-217 で消す）。主ボタンは置かない（流れのテストは data-screen-unknown で止まる）
+  function pending(root, data) {
+    const el = ui.parts.el;
+    const phase = data.view.phase;
+    root.textContent = '';
+    root.removeAttribute('data-screen');
+    root.setAttribute('data-screen-unknown', phase);
+    const box = el('div', { class: 'pending' }, [
+      el('h1', { class: 'pending-title', 'data-label': '', 'data-nowrap': '', text: '準備中' }),
+      el('p', { class: 'pending-text', text: 'この画面はまだできていません' }),
+      el('p', { class: 'pending-phase', 'data-nowrap': '', text: phase }),
+    ]);
+    const menu = el('div', { class: 'pending-menu' });
+    const back = find(data, (a) => a.type === 'back');
+    if (back) {
+      const b = el('button', { type: 'button', class: 'pending-btn', 'data-action': 'back' }, [el('span', { 'data-nowrap': '', text: '戻る' })]);
+      b.addEventListener('click', () => act(data, back));
+      menu.appendChild(b);
+    }
+    const t = el('button', { type: 'button', class: 'pending-btn', 'data-action': 'title' }, [el('span', { 'data-nowrap': '', text: 'タイトルへ' })]);
+    t.addEventListener('click', toTitle);
+    menu.appendChild(t);
+    box.appendChild(menu);
+    root.appendChild(box);
+  }
+
+  function find(data, test) {
+    for (const a of (data && data.actions) || []) if (test(a)) return a;
+    return null;
+  }
+
+  function act(data, action) {
+    const res = engine().apply(data.state, action);
+    const rejected = rejectedOf(res.events);
+    if (rejected) return { ok: false, reason: rejected.reason };
+    go(res.state, res.events);
+    return { ok: true };
+  }
+
+  function preview(data, action) {
+    const res = engine().apply(data.state, action);
+    return rejectedOf(res.events) ? null : engine().view(res.state);
+  }
+
+  function begin() {
+    return go(fresh(false), []);
+  }
+
+  function toTitle() {
+    last = null;
+    clearMarks(doc.getElementById('app'));
+    ui.open(TITLE);
+  }
+
+  ui.game = {
+    frame: frame,
+    fresh: fresh,
+    act: act,
+    find: find,
+    preview: preview,
+    begin: begin,
+    toTitle: toTitle,
+    screenFor: screenFor,
+    seedFor: seedFor,
+    current: () => last,
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

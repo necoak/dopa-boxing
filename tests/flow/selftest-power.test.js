@@ -37,6 +37,13 @@ const CASES = [
   { key: 'confirm', item: 'いちばん下のボタンが主ボタン（V1）', what: 'いちばん下に2回押しのボタン', js: "add('button', 'position:fixed;left:0;bottom:0;width:100px;height:48px;opacity:0;border:0;padding:0', { 'data-confirm': '' })" },
   { key: 'nowrap', item: '1行の文字が折れていない', what: '折れた data-nowrap', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-nowrap': '' }, 'ああああああああ')" },
   { key: 'name', item: '名前が1行で枠に収まる', what: '2行になった data-name', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-name': '' }, 'ああああああああ')" },
+  // T-203 で共通の自己テストに足した2項目（K7 主ボタン、K8 ラベルと項目名の13px。企画書 V1・U6）
+  { key: 'primary0', item: '主ボタンがちょうど1つある', what: '主ボタンが0個の画面（data-primary を外した）', js: "app.querySelectorAll('[data-primary]').forEach(function (n) { n.removeAttribute('data-primary'); })" },
+  { key: 'primary2', item: '主ボタンがちょうど1つある', what: '主ボタンが2個の画面（見えている data-primary を足した）', js: "add('button', 'position:absolute;left:0;top:0;width:60px;height:48px;opacity:0;border:0;padding:0', { 'data-primary': '' })" },
+  { key: 'btn12', item: 'ラベルと項目名が13px以上（U6）', what: '12px の文字のボタン（ボタンの文字は目印なしでもラベル。最小は13px）', js: "add('button', 'position:absolute;left:0;top:0;width:60px;height:48px;font-size:12px;color:transparent;border:0;padding:0;background:transparent', null, 'あ')" },
+  { key: 'label12', item: 'ラベルと項目名が13px以上（U6）', what: '12px の data-label の span', js: "add('span', 'position:absolute;left:0;top:0;font-size:12px;color:transparent', { 'data-label': '' }, 'あ')" },
+  { key: 'label129', item: 'ラベルと項目名が13px以上（U6）', what: '12.9px の data-label の span（最小13pxの、誤差0.01pxの外）', js: "add('span', 'position:absolute;left:0;top:0;font-size:12.9px;color:transparent', { 'data-label': '' }, 'あ')" },
+  { key: 'labelchild', item: 'ラベルと項目名が13px以上（U6）', what: '13px の data-label の中の12pxの子の span（子孫も見る）', js: "add('div', 'position:absolute;left:0;top:0;font-size:13px;color:transparent', { 'data-label': '' }, null); app.lastChild.appendChild(Object.assign(document.createElement('span'), { textContent: 'あ', style: 'font-size:12px' }))" },
 ];
 
 function inject(html, js) {
