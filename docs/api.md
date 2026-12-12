@@ -1,10 +1,12 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-12（M2 の回3 で PM が追記。M1 でも PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-12（M2 の T-203 のあとで PM が追記。M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた）
 
 M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
 M2 で足したもの（PM 承認。`docs/decisions.md` D-052）：画面が要る値（7節の「M2 で足したもの」の E1〜E4、3節の `Dopa.engine.suggestName`〔E5〕。実装は T-202）、局面と画面名の対応（4節）、画面の登録口と目印（9節の `Dopa.ui.addScreen`・`show`・`params`、`<html data-preset>`、`#app[data-preset-unknown]`。実装は T-201 で済んでいる）。**ここでも、消したもの・意味を変えたものはない。**
+
+M2 の T-203 のあとで足したもの（PM 承認。`docs/decisions.md` D-056・D-057）：実装に合わせて書き足した文（4節の `titleChoice` が出る期、7節の E2 と E4 の高校の期）、T-203 で入った画面の進行と目印（9節の `Dopa.ui.hasScreen`・`open`・`game`・`parts`、目印 `data-label`、主ボタンがちょうど1つ、「準備中」の受け皿）。エンジンの動きは変えていない（どれも、いまの実装をそのまま書いた）。**消したもの・意味を変えたものはない。**
 
 エンジン（`src/engine/`）とUI（`src/ui/`）が同時に作れるように、両者の境目を決めます。M2 はこの約束に沿った仮のエンジンで画面を作り、M3 で本物とつなぎます。（→ M1 でエンジンが先にできたので、M2 から本物のエンジンで画面を作る。`docs/decisions.md` D-048 (3)）
 
@@ -103,7 +105,11 @@ Dopa.engine.suggestName(state, n) -> name   // 例：'雷堂隼人'
 - **何も起きなかった節目のまとめは出さない**（企画書 V3）。`milestone` は、克服・開眼・継承・成長型の判明のどれかがあるときだけ入る
 - `rankAnnounce` は、段階の最初の期と立場が変わった期だけ入る（序列のあるジムだけ）
 - 止まる画面は `state.queue`（待ち行列）に積む。`state.phase` は待ち行列の先頭で、空なら `term`。いまの画面に出す中身は `view.current`（待ち行列の先頭のデータ）に入る
-- `titleChoice` は毎期は出さない（企画書 V2）。王座を獲った期と、勇退の条件を満たした期に出る。それ以外の期は「防衛を続ける」とみなして `spin` で流す
+- `titleChoice` は毎期は出さない（企画書 V2）。出るのは、期の終わりに王座を持っていて、次のどれかに当たる期（D-041 を D-056 で実装に合わせた）。それ以外の期は「防衛を続ける」とみなして `spin` で流す
+    - 王座を獲った期（失って取り戻した期、返上して上の王座を獲った期を含む）
+    - 勇退の条件を新しく満たした期
+    - 王座を持って終えた期の数（`state.career.titleTerms`）が `config.career.titleChoiceEvery`（2）の倍数になった期。数えるのは防衛の回数ではなく期の数（引き分けで回数が増えなくても道が開く）。王座が変わっても、失っても0に戻さない通算で、30歳を過ぎた王者への勧告（D-040）が出た期は数えない。初めての王座では獲った期で1になるので、王座を持ったまま次の期を終えると、その期にも続けて出る
+    - 上の3つが重なっても1回だけ出る。ただし続く期に別々に当たると、2〜4期続けて出ることがある
 
 ## 5. 操作（action）
 
@@ -218,7 +224,7 @@ M1 で足したイベント（どれも新しい知らせで、既存のもの�
 
 | 足す項目 | 中身 |
 | --- | --- |
-| `hopeless` | 「もう挑戦の声はかからない」と言い切るか。期の終わりの見込み（`Dopa.career.titleHopeChance`。`current.chance` と同じ値）が、**今期と前の期の2期続けて** `config.career.advice.hopelessRate` 未満なら `true`。見込みは勧告が出なかった期も含めて毎期の終わりに測る。王者への勧告（`champion: true`）では必ず `false` |
+| `hopeless` | 「もう挑戦の声はかからない」と言い切るか。期の終わりの見込み（`Dopa.career.titleHopeChance`。`current.chance` と同じ値）が、**今期と前の期の2期続けて** `config.career.advice.hopelessRate` 未満なら `true`。見込みは勧告が出なかった期も含めて毎期の終わりに測る。王者への勧告（`champion: true`）では必ず `false`。**高校の期にも測る**（高校の最後の期とプロの最初の期で「2期続けて」になりうる。D-057） |
 | `trustRate` | いまの練習の倍率のうち、信頼のぶん（`config.training.distrustRate` の「断った回数」乗。小数4桁） |
 | `trustRateIfRefused` | 断ったあとの信頼の倍率（`distrustRate` の「断った回数＋1」乗。小数4桁） |
 | `leavesIfRefused` | 今回断るとジムを離れて引退になるか（断った回数＋1 が `config.career.advice.maxRefusals` 以上）。王者への勧告では必ず `false`（王者は断ってもジムを離れない） |
@@ -245,7 +251,7 @@ condition: {
 }
 ```
 
-- `noFight`：`injury` は中傷のあと、`hand` はガラスの拳、`retake` はプロテストの再受験の期。ジムで埋もれて試合が組まれない期（25%）は、期の中で抽選するので前もってわからず、ここには入れない（`spin` の `fightResult` の `reason: 'buried'` で出る）
+- `noFight`：`injury` は中傷のあと、`hand` はガラスの拳、`retake` はプロテストの再受験の期。**高校の期（再受験の期を除く）は、中傷・ガラスの拳があっても `null`**（高校の期は、怪我やガラスの拳があってもアマの大会に出る。中傷の練習の 0.5 倍は `injury` と `trainingRate` に入る。D-054 (1)）。ジムで埋もれて試合が組まれない期（25%）は、期の中で抽選するので前もってわからず、ここには入れない（`spin` の `fightResult` の `reason: 'buried'` で出る）
 - 軽傷の次の期に `injury` が入り、その次の期（何もなければ）は `null` に戻る
 
 ## 8. 保存
@@ -276,12 +282,16 @@ Dopa.save.summary(records) -> { count, titleHolders, defenses, bestTitle, bestTo
 | `<html data-selftest="running" / "pass" / "fail">` | `?selftest` のとき。項目が0件でも `fail` |
 | `<pre id="selftest-result">` | 自己テストの結果の JSON（`{ screen, viewport: { width, height }, passed, failed, results: [{ name, ok, detail }] }`） |
 | `#app[data-screen="名前"]` | いま出ている画面 |
-| `#app[data-screen-unknown="値"]` | 知らない `?screen=` が来たとき。`title` を描いて立てる。`?screen=` がないときも `title` を描く（このときは立てない） |
+| `#app[data-screen-unknown="値"]` | 知らない `?screen=` が来たとき。`title` を描いて立てる。`?screen=` がないときも `title` を描く（このときは立てない）。進行が、まだ画面のない局面に進んだときも、局面の名前を入れて立てる（「準備中」の受け皿。このときは `data-screen` を外す。下の「画面の進行」。M2 の T-203 で追加、T-217 で受け皿ごと消える） |
 | `<html data-preset="見本名">` | 見本を読み込んで描いたとき（M2 で追加）。既定の状態（見本なし）、知らない見本、知らない画面のときは立てない。`tools/shot.mjs` と e2e が読む |
 | `#app[data-preset-unknown="値"]` | 知っている画面に、知らない `?preset=` が来たとき（M2 で追加）。その画面の既定の状態を描いて立てる。知らない画面のときは見本を見ないので立てない |
 | `Dopa.ui.addScreen(名前, def)` | 画面の登録口（M2 で追加。下の「画面の登録」） |
 | `Dopa.ui.show(名前, data, 見本名)` | 画面を切り替える口（M2 で追加。T-203 の進行が使う） |
 | `Dopa.ui.params` | 起動のときに読んだ URL の引数（M2 で追加）。`{ screen, preset, seed, name, selftest }` |
+| `Dopa.ui.hasScreen(名前)` | その画面が登録されているか（M2 の T-203 で追加。進行が、局面に画面があるかを見る） |
+| `Dopa.ui.open(名前)` | 画面を既定の状態（`def.data`）で開く（M2 の T-203 で追加。見本は使わない。登録のない名前は例外） |
+| `Dopa.ui.game` | 画面の進行（M2 の T-203 で追加。下の「画面の進行」） |
+| `Dopa.ui.parts` | 画面に共通の部品（M2 の T-203 で追加。下の「共通の部品」） |
 
 ### 画面の登録（`src/ui/app.js`。M2 の T-201 で追加）
 
@@ -299,20 +309,64 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest }
 - `ctx` は `{ screen, preset, params: Dopa.ui.params, config: Dopa.config }`。`preset` は見本で開いたときの見本名、ほかは `null`
 - `listScreens()` は `addScreen` を呼んだ順（`src/ui/order.json` の読み込みの順）。`listPresets()` は、その順の画面ごとに `presets` のキーの順
 - `data` と見本の関数は、開くたびに同じ状態を返す（時刻・固定していない乱数を使わない）。`data` がなければ `render` に `null` を渡す
-- `show` は `data-screen` だけを立て直す。`data-ready`・`data-preset`・`data-screen-unknown`・`data-preset-unknown` は、起動（`Dopa.ui.start`。読み込みが終わったあと1回）が立てたまま
+- `show` と `open` は `data-screen` だけを立て直す。`data-ready`・`data-preset`・`data-screen-unknown`・`data-preset-unknown` は、起動（`Dopa.ui.start`。読み込みが終わったあと1回）が立てたまま。進行（`Dopa.ui.game`）が画面を移すときは、進行が `data-preset`・`data-preset-unknown`・`data-screen-unknown` を外してから描く（下の「画面の進行」）
 - `params` の `screen`・`preset`・`seed`・`name` は URL の文字列そのまま（ないときは `null`。`seed` も数にしていない）、`selftest` は真偽値。自己テストの `ctx.params` にも同じものが渡る
-- 画面のファイルは `src/ui/screen-画面名.js`、画面の自己テストは `src/ui/selftest-画面名.js`、CSS は `src/styles/画面名.css`（D-051）
+- 画面のファイルは `src/ui/screen-画面名.js`、画面の自己テストは `src/ui/selftest-画面名.js`、CSS は `src/styles/画面名.css`（D-051）。進行は `src/ui/game.js`、共通の部品は `src/ui/parts.js` と `src/styles/parts.css`（T-203。D-057）
+- 読み込みの順は `src/ui/order.json`：`testapi.js` → `selftest.js` → `app.js` → `parts.js` → `game.js` → 画面のファイル（`screen-*.js`） → 画面の自己テスト（`selftest-*.js`）。CSS は `src/styles/order.json`：`base.css` → `parts.css` → 画面の CSS
+
+### 画面の進行（`src/ui/game.js`。M2 の T-203 で追加）
+
+ゲームの進行を1か所で持つ。エンジンの状態を持ち、画面からの操作を `Dopa.engine.apply` に渡し、返った状態の phase で画面を選ぶ（4節の表）。使うエンジンの名前は2節と3節のものだけ。
+
+エンジンの局面を描く画面が受け取る状態（`data`）は、全部この形。見本も同じ形で作る。
+
+```js
+{ state, view, actions, events }
+// state   : エンジンの状態。画面は直接読まず、進めるときに game.act へそのまま返す
+// view    : Dopa.engine.view(state)。画面はこれを描く
+// actions : Dopa.engine.actions(state)。この中にない操作のボタンは出さない
+// events  : この状態に来たときの操作が返したイベント（起動直後や既定の状態は []）
+```
+
+| 口 | 中身 |
+| --- | --- |
+| `game.frame(state, events)` | 上の `data` を作る（`events` を省いたら `[]`）。作った `data` は `game.current()` でも読める |
+| `game.act(data, action)` | `data.state` に `action` をかけ、返った状態の局面の画面へ移って `{ ok: true }` を返す。`rejected` が返ったら画面を変えずに `{ ok: false, reason }` を返す（例外も `console.error` も出さない） |
+| `game.find(data, test)` | `data.actions` から `test(action)` が真になる操作を1つ返す（なければ `null`）。ボタンを出すかどうかはこれで決める |
+| `game.preview(data, action)` | 試しにかけた先の `view` を返す（`rejected` なら `null`）。画面も状態も変わらない（先輩選択の合計など。7節 E3） |
+| `game.begin()` | 新しいゲームを作り（シードは下）、最初の局面（`mode`）の画面へ移る。タイトルの「はじめる」 |
+| `game.toTitle()` | エンジンの外へ出て、`title` を既定の状態で開く（`game.current()` は `null` に戻る）。局面に `back` がない画面の「戻る」（`mode`） |
+| `game.screenFor(phase)` | 局面に対応する画面名（4節の表。画面がまだ登録されていなくても名前を返す。知らない局面は `null`） |
+| `game.fresh(preset)` | 新しいゲームの最初の状態（`Dopa.engine.create({ seed })`）。`preset` が真なら、下の「決まったシード」を使う。画面の `data`（`?screen=` で開いたときの既定の状態）は `game.frame(game.fresh(true), [])` で作る |
+| `game.seedFor(preset)` | 新しいゲームのシード（下） |
+| `game.current()` | 最後に `frame` で作った `data`（検査用） |
+
+- シード：`?seed=N` が安全な範囲の整数（負も可）として読めればそれを使う。読めなければないものとする。ないときは、`?screen=` で直接開いた画面の既定の状態（`fresh(true)`）は決まったシード（`game.js` の `PRESET_SEED`。見本を固定する印で、ゲームの数値ではない。D-055 (2)）、それ以外（`begin`）は起動のたびに作る（`crypto.getRandomValues`。使えなければ `Math.random`）。`Dopa.ui.params.seed` は文字列のまま
+- 画面を移すとき（`act`・`begin`・`toTitle`）は、起動が立てた `<html data-preset>`・`#app[data-preset-unknown]`・`#app[data-screen-unknown]` を外す（進行で移った先は、もう見本でも知らない画面でもない）。そのあと、局面の画面は `Dopa.ui.show(画面名, data, null)` で、タイトルは `Dopa.ui.open('title')` で描く
+- 「準備中」の受け皿（暫定。T-217 で消える）：局面に画面がまだ登録されていなければ、`#app` の `data-screen` を外し、`data-screen-unknown="局面の名前"` を立てて「準備中」を出す。`listScreens()` には入らず、主ボタンを置かない（流れのテストは `data-screen-unknown` で止まる）。「戻る」（局面に `back` があるとき）と「タイトルへ」だけを置く
+
+### 共通の部品（`src/ui/parts.js`。M2 の T-203 で追加）
+
+どの画面からも `Dopa.ui.parts` で使う。ゲームのルールは持たない。見た目は `src/styles/parts.css`。
+
+| 口 | 中身 |
+| --- | --- |
+| `parts.el(tag, attrs, children)` | 要素を作る。`attrs` の `text` は `textContent`、ほかは属性。`children` は要素の配列 |
+| `parts.label(text, attrs)` | ラベル・項目名の `span`（`data-label` を付ける） |
+| `parts.backButton(onTap)` | 画面の上の行に置く「戻る」（主ボタンではない。`data-action="back"`） |
+| `parts.header(title, onBack)` | 画面の上の行（「戻る」と見出し。見出しは `data-label`・`data-nowrap`）。`onBack` がなければ「戻る」を出さない |
 
 ### 画面側の目印（自己テストが読む）
 
 | 目印 | 中身 |
 | --- | --- |
-| `data-primary` | その画面でふつうに進む主ボタン（企画書 V1） |
+| `data-primary` | その画面でふつうに進む主ボタン（企画書 V1）。**どの画面にも、見えているものがちょうど1つ**（全画面に共通の自己テスト「主ボタンがちょうど1つある」。M2 の T-203 で追加）。「準備中」の受け皿は画面ではないので置かない |
 | `data-confirm` | 2回押しのボタン（引退する・勇退する・返上する・削除など）。いちばん下の行に置かない |
 | `data-nowrap` | 1行で見せる文字（能力名など）。折れたら不合格 |
 | `data-name` | 選手の名前。`"clip"` は末尾を「…」で省いてよい小さな枠 |
+| `data-label` | ラベルと項目名（能力名、カードの見出し、項目名、ボタンの文字など）。その要素と子孫のうち文字を持つ見えている要素は、CSS の `--fs-label`（13px）以上（企画書 U6。全画面に共通の自己テスト「ラベルと項目名が13px以上（U6）」。M2 の T-203 で追加）。`button` と `[role="button"]` は、目印がなくても同じに見る |
 | `data-allow-overflow` / `data-allow-scroll` | はみ出し／縦に1画面の検査から外す（意図したものだけ） |
-| CSS の `--tap-min`・`--fs-min` | タップする場所の最小（44px）と、文字の最小（12px。企画書 U6） |
+| CSS の `--tap-min`・`--fs-min`・`--fs-label` | タップする場所の最小（44px）、文字の最小（12px。企画書 U6）、ラベルと項目名の文字の最小（13px。企画書 U6。M2 の T-203 で追加） |
 
 見本（`listPresets()`）は、開くたびに同じ見た目になるようにする（乱数を固定し、時刻や終わらないアニメーションを入れない）。e2e が基準画像と許容0画素で比べる（D-042）。
 

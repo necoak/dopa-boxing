@@ -1,6 +1,6 @@
 # ドパ拳 タスク一覧
 
-更新日：2026-12-09（M2 の計画。T-201〜T-219 と割り当て表）
+更新日：2026-12-12（M2 の宿題：ファイルの置き方、申し送り、割り当て表の回8・回28 の読むもの。計画は 2026-12-09。T-201〜T-219 と割り当て表）
 
 持ち主：PM（M0 と M1.5 は PO が進めた）
 
@@ -120,7 +120,7 @@ M2 以降は、PO がすべてのエージェントを起動します（D-043、
 
 ## M2 画面の骨格
 
-計画：PM（2026-12-09）。PO が、この節の「割り当て表」の回の順にエージェントを起動する。2026-12-12：回1〜3（T-201）が済んだ。
+計画：PM（2026-12-09）。PO が、この節の「割り当て表」の回の順にエージェントを起動する。2026-12-12：回1〜7（T-201〜T-203）が済んだ。次は回8（T-204）。
 
 M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画面を通れる。全画面・全見本が e2e の4つの環境（幅320・360・390 と WebKit）で自己テストに合格し、基準画像がそろっている。基準画像を qa が見て、横スクロールや文字のはみ出しがない。
 
@@ -192,9 +192,21 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | K9 | 言葉：実在の名前と傷病名を出さない（`node tools/check.mjs`）。確率は「目安」として%で出し、「ライン」という言葉と内部の点数（評価、試合力）を出さない（企画書 U9） |
 | K10 | ゲートと持ち場：`node tools/gate.mjs --quick --shot` が全部合格。変えたのは自分の持ち場のファイルだけ。`tests/e2e/` と git の状態に触っていない |
 
-ファイルの置き方（目安）：入口 `src/ui/app.js`、進行 `src/ui/game.js`、見本 `src/ui/presets.js`、共通の部品 `src/ui/parts.js`、画面ごとに `src/ui/screen-画面名.js` と `src/styles/画面名.css`、検査用の1枚にだけ入れるものは `src/ui/selftest-名前.js`。実際の名前は T-201・T-203・T-204 で dev-ui が決めて報告に書き、あとのタスクはそれに合わせる。
+ファイルの置き方（T-201・T-203 で決まった形。D-051・D-057。あとの画面のタスクはこれに合わせる。約束は `docs/api.md` 9節）：
 
-T-201 で決まった名前（D-051）：入口 `src/ui/app.js`（`Dopa.ui.addScreen`・`show`・`params` を持つ。足し方は冒頭のコメントと `docs/api.md` 9節）、画面 `src/ui/screen-title.js`、画面の自己テスト `src/ui/selftest-title.js`、CSS `src/styles/title.css`。読み込みの順は `src/ui/order.json`（`testapi.js` → `selftest.js` → `app.js` → 画面のファイル → 画面の自己テスト）と `src/styles/order.json`。
+| 置くもの | ファイル | 決まったタスク |
+| --- | --- | --- |
+| 入口（画面の登録と起動。`Dopa.ui.addScreen`・`show`・`open`・`hasScreen`・`params`） | `src/ui/app.js` | T-201 |
+| 進行（エンジンの状態を持ち、phase で画面を選ぶ。`Dopa.ui.game`。画面が受け取る `data` は `{ state, view, actions, events }`） | `src/ui/game.js` | T-203 |
+| 共通の部品（`Dopa.ui.parts` の `el`・`label`・`backButton`・`header`）とその CSS | `src/ui/parts.js`、`src/styles/parts.css` | T-203 |
+| 画面 | `src/ui/screen-画面名.js`（`Dopa.ui.addScreen` を呼ぶ） | T-201 |
+| 画面の自己テスト（検査用の1枚にだけ入る） | `src/ui/selftest-画面名.js`（`registerSelfTest(…, { screen })`） | T-201 |
+| 画面の CSS | `src/styles/画面名.css` | T-201 |
+| 見本の仕組み（K4。DOM に触らず node からも読める部分） | まだない。T-204 で dev-ui が決めて報告に書く（目安は `src/ui/presets.js`） | T-204 |
+
+- 読み込みの順は `src/ui/order.json`：`testapi.js` → `selftest.js` → `app.js` → `parts.js` → `game.js` → 画面のファイル → 画面の自己テスト。CSS は `src/styles/order.json`：`base.css` → `parts.css` → 画面の CSS。画面を足したら、両方に足す
+- 13px の目印は `data-label`（`parts.label`、`parts.header` の見出しに付く）。ボタンの文字は目印なしでも13px以上が検査される。主ボタン `data-primary` は、どの画面にも見えているものがちょうど1つ（全画面に共通の自己テスト）
+- 「準備中」の受け皿（`game.js` の中。画面のない局面に進んだとき）は T-217 で消す
 
 ### タスクの一覧
 
@@ -586,7 +598,7 @@ T-203〜T-217 の検証の回で少しずつ伸ばしてきた `tests/e2e/` の�
 | 5 | T-202 の検証 | qa | — | 回4 | — | `node tools/gate.mjs`（全部）。完了条件1は、HEAD の `src/engine/` を作業フォルダの外に取り出して（`git archive` か `git show`。git の状態は変えない）、同じシード200個・同じ操作の並びで、イベントと最終の state（足した項目を除く）が同じことを確かめる。`title` の基準画像が変わっていないこと。合格したら PO が `docs/api.md`・`docs/decisions.md` も一緒にコミットする |
 | 6 | T-203 | dev-ui | — | 回5 | 足す：`mode`。`title` は変えない | 読むもの：`docs/api.md` 3〜7節・9節、企画書14節・17節。前の結果：T-201 の報告（ファイルの名前と置き方） |
 | 7 | T-203 の検証 | e2e → qa | — | 回6 | — | e2e：流れのテスト（`tests/e2e/` に新しいファイル）をここで作る。`title` から主ボタンを押し続け、通った画面名を記録して、「準備中」に着くまで進む形にする（あとの回は、着く所を伸ばすだけで済む）。qa：K5 を機械で確かめるテスト（`src/ui/` がエンジンの内部を呼んでいない）を `tests/static/` に足す。T-203 が共通の自己テストに足した2項目が、違反を入れると不合格になることも確かめる（自己テストの検出力の対照のテストが `tests/flow/` にあれば、そこに足す） |
-| 8 | T-204 | dev-ui | — | 回7 | 足す：`create`、`create:filled`、`created`、`created:genius`、`created:perks` | 読むもの：企画書3節・17節、`tests/helpers/engine.js`（node からエンジンを読む道具。読むだけ）。前の結果：T-202 の報告（E5 の使い方）、T-203 の報告。天才型は約2%なので、シードを探す |
+| 8 | T-204 | dev-ui | — | 回7 | 足す：`create`、`create:filled`、`created`、`created:genius`、`created:perks` | 読むもの：企画書3節・17節、`docs/api.md` 3節「suggestName」と9節「画面の進行」「共通の部品」（T-202・T-203 の報告の中身はここに書いた）、この節の「ファイルの置き方」、`tests/helpers/engine.js`（node からエンジンを読む道具。読むだけ）。見本の状態は `game.frame(state, events)` の形で作る（`create` の既定の状態は今の `mode` と同じく `game.frame(game.fresh(true), [])` から操作をかけて作れる）。天才型は約2%なので、シードを探す |
 | 9 | T-204 の検証 | e2e → qa | — | 回8 | — | 共通の指示。新しい基準画像は20枚 |
 | 10 | T-205 | dev-ui | — | 回9 | 足す：`weight`、`weight:single`、`classchange`、`classchange:vacate` | 読むもの：企画書5節・17節 |
 | 11 | T-205 の検証 | e2e → qa | — | 回10 | — | 共通の指示。e2e：`SHORT_SCREENS` に `classchange` を足す。新しい基準画像は18枚 |
@@ -606,7 +618,7 @@ T-203〜T-217 の検証の回で少しずつ伸ばしてきた `tests/e2e/` の�
 | 25 | T-212 の検証 | e2e → qa | — | 回24 | — | 共通の指示。e2e：`SHORT_SCREENS` に `protest`・`promote`・`milestone` を足す。新しい基準画像は40枚 |
 | 26 | T-213 | dev-ui | — | 回25 | 足す：`injury`、`injury:stop`、`transfer` | 読むもの：企画書6節「ジムの移籍」・9節。傷病名を出さないこと（`node tools/check.mjs`） |
 | 27 | T-213 の検証 | e2e → qa | — | 回26 | — | 共通の指示。e2e：`SHORT_SCREENS` に `injury`・`transfer` を足す。新しい基準画像は15枚 |
-| 28 | T-214 | dev-ui | — | 回27、回5 | 足す：`titlechoice`、`titlechoice:three`、`titlechoice:confirm`、`advice`、`advice:last`、`advice:hopeless`、`advice:champion` | 読むもの：企画書12節「防衛と、王座を獲ったあとの選択」「引退」・17節の V1、`docs/decisions.md` の D-040・D-041。前の結果：T-202 の報告（E1・E2） |
+| 28 | T-214 | dev-ui | — | 回27、回5 | 足す：`titlechoice`、`titlechoice:three`、`titlechoice:confirm`、`advice`、`advice:last`、`advice:hopeless`、`advice:champion` | 読むもの：企画書12節「防衛と、王座を獲ったあとの選択」「引退」・17節の V1、`docs/decisions.md` の D-040・D-041・D-056（`titleChoice` が出る期。`docs/api.md` 4節）。前の結果：T-202 の報告（E1・E2） |
 | 29 | T-214 の検証 | e2e → qa | — | 回28 | — | 共通の指示。e2e：`SHORT_SCREENS` に `titlechoice`・`advice` を足す。新しい基準画像は35枚 |
 | 30 | T-215 | dev-ui | — | 回29 | 足す：`honor`、`result`、`result:plain`、`result:stop`、`result:protest`、`result:long` | 読むもの：企画書12節「引退」・15節・17節「画面一覧」の結果カードの行 |
 | 31 | T-215 の検証 | e2e → qa | — | 回30 | — | 共通の指示。e2e：`SHORT_SCREENS` に `honor` を足す。新しい基準画像は25枚。流れのテストが `result` に着くようになる |
@@ -700,12 +712,14 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 
 | 宛先 | 中身 |
 | --- | --- |
-| 回3 の PM | `docs/api.md` に足すもの：E1〜E5（7節・3節）、「画面の名前」の表（4節の局面の表に画面名の列）、`<html data-preset="見本名">`（9節。`tools/shot.mjs` はもう読んでいるが、約束に書かれていない）。T-203 のあとで、13px の目印（9節） |
+| 回3 の PM【済み 2026-12-12。D-052、13px の目印は D-057】 | `docs/api.md` に足すもの：E1〜E5（7節・3節）、「画面の名前」の表（4節の局面の表に画面名の列）、`<html data-preset="見本名">`（9節。`tools/shot.mjs` はもう読んでいるが、約束に書かれていない）。T-203 のあとで、13px の目印（9節） |
 | M5（T-501） | バランスの値を動かすと、見本のシードが別の状態に着く。K4 のテストが届かなくなった見本を教えるので、シードを探し直し、基準画像は「全部の見本が変わる」前提で更新する |
+| M5（T-501） | `titleChoice` の出る期（D-056）を見直すなら、ここで。いまは初めての王座で、獲った期と次の期に続けて出る（王座を持ったまま次の期を終えた選手のほとんど）。重なると2〜4期続く（PM が3モード×2000シード、防衛を選び続ける操作で測った。2期続き 2217回、3期 246回、4期 297回）。直すと、少なくとも操作の並び（見本の操作、流れのテスト、`tools/sim.mjs` の政策）が変わり、直し方によっては乱数の進み方も変わる |
+| dev-engine（次に `src/engine/` を触るタスク） | `src/engine/config.js` の `titleChoiceEvery` のコメント「何回の防衛ごとに」を「王座を持って終えた期の数で何期ごとに」に直す（D-056。コメントだけ。値と動きは変えない） |
 | M4 | 待ち時間は `src/ui/` の1か所にまとまっている（T-208）。`gymrank` と `fight` の自動で進む所が、演出の入口になる |
-| PM（次に起動したとき） | (1) `docs/api.md` 7節 E4 の `noFight` に「高校の期（再受験の期を除く）は、中傷・ガラスの拳があっても null」を足す（D-054 (1)）。E2 の見込みは高校の期にも測ることも書く。(2) D-041 の文面（防衛2回ごと）と実装（`titleTerms`）の食い違いを、どちらかに合わせて記録する（D-054 (2)）。PO が 2026-12-12 に追記 |
-| PM（次に起動したとき） | `docs/api.md` 9節に T-203 で入ったものを書く（qa の意見：どれも足すべき）：目印 `data-label`（その要素と子孫の文字は13px以上。`button`・`[role="button"]` は目印なしでも同じ）と `data-primary` がどの画面にもちょうど1つ、`ui.hasScreen`・`ui.open`、`ui.game` の口（`frame`・`act`・`find`・`preview`・`begin`・`toTitle`・`screenFor`・`fresh`・`seedFor`・`current`）と data の形 `{ state, view, actions, events }`・rejected のとき `{ ok:false, reason }`・シードの決め方、進行が画面を移すとき `data-preset`・`data-preset-unknown`・`data-screen-unknown` を外すこと、`ui.parts`、「準備中」の受け皿は T-217 で消える暫定のもの。PO が 2026-12-12 に追記 |
-| qa | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
+| PM（次に起動したとき）【済み 2026-12-12。D-056・D-057】 | (1) `docs/api.md` 7節 E4 の `noFight` に「高校の期（再受験の期を除く）は、中傷・ガラスの拳があっても null」を足す（D-054 (1)）。E2 の見込みは高校の期にも測ることも書く。(2) D-041 の文面（防衛2回ごと）と実装（`titleTerms`）の食い違いを、どちらかに合わせて記録する（D-054 (2)）。PO が 2026-12-12 に追記 |
+| PM（次に起動したとき）【済み 2026-12-12。D-057】 | `docs/api.md` 9節に T-203 で入ったものを書く（qa の意見：どれも足すべき）：目印 `data-label`（その要素と子孫の文字は13px以上。`button`・`[role="button"]` は目印なしでも同じ）と `data-primary` がどの画面にもちょうど1つ、`ui.hasScreen`・`ui.open`、`ui.game` の口（`frame`・`act`・`find`・`preview`・`begin`・`toTitle`・`screenFor`・`fresh`・`seedFor`・`current`）と data の形 `{ state, view, actions, events }`・rejected のとき `{ ok:false, reason }`・シードの決め方、進行が画面を移すとき `data-preset`・`data-preset-unknown`・`data-screen-unknown` を外すこと、`ui.parts`、「準備中」の受け皿は T-217 で消える暫定のもの。PO が 2026-12-12 に追記 |
+| qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
 
