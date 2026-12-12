@@ -318,3 +318,102 @@ test('T-206：見本の保存した選手（20人）を作る時間（読み込�
   console.log(`# 保存した選手20人：初回 ${ms.toFixed(1)}ms、2回目（控え） ${again.toFixed(1)}ms`);
   assert.ok(again <= ms + 50, '2回目も作り直している');
 });
+
+// ---- T-207 ジム選択と、序列の発表 ----
+
+test('T-207 の見本：gym は町ジム・金満ジム、special は根性ジム・出稽古ジム、confirm は金満ジムを構え、town-confirm は町ジムにも確認', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['gym', 'gym:special', 'gym:confirm', 'gym:town-confirm', 'gymrank', 'gymrank:second', 'gymrank:buried']) {
+    assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  }
+  const built = (preset) => P.build('gym', preset, { seed: SEED });
+  const of = (view, key) => view.choices.find((c) => c.key === key);
+
+  const g = built(null);
+  const vg = Dopa.engine.view(g.state);
+  assert.equal(vg.phase, 'gym');
+  assert.equal(vg.choices.length, Dopa.config.gymSelect.candidates);
+  assert.ok(of(vg, 'town') && of(vg, 'rich'), '町ジムと金満ジムが候補');
+  assert.equal(of(vg, 'town').needsConfirm, false, '町ジムに確認は要らない（町ジムがいちばん下）');
+  assert.equal(of(vg, 'rich').needsConfirm, true, '金満ジムには確認が要る');
+  assert.ok(of(vg, 'town').aceChance !== null && of(vg, 'rich').aceChance !== null, '序列のあるジムに目安');
+  assert.equal(g.draft, null);
+  // 戻る（先輩選択へ）と、候補の全部を選ぶ操作が出せる
+  const acts = Dopa.engine.actions(g.state);
+  assert.ok(acts.some((a) => a.type === 'back'));
+  for (const c of vg.choices) assert.ok(acts.some((a) => a.type === 'chooseGym' && a.gym === c.key), `${c.key} を選ぶ操作がない`);
+
+  const sp = Dopa.engine.view(built('special').state);
+  assert.ok(of(sp, 'spirit') && of(sp, 'nomad'), '根性ジムと出稽古ジムが候補');
+  assert.equal(of(sp, 'spirit').stars.training, null);
+  assert.equal(of(sp, 'nomad').stars.training, null);
+  assert.equal(typeof of(sp, 'spirit').trainingRate, 'number', '根性ジムに、いまの回復力での練習の倍率');
+
+  const cf = built('confirm');
+  assert.deepEqual(plain(cf.draft), { armed: 'rich' });
+  assert.deepEqual(plain(Dopa.engine.view(cf.state)), plain(vg), 'gym:confirm は gym と同じ状態（構えは画面だけが持つ）');
+
+  const tc = Dopa.engine.view(built('town-confirm').state);
+  assert.equal(of(tc, 'town').needsConfirm, true, '町ジムにも確認が要る');
+  assert.ok(tc.choices.some((c) => !c.needsConfirm), '確認の要らないジムがある（いちばん下に置く）');
+});
+
+test('T-207 の見本：gymrank はエース、second は二番手、buried は埋もれ（ジムを決めた直後の序列の発表）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const gymView = Dopa.engine.view(P.build('gym', null, { seed: SEED }).state);
+  const cases = [
+    [null, 'ace', 'town'],
+    ['second', 'second', 'town'],
+    ['buried', 'buried', 'rich'],
+  ];
+  for (const [preset, rank, gym] of cases) {
+    const b = P.build('gymrank', preset, { seed: SEED });
+    const v = Dopa.engine.view(b.state);
+    assert.equal(v.phase, 'rankAnnounce', `gymrank:${preset}`);
+    assert.equal(v.current.rank, rank, `gymrank:${preset} の立場`);
+    assert.equal(v.gym.rank, rank);
+    assert.equal(v.gym.key, gym);
+    assert.ok(b.events.some((e) => e.type === 'rankAnnounced' && e.rank === rank), '序列の発表のイベント');
+    // 次へで進める（タップなしで進む先がある）。もう戻れない
+    const acts = Dopa.engine.actions(b.state);
+    assert.ok(acts.some((a) => a.type === 'next'));
+    assert.ok(!acts.some((a) => a.type === 'back'));
+    // 画面が出す効き方の元（view.gym.trainingRate と config.gymRank の立場）がある
+    assert.equal(typeof v.gym.trainingRate, 'number');
+    assert.ok(Dopa.config.gymRank[rank], `config.gymRank.${rank}`);
+  }
+  // gymrank と gymrank:buried は gym と同じ選手（町ジムと金満ジムを選んだ先）
+  assert.equal(Dopa.engine.view(P.build('gymrank', null, { seed: SEED }).state).boxer.name, gymView.boxer.name);
+  assert.equal(Dopa.engine.view(P.build('gymrank', 'buried', { seed: SEED }).state).boxer.name, gymView.boxer.name);
+  // 埋もれだけが「試合が組まれない期」を持つ（画面はあるときだけ出す）
+  assert.ok(Dopa.config.gymRank.buried.noFightRate > 0);
+  assert.ok(!Dopa.config.gymRank.ace.noFightRate && !Dopa.config.gymRank.second.noFightRate);
+});
+
+// 序列の発表の「タップなしで次へ」の待ち時間（src/ui/timing.js。DOM に触らないので node で読める）
+test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で短くでき、取り消せる', async () => {
+  const sandbox = { console, setTimeout, clearTimeout };
+  sandbox.globalThis = sandbox;
+  const context = vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
+  const T = sandbox.Dopa.ui.timing;
+  assert.deepEqual(plain(T.names()), ['gymrank']);
+  const full = T.wait('gymrank');
+  assert.ok(full > 0, '待ち時間がある');
+  assert.throws(() => T.wait('nope'), /知らない場面/);
+  T.setScale(0.5);
+  assert.equal(T.wait('gymrank'), full / 2);
+  assert.throws(() => T.setScale(-1), /倍率/);
+  T.setScale(0);
+  assert.equal(T.wait('gymrank'), 0);
+  let called = 0;
+  T.after('gymrank', () => called++);
+  const cancel = T.after('gymrank', () => called++);
+  cancel();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(called, 1, '取り消したほうは呼ばれない');
+  assert.equal(T.scale(), 0);
+});

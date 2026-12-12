@@ -8,14 +8,17 @@
 // T-205：weight でカードを押すと次の局面、weight の戻る → created、classchange の「変えない」は何も失わない、
 // いまと違う階級を押すと変わる、王座の返上を伴うときだけ2回押し。T-206：先輩のカードを押すと選ばれ、もう一度で外れる、
 // 選べるのは config.seniors.max 人まで、合計は view の値（試しにかけた先の seniorBonus）、主ボタンの言い方、押すと次の局面、
-// 戻る → weight、次の局面から戻ると選びかけが残る、0人でも出す、一覧だけが中で動き主ボタンが下に見えたまま）。
+// 戻る → weight、次の局面から戻ると選びかけが残る、0人でも出す、一覧だけが中で動き主ボタンが下に見えたまま。
+// T-207：確認の要らないジムは1回で決まり、要るジムは2回押しで構えが移る、序列のあるジムは gymrank・ないジムは次の局面へ、
+// gym の戻る → seniors、1期目が始まったら「戻る」はない、gymrank はタップなしで次へ進み押せばすぐ進む、?screen= では進まない）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, SHORT_VIEWPORT, guard, waitReady } from './support.mjs';
 
-// 主ボタンを押し続けて通るはずの画面（順に。同じ画面が続いたら1つに数える）と、着く「準備中」の局面（phase）
-const ROUTE = { screens: ['title', 'mode', 'create', 'created', 'weight', 'seniors'], end: 'gym' };
+// 主ボタンを押し続けて通るはずの画面（順に。同じ画面が続いたら1つに数える）と、着く「準備中」の局面（phase）。
+// gym の主ボタンのジムに序列があれば（view.choices の aceChance が null でない）、gym のあとに gymrank を通る（T-207）
+const ROUTE = { screens: ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym'], ranked: 'gymrank', end: 'term' };
 const SEEDS = [1, 2, 3, 42, 20261212];
 const MAX_STEPS = 200; // 押す回数の上限（着かずに回り続けるのを止める）
 const WAIT_MS = 5_000; // 押したあと、#app が描き変わるのを待つ上限
@@ -39,9 +42,20 @@ const look = (browser) => browser.evaluate(() => {
     html: app.outerHTML,
     hscroll: document.documentElement.scrollWidth > innerWidth,
     state: cur ? { seed: cur.state.seed, phase: cur.state.phase, mode: cur.state.mode } : null,
+    // gym の主ボタンのジム（キーと、序列があるか）。ほかの画面では null
+    gymPrimary: (() => {
+      if (app.getAttribute('data-screen') !== 'gym' || !cur || !cur.view.choices) return null;
+      const p = app.querySelector('[data-gym][data-primary]');
+      const key = p && p.getAttribute('data-gym');
+      const c = cur.view.choices.find((x) => x.key === key);
+      return { key, ranked: !!c && c.aceChance !== null && c.aceChance !== undefined };
+    })(),
     problems: window.__dopaProblems || ['記録がない（guard を呼んでいない）'],
   };
 });
+
+// gymrank の待ち時間の倍率（Dopa.ui.timing.setScale。src/ui/timing.js）。ページを開くたびに 1 に戻る
+const setScale = (browser, k) => browser.evaluate((n) => globalThis.Dopa.ui.timing.setScale(n), k);
 
 // 押したあと #app が描き変わるまで待つ（変わらなければ最後に読んだものを返す）
 async function afterTap(browser, beforeHtml) {
@@ -72,11 +86,15 @@ async function tap(browser, selector, what) {
   return now;
 }
 
-// 主ボタンだけを押し続ける。通った画面名（押す前に出ていた画面）を順に記録し、「準備中」に着いたら止まる
+// 主ボタンだけを押し続ける。通った画面名（押す前に出ていた画面）を順に記録し、「準備中」に着いたら止まる。
+// gymrank はタップなしでも進むが、ここでは「主ボタンを押せば進む」を確かめるため、待ち時間を100倍にして自動では進ませない
+// （自動で進むことは flow gymrank auto が見る）
 async function walk(app, browser, seed) {
   let now = await openTitle(app, browser, `seed=${seed}`);
+  await setScale(browser, 100);
   const steps = [];
   const trouble = [];
+  let gym = null;
   while (now.unknown === null) {
     if (steps.length >= MAX_STEPS) {
       trouble.push(`${MAX_STEPS}回押しても「準備中」に着かない`);
@@ -87,6 +105,7 @@ async function walk(app, browser, seed) {
       break;
     }
     steps.push(now.screen);
+    if (now.gymPrimary) gym = now.gymPrimary;
     if (now.hscroll) trouble.push(`${now.screen}：横スクロールがある`);
     if (now.primaries !== 1) {
       trouble.push(`${now.screen}：見えている主ボタンが ${now.primaries}個`);
@@ -95,7 +114,7 @@ async function walk(app, browser, seed) {
     now = await tap(browser, '#app [data-primary]', `${now.screen} の主ボタン`);
   }
   const screens = steps.filter((s, i) => i === 0 || steps[i - 1] !== s);
-  return { steps, screens, end: now, trouble };
+  return { steps, screens, end: now, trouble, gym };
 }
 
 for (const seed of SEEDS) {
@@ -103,7 +122,9 @@ for (const seed of SEEDS) {
     const net = await guard(browser);
     const r = await walk(app, browser, seed);
     expect.soft(r.trouble).toEqual([]);
-    expect.soft(r.screens, `通った画面（押した順：${r.steps.join(' → ')}）`).toEqual(ROUTE.screens);
+    expect.soft(r.gym, 'gym を通っていない').not.toBe(null);
+    const want = r.gym && r.gym.ranked ? [...ROUTE.screens, ROUTE.ranked] : ROUTE.screens;
+    expect.soft(r.screens, `通った画面（押した順：${r.steps.join(' → ')}。gym の主ボタン：${r.gym && r.gym.key}）`).toEqual(want);
     // 「準備中」の受け皿：局面の名前が立ち、data-screen は外れ、主ボタンはない（ここで止まる）
     expect.soft({ unknown: r.end.unknown, screen: r.end.screen, primaries: r.end.primaries }, '着いた所').toEqual({
       unknown: ROUTE.end, screen: null, primaries: 0,
@@ -460,7 +481,10 @@ async function openScreen(app, browser, query) {
 // weight でカードを押すと次の局面（先輩選択 seniors。T-206 で画面ができた）へ進み、押した階級が選手に入る。
 // 完了条件1・2：カードは view.choices の順、主ボタンは適性階級のうち軽いほう（view.choices の順で最初の適性）。
 // T-206 の完了条件4・5【動き】：本物のゲーム（保存0人）でも seniors を出す（飛ばさない）。seniors の「戻る」→ weight。
-// T-203 の完了条件4：「準備中」の受け皿（T-206 からジム選択 gym）の「戻る」は前の局面（seniors）へ、「タイトルへ」は title へ。
+// T-207 の完了条件1・5【動き】：seniors の主ボタン → gym。gym の「戻る」→ seniors。gym の主ボタン（本物のゲームで、町ジムに確認が
+// 要る候補。確認の要らないジムがいちばん下で主ボタン）→ 次の局面（1期目 term。まだ「準備中」）。1期目が始まったら「戻る」は出ない。
+// 序列のあるジムを主ボタンで決めて gymrank の「次へ」で進む形は flow primary が見る
+// T-203 の完了条件4：「準備中」の受け皿（T-207 から 1期目 term）の「タイトルへ」は title へ（「戻る」は gym の戻るで確かめる）。
 // タイトルからもう一度始めると、create の入力は空から（前のゲームの名前が残らない。T-204）
 test('flow weight back', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -495,11 +519,28 @@ test('flow weight back', async ({ app, browser }) => {
   await tap(browser, '#app [data-weight][data-primary]', 'もう一度主ボタンのカード');
   await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', '「先輩なしで進む」');
   c = await readClass(browser);
-  expect.soft({ unknown: c.unknown, screen: c.screen, phase: c.phase }, '「先輩なしで進む」のあと').toEqual({ unknown: 'gym', screen: null, phase: 'gym' });
-  await tap(browser, '#app button[data-action="back"]', '「準備中」の「戻る」');
+  expect.soft({ unknown: c.unknown, screen: c.screen, phase: c.phase }, '「先輩なしで進む」のあと').toEqual({ unknown: null, screen: 'gym', phase: 'gym' });
+  await tap(browser, '#app button[data-action="back"]', 'gym の「戻る」');
   c = await readClass(browser);
-  expect.soft({ screen: c.screen, unknown: c.unknown, phase: c.phase }, '「準備中」の「戻る」のあと').toEqual({ screen: 'seniors', unknown: null, phase: 'seniors' });
+  expect.soft({ screen: c.screen, unknown: c.unknown, phase: c.phase }, 'gym の「戻る」のあと').toEqual({ screen: 'seniors', unknown: null, phase: 'seniors' });
   await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', 'もう一度「先輩なしで進む」');
+  await setScale(browser, 100); // gymrank を自動で進ませない（「次へ」で進むことを見る）
+  // 主ボタンのジム（完了条件1）：町ジムに確認が要らなければ町ジム、要れば確認の要らない最初のジム。いちばん下に置く。
+  // このシードと操作の並びでは、町ジムに確認が要る（序列のない科学ジムが主ボタン。gym の候補は先輩選択から進むたびに引き直される）
+  let g = await readGym(browser);
+  const town = g.choices.find((x) => x.key === 'town');
+  const want = town && !town.needsConfirm ? 'town' : (g.choices.find((x) => !x.needsConfirm) || {}).key;
+  expect.soft({ screen: g.screen, primary: g.primary, last: (g.cards[g.cards.length - 1] || {}).key }, 'もう一度「先輩なしで進む」のあとの gym の主ボタン').toEqual({ screen: 'gym', primary: want, last: want });
+  await tap(browser, '#app [data-gym][data-primary]', `gym の主ボタン（${g.primary}）`);
+  if (g.ranked.includes(g.primary)) {
+    g = await readGym(browser);
+    expect.soft({ screen: g.screen, phase: g.phase, gym: g.gym, back: g.back }, 'gym の主ボタンのあと').toEqual({ screen: 'gymrank', phase: 'rankAnnounce', gym: want, back: false });
+    await tap(browser, '#app [data-primary][data-action="next"]', 'gymrank の「次へ」');
+  }
+  g = await readGym(browser);
+  expect.soft({ unknown: g.unknown, screen: g.screen, phase: g.phase, gym: g.gym, back: g.back, backAction: g.backAction }, '主ボタンで決めたあと（1期目。「戻る」は出ない）').toEqual({
+    unknown: 'term', screen: null, phase: 'term', gym: want, back: false, backAction: false,
+  });
   let now = await tap(browser, '#app button[data-action="title"]', '「準備中」の「タイトルへ」');
   expect.soft({ screen: now.screen, unknown: now.unknown }, '「準備中」の「タイトルへ」のあと').toEqual({ screen: 'title', unknown: null });
   await tap(browser, '#app [data-action="start"]', 'もう一度「はじめる」');
@@ -764,7 +805,7 @@ async function pressAt(browser, selector) {
 // カードを押すと選ばれ（data-selected・aria-pressed="true"）、合計と主ボタンの言い方が変わる。合計はいつも、選んでいる組を
 // chooseSeniors に試しにかけた先の view.seniorBonus と同じ（画面で足したり上限をかけたりしない）。
 // config.seniors.max 人まで選ぶと、ほかのカードは aria-disabled="true" になり、押しても選ばれない。
-// 選んだカードをもう一度押すと外れる。主ボタンを押すと chooseSeniors がかかって次の局面（gym。まだ「準備中」）へ進み、
+// 選んだカードをもう一度押すと外れる。主ボタンを押すと chooseSeniors がかかって次の局面（gym。T-207 で画面ができた）へ進み、
 // エンジンの状態に選んだ先輩と合計が入る。そこから「戻る」→ seniors で選びかけが残る（PO の判断）。もう一度「戻る」→ weight
 test('flow seniors choose', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -807,17 +848,17 @@ test('flow seniors choose', async ({ app, browser }) => {
   expectPicked(s, left, `${picks[1]} をもう一度押したあと`);
   const kept = s;
 
-  // 主ボタン → 次の局面。エンジンに選んだ先輩と合計が入る
+  // 主ボタン → 次の局面（gym）。エンジンに選んだ先輩と合計が入る
   await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', `「${seniorsLabel(2)}」`);
   s = await readSeniors(browser);
-  expect.soft({ unknown: s.unknown, screen: s.screen, phase: s.phase }, '主ボタンのあと').toEqual({ unknown: 'gym', screen: null, phase: 'gym' });
+  expect.soft({ unknown: s.unknown, screen: s.screen, phase: s.phase }, '主ボタンのあと').toEqual({ unknown: null, screen: 'gym', phase: 'gym' });
   expect.soft((s.chosen || []).slice().sort(), 'エンジンの状態に入った先輩（state.seniors）').toEqual(left.slice().sort());
   expect.soft(Math.round(s.viewBonus * 1000) / 10, '次の局面の view.seniorBonus が、画面に出ていた合計と違う').toBe(kept.got);
 
-  // 「準備中」の「戻る」→ seniors。選びかけが残る
-  await tap(browser, '#app button[data-action="back"]', '「準備中」の「戻る」');
+  // gym の「戻る」→ seniors。選びかけが残る
+  await tap(browser, '#app button[data-action="back"]', 'gym の「戻る」');
   s = await readSeniors(browser);
-  expect.soft({ screen: s.screen, unknown: s.unknown, phase: s.phase }, '「準備中」の「戻る」のあと').toEqual({ screen: 'seniors', unknown: null, phase: 'seniors' });
+  expect.soft({ screen: s.screen, unknown: s.unknown, phase: s.phase }, 'gym の「戻る」のあと').toEqual({ screen: 'seniors', unknown: null, phase: 'seniors' });
   expectPicked(s, left, 'gym から戻ったあと');
   expect.soft(s.got, 'gym から戻ったあとの合計').toBe(kept.got);
   // 戻ったあとでも選び直せる（3人目を足すと上限に届く）
@@ -984,7 +1025,315 @@ test('flow seniors empty', async ({ app, browser }) => {
   expect.soft(lowest, '主ボタンがいちばん下で見えている、「戻る」がある').toEqual({ below: 0, inView: true, back: true });
   await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', '「先輩なしで進む」');
   const after = await readSeniors(browser);
-  expect.soft({ unknown: after.unknown, phase: after.phase, chosen: after.chosen, viewBonus: after.viewBonus }, '「先輩なしで進む」のあと').toEqual({ unknown: 'gym', phase: 'gym', chosen: [], viewBonus: 0 });
+  expect.soft({ unknown: after.unknown, screen: after.screen, phase: after.phase, chosen: after.chosen, viewBonus: after.viewBonus }, '「先輩なしで進む」のあと').toEqual({ unknown: null, screen: 'gym', phase: 'gym', chosen: [], viewBonus: 0 });
   const now = await look(browser);
   expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// ---- T-207 ジム選択・序列の発表 ----
+
+// gym のカード・gymrank の目印と、エンジンの状態を読む
+const readGym = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const cur = globalThis.Dopa.ui.game.current();
+  const v = cur && cur.view;
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : null);
+  const cards = Array.from(app.querySelectorAll('[data-gym]'));
+  const gr = app.querySelector('.gr');
+  return {
+    screen: app.getAttribute('data-screen'),
+    unknown: app.getAttribute('data-screen-unknown'),
+    phase: cur ? cur.state.phase : null,
+    term: v && v.boxer ? v.boxer.term : null,
+    gym: v && v.gym ? v.gym.key : null,
+    rank: v && v.gym ? v.gym.rank : null,
+    back: !!app.querySelector('button[data-action="back"]'),
+    backAction: !!(cur && cur.actions && cur.actions.some((a) => a.type === 'back')),
+    choices: v && v.choices && app.getAttribute('data-screen') === 'gym' ? v.choices.map((c) => ({ key: c.key, needsConfirm: !!c.needsConfirm })) : [],
+    ranked: v && v.choices && app.getAttribute('data-screen') === 'gym' ? v.choices.filter((c) => c.aceChance !== null && c.aceChance !== undefined).map((c) => c.key) : [],
+    cards: cards.map((n) => ({
+      key: n.getAttribute('data-gym'),
+      primary: n.hasAttribute('data-primary'),
+      confirm: n.hasAttribute('data-confirm'),
+      armed: n.hasAttribute('data-armed'),
+      line: text(n.querySelector('[data-confirm-text]')),
+      armedText: !!n.querySelector('[data-armed-text]'),
+    })),
+    primary: (() => {
+      const p = app.querySelector('[data-gym][data-primary]');
+      return p ? p.getAttribute('data-gym') : null;
+    })(),
+    auto: !!(gr && gr.hasAttribute('data-auto')),
+    rankAttr: (() => {
+      const r = app.querySelector('[data-rank]');
+      return r ? r.getAttribute('data-rank') : null;
+    })(),
+    rankLabel: text(app.querySelector('[data-rank-label]')),
+    nofight: !!app.querySelector('[data-nofight]'),
+    html: app.outerHTML,
+  };
+});
+
+// gym の見た目を測る（2回押しの1回目で画面がずれないか、構えたカードが見分けられるか、注意の行が切れないか）
+const measureGym = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const rect = (n) => {
+    const r = n.getBoundingClientRect();
+    return { top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) };
+  };
+  const look = (n) => {
+    const s = getComputedStyle(n);
+    return [s.borderTopColor, s.backgroundColor, s.boxShadow, s.outlineStyle, s.outlineColor].join('|');
+  };
+  const cards = Array.from(app.querySelectorAll('[data-gym]'));
+  const lines = Array.from(app.querySelectorAll('[data-confirm-text]'));
+  const inView = (n) => {
+    const r = n.getBoundingClientRect();
+    return r.top >= -0.5 && r.left >= -0.5 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5;
+  };
+  return {
+    layout: cards.map(rect),
+    armedLook: cards.filter((n) => n.hasAttribute('data-armed')).map(look),
+    plainLooks: cards.filter((n) => !n.hasAttribute('data-armed')).map(look),
+    clipped: lines.filter((n) => n.scrollWidth > n.clientWidth + 0.5 || n.scrollHeight > n.clientHeight + 0.5).map((n) => n.closest('[data-gym]').getAttribute('data-gym')),
+    hscroll: document.documentElement.scrollWidth > innerWidth,
+    vscroll: document.documentElement.scrollHeight > innerHeight,
+    outside: cards.filter((n) => !inView(n)).map((n) => n.getAttribute('data-gym')),
+  };
+});
+
+async function openGym(app, browser, query) {
+  await app.open(`${PAGE}?${query}`);
+  await waitReady(browser);
+  await setScale(browser, 100); // 決めたあと gymrank を自動で進ませない（局面を落ち着いて読む）
+  return readGym(browser);
+}
+
+const CONFIRM_LINE = '目安が低いので、2回押して決める';
+
+// T-207 の完了条件1・4【動き】（見本 gym:town-confirm：町ジムにも金満ジムにも確認が要る）：
+// 確認の要らない出稽古ジムがいちばん下で主ボタン。確認の要る2枚は data-confirm。1回目で画面も局面も変わらず、そのカードに
+// data-armed が立ち、注意の行が「もう一度押すと…」（data-armed-text）に替わる。別の確認の要るカードを押すと構えが移り、
+// 前のカードの注意の行は元に戻る。2回目で決まる（金満ジム → 序列のあるジムなので gymrank）。構えても画面はずれない
+test('flow gym confirm', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const first = await openGym(app, browser, 'screen=gym&preset=town-confirm');
+  const vp = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  expect.soft({ screen: first.screen, phase: first.phase }, '開いた画面').toEqual({ screen: 'gym', phase: 'gym' });
+  const need = first.choices.filter((c) => c.needsConfirm).map((c) => c.key).sort();
+  expect.soft(need, '確認の要るジム（view.choices の needsConfirm）').toEqual(['rich', 'town']);
+  const last = first.cards[first.cards.length - 1];
+  expect.soft({ key: last && last.key, primary: last && last.primary, confirm: last && last.confirm }, 'いちばん下のカード（確認の要らない出稽古ジムで主ボタン）').toEqual({ key: 'nomad', primary: true, confirm: false });
+  expect.soft(first.cards.filter((c) => c.confirm).map((c) => c.key).sort(), 'data-confirm のカード').toEqual(need);
+  expect.soft(first.cards.every((c) => !c.armed && !c.armedText), '開いたときは構えていない').toBe(true);
+  expect.soft(first.cards.filter((c) => c.confirm).map((c) => c.line), '確認の要るカードの注意の行').toEqual([CONFIRM_LINE, CONFIRM_LINE]);
+  const m0 = await measureGym(browser);
+
+  // 1回目：町ジム
+  await tap(browser, '#app button[data-gym="town"]', '1回目「町ジム」');
+  let g = await readGym(browser);
+  expect.soft({ screen: g.screen, phase: g.phase, gym: g.gym }, '1回目「町ジム」のあと（まだ決まらない）').toEqual({ screen: 'gym', phase: 'gym', gym: null });
+  expect.soft(g.cards.filter((c) => c.armed).map((c) => c.key), '構えたカード').toEqual(['town']);
+  const town = g.cards.find((c) => c.key === 'town');
+  expect.soft({ armedText: town.armedText, starts: (town.line || '').startsWith('もう一度押すと') }, `町ジムの注意の行「${town.line}」`).toEqual({ armedText: true, starts: true });
+  let m = await measureGym(browser);
+  expect.soft(m.layout, `${vp}：構えたとき画面がずれた（カードの位置と大きさ）`).toEqual(m0.layout);
+  expect.soft(m.plainLooks.every((p) => p !== m.armedLook[0]), `${vp}：構えたカードがほかのカードと見分けられない`).toBe(true);
+  expect.soft({ clipped: m.clipped, hscroll: m.hscroll, vscroll: m.vscroll, outside: m.outside }, `${vp}：構えた状態の収まり`).toEqual({ clipped: [], hscroll: false, vscroll: false, outside: [] });
+  await app.screenshot(`gym-town-armed-${vp}`);
+
+  // 別の確認の要るカード（金満ジム）を押すと構えが移り、町ジムの注意の行は元に戻る
+  await tap(browser, '#app button[data-gym="rich"]', '1回目「金満ジム」');
+  g = await readGym(browser);
+  expect.soft({ screen: g.screen, phase: g.phase, armed: g.cards.filter((c) => c.armed).map((c) => c.key) }, '「金満ジム」を押したあと').toEqual({ screen: 'gym', phase: 'gym', armed: ['rich'] });
+  const town2 = g.cards.find((c) => c.key === 'town');
+  const rich = g.cards.find((c) => c.key === 'rich');
+  expect.soft({ line: town2.line, armedText: town2.armedText }, '構えが移ったあとの町ジムの注意の行').toEqual({ line: CONFIRM_LINE, armedText: false });
+  expect.soft({ armedText: rich.armedText, starts: (rich.line || '').startsWith('もう一度押すと') }, `金満ジムの注意の行「${rich.line}」`).toEqual({ armedText: true, starts: true });
+  m = await measureGym(browser);
+  expect.soft(m.layout, `${vp}：構えが移ったとき画面がずれた`).toEqual(m0.layout);
+
+  // 2回目で決まる
+  await tap(browser, '#app button[data-gym="rich"]', '2回目「金満ジム」');
+  g = await readGym(browser);
+  expect.soft({ screen: g.screen, phase: g.phase, gym: g.gym }, '2回目「金満ジム」のあと').toEqual({ screen: 'gymrank', phase: 'rankAnnounce', gym: 'rich' });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-207 の完了条件4・5【動き】：どのカードも、確認の要らないものは1回で、要るものは2回で決まり、
+// 序列のあるジム（町・金満）は gymrank、ないジム（根性・出稽古）は次の局面（1期目 term の「準備中」）へ。決めたジムが view.gym に入る。
+// gym:confirm（金満ジムを構えたところから始まる見本）は、金満ジムを1回押せば決まる
+const GYM_CHOICES = [
+  { query: 'screen=gym', key: 'town', taps: 1, to: 'gymrank' },
+  { query: 'screen=gym', key: 'rich', taps: 2, to: 'gymrank' },
+  { query: 'screen=gym', key: 'spirit', taps: 1, to: 'term' },
+  { query: 'screen=gym&preset=special', key: 'town', taps: 1, to: 'gymrank' },
+  { query: 'screen=gym&preset=special', key: 'spirit', taps: 1, to: 'term' },
+  { query: 'screen=gym&preset=special', key: 'nomad', taps: 1, to: 'term' },
+  { query: 'screen=gym&preset=town-confirm', key: 'nomad', taps: 1, to: 'term' },
+  { query: 'screen=gym&preset=town-confirm', key: 'town', taps: 2, to: 'gymrank' },
+  { query: 'screen=gym&preset=confirm', key: 'rich', taps: 1, to: 'gymrank' },
+  { query: 'screen=gym&preset=confirm', key: 'town', taps: 1, to: 'gymrank' },
+];
+test('flow gym choose', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of GYM_CHOICES) {
+    const where = `${t.query} の「${t.key}」`;
+    const g0 = await openGym(app, browser, t.query);
+    const card = g0.cards.find((c) => c.key === t.key);
+    expect.soft({ card: !!card, confirm: card && card.confirm && !card.armed }, `${where}：カードと2回押しの印`).toEqual({ card: true, confirm: t.taps === 2 });
+    for (let i = 1; i < t.taps; i++) {
+      await tap(browser, `#app button[data-gym="${t.key}"]`, `${where} の${i}回目`);
+      const g = await readGym(browser);
+      expect.soft({ screen: g.screen, phase: g.phase }, `${where}：${i}回目のあと（まだ決まらない）`).toEqual({ screen: 'gym', phase: 'gym' });
+    }
+    await tap(browser, `#app button[data-gym="${t.key}"]`, `${where} の${t.taps}回目`);
+    const g = await readGym(browser);
+    const want = t.to === 'gymrank'
+      ? { screen: 'gymrank', unknown: null, phase: 'rankAnnounce', gym: t.key }
+      : { screen: null, unknown: 'term', phase: 'term', gym: t.key };
+    expect.soft({ screen: g.screen, unknown: g.unknown, phase: g.phase, gym: g.gym }, `${where}：${t.taps}回押したあと`).toEqual(want);
+    // 1期目が始まったら（序列の発表でも）「戻る」はない
+    expect.soft({ back: g.back, backAction: g.backAction }, `${where}：決めたあとの「戻る」`).toEqual({ back: false, backAction: false });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-207 の完了条件5【動き】（見本 gym）：主ボタンは町ジム（序列あり）→ gymrank（エース）。「戻る」→ seniors
+test('flow gym back', async ({ app, browser }) => {
+  const net = await guard(browser);
+  let g = await openGym(app, browser, 'screen=gym');
+  expect.soft({ screen: g.screen, primary: g.primary, last: (g.cards[g.cards.length - 1] || {}).key, back: g.back, backAction: g.backAction }, '開いた画面（町ジムがいちばん下で主ボタン）').toEqual({ screen: 'gym', primary: 'town', last: 'town', back: true, backAction: true });
+  await tap(browser, '#app [data-gym][data-primary]', '主ボタン（町ジム）');
+  g = await readGym(browser);
+  expect.soft({ screen: g.screen, phase: g.phase, gym: g.gym, rank: g.rank, rankAttr: g.rankAttr }, '主ボタンのあと').toEqual({ screen: 'gymrank', phase: 'rankAnnounce', gym: 'town', rank: 'ace', rankAttr: 'ace' });
+  g = await openGym(app, browser, 'screen=gym');
+  await tap(browser, '#app button[data-action="back"]', 'gym の「戻る」');
+  g = await readGym(browser);
+  expect.soft({ screen: g.screen, unknown: g.unknown, phase: g.phase }, 'gym の「戻る」のあと').toEqual({ screen: 'seniors', unknown: null, phase: 'seniors' });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// #app の画面の移り変わりを、ページの中で時刻つきで記録し始める（待ち時間0では gymrank が一瞬で過ぎるので、外から読むと見落とす）
+const recordScreens = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const log = [];
+  const t0 = performance.now();
+  const note = () => {
+    const name = app.getAttribute('data-screen') || `unknown:${app.getAttribute('data-screen-unknown')}`;
+    const gr = app.querySelector('.gr');
+    if (!log.length || log[log.length - 1].name !== name) log.push({ name, at: Math.round(performance.now() - t0), auto: !!(gr && gr.hasAttribute('data-auto')) });
+  };
+  note();
+  new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true });
+  window.__dopaScreens = log;
+  return true;
+});
+const readScreens = (browser) => browser.evaluate(() => window.__dopaScreens.slice());
+
+// 画面の記録が target に着くまで待つ（timeoutMs まで）
+async function waitScreen(browser, target, timeoutMs) {
+  const until = Date.now() + timeoutMs;
+  let log = await readScreens(browser);
+  while (log[log.length - 1].name !== target && Date.now() < until) {
+    await pause(50);
+    log = await readScreens(browser);
+  }
+  return log;
+}
+
+// T-207 の完了条件6【動き】：進行で来た gymrank は、タップなしで次の局面へ進む。
+// (1) 待ち時間0（setScale(0)）：gym の主ボタン → gymrank（data-auto が立つ）→ 押さずに term の「準備中」
+// (2) 待ち時間そのまま（倍率1）：gymrank が出てから、Dopa.ui.timing.wait('gymrank') ミリ秒ほどで、押さずに term へ。
+//     早すぎず（待ち時間の前に進まない）、遅すぎない（待ち時間＋2秒以内）。進むのは1回だけ（1期目のまま、問題が記録されない）
+test('flow gymrank auto', async ({ app, browser }) => {
+  const net = await guard(browser);
+  // (1) 待ち時間0
+  await app.open(`${PAGE}?screen=gym`);
+  await waitReady(browser);
+  await setScale(browser, 0);
+  await recordScreens(browser);
+  await browser.locator('#app [data-gym][data-primary]').tap();
+  let log = await waitScreen(browser, 'unknown:term', WAIT_MS);
+  expect.soft(log.map((x) => x.name), '待ち時間0：押さずに通った画面').toEqual(['gym', 'gymrank', 'unknown:term']);
+  expect.soft((log.find((x) => x.name === 'gymrank') || {}).auto, '待ち時間0：gymrank に data-auto が立っていない').toBe(true);
+  let g = await readGym(browser);
+  expect.soft({ unknown: g.unknown, phase: g.phase, gym: g.gym, back: g.back }, '待ち時間0：着いた所').toEqual({ unknown: 'term', phase: 'term', gym: 'town', back: false });
+
+  // (2) 待ち時間そのまま
+  await app.open(`${PAGE}?screen=gym`);
+  await waitReady(browser);
+  const wait = await browser.evaluate(() => ({ scale: globalThis.Dopa.ui.timing.scale(), ms: globalThis.Dopa.ui.timing.wait('gymrank') }));
+  expect.soft(wait.scale, '開き直したあとの倍率').toBe(1);
+  expect.soft(wait.ms > 0, `gymrank の待ち時間 ${wait.ms}ms`).toBe(true);
+  await recordScreens(browser);
+  await browser.locator('#app [data-gym][data-primary]').tap();
+  log = await waitScreen(browser, 'unknown:term', wait.ms + 5_000);
+  expect.soft(log.map((x) => x.name), '倍率1：押さずに通った画面').toEqual(['gym', 'gymrank', 'unknown:term']);
+  const shown = log.find((x) => x.name === 'gymrank');
+  const left = log.find((x) => x.name === 'unknown:term');
+  const stay = shown && left ? left.at - shown.at : null;
+  expect.soft(shown && shown.auto, '倍率1：gymrank に data-auto が立っていない').toBe(true);
+  expect.soft(stay !== null && stay >= wait.ms - 50 && stay <= wait.ms + 2_000, `倍率1：gymrank が出ていた長さ ${stay}ms（待ち時間 ${wait.ms}ms から +2秒以内のはず）`).toBe(true);
+  g = await readGym(browser);
+  const term = g.term;
+  await pause(wait.ms + 300); // 進んだあとに、もう一度進まない
+  const g2 = await readGym(browser);
+  expect.soft({ unknown: g2.unknown, phase: g2.phase, term: g2.term, back: g2.back }, '倍率1：着いたあとも1期目のまま').toEqual({ unknown: 'term', phase: 'term', term, back: false });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-207 の完了条件6【動き】：gymrank の「次へ」を押せばすぐ進む（待ち時間を待たない）。押したあと待ち時間が過ぎても、もう一度は進まない
+test('flow gymrank next', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=gym`);
+  await waitReady(browser);
+  const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('gymrank'));
+  await tap(browser, '#app [data-gym][data-primary]', '主ボタン（町ジム）');
+  let g = await readGym(browser);
+  expect.soft({ screen: g.screen, auto: g.auto }, '主ボタンのあと').toEqual({ screen: 'gymrank', auto: true });
+  await recordScreens(browser);
+  await browser.locator('#app [data-primary][data-action="next"]').tap();
+  const log = await waitScreen(browser, 'unknown:term', WAIT_MS);
+  const left = log.find((x) => x.name === 'unknown:term');
+  expect.soft(log.map((x) => x.name), '「次へ」のあと').toEqual(['gymrank', 'unknown:term']);
+  expect.soft(left && left.at < ms / 2, `「次へ」を押してから進むまで ${left && left.at}ms（待ち時間 ${ms}ms を待っている）`).toBe(true);
+  g = await readGym(browser);
+  const term = g.term;
+  await pause(ms + 300);
+  const g2 = await readGym(browser);
+  expect.soft({ unknown: g2.unknown, phase: g2.phase, term: g2.term }, '待ち時間が過ぎたあと（二重に進まない）').toEqual({ unknown: 'term', phase: 'term', term });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-207 の完了条件6・K3（見本 gymrank・gymrank:second・gymrank:buried）：?screen= で開いた gymrank は進まない
+// （data-auto がなく、待ち時間より長く待っても画面が変わらない）。立場の目印（data-rank）と「試合が組まれない期」（埋もれだけ）
+const RANK_PRESETS = [
+  { query: 'screen=gymrank', rank: 'ace', label: 'エース', nofight: false },
+  { query: 'screen=gymrank&preset=second', rank: 'second', label: '二番手', nofight: false },
+  { query: 'screen=gymrank&preset=buried', rank: 'buried', label: '埋もれ', nofight: true },
+];
+test('flow gymrank still', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of RANK_PRESETS) {
+    await app.open(`${PAGE}?${t.query}`);
+    await waitReady(browser);
+    const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('gymrank'));
+    const g0 = await readGym(browser);
+    expect.soft({ screen: g0.screen, phase: g0.phase, auto: g0.auto, rank: g0.rank, rankAttr: g0.rankAttr, label: g0.rankLabel, nofight: g0.nofight, back: g0.back }, `${t.query}：開いた画面`).toEqual({
+      screen: 'gymrank', phase: 'rankAnnounce', auto: false, rank: t.rank, rankAttr: t.rank, label: t.label, nofight: t.nofight, back: false,
+    });
+    await pause(ms + 400);
+    const g1 = await readGym(browser);
+    expect.soft({ screen: g1.screen, phase: g1.phase, same: g1.html === g0.html }, `${t.query}：待ち時間（${ms}ms）より長く待ったあと`).toEqual({ screen: 'gymrank', phase: 'rankAnnounce', same: true });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
 });

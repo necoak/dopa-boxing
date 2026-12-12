@@ -489,4 +489,100 @@
       return true;
     },
   });
+
+  // ---- ジム選択 gym・序列の発表 gymrank（T-207）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // どの見本も、ファイター・適性のうち軽い階級・先輩なしでジム選択まで進めた選手。ジムの候補は先輩選択のあとの乱数で決まる
+  const toGym = (weightClass) => [
+    { type: 'createBoxer', style: 'fighter' },
+    { type: 'next' },
+    { type: 'chooseWeightClass', weightClass: weightClass },
+    { type: 'chooseSeniors', ids: [] },
+  ];
+  const gymKeys = (view) => view.choices.map((c) => c.key);
+  const gymOf = (view, key) => {
+    for (const c of view.choices) if (c.key === key) return c;
+    return null;
+  };
+
+  // 町ジム・金満ジム・根性ジムが候補。町ジムに確認は要らず、金満ジムには要る（金満ジムの目安は誰でも0%。D-048 (4)）
+  const GYM_TOWN_RICH = { seed: 34, weightClass: 'light' };
+  const expectTownRich = (view) => {
+    const keys = gymKeys(view);
+    if (keys.length !== 3 || keys.indexOf('town') < 0 || keys.indexOf('rich') < 0 || keys.indexOf('spirit') < 0) return '候補が ' + keys.join('・') + '（狙いは町ジム・金満ジム・根性ジム）';
+    if (gymOf(view, 'town').needsConfirm || !gymOf(view, 'rich').needsConfirm) return '町ジムに確認が要るか、金満ジムに確認が要りません';
+    return true;
+  };
+  define('gym', null, {
+    seed: GYM_TOWN_RICH.seed,
+    mode: 'normal',
+    steps: toGym(GYM_TOWN_RICH.weightClass),
+    until: { phase: 'gym' },
+    expect: expectTownRich,
+  });
+  // 根性ジムと出稽古ジムが候補（練習の★がないジム2つ）
+  define('gym', 'special', {
+    seed: 11,
+    mode: 'normal',
+    steps: toGym('light'),
+    until: { phase: 'gym' },
+    expect: (view) => {
+      const keys = gymKeys(view).slice().sort().join(',');
+      if (keys !== 'nomad,spirit,town') return '候補が ' + keys + '（狙いは町ジム・根性ジム・出稽古ジム）';
+      if (gymOf(view, 'spirit').stars.training !== null || gymOf(view, 'nomad').stars.training !== null) return '根性ジムか出稽古ジムに練習の★があります';
+      return gymOf(view, 'town').needsConfirm ? '町ジムに確認が要ります' : true;
+    },
+  });
+  // gym と同じ候補で、確認の要る金満ジムを1回押したところ（構えは画面だけが持つので draft.armed）
+  define('gym', 'confirm', {
+    seed: GYM_TOWN_RICH.seed,
+    mode: 'normal',
+    steps: toGym(GYM_TOWN_RICH.weightClass),
+    until: { phase: 'gym' },
+    draft: { armed: 'rich' },
+    expect: expectTownRich,
+  });
+  // 町ジムにも確認が要る選手（まれ。2000シードで20）。金満ジムにも要るので、確認の要らないのは出稽古ジムだけ
+  define('gym', 'town-confirm', {
+    seed: 13,
+    mode: 'normal',
+    steps: toGym('light'),
+    until: { phase: 'gym' },
+    expect: (view) => {
+      const keys = gymKeys(view).slice().sort().join(',');
+      if (keys !== 'nomad,rich,town') return '候補が ' + keys + '（狙いは町ジム・金満ジム・出稽古ジム）';
+      if (!gymOf(view, 'town').needsConfirm || !gymOf(view, 'rich').needsConfirm) return '町ジムか金満ジムに確認が要りません';
+      return gymOf(view, 'nomad').needsConfirm ? '出稽古ジムに確認が要ります' : true;
+    },
+  });
+
+  // 序列の発表：ジムを決めた直後（入門の期の初め）
+  const rankIs = (rank) => (view) => {
+    const got = view.current && view.current.rank;
+    return (got === rank && view.gym.rank === rank) || '立場が ' + got + '（狙いは ' + rank + '）';
+  };
+  // gym と同じ選手が町ジムに決めて、エース
+  define('gymrank', null, {
+    seed: GYM_TOWN_RICH.seed,
+    mode: 'normal',
+    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'town' }]),
+    until: { phase: 'rankAnnounce' },
+    expect: rankIs('ace'),
+  });
+  // 町ジムで二番手（ミドル級の選手）
+  define('gymrank', 'second', {
+    seed: 2,
+    mode: 'normal',
+    steps: toGym('middle').concat([{ type: 'chooseGym', gym: 'town' }]),
+    until: { phase: 'rankAnnounce' },
+    expect: rankIs('second'),
+  });
+  // gym と同じ選手が金満ジムに決めて、埋もれ
+  define('gymrank', 'buried', {
+    seed: GYM_TOWN_RICH.seed,
+    mode: 'normal',
+    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'rich' }]),
+    until: { phase: 'rankAnnounce' },
+    expect: rankIs('buried'),
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

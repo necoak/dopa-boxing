@@ -58,5 +58,33 @@
  {
   "screen": "seniors",
   "preset": "full"
+ },
+ {
+  "screen": "gym",
+  "preset": null
+ },
+ {
+  "screen": "gym",
+  "preset": "special"
+ },
+ {
+  "screen": "gym",
+  "preset": "confirm"
+ },
+ {
+  "screen": "gym",
+  "preset": "town-confirm"
+ },
+ {
+  "screen": "gymrank",
+  "preset": null
+ },
+ {
+  "screen": "gymrank",
+  "preset": "second"
+ },
+ {
+  "screen": "gymrank",
+  "preset": "buried"
  }
 ]

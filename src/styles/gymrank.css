@@ -1,0 +1,152 @@
+/* 序列の発表の画面（T-207。src/ui/screen-gymrank.js）。プレイ中の画面なので 360×560 でも1画面に収める。
+   上の行に見出し。ジム名といまの級、まん中に立場の大きな札（エースは金、二番手は青、埋もれは灰色）とひとこと、
+   練習と試合への効き方の表、立場の決まりの1文、いちばん下に主ボタン「次へ」（企画書 V1）。
+   タップなしで次へ進む（待ち時間は src/ui/timing.js）。動きはない（M4 の演出の入口）。 */
+
+.gr {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.gr-where {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.gr-gym {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.gr-class {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 立場の札 */
+.gr-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: auto 0 12px;
+  padding: 14px 12px 12px;
+  border: 3px solid var(--ink-weak);
+  border-radius: 14px;
+  background: var(--bg);
+  text-align: center;
+}
+
+.gr-badge-lead {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.gr-rank {
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.gr-note {
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* エース：金 */
+.gr-badge-ace { border-color: var(--gold); background: #fff8e6; }
+.gr-badge-ace .gr-rank { color: #7a5306; }
+/* 二番手：青コーナー */
+.gr-badge-second { border-color: var(--blue); background: #eef4fb; }
+.gr-badge-second .gr-rank { color: var(--blue); }
+/* 埋もれ：灰色 */
+.gr-badge-buried { border-color: var(--ink-weak); border-style: dashed; background: var(--bg); }
+.gr-badge-buried .gr-rank { color: var(--ink-weak); }
+
+/* 効き方の表 */
+.gr-facts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.gr-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gr-fact-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.gr-fact-value {
+  font-size: var(--fs-body);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.gr-is-buried [data-nofight] { color: var(--lose); }
+
+.gr-rule {
+  margin: 8px 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 主ボタン「次へ」：赤コーナーの色 */
+.gr-next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: var(--tap-min);
+  margin: 12px 0 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gr-next span { white-space: nowrap; }
+.gr-next:active { background: #a32840; }
+.gr-next:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+@media (max-width: 340px) {
+  .gr { padding-left: 10px; padding-right: 10px; }
+}

@@ -23,6 +23,8 @@
 //   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
 //   Dopa.ui.game.screenFor(phase)   局面に対応する画面名（docs/api.md 4節の表。画面がまだなくても名前は返す）
 //   Dopa.ui.game.current()          最後に frame で作った data（検査用）
+//   Dopa.ui.game.live(data)         進行が画面を移して描いた data か（act・begin で来た画面。T-207）。?screen= で直接開いた
+//                                   画面の data と見本は false。タップなしで次へ進む画面（gymrank）は、これが真のときだけ進む（K3）
 //   Dopa.ui.game.memo(name)         画面だけが持つ入力の控え（name ごとの素のオブジェクト。T-204）。
 //                                   エンジンの状態に入らない入力（選手作成の入力欄の名前・スタイルなど）を、「戻る」で
 //                                   戻ってきたときに出し直すために使う。begin と toTitle で空に戻る（新しいゲームは空から）
@@ -66,6 +68,8 @@
   const PRESET_SEED = 1;
 
   let last = null;
+  // 進行が画面を移して描いた data（live）。?screen= で開いた画面と見本は入らない
+  const moved = new WeakSet();
   // 画面だけが持つ入力の控え（memo）。begin・toTitle で空に戻す
   let memos = Object.create(null);
 
@@ -126,6 +130,7 @@
   function go(state, events, saved) {
     const data = frame(state, events);
     if (saved) data.saved = saved;
+    moved.add(data);
     const root = doc.getElementById('app');
     clearMarks(root);
     const name = screenFor(state.phase);
@@ -209,6 +214,7 @@
     screenFor: screenFor,
     seedFor: seedFor,
     current: () => last,
+    live: (data) => !!data && typeof data === 'object' && moved.has(data),
     memo: memo,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
