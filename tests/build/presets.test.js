@@ -571,3 +571,103 @@ test('T-209 の見本：ranker・champion・undefeated・decline・hurt が狙�
   const names = [r, c, u, d, h].map((x) => x.v.boxer.name + '/' + x.v.boxer.label);
   assert.equal(new Set(names).size, 5);
 });
+
+test('T-210 の見本：buried・zone・detail・detail-hidden・nofight・lottery・crowded が狙ったリールまわりの状態に届く（本物のエンジンで、シードと操作の並びから）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const reels = (events) => events.filter((e) => e.type === 'reelStopped');
+  const find = (events, type) => events.find((e) => e.type === type) || null;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['practice:buried', 'practice:zone', 'practice:detail', 'practice:detail-hidden', 'practice:nofight', 'practice:lottery', 'practice:crowded']) {
+    assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  }
+  const open = (name) => {
+    const b = P.build('practice', name, { seed: SEED });
+    const v = Dopa.engine.view(b.state);
+    assert.equal(v.phase, 'term', `${name}：練習の局面`);
+    assert.ok(Dopa.engine.actions(b.state).some((a) => a.type === 'spin'), `${name}：スピンできる`);
+    return { b, v, ev: b.events, actions: plain(Dopa.engine.actions(b.state)) };
+  };
+  const spun = (x, name) => {
+    assert.equal(reels(x.ev).length, C.abilityKeys.length, `${name}：リール7本の結果がある`);
+    assert.ok(find(x.ev, 'growthDetail'), `${name}：伸びの内訳がある`);
+  };
+
+  // buried：埋もれの期のスピンの直後。7本とも計測の数字がなく、指標名の欄は config の「自主練」、役の格の名前がある。試合は組まれた
+  const bu = open('buried');
+  spun(bu, 'buried');
+  assert.deepEqual(plain(bu.b.draft), { stopped: true });
+  assert.equal(bu.v.gym.rank, 'buried', '埋もれ');
+  for (const r of reels(bu.ev)) {
+    assert.equal(r.metric.text, null, `${r.ability} に計測の数字がある`);
+    assert.equal(r.metric.label, C.reelMetrics.noMetricLabel);
+    assert.equal(r.metric.tierLabel, C.reel.tiers.find((t) => t.key === r.tier).label);
+  }
+  assert.ok(reels(bu.ev).some((r) => r.metric.mark), '印（！）のあるリールがある');
+  assert.notEqual(find(bu.ev, 'fightResult').result, 'noFight', '試合は組まれた（試合なしの知らせと混ざらない）');
+  assert.equal(bu.v.zone.active, false);
+  assert.equal(find(bu.ev, 'gymLottery'), null);
+
+  // zone：ドパゾーン中のスピンの直後。計測は出ている。当たり年・試合なし・怪我・無敗の色は含まない
+  const z = open('zone');
+  spun(z, 'zone');
+  assert.deepEqual(plain(z.b.draft), { stopped: true });
+  assert.equal(z.v.zone.active, true);
+  assert.ok(z.v.zone.terms >= 1);
+  assert.ok(reels(z.ev).every((r) => r.metric.text !== null), '計測が出ている');
+  assert.equal(find(z.ev, 'gymLottery'), null);
+  assert.notEqual(find(z.ev, 'fightResult').result, 'noFight');
+  assert.equal(z.v.condition.injury, null);
+  assert.ok(z.v.career.record.l > 0, '負けがある（無敗の帯の色にならない）');
+
+  // detail：内訳を開いたところ（画面だけの状態 draft.detail）。成長型が判明したプロで、1.0 でない倍率が5つ以上
+  const d = open('detail');
+  spun(d, 'detail');
+  assert.deepEqual(plain(d.b.draft), { detail: true });
+  assert.notEqual(d.v.career.classKey, 'highschool', 'プロ');
+  assert.ok(d.v.boxer.growthType, '成長型が判明している');
+  const parts = find(d.ev, 'growthDetail').parts;
+  assert.ok(Object.keys(parts).filter((k) => k !== 'total' && parts[k] !== 1).length >= 5, '1.0 でない倍率が5つ以上');
+  assert.notEqual(parts.mode, 1, 'モードの行がある（接待）');
+  assert.ok(d.actions.some((a) => a.type === 'quit'), 'スピンの前の画面（自分でやめるも出る）');
+
+  // detail-hidden：成長型が判明する前（高校）に内訳を開いたところ。practice と同じ選手
+  const h = open('detail-hidden');
+  spun(h, 'detail-hidden');
+  assert.deepEqual(plain(h.b.draft), { detail: true });
+  assert.equal(h.v.career.classKey, 'highschool');
+  assert.equal(h.v.boxer.growthType, null, '成長型は伏せてある');
+  assert.equal(h.v.boxer.name, Dopa.engine.view(P.build('practice', null, { seed: SEED }).state).boxer.name, 'practice と同じ選手');
+
+  // nofight：試合が組まれなかった期のスピンの直後（理由は中傷）
+  const n = open('nofight');
+  spun(n, 'nofight');
+  assert.deepEqual(plain(n.b.draft), { stopped: true });
+  const nf = find(n.ev, 'fightResult');
+  assert.equal(nf.result, 'noFight');
+  assert.equal(nf.reason, 'injury');
+  assert.ok(C.injury.severity.some((s) => s.noFight), '試合のなくなる怪我の重さが config にある（理由の言い方）');
+  assert.equal(n.v.zone.active, false);
+  assert.equal(find(n.ev, 'gymLottery'), null);
+
+  // lottery：出稽古ジムの大当たりの期のスピンの直後
+  const l = open('lottery');
+  spun(l, 'lottery');
+  assert.deepEqual(plain(l.b.draft), { stopped: true });
+  const lot = find(l.ev, 'gymLottery');
+  assert.ok(lot, '当たり年の抽選がある');
+  assert.equal(lot.key, 'jackpot', '大当たり');
+  assert.ok(lot.training > 1 && typeof lot.label === 'string' && lot.label.length > 0);
+  assert.equal(l.v.gym.key, 'nomad');
+  assert.notEqual(find(l.ev, 'fightResult').result, 'noFight');
+
+  // crowded：帯と知らせがいちばん多い状態（王座・年齢の印・自分でやめる・中傷の次の期の怪我と試合なし・ドパゾーン）。スピンの前
+  const c = open('crowded');
+  assert.equal(c.b.draft, null);
+  assert.ok(c.v.career.title && c.v.boxer.agingLabel, '王座と年齢の印');
+  assert.equal(c.v.condition.injury && c.v.condition.injury.severity, 'mid', '中傷の次の期');
+  assert.equal(c.v.condition.noFight, 'injury', '今期は試合なし');
+  assert.equal(c.v.zone.active, true);
+  assert.ok(c.actions.some((a) => a.type === 'quit'), '自分でやめるが出る');
+});

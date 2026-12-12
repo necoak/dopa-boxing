@@ -13,17 +13,26 @@
 //       通算の防衛の回数（view.career.defenses）、年齢の印（view.boxer.agingLabel）。どれもなければ高さを取らない
 //     - 1戦以上して負けのない選手（view.career.record の l が 0）は、帯の色を変える（data-undefeated。T-209）
 //   知らせ（.pr-notices）：T-209 の怪我（view.condition.injury の重さの言い方と、今期の練習の倍率 trainingRate。
-//     軽傷は画面を増やさず、次の期の帯でここに知らせる）。T-210 の試合なし・当たり年・ドパゾーンもここ。なければ高さを取らない
+//     軽傷は画面を増やさず、次の期の帯でここに知らせる）。T-210 の当たり年（gymLottery）と試合なし（「今期は試合なし」と理由）も
+//     ここ（notices の説明）。なければ高さを取らない
 //   リール7本（.pr-reels）：並びは config.reelRows（上段4本・下段3本）。能力名は view.abilities の label
 //     - 止まったリール：その期の reelStopped の metric（小さな字の指標名 label、大きな字の計測 text、印 mark）と伸び growth。
 //       役の格（tier）ごとに色が違う（data-tier。絵の作り込みは M4）
+//     - 計測のない期（埋もれ・試合のない期。metric.text が null。T-210）：計測の数字の代わりに役の格の名前（metric.tierLabel）。
+//       指標名の欄は metric.label（「自主練」）。data-no-metric（企画書 V6）
 //     - まだ止まっていないリール（イベントに reelStopped がない）：「？」
-//     - 下段の4つ目の枠（.pr-boost）：伸びの倍率の合計「伸び×」（growthDetail の parts.total）。T-210 で押すと内訳が開く
+//     - 下段の4つ目の枠（.pr-boost）：伸びの倍率の合計「伸び×」（growthDetail の parts.total）。スピンのあとは押せるボタン
+//       （data-action="detail"）で、押すと伸びの内訳（.pr-detail）が開く（T-210）
+//     - ドパゾーン中（view.zone.active。T-210）：「伸び×」の上の空きに「ドパゾーン」の札（data-zone="何期目か"）、
+//       リールのまわりを光らせる（.pr-reels-zone）。高さは足さない
 //   能力一覧（.pr-abilities）：7能力の数値・ランク・前の期からの差（view.abilities の value・rank・delta）。
 //     幅の広い画面は2列（左の列が上段のリール、右の列が下段のリールの能力）、幅320は1列。
 //     下がった能力（delta が負。劣化）は差の欄に「DOWN」の印（T-209。企画書13節）。下がった能力があるときだけ、
 //     差の欄を広げる（.pr-has-down。ない期の見た目は T-208 のまま）
+//     能力一覧は入れ物 .pr-lower（リールとスピンのあいだの残りの高さを埋める）の中。伸びの内訳（T-210）はこの上に重ねて開く
+//     （growthDetail の parts のうち 1.0 でないものと合計。成長型が判明する前は成長型の行を「？」。閉じるボタン）
 //   主ボタン「スピン」（いちばん下）
+//   1画面に収まらないとき（帯の状態と知らせが重なったとき）だけ、描いたあとに測って詰める（fitToScreen。data-fit。T-210）
 //
 // 【動き】1期＝1タップ（企画書 V2）
 //   - 「スピン」を押すと、game.act(data, spin, { screen: 'practice', draft: { stopped: true } }) で、スピンのあとの状態を
@@ -37,9 +46,15 @@
 //   - 「自分でやめる」（T-209）：1回目で構える（data-armed。文字が「本当にやめる」に替わる。幅と高さは変えない）。
 //     構えたままもう一度押すと game.act(data, quit) で引退し、結果カード（T-215 までは「準備中」）へ進む。
 //     スピンと同じく1回だけ（押したあとに二重に進まない）
+//   - 伸びの内訳（T-210）：「伸び×」を押すと開き（aria-expanded・.pr の data-detail-open）、もう一度押すか「閉じる」で閉じる。
+//     画面は移らない（画面だけの状態。見本は draft.detail で開いたところを描く）。止まったリールを見せているあいだに開いたら、
+//     タップなしで先へ進むのをやめる（data-auto が外れる。先へはスピンで進む）
 //
 // 言葉と数は view・イベント・config から取る（D-059。画面に言葉の表を持たない）。確率・倍率・合計を計算し直さない（K5）。
-// 状態（data）：src/ui/game.js の { state, view, actions, events }（draft.stopped があれば止まったリールを見せているところ）。
+// 状態（data）：src/ui/game.js の { state, view, actions, events }（draft.stopped があれば止まったリールを見せているところ、
+// draft.detail があれば伸びの内訳を開いたところ）。
+// 仮に置いた言葉（config にも view にもないもの。T-210 の報告でエンジンに置き場所を頼む）：伸びの内訳の行の名前（partName）と、
+// 試合のない理由のうちプロテストの再受験の言い方（noFightReason）。
 // 見本は src/ui/presets.js の表から作る。
 
 (function (global) {
@@ -175,12 +190,66 @@
     return el('header', attrs, [row1, row2, row3, row4, el('div', { class: 'pr-band-extra', 'data-band-extra': '' }, extra)]);
   }
 
-  // 知らせ（T-209）：前の期から持ち越した怪我（view.condition.injury）。重さの言い方と、今期の練習の倍率だけを出す
-  // （部位や傷病の言い方は出さない。D-053）
-  function notices(view) {
+  // 試合のない理由の言い方（T-210）。fightResult の reason と view.condition.noFight のキーから、config の言葉を引く：
+  // 埋もれは立場の名前（config.gymRank.buried.label）、怪我は試合のなくなる重さの言い方（config.injury.severity の noFight の行。
+  // 重さの言い方だけ。D-053）、手はガラスの拳の名前（config.perks）。プロテストの再受験だけは config に言葉がないので仮に置いた
+  // （エンジンに置き場所を頼む。docs/backlog.md T-210 の報告）
+  function noFightReason(config, reason) {
+    if (reason === 'buried') return (config.gymRank.buried && config.gymRank.buried.label) || reason;
+    if (reason === 'injury') {
+      for (const row of config.injury.severity || []) if (row.noFight) return row.label;
+      return reason;
+    }
+    if (reason === 'hand') {
+      for (const list of [config.perks.minus, config.perks.rare, config.perks.talents]) {
+        for (const p of list || []) if (p.key === 'glassHands') return p.label;
+      }
+      return reason;
+    }
+    if (reason === 'retake') return 'プロテストの再受験';
+    return reason || '';
+  }
+
+  function eventOf(events, type) {
+    for (const ev of events || []) if (ev.type === type) return ev;
+    return null;
+  }
+
+  // 知らせ（.pr-notices。帯とリールのあいだ）
+  //   - 怪我（T-209）：前の期から持ち越した怪我（view.condition.injury）。重さの言い方と、今期の練習の倍率だけを出す
+  //     （部位や傷病の言い方は出さない。D-053）
+  //   - 試合なし（T-210）：止まったリールを見せているあいだは、その期の fightResult が noFight なら「今期は試合なし」と理由。
+  //     スピンの前は、前もって決まっている view.condition.noFight（E4）。スピンの前に出ている結果は前の期のものなので、
+  //     前の期の試合なしは「今期」と言わない（出さない）
+  //   - 当たり年（T-210）：出稽古ジムの抽選（gymLottery）の言い方と練習の倍率。リールに出ている結果と同じ期の抽選
+  function notices(view, config, events, stopped) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const items = [];
+    const lottery = eventOf(events, 'gymLottery');
+    if (lottery) {
+      const tone = lottery.training > 1 ? ' pr-lottery-up' : lottery.training < 1 ? ' pr-lottery-down' : '';
+      items.push(
+        el('div', { class: 'pr-notice pr-notice-lottery' + tone, 'data-notice': 'lottery', 'data-lottery': lottery.key || '' }, [
+          el('span', { class: 'pr-notice-tag pr-lottery-tag', 'data-lottery-label': '', 'data-nowrap': '', text: lottery.label || '' }),
+          el('span', { class: 'pr-notice-pair', 'data-nowrap': '' }, [
+            label('練習の伸び', { class: 'pr-notice-text', 'data-nowrap': '' }),
+            el('span', { class: 'pr-notice-rate', 'data-lottery-rate': '', 'data-nowrap': '', text: times(lottery.training) }),
+          ]),
+        ])
+      );
+    }
+    const fight = eventOf(events, 'fightResult');
+    const noFight = stopped ? (fight && fight.result === 'noFight' ? fight.reason || '' : null) : (view.condition && view.condition.noFight) || null;
+    if (noFight !== null) {
+      items.push(
+        el('div', { class: 'pr-notice pr-notice-nofight', 'data-notice': 'nofight', 'data-reason': noFight }, [
+          el('span', { class: 'pr-notice-tag pr-nofight-tag', 'data-nowrap': '', text: '今期は試合なし' }),
+          label('理由', { class: 'pr-notice-text', 'data-nowrap': '' }),
+          el('span', { class: 'pr-notice-reason', 'data-nofight-reason': '', 'data-nowrap': '', text: noFightReason(config, noFight) }),
+        ])
+      );
+    }
     const injury = view.condition && view.condition.injury;
     if (injury) {
       items.push(
@@ -207,9 +276,15 @@
       attrs.class += ' pr-tier-' + stopped.tier;
       const growth = [el('span', { class: 'pr-growth-value', 'data-growth': '', text: growthText(stopped.growth) })];
       if (m.mark) growth.push(el('span', { class: 'pr-mark', 'data-mark': '', text: m.mark }));
+      // 計測のない期（埋もれ・試合のない期。metric.text が null。T-210）は、計測の数字の代わりに役の格の名前
+      // （metric.tierLabel）を出す。指標名の欄には metric.label（「自主練」）が入る（企画書 V6）
+      const noMetric = m.text === null || m.text === undefined;
+      if (noMetric) attrs['data-no-metric'] = '';
       windowEl = el('div', { class: 'pr-reel-window' }, [
         el('span', { class: 'pr-metric-label', 'data-metric-label': '', text: m.label || '' }),
-        el('span', { class: 'pr-metric', 'data-metric': '', 'data-nowrap': '', text: m.text === null || m.text === undefined ? '' : m.text }),
+        noMetric
+          ? el('span', { class: 'pr-metric pr-metric-tier', 'data-tier-label': '', 'data-nowrap': '', text: m.tierLabel || '' })
+          : el('span', { class: 'pr-metric', 'data-metric': '', 'data-nowrap': '', text: m.text }),
         el('span', { class: 'pr-growth', 'data-nowrap': '' }, growth),
       ]);
     } else {
@@ -225,14 +300,87 @@
       const cells = keys.map((key) => reel(view, key, spin.reels[key] || null));
       return el('div', { class: 'pr-reel-row', 'data-row': String(i) }, cells);
     });
-    // 下段の空いた枠に「伸び×」（伸びの倍率の合計。T-210 で押すと内訳が開く）
+    // 下段の空いた枠に「伸び×」（伸びの倍率の合計）。内訳があるとき（スピンのあと）は押せるボタンにして、押すと内訳が開く（T-210）
     const total = spin.detail && spin.detail.parts ? spin.detail.parts.total : null;
-    const boost = el('div', { class: 'pr-boost', 'data-boost': '' }, [
+    const boostChildren = [
       el('span', { class: 'pr-boost-name', 'data-label': '', 'data-nowrap': '', text: '伸び' }),
       el('span', { class: 'pr-boost-value', 'data-boost-total': '', 'data-nowrap': '', text: typeof total === 'number' ? times(total) : '×—' }),
-    ]);
+    ];
+    const boost =
+      typeof total === 'number'
+        ? el('button', { type: 'button', class: 'pr-boost', 'data-boost': '', 'data-action': 'detail', 'aria-expanded': 'false', 'aria-controls': 'pr-detail' }, boostChildren)
+        : el('div', { class: 'pr-boost', 'data-boost': '' }, boostChildren);
     rows[rows.length - 1].appendChild(boost);
-    return el('section', { class: 'pr-reels', 'data-reels': '' }, rows);
+    // ドパゾーン中（view.zone.active。T-210）：「伸び×」の上の空き（下段の4つ目の列の、能力名の高さ）に「ドパゾーン」の札。
+    // 高さを足さない。リールのまわりもゾーンの見た目にする（.pr-reels-zone）
+    if (view.zone && view.zone.active) {
+      const terms = view.zone.terms || 0;
+      rows[rows.length - 1].appendChild(
+        el('span', { class: 'pr-zone-badge', 'data-zone': String(terms), 'data-label': '', 'data-nowrap': '', 'aria-label': 'ドパゾーン ' + terms + '期目', text: 'ドパゾーン' })
+      );
+    }
+    return el('section', { class: 'pr-reels' + (view.zone && view.zone.active ? ' pr-reels-zone' : ''), 'data-reels': '' }, rows);
+  }
+
+  // 伸びの内訳の行の名前（仮。growthDetail の parts のキーごとの名前が config にも view にもないので、画面に置いている。
+  // エンジンに名前と並びの置き場所を足してもらったら、そこから引く形に替える。docs/backlog.md T-210 の報告）
+  function partName(key) {
+    switch (key) {
+      case 'growthType': return '成長型';
+      case 'gym': return 'ジムと序列';
+      case 'seniors': return '先輩';
+      case 'mode': return 'モード';
+      case 'injury': return '怪我';
+      case 'classChange': return '階級変更';
+      case 'transfer': return '移籍';
+      case 'age': return '年齢';
+      case 'trust': return '信頼';
+      default: return key;
+    }
+  }
+
+  // 行の添え書き（その行の中身の名前。view から取れて、期によって変わらないものだけ：成長型の名前とモードの名前）。
+  // ジムの名前は帯に出ていて、幅320の2列に収まらないことがある（出稽古ジム）ので添えない
+  function partNote(view, key) {
+    if (key === 'growthType') return view.boxer.growthTypeLabel || '';
+    if (key === 'mode') return view.modeLabel || '';
+    return '';
+  }
+
+  // 伸びの内訳（T-210。企画書7節・U4）：growthDetail の parts のうち 1.0 でないものと合計。並びはエンジンの parts の順。
+  // 成長型が判明する前（view.boxer.growthType が null）は、成長型の行を倍率ではなく「？」で出す
+  // （倍率が 1.0 でも行を出す。出したり消したりすると伏せている成長型がわかる。M2 の「PM が決めたこと」12）
+  function detailPanel(view, parts, open) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const hidden = !view.boxer.growthType;
+    const rows = [];
+    for (const key of Object.keys(parts)) {
+      if (key === 'total') continue;
+      const masked = key === 'growthType' && hidden;
+      if (!masked && parts[key] === 1) continue;
+      const note = masked ? '' : partNote(view, key);
+      const nameParts = [label(partName(key), { class: 'pr-part-name', 'data-nowrap': '' })];
+      if (note) nameParts.push(el('span', { class: 'pr-part-note', 'data-part-note': '', 'data-nowrap': '', text: note }));
+      rows.push(
+        el('div', { class: 'pr-part', 'data-part': key }, [
+          el('span', { class: 'pr-part-head' }, nameParts),
+          el('span', { class: 'pr-part-rate' + (masked ? ' pr-part-masked' : ''), 'data-part-rate': '', 'data-nowrap': '', text: masked ? '？' : times(parts[key]) }),
+        ])
+      );
+    }
+    const close = el('button', { type: 'button', class: 'pr-detail-close', 'data-action': 'close-detail' }, [el('span', { 'data-nowrap': '', text: '閉じる' })]);
+    const head = el('div', { class: 'pr-detail-head' }, [
+      label('伸びの内訳', { class: 'pr-detail-title', 'data-nowrap': '' }),
+      el('span', { class: 'pr-detail-total', 'data-part-total': '', 'data-nowrap': '' }, [
+        label('合計', { class: 'pr-part-name', 'data-nowrap': '' }),
+        el('span', { class: 'pr-detail-total-value', 'data-nowrap': '', text: times(parts.total) }),
+      ]),
+      close,
+    ]);
+    const attrs = { class: 'pr-detail', id: 'pr-detail', 'data-detail': '', role: 'region', 'aria-label': '伸びの内訳' };
+    if (!open) attrs.hidden = '';
+    return { panel: el('div', attrs, [head, el('div', { class: 'pr-parts', 'data-parts': '' }, rows)]), close: close };
   }
 
   // 能力一覧
@@ -264,6 +412,35 @@
     return el('section', { class: 'pr-abilities' + (down ? ' pr-has-down' : ''), 'data-abilities': '' }, items);
   }
 
+  // 1画面に収まらないときだけ詰める（T-210）。帯の状態（T-209）と知らせ（怪我・試合なし・当たり年）が重なると、
+  // 幅320・高さ568や幅360・高さ560で表示領域を越えることがある。描いたあとに高さを測り、越えていれば段1、
+  // それでも越えていれば段2の詰め方（CSS の .pr-fit1・.pr-fit2）を付ける。収まっている画面には何も付けない（見た目は変わらない）。
+  // 表示領域の大きさが変わったら（端末の向きなど）測り直す。目印は data-fit（"1" か "2"）
+  function fitToScreen(wrap) {
+    const doc = global.document && global.document.documentElement;
+    if (!doc || typeof global.innerHeight !== 'number') return;
+    const over = () => doc.scrollHeight > global.innerHeight + 0.5;
+    const measure = () => {
+      wrap.classList.remove('pr-fit1', 'pr-fit2');
+      wrap.removeAttribute('data-fit');
+      for (const level of [1, 2]) {
+        if (!over()) return;
+        wrap.classList.add('pr-fit' + level);
+        wrap.setAttribute('data-fit', String(level));
+      }
+    };
+    measure();
+    if (typeof global.addEventListener !== 'function') return;
+    const onResize = () => {
+      if (!wrap.isConnected) {
+        global.removeEventListener('resize', onResize);
+        return;
+      }
+      measure();
+    };
+    global.addEventListener('resize', onResize);
+  }
+
   function render(root, data, ctx) {
     const el = ui.parts.el;
     const game = ui.game;
@@ -276,16 +453,48 @@
     const primary = el('button', { type: 'button', class: 'pr-spin', 'data-primary': '', 'data-action': 'spin' }, [el('span', { 'data-nowrap': '', text: 'スピン' })]);
 
     const bandEl = band(view, config);
+    const reelsEl = reels(view, config, spin);
+    // 能力一覧の入れ物（.pr-lower）は、リールとスピンのあいだの残りの高さを埋める。伸びの内訳（T-210）はこの上に重ねて開く
+    // （画面の高さを変えない。「伸び×」とスピンは隠さない）
+    const lower = el('div', { class: 'pr-lower' }, [abilities(view, config)]);
     const wrap = el('div', { class: 'pr' + (stopped ? ' pr-is-stopped' : ''), 'data-step': stopped ? 'stopped' : 'ready' }, [
       bandEl,
-      notices(view),
-      reels(view, config, spin),
-      abilities(view, config),
+      notices(view, config, data.events, stopped),
+      reelsEl,
+      lower,
       primary,
     ]);
+    if (view.zone && view.zone.active) wrap.setAttribute('data-zone-active', '');
 
     let done = false;
     let cancel = null;
+
+    // 伸びの内訳（T-210）：「伸び×」を押すと開き、もう一度押すか「閉じる」で閉じる。開いているのは画面だけの状態
+    // （見本は draft.detail で開いたところを描く）。止まったリールを見せているあいだに開いたら、タップなしで先へ進むのをやめる
+    // （内訳を読んでいるあいだに画面が替わらない。先へはスピンで進む）
+    const boostBtn = reelsEl.querySelector('button[data-boost]');
+    if (boostBtn && spin.detail && spin.detail.parts) {
+      const d = detailPanel(view, spin.detail.parts, !!(data.draft && data.draft.detail));
+      lower.appendChild(d.panel);
+      const setOpen = (open) => {
+        if (open) d.panel.removeAttribute('hidden');
+        else d.panel.setAttribute('hidden', '');
+        boostBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) wrap.setAttribute('data-detail-open', '');
+        else wrap.removeAttribute('data-detail-open');
+        if (open && cancel) {
+          cancel();
+          cancel = null;
+          wrap.removeAttribute('data-auto');
+        }
+      };
+      setOpen(!d.panel.hasAttribute('hidden'));
+      boostBtn.addEventListener('click', () => setOpen(d.panel.hasAttribute('hidden')));
+      d.close.addEventListener('click', () => {
+        setOpen(false);
+        if (typeof boostBtn.focus === 'function') boostBtn.focus();
+      });
+    }
 
     // 「自分でやめる」（T-209）：actions に quit があるときだけ、帯の1行目の右（上の段）に2回押しで置く。
     // 止まったリールを見せているあいだ（タップなしで次へ進むところ）は出さない
@@ -333,9 +542,10 @@
 
     primary.addEventListener('click', stopped ? afterStop : spinNow);
     root.appendChild(wrap);
+    fitToScreen(wrap);
 
     // 止まったリールを見せたら、タップなしで次へ（進行で来たときだけ。?screen= で開いた見本は止まったまま）
-    if (stopped && game.live(data)) {
+    if (stopped && game.live(data) && !wrap.hasAttribute('data-detail-open')) {
       wrap.setAttribute('data-auto', '');
       cancel = ui.timing.after('practice', afterStop);
     }

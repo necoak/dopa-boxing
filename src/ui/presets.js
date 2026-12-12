@@ -699,4 +699,90 @@
   define('practice', 'decline', toPractice(94, 'bantam', declineShowcase, 120, { draft: { stopped: true } }));
   // 軽傷の次の期、スピンの前（シード1・ライト級。21歳春、A級）。帯の下に軽傷の知らせ
   define('practice', 'hurt', toPractice(1, 'light', hurtShowcase, 80));
+
+  // ---- 練習 practice のリールまわりの状態（T-210）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // どの見本も、ファイター・先輩なしで advance（上）で進め、狙った状態に初めて着いた期で止める。
+  // T-209 の帯の状態（王座・劣化）は含まない期にする。見本ごとに、狙い以外のリールまわりの状態も含まない期にする
+  const fightResultOf = (events) => events.filter((ev) => ev.type === 'fightResult')[0] || null;
+  const noFightOf = (events) => {
+    const r = fightResultOf(events);
+    return r && r.result === 'noFight' ? r : null;
+  };
+  const lotteryOf = (events) => events.filter((ev) => ev.type === 'gymLottery')[0] || null;
+  const pro = (view) => view.career.classKey !== 'highschool';
+  const plainBand = (view) => !view.career.title && !view.boxer.agingLabel;
+  const growthPartsOf = (events) => {
+    const d = events.filter((ev) => ev.type === 'growthDetail')[0];
+    return d ? d.parts : null;
+  };
+  const toPracticeAt = (gym, seed, weightClass, until, max, extra) =>
+    Object.assign(toPractice(seed, weightClass, until, max), {
+      steps: toGym(weightClass).concat([{ type: 'chooseGym', gym: gym }, { repeat: advance, until: until, max: max }]),
+    }, extra || {});
+
+  // 埋もれの期のスピンの直後：7本とも計測の数字がなく「自主練」と役の格の名前（特大以上を含む）。試合は組まれた期
+  const buriedShowcase = (view, events) => {
+    if (!afterSpin(view, events) || !quiet(view, events) || noFightOf(events) || !pro(view) || !plainBand(view)) return false;
+    const reels = reelsOf(events);
+    if (view.career.ranked || view.condition.injury || reels.some((r) => !r.metric || r.metric.text !== null)) return false;
+    return reels.some((r) => tierIndex(r.tier) >= tierIndex('huge'));
+  };
+  // シード3・ミドル級が金満ジムに入り、C級の20歳春に埋もれた期
+  define('practice', 'buried', toPracticeAt('rich', 3, 'middle', buriedShowcase, 80, { draft: { stopped: true } }));
+
+  // ドパゾーン中のスピンの直後（計測が出る期。特大以上を含む）。出稽古ジムの当たり年・試合なし・怪我は含まない
+  const zoneShowcase = (view, events) => {
+    if (!afterSpin(view, events) || !view.zone.active || lotteryOf(events) || noFightOf(events) || !pro(view) || !plainBand(view)) return false;
+    const c = view.condition;
+    if (c.noFight || c.injury || c.classChange || c.transfer || view.career.ranked || !view.career.record.l) return false;
+    const reels = reelsOf(events);
+    if (reels.some((r) => !r.metric || r.metric.text === null)) return false;
+    return reels.some((r) => tierIndex(r.tier) >= tierIndex('huge'));
+  };
+  // シード14・ライト級・町ジム（25歳春、ドパゾーン1期目）。無敗の帯の色（T-209）と見分けがつくよう、負けのある期
+  define('practice', 'zone', toPracticeAt('town', 14, 'light', zoneShowcase, 80, { draft: { stopped: true } }));
+
+  // 「伸び×」を押して内訳を開いたところ（開いているのは画面だけの状態なので draft.detail）。スピンの前（前の期の結果が残っている）。
+  // 成長型が判明したプロで、1.0 でない倍率が5つ以上（行がいちばん多い見本）。接待モードにして、モードの行も出す
+  const detailShowcase = (view, events) => {
+    if (!afterSpin(view, events) || !quiet(view, events) || noFightOf(events) || !pro(view) || !plainBand(view)) return false;
+    const parts = growthPartsOf(events);
+    if (!view.boxer.growthType || !parts) return false;
+    return Object.keys(parts).filter((k) => k !== 'total' && parts[k] !== 1).length >= 5;
+  };
+  // シード37・ミドル級・町ジム・接待（24歳秋、A級。成長型・ジムと序列・モード・怪我・信頼の5行）
+  define('practice', 'detail', toPracticeAt('town', 37, 'middle', detailShowcase, 80, { mode: 'easy', draft: { detail: true } }));
+  // 成長型が判明する前（高校）に内訳を開いたところ。成長型の行は倍率ではなく「？」（M2 の「PM が決めたこと」12）。
+  // practice と同じ選手（シード34・ライト級・町ジムのエース）が1回スピンした高1秋
+  const detailHiddenShowcase = (view, events) =>
+    afterSpin(view, events) && quiet(view, events) && !pro(view) && view.boxer.growthType === null && !!growthPartsOf(events);
+  define('practice', 'detail-hidden', toPracticeAt('town', GYM_TOWN_RICH.seed, GYM_TOWN_RICH.weightClass, detailHiddenShowcase, 10, { draft: { detail: true } }));
+
+  // 試合が組まれなかった期のスピンの直後（理由は前の期の中傷）。計測の数字も出ない（企画書 V6）
+  const noFightShowcase = (view, events) => {
+    const nf = noFightOf(events);
+    return afterSpin(view, events) && !!nf && nf.reason === 'injury' && !view.zone.active && !lotteryOf(events) && plainBand(view);
+  };
+  // シード2・ミドル級・町ジム（25歳春、A級）
+  define('practice', 'nofight', toPracticeAt('town', 2, 'middle', noFightShowcase, 120, { draft: { stopped: true } }));
+
+  // 出稽古ジムの大当たりの期のスピンの直後（大当たりはドパゾーンにも入る）。試合は組まれた期
+  const lotteryShowcase = (view, events) => {
+    const lot = lotteryOf(events);
+    if (!afterSpin(view, events) || !lot || lot.key !== 'jackpot' || noFightOf(events) || !pro(view) || !plainBand(view)) return false;
+    return !view.condition.injury && !view.condition.noFight;
+  };
+  // シード1・ウェルター級・出稽古ジム（23歳春、A級）
+  define('practice', 'lottery', toPracticeAt('nomad', 1, 'welter', lotteryShowcase, 80, { draft: { stopped: true } }));
+
+  // 帯と知らせがいちばん多い状態（足した見本。幅320・高さ560でも1画面に収まるかを見る）：王座を持ち、年齢の印があり、
+  // 「自分でやめる」が出せて、中傷の次の期（怪我の知らせと「今期は試合なし」）で、ドパゾーン中。スピンの前
+  // （怪我の知らせの画面から次へ進んだところなので、リールはまだ止まっていない）
+  const crowdedShowcase = (view) => {
+    const c = view.condition;
+    return view.phase === 'term' && !!view.career.title && !!view.boxer.agingLabel && !!c.injury && c.noFight === 'injury' && view.zone.active;
+  };
+  // シード41・ミドル級・町ジム（31歳春、国内王者、下り坂）
+  define('practice', 'crowded', toPracticeAt('town', 41, 'middle', crowdedShowcase, 80));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

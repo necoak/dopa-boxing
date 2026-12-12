@@ -114,5 +114,33 @@
  {
   "screen": "practice",
   "preset": "hurt"
+ },
+ {
+  "screen": "practice",
+  "preset": "buried"
+ },
+ {
+  "screen": "practice",
+  "preset": "zone"
+ },
+ {
+  "screen": "practice",
+  "preset": "detail"
+ },
+ {
+  "screen": "practice",
+  "preset": "detail-hidden"
+ },
+ {
+  "screen": "practice",
+  "preset": "nofight"
+ },
+ {
+  "screen": "practice",
+  "preset": "lottery"
+ },
+ {
+  "screen": "practice",
+  "preset": "crowded"
  }
 ]

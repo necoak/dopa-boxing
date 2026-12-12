@@ -13,7 +13,9 @@
 // gym の戻る → seniors、1期目が始まったら「戻る」はない、gymrank はタップなしで次へ進み押せばすぐ進む、?screen= では進まない。
 // T-208：「スピン」1回で止まったリールが出て、タップなしで次の期へ進み view.boxer.term が1つ進む、表示の途中で押しても二重に進まない、
 // 動きを減らす設定で待ち時間が短い、?screen= の practice は進まない。T-209：「自分でやめる」は2回押しで結果カードへ進み、
-// quit がないときと止まったリールのあいだは出ず、主ボタンだけを押し続けても押されない）。
+// quit がないときと止まったリールのあいだは出ず、主ボタンだけを押し続けても押されない。T-210：「伸び×」を押すと伸びの内訳が開き、
+// もう一度押すか「閉じる」で閉じ、画面は移らない、進行の止まったリールで開くと自動で進まず、開かなければ進む、
+// 主ボタンだけを押し続けても内訳は開かない、足した見本は進まない、詰め方 data-fit は収まらないときだけで、大きさが変わると測り直す）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
@@ -65,6 +67,17 @@ const look = (browser) => browser.evaluate(() => {
         auto: pr.hasAttribute('data-auto'),
         tiers: app.querySelectorAll('[data-reels] [data-tier]').length,
         reels: globalThis.Dopa.config.abilityKeys.length,
+      };
+    })(),
+    // 伸びの内訳（T-210）：「伸び×」のボタンがあるか、内訳が開いているか、「伸び×」が主ボタンになっていないか。practice 以外では null
+    detail: (() => {
+      if (app.getAttribute('data-screen') !== 'practice') return null;
+      const b = app.querySelector('button[data-boost]');
+      const d = app.querySelector('[data-detail]');
+      return {
+        button: !!b,
+        open: !!app.querySelector('[data-step][data-detail-open]') || !!(b && b.getAttribute('aria-expanded') === 'true') || !!(d && !d.hidden),
+        primary: !!(b && b.hasAttribute('data-primary')),
       };
     })(),
     // gym の主ボタンのジム（キーと、序列があるか）。ほかの画面では null
@@ -129,6 +142,7 @@ async function walkFrom(browser, start, maxSteps) {
   const trouble = [];
   const spins = [];
   const quits = { seen: 0, armed: 0, primary: 0 };
+  const details = { button: 0, open: 0, primary: 0 }; // T-210：「伸び×」が押せた回数、内訳が開いていた回数、主ボタンだった回数
   let gym = null;
   while (now.unknown === null) {
     if (steps.length >= maxSteps) {
@@ -139,6 +153,11 @@ async function walkFrom(browser, start, maxSteps) {
       quits.seen += 1;
       if (now.quit.armed) quits.armed += 1;
       if (now.quit.primary) quits.primary += 1;
+    }
+    if (now.detail) {
+      if (now.detail.button) details.button += 1;
+      if (now.detail.open) details.open += 1;
+      if (now.detail.primary) details.primary += 1;
     }
     if (now.screen === null) {
       trouble.push('#app に data-screen も data-screen-unknown もない');
@@ -166,7 +185,7 @@ async function walkFrom(browser, start, maxSteps) {
     }
   }
   const screens = steps.filter((s, i) => i === 0 || steps[i - 1] !== s);
-  return { steps, screens, end: now, trouble, gym, spins, quits };
+  return { steps, screens, end: now, trouble, gym, spins, quits, details };
 }
 
 for (const seed of SEEDS) {
@@ -196,6 +215,9 @@ for (const seed of SEEDS) {
     expect.soft(r.end.state && r.end.state.seed, '?seed= が state.seed に入っている').toBe(seed);
     // T-209：主ボタンだけでは「自分でやめる」を押さない（高校のあいだは出ない。出ても構えず、主ボタンにならない）
     expect.soft({ armed: r.quits.armed, primary: r.quits.primary, ending: r.end.ending }, '主ボタンだけを押したときの「自分でやめる」').toEqual({ armed: 0, primary: 0, ending: null });
+    // T-210：主ボタンだけでは伸びの内訳を開かない（「伸び×」は押せるボタンとして何度も出るが、主ボタンにならず、開かない）
+    expect.soft({ open: r.details.open, primary: r.details.primary }, '主ボタンだけを押したときの伸びの内訳').toEqual({ open: 0, primary: 0 });
+    expect.soft(r.details.button >= terms, `「伸び×」が押せるボタンだった回数 ${r.details.button}（スピンの回数 ${terms} 以上のはず。確かめになっていない）`).toBe(true);
     expect.soft(r.end.hscroll, '「準備中」で横スクロール').toBe(false);
     // T-203 の完了条件4：「準備中」の受け皿の「タイトルへ」は title へ（T-208 で 1期目が practice になったので、flow weight back から移した）。
     // タイトルからもう一度始めると、create の入力は空から（前のゲームの名前が残らない。T-204）
@@ -1908,9 +1930,289 @@ test('flow primary from quit presets', async ({ app, browser }) => {
     expect.soft(r.trouble.filter((x) => !x.includes('「準備中」に着かない')), where).toEqual([]);
     expect.soft({ armed: r.quits.armed, primary: r.quits.primary, ending: r.end.ending }, `${where}：主ボタンだけを押したときの「自分でやめる」`).toEqual({ armed: 0, primary: 0, ending: null });
     expect.soft(r.end.unknown, `${where}：結果カードに着いた`).not.toBe('result');
+    // T-210：主ボタンだけでは伸びの内訳を開かない
+    expect.soft({ open: r.details.open, primary: r.details.primary }, `${where}：主ボタンだけを押したときの伸びの内訳`).toEqual({ open: 0, primary: 0 });
     seen += r.quits.seen;
     problems.push(...(await look(browser)).problems);
   }
   expect.soft(seen >= QUIT_WALKS.length, `「自分でやめる」が出ていた回数 ${seen}（見本ごとに1回以上のはず。確かめになっていない）`).toBe(true);
   expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// ---- T-210 練習（3）：伸びの内訳 ----
+
+// 伸びの内訳の目印と、エンジンの状態を読む
+const readDetail = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const cur = globalThis.Dopa.ui.game.current();
+  const pr = app.querySelector('[data-step]');
+  const b = app.querySelector('button[data-boost]');
+  const d = app.querySelector('[data-detail]');
+  const close = app.querySelector('[data-detail] [data-action="close-detail"]');
+  const shown = (n) => {
+    if (!n) return false;
+    const s = getComputedStyle(n);
+    const r = n.getBoundingClientRect();
+    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+  };
+  return {
+    screen: app.getAttribute('data-screen'),
+    unknown: app.getAttribute('data-screen-unknown'),
+    phase: cur ? cur.state.phase : null,
+    term: cur && cur.view && cur.view.boxer ? cur.view.boxer.term : null,
+    step: pr ? pr.getAttribute('data-step') : null,
+    auto: !!(pr && pr.hasAttribute('data-auto')),
+    // 「伸び×」のボタン（data-action="detail"）と、その aria-expanded・主ボタンでないこと
+    button: b ? { action: b.getAttribute('data-action'), expanded: b.getAttribute('aria-expanded'), primary: b.hasAttribute('data-primary') } : null,
+    // 内訳：hidden か、実際に見えているか、行（data-part）、合計、閉じるボタン
+    panel: d ? { hidden: d.hidden, shown: shown(d), parts: Array.from(d.querySelectorAll('[data-part]')).map((n) => n.getAttribute('data-part')), total: !!d.querySelector('[data-part-total]'), close: shown(close) } : null,
+    open: !!(pr && pr.hasAttribute('data-detail-open')),
+    primary: (() => {
+      const p = app.querySelectorAll('[data-primary]');
+      return p.length === 1 ? p[0].getAttribute('data-action') : `${p.length}個`;
+    })(),
+  };
+});
+
+// 開閉の状態だけを取り出す（開いているとき：hidden がなく見えていて、aria-expanded が true、.pr に data-detail-open）
+const openState = (d) => ({ expanded: d.button && d.button.expanded, hidden: d.panel && d.panel.hidden, shown: d.panel && d.panel.shown, open: d.open });
+const OPEN = { expanded: 'true', hidden: false, shown: true, open: true };
+const CLOSED = { expanded: 'false', hidden: true, shown: false, open: false };
+
+// T-210 の完了条件3【動き】（見本 practice:detail：内訳を開いたところ。スピンの前で、前の期の結果が残っている）：
+// 開いた状態で開く（内訳の行・合計・閉じるボタンが見えている）。「伸び×」を押すと閉じ、もう一度押すと開き、「閉じる」で閉じる。
+// どの操作でも、画面は practice のまま、data-step・局面・term は変わらない（エンジンを進めない）。「伸び×」は主ボタンにならず、主ボタンはスピンのまま
+test('flow practice detail toggle', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=practice&preset=detail`);
+  await waitReady(browser);
+  const d0 = await readDetail(browser);
+  const same = (d) => ({ screen: d.screen, unknown: d.unknown, phase: d.phase, term: d.term, step: d.step, auto: d.auto, primary: d.primary });
+  const keep = { screen: 'practice', unknown: null, phase: 'term', term: d0.term, step: 'ready', auto: false, primary: 'spin' };
+  expect.soft(same(d0), '開いた画面（practice:detail）').toEqual(keep);
+  expect.soft(d0.button && { action: d0.button.action, primary: d0.button.primary }, '「伸び×」のボタン').toEqual({ action: 'detail', primary: false });
+  expect.soft(openState(d0), '開いた直後（内訳が開いている）').toEqual(OPEN);
+  expect.soft(d0.panel && { rows: d0.panel.parts.length >= 5, total: d0.panel.total, close: d0.panel.close }, '内訳の行（5行以上）・合計・閉じるボタン').toEqual({ rows: true, total: true, close: true });
+
+  await browser.locator('#app button[data-boost]').tap();
+  const d1 = await readDetail(browser);
+  expect.soft(openState(d1), '「伸び×」を押したあと（閉じる）').toEqual(CLOSED);
+  expect.soft(same(d1), '「伸び×」を押したあとも practice のまま').toEqual(keep);
+
+  await browser.locator('#app button[data-boost]').tap();
+  const d2 = await readDetail(browser);
+  expect.soft(openState(d2), 'もう一度「伸び×」を押したあと（開く）').toEqual(OPEN);
+  expect.soft(d2.panel && d2.panel.parts, 'もう一度開いた内訳の行が、はじめと同じ').toEqual(d0.panel && d0.panel.parts);
+  expect.soft(same(d2), 'もう一度押したあとも practice のまま').toEqual(keep);
+
+  await browser.locator('#app [data-detail] [data-action="close-detail"]').tap();
+  const d3 = await readDetail(browser);
+  expect.soft(openState(d3), '「閉じる」を押したあと').toEqual(CLOSED);
+  expect.soft(same(d3), '「閉じる」を押したあとも practice のまま').toEqual(keep);
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-210 の完了条件3【動き】（見本 practice：高1春）：スピンの前（前の期の結果がない）は「伸び×」は押せない（ボタンでなく、内訳もない）。
+// スピンを押すと「伸び×」が押せるボタンになり、内訳は閉じている。成長型が判明する前なので、開くと成長型の行がある（「？」の行）
+test('flow practice detail before spin', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=practice`);
+  await waitReady(browser);
+  const d0 = await readDetail(browser);
+  expect.soft({ step: d0.step, button: d0.button, panel: d0.panel, open: d0.open }, '高1春のスピンの前').toEqual({ step: 'ready', button: null, panel: null, open: false });
+  await setScale(browser, 100); // 自動で進ませない
+  await tap(browser, '#app [data-primary][data-action="spin"]', '「スピン」');
+  const d1 = await readDetail(browser);
+  expect.soft({ step: d1.step, auto: d1.auto, button: d1.button && d1.button.action, ...openState(d1) }, 'スピンの直後').toEqual({ step: 'stopped', auto: true, button: 'detail', ...CLOSED });
+  await browser.locator('#app button[data-boost]').tap();
+  const d2 = await readDetail(browser);
+  expect.soft(openState(d2), 'スピンの直後に「伸び×」を押したあと').toEqual(OPEN);
+  expect.soft(d2.panel && d2.panel.parts.includes('growthType'), `成長型が判明する前の内訳に成長型の行がない（行：${d2.panel && d2.panel.parts.join('・')}）`).toBe(true);
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-210 の完了条件3【動き】：進行で描いた止まったリール（タップなしで次へ進むところ）で内訳を開くと、自動で進まなくなる。
+// 開かなければ、待ち時間で自動で進む（対照）。待ち時間は5倍（動きを減らす設定で 600ms×5）にして、開く前に過ぎないようにする。
+// (1) 開かない：スピン → stopped（data-auto）→ 待ち時間ほどで次の期の ready（term は1つ進んだまま）。内訳は閉じたまま
+// (2) 開く：スピン → stopped（data-auto）→「伸び×」→ data-auto が外れ、待ち時間＋1.5秒待っても stopped のまま（term も同じ）。
+//     スピン（主ボタン）を押すと次の期の ready へ進み（スピンはかからない）、新しい期の内訳は閉じている
+// (3) 閉じるボタンで閉じても、自動では進み直さない（先へはスピンで進む。dev-ui の作り：閉じたあとも data-auto は戻らない）
+test('flow practice detail stops auto', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  const SCALE = 5;
+
+  // (1) 開かない
+  await app.open(`${PAGE}?screen=practice`);
+  await waitReady(browser);
+  await setScale(browser, SCALE);
+  const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('practice'));
+  const a0 = await readDetail(browser);
+  await recordPractice(browser);
+  await browser.locator('#app [data-primary][data-action="spin"]').tap();
+  const logA = await waitPractice(browser, (x) => x.name === 'practice:ready' && x.term === a0.term + 1, ms + 5_000);
+  expect.soft(logA.map((x) => `${x.name}@${x.term}`), '開かない：押さずに通った所').toEqual([`practice:ready@${a0.term}`, `practice:stopped@${a0.term + 1}`, `practice:ready@${a0.term + 1}`]);
+  const a1 = await readDetail(browser);
+  expect.soft({ step: a1.step, term: a1.term, ...openState(a1) }, '開かない：次の期に着いたところ').toEqual({ step: 'ready', term: a0.term + 1, ...CLOSED });
+  problems.push(...(await look(browser)).problems);
+
+  // (2) 開く
+  await app.open(`${PAGE}?screen=practice`);
+  await waitReady(browser);
+  await setScale(browser, SCALE);
+  const b0 = await readDetail(browser);
+  await tap(browser, '#app [data-primary][data-action="spin"]', '「スピン」');
+  const b1 = await readDetail(browser);
+  expect.soft({ step: b1.step, auto: b1.auto, term: b1.term }, '開く：スピンの直後（自動で進むところ）').toEqual({ step: 'stopped', auto: true, term: b0.term + 1 });
+  await browser.locator('#app button[data-boost]').tap();
+  const b2 = await readDetail(browser);
+  expect.soft({ step: b2.step, auto: b2.auto, term: b2.term, ...openState(b2) }, '開く：「伸び×」を押した直後（data-auto が外れる）').toEqual({ step: 'stopped', auto: false, term: b0.term + 1, ...OPEN });
+  await pause(ms + 1_500);
+  const b3 = await readDetail(browser);
+  expect.soft({ screen: b3.screen, step: b3.step, auto: b3.auto, term: b3.term, ...openState(b3) }, `開く：待ち時間（${ms}ms）＋1.5秒待ったあと（進まない）`).toEqual({ screen: 'practice', step: 'stopped', auto: false, term: b0.term + 1, ...OPEN });
+  await tap(browser, '#app [data-primary][data-action="spin"]', '内訳を開いた止まったリールの「スピン」');
+  const b4 = await readDetail(browser);
+  expect.soft({ screen: b4.screen, phase: b4.phase, step: b4.step, auto: b4.auto, term: b4.term, ...openState(b4) }, '開く：スピンを押したあと（次の期のスピンの前。内訳は閉じている）').toEqual({ screen: 'practice', phase: 'term', step: 'ready', auto: false, term: b0.term + 1, ...CLOSED });
+  problems.push(...(await look(browser)).problems);
+
+  // (3) 開いて「閉じる」
+  await tap(browser, '#app [data-primary][data-action="spin"]', '次の期の「スピン」');
+  const c1 = await readDetail(browser);
+  expect.soft({ step: c1.step, auto: c1.auto, term: c1.term }, '閉じる：スピンの直後').toEqual({ step: 'stopped', auto: true, term: b0.term + 2 });
+  await browser.locator('#app button[data-boost]').tap();
+  await browser.locator('#app [data-detail] [data-action="close-detail"]').tap();
+  await pause(ms + 1_500);
+  const c2 = await readDetail(browser);
+  expect.soft({ screen: c2.screen, step: c2.step, auto: c2.auto, term: c2.term, ...openState(c2) }, `閉じる：開いて閉じてから待ち時間（${ms}ms）＋1.5秒（自動では進み直さない）`).toEqual({ screen: 'practice', step: 'stopped', auto: false, term: b0.term + 2, ...CLOSED });
+  await tap(browser, '#app [data-primary][data-action="spin"]', '閉じたあとの「スピン」');
+  const c3 = await readDetail(browser);
+  expect.soft({ screen: c3.screen, step: c3.step, term: c3.term }, '閉じる：スピンを押したあと').toEqual({ screen: 'practice', step: 'ready', term: b0.term + 2 });
+  problems.push(...(await look(browser)).problems);
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-210 の完了条件3【動き】：dev-ui の報告の手順そのまま（ページの中で game.act に spin と { screen: 'practice', draft: { stopped: true } } を渡して、
+// 進行で止まったリールを描く）。見本 practice:detail（プロ、成長型が判明している）から。開くと自動で進まず、スピンで次の期の ready
+test('flow practice detail act', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=practice&preset=detail`);
+  await waitReady(browser);
+  await setScale(browser, 5);
+  const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('practice'));
+  const d0 = await readDetail(browser);
+  await browser.evaluate(() => {
+    const g = globalThis.Dopa.ui.game;
+    const cur = g.current();
+    const spin = g.find(cur, (a) => a.type === 'spin');
+    g.act(cur, spin, { screen: 'practice', draft: { stopped: true } });
+    return true;
+  });
+  const d1 = await readDetail(browser);
+  expect.soft({ screen: d1.screen, step: d1.step, auto: d1.auto, term: d1.term, ...openState(d1) }, 'game.act で描いた止まったリール').toEqual({ screen: 'practice', step: 'stopped', auto: true, term: d0.term + 1, ...CLOSED });
+  await browser.locator('#app button[data-boost]').tap();
+  await pause(ms + 1_500);
+  const d2 = await readDetail(browser);
+  expect.soft({ screen: d2.screen, step: d2.step, auto: d2.auto, term: d2.term, ...openState(d2) }, `開いてから待ち時間（${ms}ms）＋1.5秒（進まない）`).toEqual({ screen: 'practice', step: 'stopped', auto: false, term: d0.term + 1, ...OPEN });
+  await tap(browser, '#app [data-primary][data-action="spin"]', '「スピン」');
+  const d3 = await readDetail(browser);
+  expect.soft({ screen: d3.screen, unknown: d3.unknown, step: d3.step, term: d3.term }, 'スピンを押したあと（次の期のスピンの前）').toEqual({ screen: 'practice', unknown: null, step: 'ready', term: d0.term + 1 });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-210 の K3・K6（足した7見本）：?screen= で開いた見本は進まない（data-auto がなく、待ち時間より長く待っても変わらない）。
+// 開いた状態（data-step、内訳の開閉）と、目印（計測なし・ドパゾーン・試合なし・当たり年）を見本の表と突き合わせる。
+// 縦に収まっている（スクロールなし）。詰め方（data-fit）は crowded にだけ付き、ほかの見本には付かない。
+// 幅390・高さ844（Chromium）では crowded にも付かない。幅320・高さ568 と 360×560 では crowded に付く（詰め方が実際に働いている）
+const T210_PRESETS = [
+  { preset: 'buried', step: 'stopped', detail: false, mark: 'noMetric' },
+  { preset: 'zone', step: 'stopped', detail: false, mark: 'zone' },
+  { preset: 'detail', step: 'ready', detail: true, mark: 'detail' },
+  { preset: 'detail-hidden', step: 'ready', detail: true, mark: 'hidden' },
+  { preset: 'nofight', step: 'stopped', detail: false, mark: 'nofight' },
+  { preset: 'lottery', step: 'stopped', detail: false, mark: 'lottery' },
+  { preset: 'crowded', step: 'ready', detail: false, mark: 'crowded' },
+];
+const readMarks = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const cur = globalThis.Dopa.ui.game.current();
+  const pr = app.querySelector('[data-step]');
+  const reels = Array.from(app.querySelectorAll('[data-reels] [data-tier]'));
+  const masked = app.querySelector('[data-detail] [data-part="growthType"] [data-part-rate]');
+  return {
+    browser: navigator.userAgent.includes('Chrome') ? 'chromium' : 'webkit',
+    viewport: `${innerWidth}x${innerHeight}`,
+    vscroll: document.documentElement.scrollHeight > innerHeight + 0.5,
+    fit: pr ? pr.getAttribute('data-fit') : null,
+    html: app.outerHTML,
+    noMetric: reels.length > 0 && reels.every((n) => n.hasAttribute('data-no-metric') && n.querySelector('[data-tier-label]') && !n.querySelector('[data-metric]')),
+    zone: !!(pr && pr.hasAttribute('data-zone-active')) && !!app.querySelector('[data-reels] [data-zone]') && !!(cur && cur.view.zone && cur.view.zone.active),
+    nofight: !!app.querySelector('[data-notice="nofight"] [data-nofight-reason]'),
+    lottery: !!app.querySelector('[data-notice="lottery"] [data-lottery-label]') && !!app.querySelector('[data-notice="lottery"] [data-lottery-rate]'),
+    hidden: !!masked && masked.textContent.trim() === '？' && !!(cur && cur.view.boxer.growthType === null),
+    shownRate: !!masked && masked.textContent.trim() !== '？' && !!(cur && cur.view.boxer.growthType),
+    // 帯と知らせがいちばん多い状態：王座・年齢の印・「自分でやめる」・怪我と試合なしの知らせ・ドパゾーンが同時に出ている
+    crowded: !!app.querySelector('[data-band] [data-title]') && !!app.querySelector('[data-band] [data-aging]') && !!app.querySelector('[data-action="quit"]')
+      && !!app.querySelector('[data-notice="injury"]') && !!app.querySelector('[data-notice="nofight"]') && !!(pr && pr.hasAttribute('data-zone-active')),
+  };
+});
+test('flow practice t210 presets', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  await app.open(`${PAGE}?screen=practice`);
+  await waitReady(browser);
+  const vp = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  const sizes = [null];
+  if (vp === '360x640') sizes.push(SHORT_VIEWPORT);
+  for (const size of sizes) {
+    if (size) await browser.setViewport(size);
+    for (const t of T210_PRESETS) {
+      const q = `screen=practice&preset=${t.preset}`;
+      await app.open(`${PAGE}?${q}`);
+      await waitReady(browser);
+      const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('practice'));
+      const d0 = await readDetail(browser);
+      const m0 = await readMarks(browser);
+      const where = `${m0.viewport} ${q}`;
+      expect.soft({ screen: d0.screen, phase: d0.phase, step: d0.step, auto: d0.auto, open: openState(d0).open, primary: d0.primary }, `${where}：開いた画面`).toEqual({
+        screen: 'practice', phase: 'term', step: t.step, auto: false, open: t.detail, primary: 'spin',
+      });
+      expect.soft(m0[t.mark === 'detail' ? 'shownRate' : t.mark], `${where}：見本の目印（${t.mark}）`).toBe(true);
+      expect.soft(m0.vscroll, `${where}：縦にスクロールがある`).toBe(false);
+      if (t.preset !== 'crowded') expect.soft(m0.fit, `${where}：crowded 以外に詰め方が付いている`).toBe(null);
+      else if (m0.browser === 'chromium' && m0.viewport === '390x844') expect.soft(m0.fit, `${where}：幅390・高さ844 で詰め方が付いている`).toBe(null);
+      else if (m0.viewport === '320x568' || m0.viewport === '360x560') expect.soft(m0.fit !== null, `${where}：詰め方が付いていない（詰め方を確かめられていない）`).toBe(true);
+      await pause(ms + 400);
+      const d1 = await readDetail(browser);
+      const m1 = await readMarks(browser);
+      expect.soft({ screen: d1.screen, step: d1.step, term: d1.term, same: m1.html === m0.html }, `${where}：待ち時間（${ms}ms）より長く待ったあと`).toEqual({
+        screen: 'practice', step: t.step, term: d0.term, same: true,
+      });
+      problems.push(...(await look(browser)).problems);
+    }
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-210（詰め方 data-fit）：表示領域の大きさが変わったら測り直す。360×640 の環境だけで回す（ほかの環境では何もしない）。
+// crowded を 360×640 で開き、読み込み直さずに 360×560 にすると詰め方が付き、収まる。360×640 に戻すと、開いた直後と同じ段に戻る
+test('flow practice crowded resize', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=practice&preset=crowded`);
+  await waitReady(browser);
+  const vp = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  if (vp !== '360x640') return;
+  const m0 = await readMarks(browser);
+  await browser.setViewport(SHORT_VIEWPORT);
+  await pause(300);
+  const m1 = await readMarks(browser);
+  expect.soft({ viewport: m1.viewport, fitted: m1.fit !== null, vscroll: m1.vscroll }, '読み込み直さずに 360×560 にしたあと').toEqual({ viewport: '360x560', fitted: true, vscroll: false });
+  await browser.setViewport({ width: 360, height: 640 });
+  await pause(300);
+  const m2 = await readMarks(browser);
+  expect.soft({ viewport: m2.viewport, fit: m2.fit, vscroll: m2.vscroll }, '360×640 に戻したあと（開いた直後と同じ）').toEqual({ viewport: '360x640', fit: m0.fit, vscroll: false });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
 });
