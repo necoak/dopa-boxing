@@ -1,10 +1,12 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-08（M1 で PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-12（M2 の回3 で PM が追記。M1 でも PM が追記。初版は M0 で PO が置いた）
 
 M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
-エンジン（`src/engine/`）とUI（`src/ui/`）が同時に作れるように、両者の境目を決めます。M2 はこの約束に沿った仮のエンジンで画面を作り、M3 で本物とつなぎます。
+M2 で足したもの（PM 承認。`docs/decisions.md` D-052）：画面が要る値（7節の「M2 で足したもの」の E1〜E4、3節の `Dopa.engine.suggestName`〔E5〕。実装は T-202）、局面と画面名の対応（4節）、画面の登録口と目印（9節の `Dopa.ui.addScreen`・`show`・`params`、`<html data-preset>`、`#app[data-preset-unknown]`。実装は T-201 で済んでいる）。**ここでも、消したもの・意味を変えたものはない。**
+
+エンジン（`src/engine/`）とUI（`src/ui/`）が同時に作れるように、両者の境目を決めます。M2 はこの約束に沿った仮のエンジンで画面を作り、M3 で本物とつなぎます。（→ M1 でエンジンが先にできたので、M2 から本物のエンジンで画面を作る。`docs/decisions.md` D-048 (3)）
 
 ## 1. 原則
 
@@ -34,6 +36,7 @@ Dopa.engine.create(options) -> state
 Dopa.engine.apply(state, action) -> { state, events }
 Dopa.engine.view(state) -> view        // 画面が読むための、平らにした形
 Dopa.engine.actions(state) -> [action] // いま出せる操作（UI はこれでボタンを出す）
+Dopa.engine.suggestName(state, n) -> name // 「おまかせ」の名前（M2 で追加。下の節）
 ```
 
 - `apply` は渡された `state` を**書き換えない**。新しい `state` を返す
@@ -48,29 +51,54 @@ Dopa.engine.actions(state) -> [action] // いま出せる操作（UI はこれ�
 | `mode` | `'normal'` / `'easy'` / `'veryEasy'` |
 | `saved` | 先輩に選べる選手の配列（`Dopa.save` が読んだもの）。省いたら空 |
 
+### suggestName（M2 で追加。E5。T-202 で実装）
+
+```js
+Dopa.engine.suggestName(state, n) -> name   // 例：'雷堂隼人'
+```
+
+選手作成（入力）の「おまかせ」で、入力欄に入れる架空の名前を返す（企画書3節）。
+
+- 名前は、造語の姓とよくある名の組み合わせ。候補は、名前を空で `createBoxer` したときにエンジンが引くものと同じ（`src/engine/boxer.js`）
+- `n` は0以上の整数（UI が「おまかせ」を押した回数を渡す）。読むのは `state.seed` と `n` だけ。**同じ `state.seed` と同じ `n` なら必ず同じ名前**、`n` と `n + 1` は必ず違う名前
+- 長さは `config.create.nameMaxLength`（8文字）以内
+- **`state` を変えず、`state.rng` から乱数を引かない**。呼んでも呼ばなくても、そのあとの `apply` の結果は変わらない
+- UI は返った名前を `createBoxer` の `name` に入れて渡す。注意：名前を空で `createBoxer` すると、エンジンが乱数で名前を引くぶん、そのあとの乱数の進み方（選手の id と、それより後の抽選）が、名前を渡したときと変わる。体格・初期能力・成長型・特殊能力は名前より先に引くので、どちらでも同じ
+
 ## 4. 局面（phase）
 
 `state.phase` が、いまどの画面かを表します。UI は phase で画面を選びます。
 
-| phase | 画面 | 出せる操作 |
+| phase | 画面 | 画面名（`Dopa.ui`。M2 で追加） | 出せる操作 |
+| --- | --- | --- | --- |
+| `mode` | モード選択 | `mode` | `chooseMode`、`back` |
+| `create` | 選手作成（入力） | `create` | `createBoxer`、`back` |
+| `created` | 選手作成（抽選の結果） | `created` | `next`、`back` |
+| `weightClass` | 階級選択 | `weight` | `chooseWeightClass`、`back` |
+| `seniors` | 先輩選択 | `seniors` | `chooseSeniors`、`back` |
+| `gym` | ジム選択 | `gym` | `chooseGym`、`back` |
+| `rankAnnounce` | 序列の発表 | `gymrank` | `next` |
+| `term` | 練習（スピン） | `practice`（試合は `fight`。下の表） | `spin`、`quit`（自分でやめられるときだけ） |
+| `proTest` | プロテスト | `protest` | `next`（再受験するかを聞くときは `answer`） |
+| `promote` | 昇格・ランカー入り・挑戦の声 | `promote` | `next` |
+| `titleChoice` | 王座を獲ったあとの選択 | `titlechoice` | `titleAction` |
+| `advice` | 引退勧告 | `advice` | `answer`（`accept` / `refuse`） |
+| `injury` | 怪我の知らせ（中傷・重傷のときだけ。軽傷は帯だけ） | `injury` | `next` |
+| `milestone` | 節目のまとめ（克服・開眼・継承） | `milestone` | `next` |
+| `classChange` | 階級の変更 | `classchange` | `chooseWeightClass`、`cancel` |
+| `transfer` | ジムの移籍の話 | `transfer` | `answer` |
+| `result` | 結果カード | `result` | `finish` |
+
+局面（phase）と1対1でない画面（M2 で追加）。
+
+| 画面名 | 画面 | いつ出すか |
 | --- | --- | --- |
-| `mode` | モード選択 | `chooseMode`、`back` |
-| `create` | 選手作成（入力） | `createBoxer`、`back` |
-| `created` | 選手作成（抽選の結果） | `next`、`back` |
-| `weightClass` | 階級選択 | `chooseWeightClass`、`back` |
-| `seniors` | 先輩選択 | `chooseSeniors`、`back` |
-| `gym` | ジム選択 | `chooseGym`、`back` |
-| `rankAnnounce` | 序列の発表 | `next` |
-| `term` | 練習（スピン） | `spin`、`quit`（自分でやめられるときだけ） |
-| `proTest` | プロテスト | `next`（再受験するかを聞くときは `answer`） |
-| `promote` | 昇格・ランカー入り・挑戦の声 | `next` |
-| `titleChoice` | 王座を獲ったあとの選択 | `titleAction` |
-| `advice` | 引退勧告 | `answer`（`accept` / `refuse`） |
-| `injury` | 怪我の知らせ（中傷・重傷のときだけ。軽傷は帯だけ） | `next` |
-| `milestone` | 節目のまとめ（克服・開眼・継承） | `next` |
-| `classChange` | 階級の変更 | `chooseWeightClass`、`cancel` |
-| `transfer` | ジムの移籍の話 | `answer` |
-| `result` | 結果カード | `finish` |
+| `title` | タイトル | エンジンを作る前。`?screen=` がないとき、知らない画面名のとき（9節） |
+| `fight` | 試合（アマの大会、ふつうの試合、王座戦、防衛戦） | phase `term` の `spin` が返した `fightStarted`〜`fightResult` などのイベントから出す |
+| `injury` | 重傷（ドクターストップ） | 重傷は phase `injury` に入らずに引退する。`spin` が返した `injury`・`retired` のイベントから出す |
+| `honor` | 勇退 | `retired` のイベントの `ending` が `honorable` のとき、`result` の前に出す |
+| `book` | 選手名鑑 | エンジンの外（`Dopa.save` が読んだ記録） |
+| `howto` | 遊び方 | エンジンの外 |
 
 - **何も起きなかった節目のまとめは出さない**（企画書 V3）。`milestone` は、克服・開眼・継承・成長型の判明のどれかがあるときだけ入る
 - `rankAnnounce` は、段階の最初の期と立場が変わった期だけ入る（序列のあるジムだけ）
@@ -155,12 +183,70 @@ M1 で足したイベント（どれも新しい知らせで、既存のもの�
   total, totalRank,                                  // 総合（切り捨て）とそのランク
   queue: [phase, ...],                               // これから出る画面の並び
   current,                                           // いまの画面のデータ（待ち行列の先頭）
-  ending                                             // 引退の形（引退していなければ null）
+  ending,                                            // 引退の形（引退していなければ null）
+  // M2 で足したもの（T-202。下の「M2 で足したもの」。choices と current は中身を足した）
+  seniorBonus,                                       // E3：選んだ先輩の成長ボーナスの合計
+  condition                                          // E4：この期に効いている状態
 }
 ```
 
 - 確率は、エンジンが出した**目安の数字**を view に入れる。UI は「ライン」という言葉と内部の点数を出さない（企画書 U9）
 - 成長型は、判明するまで view で `null` にする
+
+### M2 で足したもの（E1〜E4。T-202 で実装。D-052）
+
+どれも足すだけ。**イベントは変えない**（`adviceOffered` などの中身もそのまま）。値を作るときに `state.rng` から乱数を引かない。
+
+#### E1：`choices`（phase が `titleChoice`）に、勝率の目安と相手の強さ
+
+| `key` | 足す項目 | 中身 |
+| --- | --- | --- |
+| `defend` | `chance` | 次の防衛戦の勝率の目安（0〜1、小数3桁） |
+| `defend` | `strength` | 次の防衛戦の相手の強さの言い方。`config.fight.strengthBands` の `label` のどれか（`fightStarted` の `opponent.strength` と同じ言い方） |
+| `moveUp` | `chance` | 返上して挑む上の王座戦の勝率の目安（0〜1、小数3桁） |
+
+既存の項目（`defend` の `defenses`、`moveUp` の `title` など）はそのまま。
+
+目安の作り方（乱数を引かない）：
+
+- 自分の試合力：`Dopa.fight.ownPower` に、いまの能力・スタイル・特殊能力・先輩のボーナス・階級のずれ、その試合のラウンド数、`big: true` を渡す。ゾーンは入れない（次の期まで続くとは限らない）。相手のスタイルの相性は入れない（相手はまだ決まっていない）
+- 相手の試合力：本番の試合の相手の試合力（`Dopa.fight.opponentPower`）から、ゆらぎ（`config.fight.opponentJitter`）だけを除いたもの。防衛戦は、その王座の基準＋階級の壁＋**いまの通算の防衛回数**×`config.fight.defenseOpponentPerCount`。上の王座戦は、その王座戦の基準＋上の王座の階級の壁。ジム内の序列・階級のずれ・モードの補正は、本番の試合と同じに入れる
+- 勝率の目安＝`logistic(自分 − 相手, config.fight.logisticScale)`（引き分けは数えない）。相手の強さ＝`自分 − 相手` を `strengthBands` に上から当てたもの
+- 防衛の回数が多いほど、`defend` の `chance` は下がる（ほかが同じなら）
+
+#### E2：`current`（phase が `advice`）に、言い切りと、断ったときの影響
+
+| 足す項目 | 中身 |
+| --- | --- |
+| `hopeless` | 「もう挑戦の声はかからない」と言い切るか。期の終わりの見込み（`Dopa.career.titleHopeChance`。`current.chance` と同じ値）が、**今期と前の期の2期続けて** `config.career.advice.hopelessRate` 未満なら `true`。見込みは勧告が出なかった期も含めて毎期の終わりに測る。王者への勧告（`champion: true`）では必ず `false` |
+| `trustRate` | いまの練習の倍率のうち、信頼のぶん（`config.training.distrustRate` の「断った回数」乗。小数4桁） |
+| `trustRateIfRefused` | 断ったあとの信頼の倍率（`distrustRate` の「断った回数＋1」乗。小数4桁） |
+| `leavesIfRefused` | 今回断るとジムを離れて引退になるか（断った回数＋1 が `config.career.advice.maxRefusals` 以上）。王者への勧告では必ず `false`（王者は断ってもジムを離れない） |
+
+既存の項目（`reasons`、`chance`、`refusals`、王者への勧告の `champion`・`note`）はそのまま。
+
+#### E3：`seniorBonus`
+
+選んだ先輩の成長ボーナスの合計（相性をかけ、`config.seniors.totalCap` で頭を打ったあと。`0.15` なら +15%）。練習の伸びと試合力に効いているのと同じ値。先輩を選ぶ前と、0人を選んだときは `0`。
+
+先輩選択の画面は、選ぼうとしている組を `Dopa.engine.apply(state, { type: 'chooseSeniors', ids })` に試しにかけ、返った state の `view` で読む（`apply` は渡した state を変えない）。画面で合計や上限を計算しない。
+
+#### E4：`condition`
+
+この期（次に `spin` する期）の練習と試合に、前の期から持ち越して効いているもの。いつも入っている（何もない期は、下の4つが全部 `null`・`trainingRate` が `1`）。
+
+```js
+condition: {
+  injury: { severity, label, trainingRate } | null,  // 前の期の怪我（軽傷・中傷）。label は config.injury.severity の label
+  noFight: 'injury' | 'hand' | 'retake' | null,      // この期に試合がないと前もって決まっている理由
+  classChange: { trainingRate } | null,              // 階級を変えた期（config.classShift.changeTrainingRate）
+  transfer: { trainingRate } | null,                 // 移籍した期（config.gymTransfer.trainingRate）
+  trainingRate                                       // 上の3つの倍率の積（ジム・年齢・信頼などは含まない）
+}
+```
+
+- `noFight`：`injury` は中傷のあと、`hand` はガラスの拳、`retake` はプロテストの再受験の期。ジムで埋もれて試合が組まれない期（25%）は、期の中で抽選するので前もってわからず、ここには入れない（`spin` の `fightResult` の `reason: 'buried'` で出る）
+- 軽傷の次の期に `injury` が入り、その次の期（何もなければ）は `null` に戻る
 
 ## 8. 保存
 
@@ -190,7 +276,32 @@ Dopa.save.summary(records) -> { count, titleHolders, defenses, bestTitle, bestTo
 | `<html data-selftest="running" / "pass" / "fail">` | `?selftest` のとき。項目が0件でも `fail` |
 | `<pre id="selftest-result">` | 自己テストの結果の JSON（`{ screen, viewport: { width, height }, passed, failed, results: [{ name, ok, detail }] }`） |
 | `#app[data-screen="名前"]` | いま出ている画面 |
-| `#app[data-screen-unknown="値"]` | 知らない `?screen=` が来たとき |
+| `#app[data-screen-unknown="値"]` | 知らない `?screen=` が来たとき。`title` を描いて立てる。`?screen=` がないときも `title` を描く（このときは立てない） |
+| `<html data-preset="見本名">` | 見本を読み込んで描いたとき（M2 で追加）。既定の状態（見本なし）、知らない見本、知らない画面のときは立てない。`tools/shot.mjs` と e2e が読む |
+| `#app[data-preset-unknown="値"]` | 知っている画面に、知らない `?preset=` が来たとき（M2 で追加）。その画面の既定の状態を描いて立てる。知らない画面のときは見本を見ないので立てない |
+| `Dopa.ui.addScreen(名前, def)` | 画面の登録口（M2 で追加。下の「画面の登録」） |
+| `Dopa.ui.show(名前, data, 見本名)` | 画面を切り替える口（M2 で追加。T-203 の進行が使う） |
+| `Dopa.ui.params` | 起動のときに読んだ URL の引数（M2 で追加）。`{ screen, preset, seed, name, selftest }` |
+
+### 画面の登録（`src/ui/app.js`。M2 の T-201 で追加）
+
+```js
+Dopa.ui.addScreen('画面名', {
+  render: function (root, data, ctx) { ... },          // 必須。#app（空にしてある）の中に描く
+  data: function (ctx) { return 既定の状態; },          // 省略可。?screen=画面名 だけで開いたときの状態
+  presets: { '見本名': function (ctx) { return 状態; } }, // 省略可。?screen=画面名&preset=見本名 の状態
+});
+Dopa.ui.show(name, data, preset)   // #app を空にし、data-screen を立てて、render(root, data, ctx) を呼ぶ
+Dopa.ui.params                     // { screen, preset, seed, name, selftest }
+```
+
+- 画面名は英小文字だけ、見本名は英小文字とハイフン（先頭は英小文字）。守らない、`render` がない、見本が関数でない、同じ画面名を2回登録する、のどれも読み込みのときに例外になる
+- `ctx` は `{ screen, preset, params: Dopa.ui.params, config: Dopa.config }`。`preset` は見本で開いたときの見本名、ほかは `null`
+- `listScreens()` は `addScreen` を呼んだ順（`src/ui/order.json` の読み込みの順）。`listPresets()` は、その順の画面ごとに `presets` のキーの順
+- `data` と見本の関数は、開くたびに同じ状態を返す（時刻・固定していない乱数を使わない）。`data` がなければ `render` に `null` を渡す
+- `show` は `data-screen` だけを立て直す。`data-ready`・`data-preset`・`data-screen-unknown`・`data-preset-unknown` は、起動（`Dopa.ui.start`。読み込みが終わったあと1回）が立てたまま
+- `params` の `screen`・`preset`・`seed`・`name` は URL の文字列そのまま（ないときは `null`。`seed` も数にしていない）、`selftest` は真偽値。自己テストの `ctx.params` にも同じものが渡る
+- 画面のファイルは `src/ui/screen-画面名.js`、画面の自己テストは `src/ui/selftest-画面名.js`、CSS は `src/styles/画面名.css`（D-051）
 
 ### 画面側の目印（自己テストが読む）
 
