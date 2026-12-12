@@ -178,6 +178,14 @@ const weightClasses = [
 ];
 
 
+
+const weightClassTraits = [
+{ key: 'depth', label: '国内の層' },
+{ key: 'worldWall', label: '世界の壁' },
+{ key: 'koRate', label: 'KO' },
+];
+
+
 const classShift = {
 selectableRange: 1,
 maxChanges: 3,
@@ -325,6 +333,8 @@ matchmaking: 0.8,
 injury: 1.4,
 evaluation: 0,
 stars: { training: null, insight: 3, matchmaking: 1, safety: 1 },
+
+trainingNote: '回復力次第',
 note: '頑固な老会長のジム。金はないが王者も出している。開花が期待できるが、怪我が多くマッチメイクが弱い',
 },
 {
@@ -356,6 +366,8 @@ matchmaking: 0.7,
 injury: 1.3,
 evaluation: 0,
 stars: { training: null, insight: 3, matchmaking: 1, safety: 2 },
+
+trainingNote: '毎期抽選',
 note: '会長が興行で当てたり大損したりする。毎期「当たり年」の抽選。ギャンブル',
 },
 ];
@@ -364,6 +376,15 @@ const gymSelect = {
 candidates: 3,
 confirmBelowRate: 0.2,
 };
+
+
+
+const gymStars = [
+{ key: 'training', label: '練習' },
+{ key: 'insight', label: '開花' },
+{ key: 'matchmaking', label: 'マッチメイク' },
+{ key: 'safety', label: '安全' },
+];
 
 
 const gymRank = {
@@ -383,9 +404,31 @@ spreadToScale: 0.25,
 logisticScale: 4.5,
 aceKeepsUntilClassUp: true,
 
-buried: { opponentBonus: 2, noFightRate: 0.25, matchmaking: 0.45 },
-second: { opponentBonus: 0, matchmaking: 0.95 },
-ace: { opponentBonus: -2, matchmaking: 1.0 },
+
+
+buried: {
+opponentBonus: 2,
+noFightRate: 0.25,
+matchmaking: 0.45,
+label: '埋もれ',
+note: 'ほかの選手に埋もれた。良い興行は先に上へ回る',
+opponentLabel: '不利な相手',
+},
+second: {
+opponentBonus: 0,
+matchmaking: 0.95,
+label: '二番手',
+note: 'エースの次。ふつうに試合が組まれる',
+opponentLabel: 'ふつうの相手',
+},
+
+ace: {
+opponentBonus: -2,
+matchmaking: 1.0,
+label: 'エース',
+note: 'ジムのいちばん手。いい興行と相手が先に回ってくる',
+opponentLabel: '相手を選べる',
+},
 };
 
 
@@ -551,7 +594,20 @@ insight: { normalRate: 0.15, rareRate: 0.05 },
 overcomeRate: 0.2,
 
 milestones: ['highschoolEnd', 'proTestPass', 'classB', 'classA', 'ranked', 'titleWin'],
+
+kindLabels: { talent: '特殊能力', rare: 'レア', minus: 'マイナス' },
 };
+
+
+
+
+(function () {
+const bigTier = reel.tiers.find((t) => t.key === reel.bigTierFrom);
+for (const t of perks.talents) {
+const ability = abilities.find((a) => a.key === t.ability);
+t.note = ability.label + 'の' + bigTier.label + '以上の確率が' + perks.talentBigMultiplier + '倍';
+}
+})();
 
 
 
@@ -643,6 +699,10 @@ titles: [
 { key: 'pacific', label: '環太平洋王座', fight: 'titlePacific', wall: 'pacificWall', next: 'world' },
 { key: 'world', label: '世界王座', fight: 'titleWorld', wall: 'worldWall', next: null },
 ],
+
+
+belowTitleLabels: { ranked: '国内ランカー', none: 'ランカーに届かず' },
+
 
 
 titleChoiceEvery: 2,
@@ -812,6 +872,7 @@ styles,
 styleMatchup,
 physique,
 weightClasses,
+weightClassTraits,
 classShift,
 reel,
 reelMetrics,
@@ -820,6 +881,7 @@ create,
 growthTypes,
 gyms,
 gymSelect,
+gymStars,
 gymRank,
 gymTransfer,
 training,
@@ -2521,6 +2583,16 @@ return ordered
 };
 
 
+
+
+record.bestTitleLabel = function (key) {
+const def = Dopa.career.titleDef(key);
+if (def) return def.label;
+const below = Dopa.config.career.belowTitleLabels;
+return key === 'ranked' ? below.ranked : below.none;
+};
+
+
 record.toResult = function (st, records) {
 const endingDef = Dopa.util.find(Dopa.config.career.endings, st.ending);
 const total = Dopa.util.total(st.abilities);
@@ -2563,11 +2635,7 @@ genius: st.boxer.genius,
 record: Object.assign({}, st.career.record),
 bestStreak: st.career.bestStreak,
 bestTitle: st.career.bestTitle,
-bestTitleLabel: Dopa.career.titleDef(st.career.bestTitle)
-? Dopa.career.titleDef(st.career.bestTitle).label
-: st.career.bestTitle === 'ranked'
-? '国内ランカー'
-: 'ランカーに届かず',
+bestTitleLabel: record.bestTitleLabel(st.career.bestTitle),
 defenses: st.career.defenses,
 titleClasses: st.career.titleClasses.slice(),
 rankHistory: st.career.rankHistory.slice(),
@@ -2901,9 +2969,12 @@ reject(events, 'noPrevious');
 return;
 }
 const history = st.setupHistory;
+
+const gymDraw = st.gymDraw;
 for (const key of Object.keys(st)) delete st[key];
 Object.assign(st, u().clone(prev));
 st.setupHistory = history;
+if (gymDraw) st.gymDraw = gymDraw;
 }
 
 
@@ -3101,7 +3172,12 @@ pushSnapshot(st);
 st.seniors = chosen.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
 st.seniorBonus = u().round(Dopa.senior.totalBonus(st.boxer.style, st.boxer.weightClass, chosen), 4);
 
-st.gymCandidates = Dopa.gym.candidates(rng).map((key) => ({ key, name: Dopa.gym.makeName(rng, key) }));
+
+
+if (!st.gymDraw) {
+st.gymDraw = Dopa.gym.candidates(rng).map((key) => ({ key, name: Dopa.gym.makeName(rng, key) }));
+}
+st.gymCandidates = u().clone(st.gymDraw);
 st.phase = 'gym';
 }
 
@@ -3120,6 +3196,8 @@ history: [{ key: found.key, name: found.name, term: 0 }],
 };
 st.career = newCareer();
 st.setupHistory = [];
+
+delete st.gymDraw;
 st.queue = [];
 judgeGymRank(st, events, rng, true);
 advance(st);
@@ -4196,6 +4274,9 @@ Dopa.gym.trainingRate(st.gym.key, st.gym.rank, st.abilities, st.gym.lottery),
 3
 ),
 lottery: st.gym.lottery ? u().clone(st.gym.lottery) : null,
+
+
+matchmakingRate: u().round(Dopa.gym.matchmakingRate(st.gym.key, st.gym.rank), 3),
 };
 }
 if (st.career) {
@@ -4214,6 +4295,8 @@ streak: c.streak,
 bestStreak: c.bestStreak,
 refusals: c.refusals,
 classChanges: c.classChanges,
+
+classChangesLeft: Math.max(0, config.classShift.maxChanges - c.classChanges),
 evaluation: u().round(Dopa.career.evaluation(st), 2),
 };
 view.progress = Dopa.career.progress(st);
@@ -4331,7 +4414,13 @@ penalty: shift,
 };
 });
 case 'seniors':
-return st.savedList.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
+
+return st.savedList.map((s) =>
+Object.assign(Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s), {
+record: Object.assign({}, s.record),
+bestTitleLabel: Dopa.record.bestTitleLabel(s.bestTitle),
+})
+);
 case 'gym':
 return st.gymCandidates.map((c) => {
 const def = Dopa.gym.get(c.key);
@@ -4348,6 +4437,8 @@ secondChance: def.hasRank ? u().round(Dopa.gym.secondOrBetterChance(c.key, total
 trainingRate: u().round(Dopa.gym.trainingRate(c.key, 'ace', st.abilities, null), 3),
 needsConfirm:
 def.hasRank && Dopa.gym.secondOrBetterChance(c.key, total, stage) < config.gymSelect.confirmBelowRate,
+
+trainingNote: def.stars.training === null ? def.trainingNote || null : null,
 };
 });
 case 'titleChoice': {

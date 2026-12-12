@@ -129,6 +129,14 @@
     { key: 'middle', label: 'ミドル級', limitKg: 72.6, depth: -1, koRate: 1.3, domesticWall: -1, pacificWall: 6, worldWall: 14 },
   ];
 
+  // 階級選択で比べる3つの違いの名前と列の順（企画書「階級」の表の列。docs/api.md 7節 E12。T-220）。
+  // key は weightClasses の項目名で、階級選択の view.choices にも同じ名前で入る
+  const weightClassTraits = [
+    { key: 'depth', label: '国内の層' },
+    { key: 'worldWall', label: '世界の壁' },
+    { key: 'koRate', label: 'KO' },
+  ];
+
   // 適性からのずれ（企画書「適性からのずれ」）。down は減量、up は増量
   const classShift = {
     selectableRange: 1, // 選べるのは適性 ±1 階級
@@ -277,6 +285,8 @@
       injury: 1.4,
       evaluation: 0,
       stars: { training: null, insight: 3, matchmaking: 1, safety: 1 },
+      // 練習の★がないときの言い方（docs/api.md 7節 E10。T-220。view.choices[].trainingNote）
+      trainingNote: '回復力次第',
       note: '頑固な老会長のジム。金はないが王者も出している。開花が期待できるが、怪我が多くマッチメイクが弱い',
     },
     {
@@ -308,6 +318,8 @@
       injury: 1.3,
       evaluation: 0,
       stars: { training: null, insight: 3, matchmaking: 1, safety: 2 },
+      // 練習の★がないときの言い方（docs/api.md 7節 E10。T-220。view.choices[].trainingNote）
+      trainingNote: '毎期抽選',
       note: '会長が興行で当てたり大損したりする。毎期「当たり年」の抽選。ギャンブル',
     },
   ];
@@ -316,6 +328,15 @@
     candidates: 3, // 候補の数（town が必ず1つ、残りはランダム）
     confirmBelowRate: 0.2, // エースも二番手も20%未満のジムを選ぶときは確認（2回押し）
   };
+
+  // ジムの★4項目の名前と並び（企画書「ジム」の表の列。docs/api.md 7節 E10。T-220）。
+  // key は gyms[].stars と view.choices[].stars のキー。並びは gyms[].stars のキーの順と同じ
+  const gymStars = [
+    { key: 'training', label: '練習' },
+    { key: 'insight', label: '開花' },
+    { key: 'matchmaking', label: 'マッチメイク' },
+    { key: 'safety', label: '安全' },
+  ];
 
   // ジム内の序列（企画書「ジム内の序列」）
   const gymRank = {
@@ -335,9 +356,31 @@
     logisticScale: 4.5,
     aceKeepsUntilClassUp: true, // エースは一度取れば級が上がるまで外れない
     // 埋もれ：良い興行と良い相手が先に上位へ回る（練習の崖ではなくマッチメイクの後回し。D-039）
-    buried: { opponentBonus: 2, noFightRate: 0.25, matchmaking: 0.45 },
-    second: { opponentBonus: 0, matchmaking: 0.95 },
-    ace: { opponentBonus: -2, matchmaking: 1.0 }, // エース：相手を選べる
+    // label・note・opponentLabel は画面に出す立場の名前、ひとこと、試合の相手の言い方
+    // （docs/api.md 7節 E9。T-220）。opponentLabel は opponentBonus の向き（負・0・正）に合わせる
+    buried: {
+      opponentBonus: 2,
+      noFightRate: 0.25,
+      matchmaking: 0.45,
+      label: '埋もれ',
+      note: 'ほかの選手に埋もれた。良い興行は先に上へ回る',
+      opponentLabel: '不利な相手',
+    },
+    second: {
+      opponentBonus: 0,
+      matchmaking: 0.95,
+      label: '二番手',
+      note: 'エースの次。ふつうに試合が組まれる',
+      opponentLabel: 'ふつうの相手',
+    },
+    // エース：相手を選べる
+    ace: {
+      opponentBonus: -2,
+      matchmaking: 1.0,
+      label: 'エース',
+      note: 'ジムのいちばん手。いい興行と相手が先に回ってくる',
+      opponentLabel: '相手を選べる',
+    },
   };
 
   // ジムの移籍（企画書「ジムの移籍」）
@@ -503,7 +546,20 @@
     overcomeRate: 0.2, // マイナス能力を克服する確率（持っているものごとに別々）
     // 節目（企画書「手に入れ方」）
     milestones: ['highschoolEnd', 'proTestPass', 'classB', 'classA', 'ranked', 'titleWin'],
+    // 特殊能力の種類の表示名（キーは view.perks[].kind。docs/api.md 7節 E6。T-220）
+    kindLabels: { talent: '特殊能力', rare: 'レア', minus: 'マイナス' },
   };
+
+  // 〇〇の才の説明（docs/api.md 7節 E6。T-220）。「{能力名}の{大の役名}以上の確率が{倍率}倍」。
+  // 能力名は abilities、大の役名は reel.tiers の reel.bigTierFrom、倍率は perks.talentBigMultiplier から作り、
+  // 数を2か所に書かない（view.perks[].note はここを写す）
+  (function () {
+    const bigTier = reel.tiers.find((t) => t.key === reel.bigTierFrom);
+    for (const t of perks.talents) {
+      const ability = abilities.find((a) => a.key === t.ability);
+      t.note = ability.label + 'の' + bigTier.label + '以上の確率が' + perks.talentBigMultiplier + '倍';
+    }
+  })();
 
   // =========================================================================
   // 先輩（企画書「先輩（ジムのチームメイト）」）
@@ -595,7 +651,11 @@
       { key: 'pacific', label: '環太平洋王座', fight: 'titlePacific', wall: 'pacificWall', next: 'world' },
       { key: 'world', label: '世界王座', fight: 'titleWorld', wall: 'worldWall', next: null },
     ],
-    // 王座を保持している間、何回の防衛ごとに選択（防衛／返上して上へ／階級／勇退）を出し直すか。
+    // 王座に届かなかった最高位の言い方（bestTitle が 'ranked' / 'none'）。結果カードと
+    // 先輩選択の bestTitleLabel がここから引く（docs/api.md 7節 E8。T-220）
+    belowTitleLabels: { ranked: '国内ランカー', none: 'ランカーに届かず' },
+    // 王座を持っている間、王座を持って終えた期の数（career.titleTerms）で何期ごとに
+    // 選択（防衛／返上して上へ／階級／勇退）を出し直すか（D-056。防衛の回数ではなく期の数で数える）。
     // 0 なら出し直さない。毎期は聞かない（企画書 V2）が、0 にすると道が閉じる
     titleChoiceEvery: 2,
     // 勇退の条件（どちらかを満たす）
@@ -764,6 +824,7 @@
     styleMatchup,
     physique,
     weightClasses,
+    weightClassTraits,
     classShift,
     reel,
     reelMetrics,
@@ -772,6 +833,7 @@
     growthTypes,
     gyms,
     gymSelect,
+    gymStars,
     gymRank,
     gymTransfer,
     training,

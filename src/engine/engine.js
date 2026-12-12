@@ -173,9 +173,12 @@
       return;
     }
     const history = st.setupHistory;
+    // 一度引いたジムの候補は、戻っても捨てずに持ち越す（docs/api.md 5節 E13。D-060。T-220）
+    const gymDraw = st.gymDraw;
     for (const key of Object.keys(st)) delete st[key];
     Object.assign(st, u().clone(prev));
     st.setupHistory = history;
+    if (gymDraw) st.gymDraw = gymDraw;
   }
 
   // 待ち行列の先頭を捨てて、次の画面に進む
@@ -372,8 +375,13 @@
     pushSnapshot(st);
     st.seniors = chosen.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
     st.seniorBonus = u().round(Dopa.senior.totalBonus(st.boxer.style, st.boxer.weightClass, chosen), 4);
-    // ジムの候補をここで決める（戻って入り直すと引き直す）
-    st.gymCandidates = Dopa.gym.candidates(rng).map((key) => ({ key, name: Dopa.gym.makeName(rng, key) }));
+    // ジムの候補は、そのゲームで初めて先輩選択を決めたときに1回だけ引く（docs/api.md 5節 E13。D-060）。
+    // 引いた候補は st.gymDraw（画面が読まない内部の項目）に控え、戻っても goBack が持ち越すので、
+    // 戻って入り直しても引き直さない。戻らずに進むプレイでは、引く時と乱数の進み方は T-220 の前と同じ
+    if (!st.gymDraw) {
+      st.gymDraw = Dopa.gym.candidates(rng).map((key) => ({ key, name: Dopa.gym.makeName(rng, key) }));
+    }
+    st.gymCandidates = u().clone(st.gymDraw);
     st.phase = 'gym';
   }
 
@@ -392,6 +400,8 @@
     };
     st.career = newCareer();
     st.setupHistory = [];
+    // 1期目が始まると戻れないので、ジムの候補の控え（E13）はもう要らない
+    delete st.gymDraw;
     st.queue = [];
     judgeGymRank(st, events, rng, true);
     advance(st);
@@ -1468,6 +1478,9 @@
           3
         ),
         lottery: st.gym.lottery ? u().clone(st.gym.lottery) : null,
+        // E11（docs/api.md 7節。T-220）：挑戦の声がかかる倍率のうち、ジムと立場のぶん。
+        // エンジンが挑戦の声に使う値（Dopa.gym.matchmakingRate）と同じ。特殊能力の倍率は入れない
+        matchmakingRate: u().round(Dopa.gym.matchmakingRate(st.gym.key, st.gym.rank), 3),
       };
     }
     if (st.career) {
@@ -1486,6 +1499,8 @@
         bestStreak: c.bestStreak,
         refusals: c.refusals,
         classChanges: c.classChanges,
+        // E7（docs/api.md 7節。T-220）：階級を変えられる残りの回数。0 より小さくしない
+        classChangesLeft: Math.max(0, config.classShift.maxChanges - c.classChanges),
         evaluation: u().round(Dopa.career.evaluation(st), 2),
       };
       view.progress = Dopa.career.progress(st);
@@ -1603,7 +1618,13 @@
           };
         });
       case 'seniors':
-        return st.savedList.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
+        // E8（docs/api.md 7節。T-220）：保存の記録の戦績の写しと、最高位の表示名を view だけに足す
+        return st.savedList.map((s) =>
+          Object.assign(Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s), {
+            record: Object.assign({}, s.record),
+            bestTitleLabel: Dopa.record.bestTitleLabel(s.bestTitle),
+          })
+        );
       case 'gym':
         return st.gymCandidates.map((c) => {
           const def = Dopa.gym.get(c.key);
@@ -1620,6 +1641,8 @@
             trainingRate: u().round(Dopa.gym.trainingRate(c.key, 'ace', st.abilities, null), 3),
             needsConfirm:
               def.hasRank && Dopa.gym.secondOrBetterChance(c.key, total, stage) < config.gymSelect.confirmBelowRate,
+            // E10（docs/api.md 7節。T-220）：練習の★がないジムだけ、その言い方。ほかは null
+            trainingNote: def.stars.training === null ? def.trainingNote || null : null,
           };
         });
       case 'titleChoice': {

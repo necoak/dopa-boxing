@@ -59,6 +59,16 @@
       .map((row) => ({ key: row.key, label: row.label, note: row.note }));
   };
 
+  // 最高位の表示名（docs/api.md 7節 E8。T-220）。王座なら config.career.titles の label、
+  // 届かなければ config.career.belowTitleLabels（'ranked' 以外は 'none' の言い方）。
+  // 結果カードの bestTitleLabel と、先輩選択の view.choices[].bestTitleLabel が使う
+  record.bestTitleLabel = function (key) {
+    const def = Dopa.career.titleDef(key);
+    if (def) return def.label;
+    const below = Dopa.config.career.belowTitleLabels;
+    return key === 'ranked' ? below.ranked : below.none;
+  };
+
   // 結果カードのための形（docs/api.md 7節の view.result）
   record.toResult = function (st, records) {
     const endingDef = Dopa.util.find(Dopa.config.career.endings, st.ending);
@@ -102,11 +112,7 @@
       record: Object.assign({}, st.career.record),
       bestStreak: st.career.bestStreak,
       bestTitle: st.career.bestTitle,
-      bestTitleLabel: Dopa.career.titleDef(st.career.bestTitle)
-        ? Dopa.career.titleDef(st.career.bestTitle).label
-        : st.career.bestTitle === 'ranked'
-          ? '国内ランカー'
-          : 'ランカーに届かず',
+      bestTitleLabel: record.bestTitleLabel(st.career.bestTitle),
       defenses: st.career.defenses,
       titleClasses: st.career.titleClasses.slice(),
       rankHistory: st.career.rankHistory.slice(),
