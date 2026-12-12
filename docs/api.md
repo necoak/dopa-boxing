@@ -1,10 +1,12 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-12（M1.6 の結果を実装に合わせて PM が追記。M1.6 の issue 対応で PM が追記。M1 で PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-12（T-173 で保存の上限を200人に。M1.6 の結果を実装に合わせて PM が追記。M1.6 の issue 対応で PM が追記。M1 で PM が追記。初版は M0 で PO が置いた）
 
 M1.6 で足したもの（PM 承認。`docs/decisions.md` D-060。issue #2〜#5）：操作 `reroll`、イベント `boxerRerolled`、`boxerCreated` の `reels`・`reroll`、view の `reroll`・`gacha`、モードの選択肢の `growthRate`、`Dopa.save` の `isFull`・`add`・`replace`・`remove`。これも**足すだけ**で、消したもの・意味を変えたものはない。各節の「M1.6 で足したもの」に書いた。実装するのは T-170〜T-172（`docs/backlog.md`）。
 
 M1.6 の結果で足したもの（PM。PO の決定 D-065・D-066、`docs/decisions.md` D-068・D-069）：拒否の理由 `modeLocked`、モードの選択肢の `usesReroll`・`locked`、引き直す前の決め直しの扱い（5節）、`Dopa.save` の細かい決まり（8節）。これも**足すだけ・広げるだけ**で、既存の名前は消していない。
+
+T-173 で変えた値（ユーザーの指示。`docs/decisions.md` D-071）：保存の上限 `Dopa.config.storage.maxBoxers` を50から200に、大きさの目安を200人・800,000文字以下に（8節）。入口の名前・形・返り値は変えていない。
 
 M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
