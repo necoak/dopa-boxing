@@ -233,7 +233,7 @@ Dopa.save.summary(records) -> { count, titleHolders, defenses, bestTitle, bestTo
 ### M1.6 で足したもの：保存の上限と入れ替え（企画書12節「引退」、T-171）
 
 ```js
-Dopa.save.isFull(records) -> boolean                    // 件数が Dopa.config.storage.maxBoxers（50）以上なら true
+Dopa.save.isFull(records) -> boolean                    // 件数が Dopa.config.storage.maxBoxers（200。T-173、D-071）以上なら true
 Dopa.save.add(records, record) -> { ok, records, reason }
 Dopa.save.replace(records, record, removeId) -> { ok, records, removed, reason }
 Dopa.save.remove(records, id) -> { ok, records, removed, reason }
@@ -257,8 +257,8 @@ Dopa.save.remove(records, id) -> { ok, records, removed, reason }
 
 - 理由が重なったときに返す順（先に当てはまったものを返す。T-171、D-068）：`add` は `noRecord` → `full` → `duplicateId`。`replace` は `noRecord` → `noRemoveId` → `notFound` → `duplicateId`。`remove` は `noRemoveId` → `notFound`
 - `replace` で、消す選手と同じ `id` の新しい選手は入れ替えてよい（`duplicateId` は消したあとの残りで見る）
-- `parse` は、50人を超えるデータも切り捨てずに全部返す（そのとき `isFull` は true。入れ替えで減らせる）
-- 大きさの目安：長いキャリアの選手50人の `serialize` が200,000文字以下、1人4,000文字以下（D-064。T-171 のテストで確かめる）
+- `parse` は、上限（200人）を超えるデータも切り捨てずに全部返す（そのとき `isFull` は true。入れ替えで減らせる）
+- 大きさの目安：長いキャリアの選手200人の `serialize` が800,000文字以下、1人4,000文字以下（D-064 を D-071 で読み替えた。T-173 のテストで確かめる。実測は長い順200人で約23万文字、1人の最大 約1,300文字）
 - 上限のまま引退したときの流れ（UI）：結果カードのあとに「保存がいっぱい」の画面を出し、消す選手を選んで `replace`、または保存しないで終える。決めるまでは名鑑を書き換えない（企画書12節）
 
 ## 9. 画面の約束（tools/shot.mjs と e2e と品質ゲートが読む）
