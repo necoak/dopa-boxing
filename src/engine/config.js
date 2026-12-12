@@ -308,10 +308,12 @@
       nameSuffixes: ['ボクシングクラブ', '拳闘倶楽部'],
       hasRank: false,
       // 毎期の当たり年の抽選（企画書「出稽古ジムの当たり年」）
+      // label は抽選の中身の文、tag は抽選結果の短い言い方（docs/api.md 7節 E17。T-222。
+      // gymLottery のイベントと state.gym.lottery・view.gym.lottery に写す）
       lottery: [
-        { key: 'jackpot', label: '名トレーナーが出稽古に来た', rate: 0.15, training: 1.8, enterZone: true },
-        { key: 'normal', label: 'ふつうの期', rate: 0.45, training: 1.0 },
-        { key: 'miss', label: '会長が興行で大損した', rate: 0.40, training: 0.5 },
+        { key: 'jackpot', label: '名トレーナーが出稽古に来た', tag: '大当たり', rate: 0.15, training: 1.8, enterZone: true },
+        { key: 'normal', label: 'ふつうの期', tag: 'ふつう', rate: 0.45, training: 1.0 },
+        { key: 'miss', label: '会長が興行で大損した', tag: '外れ', rate: 0.40, training: 0.5 },
       ],
       insight: 2.0,
       matchmaking: 0.7,
@@ -395,9 +397,34 @@
   // =========================================================================
   const training = {
     distrustRate: 0.9, // 引退勧告を断った回数ごとに掛ける
-    injuredNextRate: 0.7, // 軽傷の翌期
-    injuredMidRate: 0.5, // 中傷の期
+    injuredNextRate: 0.7, // 軽い怪我の翌期
+    injuredMidRate: 0.5, // 重い怪我の期
   };
+
+  // 伸びの内訳の行の名前と並び（企画書7節「練習（スロット）の伸びの倍率」の表の行。docs/api.md 7節 E14。T-222）。
+  // key と並びは growthDetail のイベントの parts のキー（total を除く）と同じ
+  const growthParts = [
+    { key: 'growthType', label: '成長型' },
+    { key: 'gym', label: 'ジムと序列' },
+    { key: 'seniors', label: '先輩' },
+    { key: 'mode', label: 'モード' },
+    { key: 'injury', label: '怪我' },
+    { key: 'classChange', label: '階級変更' },
+    { key: 'transfer', label: '移籍' },
+    { key: 'age', label: '年齢' },
+    { key: 'trust', label: '信頼' },
+  ];
+
+  // 伸びの内訳の、倍率の行の下に添える2行（docs/api.md 7節 E15。T-222。D-065）。合計（parts.total）には入らない。
+  // zone：ドパゾーン中の特大以上の確率（役の格の名前は reel.tiers の reel.hugeTierFrom、倍率は zone.hugeMultiplier）。
+  // halved：80以上の半減（halfGrowthAt・halfGrowthRate）。文はここで元の値から作り、数を2か所に書かない
+  const growthExtras = (function () {
+    const hugeTier = reel.tiers.find((t) => t.key === reel.hugeTierFrom);
+    return [
+      { key: 'zone', label: 'ドパゾーン', effect: hugeTier.label + '以上×' + zone.hugeMultiplier },
+      { key: 'halved', label: halfGrowthAt + '以上の半減', effect: '×' + halfGrowthRate },
+    ];
+  })();
 
   // =========================================================================
   // 試合（企画書「試合」）
@@ -498,12 +525,15 @@
     severity: [
       // 重傷は T-117 で 7% → 4% に下げた（D-027）。1プレイで怪我を1.5回ほど引くので、
       // 7% だとドクターストップでの引退が10%を超え、I9（3〜8%）を外れる
-      { key: 'light', label: '軽傷', rate: 0.63, nextTrainingRate: 0.7 },
-      { key: 'mid', label: '中傷', rate: 0.33, trainingRate: 0.5, noFight: true, rankDelta: -1 },
-      { key: 'severe', label: '重傷', rate: 0.04, retire: 'doctorStop' },
+      // label は画面に出す重さの言い方（docs/api.md 7節 E18。T-222。D-066。もとは軽傷・中傷・重傷。
+      // 「中傷」が悪口の意味にも読めるため言い換えた。D-063 (2)）。部位・傷病名は含めない（D-053）
+      { key: 'light', label: '軽い怪我', rate: 0.63, nextTrainingRate: 0.7 },
+      { key: 'mid', label: '重い怪我', rate: 0.33, trainingRate: 0.5, noFight: true, rankDelta: -1 },
+      { key: 'severe', label: 'ドクターストップ', rate: 0.04, retire: 'doctorStop' },
     ],
     severeAfterKoLossMultiplier: 2, // KO負けのあとだけ重傷を2倍
-    // 画面に出す言い方（具体的な傷病名は出さない。tools/check.mjs で検査する）
+    // 部位の言い方（injury のイベントの note）。内部に残し、画面には出さない（D-053・D-066）。
+    // 具体的な傷病名は書かない（tools/check.mjs で検査する）
     labels: { light: 'カット・打撲', mid: '拳・肋骨の骨折', severe: '目・頭部の怪我' },
   };
 
@@ -654,6 +684,15 @@
     // 王座に届かなかった最高位の言い方（bestTitle が 'ranked' / 'none'）。結果カードと
     // 先輩選択の bestTitleLabel がここから引く（docs/api.md 7節 E8。T-220）
     belowTitleLabels: { ranked: '国内ランカー', none: 'ランカーに届かず' },
+    // 試合なしの理由の言い方（docs/api.md 7節 E16。T-222。D-065）。キーは fightResult（result: 'noFight'）の
+    // reason と view.condition.noFight のとる値。retake 以外は元の言葉（立場の名前、試合のなくなる
+    // 怪我の重さの言い方、ガラスの拳の名前）から引き、言葉を2か所に書かない
+    noFightLabels: {
+      buried: gymRank.buried.label,
+      injury: injury.severity.find((s) => s.noFight).label,
+      hand: perks.minus.find((p) => p.key === 'glassHands').label,
+      retake: 'プロテストの再受験',
+    },
     // 王座を持っている間、王座を持って終えた期の数（career.titleTerms）で何期ごとに
     // 選択（防衛／返上して上へ／階級／勇退）を出し直すか（D-056。防衛の回数ではなく期の数で数える）。
     // 0 なら出し直さない。毎期は聞かない（企画書 V2）が、0 にすると道が閉じる
@@ -837,6 +876,8 @@
     gymRank,
     gymTransfer,
     training,
+    growthParts,
+    growthExtras,
     fight,
     amateur,
     injury,

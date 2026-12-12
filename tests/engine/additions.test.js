@@ -6,6 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadEngine } = require('../helpers/engine.js');
+const { toBeforeT222Events } = require('../helpers/fingerprint.js');
 
 const Dopa = loadEngine();
 const config = Dopa.config;
@@ -54,7 +55,9 @@ function fnv(text, h) {
 // 足す前（HEAD 1a94a20、T-202 の前）のエンジンで取った指紋。シードごとに、
 // 全操作のイベントの JSON と、操作のあとの state.rng をつないだ FNV-1a と、操作の数。
 // config の数値を変える（バランスの調整）とイベントが変わるので、この指紋も変わる。
-// そのときは、変える前に作り直した指紋と変えたあとの指紋を、両方とも報告に書く
+// そのときは、変える前に作り直した指紋と変えたあとの指紋を、両方とも報告に書く。
+// T-222 で足した tag と、言い換えた怪我の言い方は、測る前に足す前の形に戻す（tests/helpers/fingerprint.js の
+// toBeforeT222Events。指紋は取り直していない）
 const FINGERPRINT_BEFORE_T202 = {
   1: '91da3119/50',
   2: '449f1745/54',
@@ -91,7 +94,7 @@ test('T-202：同じシードと同じ操作なら、イベントと乱数の進
       name: '指紋' + seed,
       onStep(before, action, out) {
         steps += 1;
-        h = fnv(J(out.events) + '|' + out.state.rng, h);
+        h = fnv(J(toBeforeT222Events(Dopa, out.events)) + '|' + out.state.rng, h);
       },
     });
     assert.strictEqual(h.toString(16) + '/' + steps, FINGERPRINT_BEFORE_T202[seed], 'seed=' + seed);

@@ -509,7 +509,8 @@
     if (gymDef.lottery) {
       lottery = Dopa.gym.drawLottery(rng, st.gym.key);
       st.gym.lottery = lottery;
-      events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training });
+      // tag は T-222 で足した（docs/api.md 7節 E17）
+      events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training, tag: lottery.tag });
     } else {
       st.gym.lottery = null;
     }
@@ -932,7 +933,7 @@
     }
     nextPending.injuryLabel = hurt.label;
     nextPending.injurySeverity = hurt.severity;
-    // 中傷・重傷は1画面出す（企画書「怪我の知らせ」。軽傷は帯だけ）
+    // 重い怪我（mid）は1画面出す（企画書「怪我の知らせ」。軽い怪我は帯だけ。ドクターストップは上で引退になる）
     if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
     return false;
   }
@@ -1515,6 +1516,7 @@
     const p = st.pending || emptyPending();
     let injury = null;
     // 怪我の重さ。T-202 より前に作った state には injurySeverity がないので、言い方から引き直す
+    // （言い方は config.injury.severity の label。T-222 の E18 で言葉が変わったが、引き直しは今の言葉で行う）
     let severity = p.injurySeverity || null;
     if (!severity && p.injuryLabel) {
       const row = config.injury.severity.find((r) => r.label === p.injuryLabel);

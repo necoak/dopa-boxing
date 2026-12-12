@@ -127,5 +127,12 @@
     return out;
   };
 
+  // 最高位のキー（保存の記録の bestTitle、summary の bestTitle）から表示名を返す（docs/api.md 7節 E19・8節。T-222）。
+  // 中身は Dopa.record.bestTitleLabel と同じ。名鑑（T-216）のように view を通らない画面が呼ぶ口。
+  // state も乱数も使わない
+  save.bestTitleLabel = function (key) {
+    return Dopa.record.bestTitleLabel(key);
+  };
+
   Dopa.save = save;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

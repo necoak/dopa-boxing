@@ -359,10 +359,12 @@ label: '出稽古ジム',
 nameSuffixes: ['ボクシングクラブ', '拳闘倶楽部'],
 hasRank: false,
 
+
+
 lottery: [
-{ key: 'jackpot', label: '名トレーナーが出稽古に来た', rate: 0.15, training: 1.8, enterZone: true },
-{ key: 'normal', label: 'ふつうの期', rate: 0.45, training: 1.0 },
-{ key: 'miss', label: '会長が興行で大損した', rate: 0.40, training: 0.5 },
+{ key: 'jackpot', label: '名トレーナーが出稽古に来た', tag: '大当たり', rate: 0.15, training: 1.8, enterZone: true },
+{ key: 'normal', label: 'ふつうの期', tag: 'ふつう', rate: 0.45, training: 1.0 },
+{ key: 'miss', label: '会長が興行で大損した', tag: '外れ', rate: 0.40, training: 0.5 },
 ],
 insight: 2.0,
 matchmaking: 0.7,
@@ -449,6 +451,31 @@ distrustRate: 0.9,
 injuredNextRate: 0.7,
 injuredMidRate: 0.5,
 };
+
+
+
+const growthParts = [
+{ key: 'growthType', label: '成長型' },
+{ key: 'gym', label: 'ジムと序列' },
+{ key: 'seniors', label: '先輩' },
+{ key: 'mode', label: 'モード' },
+{ key: 'injury', label: '怪我' },
+{ key: 'classChange', label: '階級変更' },
+{ key: 'transfer', label: '移籍' },
+{ key: 'age', label: '年齢' },
+{ key: 'trust', label: '信頼' },
+];
+
+
+
+
+const growthExtras = (function () {
+const hugeTier = reel.tiers.find((t) => t.key === reel.hugeTierFrom);
+return [
+{ key: 'zone', label: 'ドパゾーン', effect: hugeTier.label + '以上×' + zone.hugeMultiplier },
+{ key: 'halved', label: halfGrowthAt + '以上の半減', effect: '×' + halfGrowthRate },
+];
+})();
 
 
 
@@ -549,11 +576,14 @@ recoveryFactor: { at: 20, perPoint: 0.008, min: 0.3 },
 severity: [
 
 
-{ key: 'light', label: '軽傷', rate: 0.63, nextTrainingRate: 0.7 },
-{ key: 'mid', label: '中傷', rate: 0.33, trainingRate: 0.5, noFight: true, rankDelta: -1 },
-{ key: 'severe', label: '重傷', rate: 0.04, retire: 'doctorStop' },
+
+
+{ key: 'light', label: '軽い怪我', rate: 0.63, nextTrainingRate: 0.7 },
+{ key: 'mid', label: '重い怪我', rate: 0.33, trainingRate: 0.5, noFight: true, rankDelta: -1 },
+{ key: 'severe', label: 'ドクターストップ', rate: 0.04, retire: 'doctorStop' },
 ],
 severeAfterKoLossMultiplier: 2,
+
 
 labels: { light: 'カット・打撲', mid: '拳・肋骨の骨折', severe: '目・頭部の怪我' },
 };
@@ -705,6 +735,15 @@ titles: [
 
 
 belowTitleLabels: { ranked: '国内ランカー', none: 'ランカーに届かず' },
+
+
+
+noFightLabels: {
+buried: gymRank.buried.label,
+injury: injury.severity.find((s) => s.noFight).label,
+hand: perks.minus.find((p) => p.key === 'glassHands').label,
+retake: 'プロテストの再受験',
+},
 
 
 
@@ -888,6 +927,8 @@ gymStars,
 gymRank,
 gymTransfer,
 training,
+growthParts,
+growthExtras,
 fight,
 amateur,
 injury,
@@ -1451,11 +1492,12 @@ return def.matchmaking * byRank;
 };
 
 
+
 gym.drawLottery = function (rng, key) {
 const def = gym.get(key);
 if (!def.lottery) return null;
 const row = rng.weighted(def.lottery);
-return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone };
+return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone, tag: row.tag };
 };
 
 
@@ -2791,6 +2833,13 @@ for (const key of ['w', 'l', 'd', 'ko', 'fights']) out.record[key] += (row.recor
 return out;
 };
 
+
+
+
+save.bestTitleLabel = function (key) {
+return Dopa.record.bestTitleLabel(key);
+};
+
 Dopa.save = save;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/engine/save.js
@@ -3308,7 +3357,8 @@ let lottery = null;
 if (gymDef.lottery) {
 lottery = Dopa.gym.drawLottery(rng, st.gym.key);
 st.gym.lottery = lottery;
-events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training });
+
+events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training, tag: lottery.tag });
 } else {
 st.gym.lottery = null;
 }
@@ -4313,6 +4363,7 @@ function buildCondition(st) {
 const config = cfg();
 const p = st.pending || emptyPending();
 let injury = null;
+
 
 let severity = p.injurySeverity || null;
 if (!severity && p.injuryLabel) {

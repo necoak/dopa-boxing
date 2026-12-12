@@ -124,12 +124,13 @@
     return def.matchmaking * byRank;
   };
 
-  // 出稽古ジムの当たり年（毎期抽選）。ほかのジムは null
+  // 出稽古ジムの当たり年（毎期抽選）。ほかのジムは null。
+  // tag は抽選結果の短い言い方（大当たり・ふつう・外れ。docs/api.md 7節 E17。T-222。乱数は引かない）
   gym.drawLottery = function (rng, key) {
     const def = gym.get(key);
     if (!def.lottery) return null;
     const row = rng.weighted(def.lottery);
-    return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone };
+    return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone, tag: row.tag };
   };
 
   // 根性ジムの練習倍率（企画書「根性ジムの練習倍率」）

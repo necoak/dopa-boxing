@@ -5,6 +5,14 @@
 // state と view からは、T-220 で足した項目（下の stripState・stripView）を除いてから測るので、
 // 足す前（HEAD）のエンジンにかけても同じ指紋になる。足す前の指紋は、足す前のエンジンの写しに
 // この道具をかけて取った（tests/engine/text-tables.test.js）。
+//
+// T-222（docs/api.md 7節 E17・E18）で、HEAD と違ってよいものが2つ増えた。指紋は取り直さず、
+// 測る前に下の toBeforeT222*（足す前の形に戻す）をかける：
+//   a. 足した tag（gymLottery のイベント、state.gym.lottery、view.gym.lottery）を除く
+//   b. 怪我の重さの言い方（injury のイベント、injury の局面の待ち行列と view.current、
+//      state.pending.injuryLabel、view.condition.injury.label）を、新しい言葉から古い言葉
+//      （軽い怪我→軽傷、重い怪我→中傷、ドクターストップ→重傷）に戻す。重さ（severity）ごとに、
+//      いまの config の label と同じときだけ戻す（違う文字ならそのまま残り、指紋が食い違う）
 
 const MODES = ['normal', 'easy', 'veryEasy'];
 
@@ -17,6 +25,47 @@ function fnv(text, h) {
 }
 
 const J = (value) => JSON.stringify(value);
+
+// T-222 の前の、怪我の重さの言い方（config.injury.severity の label）
+const LABELS_BEFORE_T222 = { light: '軽傷', mid: '中傷', severe: '重傷' };
+
+// severity の行の label がいまの config の言葉なら、T-222 の前の言葉に戻す
+function oldInjuryLabel(Dopa, severity, label) {
+  const row = Dopa.config.injury.severity.find((r) => r.key === severity);
+  if (row && label === row.label && LABELS_BEFORE_T222[severity]) return LABELS_BEFORE_T222[severity];
+  return label;
+}
+
+// イベントの並びを T-222 の前の形に戻す（写しを返す）
+function toBeforeT222Events(Dopa, events) {
+  const copy = JSON.parse(J(events));
+  for (const ev of copy) {
+    if (ev.type === 'gymLottery') delete ev.tag;
+    if (ev.type === 'injury') ev.label = oldInjuryLabel(Dopa, ev.severity, ev.label);
+  }
+  return copy;
+}
+
+// state（の写し）を T-222 の前の形に戻す
+function toBeforeT222State(Dopa, copy) {
+  if (copy.gym && copy.gym.lottery) delete copy.gym.lottery.tag;
+  if (copy.pending && copy.pending.injuryLabel) {
+    copy.pending.injuryLabel = oldInjuryLabel(Dopa, copy.pending.injurySeverity, copy.pending.injuryLabel);
+  }
+  for (const item of copy.queue || []) {
+    if (item.phase === 'injury' && item.data) item.data.label = oldInjuryLabel(Dopa, item.data.severity, item.data.label);
+  }
+  return copy;
+}
+
+// view（の写し）を T-222 の前の形に戻す
+function toBeforeT222View(Dopa, copy) {
+  if (copy.gym && copy.gym.lottery) delete copy.gym.lottery.tag;
+  if (copy.phase === 'injury' && copy.current) copy.current.label = oldInjuryLabel(Dopa, copy.current.severity, copy.current.label);
+  const hurt = copy.condition && copy.condition.injury;
+  if (hurt) hurt.label = oldInjuryLabel(Dopa, hurt.severity, hurt.label);
+  return copy;
+}
 
 // E13 のために足した内部の項目（gymDraw）を除く
 function stripState(st) {
@@ -96,14 +145,26 @@ function fingerprint(Dopa, seed, saved) {
   let hView = 2166136261;
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
-  hView = fnv(J(stripView(Dopa.engine.view(first))), hView);
+  hView = fnv(J(toBeforeT222View(Dopa, stripView(Dopa.engine.view(first)))), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
-    hEvents = fnv(J(out.events) + '|' + out.state.rng, hEvents);
-    hState = fnv(J(stripState(out.state)), hState);
-    hView = fnv(J(stripView(Dopa.engine.view(out.state))), hView);
+    hEvents = fnv(J(toBeforeT222Events(Dopa, out.events)) + '|' + out.state.rng, hEvents);
+    hState = fnv(J(toBeforeT222State(Dopa, stripState(out.state))), hState);
+    hView = fnv(J(toBeforeT222View(Dopa, stripView(Dopa.engine.view(out.state)))), hView);
   });
   return [hEvents.toString(16), hState.toString(16), hView.toString(16), steps].join('/');
 }
 
-module.exports = { fnv, stripState, stripView, playNoBack, makeSaved, fingerprint, MODES };
+module.exports = {
+  fnv,
+  stripState,
+  stripView,
+  playNoBack,
+  makeSaved,
+  fingerprint,
+  MODES,
+  LABELS_BEFORE_T222,
+  toBeforeT222Events,
+  toBeforeT222State,
+  toBeforeT222View,
+};
