@@ -40,7 +40,10 @@ key: 'dopaken.v1',
 soundKey: 'dopaken.v1.sound',
 lastKey: 'dopaken.v1.last',
 backupKey: 'dopaken.v1.bak',
-maxBoxers: 20,
+
+
+
+maxBoxers: 50,
 };
 
 
@@ -2665,6 +2668,60 @@ if (row.ending === 'honorable') out.honorable += 1;
 for (const key of ['w', 'l', 'd', 'ko', 'fights']) out.record[key] += (row.record && row.record[key]) || 0;
 }
 return out;
+};
+
+
+
+
+
+
+const listOf = (records) => (Array.isArray(records) ? records.slice() : []);
+const isId = (id) => typeof id === 'string' && id.length > 0;
+const indexOfId = (list, id) => {
+for (let i = 0; i < list.length; i += 1) {
+if (list[i] && list[i].id === id) return i;
+}
+return -1;
+};
+
+
+save.isFull = function (records) {
+return Array.isArray(records) && records.length >= Dopa.config.storage.maxBoxers;
+};
+
+
+save.add = function (records, record) {
+const list = listOf(records);
+if (!save.isValid(record)) return { ok: false, records: list, reason: 'noRecord' };
+if (save.isFull(list)) return { ok: false, records: list, reason: 'full' };
+if (indexOfId(list, record.id) >= 0) return { ok: false, records: list, reason: 'duplicateId' };
+list.push(record);
+return { ok: true, records: list, reason: null };
+};
+
+
+
+save.replace = function (records, record, removeId) {
+const list = listOf(records);
+if (!save.isValid(record)) return { ok: false, records: list, removed: null, reason: 'noRecord' };
+if (!isId(removeId)) return { ok: false, records: list, removed: null, reason: 'noRemoveId' };
+const at = indexOfId(list, removeId);
+if (at < 0) return { ok: false, records: list, removed: null, reason: 'notFound' };
+const rest = list.slice(0, at).concat(list.slice(at + 1));
+if (indexOfId(rest, record.id) >= 0) return { ok: false, records: list, removed: null, reason: 'duplicateId' };
+rest.push(record);
+return { ok: true, records: rest, removed: list[at], reason: null };
+};
+
+
+save.remove = function (records, id) {
+const list = listOf(records);
+if (!isId(id)) return { ok: false, records: list, removed: null, reason: 'noRemoveId' };
+const at = indexOfId(list, id);
+if (at < 0) return { ok: false, records: list, removed: null, reason: 'notFound' };
+const removed = list[at];
+list.splice(at, 1);
+return { ok: true, records: list, removed, reason: null };
 };
 
 Dopa.save = save;
