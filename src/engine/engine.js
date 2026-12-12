@@ -64,6 +64,10 @@
       mode: Dopa.util.find(config.modes, o.mode) ? o.mode : config.modes[0].key,
       phase: 'mode',
       setupHistory: [],
+      // 初期値の抽選と引き直しの記録（M1.6・T-172。D-061・D-065）。back で戻しても戻さない（goBack が残す）。
+      // used は引き直した回数。last は最後に引いた抽選の結果（1回目の createBoxer で入り、引き直すたびに替わる）。
+      // back で戻って決め直すと、新しく抽選せずにこれを使う。新しい抽選は、新しい state の最初の1回だけ
+      reroll: { used: 0, last: null },
       savedList,
       records: { bestTotal: summary.bestTotal, bestStreak: summary.bestStreak },
       boxer: null,
@@ -168,9 +172,12 @@
       return;
     }
     const history = st.setupHistory;
+    // 引き直しの回数と最後に引いた結果は、戻っても戻さない（企画書3節「前の結果には戻れない」、D-061・D-065）
+    const reroll = st.reroll;
     for (const key of Object.keys(st)) delete st[key];
     Object.assign(st, u().clone(prev));
     st.setupHistory = history;
+    if (reroll) st.reroll = reroll;
   }
 
   // 待ち行列の先頭を捨てて、次の画面に進む
@@ -219,6 +226,7 @@
           st.phase = 'weightClass';
           return;
         }
+        if (type === 'reroll') return onReroll(st, events, rng);
         break;
       case 'weightClass':
         if (type === 'chooseWeightClass') return onChooseWeightClass(st, action, events, rng);
@@ -293,9 +301,77 @@
     }
     pushSnapshot(st);
     const mode = modeOf(st);
-    const rolled = Dopa.boxer.roll(rng, { name: action.name, style: action.style, mode });
+    const info = rerollState(st);
+    if (info.last) {
+      // 一度引いたあとに戻って決め直した：最後に引いた結果を使う（D-061・D-065）。
+      // 引き直す前なら1回目の結果、引き直したあとなら最後に引き直した結果。
+      // 抽選の乱数も id の乱数も引かない（引くと、戻るたびに無料で引き直せる）。
+      // 名前とスタイルは決め直したもの。スタイルの+5 と、天才型の分・上限（いまのモードの値）はかけ直す
+      const last = info.last;
+      const style = Dopa.boxer.style(action.style).key;
+      setBoxer(st, last.id, {
+        name: Dopa.boxer.cleanName(action.name, rng),
+        style,
+        height: last.height,
+        reach: last.reach,
+        reachKind: last.reachKind,
+        fitClasses: last.fitClasses.slice(),
+        growthType: last.growthType,
+        genius: last.genius,
+        abilities: Dopa.boxer.compose(last.base, style, last.genius, mode),
+        perks: last.perks.slice(),
+      });
+    } else {
+      // この state で初めての抽選。乱数の引く順は M1.6 の前と同じ（roll → id）
+      const rolled = Dopa.boxer.roll(rng, { name: action.name, style: action.style, mode });
+      const id = 'b' + st.seed + '-' + rng.int(1000000);
+      setBoxer(st, id, rolled);
+      // 1回目の結果を覚える（乱数は引かない）。back で戻って決め直すと、これが出る（D-065）
+      st.reroll = { used: info.used, last: drawnRecord(id, rolled) };
+    }
+    st.phase = 'created';
+    pushBoxerCreated(st, events);
+  }
+
+  // 初期値の引き直し（M1.6・T-172。企画書3節「初期値のガチャと引き直し」）。
+  // 名前・スタイル・モードはそのままで、1回目と同じ抽選（Dopa.boxer.roll）をいまの乱数から引き直す。
+  // 名前のために乱数は引かない（いまの名前を渡すので cleanName は乱数を引かない）。id も引き直さない
+  function onReroll(st, events, rng) {
+    const info = rerollState(st);
+    const max = cfg().create.rerollMax;
+    if (info.used >= max) {
+      reject(events, 'noRerollLeft');
+      return;
+    }
+    const keep = st.boxer;
+    const rolled = Dopa.boxer.roll(rng, { name: keep.name, style: keep.style, mode: modeOf(st) });
+    rolled.name = keep.name;
+    setBoxer(st, keep.id, rolled);
+    st.reroll = { used: info.used + 1, last: drawnRecord(keep.id, rolled) };
+    const counts = rerollCounts(st);
+    events.push({ type: 'boxerRerolled', used: counts.used, left: counts.left, max: counts.max });
+    pushBoxerCreated(st, events);
+  }
+
+  // 抽選で決まったもの（名前・スタイルを除く）の記録。能力はスタイルの+5 と天才型の分を足す前の base で持ち、
+  // 決め直したときに Dopa.boxer.compose でかけ直す
+  function drawnRecord(id, rolled) {
+    return {
+      id,
+      height: rolled.height,
+      reach: rolled.reach,
+      reachKind: rolled.reachKind,
+      fitClasses: rolled.fitClasses.slice(),
+      growthType: rolled.growthType,
+      genius: rolled.genius,
+      perks: rolled.perks.slice(),
+      base: Object.assign({}, rolled.base),
+    };
+  }
+
+  function setBoxer(st, id, rolled) {
     st.boxer = {
-      id: 'b' + st.seed + '-' + rng.int(1000000),
+      id,
       name: rolled.name,
       style: rolled.style,
       height: rolled.height,
@@ -312,7 +388,9 @@
     st.abilities = rolled.abilities;
     st.perks = rolled.perks;
     st.peakTotal = u().total(st.abilities);
-    st.phase = 'created';
+  }
+
+  function pushBoxerCreated(st, events) {
     events.push({
       type: 'boxerCreated',
       name: st.boxer.name,
@@ -322,8 +400,74 @@
       genius: st.boxer.genius,
       fitClasses: st.boxer.fitClasses.slice(),
       perks: st.perks.slice(),
+      // M1.6（T-172）で足した項目
+      reels: gachaReels(st),
+      reroll: rerollCounts(st),
     });
     for (const key of st.perks) events.push({ type: 'perkGained', perk: key, from: 'create' });
+  }
+
+  // 引き直しの記録（M1.6 の前に作った state には無いので、無ければ 0 回とみなす）
+  function rerollState(st) {
+    return st.reroll || { used: 0, last: null };
+  }
+
+  function rerollCounts(st) {
+    const max = cfg().create.rerollMax;
+    const used = rerollState(st).used;
+    return { max, used, left: Math.max(0, max - used) };
+  }
+
+  // ガチャの目（docs/api.md 7節「M1.6 で足したもの」）。体格1本 → 7能力 → 素質1本の9本。
+  // 成長型の手がかりは入れない（プロテストまで伏せる）
+  function gachaReels(st) {
+    const config = cfg();
+    const b = st.boxer;
+    const reels = [
+      {
+        key: 'physique',
+        kind: 'physique',
+        height: b.height,
+        reach: b.reach,
+        reachKind: b.reachKind,
+        fitClasses: b.fitClasses.slice(),
+        gold: false,
+      },
+    ];
+    for (const key of config.abilityKeys) {
+      reels.push({
+        key,
+        kind: 'ability',
+        label: u().find(config.abilities, key).label,
+        value: u().show(st.abilities[key]),
+        rank: u().rankOf(st.abilities[key]),
+        gold: false,
+      });
+    }
+    const perks = perkViews(st.perks);
+    let faces;
+    if (b.genius) faces = ['genius'];
+    else {
+      faces = [];
+      if (perks.some((p) => p.kind !== 'minus')) faces.push('perk');
+      if (perks.some((p) => p.kind === 'minus')) faces.push('minus');
+      if (!faces.length) faces.push('none');
+    }
+    reels.push({
+      key: 'talent',
+      kind: 'talent',
+      faces,
+      perks,
+      gold: !!b.genius || perks.some((p) => p.kind === 'rare'),
+    });
+    return reels;
+  }
+
+  function perkViews(keys) {
+    return keys.map((key) => {
+      const def = Dopa.perk.get(key);
+      return { key, label: def ? def.label : key, note: def ? def.note || '' : '', kind: Dopa.perk.kindOf(key) };
+    });
   }
 
   function onChooseWeightClass(st, action, events, rng) {
@@ -1305,6 +1449,8 @@
         break;
       case 'created':
         out.push({ type: 'next' });
+        // 引き直しが残っているときだけ（M1.6・T-172）
+        if (rerollCounts(st).left > 0) out.push({ type: 'reroll' });
         break;
       case 'weightClass':
         for (const key of Dopa.weight.selectable(st.boxer.fitClasses)) out.push({ type: 'chooseWeightClass', weightClass: key });
@@ -1421,10 +1567,10 @@
       view.total = u().show(u().total(st.abilities));
       view.totalRank = u().rankOf(u().total(st.abilities));
     }
-    view.perks = st.perks.map((key) => {
-      const def = Dopa.perk.get(key);
-      return { key, label: def ? def.label : key, note: def ? def.note || '' : '', kind: Dopa.perk.kindOf(key) };
-    });
+    view.perks = perkViews(st.perks);
+    // M1.6（T-172）：引き直しの回数はどの局面にもある。ガチャの目は created のときだけ
+    view.reroll = rerollCounts(st);
+    view.gacha = st.phase === 'created' && st.boxer && st.abilities ? { reels: gachaReels(st) } : null;
     if (st.gym) {
       const def = Dopa.gym.get(st.gym.key);
       view.gym = {

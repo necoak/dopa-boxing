@@ -162,12 +162,18 @@ test('設定の段階は docs/api.md 4節の順に進む', () => {
 test('戻ると、最初に来たときと同じ状態になる（企画書「始めるまでの「戻る」」）', () => {
   let st = Dopa.engine.create({ seed: 11 });
   st = Dopa.engine.apply(st, { type: 'chooseMode', mode: 'normal' }).state;
-  const atCreate = JSON.stringify(Object.assign({}, st, { rng: 0, setupHistory: [] }));
+  // 抽選の記録（reroll）は戻しても残すので、比べる対象から外す（企画書3節「前の結果には戻れない」、D-061・D-065）
+  const atCreate = JSON.stringify(Object.assign({}, st, { rng: 0, setupHistory: [], reroll: 0 }));
   st = Dopa.engine.apply(st, { type: 'createBoxer', name: 'あ', style: 'boxer' }).state;
   assert.strictEqual(st.phase, 'created');
+  const created = st;
   st = Dopa.engine.apply(st, { type: 'back' }).state;
   assert.strictEqual(st.phase, 'create');
-  assert.strictEqual(JSON.stringify(Object.assign({}, st, { rng: 0, setupHistory: [] })), atCreate);
+  assert.strictEqual(JSON.stringify(Object.assign({}, st, { rng: 0, setupHistory: [], reroll: 0 })), atCreate);
+  // 残るのは、1回目に引いた結果の記録だけ（引き直しの回数は 0 のまま）
+  assert.strictEqual(st.reroll.used, 0);
+  assert.strictEqual(st.reroll.last.id, created.boxer.id);
+  assert.strictEqual(st.reroll.last.height, created.boxer.height);
 });
 
 test('いちばん最初の画面では戻れない', () => {

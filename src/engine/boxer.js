@@ -45,22 +45,23 @@
     const reach = height + offset;
     const fitClasses = Dopa.weight.fitClasses(height);
 
-    // 初期能力（企画書「初期能力」）：5〜25 でランダム
-    const abilities = {};
+    // 初期能力（企画書「初期能力」）：5〜25 でランダム。
+    // base はスタイルの+5 と天才型の分を足す前の値（リーチの補正までは足す）。
+    // スタイルの+5 と天才型の分は乱数を引かないので、compose で最後にまとめて足す
+    // （足し算の順が変わるだけで、乱数を引く順と結果は M1.6 の前と同じ。T-172）
+    const base = {};
     for (const key of config.abilityKeys) {
-      abilities[key] = rng.between(config.create.initialAbility.min, config.create.initialAbility.max);
+      base[key] = rng.between(config.create.initialAbility.min, config.create.initialAbility.max);
     }
-    // スタイルごとの2能力に +5
-    for (const key of style.bonus) abilities[key] += config.create.styleBonus;
     // リーチの補正：長いほどテクニック・ディフェンス、短いほどパンチ力・タフネスに +2〜4
     const rb = phys.reachBonus;
     let reachKind = 'even';
     if (offset >= rb.threshold) {
       reachKind = 'long';
-      for (const key of rb.long) abilities[key] += rng.between(rb.min, rb.max);
+      for (const key of rb.long) base[key] += rng.between(rb.min, rb.max);
     } else if (offset <= -rb.threshold) {
       reachKind = 'short';
-      for (const key of rb.short) abilities[key] += rng.between(rb.min, rb.max);
+      for (const key of rb.short) base[key] += rng.between(rb.min, rb.max);
     }
 
     // 成長型（企画書「成長型」）。プロテストまで伏せる
@@ -70,7 +71,6 @@
     const genius = rng.chance(mode.geniusRate);
     const perks = [];
     if (genius) {
-      for (const key of config.abilityKeys) abilities[key] += mode.geniusBonus;
       // レア1つ。通常の特殊能力とマイナス能力の抽選はしない
       perks.push(rng.pick(config.perks.rare).key);
     } else {
@@ -79,10 +79,7 @@
       if (rng.chance(config.create.startMinusRate)) perks.push(rng.pick(config.perks.minus).key);
     }
 
-    // 上限で止める（モードごとの上限は modes.abilityCap）
-    for (const key of config.abilityKeys) {
-      abilities[key] = Dopa.util.clamp(abilities[key], 0, mode.abilityCap);
-    }
+    const abilities = boxer.compose(base, style.key, genius, mode);
 
     return {
       name: boxer.cleanName(options.name, rng),
@@ -94,8 +91,29 @@
       growthType,
       genius,
       abilities,
+      base,
       perks,
     };
+  };
+
+  // 初期能力の仕上げ（乱数を引かない）。base にスタイルの2能力の+5 と天才型の分を足し、
+  // モードの上限で止める。back で戻ってスタイルやモードを決め直したときも、
+  // 最後に引いた base にこれをかけ直す（D-061・D-065。スタイルの+5 は新しいスタイルに、
+  // 天才型の分と上限は決め直したモードの値でかかる）
+  boxer.compose = function (base, styleKey, genius, mode) {
+    const config = Dopa.config;
+    const style = boxer.style(styleKey);
+    const abilities = {};
+    for (const key of config.abilityKeys) abilities[key] = base[key];
+    for (const key of style.bonus) abilities[key] += config.create.styleBonus;
+    if (genius) {
+      for (const key of config.abilityKeys) abilities[key] += mode.geniusBonus;
+    }
+    // 上限で止める（モードごとの上限は modes.abilityCap）
+    for (const key of config.abilityKeys) {
+      abilities[key] = Dopa.util.clamp(abilities[key], 0, mode.abilityCap);
+    }
+    return abilities;
   };
 
   Dopa.boxer = boxer;

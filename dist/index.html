@@ -228,6 +228,9 @@ styleBonus: 5,
 
 startPerkRate: 0.3,
 startMinusRate: 0.1,
+
+
+rerollMax: 3,
 };
 
 
@@ -1077,21 +1080,22 @@ const reach = height + offset;
 const fitClasses = Dopa.weight.fitClasses(height);
 
 
-const abilities = {};
-for (const key of config.abilityKeys) {
-abilities[key] = rng.between(config.create.initialAbility.min, config.create.initialAbility.max);
-}
 
-for (const key of style.bonus) abilities[key] += config.create.styleBonus;
+
+
+const base = {};
+for (const key of config.abilityKeys) {
+base[key] = rng.between(config.create.initialAbility.min, config.create.initialAbility.max);
+}
 
 const rb = phys.reachBonus;
 let reachKind = 'even';
 if (offset >= rb.threshold) {
 reachKind = 'long';
-for (const key of rb.long) abilities[key] += rng.between(rb.min, rb.max);
+for (const key of rb.long) base[key] += rng.between(rb.min, rb.max);
 } else if (offset <= -rb.threshold) {
 reachKind = 'short';
-for (const key of rb.short) abilities[key] += rng.between(rb.min, rb.max);
+for (const key of rb.short) base[key] += rng.between(rb.min, rb.max);
 }
 
 
@@ -1101,7 +1105,6 @@ const growthType = rng.weighted(config.growthTypes).key;
 const genius = rng.chance(mode.geniusRate);
 const perks = [];
 if (genius) {
-for (const key of config.abilityKeys) abilities[key] += mode.geniusBonus;
 
 perks.push(rng.pick(config.perks.rare).key);
 } else {
@@ -1110,10 +1113,7 @@ if (rng.chance(config.create.startPerkRate)) perks.push(rng.pick(config.perks.ta
 if (rng.chance(config.create.startMinusRate)) perks.push(rng.pick(config.perks.minus).key);
 }
 
-
-for (const key of config.abilityKeys) {
-abilities[key] = Dopa.util.clamp(abilities[key], 0, mode.abilityCap);
-}
+const abilities = boxer.compose(base, style.key, genius, mode);
 
 return {
 name: boxer.cleanName(options.name, rng),
@@ -1125,8 +1125,29 @@ fitClasses,
 growthType,
 genius,
 abilities,
+base,
 perks,
 };
+};
+
+
+
+
+
+boxer.compose = function (base, styleKey, genius, mode) {
+const config = Dopa.config;
+const style = boxer.style(styleKey);
+const abilities = {};
+for (const key of config.abilityKeys) abilities[key] = base[key];
+for (const key of style.bonus) abilities[key] += config.create.styleBonus;
+if (genius) {
+for (const key of config.abilityKeys) abilities[key] += mode.geniusBonus;
+}
+
+for (const key of config.abilityKeys) {
+abilities[key] = Dopa.util.clamp(abilities[key], 0, mode.abilityCap);
+}
+return abilities;
 };
 
 Dopa.boxer = boxer;
@@ -2796,6 +2817,10 @@ rng: Dopa.rng.toSeed(seed),
 mode: Dopa.util.find(config.modes, o.mode) ? o.mode : config.modes[0].key,
 phase: 'mode',
 setupHistory: [],
+
+
+
+reroll: { used: 0, last: null },
 savedList,
 records: { bestTotal: summary.bestTotal, bestStreak: summary.bestStreak },
 boxer: null,
@@ -2900,9 +2925,12 @@ reject(events, 'noPrevious');
 return;
 }
 const history = st.setupHistory;
+
+const reroll = st.reroll;
 for (const key of Object.keys(st)) delete st[key];
 Object.assign(st, u().clone(prev));
 st.setupHistory = history;
+if (reroll) st.reroll = reroll;
 }
 
 
@@ -2951,6 +2979,7 @@ pushSnapshot(st);
 st.phase = 'weightClass';
 return;
 }
+if (type === 'reroll') return onReroll(st, events, rng);
 break;
 case 'weightClass':
 if (type === 'chooseWeightClass') return onChooseWeightClass(st, action, events, rng);
@@ -3025,9 +3054,77 @@ return;
 }
 pushSnapshot(st);
 const mode = modeOf(st);
+const info = rerollState(st);
+if (info.last) {
+
+
+
+
+const last = info.last;
+const style = Dopa.boxer.style(action.style).key;
+setBoxer(st, last.id, {
+name: Dopa.boxer.cleanName(action.name, rng),
+style,
+height: last.height,
+reach: last.reach,
+reachKind: last.reachKind,
+fitClasses: last.fitClasses.slice(),
+growthType: last.growthType,
+genius: last.genius,
+abilities: Dopa.boxer.compose(last.base, style, last.genius, mode),
+perks: last.perks.slice(),
+});
+} else {
+
 const rolled = Dopa.boxer.roll(rng, { name: action.name, style: action.style, mode });
+const id = 'b' + st.seed + '-' + rng.int(1000000);
+setBoxer(st, id, rolled);
+
+st.reroll = { used: info.used, last: drawnRecord(id, rolled) };
+}
+st.phase = 'created';
+pushBoxerCreated(st, events);
+}
+
+
+
+
+function onReroll(st, events, rng) {
+const info = rerollState(st);
+const max = cfg().create.rerollMax;
+if (info.used >= max) {
+reject(events, 'noRerollLeft');
+return;
+}
+const keep = st.boxer;
+const rolled = Dopa.boxer.roll(rng, { name: keep.name, style: keep.style, mode: modeOf(st) });
+rolled.name = keep.name;
+setBoxer(st, keep.id, rolled);
+st.reroll = { used: info.used + 1, last: drawnRecord(keep.id, rolled) };
+const counts = rerollCounts(st);
+events.push({ type: 'boxerRerolled', used: counts.used, left: counts.left, max: counts.max });
+pushBoxerCreated(st, events);
+}
+
+
+
+function drawnRecord(id, rolled) {
+return {
+id,
+height: rolled.height,
+reach: rolled.reach,
+reachKind: rolled.reachKind,
+fitClasses: rolled.fitClasses.slice(),
+growthType: rolled.growthType,
+genius: rolled.genius,
+perks: rolled.perks.slice(),
+base: Object.assign({}, rolled.base),
+};
+}
+
+function setBoxer(st, id, rolled) {
 st.boxer = {
-id: 'b' + st.seed + '-' + rng.int(1000000),
+id,
 name: rolled.name,
 style: rolled.style,
 height: rolled.height,
@@ -3044,7 +3141,9 @@ shift: { diff: 0, staminaToughnessRate: 1, injuryRate: 1, powerRate: 1, opponent
 st.abilities = rolled.abilities;
 st.perks = rolled.perks;
 st.peakTotal = u().total(st.abilities);
-st.phase = 'created';
+}
+
+function pushBoxerCreated(st, events) {
 events.push({
 type: 'boxerCreated',
 name: st.boxer.name,
@@ -3054,8 +3153,74 @@ reach: st.boxer.reach,
 genius: st.boxer.genius,
 fitClasses: st.boxer.fitClasses.slice(),
 perks: st.perks.slice(),
+
+reels: gachaReels(st),
+reroll: rerollCounts(st),
 });
 for (const key of st.perks) events.push({ type: 'perkGained', perk: key, from: 'create' });
+}
+
+
+function rerollState(st) {
+return st.reroll || { used: 0, last: null };
+}
+
+function rerollCounts(st) {
+const max = cfg().create.rerollMax;
+const used = rerollState(st).used;
+return { max, used, left: Math.max(0, max - used) };
+}
+
+
+
+function gachaReels(st) {
+const config = cfg();
+const b = st.boxer;
+const reels = [
+{
+key: 'physique',
+kind: 'physique',
+height: b.height,
+reach: b.reach,
+reachKind: b.reachKind,
+fitClasses: b.fitClasses.slice(),
+gold: false,
+},
+];
+for (const key of config.abilityKeys) {
+reels.push({
+key,
+kind: 'ability',
+label: u().find(config.abilities, key).label,
+value: u().show(st.abilities[key]),
+rank: u().rankOf(st.abilities[key]),
+gold: false,
+});
+}
+const perks = perkViews(st.perks);
+let faces;
+if (b.genius) faces = ['genius'];
+else {
+faces = [];
+if (perks.some((p) => p.kind !== 'minus')) faces.push('perk');
+if (perks.some((p) => p.kind === 'minus')) faces.push('minus');
+if (!faces.length) faces.push('none');
+}
+reels.push({
+key: 'talent',
+kind: 'talent',
+faces,
+perks,
+gold: !!b.genius || perks.some((p) => p.kind === 'rare'),
+});
+return reels;
+}
+
+function perkViews(keys) {
+return keys.map((key) => {
+const def = Dopa.perk.get(key);
+return { key, label: def ? def.label : key, note: def ? def.note || '' : '', kind: Dopa.perk.kindOf(key) };
+});
 }
 
 function onChooseWeightClass(st, action, events, rng) {
@@ -4037,6 +4202,8 @@ for (const s of cfg().styles) out.push({ type: 'createBoxer', style: s.key });
 break;
 case 'created':
 out.push({ type: 'next' });
+
+if (rerollCounts(st).left > 0) out.push({ type: 'reroll' });
 break;
 case 'weightClass':
 for (const key of Dopa.weight.selectable(st.boxer.fitClasses)) out.push({ type: 'chooseWeightClass', weightClass: key });
@@ -4153,10 +4320,10 @@ delta: st.prevAbilities ? u().show(st.abilities[key]) - u().show(st.prevAbilitie
 view.total = u().show(u().total(st.abilities));
 view.totalRank = u().rankOf(u().total(st.abilities));
 }
-view.perks = st.perks.map((key) => {
-const def = Dopa.perk.get(key);
-return { key, label: def ? def.label : key, note: def ? def.note || '' : '', kind: Dopa.perk.kindOf(key) };
-});
+view.perks = perkViews(st.perks);
+
+view.reroll = rerollCounts(st);
+view.gacha = st.phase === 'created' && st.boxer && st.abilities ? { reels: gachaReels(st) } : null;
 if (st.gym) {
 const def = Dopa.gym.get(st.gym.key);
 view.gym = {
