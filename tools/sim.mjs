@@ -154,15 +154,24 @@ check(
   '接待55〜75% / 超接待80%以上'
 );
 
-// I3
-const g1 = stats.normal9.topTotal1 - stats.easy9.topTotal1;
-const g2 = stats.easy9.topTotal1 - stats.veryEasy9.topTotal1;
+// I3（企画書16節。2026-12-12 に issue #5 で形を変えた。D-059・T-170）：
+// 先輩+9% の集合の最終総合で、上位1%が 通常 ≧ 接待 ≧ 超接待、通常との差は接待・超接待とも0〜6。
+// あわせて上位0.1%も、通常が接待・超接待を下回らない
+const t1 = { normal: stats.normal9.topTotal1, easy: stats.easy9.topTotal1, veryEasy: stats.veryEasy9.topTotal1 };
+const t01 = { normal: stats.normal9.topTotal01, easy: stats.easy9.topTotal01, veryEasy: stats.veryEasy9.topTotal01 };
+const g1 = util.round(t1.normal - t1.easy, 2);
+const g2 = util.round(t1.normal - t1.veryEasy, 2);
+const inGap = (g) => g >= 0 && g <= 6;
+const i3ok = inGap(g1) && inGap(g2) && t1.easy >= t1.veryEasy && t01.normal >= t01.easy && t01.normal >= t01.veryEasy;
+const i3Actual =
+  '上位1% 通常 ' + num(t1.normal) + ' / 接待 ' + num(t1.easy) + ' / 超接待 ' + num(t1.veryEasy) +
+  '（通常との差 ' + num(g1) + ' / ' + num(g2) + '）、上位0.1% 通常 ' + num(t01.normal) + ' / 接待 ' + num(t01.easy) + ' / 超接待 ' + num(t01.veryEasy);
 check(
   'I3',
-  '最終総合の上位1%（先輩+9%）が 通常＞接待＞超接待',
-  g1 >= 3 && g2 >= 3,
-  '通常 ' + num(stats.normal9.topTotal1) + ' / 接待 ' + num(stats.easy9.topTotal1) + ' / 超接待 ' + num(stats.veryEasy9.topTotal1) + '（差 ' + num(g1) + ' / ' + num(g2) + '）',
-  'それぞれ3以上の差'
+  '最終総合（先輩+9%）が 通常 ≧ 接待 ≧ 超接待',
+  i3ok,
+  i3Actual,
+  '上位1%：通常との差が0〜6、接待≧超接待 / 上位0.1%：通常がいちばん高い'
 );
 
 // I4
@@ -364,14 +373,15 @@ if (titledSaved.length >= 20 && plainSaved.length >= 20) {
   unmeasured('I16', '保存される選手の評価ランク', '王座経験者 n=' + titledSaved.length + ' / 王座なし n=' + plainSaved.length, '王座経験者がB以上、王座なしがD〜C', '人数が足りない');
 }
 
-// I17：接待・超接待のキャリアが長くなっても I3 の順を崩さない
+// I17：接待・超接待のキャリアが長くなっても I3 の順（通常 ≧ 接待 ≧ 超接待）を崩さない。
+// 判定は I3 と同じ。スピンの中央値と長さの順は実測に出すだけで、合否には入れない
 const longer = stats.easy9.spinMedian >= stats.normal9.spinMedian && stats.veryEasy9.spinMedian >= stats.easy9.spinMedian;
 check(
   'I17',
-  'キャリアが長くなっても上位1%の順が崩れない',
-  g1 >= 3 && g2 >= 3,
-  'スピン中央値 通常 ' + stats.normal9.spinMedian + ' / 接待 ' + stats.easy9.spinMedian + ' / 超接待 ' + stats.veryEasy9.spinMedian + '（長さの順 ' + longer + '）、上位1%の差 ' + num(g1) + ' / ' + num(g2),
-  'I3 の順（通常＞接待＞超接待）を保つ'
+  'キャリアが長くなっても上位の順が崩れない',
+  i3ok,
+  'スピン中央値 通常 ' + stats.normal9.spinMedian + ' / 接待 ' + stats.easy9.spinMedian + ' / 超接待 ' + stats.veryEasy9.spinMedian + '（長さの順 ' + longer + '）、上位1%の通常との差 ' + num(g1) + ' / ' + num(g2) + '、接待≧超接待 ' + (t1.easy >= t1.veryEasy) + '、上位0.1%で通常が最高 ' + (t01.normal >= t01.easy && t01.normal >= t01.veryEasy),
+  'I3 の順（通常 ≧ 接待 ≧ 超接待）を保つ'
 );
 
 // ---------------------------------------------------------------------------
@@ -433,12 +443,13 @@ if (args.rows) {
         stats[k].spinMax,
         stats[k].ageMedian,
         num(stats[k].topTotal1),
+        num(stats[k].topTotal01),
         num(stats[k].totalMean),
         pct(stats[k].doctorStopRate),
         pct(stats[k].advisedRate),
         stats[k].defenseMedian,
       ]),
-      ['集合', 'n', '王座', '世界', 'スピン中', '90%', '最大', '年齢中', '上位1%総合', '総合平均', 'DS', '勧告', '防衛中']
+      ['集合', 'n', '王座', '世界', 'スピン中', '90%', '最大', '年齢中', '上位1%総合', '上位0.1%総合', '総合平均', 'DS', '勧告', '防衛中']
     ) + '\n'
   );
   process.stdout.write('\n## 階級ごと（通常・先輩なし）\n\n');

@@ -1471,7 +1471,8 @@
           key: m.key,
           label: m.label,
           note: m.note,
-          abilityCap: m.abilityCap,
+          abilityCap: m.abilityCap, // M1.6 からどのモードも100（画面には出さない）
+          growthRate: m.growthRate, // 経験値の基礎の倍率（通常 1.0。M1.6・T-170）
         }));
       case 'create':
         return config.styles.map((s) => ({ key: s.key, label: s.label, note: s.note, bonus: s.bonus.slice() }));

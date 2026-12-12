@@ -339,6 +339,18 @@ test('成長型は判明するまで view で null（docs/api.md 7節）', () =>
   }
 });
 
+test('モード選択の view.choices に、経験値の基礎の倍率（growthRate）と上限100が並ぶ（M1.6・T-170）', () => {
+  const choices = Dopa.engine.view(Dopa.engine.create({ seed: 37 })).choices;
+  assert.deepStrictEqual(plain(choices.map((c) => c.key)), plain(config.modes.map((m) => m.key)));
+  for (const c of choices) {
+    const m = config.modes.find((x) => x.key === c.key);
+    assert.strictEqual(c.growthRate, m.growthRate, c.key + ': growthRate が config と違う');
+    assert.strictEqual(c.abilityCap, config.abilityCap, c.key + ': 上限が100でない');
+    assert.strictEqual(c.note, m.note);
+  }
+  assert.strictEqual(choices.find((c) => c.key === 'normal').growthRate, 1);
+});
+
 test('選択の画面では、view.choices に選べるものが並ぶ', () => {
   let st = Dopa.engine.create({ seed: 37 });
   assert.strictEqual(Dopa.engine.view(st).choices.length, config.modes.length);

@@ -666,6 +666,24 @@ noDecline: ['technique'],
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const modes = [
 {
 key: 'normal',
@@ -691,9 +709,9 @@ key: 'easy',
 label: '接待',
 hugeMultiplier: 1.6,
 zoneRate: 0.20,
-growthRate: 0.95,
-abilityCap: 85,
-opponentOffset: -4,
+growthRate: 0.85,
+abilityCap: 100,
+opponentOffset: -6,
 injuryRate: 0.7,
 severeInjury: true,
 proTestTotal: 24,
@@ -703,16 +721,16 @@ adviceNoWinTerms: 3,
 geniusRate: 0.02,
 geniusBonus: 10,
 geniusHugeMultiplier: 1.5,
-note: '王座を獲りやすい代わりに、育つ選手は小粒になる',
+note: '王座を獲りやすい。もらえる経験値は少なめ',
 },
 {
 key: 'veryEasy',
 label: '超接待',
 hugeMultiplier: 2.5,
 zoneRate: 0.30,
-growthRate: 0.9,
-abilityCap: 75,
-opponentOffset: -12,
+growthRate: 0.7,
+abilityCap: 100,
+opponentOffset: -14,
 injuryRate: 0.5,
 severeInjury: false,
 proTestTotal: 20,
@@ -722,7 +740,7 @@ adviceNoWinTerms: 4,
 geniusRate: 0.20,
 geniusBonus: 5,
 geniusHugeMultiplier: 1.2,
-note: 'いちばん王座を獲りやすい。ドクターストップで終わらない',
+note: 'いちばん獲りやすく、ドクターストップがない',
 },
 ];
 
@@ -1686,7 +1704,12 @@ value += ctx.shift.opponentBonus;
 parts.classShift = ctx.shift.opponentBonus;
 }
 
-if (kind.big && ctx.mode.opponentOffset) {
+
+
+
+
+const isAmateur = ctx.kindKey === 'amaLocal' || ctx.kindKey === 'amaNational';
+if (!isAmateur && ctx.mode.opponentOffset) {
 value += ctx.mode.opponentOffset;
 parts.mode = ctx.mode.opponentOffset;
 }
@@ -4124,6 +4147,7 @@ key: m.key,
 label: m.label,
 note: m.note,
 abilityCap: m.abilityCap,
+growthRate: m.growthRate,
 }));
 case 'create':
 return config.styles.map((s) => ({ key: s.key, label: s.label, note: s.note, bonus: s.bonus.slice() }));
