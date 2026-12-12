@@ -1,6 +1,6 @@
 # ドパ拳 タスク一覧
 
-更新日：2026-12-12（M2 の T-207 のあと：宿題の片付け、T-220・T-221 を足して割り当て表を組み直した。その前に、ファイルの置き方、申し送り、割り当て表の回8・回28 の読むもの。計画は 2026-12-09。T-201〜T-219 と割り当て表）
+更新日：2026-12-12（M2 の T-210 のあと：宿題の片付け、T-222・T-223 を足して割り当て表を組み直した。T-213・T-216 の完了条件の直し。その前に、M2 の T-207 のあと：宿題の片付け、T-220・T-221 を足して割り当て表を組み直した。その前に、ファイルの置き方、申し送り、割り当て表の回8・回28 の読むもの。計画は 2026-12-09。T-201〜T-219 と割り当て表）
 
 持ち主：PM（M0 と M1.5 は PO が進めた）
 
@@ -120,7 +120,7 @@ M2 以降は、PO がすべてのエージェントを起動します（D-043、
 
 ## M2 画面の骨格
 
-計画：PM（2026-12-09）。PO が、この節の「割り当て表」の回の順にエージェントを起動する。2026-12-12：回1〜15（T-201〜T-207）が済んだ。T-207 のあとで PM が T-220（エンジンに言葉と値を足す、ジムの候補を引き直さない）と T-221（画面をそれに切り替える）を足し、割り当て表を組み直した（回16〜19 を足し、もとの回16〜40 は回20〜44 になった）。次は回16（T-220）。
+計画：PM（2026-12-09）。PO が、この節の「割り当て表」の回の順にエージェントを起動する。2026-12-12：回1〜15（T-201〜T-207）が済んだ。T-207 のあとで PM が T-220（エンジンに言葉と値を足す、ジムの候補を引き直さない）と T-221（画面をそれに切り替える）を足し、割り当て表を組み直した（回16〜19 を足し、もとの回16〜40 は回20〜44 になった）。続けて回16〜25（T-220・T-221・T-208〜T-210）が済んだ。T-210 のあとで PM が T-222（練習の画面の残りの言葉をエンジンに足す、怪我の重さの言い方を言い換える）と T-223（練習の画面をそれに切り替える）を足し、T-211 の前に入れた（回26〜29 を足し、前の回26〜44 は回30〜48 になった）。**次は回26（T-222）**。
 
 M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画面を通れる。全画面・全見本が e2e の4つの環境（幅320・360・390 と WebKit）で自己テストに合格し、基準画像がそろっている。基準画像を qa が見て、横スクロールや文字のはみ出しがない。
 
@@ -208,7 +208,7 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 
 - 読み込みの順は `src/ui/order.json`：`testapi.js` → `selftest.js` → `app.js` → `parts.js` → `timing.js` → `game.js` → `presets.js` → 画面のファイル → 画面の自己テスト。CSS は `src/styles/order.json`：`base.css` → `parts.css` → 画面の CSS。画面を足したら、両方に足す
 - 2回押しは `Dopa.ui.parts.confirmGroup` を使う（T-207。構えても画面の高さを変えない）。タップなしで進む画面は、待ち時間を `src/ui/timing.js` に足し、`Dopa.ui.game.live(data)` が真のときだけ進む（K3）
-- 言葉（キーごとに決まった表示名・ひとこと）は `Dopa.config` から、状態で決まる値と文は view から取る。画面に言葉の表を持たない（D-059。T-221 で今の画面の表を消す）
+- 言葉（キーごとに決まった表示名・ひとこと）は `Dopa.config` から、状態で決まる値と文は view から取る。画面に言葉の表を持たない（D-059。T-221 で T-207 までの画面の表を消した。練習の画面の仮の言葉は T-223 で消す。D-065）
 - 13px の目印は `data-label`（`parts.label`、`parts.header` の見出しに付く）。ボタンの文字は目印なしでも13px以上が検査される。主ボタン `data-primary` は、どの画面にも見えているものがちょうど1つ（全画面に共通の自己テスト）
 - 「準備中」の受け皿（`game.js` の中。画面のない局面に進んだとき）は T-217 で消す
 
@@ -227,7 +227,9 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | T-221 | 画面を T-220 の値に切り替える（言葉の表と引き算を消す。見た目は `gymrank:buried` の「挑戦の声」の数だけ変わる）。T-207 のあとで足した | dev-ui | 完了（2026-12-12。qa 合格） |
 | T-208 | 練習（1）：上の帯、リール7本、能力一覧、スピンで1期が進む | dev-ui | 完了（2026-12-12。qa 合格） |
 | T-209 | 練習（2）：上の帯の状態（ランカー、王者、無敗、劣化、軽傷）と「自分でやめる」 | dev-ui | 完了（2026-12-12。e2e の差し戻し1回のあと qa 合格） |
-| T-210 | 練習（3）：リールまわりの状態（埋もれ、ドパゾーン、伸びの内訳、試合なし、当たり年） | dev-ui | 完了（2026-12-12。qa 合格。「大当たり」の文字は D-062 で後続へ） |
+| T-210 | 練習（3）：リールまわりの状態（埋もれ、ドパゾーン、伸びの内訳、試合なし、当たり年） | dev-ui | 完了（2026-12-12。qa 合格。「大当たり」の文字は D-062 で後続へ＝T-222・T-223） |
+| T-222 | 練習の画面の残りの言葉をエンジンに足す（足すだけ。E14〜E19）。怪我の重さの言い方を言い換える（E18）。T-210 のあとで足した | dev-engine | 未着手 |
+| T-223 | 練習の画面を T-222 の言葉に切り替える（仮の言葉を消す、「大当たり」、内訳にゾーンと半減の行。見た目は `practice:hurt`・`nofight`・`crowded`・`lottery` が変わり、`practice:detail-extra` を足す）。T-210 のあとで足した | dev-ui | 未着手 |
 | T-211 | 試合（アマの大会、ふつうの試合、王座戦、防衛戦）。1期＝1タップをつなぐ | dev-ui | 未着手 |
 | T-212 | 知らせ（1）：プロテスト、昇格・ランキング、節目のまとめ | dev-ui | 未着手 |
 | T-213 | 知らせ（2）：怪我の知らせ（ドクターストップを含む）、移籍の話 | dev-ui | 未着手 |
@@ -485,6 +487,59 @@ T-202 と同じ型（足すだけ・乱数を引かない・イベントを変�
 | `practice:nofight` | 試合が組まれなかった期のスピンの直後 | 「今期は試合なし」と理由 |
 | `practice:lottery` | 出稽古ジムの大当たりの期 | 当たり年の知らせ（「大当たり」と練習の倍率） |
 
+#### T-222 練習の画面の残りの言葉をエンジンに足す、怪我の重さの言い方を言い換える（dev-engine）
+
+T-220 と同じ型（足すだけ・乱数を引かない）。D-062・D-063 の後続（D-065・D-066）。約束は `docs/api.md` 7節「M2 の T-210 のあとで足すもの（E14〜E19）」（PM が書き、2026-12-12 の記録のコミットに入れた）。画面のファイルには触らない（画面の切り替えは T-223）。T-210 のあとで足したタスク。
+
+触ってよいファイル：`src/engine/`、`tests/engine/`、`tests/helpers/`。
+
+見た目を変える画面：なし（画面のファイルは触らない）。ただし E18 で怪我の言い方の文字が config で変わるので、いまの画面のままでも `practice:hurt`・`practice:nofight`・`practice:crowded` の文字が変わる。**基準画像は T-222 では更新しない**（T-223 で画面の担当が配置を見直してから、T-223 の検証の回で e2e が更新する）。T-222 の検証では、e2e のこの3見本×5環境＝15枚だけが、怪我の言い方の所だけで食い違うことを qa が確かめる（ほかの基準画像が1枚でも食い違えば差し戻し）。
+
+1. 足すだけ：同じシードと同じ操作の並び（戻るを含んでよい）なら、足す前（HEAD）と、イベントの並びと中身、毎回の `apply` のあとの乱数の位置（`state.rng`）、state、view、`actions` が同じ。違ってよいのは次の2つだけ
+    - a. 足した項目：`gymLottery` のイベントの `tag`、`state.gym.lottery`・`view.gym.lottery` の `tag`
+    - b. 怪我の重さの言い方の文字（E18）：`injury` のイベントの `label`、`injury` の局面の待ち行列と `view.current` の `label`、`state.pending.injuryLabel`、`view.condition.injury.label`。旧→新の置き換え（軽傷→軽い怪我、中傷→重い怪我、重傷→ドクターストップ）で写せば一致する
+2. E14〜E19 のそれぞれが、下の表の「確かめ方」を満たす
+3. `config.injury.labels`（部位の言い方）と、`injury` のイベントの `note` はそのまま（画面は使わない。D-053・D-066）。`config.injury.severity` のキー・確率・効き方は変えない
+4. `tests/engine/` に E14〜E19 のテストがある（新しいファイルでよい）。T-220 の指紋（`tests/helpers/fingerprint.js`・`tests/engine/text-tables.test.js`）を取り直すときは、取り直す前に、HEAD との違いが条件1 の a・b だけであることを確かめ、どの指紋をなぜ取り直したかを報告に書く。`node --test tests/` が全部合格
+5. `node tools/sim.mjs` が 17/17 合格で、表の数字が足す前と同じ
+6. `docs/api.md` 7節 E14〜E19・8節と、実装の名前と形が合っている。約束を変えたいところがあれば、実装を変える前に報告に書く（PM が直す）
+7. ゲートは `node tools/gate.mjs --shot`（バランスを含む。e2e は回さない）。画面のファイルと `tests/e2e/` に触っていない。`--shot` の画面の自己テストが、言い方が変わっても通ること（画面は view と config から引いているので通るはず。通らなければ、直さずに報告に書く）
+
+| # | 確かめ方（完了条件2） |
+| --- | --- |
+| E14 | `config.growthParts` のキーが、いろいろなシード・モード・ジム（出稽古ジムを含む）の全部の `growthDetail` の `parts` のキー（`total` を除く）と、同じものを同じ順で持つ。言葉が T-210 の `screen-practice.js` の `partName` と同じ（成長型・ジムと序列・先輩・モード・怪我・階級変更・移籍・年齢・信頼） |
+| E15 | `config.growthExtras` が `zone`・`halved` の2つで、`label`・`effect` を持つ。`zone` の `effect` が「{`hugeTierFrom` の役の名前}以上×{`config.zone.hugeMultiplier`}」（いまは「特大以上×2.5」）、`halved` の `label` が「{`halfGrowthAt`}以上の半減」、`effect` が「×{`halfGrowthRate`}」。config の値を書き換えると文も変わる（数を2か所に書いていない）。`growthDetail` の `parts` と `total` は変わらない |
+| E16 | `config.career.noFightLabels` のキーが `buried`・`injury`・`hand`・`retake`。3モード×多数のシードで出た `fightResult`（`noFight`）の `reason` と `view.condition.noFight` の値の全部に言葉がある。`buried` が `config.gymRank.buried.label`、`injury` が `config.injury.severity` の `noFight` の行の `label`、`hand` が `glassHands` の `label` と同じ（元の値を書き換えると、こちらも変わる）。`retake` が「プロテストの再受験」 |
+| E17 | 出稽古ジムの `lottery` の3つに `tag`（`jackpot` 大当たり・`normal` ふつう・`miss` 外れ）。出稽古ジムの選手の全部の期で、`gymLottery` のイベントの `tag` が、その `key` の `tag` と同じ。`state.gym.lottery`・`view.gym.lottery` にも同じ `tag`。抽選の確率と結果（`key`）は HEAD と同じ（条件1） |
+| E18 | `config.injury.severity` の `label` が、`light` 軽い怪我・`mid` 重い怪我・`severe` ドクターストップ。キー・`rate`・効き方の値は HEAD と同じ。`view.condition.injury.label` と `injury` のイベントの `label` が新しい言葉。`buildCondition` の、古い state を言い方から引き直す所（`injuryLabel` から重さを探す所）が、新しい言葉でも重さを取り違えない |
+| E19 | `Dopa.save.bestTitleLabel(key)` が、`domestic`・`pacific`・`world`・`ranked`・`none`・知らないキーのそれぞれで `Dopa.record.bestTitleLabel(key)` と同じ。いろいろな選手の保存の記録の `bestTitle` で、結果カードの `view.result.bestTitleLabel` と同じ。state も乱数も使わない |
+
+#### T-223 練習の画面を T-222 の言葉に切り替える（dev-ui）
+
+練習の画面が仮に持っている言葉を消し、T-222 で足した config とイベントの値を出す（D-059・D-062・D-065）。当たり年の知らせに「大当たり」を出し（T-210 の完了条件5 の残り）、伸びの内訳にゾーンと半減の行を足す。怪我の言い方が長くなる（「中傷」→「重い怪我」）ので、知らせの多い見本の配置を見直す。新しい画面はない。T-210 のあとで足したタスク。
+
+触ってよいファイル：`src/ui/screen-practice.js`・`selftest-practice.js`・`src/ui/presets.js`・`src/styles/practice.css`・`tests/build/presets.test.js`。
+
+見た目を変える画面：変える `practice:hurt`（怪我の言い方）、`practice:nofight`（試合なしの理由の言い方）、`practice:crowded`（怪我の言い方と試合なしの理由）、`practice:lottery`（「大当たり」の札。合計が1を超える期に選び直してよい。D-063 (3)）。足す `practice:detail-extra`（内訳にゾーンと半減の行が出る）。変えてよい `practice:detail`・`practice:detail-hidden`（その見本の期にゾーンか半減の行が出るときだけ。行の名前は変わらない）。ほかの画面と見本は変えない（`practice`・`practice:stopped`・`practice:zone` なども）。
+
+1. 次のものが `src/ui/` からなくなる：`screen-practice.js` の `partName`、`noFightReason` の組み立て（再受験の仮の言葉、`config.injury.severity` の `noFight` の行を探す所、`config.perks` からガラスの拳を探す所）、冒頭のコメントの「仮に置いた言葉」
+2. 代わりに出すもの：内訳の行の名前と並びは `config.growthParts`（並びも config の順）、試合なしの理由は `config.career.noFightLabels[理由のキー]`、当たり年の短い言い方は `gymLottery` のイベントの `tag`
+3. 当たり年の知らせに、`tag`（大当たり・ふつう・外れ）と練習の倍率（`training`）を出す。抽選の中身の文（`label`）は、収まるなら出してよい（出すなら、幅320 でも折れ・はみ出しがない）
+4. 伸びの内訳に、倍率の行の下に `config.growthExtras` の行を添える：その期のイベントに `zoneEnter` か `zoneContinue` があれば `zone` の行（`label` と `effect`）、その期の `reelStopped` のどれかの `halved` が真なら `halved` の行。この2行は合計に入らないので、倍率の行と見分けがつく出し方にする（区切りの線、字の色など）。成長型が判明する前の「？」は変えない。ドパゾーンの札（リールの横）の文字も同じ言葉なので、`config.growthExtras` の `zone` の `label` から引いてよい
+5. 怪我の言い方は `view.condition.injury.label` のまま（T-222 で言葉が変わる）。画面に「軽い怪我」「重い怪我」「軽傷」「中傷」「重傷」を書かない
+6. 自己テストも、新しい値（config とイベント）と突き合わせる。消した表を自己テストに写さない。E15 の行が、イベントに当たるものがあるときだけ出ることを確かめる項目がある
+7. 幅320・360×560 でも、`practice:crowded`・`practice:lottery`・`practice:detail-extra` が1画面に収まり、横スクロール・はみ出し・重なり・`data-nowrap` の折れがない
+8. 【動き】は T-208〜T-210 から変えない（スピン、自動で進む、内訳の開閉、自分でやめる）。e2e の流れのテストがそのまま合格する
+9. 内訳の E15 の行に付けた目印の名前を報告に書く（PM が `docs/api.md` 9節に書く）
+
+| 見本 | 状態 | 基準画像に見えるべきもの |
+| --- | --- | --- |
+| `practice:hurt` | 軽い怪我の次の期、スピンの前（T-209 と同じ見本） | 知らせ「軽い怪我 今期の練習の伸び ×0.7」。ほかは T-209 の基準画像と同じ |
+| `practice:nofight` | 試合が組まれなかった期のスピンの直後（理由は前の期の重い怪我。T-210 と同じ見本） | 「今期は試合なし」「理由 重い怪我」。ほかは T-210 の基準画像と同じ |
+| `practice:crowded` | 帯と知らせがいちばん多い状態（T-210 と同じ見本） | 怪我の知らせ「重い怪我 … ×0.5」と「今期は試合なし 理由 重い怪我」、王座名と防衛の回数、年齢の印、「自分でやめる」、ドパゾーンの札、能力一覧、「スピン」がいちばん下。幅320×568 と 360×560 でも1画面 |
+| `practice:lottery` | 出稽古ジムの大当たりの期のスピンの直後。合計（「伸び×」）が1を超える期 | 当たり年の知らせ「大当たり」と「練習の伸び ×1.8」。「伸び×」が1より大きい |
+| `practice:detail-extra` | 内訳を開いたところ。その期がドパゾーン中で、80以上の半減がかかったリールがある | 倍率の行と合計、その下に見分けのつく形で「ドパゾーン 特大以上×2.5」と「80以上の半減 ×0.5」、閉じるボタン。1画面に収まる。見つからなければ、ゾーンの行と半減の行を別々の見本にしてよい（名前を報告に書く） |
+
 #### T-211 試合（dev-ui）
 
 見た目を変える画面：足す `fight`、`fight:amateur`、`fight:ko-loss`、`fight:title-win`、`fight:defense`。`practice` の見本は変えない。
@@ -528,14 +583,14 @@ T-202 と同じ型（足すだけ・乱数を引かない・イベントを変�
 
 見た目を変える画面：足す `injury`、`injury:stop`、`transfer`。
 
-1. `injury`：怪我の言い方は `view.current`（重傷はイベント）の `label`・`note` をそのまま出す。効き方（次の期の試合、練習、ランキング）と、回復力が怪我を防ぐことを出す
+1. `injury`：怪我の言い方は `view.current`（重傷はイベント）の `label` をそのまま出す（T-222 のあとは「重い怪我」「ドクターストップ」。D-066）。`note`（`config.injury.labels` の部位の言い方）は出さない（D-053。2026-12-12 に PM が直した。もとは「`label`・`note` をそのまま」）。効き方（次の期の試合、練習、ランキング）と、回復力が怪我を防ぐことを出す
 2. 【動き】重傷（ドクターストップ）は、試合のあとに `injury:stop` の形で出し、「次へ」で結果カードへ進む。軽傷では `injury` を出さない
 3. `transfer`：「断って残る」が主ボタンでいちばん下。「移籍する」は上の段で2回押し。【動き】どちらを押しても次の画面へ進む
 
 | 見本 | 状態 | 基準画像に見えるべきもの |
 | --- | --- | --- |
-| `injury` | 中傷 | 「怪我の知らせ」、怪我の言い方、効き方（次の期は試合がない、練習が下がる）、回復力の役割の1行、「次へ」 |
-| `injury:stop` | 重傷 | 「ドクターストップ」、ここで引退になること、名鑑に残らないこと。飾りのない静かな見た目 |
+| `injury` | 重い怪我（`mid`。もとの「中傷」） | 「怪我の知らせ」、怪我の言い方「重い怪我」、効き方（次の期は試合がない、練習が下がる）、回復力の役割の1行、「次へ」。部位の言い方は出ない |
+| `injury:stop` | ドクターストップ（`severe`。もとの「重傷」） | 「ドクターストップ」、ここで引退になること、名鑑に残らないこと。飾りのない静かな見た目 |
 | `transfer` | 移籍の話（プロ転向のとき） | 誘ってきたジムの名前、種類、★4項目。移ると今期の練習が下がることと序列が決め直しになること、断っても何も失わないこと。「移籍する」（上の段）、「断って残る」（いちばん下） |
 
 #### T-214 王座を獲ったあとの選択と、引退勧告（dev-ui）
@@ -592,6 +647,7 @@ T-202 の E1・E2 を使う。
 3. 「削除」はカードごとにあり、2回押し。【動き】2回押すと一覧から消える（M2 では画面の中だけ。保存は M3）
 4. 「タイトルへ戻る」が主ボタンで、画面の下に見えたまま。【動き】`title` の「選手名鑑」→ `book`、戻る → `title`
 5. M2 の本物の起動では、保存がないので0人で出る
+6. 最高位の表示名（カードと、先頭の通算の記録の最高位）は `Dopa.save.bestTitleLabel(key)` から取る（T-222 の E19。D-065）。画面に最高位の言葉の表を持たない。カードの言い方は `Dopa.ui.seniorCard`（`bestOf(config, key, label)` の `label` に、この値を渡す）
 
 | 見本 | 状態 | 基準画像に見えるべきもの |
 | --- | --- | --- |
@@ -675,27 +731,31 @@ T-203〜T-217 の検証の回で少しずつ伸ばしてきた `tests/e2e/` の�
 | 23 | T-209 の検証 | e2e → qa | — | 回22 | — | 共通の指示。新しい基準画像は25枚。`practice`・`practice:stopped` が変わっていたら、変わり方が「帯に場所を足した」だけかを見る |
 | 24 | T-210 | dev-ui | — | 回23 | 足す：`practice:buried`、`practice:zone`、`practice:detail`、`practice:nofight`、`practice:lottery`。変えてよい：`practice`、`practice:stopped`（同じ） | 読むもの：企画書2節（ドパゾーン、埋もれの期）・6節（出稽古ジム）・7節・17節の U4・V6 |
 | 25 | T-210 の検証 | e2e → qa | — | 回24 | — | 共通の指示。新しい基準画像は25枚 |
-| 26 | T-211 | dev-ui | — | 回25 | 足す：`fight`、`fight:amateur`、`fight:ko-loss`、`fight:title-win`、`fight:defense`。`practice` の見本は変えない | 読むもの：企画書8節・12節「王座」・17節の V2 |
-| 27 | T-211 の検証 | e2e → qa | — | 回26 | — | 共通の指示。`fight` はもう `SHORT_SCREENS` にある。新しい基準画像は25枚。e2e：1期＝1タップ（完了条件3・4）を流れのテストに足す |
-| 28 | T-212 | dev-ui | — | 回27 | 足す：`protest`、`protest:exempt`、`protest:fail`、`promote`、`promote:ranked`、`promote:challenge`、`milestone`、`milestone:many` | 読むもの：企画書8節「アマの大会」・10節・11節「特殊能力の継承」・12節。前の結果：T-206 の報告（見本の選手の作り方） |
-| 29 | T-212 の検証 | e2e → qa | — | 回28 | — | 共通の指示。e2e：`SHORT_SCREENS` に `protest`・`promote`・`milestone` を足す。新しい基準画像は40枚 |
-| 30 | T-213 | dev-ui | — | 回29 | 足す：`injury`、`injury:stop`、`transfer` | 読むもの：企画書6節「ジムの移籍」・9節。傷病名を出さないこと（`node tools/check.mjs`） |
-| 31 | T-213 の検証 | e2e → qa | — | 回30 | — | 共通の指示。e2e：`SHORT_SCREENS` に `injury`・`transfer` を足す。新しい基準画像は15枚 |
-| 32 | T-214 | dev-ui | — | 回31、回5 | 足す：`titlechoice`、`titlechoice:three`、`titlechoice:confirm`、`advice`、`advice:last`、`advice:hopeless`、`advice:champion` | 読むもの：企画書12節「防衛と、王座を獲ったあとの選択」「引退」・17節の V1、`docs/decisions.md` の D-040・D-041・D-056（`titleChoice` が出る期。`docs/api.md` 4節）。前の結果：T-202 の報告（E1・E2） |
-| 33 | T-214 の検証 | e2e → qa | — | 回32 | — | 共通の指示。e2e：`SHORT_SCREENS` に `titlechoice`・`advice` を足す。新しい基準画像は35枚 |
-| 34 | T-215 | dev-ui | — | 回33 | 足す：`honor`、`result`、`result:plain`、`result:stop`、`result:protest`、`result:long` | 読むもの：企画書12節「引退」・15節・17節「画面一覧」の結果カードの行 |
-| 35 | T-215 の検証 | e2e → qa | — | 回34 | — | 共通の指示。e2e：`SHORT_SCREENS` に `honor` を足す。新しい基準画像は25枚。流れのテストが `result` に着くようになる |
-| 36 | T-216 | dev-ui | — | 回35 | 足す：`book`、`book:some`、`book:full`、`book:delete`。`title` は変えない | 読むもの：企画書15節・17節、`docs/api.md` 8節。前の結果：T-206 の報告 |
-| 37 | T-216 の検証 | e2e → qa | — | 回36 | — | 共通の指示。新しい基準画像は16枚 |
-| 38 | T-217 | dev-ui | — | 回37 | 足す：`howto`。`title` は変えない | 読むもの：企画書17節「画面一覧」の遊び方の行、14節の最後の文。数字は config が正（`docs/decisions.md` の D-026〜D-028） |
-| 39 | T-217 の検証 | e2e → qa | — | 回38 | — | 共通の指示。新しい基準画像は4枚。「準備中」の受け皿が残っていないこと |
-| 40 | T-218 | e2e | — | 回39 | なし | 読むもの：企画書17節「始めるまでの『戻る』」と V2、ここまでの流れのテスト。基準画像は足さない・変えない |
-| 41 | T-218 の検証 | qa | — | 回40 | — | テストを読んで、完了条件1〜7 を確かめているかを見る。自分でも `npm run e2e` を回して合格を見る。`node tools/gate.mjs --quick` |
-| 42 | T-219 | qa | — | 回41 | — | `node tools/gate.mjs`（全部）。幅320の基準画像を全部見る |
-| 43 | M2 の記録 | pm | — | 回42 の合格 | — | このファイルの状態、`docs/decisions.md`（この節の「PM が決めたこと」のうち PO が認めたもの）、M3 の計画の下ごしらえ（申し送り） |
-| 44 | M2 の状況 | pmo | — | 回43 | — | `docs/status.md` を、次のセッションが読める形にする |
+| 26 | T-222 | dev-engine | — | 回25 | なし（画面のファイルは触らない。E18 で `practice:hurt`・`nofight`・`crowded` の怪我の言い方の文字が変わるが、基準画像は T-223 の検証の回29 で更新する） | 読むもの：`docs/api.md` 6節の「実物に合わせた細部」・7節「M2 の T-210 のあとで足すもの（E14〜E19）」・8節「最高位の表示名」、`docs/decisions.md` の D-062・D-063・D-065・D-066、言葉を写す元として `src/ui/screen-practice.js` の `partName`・`noFightReason`（読むだけ）。乱数の進み方を変えないこと。ゲートは `node tools/gate.mjs --shot`（バランスを含む。e2e は回さない）。T-220 の指紋を取り直すなら、完了条件4 のとおり理由を報告に書く |
+| 27 | T-222 の検証 | qa | — | 回26 | — | `node tools/gate.mjs`（全部。e2e を含む）。**e2e は `practice-hurt`・`practice-nofight`・`practice-crowded` の15枚（3見本×5環境）だけが食い違う見込み**：食い違った画像を自分の目で見て、違いが怪我の言い方の文字（とそれに押された配置）だけかを確かめる。ほかの基準画像が1枚でも食い違えば差し戻し。基準画像は更新しない（`git status --short tests/e2e/` が空のまま）。完了条件1 は、HEAD の `src/engine/` を作業フォルダの外に取り出して（`git archive` か `git show`。git の状態は変えない）、3モード×200シード（出稽古ジムの選手と、怪我をする選手を含む）で、イベント・毎回の `state.rng`・state・view・`actions` を比べ、違いが完了条件1 の a・b だけであることを確かめる（回17 の T-220 と同じやり方に、怪我の言い方の置き換えを足す）。E15・E16 は config の元の値を書き換えたエンジン（作業フォルダの外の写し）で文が変わることも見る。合格の判定に「e2e の15枚は T-223 で更新する」と書く。合格したら PO が `src/engine/`・`tests/engine/`・`tests/helpers/`・`dist/index.html`・`docs/qa/` をコミットする（`docs/api.md` は 2026-12-12 の PM の記録のコミットに入っている） |
+| 28 | T-223 | dev-ui | — | 回27 | 変える：`practice:hurt`・`practice:nofight`・`practice:crowded`（怪我の言い方と試合なしの理由）、`practice:lottery`（「大当たり」。期を選び直してよい）。足す：`practice:detail-extra`。変えてよい：`practice:detail`・`practice:detail-hidden`（ゾーンか半減の行が出る期のときだけ）。ほかは変えない | 読むもの：`docs/api.md` 7節 E14〜E18（「画面がやめるもの」の列）、`docs/decisions.md` の D-062・D-063・D-065・D-066、企画書7節・17節の U4。前の結果：T-222 の報告（実装の名前と形）。回26〜27 のあいだ、e2e の15枚（hurt・nofight・crowded）が食い違ったまま（T-222 で言葉が変わったため）なのは承知のうえ。`node tools/gate.mjs --quick --shot` で見る |
+| 29 | T-223 の検証 | e2e → qa | — | 回28 | — | 共通の指示。e2e：基準画像は `practice-hurt`・`practice-nofight`・`practice-crowded`・`practice-lottery` の20枚を更新し、`practice-detail-extra` の5枚を足す（見本を分けたら、その分）。`practice-detail`・`practice-detail-hidden` は、ゾーンか半減の行が出たときだけ更新してよい。ほかの基準画像が1枚でも変わったら、更新せずに差し戻しに書く。更新した画像は、旧と新を並べて、変わったのが完了条件の所だけかを見る。qa：完了条件1 の仮の言葉が `src/ui/` に残っていないことを読んで確かめる。`tests/static/ui-no-word-table.test.js` の言葉の一覧に、E14・E16〜E18 の言葉を足すかは qa が決める（足すなら、ほかの画面の文字と偶然に重なるものを理由つきで ALLOW に）。自己テストを壊して確かめる（E15 の行の出る・出ない、「大当たり」） |
+| 30 | T-211 | dev-ui | — | 回29 | 足す：`fight`、`fight:amateur`、`fight:ko-loss`、`fight:title-win`、`fight:defense`。`practice` の見本は変えない | 読むもの：企画書8節・12節「王座」・17節の V2 |
+| 31 | T-211 の検証 | e2e → qa | — | 回30 | — | 共通の指示。`fight` はもう `SHORT_SCREENS` にある。新しい基準画像は25枚。e2e：1期＝1タップ（完了条件3・4）を流れのテストに足す |
+| 32 | T-212 | dev-ui | — | 回31 | 足す：`protest`、`protest:exempt`、`protest:fail`、`promote`、`promote:ranked`、`promote:challenge`、`milestone`、`milestone:many` | 読むもの：企画書8節「アマの大会」・10節・11節「特殊能力の継承」・12節。前の結果：T-206 の報告（見本の選手の作り方） |
+| 33 | T-212 の検証 | e2e → qa | — | 回32 | — | 共通の指示。e2e：`SHORT_SCREENS` に `protest`・`promote`・`milestone` を足す。新しい基準画像は40枚 |
+| 34 | T-213 | dev-ui | — | 回33 | 足す：`injury`、`injury:stop`、`transfer` | 読むもの：企画書6節「ジムの移籍」・9節、`docs/decisions.md` の D-053・D-066（怪我の言い方は `label` だけ。T-222 から「重い怪我」「ドクターストップ」。部位の言い方 `note` は出さない）。傷病名を出さないこと（`node tools/check.mjs`） |
+| 35 | T-213 の検証 | e2e → qa | — | 回34 | — | 共通の指示。e2e：`SHORT_SCREENS` に `injury`・`transfer` を足す。新しい基準画像は15枚 |
+| 36 | T-214 | dev-ui | — | 回35、回5 | 足す：`titlechoice`、`titlechoice:three`、`titlechoice:confirm`、`advice`、`advice:last`、`advice:hopeless`、`advice:champion` | 読むもの：企画書12節「防衛と、王座を獲ったあとの選択」「引退」・17節の V1、`docs/decisions.md` の D-040・D-041・D-056（`titleChoice` が出る期。`docs/api.md` 4節）。前の結果：T-202 の報告（E1・E2） |
+| 37 | T-214 の検証 | e2e → qa | — | 回36 | — | 共通の指示。e2e：`SHORT_SCREENS` に `titlechoice`・`advice` を足す。新しい基準画像は35枚 |
+| 38 | T-215 | dev-ui | — | 回37 | 足す：`honor`、`result`、`result:plain`、`result:stop`、`result:protest`、`result:long` | 読むもの：企画書12節「引退」・15節・17節「画面一覧」の結果カードの行 |
+| 39 | T-215 の検証 | e2e → qa | — | 回38 | — | 共通の指示。e2e：`SHORT_SCREENS` に `honor` を足す。新しい基準画像は25枚。流れのテストが `result` に着くようになる |
+| 40 | T-216 | dev-ui | — | 回39 | 足す：`book`、`book:some`、`book:full`、`book:delete`。`title` は変えない | 読むもの：企画書15節・17節、`docs/api.md` 8節（最高位の表示名は `Dopa.save.bestTitleLabel`。T-222 の E19）・9節「画面どうしの部品」の `seniorCard`。前の結果：T-206 の報告 |
+| 41 | T-216 の検証 | e2e → qa | — | 回40 | — | 共通の指示。新しい基準画像は16枚 |
+| 42 | T-217 | dev-ui | — | 回41 | 足す：`howto`。`title` は変えない | 読むもの：企画書17節「画面一覧」の遊び方の行、14節の最後の文。数字は config が正（`docs/decisions.md` の D-026〜D-028） |
+| 43 | T-217 の検証 | e2e → qa | — | 回42 | — | 共通の指示。新しい基準画像は4枚。「準備中」の受け皿が残っていないこと |
+| 44 | T-218 | e2e | — | 回43 | なし | 読むもの：企画書17節「始めるまでの『戻る』」と V2、ここまでの流れのテスト。基準画像は足さない・変えない |
+| 45 | T-218 の検証 | qa | — | 回44 | — | テストを読んで、完了条件1〜7 を確かめているかを見る。自分でも `npm run e2e` を回して合格を見る。`node tools/gate.mjs --quick` |
+| 46 | T-219 | qa | — | 回45 | — | `node tools/gate.mjs`（全部）。幅320の基準画像を全部見る |
+| 47 | M2 の記録 | pm | — | 回46 の合格 | — | このファイルの状態、`docs/decisions.md`（この節の「PM が決めたこと」のうち PO が認めたもの）、M3 の計画の下ごしらえ（申し送り） |
+| 48 | M2 の状況 | pmo | — | 回47 | — | `docs/status.md` を、次のセッションが読める形にする |
 
-#### 検証の回の共通の指示（画面のタスク。回2 から回39 まで）
+#### 検証の回の共通の指示（画面のタスク。回2 から回43 まで。回27 の T-222 の検証は、エンジンのタスクなので qa だけ）
 
 e2e（先に起動する）：
 
@@ -767,8 +827,9 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | 2 | `docs/qa/shots/` をコミットし続けるか。e2e の基準画像（約310枚）と中身が重なる | e2e が回せるセッションではコミットしない（`.gitignore` は PO の持ち場） |
 | 3 | M3 の T-301「本物のエンジンとつなぐ」は、M2 で済む | M3 の計画のときに消す。M3 は保存（T-302）、通しの自動テスト（T-303）、保存まわりの e2e（T-304）になる |
 | 4 | 金満ジムの入門時の目安が、どの選手でも「エース0%・二番手以上0%」になり、確認が必ず出る（2000シードで、金満ジムが候補に出た1013回の全部）。天才型でも同じ | 画面は view の値をそのまま出す。目安として働いていないので、M5 の T-501 で見る（D-039 の続き） |
-| 5 | この計画の「PM が決めたこと」12件 | そのまま進め、回43（組み直す前の回39）で `docs/decisions.md` に書く |
+| 5 | この計画の「PM が決めたこと」12件 | そのまま進め、回47（2回組み直す前の回39）で `docs/decisions.md` に書く |
 | 6 | （2026-12-12、T-207 のあとで足した）選手作成の抽選も、抽選の結果から戻って「決定」し直すと引き直せる（PM がシード13で確かめた。同じ名前・同じスタイルでも別の体格と能力になる）。原因はジムの候補と同じ（D-060）。T-220 は PO の決定どおりジムの候補だけを直し、選手作成は変えない（完了条件3e） | 変えない。タイトルへ戻って「はじめる」を押せば新しいシードで選手作成からやり直せ（M3 の「前回と同じ設定で」も抽選は毎回やり直す。企画書3節）、戻るで引き直せても遊びは崩れない。ジムの候補は、抽選した選手を残したまま引き直せる点が違う。直すと決めるなら、戻るたびに乱数の位置も控えに戻す形にする（企画書17節「戻った先は、最初に来たときと同じ状態」により近く、ジムの候補もそれで引き直せなくなる）。返事が回16 より前なら T-220 の完了条件3e を置き換え、後なら小さなタスクを足す |
+| 7 | （2026-12-12、T-210 のあとで足した）怪我の重さの画面の言い方の言い換え（D-063 (2)。PM が決めた。D-066）：軽傷→「軽い怪我」、中傷→「重い怪我」、重傷→「ドクターストップ」。T-222 の E18 で config の `label` の文字を変える | この案で進める。変えるなら回26（T-222）の前に PO が言葉を返し、PO が T-222 の E18 の行と D-066 を写して直す（`CLAUDE.md` で PO が書いてよい直し）。企画書の言葉は PO が直す（申し送りの「PO（企画書の言葉）」の行） |
 
 **PO の返事（2026-12-09、D-048）**：1 は M3 に T-305 を足した。2 は `docs/qa/shots/` をリポジトリに入れないことにした（`.gitignore`。T-201 で消す必要はない）。3 は M3 の計画のときに PM が消す。4 は M5 で見るが、原因だけ T-202 のときに dev-engine に先に見させる（T-202 の指示に足す）。5 はそのまま進める。
 
@@ -790,11 +851,17 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（次に起動したとき）【済み 2026-12-12。D-058・D-059。エンジンに足す（T-220）ので、M3 の T-302 の完了条件は足さない】 | T-206 で入ったもの（qa の意見）：`docs/api.md` 8節に保存の記録の `createdAt`（ミリ秒の整数。UI が足し、エンジンは触らない）。9節に `data.saved`（create に渡した保存の記録。`game.act` が次の data へ持ち越す。M3 では `begin` が入れる）、`Dopa.ui.presets.seniorRecords(n)`・`SENIOR_PLANS`（T-216 の名鑑も使う）、`Dopa.ui.seniorCard`、`game.memo('seniors')`（選びかけの控え。PO の判断で、ジム選択から戻ったときも残す）。エンジン：`view.choices`（seniors）に `record`（w・l・d・ko）と `bestTitleLabel` を足すか決める（足せば画面の `data.saved` 引きと「国内ランカー」「ランカーに届かず」の写しが消える。足さないなら M3 の T-302 の完了条件に「begin が `data.saved` を渡す」を書く）。PO が 2026-12-12 に追記 |
 | PM（次に起動したとき）【済み 2026-12-12。D-058〜D-061】 | T-207 で入ったもの（PO が 2026-12-12 に指示）：`docs/api.md` 9節に `parts.confirmGroup`・`Dopa.ui.timing`・`game.live`・gym の `data.draft.armed`・ファイルの置き方の `timing.js`。エンジンに足す小さなタスク（T-220・T-221）の計画。ジムの候補の引き直し（PO の決定）。町ジムの名前（PO の決定。下の M5 の行） |
 | M5（T-502） | 町ジムの名前に「〇〇ジム」が出る（`config.gyms` の町ジムの `nameSuffixes` が `['ボクシングジム', 'ジム']`。企画書6節は「町ジムは『〇〇ボクシングジム』」）。企画書と実装の突き合わせのときに、どちらに合わせるかを決める（D-061。PO の決定）。config を直すと出る名前が変わり、見本の基準画像が動く |
-| PM（次に起動したとき） | `docs/api.md` 8節に `Dopa.record.bestTitleLabel(key) -> string`（王座なら titles の label、ranked と none は `belowTitleLabels`。結果カードと先輩選択が同じところから引く）を足す。7節 E8 の `record` に「`fights` も入る」と添える（T-220 の qa の意見）。PO が 2026-12-12 に追記 |
-| PM（次に起動したとき） | T-221 で変わったもの：`docs/api.md` 9節の `Dopa.ui.weightCard` は `METERS` をやめて `columns(config)`（列の名前と順は `config.weightClassTraits`）、`Dopa.ui.seniorCard.bestOf(config, key, label)`（`label` は呼ぶ側が渡す。先輩選択は `view.choices[].bestTitleLabel`）。7節 E6〜E12 の「画面がやめるもの」を済んだ形に。**T-216（名鑑）の前に決めること**：保存の記録から最高位の表示名を取る口（qa の案：名鑑の view に `bestTitleLabel` を入れる、または読み取りの口を api.md 2節に載せる。保存の形は変えない）。残した小さな課題（急がない）：`screen-gym.js`・`screen-gymrank.js` の文の中の立場の名前が `config.gymRank` の `label` と二重、`screen-weight.js` の `penaltyText` は画面に残っている、`selftest-seniors.js` が王座に届かない最高位の表示名を config と突き合わせていない。PO が 2026-12-12 に追記 |
-| PM（次に起動したとき） | T-208 で入ったもの（qa の意見：9節に足す）：`game.act(data, action, opts)` の opts `{ screen, draft }` と `game.proceed(data)`、practice の `draft { stopped: true }`（画面だけの状態）、待ち時間の場面 `practice`（ふつう 1600ms、動きを減らす設定で 600ms）と `timing.reduced()`、practice の目印 `data-step`（ready／stopped）・`data-auto`。PO の判断：「伸び×」は `growthDetail.parts.total` をそのまま出してよい（内訳の成長型は T-210 で「？」）。リールの指標名が語の途中で折れるのは D-055 の範囲、見た目の磨き込みは M4。M4 宛て：指標名の折れ（WebKit の「被弾/率」など1字残り）を磨く。PO が 2026-12-12 に追記 |
-| PM（次に起動したとき） | T-209 で入ったもの：`docs/api.md` 9節の「画面ごとの目印」に practice の行（帯 `data-band`・`data-top-actions`・`data-band-extra`、戦績 `data-record`・`data-ko`・`data-ranking`・`data-streak`、王座 `data-title`・`data-title-name`・`data-defenses`、劣化 `data-aging`・`data-down`、無敗 `data-undefeated`、知らせ `data-notices`・`data-notice="injury"`・`data-injury`・`data-injury-label`・`data-injury-rate`、`data-action="quit"`（2回押し。止まったリールでは出さない））。M5（T-501）宛て：劣化（DOWN・「下り坂」）を見るのがほぼ王者に限られる（王座のない選手は劣化の前に勧告で離れる。企画書13節は30歳を越えた王座なしの選手も書いている）。PO が 2026-12-12 に追記 |
-| PM（次に起動したとき） | D-062 の後続のタスク2つを計画する（番号、完了条件、割り当て表の回）。エンジン（T-220 と同じ型。足すだけ・乱数を引かない・イベントを変えない）：伸びの内訳の行の名前と並び（案 `config.growthParts = [{ key, label }]`）、試合なしの理由の言い方（案 `config.career.noFightLabels`。最低 `retake`）、出稽古ジムの抽選結果の短い言い方（案 `lottery[].tag`＝大当たり・ふつう・外れ）を `gymLottery` のイベントに入れる。画面：`screen-practice.js` の `partName` と再受験の仮の言葉を消して切り替え、当たり年の知らせに「大当たり」を出す。あわせて、企画書7節の「80以上の半減」とゾーンを内訳に出すか決める（いまは `growthDetail.parts` に入っていない）。T-210 の目印（`data-no-metric`・`data-tier-label`・`data-zone`・`data-zone-active`・`data-boost`・`data-detail`・`data-part*`・`data-detail-open`・`draft.detail`・`data-notice="nofight"|"lottery"`・`data-fit`）を api.md 9節に。PO が 2026-12-12 に追記 |
+| PM（次に起動したとき）【済み 2026-12-12。D-064（8節に書き、7節 E8 に `fights` を添えた）】 | `docs/api.md` 8節に `Dopa.record.bestTitleLabel(key) -> string`（王座なら titles の label、ranked と none は `belowTitleLabels`。結果カードと先輩選択が同じところから引く）を足す。7節 E8 の `record` に「`fights` も入る」と添える（T-220 の qa の意見）。PO が 2026-12-12 に追記 |
+| PM（次に起動したとき）【済み 2026-12-12。D-064・D-065。9節の2つの部品の口を直し、E6〜E12 を済んだ形にした。T-216 の前に決めること：名鑑は `Dopa.save.bestTitleLabel(key)`（T-222 の E19）を使う。残した小さな課題3件は下の「PM（回47）」の行へ移した】 | T-221 で変わったもの：`docs/api.md` 9節の `Dopa.ui.weightCard` は `METERS` をやめて `columns(config)`（列の名前と順は `config.weightClassTraits`）、`Dopa.ui.seniorCard.bestOf(config, key, label)`（`label` は呼ぶ側が渡す。先輩選択は `view.choices[].bestTitleLabel`）。7節 E6〜E12 の「画面がやめるもの」を済んだ形に。**T-216（名鑑）の前に決めること**：保存の記録から最高位の表示名を取る口（qa の案：名鑑の view に `bestTitleLabel` を入れる、または読み取りの口を api.md 2節に載せる。保存の形は変えない）。残した小さな課題（急がない）：`screen-gym.js`・`screen-gymrank.js` の文の中の立場の名前が `config.gymRank` の `label` と二重、`screen-weight.js` の `penaltyText` は画面に残っている、`selftest-seniors.js` が王座に届かない最高位の表示名を config と突き合わせていない。PO が 2026-12-12 に追記 |
+| PM（次に起動したとき）【済み 2026-12-12。D-064。M4 宛ての指標名の折れは下の M4 の行へ移した】 | T-208 で入ったもの（qa の意見：9節に足す）：`game.act(data, action, opts)` の opts `{ screen, draft }` と `game.proceed(data)`、practice の `draft { stopped: true }`（画面だけの状態）、待ち時間の場面 `practice`（ふつう 1600ms、動きを減らす設定で 600ms）と `timing.reduced()`、practice の目印 `data-step`（ready／stopped）・`data-auto`。PO の判断：「伸び×」は `growthDetail.parts.total` をそのまま出してよい（内訳の成長型は T-210 で「？」）。リールの指標名が語の途中で折れるのは D-055 の範囲、見た目の磨き込みは M4。M4 宛て：指標名の折れ（WebKit の「被弾/率」など1字残り）を磨く。PO が 2026-12-12 に追記 |
+| PM（次に起動したとき）【済み 2026-12-12。D-064。M5 宛ての劣化の件は下の M5 の行へ移した】 | T-209 で入ったもの：`docs/api.md` 9節の「画面ごとの目印」に practice の行（帯 `data-band`・`data-top-actions`・`data-band-extra`、戦績 `data-record`・`data-ko`・`data-ranking`・`data-streak`、王座 `data-title`・`data-title-name`・`data-defenses`、劣化 `data-aging`・`data-down`、無敗 `data-undefeated`、知らせ `data-notices`・`data-notice="injury"`・`data-injury`・`data-injury-label`・`data-injury-rate`、`data-action="quit"`（2回押し。止まったリールでは出さない））。M5（T-501）宛て：劣化（DOWN・「下り坂」）を見るのがほぼ王者に限られる（王座のない選手は劣化の前に勧告で離れる。企画書13節は30歳を越えた王座なしの選手も書いている）。PO が 2026-12-12 に追記 |
+| PM（次に起動したとき）【済み 2026-12-12。D-064〜D-066。T-222・T-223 を足し、割り当て表の回26〜29 にした。ゾーンと半減は内訳に添える行として出す（E15）。T-210 の目印は 9節に書いた】 | D-062 の後続のタスク2つを計画する（番号、完了条件、割り当て表の回）。エンジン（T-220 と同じ型。足すだけ・乱数を引かない・イベントを変えない）：伸びの内訳の行の名前と並び（案 `config.growthParts = [{ key, label }]`）、試合なしの理由の言い方（案 `config.career.noFightLabels`。最低 `retake`）、出稽古ジムの抽選結果の短い言い方（案 `lottery[].tag`＝大当たり・ふつう・外れ）を `gymLottery` のイベントに入れる。画面：`screen-practice.js` の `partName` と再受験の仮の言葉を消して切り替え、当たり年の知らせに「大当たり」を出す。あわせて、企画書7節の「80以上の半減」とゾーンを内訳に出すか決める（いまは `growthDetail.parts` に入っていない）。T-210 の目印（`data-no-metric`・`data-tier-label`・`data-zone`・`data-zone-active`・`data-boost`・`data-detail`・`data-part*`・`data-detail-open`・`draft.detail`・`data-notice="nofight"|"lottery"`・`data-fit`）を api.md 9節に。PO が 2026-12-12 に追記 |
+| PO（企画書の言葉）【2026-12-12 に PM が足した。D-066】 | 怪我の重さの画面の言い方を「軽い怪我」「重い怪我」「ドクターストップ」に言い換えた（T-222 の E18。もとは軽傷・中傷・重傷。「中傷」が悪口の意味にも読めるため。D-063 (2)）。`docs/game-design.md` で画面の言葉として出てくる所を直すかは PO が決める。PM の案：9節「怪我の重さ」の表の「重さ」の列（軽い怪我〔カット・打撲〕／重い怪我〔拳・肋骨の骨折〕／ドクターストップ〔目・頭部〕）、7節の表の怪我の行（「軽い怪我の翌期0.7、重い怪我の期0.5」）、9節の箇条（超接待の重傷、KO負けのあとの重傷、「軽傷は帯だけ」）、12節「ランキング」の「中傷の怪我で1つ下がる」、14節の表の「重傷（ドクターストップ）」、17節の画面一覧の怪我の知らせの行（「重い怪我とドクターストップのときだけ1画面。軽い怪我は帯だけ」）と V2 の「怪我（中傷以上）」、19節の3・5。企画書の部位の言い方（カット・打撲など）は企画書の説明として残してよい（画面には出さない。D-053） |
+| PM（次に起動したとき） | T-223 の報告で決まる、伸びの内訳の E15 の行（ゾーン・半減）の目印と、`practice:lottery` の当たり年の知らせの `tag` の目印を、`docs/api.md` 9節の practice の行に足す |
+| PM（回47 M2 の記録） | T-221 の qa が残した小さな課題（急がない。D-059 の表の外）：`screen-gym.js`（「エース N%・二番手以上 N%」）・`screen-gymrank.js` の文の中の立場の名前が `config.gymRank` の `label` と二重、`screen-weight.js` の `penaltyText` の言葉が画面に残っている、`selftest-seniors.js` が王座に届かない最高位の表示名を config と突き合わせていない。直すなら M3 の最初の画面のタスクに入れるか、M5 の T-502 に回すかを決める |
+| M4 | 練習のリールの指標名が語の途中で折れる（WebKit の「被弾/率」など1字残り、幅320の「サンドバッ/グ衝撃値」）。D-055 で許した範囲だが、見た目を磨く（T-208 の qa の申し送り） |
+| M5（T-501） | 劣化（DOWN・「下り坂」）を見るのがほぼ王者に限られる（王座のない選手は劣化の前に勧告で離れる。企画書13節は30歳を越えた王座なしの選手も書いている）。不変条件 I13 は満たしている（T-209 の qa の申し送り） |
+| M5（T-501） | 成長型が判明する前に伸びの内訳を開くと、合計とほかの行から成長型の倍率を割り出せる。D-063 (1) で許した（合計は伏せない）。遊んだ感じから見直してよい |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
