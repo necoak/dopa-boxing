@@ -289,6 +289,11 @@
       reject(events, 'unknownMode');
       return;
     }
+    // 抽選の結果は引いたときのモードに結びつく（D-066）。別のモードは引き直しを1回使うので、残りが0なら選べない
+    if (modeLocked(st, action.mode)) {
+      reject(events, 'modeLocked');
+      return;
+    }
     pushSnapshot(st);
     st.mode = action.mode;
     st.phase = 'create';
@@ -299,14 +304,32 @@
       reject(events, 'unknownStyle');
       return;
     }
-    pushSnapshot(st);
     const mode = modeOf(st);
     const info = rerollState(st);
+    const redraw = needsRedraw(st, mode.key);
+    // 局面 mode ではじくので、ふつうはここに来ない（state を作り替えたときの守り。D-066）
+    if (redraw && rerollCounts(st).left <= 0) {
+      reject(events, 'modeLocked');
+      return;
+    }
+    pushSnapshot(st);
+    if (redraw) {
+      // 記録と別のモードで決め直した：記録を捨てて、いまの乱数からこのモードで新しく引く。
+      // 引き直しを1回使う（D-066）。引き直しと同じく id は引き直さない。名前が空なら roll の中でおまかせの名前を引く
+      const rolled = Dopa.boxer.roll(rng, { name: action.name, style: action.style, mode });
+      setBoxer(st, info.last.id, rolled);
+      st.reroll = { used: info.used + 1, last: drawnRecord(info.last.id, rolled, mode.key) };
+      st.phase = 'created';
+      const counts = rerollCounts(st);
+      events.push({ type: 'boxerRerolled', used: counts.used, left: counts.left, max: counts.max });
+      pushBoxerCreated(st, events);
+      return;
+    }
     if (info.last) {
-      // 一度引いたあとに戻って決め直した：最後に引いた結果を使う（D-061・D-065）。
+      // 一度引いたあとに戻って、同じモードで決め直した：最後に引いた結果を使う（D-061・D-065・D-066）。
       // 引き直す前なら1回目の結果、引き直したあとなら最後に引き直した結果。
       // 抽選の乱数も id の乱数も引かない（引くと、戻るたびに無料で引き直せる）。
-      // 名前とスタイルは決め直したもの。スタイルの+5 と、天才型の分・上限（いまのモードの値）はかけ直す
+      // 名前とスタイルは決め直したもの。スタイルの+5 はかけ直す（モードは引いたときと同じなので、天才型の分・上限は変わらない）
       const last = info.last;
       const style = Dopa.boxer.style(action.style).key;
       setBoxer(st, last.id, {
@@ -327,7 +350,7 @@
       const id = 'b' + st.seed + '-' + rng.int(1000000);
       setBoxer(st, id, rolled);
       // 1回目の結果を覚える（乱数は引かない）。back で戻って決め直すと、これが出る（D-065）
-      st.reroll = { used: info.used, last: drawnRecord(id, rolled) };
+      st.reroll = { used: info.used, last: drawnRecord(id, rolled, mode.key) };
     }
     st.phase = 'created';
     pushBoxerCreated(st, events);
@@ -347,17 +370,18 @@
     const rolled = Dopa.boxer.roll(rng, { name: keep.name, style: keep.style, mode: modeOf(st) });
     rolled.name = keep.name;
     setBoxer(st, keep.id, rolled);
-    st.reroll = { used: info.used + 1, last: drawnRecord(keep.id, rolled) };
+    st.reroll = { used: info.used + 1, last: drawnRecord(keep.id, rolled, modeOf(st).key) };
     const counts = rerollCounts(st);
     events.push({ type: 'boxerRerolled', used: counts.used, left: counts.left, max: counts.max });
     pushBoxerCreated(st, events);
   }
 
   // 抽選で決まったもの（名前・スタイルを除く）の記録。能力はスタイルの+5 と天才型の分を足す前の base で持ち、
-  // 決め直したときに Dopa.boxer.compose でかけ直す
-  function drawnRecord(id, rolled) {
+  // 決め直したときに Dopa.boxer.compose でかけ直す。mode は引いたときのモード（D-066）
+  function drawnRecord(id, rolled, modeKey) {
     return {
       id,
+      mode: modeKey,
       height: rolled.height,
       reach: rolled.reach,
       reachKind: rolled.reachKind,
@@ -410,6 +434,18 @@
   // 引き直しの記録（M1.6 の前に作った state には無いので、無ければ 0 回とみなす）
   function rerollState(st) {
     return st.reroll || { used: 0, last: null };
+  }
+
+  // そのモードで createBoxer すると、記録を捨てて新しく引く（引き直しを1回使う）か（D-066）。
+  // 記録がない（まだ引いていない）なら false。mode を持たない記録（D-066 の前の途中の state）はどのモードとも結びつけない
+  function needsRedraw(st, modeKey) {
+    const last = rerollState(st).last;
+    return !!(last && last.mode !== undefined && last.mode !== modeKey);
+  }
+
+  // 局面 mode でそのモードを選べないか（記録と違うモードで、引き直しの残りが0。D-066）
+  function modeLocked(st, modeKey) {
+    return needsRedraw(st, modeKey) && rerollCounts(st).left <= 0;
   }
 
   function rerollCounts(st) {
@@ -1442,7 +1478,8 @@
     const canBack = !st.career && st.setupHistory && st.setupHistory.length > 0;
     switch (st.phase) {
       case 'mode':
-        for (const m of cfg().modes) out.push({ type: 'chooseMode', mode: m.key });
+        // 選べないモード（D-066 の modeLocked）は出さない。actions に出る操作は、はじかれない
+        for (const m of cfg().modes) if (!modeLocked(st, m.key)) out.push({ type: 'chooseMode', mode: m.key });
         break;
       case 'create':
         for (const s of cfg().styles) out.push({ type: 'createBoxer', style: s.key });
@@ -1619,6 +1656,9 @@
           note: m.note,
           abilityCap: m.abilityCap, // M1.6 からどのモードも100（画面には出さない）
           growthRate: m.growthRate, // 経験値の基礎の倍率（通常 1.0。M1.6・T-170）
+          // D-066（T-172）：選ぶと引き直しを1回使う（引いた選手と別のモード）か、残りが0で選べないか
+          usesReroll: needsRedraw(st, m.key),
+          locked: modeLocked(st, m.key),
         }));
       case 'create':
         return config.styles.map((s) => ({ key: s.key, label: s.label, note: s.note, bonus: s.bonus.slice() }));

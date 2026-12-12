@@ -3042,6 +3042,11 @@ if (!u().find(cfg().modes, action.mode)) {
 reject(events, 'unknownMode');
 return;
 }
+
+if (modeLocked(st, action.mode)) {
+reject(events, 'modeLocked');
+return;
+}
 pushSnapshot(st);
 st.mode = action.mode;
 st.phase = 'create';
@@ -3052,9 +3057,27 @@ if (!u().find(cfg().styles, action.style)) {
 reject(events, 'unknownStyle');
 return;
 }
-pushSnapshot(st);
 const mode = modeOf(st);
 const info = rerollState(st);
+const redraw = needsRedraw(st, mode.key);
+
+if (redraw && rerollCounts(st).left <= 0) {
+reject(events, 'modeLocked');
+return;
+}
+pushSnapshot(st);
+if (redraw) {
+
+
+const rolled = Dopa.boxer.roll(rng, { name: action.name, style: action.style, mode });
+setBoxer(st, info.last.id, rolled);
+st.reroll = { used: info.used + 1, last: drawnRecord(info.last.id, rolled, mode.key) };
+st.phase = 'created';
+const counts = rerollCounts(st);
+events.push({ type: 'boxerRerolled', used: counts.used, left: counts.left, max: counts.max });
+pushBoxerCreated(st, events);
+return;
+}
 if (info.last) {
 
 
@@ -3080,7 +3103,7 @@ const rolled = Dopa.boxer.roll(rng, { name: action.name, style: action.style, mo
 const id = 'b' + st.seed + '-' + rng.int(1000000);
 setBoxer(st, id, rolled);
 
-st.reroll = { used: info.used, last: drawnRecord(id, rolled) };
+st.reroll = { used: info.used, last: drawnRecord(id, rolled, mode.key) };
 }
 st.phase = 'created';
 pushBoxerCreated(st, events);
@@ -3100,7 +3123,7 @@ const keep = st.boxer;
 const rolled = Dopa.boxer.roll(rng, { name: keep.name, style: keep.style, mode: modeOf(st) });
 rolled.name = keep.name;
 setBoxer(st, keep.id, rolled);
-st.reroll = { used: info.used + 1, last: drawnRecord(keep.id, rolled) };
+st.reroll = { used: info.used + 1, last: drawnRecord(keep.id, rolled, modeOf(st).key) };
 const counts = rerollCounts(st);
 events.push({ type: 'boxerRerolled', used: counts.used, left: counts.left, max: counts.max });
 pushBoxerCreated(st, events);
@@ -3108,9 +3131,10 @@ pushBoxerCreated(st, events);
 
 
 
-function drawnRecord(id, rolled) {
+function drawnRecord(id, rolled, modeKey) {
 return {
 id,
+mode: modeKey,
 height: rolled.height,
 reach: rolled.reach,
 reachKind: rolled.reachKind,
@@ -3163,6 +3187,18 @@ for (const key of st.perks) events.push({ type: 'perkGained', perk: key, from: '
 
 function rerollState(st) {
 return st.reroll || { used: 0, last: null };
+}
+
+
+
+function needsRedraw(st, modeKey) {
+const last = rerollState(st).last;
+return !!(last && last.mode !== undefined && last.mode !== modeKey);
+}
+
+
+function modeLocked(st, modeKey) {
+return needsRedraw(st, modeKey) && rerollCounts(st).left <= 0;
 }
 
 function rerollCounts(st) {
@@ -4195,7 +4231,8 @@ const out = [];
 const canBack = !st.career && st.setupHistory && st.setupHistory.length > 0;
 switch (st.phase) {
 case 'mode':
-for (const m of cfg().modes) out.push({ type: 'chooseMode', mode: m.key });
+
+for (const m of cfg().modes) if (!modeLocked(st, m.key)) out.push({ type: 'chooseMode', mode: m.key });
 break;
 case 'create':
 for (const s of cfg().styles) out.push({ type: 'createBoxer', style: s.key });
@@ -4372,6 +4409,9 @@ label: m.label,
 note: m.note,
 abilityCap: m.abilityCap,
 growthRate: m.growthRate,
+
+usesReroll: needsRedraw(st, m.key),
+locked: modeLocked(st, m.key),
 }));
 case 'create':
 return config.styles.map((s) => ({ key: s.key, label: s.label, note: s.note, bonus: s.bonus.slice() }));
