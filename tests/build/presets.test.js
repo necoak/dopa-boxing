@@ -210,3 +210,111 @@ test('見本の仕組みの検出力：届かない・通らない・書き方�
   P.define('zz', 'loop', { seed: 1, steps: [{ repeat: { type: 'chooseMode', mode: 'normal' }, until: (v) => v.phase === 'create', max: 3 }], until: { phase: 'create' } });
   assert.equal(P.build('zz', 'loop', {}).steps, 1);
 });
+
+// ---- T-206 先輩選択（保存した選手の見本のデータを含む）----
+
+test('T-206：見本の保存した選手は、本物のエンジンを引退まで回して Dopa.save.toRecord で作ったもの（表の狙いどおり、決まった作成日時）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const max = Dopa.config.storage.maxBoxers;
+  assert.ok(P.SENIOR_PLANS.length >= max, `表が ${P.SENIOR_PLANS.length}人（上限 ${max}人に足りない）`);
+  const records = plain(P.seniorRecords(max));
+  assert.equal(records.length, max);
+  const ids = new Set();
+  const names = new Set();
+  records.forEach((r, i) => {
+    const plan = P.SENIOR_PLANS[i];
+    assert.ok(Dopa.save.isValid(r), `${i}人目が保存の形として読めない`);
+    assert.equal(r.bestTitle, plan.bestTitle, `${i}人目（シード ${plan.seed}）の最高位`);
+    assert.equal(r.ending, plan.ending, `${i}人目（シード ${plan.seed}）の引退の形`);
+    assert.equal(r.style, plan.style, `${i}人目のスタイル`);
+    assert.equal(typeof r.rank, 'string');
+    assert.ok(Number.isSafeInteger(r.createdAt), `${i}人目の作成日時`);
+    if (i > 0) assert.ok(r.createdAt > records[i - 1].createdAt, '作成日時は先頭ほど古い');
+    ids.add(r.id);
+    names.add(r.name);
+  });
+  assert.equal(ids.size, max, '選手の id が重なっている');
+  assert.equal(names.size, max, '名前が重なっている（見分けがつかない）');
+  // 保存の形を通しても同じ（名鑑 T-216 は Dopa.save.parse で読んだものを出す）
+  assert.deepEqual(plain(Dopa.save.parse(Dopa.save.serialize(records)).records), records);
+  // 先頭 n 人は、上限の人数のときの先頭 n 人と同じ選手（5人の見本は20人の見本の先頭5人）
+  assert.deepEqual(plain(P.seniorRecords(5)), records.slice(0, 5));
+  // 写しを返す（受け取った側が書き換えても、次に作るものは変わらない）
+  const copy = P.seniorRecords(1);
+  copy[0].name = 'x';
+  assert.equal(P.seniorRecords(1)[0].name, records[0].name);
+  // 何度作っても（別のページで作っても）同じ
+  assert.deepEqual(plain(load().ui.presets.seniorRecords(max)), records);
+  // 幅：王座経験者・王座なし・8文字の名前・特殊能力5つ・特殊能力なし・マイナス能力・勇退が入っている
+  const champion = (r) => Dopa.config.career.titles.some((t) => t.key === r.bestTitle);
+  assert.ok(records.some(champion) && records.some((r) => !champion(r)));
+  assert.ok(records.some((r) => Array.from(r.name).length === Dopa.config.create.nameMaxLength), '8文字の名前がいない');
+  assert.ok(records.some((r) => r.perks.length === Dopa.config.perks.max), '特殊能力が上限の選手がいない');
+  assert.ok(records.some((r) => r.perks.length === 0), '特殊能力のない選手がいない');
+  assert.ok(records.some((r) => r.perks.some((k) => Dopa.config.perks.minus.some((m) => m.key === k))), 'マイナス能力の選手がいない');
+  assert.ok(records.some((r) => r.ending === 'honorable'), '勇退した選手がいない');
+});
+
+test('T-206 の見本：seniors は保存0人、three は保存5人で3人を選びかけ、full は保存20人（上限）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['seniors', 'seniors:three', 'seniors:full']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const max = Dopa.config.storage.maxBoxers;
+  const champion = (c) => Dopa.config.career.titles.some((t) => t.key === c.bestTitle);
+
+  const none = P.build('seniors', null, { seed: SEED });
+  const v0 = Dopa.engine.view(none.state);
+  assert.equal(v0.phase, 'seniors');
+  assert.equal(v0.choices.length, 0, '保存0人');
+  assert.deepEqual(plain(none.saved), []);
+  assert.equal(none.draft, null);
+  // weight（既定）の選手が、適性のライト級を選んだところ
+  assert.equal(v0.boxer.name, Dopa.engine.view(P.build('weight', null, { seed: SEED }).state).boxer.name);
+  assert.equal(v0.boxer.weightClass, 'light');
+  // 0人でも先輩なしで進める
+  assert.ok(Dopa.engine.actions(none.state).some((a) => a.type === 'chooseSeniors'));
+  assert.ok(Dopa.engine.actions(none.state).some((a) => a.type === 'back'));
+
+  const three = P.build('seniors', 'three', { seed: SEED });
+  const v3 = Dopa.engine.view(three.state);
+  assert.equal(v3.choices.length, 5, '保存5人');
+  assert.deepEqual(plain(three.saved), plain(P.seniorRecords(5)), 'data.saved に保存した選手が入る');
+  assert.equal(three.draft.ids.length, 3, '3人を選びかけ');
+  assert.equal(three.draft.ids.length, Dopa.config.seniors.max, '選べる上限まで選んでいる（ほかは選べない見た目）');
+  for (const id of three.draft.ids) assert.ok(v3.choices.some((c) => c.id === id), `選びかけの ${id} が保存にない`);
+  const picked = three.draft.ids.map((id) => v3.choices.find((c) => c.id === id));
+  assert.ok(picked.some(champion) && picked.some((c) => !champion(c)), '王座経験者と王座なしを選んでいる');
+  assert.equal(new Set(picked.map((c) => c.affinity)).size, 3, '相性がばらけている');
+  // 選びかけを試しにかけると通り、合計（view.seniorBonus）は0より大きく、上限以下
+  const res = Dopa.engine.apply(three.state, { type: 'chooseSeniors', ids: three.draft.ids });
+  assert.ok(!res.events.some((e) => e.type === 'rejected'));
+  const bonus = Dopa.engine.view(res.state).seniorBonus;
+  assert.ok(bonus > 0 && bonus <= Dopa.config.seniors.totalCap, `合計 ${bonus}`);
+  // 上限を超える人数は通らない（画面は上限の次を選ばせない）
+  const over = Dopa.engine.apply(three.state, { type: 'chooseSeniors', ids: v3.choices.slice(0, Dopa.config.seniors.max + 1).map((c) => c.id) });
+  assert.ok(over.events.some((e) => e.type === 'rejected'));
+
+  const full = P.build('seniors', 'full', { seed: SEED });
+  const vf = Dopa.engine.view(full.state);
+  assert.equal(vf.choices.length, max, `保存 ${max}人（上限）`);
+  assert.equal(full.draft, null, '選んでいない');
+  assert.ok(vf.choices.some((c) => Array.from(c.name).length === Dopa.config.create.nameMaxLength), '8文字の名前の選手');
+  assert.ok(vf.choices.some(champion) && vf.choices.some((c) => !champion(c)), '王座経験者と王座なし');
+  // カードに出す戦績は data.saved から引く：view.choices の全員が保存の記録にある
+  for (const c of vf.choices) assert.ok(full.saved.some((r) => r.id === c.id), `${c.id} が保存の記録にない`);
+});
+
+test('T-206：見本の保存した選手（20人）を作る時間（読み込みのときではなく、見本を開くときに1回だけ作る）', () => {
+  const P = load().ui.presets;
+  const t0 = process.hrtime.bigint();
+  P.seniorRecords();
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const t1 = process.hrtime.bigint();
+  P.seniorRecords();
+  const again = Number(process.hrtime.bigint() - t1) / 1e6;
+  // 時間はこの環境での目安として出すだけ（落とす基準にはしない。速さは環境で変わる）
+  console.log(`# 保存した選手20人：初回 ${ms.toFixed(1)}ms、2回目（控え） ${again.toFixed(1)}ms`);
+  assert.ok(again <= ms + 50, '2回目も作り直している');
+});

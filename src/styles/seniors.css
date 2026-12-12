@@ -1,0 +1,354 @@
+/* 先輩選択の画面（T-206。src/ui/screen-seniors.js）。縦に動かしてよい画面。
+   画面全体は表示領域の高さちょうど（100dvh）。上の行に「戻る」と見出し、選べる人数の説明と自分のスタイル・階級。
+   その下のカードの一覧（.seniors-list.scroll）だけが中で縦に動き、画面の下の「合計」と主ボタンはいつも見えている（企画書 V1）。
+   カードは押すと選ばれ（赤コーナーの太枠と「選択中」の札）、もう一度押すと外れる。上限まで選ぶと、ほかのカードは灰色の地。
+   王座経験者のカードは金色の左の帯。カードはボタンなので、中の文字は全部 13px（--fs-label）以上。動きはない（M4）。 */
+
+.seniors {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+  /* 白い文字を載せる金色（var(--gold) より濃い。白い文字に対して 5.7:1） */
+  --gold-deep: #8a5e08;
+}
+
+.seniors-lead {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+.seniors-own {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+
+.seniors-own-value {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* カードの一覧：ここだけが縦に動く */
+.seniors-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 2px 4px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 保存した選手が0人のとき */
+.seniors-empty {
+  margin: auto 0;
+  padding: 16px 12px;
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  color: var(--ink-weak);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* ---- カード ---- */
+
+.sn-card {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 8px 12px 10px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-label);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sn-card:active { background: var(--bg); }
+.sn-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 王座経験者：金色の左の帯 */
+.sn-card-champion { border-left: 6px solid var(--gold); padding-left: 8px; }
+
+/* 選んだカード：赤コーナーの太枠 */
+.sn-card[data-selected] {
+  border-color: var(--red);
+  background: #fff4f5;
+  box-shadow: 0 0 0 2px var(--red);
+}
+
+/* 上限まで選んだあとの、選んでいないカード：灰色の地（文字の濃さは変えない） */
+.sn-card[aria-disabled="true"] {
+  border-style: dashed;
+  background: var(--bg);
+  cursor: default;
+}
+
+.sn-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sn-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 「選択中」の札。選んでいないときは場所だけ取っておく（押しても高さと並びが変わらない） */
+.sn-check {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--red);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 20px;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.sn-card[data-selected] .sn-check { visibility: visible; }
+
+.sn-rank {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.sn-rank-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sn-rank-value {
+  display: inline-block;
+  min-width: 24px;
+  border-radius: 4px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  line-height: 24px;
+  text-align: center;
+}
+
+.sn-rank-S .sn-rank-value { background: var(--gold-deep); }
+.sn-rank-A .sn-rank-value { background: var(--red); }
+.sn-rank-B .sn-rank-value { background: #b4532a; }
+.sn-rank-C .sn-rank-value { background: var(--win); }
+.sn-rank-D .sn-rank-value { background: var(--blue); }
+
+.sn-meta {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sn-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 2px;
+}
+
+.sn-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.sn-fact-name {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sn-fact-value {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sn-card-champion [data-best] { color: #7a5306; }
+
+/* 特殊能力：札を並べ、入りきらなければ次の行へ */
+.sn-perks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 4px;
+}
+
+.sn-perks .sn-fact-name { margin-right: 2px; }
+
+.sn-perk {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+/* レア：金色の枠 */
+.sn-perk-rare { border-color: var(--gold); background: #fff8e6; color: #6b4a05; }
+/* マイナス：灰色がかった赤の枠と字 */
+.sn-perk-minus { border-color: var(--lose); background: #fbf0f0; color: var(--lose); }
+
+.sn-perk-none {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 相性とボーナス：相性の言い方は折れてよい。ボーナスは右端に大きく */
+.sn-bonus-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line);
+}
+
+.sn-affinity {
+  min-width: 0;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: auto-phrase;
+}
+
+.sn-affinity-rate {
+  margin-left: 4px;
+  color: var(--ink-weak);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sn-bonus {
+  color: var(--red);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* ---- 画面の下：合計と主ボタン ---- */
+
+.seniors-foot {
+  flex: 0 0 auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.seniors-is-empty .seniors-foot { border-top: 0; }
+
+.seniors-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.seniors-total-name {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.seniors-total-value {
+  color: var(--red);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.seniors-total-cap {
+  margin-left: auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 主ボタン：赤コーナーの色 */
+.seniors-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.seniors-go span { white-space: nowrap; }
+.seniors-go:active { background: #a32840; }
+.seniors-go:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 幅320前後：余白を詰める */
+@media (max-width: 340px) {
+  .seniors { padding-left: 10px; padding-right: 10px; }
+  .sn-card { padding-left: 10px; padding-right: 10px; }
+  .sn-card-champion { padding-left: 6px; }
+}
+
+/* 選んだ王座経験者のカードも、左の帯は金色のまま */
+.sn-card-champion[data-selected] { border-left-color: var(--gold); }

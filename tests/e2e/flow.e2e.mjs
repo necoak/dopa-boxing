@@ -6,14 +6,16 @@
 // rejected で画面が変わらない、?seed=N が state.seed に入る。T-204：おまかせ、スタイルの選択、決定 → created、
 // created の戻る → create（入力が残る）、空のまま決定、created の次へ → 次の局面、?name=long の名前が1行に収まる。
 // T-205：weight でカードを押すと次の局面、weight の戻る → created、classchange の「変えない」は何も失わない、
-// いまと違う階級を押すと変わる、王座の返上を伴うときだけ2回押し）。
+// いまと違う階級を押すと変わる、王座の返上を伴うときだけ2回押し。T-206：先輩のカードを押すと選ばれ、もう一度で外れる、
+// 選べるのは config.seniors.max 人まで、合計は view の値（試しにかけた先の seniorBonus）、主ボタンの言い方、押すと次の局面、
+// 戻る → weight、次の局面から戻ると選びかけが残る、0人でも出す、一覧だけが中で動き主ボタンが下に見えたまま）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, SHORT_VIEWPORT, guard, waitReady } from './support.mjs';
 
 // 主ボタンを押し続けて通るはずの画面（順に。同じ画面が続いたら1つに数える）と、着く「準備中」の局面（phase）
-const ROUTE = { screens: ['title', 'mode', 'create', 'created', 'weight'], end: 'seniors' };
+const ROUTE = { screens: ['title', 'mode', 'create', 'created', 'weight', 'seniors'], end: 'gym' };
 const SEEDS = [1, 2, 3, 42, 20261212];
 const MAX_STEPS = 200; // 押す回数の上限（着かずに回り続けるのを止める）
 const WAIT_MS = 5_000; // 押したあと、#app が描き変わるのを待つ上限
@@ -455,9 +457,10 @@ async function openScreen(app, browser, query) {
 }
 
 // T-205 の完了条件3【動き】：created の「次へ」→ weight。weight の「戻る」→ created（選手はそのまま）。
-// weight でカードを押すと次の局面（先輩選択。まだ「準備中」）へ進み、押した階級が選手に入る。
+// weight でカードを押すと次の局面（先輩選択 seniors。T-206 で画面ができた）へ進み、押した階級が選手に入る。
 // 完了条件1・2：カードは view.choices の順、主ボタンは適性階級のうち軽いほう（view.choices の順で最初の適性）。
-// T-203 の完了条件4：「準備中」の受け皿の「戻る」は前の局面（weight）へ、「タイトルへ」は title へ。
+// T-206 の完了条件4・5【動き】：本物のゲーム（保存0人）でも seniors を出す（飛ばさない）。seniors の「戻る」→ weight。
+// T-203 の完了条件4：「準備中」の受け皿（T-206 からジム選択 gym）の「戻る」は前の局面（seniors）へ、「タイトルへ」は title へ。
 // タイトルからもう一度始めると、create の入力は空から（前のゲームの名前が残らない。T-204）
 test('flow weight back', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -482,12 +485,21 @@ test('flow weight back', async ({ app, browser }) => {
   await tap(browser, '#app [data-weight][data-primary]', 'weight の主ボタンのカード');
   let c = await readClass(browser);
   expect.soft({ unknown: c.unknown, screen: c.screen, phase: c.phase, weightClass: c.weightClass }, '主ボタンのカードを押したあと').toEqual({
-    unknown: 'seniors', screen: null, phase: 'seniors', weightClass: firstFit,
+    unknown: null, screen: 'seniors', phase: 'seniors', weightClass: firstFit,
   });
+  let s = await readSeniors(browser);
+  expect.soft({ cards: s.cards.length, empty: s.empty, primary: s.primary }, '本物のゲームの seniors（保存0人）').toEqual({ cards: 0, empty: true, primary: '先輩なしで進む' });
+  await tap(browser, '#app button[data-action="back"]', 'seniors の「戻る」');
+  c = await readClass(browser);
+  expect.soft({ screen: c.screen, unknown: c.unknown, phase: c.phase }, 'seniors の「戻る」のあと').toEqual({ screen: 'weight', unknown: null, phase: 'weightClass' });
+  await tap(browser, '#app [data-weight][data-primary]', 'もう一度主ボタンのカード');
+  await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', '「先輩なしで進む」');
+  c = await readClass(browser);
+  expect.soft({ unknown: c.unknown, screen: c.screen, phase: c.phase }, '「先輩なしで進む」のあと').toEqual({ unknown: 'gym', screen: null, phase: 'gym' });
   await tap(browser, '#app button[data-action="back"]', '「準備中」の「戻る」');
   c = await readClass(browser);
-  expect.soft({ screen: c.screen, unknown: c.unknown, phase: c.phase }, '「準備中」の「戻る」のあと').toEqual({ screen: 'weight', unknown: null, phase: 'weightClass' });
-  await tap(browser, '#app [data-weight][data-primary]', 'もう一度主ボタンのカード');
+  expect.soft({ screen: c.screen, unknown: c.unknown, phase: c.phase }, '「準備中」の「戻る」のあと').toEqual({ screen: 'seniors', unknown: null, phase: 'seniors' });
+  await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', 'もう一度「先輩なしで進む」');
   let now = await tap(browser, '#app button[data-action="title"]', '「準備中」の「タイトルへ」');
   expect.soft({ screen: now.screen, unknown: now.unknown }, '「準備中」の「タイトルへ」のあと').toEqual({ screen: 'title', unknown: null });
   await tap(browser, '#app [data-action="start"]', 'もう一度「はじめる」');
@@ -517,7 +529,7 @@ for (const t of WEIGHT_PRESETS) {
       await tap(browser, `#app button[data-weight="${card.key}"]`, `「${card.key}」のカード`);
       const c = await readClass(browser);
       expect.soft({ unknown: c.unknown, screen: c.screen, phase: c.phase, weightClass: c.weightClass }, `「${card.key}」を押したあと`).toEqual({
-        unknown: 'seniors', screen: null, phase: 'seniors', weightClass: card.key,
+        unknown: null, screen: 'seniors', phase: 'seniors', weightClass: card.key,
       });
     }
     const now = await look(browser);
@@ -664,6 +676,315 @@ test('flow classchange vacate', async ({ app, browser }) => {
   expect.soft({ title: c.title, weightClass: c.weightClass, classChanges: c.classChanges, abilities: c.abilities }, '構えたあとの「変えない」のあとの選手').toEqual({
     title: before.title, weightClass: before.weightClass, classChanges: before.classChanges, abilities: before.abilities,
   });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// ---- T-206 先輩選択 ----
+
+// 先輩のカード、合計、主ボタンと、エンジンの状態を読む。
+// want は、いま選ばれている組を chooseSeniors に試しにかけた先の view.seniorBonus（game.preview。画面が出すべき値）を、
+// %の小数1桁にしたもの。got は画面の「合計 +N%」の数
+const readSeniors = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const g = globalThis.Dopa.ui.game;
+  const cur = g.current();
+  const cfg = globalThis.Dopa.config.seniors;
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : null);
+  const num = (t) => (t === null ? null : Number(t.replace(/[^0-9.]/g, '')));
+  const pct = (rate) => Math.round(rate * 1000) / 10;
+  const cards = Array.from(app.querySelectorAll('[data-senior]'));
+  const ids = cards.filter((n) => n.hasAttribute('data-selected')).map((n) => n.getAttribute('data-senior'));
+  const choose = cur && cur.actions ? cur.actions.find((a) => a.type === 'chooseSeniors') : null;
+  const after = choose ? g.preview(cur, { type: 'chooseSeniors', ids }) : null;
+  const total = app.querySelector('[data-total]');
+  const primary = app.querySelectorAll('[data-primary]');
+  return {
+    screen: app.getAttribute('data-screen'),
+    unknown: app.getAttribute('data-screen-unknown'),
+    phase: cur ? cur.state.phase : null,
+    max: cfg.max,
+    cap: pct(cfg.totalCap),
+    capText: num(text(app.querySelector('[data-cap]'))),
+    cards: cards.map((n) => ({
+      id: n.getAttribute('data-senior'),
+      selected: n.hasAttribute('data-selected'),
+      pressed: n.getAttribute('aria-pressed'),
+      disabled: n.getAttribute('aria-disabled'),
+      bonus: num(text(n.querySelector('[data-bonus]'))),
+    })),
+    ids,
+    got: num(text(total)),
+    want: after ? pct(after.seniorBonus) : null,
+    viewBonus: cur && cur.view ? cur.view.seniorBonus : null,
+    chosen: cur && cur.state.seniors ? cur.state.seniors.map((s) => s.id) : null,
+    primaries: primary.length,
+    primary: primary.length ? text(primary[0]) : null,
+    empty: !!app.querySelector('[data-empty]'),
+    html: app.outerHTML,
+  };
+});
+
+const seniorsLabel = (n) => (n ? `先輩${n}人と進む` : '先輩なしで進む');
+
+// 選ばれている組・印・合計・主ボタンの言い方が、want の ids と合っているか（where は失敗のときの見出し）
+function expectPicked(s, ids, where) {
+  expect.soft(s.ids.slice().sort(), `${where}：選ばれているカード`).toEqual(ids.slice().sort());
+  expect.soft(s.cards.every((c) => c.pressed === (c.selected ? 'true' : 'false')), `${where}：aria-pressed が選ばれているかと合わない`).toBe(true);
+  const full = ids.length >= s.max;
+  expect.soft(
+    s.cards.filter((c) => c.disabled === 'true').map((c) => c.id).sort(),
+    `${where}：選べないカード（aria-disabled="true"。上限 ${s.max} 人まで選んだときの、選んでいないカード）`,
+  ).toEqual(full ? s.cards.filter((c) => !c.selected).map((c) => c.id).sort() : []);
+  expect.soft(s.got, `${where}：「合計」が、試しにかけた先の view.seniorBonus（${s.want}%）と違う`).toBe(s.want);
+  expect.soft(s.got <= s.cap, `${where}：「合計」${s.got}% が上限 ${s.cap}% を超える`).toBe(true);
+  expect.soft({ primaries: s.primaries, primary: s.primary }, `${where}：主ボタン`).toEqual({ primaries: 1, primary: seniorsLabel(ids.length) });
+}
+
+// 選べないカードを押す（aria-disabled のボタンは locator.tap が「押せるようになる」のを待つので、指の位置で押す）。
+// 一覧の中で見える所へ動かしてから、カードの真ん中を押す。真ん中に出ているのがそのカードであることも確かめる
+async function pressAt(browser, selector) {
+  const p = await browser.evaluate((sel) => {
+    const n = document.querySelector(sel);
+    n.scrollIntoView({ block: 'center' });
+    const r = n.getBoundingClientRect();
+    const x = Math.round(r.left + r.width / 2);
+    const y = Math.round(r.top + r.height / 2);
+    const hit = document.elementFromPoint(x, y);
+    return { x, y, hit: !!hit && n.contains(hit) };
+  }, selector);
+  expect(p.hit, `${selector} の真ん中に別のものが重なっている`).toBe(true);
+  await browser.mouse.move(p.x, p.y);
+  await browser.mouse.down();
+  await browser.mouse.up();
+  await pause(300);
+}
+
+// T-206 の完了条件3・4【動き】（見本 seniors:full：保存20人、選んでいない）：
+// カードを押すと選ばれ（data-selected・aria-pressed="true"）、合計と主ボタンの言い方が変わる。合計はいつも、選んでいる組を
+// chooseSeniors に試しにかけた先の view.seniorBonus と同じ（画面で足したり上限をかけたりしない）。
+// config.seniors.max 人まで選ぶと、ほかのカードは aria-disabled="true" になり、押しても選ばれない。
+// 選んだカードをもう一度押すと外れる。主ボタンを押すと chooseSeniors がかかって次の局面（gym。まだ「準備中」）へ進み、
+// エンジンの状態に選んだ先輩と合計が入る。そこから「戻る」→ seniors で選びかけが残る（PO の判断）。もう一度「戻る」→ weight
+test('flow seniors choose', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=seniors&preset=full`);
+  await waitReady(browser);
+  let s = await readSeniors(browser);
+  expect.soft({ screen: s.screen, phase: s.phase, cards: s.cards.length, max: s.max }, '開いた画面').toEqual({ screen: 'seniors', phase: 'seniors', cards: 20, max: 3 });
+  expect.soft(s.capText, '「上限」の数（config.seniors.totalCap）').toBe(s.cap);
+  expectPicked(s, [], '開いたとき');
+  const all = s.cards.map((c) => c.id);
+  const picks = [all[0], all[2], all[3]];
+
+  // 1人ずつ選ぶ
+  const ids = [];
+  for (const id of picks) {
+    await tap(browser, `#app [data-senior="${id}"]`, `カード ${id}`);
+    s = await readSeniors(browser);
+    ids.push(id);
+    expectPicked(s, ids, `${ids.length}人目 ${id} を押したあと`);
+  }
+  // 合計は1人ずつのボーナスの和か、上限（view の値をそのまま出していることは expectPicked が見る。ここは画面の数どうしの筋の確かめ）
+  const sum = Math.round(s.cards.filter((c) => c.selected).reduce((a, c) => a + c.bonus, 0) * 10) / 10;
+  expect.soft(Math.abs(s.got - Math.min(sum, s.cap)) <= 0.1, `3人の合計 ${s.got}% が、カードのボーナスの和 ${sum}%（上限 ${s.cap}%）と合わない`).toBe(true);
+
+  // 上限まで選んだあと：選んでいないカード（2枚目）を押しても選ばれない。画面も変わらない
+  const full = s;
+  await pressAt(browser, `#app [data-senior="${all[1]}"]`);
+  s = await readSeniors(browser);
+  expectPicked(s, ids, `上限のあとで ${all[1]} を押したあと`);
+  expect.soft(s.got, '上限のあとで押しても合計が変わった').toBe(full.got);
+  // いちばん下のカードも同じ（一覧の中を動かして押す）
+  await pressAt(browser, `#app [data-senior="${all[all.length - 1]}"]`);
+  s = await readSeniors(browser);
+  expectPicked(s, ids, `上限のあとで ${all[all.length - 1]} を押したあと`);
+
+  // 選んだカードをもう一度押すと外れる
+  await tap(browser, `#app [data-senior="${picks[1]}"]`, `もう一度 ${picks[1]}`);
+  s = await readSeniors(browser);
+  const left = [picks[0], picks[2]];
+  expectPicked(s, left, `${picks[1]} をもう一度押したあと`);
+  const kept = s;
+
+  // 主ボタン → 次の局面。エンジンに選んだ先輩と合計が入る
+  await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', `「${seniorsLabel(2)}」`);
+  s = await readSeniors(browser);
+  expect.soft({ unknown: s.unknown, screen: s.screen, phase: s.phase }, '主ボタンのあと').toEqual({ unknown: 'gym', screen: null, phase: 'gym' });
+  expect.soft((s.chosen || []).slice().sort(), 'エンジンの状態に入った先輩（state.seniors）').toEqual(left.slice().sort());
+  expect.soft(Math.round(s.viewBonus * 1000) / 10, '次の局面の view.seniorBonus が、画面に出ていた合計と違う').toBe(kept.got);
+
+  // 「準備中」の「戻る」→ seniors。選びかけが残る
+  await tap(browser, '#app button[data-action="back"]', '「準備中」の「戻る」');
+  s = await readSeniors(browser);
+  expect.soft({ screen: s.screen, unknown: s.unknown, phase: s.phase }, '「準備中」の「戻る」のあと').toEqual({ screen: 'seniors', unknown: null, phase: 'seniors' });
+  expectPicked(s, left, 'gym から戻ったあと');
+  expect.soft(s.got, 'gym から戻ったあとの合計').toBe(kept.got);
+  // 戻ったあとでも選び直せる（3人目を足すと上限に届く）
+  await tap(browser, `#app [data-senior="${picks[1]}"]`, `戻ったあとで ${picks[1]}`);
+  s = await readSeniors(browser);
+  expectPicked(s, picks, `戻ったあとで ${picks[1]} を押したあと`);
+  expect.soft(s.got, '戻ったあとで同じ3人を選んだ合計').toBe(full.got);
+
+  // seniors の「戻る」→ weight
+  await tap(browser, '#app button[data-action="back"]', 'seniors の「戻る」');
+  const c = await readClass(browser);
+  expect.soft({ screen: c.screen, unknown: c.unknown, phase: c.phase }, 'seniors の「戻る」のあと').toEqual({ screen: 'weight', unknown: null, phase: 'weightClass' });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-206 の完了条件3（見本 seniors:full）：ボーナスの大きい順に上限の人数まで選んでも、合計は view の値のまま（上限を超えない）。
+// カードのボーナスの和が上限を超える組なら、合計は上限ちょうどになる（画面が和をそのまま出していないこと）
+test('flow seniors cap', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=seniors&preset=full`);
+  await waitReady(browser);
+  let s = await readSeniors(browser);
+  const top = s.cards.slice().sort((a, b) => b.bonus - a.bonus).slice(0, s.max);
+  for (const t of top) await tap(browser, `#app [data-senior="${t.id}"]`, `カード ${t.id}`);
+  s = await readSeniors(browser);
+  expectPicked(s, top.map((t) => t.id), `ボーナスの大きい ${s.max} 人を選んだあと`);
+  const sum = Math.round(top.reduce((a, t) => a + t.bonus, 0) * 10) / 10;
+  if (sum > s.cap) expect.soft(s.got, `和 ${sum}% が上限を超える組の合計`).toBe(s.cap);
+  else expect.soft(Math.abs(s.got - sum) <= 0.1, `和 ${sum}% が上限 ${s.cap}% 以下の組の合計 ${s.got}%`).toBe(true);
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// 見本 seniors:full の収まり（見本の表「一覧が中で縦に動く形で、主ボタンが下に見えている。名前が枠に収まる」、K6・K8）：
+// ページ全体は縦にも横にも動かず、一覧（[data-list].scroll）だけが中で縦に動く。一覧をいちばん下まで動かしても、
+// 合計と主ボタンは画面の下に見えたまま（位置が変わらない）で、いちばん下のカードが一覧の中に見える。
+// 主ボタンは画面のいちばん下。どのカードの名前（8文字を含む）も1行で、切れず、カードの中に収まる（対照つき）
+test('flow seniors scroll', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=seniors&preset=full`);
+  await waitReady(browser);
+  const measure = () => browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const list = app.querySelector('[data-list]');
+    const primary = app.querySelector('[data-primary]');
+    const total = app.querySelector('[data-total]');
+    const cards = Array.from(app.querySelectorAll('[data-senior]'));
+    const box = (n) => {
+      const r = n.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) };
+    };
+    const inView = (n) => {
+      const r = n.getBoundingClientRect();
+      return r.top >= -0.5 && r.left >= -0.5 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5;
+    };
+    const l = list.getBoundingClientRect();
+    const last = cards[cards.length - 1].getBoundingClientRect();
+    // 主ボタンより下に、見えているものがない（主ボタンがいちばん下）。一覧の中のカードは一覧の枠で切られるので数えない
+    const below = Array.from(app.querySelectorAll('*')).filter((n) => {
+      if (n === primary || primary.contains(n) || n.contains(primary) || list.contains(n)) return false;
+      const r = n.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= primary.getBoundingClientRect().bottom - 0.5;
+    }).length;
+    return {
+      viewport: `${innerWidth}x${innerHeight}`,
+      isScroll: list.classList.contains('scroll'),
+      overflowY: getComputedStyle(list).overflowY,
+      listScrolls: list.scrollHeight > list.clientHeight + 1,
+      scrollTop: list.scrollTop,
+      pageV: document.documentElement.scrollHeight > innerHeight,
+      pageH: document.documentElement.scrollWidth > innerWidth,
+      primary: box(primary),
+      total: box(total),
+      primaryInView: inView(primary),
+      totalInView: inView(total),
+      listInView: inView(list),
+      lastInList: last.top >= l.top - 0.5 && last.bottom <= l.bottom + 0.5,
+      below,
+    };
+  });
+  const m0 = await measure();
+  expect.soft({ isScroll: m0.isScroll, scrollable: m0.overflowY === 'auto' || m0.overflowY === 'scroll', listScrolls: m0.listScrolls, scrollTop: m0.scrollTop, lastInList: m0.lastInList }, `${m0.viewport}：一覧が中で縦に動く形（開いたときは上から）`).toEqual({
+    isScroll: true, scrollable: true, listScrolls: true, scrollTop: 0, lastInList: false,
+  });
+  expect.soft({ pageV: m0.pageV, pageH: m0.pageH, primaryInView: m0.primaryInView, totalInView: m0.totalInView, listInView: m0.listInView, below: m0.below }, `${m0.viewport}：ページは動かず、合計と主ボタンが見えている`).toEqual({
+    pageV: false, pageH: false, primaryInView: true, totalInView: true, listInView: true, below: 0,
+  });
+  // 一覧をいちばん下まで動かす（指で動かすのと同じく、一覧の上でホイールを回す）
+  const at = await browser.evaluate(() => {
+    const r = document.querySelector('#app [data-list]').getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + Math.min(r.height / 2, 100)) };
+  });
+  await browser.mouse.move(at.x, at.y);
+  for (let i = 0; i < 40; i++) await browser.mouse.wheel(0, 400);
+  await pause(300);
+  const m1 = await measure();
+  expect.soft(m1.scrollTop > 0, `${m1.viewport}：ホイールで一覧が動かない`).toBe(true);
+  expect.soft({ lastInList: m1.lastInList, pageV: m1.pageV, primaryInView: m1.primaryInView, totalInView: m1.totalInView }, `${m1.viewport}：いちばん下まで動かしたあと`).toEqual({
+    lastInList: true, pageV: false, primaryInView: true, totalInView: true,
+  });
+  expect.soft({ primary: m1.primary, total: m1.total }, `${m1.viewport}：一覧を動かしたら合計か主ボタンが動いた`).toEqual({ primary: m0.primary, total: m0.total });
+  await app.screenshot(`seniors-full-bottom-${m1.viewport}`);
+  // いちばん下のカードを押せる（動かしたあとでも選べる）
+  await tap(browser, '#app [data-senior]:last-of-type', 'いちばん下のカード');
+  const s = await readSeniors(browser);
+  expect.soft(s.ids, 'いちばん下のカードを押したあと').toEqual([s.cards[s.cards.length - 1].id]);
+
+  // 名前の収まり
+  const names = await browser.evaluate(() => {
+    const out = [];
+    for (const card of document.querySelectorAll('#app [data-senior]')) {
+      const name = card.querySelector('[data-name]');
+      const n = name.getBoundingClientRect();
+      const b = card.getBoundingClientRect();
+      const cs = getComputedStyle(card);
+      const lh = parseFloat(getComputedStyle(name).lineHeight);
+      out.push({
+        text: name.textContent,
+        lines: Math.round(n.height / lh),
+        clipped: name.scrollWidth > name.clientWidth + 0.5,
+        inside: n.left >= b.left + parseFloat(cs.borderLeftWidth) - 0.5 && n.right <= b.right - parseFloat(cs.borderRightWidth) + 0.5,
+      });
+    }
+    // 対照：いちばん長い名前を3倍にすると、この測り方で「収まらない」と出ること。測ったあと元に戻す
+    const longest = Array.from(document.querySelectorAll('#app [data-senior] [data-name]')).sort((a, b) => Array.from(b.textContent).length - Array.from(a.textContent).length)[0];
+    const t = longest.textContent;
+    longest.textContent = t + t + t;
+    const card = longest.closest('[data-senior]');
+    const r = longest.getBoundingClientRect();
+    const lh = parseFloat(getComputedStyle(longest).lineHeight);
+    const control = longest.scrollWidth > longest.clientWidth + 0.5 || Math.round(r.height / lh) > 1 || r.right > card.getBoundingClientRect().right + 0.5;
+    longest.textContent = t;
+    return { out, control, max: globalThis.Dopa.config.create.nameMaxLength };
+  });
+  expect.soft(names.control, '対照：3倍の長さの名前が「収まらない」と出ない（測り方が効いていない）').toBe(true);
+  expect.soft(names.out.some((n) => chars(n.text) === names.max), `${names.max} 文字の名前の先輩がいない`).toBe(true);
+  expect.soft(names.out.filter((n) => n.lines !== 1 || n.clipped || !n.inside), '名前が1行で枠に収まらないカード').toEqual([]);
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// 見本 seniors（保存0人）：先輩がまだいないことの1行と、主ボタン「先輩なしで進む」がいちばん下。カードも合計もない。
+// 主ボタン → 次の局面（先輩なし）。完了条件5（0人でも出す）の本物のゲームでの確かめは flow weight back と flow primary
+test('flow seniors empty', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=seniors`);
+  await waitReady(browser);
+  const s = await readSeniors(browser);
+  expect.soft({ screen: s.screen, cards: s.cards.length, empty: s.empty, got: s.got, primaries: s.primaries, primary: s.primary }, '開いた画面').toEqual({
+    screen: 'seniors', cards: 0, empty: true, got: null, primaries: 1, primary: '先輩なしで進む',
+  });
+  const lowest = await browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const p = app.querySelector('[data-primary]');
+    const pb = p.getBoundingClientRect().bottom;
+    const back = app.querySelector('button[data-action="back"]');
+    return {
+      below: Array.from(app.querySelectorAll('*')).filter((n) => !(n === p || p.contains(n) || n.contains(p)) && n.getBoundingClientRect().height > 0 && n.getBoundingClientRect().top >= pb - 0.5).length,
+      inView: pb <= innerHeight + 0.5,
+      back: !!back,
+    };
+  });
+  expect.soft(lowest, '主ボタンがいちばん下で見えている、「戻る」がある').toEqual({ below: 0, inView: true, back: true });
+  await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', '「先輩なしで進む」');
+  const after = await readSeniors(browser);
+  expect.soft({ unknown: after.unknown, phase: after.phase, chosen: after.chosen, viewBonus: after.viewBonus }, '「先輩なしで進む」のあと').toEqual({ unknown: 'gym', phase: 'gym', chosen: [], viewBonus: 0 });
   const now = await look(browser);
   expect.soft([...now.problems, ...net]).toEqual([]);
 });

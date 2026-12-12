@@ -217,7 +217,7 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | T-203 | 進行の土台（エンジンの状態を持つ、phase で画面を選ぶ）とモード選択 | dev-ui | 完了（2026-12-12。qa 合格） |
 | T-204 | 見本の仕組みと、選手作成（入力・抽選の結果） | dev-ui | 完了（2026-12-12。qa 合格） |
 | T-205 | 階級選択と、階級の変更 | dev-ui | 完了（2026-12-12。qa 合格） |
-| T-206 | 先輩選択（保存した選手の見本のデータを含む） | dev-ui | 作業中 |
+| T-206 | 先輩選択（保存した選手の見本のデータを含む） | dev-ui | 完了（2026-12-12。qa 合格） |
 | T-207 | ジム選択と、序列の発表 | dev-ui | 未着手 |
 | T-208 | 練習（1）：上の帯、リール7本、能力一覧、スピンで1期が進む | dev-ui | 未着手 |
 | T-209 | 練習（2）：上の帯の状態（ランカー、王者、無敗、劣化、軽傷）と「自分でやめる」 | dev-ui | 未着手 |
@@ -721,6 +721,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（次に起動したとき）【済み 2026-12-12。D-057】 | `docs/api.md` 9節に T-203 で入ったものを書く（qa の意見：どれも足すべき）：目印 `data-label`（その要素と子孫の文字は13px以上。`button`・`[role="button"]` は目印なしでも同じ）と `data-primary` がどの画面にもちょうど1つ、`ui.hasScreen`・`ui.open`、`ui.game` の口（`frame`・`act`・`find`・`preview`・`begin`・`toTitle`・`screenFor`・`fresh`・`seedFor`・`current`）と data の形 `{ state, view, actions, events }`・rejected のとき `{ ok:false, reason }`・シードの決め方、進行が画面を移すとき `data-preset`・`data-preset-unknown`・`data-screen-unknown` を外すこと、`ui.parts`、「準備中」の受け皿は T-217 で消える暫定のもの。PO が 2026-12-12 に追記 |
 | PM（次に起動したとき） | `docs/api.md` 9節に T-204 で入ったものを書く（qa の意見：どれも足す）：`game.memo(name)`（画面だけが持つ入力の控え。`begin`・`toTitle` で空に戻る）、`Dopa.ui.presets` の口（`define`・`build`・`frame`・`forScreen`・`defaultFor`・`list`・`longName`）と書き付けの形（`seed`・`mode`・`saved`・`steps`（`repeat`/`until`/`max`）・`until`・`expect`・`longName`・`draft`）、DOM に触らず node から読める・届かなければ例外、`data.draft`、書き付けにシードがある見本は `?seed=` に従わない。「ファイルの置き方」の見本の行を `src/ui/presets.js` に。あわせて、〇〇の才（talent）の説明をエンジンの `view.perks[].note` に入れるか決める（いまは画面が config から文にしている。入れるなら次に `src/engine/` を触るタスクで）。PO が 2026-12-12 に追記 |
 | PM（次に起動したとき） | T-205 で入ったもの（qa の意見：どれも足す）：`docs/api.md` 9節に 2回押しの約束（`data-confirm` は押せる印、1回目で `data-armed` が立ち注意の文が替わっても画面の高さを変えない、別のカードで構えが移る、2回目で操作）、classchange の目印（`data-current`・`data-reason`・`data-training-rate`・`data-remaining`、カードの `data-weight`・`data-fit`）、`Dopa.ui.weightCard`（screen-weight.js にあり classchange も使う。読み込みは weight が先）。エンジン：`view.career` に階級変更の残りの回数（案 `classChangesLeft`）を足すか決める（いまは画面が `config.classShift.maxChanges - view.career.classChanges` を引いている。K5 には当たらないと qa が判定）。2回押しを `parts.js` の共通の部品にするかは T-207 で決める。PO が 2026-12-12 に追記 |
+| PM（次に起動したとき） | T-206 で入ったもの（qa の意見）：`docs/api.md` 8節に保存の記録の `createdAt`（ミリ秒の整数。UI が足し、エンジンは触らない）。9節に `data.saved`（create に渡した保存の記録。`game.act` が次の data へ持ち越す。M3 では `begin` が入れる）、`Dopa.ui.presets.seniorRecords(n)`・`SENIOR_PLANS`（T-216 の名鑑も使う）、`Dopa.ui.seniorCard`、`game.memo('seniors')`（選びかけの控え。PO の判断で、ジム選択から戻ったときも残す）。エンジン：`view.choices`（seniors）に `record`（w・l・d・ko）と `bestTitleLabel` を足すか決める（足せば画面の `data.saved` 引きと「国内ランカー」「ランカーに届かず」の写しが消える。足さないなら M3 の T-302 の完了条件に「begin が `data.saved` を渡す」を書く）。PO が 2026-12-12 に追記 |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存

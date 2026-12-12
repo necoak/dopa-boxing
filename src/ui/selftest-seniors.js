@@ -1,0 +1,119 @@
+'use strict';
+// 先輩選択の画面だけの自己テスト（T-206）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
+// 正は view（Dopa.ui.game.current() の data.view）・data.saved（保存の記録）・config。画面がそれをそのまま出しているかを見る。
+// 選ぶ・外す・上限・合計が変わる【動き】は、押して確かめる必要があるので e2e（tests/e2e/）が見る。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+
+  function text(node) {
+    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  }
+
+  function dataOf() {
+    const data = ui.game.current();
+    return data && data.view && data.view.phase === 'seniors' ? data : null;
+  }
+
+  function savedOf(data, id) {
+    for (const r of data.saved || []) if (r.id === id) return r;
+    return null;
+  }
+
+  // 割合の書き方（画面とは別に書く。0.045 → +4.5%）
+  function pct(rate) {
+    return '+' + String(Math.round(rate * 1000) / 10) + '%';
+  }
+
+  // カードが view.choices の順にそろい、7項目（名前・評価ランク・最高位・戦績・特殊能力・相性・ボーナス）が出ている
+  ui.registerSelfTest('先輩選択：カードが保存した選手の順に並び、7項目が出ている', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const choices = data.view.choices;
+    const cards = ctx.root.querySelectorAll('[data-senior]');
+    if (cards.length !== choices.length) return 'カードが ' + cards.length + '枚（view は ' + choices.length + '人）';
+    const titles = Dopa.config.career.titles;
+    for (let i = 0; i < cards.length; i++) {
+      const c = choices[i];
+      const card = cards[i];
+      const who = (i + 1) + '枚目';
+      if (card.getAttribute('data-senior') !== c.id) return who + 'の id が ' + card.getAttribute('data-senior') + '（view は ' + c.id + '）';
+      if (text(card.querySelector('[data-name]')) !== c.name) return who + 'の名前が違います';
+      if (text(card.querySelector('[data-rank]')) !== c.rank) return who + 'の評価ランクが「' + text(card.querySelector('[data-rank]')) + '」（view は ' + c.rank + '）';
+      const best = card.querySelector('[data-best]');
+      if (!best || best.getAttribute('data-best') !== c.bestTitle || !text(best)) return who + 'の最高位がありません';
+      const title = titles.filter((t) => t.key === c.bestTitle)[0];
+      if (title && text(best) !== title.label) return who + 'の最高位が「' + text(best) + '」（config は ' + title.label + '）';
+      if (!!title !== card.hasAttribute('data-champion')) return who + 'の王座経験者の印が違います';
+      const saved = savedOf(data, c.id);
+      if (!saved) return who + 'の保存の記録が data.saved にありません';
+      const r = saved.record;
+      const want = r.w + '勝' + r.l + '敗' + r.d + '分 ' + r.ko + 'KO';
+      if (text(card.querySelector('[data-record]')) !== want) return who + 'の戦績が「' + text(card.querySelector('[data-record]')) + '」（保存は ' + want + '）';
+      const perks = Array.prototype.map.call(card.querySelectorAll('[data-perk]'), (n) => n.getAttribute('data-perk'));
+      if (perks.join(',') !== c.perks.join(',')) return who + 'の特殊能力が ' + perks.join(',') + '（view は ' + c.perks.join(',') + '）';
+      if (!c.perks.length && !card.querySelector('[data-perk-none]')) return who + 'に特殊能力が「なし」と出ていません';
+      for (const n of card.querySelectorAll('[data-perk]')) if (!text(n) || text(n) === n.getAttribute('data-perk')) return who + 'の特殊能力 ' + n.getAttribute('data-perk') + ' の名前が出ていません';
+      const aff = card.querySelector('[data-affinity]');
+      if (!aff || aff.getAttribute('data-affinity') !== c.affinity || text(aff).indexOf(c.affinityLabel) !== 0) return who + 'の相性が「' + text(aff) + '」（view は ' + c.affinityLabel + '）';
+      if (text(card.querySelector('[data-bonus]')) !== pct(c.bonus)) return who + 'のボーナスが「' + text(card.querySelector('[data-bonus]')) + '」（view は ' + pct(c.bonus) + '）';
+    }
+    return { ok: true, detail: cards.length + '枚' };
+  }, { screen: 'seniors' });
+
+  // 選びかけ（見本は data.draft.ids）に印があり、合計は試しにかけた先の view.seniorBonus、主ボタンは人数を入れた言い方
+  ui.registerSelfTest('先輩選択：選んだカードに印、合計は view の値、主ボタンの言い方', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const ids = data.draft && Array.isArray(data.draft.ids) ? data.draft.ids : [];
+    const on = Array.prototype.map.call(ctx.root.querySelectorAll('[data-senior][data-selected]'), (n) => n.getAttribute('data-senior'));
+    if (on.slice().sort().join(',') !== ids.slice().sort().join(',')) return '選んだカードが ' + on.join(',') + '（狙いは ' + ids.join(',') + '）';
+    for (const n of ctx.root.querySelectorAll('[data-senior]')) {
+      const pressed = n.hasAttribute('data-selected') ? 'true' : 'false';
+      if (n.getAttribute('aria-pressed') !== pressed) return n.getAttribute('data-senior') + ' の aria-pressed が違います';
+    }
+    const primary = ctx.root.querySelectorAll('[data-primary]');
+    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const label = text(primary[0]);
+    const wantLabel = ids.length ? '先輩' + ids.length + '人と進む' : '先輩なしで進む';
+    if (label !== wantLabel) return '主ボタンが「' + label + '」（狙いは ' + wantLabel + '）';
+    if (!data.view.choices.length) return { ok: true, detail: label };
+    const after = ui.game.preview(data, { type: 'chooseSeniors', ids: ids });
+    if (!after) return '選んだ組が試しにかけられません';
+    const total = text(ctx.root.querySelector('[data-total]'));
+    if (total !== pct(after.seniorBonus)) return '合計が「' + total + '」（view は ' + pct(after.seniorBonus) + '）';
+    const full = ids.length >= Dopa.config.seniors.max;
+    for (const n of ctx.root.querySelectorAll('[data-senior]')) {
+      const disabled = n.getAttribute('aria-disabled') === 'true';
+      if (disabled !== (full && !n.hasAttribute('data-selected'))) return n.getAttribute('data-senior') + ' の「選べない」の印が違います';
+    }
+    return { ok: true, detail: '合計 ' + total + '・' + label };
+  }, { screen: 'seniors' });
+
+  // 一覧は中で縦に動く箱。主ボタンは画面の下に見えていて、いちばん下にある。0人のときは先輩がいないことの1行
+  ui.registerSelfTest('先輩選択：主ボタンが画面の下に見えている（一覧は中で動く）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const primary = ctx.root.querySelector('[data-primary]');
+    if (!primary) return '主ボタンがありません';
+    const r = primary.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight + 1) return '主ボタンが表示領域の外（' + Math.round(r.top) + '〜' + Math.round(r.bottom) + '）';
+    for (const n of ctx.root.querySelectorAll('#app *')) {
+      if (primary.contains(n) || n.contains(primary) || (n.parentElement && n.parentElement.closest('.scroll'))) continue;
+      const b = n.getBoundingClientRect();
+      if (b.height > 0 && b.bottom > r.bottom + 1) return n.tagName.toLowerCase() + '「' + text(n).slice(0, 12) + '」が主ボタンより下にあります';
+    }
+    if (data.view.choices.length) {
+      const list = ctx.root.querySelector('[data-list]');
+      if (!list || !list.classList.contains('scroll')) return '一覧が中で動く箱（.scroll）ではありません';
+      if (list.getBoundingClientRect().bottom > r.top + 1) return '一覧が主ボタンに重なっています';
+      return { ok: true, detail: '一覧の高さ ' + Math.round(list.clientHeight) + 'px・中身 ' + list.scrollHeight + 'px' };
+    }
+    const empty = ctx.root.querySelector('[data-empty]');
+    if (!text(empty)) return '先輩がまだいないことの1行がありません';
+    if (ctx.root.querySelector('[data-total]')) return '0人なのに合計が出ています';
+    return { ok: true, detail: text(empty) };
+  }, { screen: 'seniors' });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

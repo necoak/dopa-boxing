@@ -9,6 +9,9 @@
 //   - view    : Dopa.engine.view(state)。画面はこれを描く
 //   - actions : Dopa.engine.actions(state)。この中にない操作のボタンは出さない
 //   - events  : この状態に来たときの操作が返したイベント（起動直後や見本の既定は []）
+//   - saved   : （あれば）create に渡した保存した選手（Dopa.save の記録の配列。T-206）。エンジンの view にない
+//               保存の中身（先輩のカードの戦績など）を画面が読む。act が次の画面の data へ持ち越す。
+//               M2 の本物の起動では保存を読まないのでない（M3 の T-302 で begin が保存を読んで入れる）
 //   作るのは game.frame(state, events)。見本も同じ形で作る（T-204 の見本の仕組みはこれに合わせる）。
 //
 // 画面からの進め方
@@ -119,9 +122,10 @@
     doc.documentElement.removeAttribute('data-preset');
   }
 
-  // 状態の局面の画面を描く。画面がまだなければ「準備中」
-  function go(state, events) {
+  // 状態の局面の画面を描く。画面がまだなければ「準備中」。saved は前の data から持ち越す保存した選手（あれば）
+  function go(state, events, saved) {
     const data = frame(state, events);
+    if (saved) data.saved = saved;
     const root = doc.getElementById('app');
     clearMarks(root);
     const name = screenFor(state.phase);
@@ -168,7 +172,7 @@
     const res = engine().apply(data.state, action);
     const rejected = rejectedOf(res.events);
     if (rejected) return { ok: false, reason: rejected.reason };
-    go(res.state, res.events);
+    go(res.state, res.events, data.saved);
     return { ok: true };
   }
 

@@ -9,7 +9,9 @@
 //   define('画面名', '見本名' | null, {
 //     seed: 整数,            // 省略可。省いたら呼び出し側のシード（画面では game.seedFor(true)。?seed= があればそれ）
 //     mode: 'normal',        // 省略可。あれば最初に { type: 'chooseMode', mode } をかける
-//     saved: [...],          // 省略可。Dopa.engine.create の saved（先輩に選べる保存した選手）
+//     saved: [...] | function () { return [...]; },
+//                            // 省略可。Dopa.engine.create の saved（先輩に選べる保存した選手）。関数なら作るときに呼ぶ
+//                            // （保存した選手はエンジンを引退まで回して作るので、読み込みのときではなく開くときに作る。T-206）
 //     steps: [操作, ...],    // 操作の並び。1つずつ Dopa.engine.apply にかける（rejected が返ったら例外）
 //                            //   - 操作のオブジェクト（docs/api.md 5節）。createBoxer で name を省くと、
 //                            //     Dopa.engine.suggestName(state, 0) の名前を入れる（8文字の見本では8文字の名前）
@@ -19,12 +21,16 @@
 //     until: { phase: '局面' } | function (view, events) { ... },  // 止める条件。最後にここへ着いていなければ例外
 //     expect: function (view, events) { return true | '理由'; },    // 省略可。狙った状態か（届いても違えば例外）
 //     longName: true,        // 省略可。選手の名前を8文字にする（?name=long と同じ）
-//     draft: { name, style },// 省略可。画面だけが持つ入力（選手作成の入力欄など）。name に LONG を書くと8文字の名前
+//     draft: { name, style } | function (view, events) { return { ... }; },
+//                            // 省略可。画面だけが持つ入力（選手作成の入力欄、先輩選択の選びかけ ids など）。
+//                            // name に LONG を書くと8文字の名前。関数なら、止めたあとの view とイベントから作る（T-206）
 //   });
 //
-// 作った結果：build(画面名, 見本名, opts) -> { state, events, draft }
+// 作った結果：build(画面名, 見本名, opts) -> { state, events, draft, saved, steps }
 //   - state  : 最後の操作のあとのエンジンの状態。events : 最後の操作が返したイベント（操作がなければ []）
-//   - 画面には frame(画面名, 見本名, ctx) で { state, view, actions, events }（src/ui/game.js の data。draft があれば足す）を渡す
+//   - saved  : create に渡した保存した選手（Dopa.save.toRecord の形の配列。なければ []）
+//   - 画面には frame(画面名, 見本名, ctx) で { state, view, actions, events }（src/ui/game.js の data。draft があれば足す。
+//     saved があれば data.saved に足す。進行（game.act）が次の画面へ持ち越す）を渡す
 //   - opts は { seed: 省いたときのシード, longName: 真偽 }
 //
 // 8文字の名前（docs/api.md 9節「?name=long」）：画面に名前の表を持たないので、Dopa.engine.suggestName の名前を
@@ -32,6 +38,13 @@
 // 8文字にしても乱数の進み方は変わらない（docs/api.md 3節 suggestName の注意）。tests/build/presets.test.js が確かめる。
 //
 // 時刻・固定していない乱数を使わない。同じ書き付けとシードなら、何度作っても同じ状態になる（K3）。
+//
+// 見本の「保存した選手」（T-206。名鑑 T-216 も同じものを使う）：seniorRecords(n) -> [record]
+//   本物のエンジンを、下の表 SENIOR_PLANS の決まったシード・スタイル・進め方で引退まで回し、Dopa.save.toRecord で作る
+//   （手で書かない）。作成日時（createdAt。エンジンは時刻に触らないので UI が足す。docs/api.md 8節）は、
+//   SENIOR_CREATED_FROM から1件ごとに1日ずつ進めた決まった日時（ミリ秒）。先頭ほど古い。
+//   n 件は表の先頭から n 件（5人の見本は20人の見本の先頭5人と同じ選手）。上限は config.storage.maxBoxers（20）。
+//   1ページの中では1回だけ作って控え、呼ぶたびに写し（JSON の写し）を返す。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -97,7 +110,8 @@
     const seed = spec.seed !== undefined ? spec.seed : o.seed;
     if (seed === undefined || seed === null) throw new Error('見本のシードが決まっていません: ' + key);
 
-    let state = e.create({ seed: seed, saved: spec.saved || [] });
+    const saved = typeof spec.saved === 'function' ? spec.saved() : spec.saved || [];
+    let state = e.create({ seed: seed, saved: saved });
     let events = [];
     let count = 0;
 
@@ -143,10 +157,10 @@
 
     let draft = null;
     if (spec.draft) {
-      draft = Object.assign({}, spec.draft);
+      draft = Object.assign({}, typeof spec.draft === 'function' ? spec.draft(view, events) : spec.draft);
       if (draft.name === LONG) draft.name = longName(state);
     }
-    return { state: state, events: events, draft: draft, steps: count };
+    return { state: state, events: events, draft: draft, saved: saved, steps: count };
   }
 
   // 画面に渡す data（src/ui/game.js の { state, view, actions, events }。draft があれば足す）。ブラウザで画面のファイルが使う
@@ -155,6 +169,7 @@
     const built = build(screen, preset, { seed: ui.game.seedFor(true), longName: params.name === 'long' });
     const data = ui.game.frame(built.state, built.events);
     if (built.draft) data.draft = built.draft;
+    if (built.saved.length) data.saved = built.saved;
     return data;
   }
 
@@ -181,7 +196,120 @@
     return keys.map((key) => ({ key: key, screen: table[key].screen, preset: table[key].preset, spec: table[key] }));
   }
 
-  ui.presets = { define: define, build: build, frame: frame, forScreen: forScreen, defaultFor: defaultFor, list: list, longName: longName, LONG: LONG };
+  // =========================================================================
+  // 見本の「保存した選手」（T-206。名鑑 T-216 も同じものを使う）
+  // =========================================================================
+
+  // 引退まで回す進め方（見本の選手を作るためだけ。ルールは持たない。出せる操作から選ぶ）
+  //   retire : 勇退できるときは勇退、できなければ防衛。引退勧告は受ける
+  //   climb  : 上の王座へ挑めるときは返上して挑む。ほかは retire と同じ
+  //   refuse : 勇退せずに防衛を続け、引退勧告は断る（断り続けるとジムを離れる。年齢上限まで行くこともある）
+  //   どれも、プロテストの再受験は受け、移籍の話は断り、階級の変更は「変えない」
+  function retirePolicy(kind) {
+    return function (view, actions) {
+      const pick = (test) => {
+        for (const a of actions) if (test(a)) return a;
+        return null;
+      };
+      const yes = view.phase === 'proTest' || (view.phase === 'advice' && kind !== 'refuse');
+      return (
+        pick((a) => a.type === 'spin') ||
+        pick((a) => a.type === 'next') ||
+        (kind === 'climb' ? pick((a) => a.type === 'titleAction' && a.choice === 'moveUp') : null) ||
+        (kind !== 'refuse' ? pick((a) => a.type === 'titleAction' && a.choice === 'retire') : null) ||
+        pick((a) => a.type === 'titleAction' && a.choice === 'defend') ||
+        pick((a) => a.type === 'cancel') ||
+        pick((a) => a.type === 'answer' && a.yes === yes)
+      );
+    };
+  }
+
+  // 保存した選手の表（先頭から使う）。シードは node で探した（docs/backlog.md M2 の申し送り：バランスの値を動かしたら探し直す。
+  // tests/build/presets.test.js が、全員が保存される引退をし、狙った最高位と引退の形になることを確かめる）。
+  // 階級は適性のうち軽いほう、先輩なし、ジムは最初の候補。モードは通常。シードは見本の選手（1・2・14・266）と重ねない（選手の id を分ける）。
+  // 先頭5人（seniors:three・book:some）：8文字の名前の環太平洋王者、特殊能力5つの勇退した国内王者、ランカー、王座なし2人
+  const SENIOR_PLANS = [
+    { seed: 117, style: 'fighter', policy: 'climb', longName: true, bestTitle: 'pacific', ending: 'advised' },
+    { seed: 223, style: 'boxer', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+    { seed: 126, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
+    { seed: 101, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
+    { seed: 107, style: 'boxerFighter', policy: 'refuse', bestTitle: 'domestic', ending: 'ageLimit' },
+    { seed: 142, style: 'boxer', policy: 'climb', bestTitle: 'pacific', ending: 'advised' },
+    { seed: 102, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+    { seed: 118, style: 'boxer', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
+    { seed: 104, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
+    { seed: 112, style: 'boxer', policy: 'refuse', bestTitle: 'domestic', ending: 'gymLeft' },
+    { seed: 171, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
+    { seed: 204, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
+    { seed: 134, style: 'boxerFighter', policy: 'refuse', bestTitle: 'none', ending: 'gymLeft' },
+    { seed: 198, style: 'fighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
+    { seed: 156, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+    { seed: 293, style: 'boxerFighter', policy: 'climb', bestTitle: 'pacific', ending: 'advised' },
+    { seed: 109, style: 'boxer', policy: 'retire', bestTitle: 'none', ending: 'advised' },
+    { seed: 105, style: 'fighter', policy: 'refuse', bestTitle: 'ranked', ending: 'gymLeft' },
+    { seed: 264, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+    { seed: 128, style: 'boxerFighter', policy: 'refuse', bestTitle: 'ranked', ending: 'gymLeft' },
+  ];
+
+  // 作成日時の起点（2026-11-01 12:00 UTC）と間隔（1日）。見本を固定する印で、ゲームの数値ではない
+  const SENIOR_CREATED_FROM = Date.UTC(2026, 10, 1, 12, 0, 0);
+  const SENIOR_CREATED_STEP = 24 * 60 * 60 * 1000;
+  // 引退まで回す操作の上限（届かなければ例外）
+  const SENIOR_MAX_STEPS = 400;
+
+  // 表の1行を、引退まで回して保存の形にする
+  function retireRecord(plan, index) {
+    const e = engine();
+    let state = e.create({ seed: plan.seed });
+    let count = 0;
+    function step(action) {
+      if (!action) throw new Error('保存した選手 ' + plan.seed + ' の ' + (count + 1) + '番目に出せる操作がありません（局面 ' + state.phase + '）');
+      const res = e.apply(state, action);
+      const rejected = rejectedOf(res.events);
+      if (rejected) throw new Error('保存した選手 ' + plan.seed + ' の ' + (count + 1) + '番目の操作 ' + action.type + ' が通りません（' + rejected.reason + '）');
+      state = res.state;
+      count++;
+    }
+    step({ type: 'chooseMode', mode: plan.mode || 'normal' });
+    step({ type: 'createBoxer', name: plan.longName ? longName(state) : e.suggestName(state, 0), style: plan.style });
+    step({ type: 'next' });
+    step({ type: 'chooseWeightClass', weightClass: e.view(state).boxer.fitClasses[0] });
+    step({ type: 'chooseSeniors', ids: [] });
+    step({ type: 'chooseGym', gym: e.view(state).choices[0].key });
+    const policy = retirePolicy(plan.policy);
+    while (!state.ending) {
+      if (count >= SENIOR_MAX_STEPS) throw new Error('保存した選手 ' + plan.seed + ' が ' + SENIOR_MAX_STEPS + '回の操作で引退しません');
+      step(policy(e.view(state), e.actions(state)));
+    }
+    const record = Dopa.save.toRecord(state);
+    if (!record) throw new Error('保存した選手 ' + plan.seed + ' が保存されない引退（' + state.ending + '）をしました');
+    record.createdAt = SENIOR_CREATED_FROM + index * SENIOR_CREATED_STEP;
+    return record;
+  }
+
+  let seniorCache = null;
+
+  function seniorRecords(n) {
+    const max = Dopa.config.storage.maxBoxers;
+    const count = n === undefined ? max : n;
+    if (!(count >= 0 && count <= SENIOR_PLANS.length)) throw new Error('見本の保存した選手は ' + SENIOR_PLANS.length + '人までです: ' + n);
+    if (!seniorCache) seniorCache = [];
+    for (let i = seniorCache.length; i < count; i++) seniorCache.push(retireRecord(SENIOR_PLANS[i], i));
+    return JSON.parse(JSON.stringify(seniorCache.slice(0, count)));
+  }
+
+  ui.presets = {
+    define: define,
+    build: build,
+    frame: frame,
+    forScreen: forScreen,
+    defaultFor: defaultFor,
+    list: list,
+    longName: longName,
+    LONG: LONG,
+    seniorRecords: seniorRecords,
+    SENIOR_PLANS: SENIOR_PLANS,
+  };
 
   // =========================================================================
   // 書き付けの表（画面ごと。画面と見本の名前は docs/backlog.md M2 の「画面の名前」とタスクの見本の表）
@@ -313,5 +441,52 @@
     expect: (view) =>
       (view.current.at === 'titleVacate' && !!view.career.title && view.boxer.weightClass === 'welter' && view.career.classChanges === 1 && view.choices.length === 4) ||
       '変更の機会 ' + view.current.at + '・王座 ' + view.career.title + '・いまの階級 ' + view.boxer.weightClass + '・変えた回数 ' + view.career.classChanges,
+  });
+
+  // ---- 先輩選択 seniors（T-206）----
+  // weight（シード1・ファイター）の選手がライト級を選んだところ。保存した選手は seniorRecords（上）。
+  // 王座経験者（最高位が国内王座以上）。見本の狙いの判定だけに使う
+  const championOf = (c) => Dopa.config.career.titles.some((t) => t.key === c.bestTitle);
+  const SETUP_SENIORS = SETUP_LIGHT.slice(0, 3);
+
+  // 保存0人（M2 の本物の起動もこの形。保存の読み込みは M3）
+  define('seniors', null, {
+    seed: 1,
+    mode: 'normal',
+    steps: SETUP_SENIORS,
+    until: { phase: 'seniors' },
+    expect: (view) => view.choices.length === 0 || '保存した選手が ' + view.choices.length + '人',
+  });
+  // 保存5人のうち3人を選んだところ（選びかけは画面だけが持つので draft.ids）。
+  // 選ぶのは1・2・4人目：8文字の名前の環太平洋王者（同じスタイル）、勇退した国内王者（階級が1つ以内）、王座なし（スタイルも階級も違う）
+  define('seniors', 'three', {
+    seed: 1,
+    mode: 'normal',
+    saved: () => seniorRecords(5),
+    steps: SETUP_SENIORS,
+    until: { phase: 'seniors' },
+    draft: (view) => ({ ids: [0, 1, 3].map((i) => view.choices[i].id) }),
+    expect: (view) => {
+      if (view.choices.length !== 5) return '保存した選手が ' + view.choices.length + '人（狙いは5人）';
+      const picked = [0, 1, 3].map((i) => view.choices[i]);
+      if (!championOf(picked[0]) || !championOf(picked[1]) || championOf(picked[2])) return '選んだ3人に、王座経験者2人と王座なし1人がそろっていません';
+      if (new Set(picked.map((c) => c.affinity)).size !== 3) return '選んだ3人の相性がばらけていません';
+      return true;
+    },
+  });
+  // 保存20人（上限）。選んでいない。8文字の名前の選手、王座経験者、王座なしの選手を含む
+  define('seniors', 'full', {
+    seed: 1,
+    mode: 'normal',
+    saved: () => seniorRecords(Dopa.config.storage.maxBoxers),
+    steps: SETUP_SENIORS,
+    until: { phase: 'seniors' },
+    expect: (view) => {
+      const max = Dopa.config.storage.maxBoxers;
+      if (view.choices.length !== max) return '保存した選手が ' + view.choices.length + '人（狙いは ' + max + '人）';
+      if (!view.choices.some((c) => Array.from(c.name).length === Dopa.config.create.nameMaxLength)) return '8文字の名前の選手がいません';
+      if (!view.choices.some(championOf) || view.choices.every(championOf)) return '王座経験者と王座なしの選手がそろっていません';
+      return true;
+    },
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
