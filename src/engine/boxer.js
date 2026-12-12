@@ -17,6 +17,35 @@
     return rng.pick(FAMILY) + rng.pick(GIVEN);
   };
 
+  // 名前の候補の全部（姓 × 名。randomName が引くものと同じ組み合わせ）。同じ文字列は1つにする
+  boxer.nameCandidates = function () {
+    const out = [];
+    const seen = {};
+    for (const f of FAMILY) {
+      for (const g of GIVEN) {
+        const name = f + g;
+        if (seen[name]) continue;
+        seen[name] = true;
+        out.push(name);
+      }
+    }
+    return out;
+  };
+
+  // 「おまかせ」の名前（docs/api.md 3節の suggestName。T-202 の E5）。
+  // 読むのは seed と n だけ。seed から作った専用の乱数で候補の並びを1度混ぜ、n 番目を返す。
+  // 並びは候補の重なりのない並べ替えなので、n と n + 1 は必ず違う名前になる
+  // （候補を一巡したら頭に戻る。一巡の継ぎ目でも、並びの最後と最初は別の名前）
+  boxer.suggestName = function (seed, n) {
+    const list = boxer.nameCandidates();
+    const salt = Dopa.config.create.suggestNameSalt;
+    const rng = Dopa.rng.create((Dopa.rng.toSeed(seed) ^ salt) >>> 0);
+    const order = rng.shuffle(list);
+    const num = Number(n);
+    const k = Number.isFinite(num) && num > 0 ? Math.floor(num) : 0;
+    return Array.from(order[k % order.length]).slice(0, Dopa.config.create.nameMaxLength).join('');
+  };
+
   // 名前を整える。全角8文字まで、制御文字は落とす（企画書「プレイヤーが決めるもの」）
   boxer.cleanName = function (name, rng) {
     let text = typeof name === 'string' ? name : '';

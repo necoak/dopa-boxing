@@ -95,6 +95,8 @@
       classChangeTerm: false,
       transferTerm: false,
       injuryLabel: null,
+      // 前の期の怪我の重さ（'light' / 'mid'。T-202 の E4 で足した。view.condition が読む）
+      injurySeverity: null,
     };
   }
 
@@ -132,6 +134,9 @@
       refusals: 0,
       winAfterRefusal: false,
       classChanges: 0,
+      // 期の終わりの見込み（Dopa.career.titleHopeChance）が config.career.advice.hopelessRate
+      // 未満の期が、いま何期続いているか（T-202 の E2 で足した。勧告の言い切りに使う）
+      lowHopeTerms: 0,
     };
   }
 
@@ -602,7 +607,18 @@
     // 9. 節目の進み（プロテスト・昇格・ランカー入り・挑戦の抽選・王座の選択・引退勧告）
     progressEndOfTerm(st, events, rng, mode);
 
+    // 10. 期の終わりの見込みを測る（T-202 の E2。乱数は引かない）。
+    // 勧告が出なかった期も含めて毎期測る。勧告が出た期は、勧告の chance と同じ値になる
+    // （勧告は期の終わりの進みの最後に出し、ここまでの間に状態は変わらない。序列の判定より前に測る）
+    noteHope(st, mode);
+
     finishTermBookkeeping(st, nextPending, mode, events, rng, false);
+  }
+
+  function noteHope(st, mode) {
+    const c = st.career;
+    const hope = Dopa.career.titleHopeChance(st, mode);
+    c.lowHopeTerms = hope < cfg().career.advice.hopelessRate ? (c.lowHopeTerms || 0) + 1 : 0;
   }
 
   function finishTermBookkeeping(st, nextPending, mode, events, rng, stopped) {
@@ -905,6 +921,7 @@
       );
     }
     nextPending.injuryLabel = hurt.label;
+    nextPending.injurySeverity = hurt.severity;
     // 中傷・重傷は1画面出す（企画書「怪我の知らせ」。軽傷は帯だけ）
     if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
     return false;
@@ -1362,6 +1379,15 @@
   };
 
   // =========================================================================
+  // suggestName（「おまかせ」の名前。docs/api.md 3節。T-202 の E5）
+  // 読むのは state.seed と n だけ。state を変えず、state.rng から乱数を引かない
+  // =========================================================================
+  engine.suggestName = function (state, n) {
+    const seed = state && state.seed !== undefined && state.seed !== null ? state.seed : 1;
+    return Dopa.boxer.suggestName(seed, n);
+  };
+
+  // =========================================================================
   // view（画面が読む形。docs/api.md 7節）
   // =========================================================================
   engine.view = function (state) {
@@ -1385,7 +1411,12 @@
       current: st.queue.length ? u().clone(st.queue[0].data) : null,
       result: st.result ? u().clone(st.result) : null,
       ending: st.ending,
+      // E3：選んだ先輩の成長ボーナスの合計（相性と上限をかけたあと。練習と試合力に効いている値）
+      seniorBonus: st.seniorBonus || 0,
+      // E4：この期（次に spin する期）に、前の期から持ち越して効いているもの
+      condition: buildCondition(st),
     };
+    if (st.queue.length && st.queue[0].phase === 'advice') addAdviceOutlook(st, view.current);
 
     if (st.boxer) {
       view.boxer = {
@@ -1463,6 +1494,83 @@
     return view;
   };
 
+  // E4（docs/api.md 7節）。乱数を引かない
+  function buildCondition(st) {
+    const config = cfg();
+    const p = st.pending || emptyPending();
+    let injury = null;
+    // 怪我の重さ。T-202 より前に作った state には injurySeverity がないので、言い方から引き直す
+    let severity = p.injurySeverity || null;
+    if (!severity && p.injuryLabel) {
+      const row = config.injury.severity.find((r) => r.label === p.injuryLabel);
+      severity = row ? row.key : null;
+    }
+    if (severity) {
+      const def = u().find(config.injury.severity, severity);
+      injury = { severity, label: def ? def.label : p.injuryLabel, trainingRate: p.trainingRate };
+    }
+    // 試合がないと前もって決まっている理由。runTerm の判定と同じ順に見る。
+    // 高校（再受験の期を除く）は、怪我やガラスの拳があっても大会に出る（runTerm がそうしている）
+    let noFight = null;
+    if (st.career && st.career.retake) noFight = 'retake';
+    else if (st.career && st.career.classKey !== 'highschool') {
+      if (p.noFight) noFight = 'injury';
+      else if (p.handInjury) noFight = 'hand';
+    }
+    const classChange = p.classChangeTerm ? { trainingRate: config.classShift.changeTrainingRate } : null;
+    const transfer = p.transferTerm ? { trainingRate: config.gymTransfer.trainingRate } : null;
+    // 練習の伸びの倍率（trainingMultipliers の injury・classChange・transfer と同じもの）
+    const rate =
+      p.trainingRate * (classChange ? classChange.trainingRate : 1) * (transfer ? transfer.trainingRate : 1);
+    return { injury, noFight, classChange, transfer, trainingRate: u().round(rate, 4) };
+  }
+
+  // E2（docs/api.md 7節）。勧告の画面のデータに、言い切りと、断ったときの影響を足す。乱数を引かない
+  function addAdviceOutlook(st, current) {
+    const config = cfg();
+    const c = st.career;
+    const champion = !!current.champion;
+    const refusals = c.refusals;
+    current.hopeless = !champion && (c.lowHopeTerms || 0) >= config.career.advice.hopelessTerms;
+    current.trustRate = u().round(Math.pow(config.training.distrustRate, refusals), 4);
+    current.trustRateIfRefused = u().round(Math.pow(config.training.distrustRate, refusals + 1), 4);
+    current.leavesIfRefused = !champion && refusals + 1 >= config.career.advice.maxRefusals;
+  }
+
+  // E1（docs/api.md 7節）。王座を獲ったあとの選択に出す勝率の目安。乱数を引かない。
+  // 自分：ゾーンと相手のスタイルの相性を入れない。相手：本番の試合の式からゆらぎだけを除く
+  function titleOutlook(st, kindKey) {
+    const config = cfg();
+    const c = st.career;
+    const kind = Dopa.fight.kind(kindKey);
+    const own = Dopa.fight.ownPower({
+      abilities: st.abilities,
+      style: st.boxer.style,
+      perks: st.perks,
+      seniorBonus: st.seniorBonus,
+      zoneActive: false,
+      shift: st.boxer.shift,
+      rounds: kind.rounds,
+      big: true,
+    }).value;
+    const opp = Dopa.fight.opponentBasePower({
+      kindKey,
+      weightClass: st.boxer.weightClass,
+      titleKey: kindKey === 'defense' ? c.title : titleKeyOfFight(kindKey),
+      defenses: c.defenses,
+      ranked: c.ranked,
+      rankPos: c.rankPos,
+      gymRank: st.gym.rank,
+      shift: st.boxer.shift,
+      mode: modeOf(st),
+    }).value;
+    const diff = own - opp;
+    return {
+      chance: u().round(u().logistic(diff, config.fight.logisticScale), 3),
+      strength: strengthLabel(diff),
+    };
+  }
+
   function buildChoices(st) {
     const config = cfg();
     switch (st.phase) {
@@ -1515,9 +1623,16 @@
           };
         });
       case 'titleChoice': {
-        const out = [{ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses }];
+        // 王座がないまま titleChoice になることはないが、念のため目安を出さずに落ちないようにする
+        const defense = st.career.title ? titleOutlook(st, 'defense') : { chance: null, strength: null };
+        const out = [
+          { key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses, chance: defense.chance, strength: defense.strength },
+        ];
         const next = Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next;
-        if (next) out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next });
+        if (next) {
+          const up = titleOutlook(st, Dopa.career.titleDef(next).fight);
+          out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next, chance: up.chance });
+        }
         if (st.career.classChanges < config.classShift.maxChanges) out.push({ key: 'changeClass', label: '階級を変える' });
         if (Dopa.career.canHonorablyRetire(st)) out.push({ key: 'retire', label: '勇退する' });
         return out;

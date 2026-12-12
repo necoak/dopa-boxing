@@ -87,9 +87,11 @@
     return { value, parts };
   };
 
-  // 相手の試合力（企画書「勝敗の決め方」2）
+  // 相手の試合力から、ゆらぎ（config.fight.opponentJitter）だけを除いたもの。乱数を引かない。
+  // 本番の試合（opponentPower）と、王座を獲ったあとの選択に出す勝率の目安（T-202 の E1）が
+  // 同じ式を使うように分けた。ゆらぎは opponentPower が最後に1回だけ引く（引く順は分ける前と同じ）
   // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound }
-  fight.opponentPower = function (rng, ctx) {
+  fight.opponentBasePower = function (ctx) {
     const config = Dopa.config;
     const kind = fight.kind(ctx.kindKey);
     const wc = Dopa.weight.get(ctx.weightClass);
@@ -147,6 +149,16 @@
       value += ctx.mode.opponentOffset;
       parts.mode = ctx.mode.opponentOffset;
     }
+    return { value, parts };
+  };
+
+  // 相手の試合力（企画書「勝敗の決め方」2）＝ ゆらぎを除いた試合力 ＋ ゆらぎ
+  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound }
+  fight.opponentPower = function (rng, ctx) {
+    const config = Dopa.config;
+    const base = fight.opponentBasePower(ctx);
+    const parts = base.parts;
+    let value = base.value;
     const jitter = rng.between(-config.fight.opponentJitter, config.fight.opponentJitter);
     value += jitter;
     parts.jitter = jitter;
