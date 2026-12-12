@@ -86,11 +86,15 @@ test('8文字の名前にしても、名前のほかは同じ状態になる（�
     if (spec.longName) continue; // もともと8文字の見本
     const a = plain(P.build(screen, preset, { seed: SEED }).state);
     const b = plain(P.build(screen, preset, { seed: SEED, longName: true }).state);
-    if (a.boxer) {
-      assert.notEqual(a.boxer.name, b.boxer.name, `${key} の名前が変わっていない`);
-      a.boxer.name = b.boxer.name = '';
+    if (!a.boxer) {
+      assert.deepEqual(a, b, `${key} が変わった`);
+      continue;
     }
-    assert.deepEqual(a, b, `${key} が名前のほかでも変わった`);
+    // 名前は選手のほか、「戻る」のための控え（setupHistory）や記録にも写っている。名前の文字列を全部同じ印に置き換えて比べる
+    // （8文字の名前はふつうの名前で始まるので、それぞれ自分の名前だけを置き換える）
+    assert.notEqual(a.boxer.name, b.boxer.name, `${key} の名前が変わっていない`);
+    const scrub = (state) => JSON.parse(JSON.stringify(state).split(JSON.stringify(state.boxer.name).slice(1, -1)).join('@name'));
+    assert.deepEqual(scrub(a), scrub(b), `${key} が名前のほかでも変わった`);
   }
 });
 
@@ -132,6 +136,55 @@ test('8文字の名前は suggestName の名前をつないだもので、上限
   const name = Dopa.ui.presets.longName(state);
   assert.equal(Array.from(name).length, Dopa.config.create.nameMaxLength);
   assert.ok(name.startsWith(Dopa.engine.suggestName(state, 0)));
+});
+
+test('T-205 の見本：weight は適性2つでカード4枚、single はミドル級だけでカード2枚、classchange はプロ転向、vacate は王座の返上', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['weight', 'weight:single', 'classchange', 'classchange:vacate']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const view = (screen, preset) => Dopa.engine.view(P.build(screen, preset, { seed: SEED }).state);
+  const fits = (v) => v.choices.filter((c) => c.fit).map((c) => c.key);
+
+  const w = view('weight', null);
+  assert.equal(w.phase, 'weightClass');
+  assert.equal(w.choices.length, 4, '選べる階級が4つ（最多）');
+  assert.equal(fits(w).length, 2);
+  assert.deepEqual(plain(fits(w)), plain(w.boxer.fitClasses));
+  // created（既定）と同じ選手（created の「次へ」の先）
+  assert.equal(w.boxer.name, view('created', null).boxer.name);
+
+  const single = view('weight', 'single');
+  assert.equal(single.phase, 'weightClass');
+  assert.deepEqual(plain(single.boxer.fitClasses), ['middle']);
+  assert.equal(single.choices.length, 2, '選べる階級が2つ（最少）');
+  assert.deepEqual(plain(fits(single)), ['middle']);
+
+  const cc = view('classchange', null);
+  assert.equal(cc.phase, 'classChange');
+  assert.equal(cc.current.at, 'proDebut');
+  assert.equal(cc.career.classChanges, 0);
+  assert.equal(cc.choices.length, 4);
+  assert.ok(cc.choices.some((c) => c.key === cc.boxer.weightClass), 'いまの階級がカードにある');
+  assert.equal(cc.career.title, null);
+
+  const vac = view('classchange', 'vacate');
+  assert.equal(vac.phase, 'classChange');
+  assert.equal(vac.current.at, 'titleVacate');
+  assert.ok(vac.career.title, '王座を持っている');
+  assert.ok(vac.career.titleLabel);
+  assert.equal(vac.career.classChanges, 1, '残りの回数が classchange と違う（1回変えたあと）');
+  assert.ok(vac.career.classChanges < Dopa.config.classShift.maxChanges, 'まだ変えられる');
+  assert.equal(vac.choices.length, 4);
+  assert.notEqual(vac.boxer.weightClass, cc.boxer.weightClass, 'いまの階級が classchange と違う');
+  // 変えない（cancel）と、いまと違う階級は、どちらも通る
+  const built = P.build('classchange', 'vacate', { seed: SEED });
+  const acts = Dopa.engine.actions(built.state);
+  assert.ok(acts.some((a) => a.type === 'cancel'));
+  const other = acts.find((a) => a.type === 'chooseWeightClass' && a.weightClass !== vac.boxer.weightClass);
+  const res = Dopa.engine.apply(built.state, other);
+  assert.ok(!res.events.some((e) => e.type === 'rejected'));
+  assert.ok(res.events.some((e) => e.type === 'titleVacated'), '王座の返上を伴う');
 });
 
 // 仕組みそのものの対照：届かない見本・通らない操作・書き方の誤りは、必ず例外になる（検査が空振りしない）

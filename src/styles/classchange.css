@@ -1,0 +1,105 @@
+/* 階級の変更の画面（T-205。src/ui/screen-classchange.js）。プレイ中の画面なので 360×560 でも1画面に収める。
+   上の行に見出し。どんなときの変更かの文（王座の返上を伴うときは赤い注意の枠。2回押しの1回目で文が替わる）、
+   変えた期の練習の倍率と変えられる残りの回数、階級のカード（.wc-*。src/styles/weight.css）、
+   いちばん下に主ボタン「変えない」（企画書 V1）。いまの階級のカードは青い枠で、押せない。
+   2回押しの1回目（data-armed）のカードは赤い太枠。動きはない（M4）。 */
+
+.cc {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.cc-reason {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 王座の返上を伴うとき：赤い注意の枠。文が替わっても高さが変わらないように2行ぶんを取っておく */
+.cc-reason-vacate {
+  min-height: calc(2 * 1.45em + 12px + 4px);
+  border: 2px solid var(--red);
+  background: #fff4f5;
+  color: #8f1f33;
+}
+
+.cc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  padding: 6px 0;
+}
+
+.cc-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.cc-fact-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cc-fact-value {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* いまの階級のカード：青い枠と地。押せない */
+.wc-card-current {
+  border-color: var(--blue);
+  background: #eef4fb;
+}
+
+/* 2回押しの1回目：赤い太枠 */
+.wc-card[data-armed] {
+  border-color: var(--red);
+  background: #fff4f5;
+  box-shadow: 0 0 0 2px var(--red);
+}
+
+/* 主ボタン「変えない」：赤コーナーの色 */
+.cc-keep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: var(--tap-min);
+  margin: auto 0 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cc-list { margin-bottom: 12px; }
+.cc-keep span { white-space: nowrap; }
+.cc-keep:active { background: #a32840; }
+.cc-keep:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+@media (max-width: 340px) {
+  .cc { padding-left: 10px; padding-right: 10px; }
+}

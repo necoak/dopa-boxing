@@ -236,4 +236,82 @@
       return true;
     },
   });
+
+  // ---- 階級選択 weight・階級の変更 classchange（T-205）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // weight と classchange は、created（シード1・ファイター）と同じ選手（適性がライト級・ウェルター級。選べる階級が4つ）
+
+  // 局面を先へ進める操作を、出せる操作（actions）から1つ選ぶ（見本の操作の並びを作るためだけ。ルールは持たない）。
+  // 練習はスピン、知らせは次へ、王座を獲ったあとの選択は「階級を変える」（なければ防衛）、階級の変更は「変えない」、
+  // プロテストの再受験は受ける、移籍・勧告は断る
+  function advance(view, actions) {
+    const pick = (test) => {
+      for (const a of actions) if (test(a)) return a;
+      return null;
+    };
+    return (
+      pick((a) => a.type === 'spin') ||
+      pick((a) => a.type === 'next') ||
+      pick((a) => a.type === 'titleAction' && a.choice === 'changeClass') ||
+      pick((a) => a.type === 'titleAction' && a.choice === 'defend') ||
+      pick((a) => a.type === 'cancel') ||
+      pick((a) => a.type === 'answer' && a.yes === (view.phase === 'proTest'))
+    );
+  }
+
+  // created（シード1）の選手で、ライト級・先輩なし・町ジムに決めるまで
+  const SETUP_LIGHT = [
+    { type: 'createBoxer', style: 'fighter' },
+    { type: 'next' },
+    { type: 'chooseWeightClass', weightClass: 'light' },
+    { type: 'chooseSeniors', ids: [] },
+    { type: 'chooseGym', gym: 'town' },
+  ];
+
+  // 適性階級が2つの選手（選べる階級が4つ。最多）
+  define('weight', null, {
+    seed: 1,
+    mode: 'normal',
+    steps: [{ type: 'createBoxer', style: 'fighter' }, { type: 'next' }],
+    until: { phase: 'weightClass' },
+    expect: (view) => {
+      const fit = view.choices.filter((c) => c.fit).length;
+      return (view.boxer.fitClasses.length === 2 && view.choices.length === 4 && fit === 2) || '適性 ' + fit + '・カード ' + view.choices.length + '枚（狙いは適性2・カード4枚）';
+    },
+  });
+  // 適性階級が1つ（ミドル級。選べる階級が2つ。最少）
+  define('weight', 'single', {
+    seed: 2,
+    mode: 'normal',
+    steps: [{ type: 'createBoxer', style: 'boxer' }, { type: 'next' }],
+    until: { phase: 'weightClass' },
+    expect: (view) =>
+      (view.boxer.fitClasses.length === 1 && view.boxer.fitClasses[0] === 'middle' && view.choices.length === 2 && view.choices.filter((c) => c.fit).length === 1) ||
+      '適性 ' + view.boxer.fitClasses.join('・') + '・カード ' + view.choices.length + '枚（狙いはミドル級だけ・カード2枚）',
+  });
+
+  // プロ転向のとき（いまの階級はライト級。変えられる残りは上限のまま。カード4枚）
+  define('classchange', null, {
+    seed: 1,
+    mode: 'normal',
+    steps: SETUP_LIGHT.concat([{ repeat: advance, until: (view) => view.phase === 'classChange', max: 60 }]),
+    until: { phase: 'classChange' },
+    expect: (view) =>
+      (view.current.at === 'proDebut' && view.boxer.weightClass === 'light' && view.career.classChanges === 0 && view.choices.length === 4) ||
+      '変更の機会 ' + view.current.at + '・いまの階級 ' + view.boxer.weightClass + '・変えた回数 ' + view.career.classChanges,
+  });
+  // 王座を返上して階級を変えるとき（プロ転向でウェルター級に変えたあと、国内王座を獲って「階級を変える」を選んだ。カード4枚）
+  define('classchange', 'vacate', {
+    seed: 1,
+    mode: 'normal',
+    steps: SETUP_LIGHT.concat([
+      { repeat: advance, until: (view) => view.phase === 'classChange', max: 60 },
+      { type: 'chooseWeightClass', weightClass: 'welter' },
+      { repeat: advance, until: (view) => view.phase === 'classChange' && view.current.at === 'titleVacate', max: 200 },
+    ]),
+    until: { phase: 'classChange' },
+    expect: (view) =>
+      (view.current.at === 'titleVacate' && !!view.career.title && view.boxer.weightClass === 'welter' && view.career.classChanges === 1 && view.choices.length === 4) ||
+      '変更の機会 ' + view.current.at + '・王座 ' + view.career.title + '・いまの階級 ' + view.boxer.weightClass + '・変えた回数 ' + view.career.classChanges,
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

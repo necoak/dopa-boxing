@@ -1,0 +1,214 @@
+/* 階級選択の画面（T-205。src/ui/screen-weight.js）と、階級のカード（.wc-*。階級の変更の画面 classchange も使う）。
+   上の行に「戻る」と見出し。その下は親指の届く下寄せ（モード選択と同じ）に、身長とリーチ、列の見出し（国内の層・世界の壁・KO）、軽い順のカード、バーの読み方。
+   カードは「階級名と札（適性・減量・増量）と上限体重」の欄と、3つの違いのバーの列。適性でないカードの下の行にずれのペナルティ。
+   主ボタン（適性のうち軽いほう）は赤コーナーの枠。適性のカードは金色の札。動きはない（M4）。
+   カードの中の文字はボタンの文字なので、全部 13px（--fs-label）以上（自己テスト「ラベルと項目名が13px以上」）。 */
+
+.weight {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.weight-body {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.weight-facts {
+  display: flex;
+  column-gap: 16px;
+  padding: 2px 0 8px;
+}
+
+.weight-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.weight-fact-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.weight-fact-value {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.weight-legend {
+  margin: 10px 0 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  line-height: 1.5;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* ---- 階級のカード（weight と classchange） ---- */
+
+.wc-list {
+  /* 名前の欄と、バーの列3本。列の見出しとカードで同じ幅にする */
+  --wc-col: 54px;
+  --wc-gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wc-columns,
+.wc-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, var(--wc-col));
+  column-gap: var(--wc-gap);
+  align-items: center;
+}
+
+.wc-columns {
+  padding: 0 12px;
+}
+
+.wc-column {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.wc-card {
+  row-gap: 2px;
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 6px 10px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.wc-card { cursor: pointer; }
+button.wc-card:active { background: var(--bg); }
+button.wc-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 主ボタン：赤コーナーの枠と、うすい赤の地 */
+.wc-card-primary {
+  border-color: var(--red);
+  background: #fff4f5;
+  box-shadow: 0 2px 0 rgba(192, 48, 74, 0.25);
+}
+
+button.wc-card-primary:active { background: #fbe3e7; }
+
+.wc-name {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.wc-label {
+  font-size: var(--fs-body);
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.wc-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wc-tag {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* 適性：濃い金色に白（5.7:1） */
+.wc-tag-fit { background: #8a5e08; color: #ffffff; }
+/* 減量・増量：白地に枠 */
+.wc-tag-down,
+.wc-tag-up { border: 1px solid var(--ink-weak); color: var(--ink-weak); line-height: 16px; }
+/* いまの階級：青コーナーの色 */
+.wc-tag-current { background: var(--blue); color: #ffffff; }
+
+.wc-kg {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 3つの違いのバー。--f（0〜1）は全階級の最小〜最大の中の位置。いちばん小さくても少しは見せる */
+.wc-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.wc-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+.wc-fill {
+  display: block;
+  width: calc(12% + 88% * var(--f));
+  height: 100%;
+  border-radius: 4px;
+  background: var(--blue);
+}
+
+.wc-meter[data-meter="worldWall"] .wc-fill { background: var(--gold); }
+.wc-meter[data-meter="koRate"] .wc-fill { background: var(--red); }
+
+.wc-meter-value {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ずれのペナルティ：カードの幅いっぱいの下の行 */
+.wc-penalty {
+  grid-column: 1 / -1;
+  color: var(--lose);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 幅320前後：余白を詰める */
+@media (max-width: 340px) {
+  .weight { padding-left: 10px; padding-right: 10px; }
+  .wc-list { --wc-col: 52px; --wc-gap: 4px; }
+  .wc-card { padding-left: 8px; padding-right: 8px; }
+  .wc-columns { padding-left: 10px; padding-right: 10px; }
+}
