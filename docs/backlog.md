@@ -226,8 +226,8 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | T-220 | 画面が持っている言葉の表と引き算をエンジンに移す（足すだけ。E6〜E12）。ジムの候補を戻っても引き直さない（E13）。T-207 のあとで足した | dev-engine | 完了（2026-12-12。qa 合格） |
 | T-221 | 画面を T-220 の値に切り替える（言葉の表と引き算を消す。見た目は `gymrank:buried` の「挑戦の声」の数だけ変わる）。T-207 のあとで足した | dev-ui | 完了（2026-12-12。qa 合格） |
 | T-208 | 練習（1）：上の帯、リール7本、能力一覧、スピンで1期が進む | dev-ui | 完了（2026-12-12。qa 合格） |
-| T-209 | 練習（2）：上の帯の状態（ランカー、王者、無敗、劣化、軽傷）と「自分でやめる」 | dev-ui | 作業中 |
-| T-210 | 練習（3）：リールまわりの状態（埋もれ、ドパゾーン、伸びの内訳、試合なし、当たり年） | dev-ui | 未着手 |
+| T-209 | 練習（2）：上の帯の状態（ランカー、王者、無敗、劣化、軽傷）と「自分でやめる」 | dev-ui | 完了（2026-12-12。e2e の差し戻し1回のあと qa 合格） |
+| T-210 | 練習（3）：リールまわりの状態（埋もれ、ドパゾーン、伸びの内訳、試合なし、当たり年） | dev-ui | 作業中 |
 | T-211 | 試合（アマの大会、ふつうの試合、王座戦、防衛戦）。1期＝1タップをつなぐ | dev-ui | 未着手 |
 | T-212 | 知らせ（1）：プロテスト、昇格・ランキング、節目のまとめ | dev-ui | 未着手 |
 | T-213 | 知らせ（2）：怪我の知らせ（ドクターストップを含む）、移籍の話 | dev-ui | 未着手 |
@@ -793,6 +793,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（次に起動したとき） | `docs/api.md` 8節に `Dopa.record.bestTitleLabel(key) -> string`（王座なら titles の label、ranked と none は `belowTitleLabels`。結果カードと先輩選択が同じところから引く）を足す。7節 E8 の `record` に「`fights` も入る」と添える（T-220 の qa の意見）。PO が 2026-12-12 に追記 |
 | PM（次に起動したとき） | T-221 で変わったもの：`docs/api.md` 9節の `Dopa.ui.weightCard` は `METERS` をやめて `columns(config)`（列の名前と順は `config.weightClassTraits`）、`Dopa.ui.seniorCard.bestOf(config, key, label)`（`label` は呼ぶ側が渡す。先輩選択は `view.choices[].bestTitleLabel`）。7節 E6〜E12 の「画面がやめるもの」を済んだ形に。**T-216（名鑑）の前に決めること**：保存の記録から最高位の表示名を取る口（qa の案：名鑑の view に `bestTitleLabel` を入れる、または読み取りの口を api.md 2節に載せる。保存の形は変えない）。残した小さな課題（急がない）：`screen-gym.js`・`screen-gymrank.js` の文の中の立場の名前が `config.gymRank` の `label` と二重、`screen-weight.js` の `penaltyText` は画面に残っている、`selftest-seniors.js` が王座に届かない最高位の表示名を config と突き合わせていない。PO が 2026-12-12 に追記 |
 | PM（次に起動したとき） | T-208 で入ったもの（qa の意見：9節に足す）：`game.act(data, action, opts)` の opts `{ screen, draft }` と `game.proceed(data)`、practice の `draft { stopped: true }`（画面だけの状態）、待ち時間の場面 `practice`（ふつう 1600ms、動きを減らす設定で 600ms）と `timing.reduced()`、practice の目印 `data-step`（ready／stopped）・`data-auto`。PO の判断：「伸び×」は `growthDetail.parts.total` をそのまま出してよい（内訳の成長型は T-210 で「？」）。リールの指標名が語の途中で折れるのは D-055 の範囲、見た目の磨き込みは M4。M4 宛て：指標名の折れ（WebKit の「被弾/率」など1字残り）を磨く。PO が 2026-12-12 に追記 |
+| PM（次に起動したとき） | T-209 で入ったもの：`docs/api.md` 9節の「画面ごとの目印」に practice の行（帯 `data-band`・`data-top-actions`・`data-band-extra`、戦績 `data-record`・`data-ko`・`data-ranking`・`data-streak`、王座 `data-title`・`data-title-name`・`data-defenses`、劣化 `data-aging`・`data-down`、無敗 `data-undefeated`、知らせ `data-notices`・`data-notice="injury"`・`data-injury`・`data-injury-label`・`data-injury-rate`、`data-action="quit"`（2回押し。止まったリールでは出さない））。M5（T-501）宛て：劣化（DOWN・「下り坂」）を見るのがほぼ王者に限られる（王座のない選手は劣化の前に勧告で離れる。企画書13節は30歳を越えた王座なしの選手も書いている）。PO が 2026-12-12 に追記 |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存

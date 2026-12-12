@@ -12,7 +12,8 @@
 // T-207：確認の要らないジムは1回で決まり、要るジムは2回押しで構えが移る、序列のあるジムは gymrank・ないジムは次の局面へ、
 // gym の戻る → seniors、1期目が始まったら「戻る」はない、gymrank はタップなしで次へ進み押せばすぐ進む、?screen= では進まない。
 // T-208：「スピン」1回で止まったリールが出て、タップなしで次の期へ進み view.boxer.term が1つ進む、表示の途中で押しても二重に進まない、
-// 動きを減らす設定で待ち時間が短い、?screen= の practice は進まない）。
+// 動きを減らす設定で待ち時間が短い、?screen= の practice は進まない。T-209：「自分でやめる」は2回押しで結果カードへ進み、
+// quit がないときと止まったリールのあいだは出ず、主ボタンだけを押し続けても押されない）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
@@ -48,7 +49,13 @@ const look = (browser) => browser.evaluate(() => {
     html: app.outerHTML,
     hscroll: document.documentElement.scrollWidth > innerWidth,
     state: cur ? { seed: cur.state.seed, phase: cur.state.phase, mode: cur.state.mode } : null,
+    ending: cur ? cur.state.ending || null : null, // 引退の形（T-209 の「自分でやめる」で quit）
     term: cur && cur.view && cur.view.boxer ? cur.view.boxer.term : null,
+    // 「自分でやめる」（T-209）：出ているか、構えているか、主ボタンになっていないか。なければ null
+    quit: (() => {
+      const q = app.querySelector('[data-action="quit"]');
+      return q ? { armed: q.hasAttribute('data-armed'), primary: q.hasAttribute('data-primary') } : null;
+    })(),
     // practice の目印（T-208）：スピンの前（ready）か止まったリールを見せているところ（stopped）か、自動で進むか、止まったリールの数
     practice: (() => {
       const pr = app.getAttribute('data-screen') === 'practice' ? app.querySelector('[data-step]') : null;
@@ -108,17 +115,30 @@ async function tap(browser, selector, what) {
 // gymrank と practice の止まったリールはタップなしでも進むが、ここでは「主ボタンを押せば進む」を確かめるため、
 // 待ち時間を100倍にして自動では進ませない（自動で進むことは flow gymrank auto と flow practice auto が見る）。
 // practice では、押す前と後の目印と view.boxer.term を記録する（spins。1期＝1タップの確かめに使う）
+// T-209：主ボタンだけを押すあいだ、「自分でやめる」（2回押し）は押されない（出ていた回数 quitSeen、構えた回数 quitArmed、
+// 主ボタンになっていた回数 quitPrimary を数える。着いた所で ending が null のままであることは呼ぶ側が見る）
 async function walk(app, browser, seed) {
-  let now = await openTitle(app, browser, `seed=${seed}`);
+  const now = await openTitle(app, browser, `seed=${seed}`);
   await setScale(browser, 100);
+  return walkFrom(browser, now, MAX_STEPS);
+}
+
+async function walkFrom(browser, start, maxSteps) {
+  let now = start;
   const steps = [];
   const trouble = [];
   const spins = [];
+  const quits = { seen: 0, armed: 0, primary: 0 };
   let gym = null;
   while (now.unknown === null) {
-    if (steps.length >= MAX_STEPS) {
-      trouble.push(`${MAX_STEPS}回押しても「準備中」に着かない`);
+    if (steps.length >= maxSteps) {
+      trouble.push(`${maxSteps}回押しても「準備中」に着かない`);
       break;
+    }
+    if (now.quit) {
+      quits.seen += 1;
+      if (now.quit.armed) quits.armed += 1;
+      if (now.quit.primary) quits.primary += 1;
     }
     if (now.screen === null) {
       trouble.push('#app に data-screen も data-screen-unknown もない');
@@ -146,7 +166,7 @@ async function walk(app, browser, seed) {
     }
   }
   const screens = steps.filter((s, i) => i === 0 || steps[i - 1] !== s);
-  return { steps, screens, end: now, trouble, gym, spins };
+  return { steps, screens, end: now, trouble, gym, spins, quits };
 }
 
 for (const seed of SEEDS) {
@@ -174,6 +194,8 @@ for (const seed of SEEDS) {
     });
     expect.soft(r.end.state && r.end.state.phase, '着いた所の局面').toBe(END[seed]);
     expect.soft(r.end.state && r.end.state.seed, '?seed= が state.seed に入っている').toBe(seed);
+    // T-209：主ボタンだけでは「自分でやめる」を押さない（高校のあいだは出ない。出ても構えず、主ボタンにならない）
+    expect.soft({ armed: r.quits.armed, primary: r.quits.primary, ending: r.end.ending }, '主ボタンだけを押したときの「自分でやめる」').toEqual({ armed: 0, primary: 0, ending: null });
     expect.soft(r.end.hscroll, '「準備中」で横スクロール').toBe(false);
     // T-203 の完了条件4：「準備中」の受け皿の「タイトルへ」は title へ（T-208 で 1期目が practice になったので、flow weight back から移した）。
     // タイトルからもう一度始めると、create の入力は空から（前のゲームの名前が残らない。T-204）
@@ -1673,5 +1695,222 @@ test('flow practice still', async ({ app, browser }) => {
     });
     problems.push(...(await look(browser)).problems);
   }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// ---- T-209 練習（2）：「自分でやめる」----
+
+// 「自分でやめる」の目印と大きさ、帯の高さ、エンジンの状態を読む
+const readQuit = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const cur = globalThis.Dopa.ui.game.current();
+  const pr = app.querySelector('[data-step]');
+  const btn = app.querySelector('[data-action="quit"]');
+  const band = app.querySelector('[data-band]');
+  const spin = app.querySelector('[data-primary]');
+  const box = (n) => {
+    if (!n) return null;
+    const r = n.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 };
+  };
+  return {
+    screen: app.getAttribute('data-screen'),
+    unknown: app.getAttribute('data-screen-unknown'),
+    phase: cur ? cur.state.phase : null,
+    ending: cur ? cur.state.ending || null : null,
+    term: cur && cur.view && cur.view.boxer ? cur.view.boxer.term : null,
+    step: pr ? pr.getAttribute('data-step') : null,
+    canQuit: !!(cur && (cur.actions || []).some((a) => a.type === 'quit')),
+    quit: btn ? {
+      text: btn.textContent.trim(),
+      armed: btn.hasAttribute('data-armed'),
+      confirm: btn.hasAttribute('data-confirm'),
+      primary: btn.hasAttribute('data-primary'),
+      top: !!btn.closest('[data-band] [data-top-actions]'),
+      box: box(btn),
+    } : null,
+    band: box(band),
+    spin: box(spin),
+    primary: spin ? spin.getAttribute('data-action') : null,
+    hscroll: document.documentElement.scrollWidth > innerWidth,
+    html: app.outerHTML,
+  };
+});
+
+// T-209 の完了条件5【動き】（見本 practice:ranker：自分でやめられる国内ランカー、スピンの前）：「自分でやめる」は上の段（帯の1行目）にあり、
+// 主ボタンではなく2回押し（data-confirm）。1回目で構え（data-armed）、文字が「本当にやめる」に替わり、画面は practice のまま
+// （term も局面も変わらない。ボタンの幅・高さと帯の高さも変わらない）。構えたままもう一度押すと、引退（state.ending が quit）して
+// 結果カード（T-215 までは「準備中」の result）へ進む。進んだあと待っても、ほかへは進まない
+test('flow practice quit', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=practice&preset=ranker`);
+  await waitReady(browser);
+  const q0 = await readQuit(browser);
+  expect.soft({ screen: q0.screen, phase: q0.phase, step: q0.step, canQuit: q0.canQuit, primary: q0.primary }, '開いた画面（practice:ranker）').toEqual({
+    screen: 'practice', phase: 'term', step: 'ready', canQuit: true, primary: 'spin',
+  });
+  expect.soft(q0.quit && { text: q0.quit.text, armed: q0.quit.armed, confirm: q0.quit.confirm, primary: q0.quit.primary, top: q0.quit.top }, '構える前の「自分でやめる」').toEqual({
+    text: '自分でやめる', armed: false, confirm: true, primary: false, top: true,
+  });
+  expect.soft(!!(q0.quit && q0.spin) && q0.quit.box.bottom <= q0.spin.top, '「自分でやめる」がスピンより上にない').toBe(true);
+
+  // 1回目：構えるだけ
+  await tap(browser, '#app [data-action="quit"]', '「自分でやめる」（1回目）');
+  const q1 = await readQuit(browser);
+  expect.soft({ screen: q1.screen, unknown: q1.unknown, phase: q1.phase, ending: q1.ending, term: q1.term, step: q1.step }, '1回目を押したあと（practice のまま）').toEqual({
+    screen: 'practice', unknown: null, phase: 'term', ending: null, term: q0.term, step: 'ready',
+  });
+  expect.soft(q1.quit && { text: q1.quit.text, armed: q1.quit.armed }, '1回目を押したあとの「自分でやめる」').toEqual({ text: '本当にやめる', armed: true });
+  expect.soft(q1.quit && { width: q1.quit.box.width, height: q1.quit.box.height, band: q1.band.height }, '構えてもボタンの幅・高さと帯の高さが変わらない').toEqual(
+    q0.quit && { width: q0.quit.box.width, height: q0.quit.box.height, band: q0.band.height },
+  );
+
+  // 2回目：引退して結果カード（「準備中」の result）へ
+  await tap(browser, '#app [data-action="quit"][data-armed]', '「本当にやめる」（2回目）');
+  const q2 = await readQuit(browser);
+  expect.soft({ screen: q2.screen, unknown: q2.unknown, phase: q2.phase, ending: q2.ending, quit: q2.quit, hscroll: q2.hscroll }, '2回目を押したあと').toEqual({
+    screen: null, unknown: 'result', phase: 'result', ending: 'quit', quit: null, hscroll: false,
+  });
+  await pause(1_000);
+  const q3 = await readQuit(browser);
+  expect.soft({ unknown: q3.unknown, same: q3.html === q2.html }, '結果カードに着いたあと（ほかへ進まない）').toEqual({ unknown: 'result', same: true });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-209 の完了条件5【動き】：構えたあと、同じボタンをページの中で続けて2回 click しても（2回目は、1回目で描き変わる前のボタン）、
+// 引退は1回だけ（結果カードに着き、例外や拒否が出ない）
+test('flow practice quit double', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=practice&preset=ranker`);
+  await waitReady(browser);
+  await tap(browser, '#app [data-action="quit"]', '「自分でやめる」（1回目）');
+  const rejected = await browser.evaluate(() => {
+    const g = globalThis.Dopa.ui.game;
+    const b = document.querySelector('#app [data-action="quit"][data-armed]');
+    b.click();
+    const after = g.current();
+    b.click();
+    const again = g.current();
+    // 2回目で同じ状態のまま（新しく act していない）
+    return { same: after === again, events: (again.events || []).filter((e) => e.type === 'retired' || e.type === 'rejected').map((e) => e.type) };
+  });
+  await pause(300);
+  const q = await readQuit(browser);
+  expect.soft({ unknown: q.unknown, phase: q.phase, ending: q.ending }, '構えたあと続けて2回押したあと').toEqual({ unknown: 'result', phase: 'result', ending: 'quit' });
+  expect.soft(rejected, '2回目の click で、もう一度 act していない（引退のイベントは1つ、拒否なし）').toEqual({ same: true, events: ['retired'] });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-209 の完了条件5：「自分でやめる」は actions に quit があり、止まったリールを見せていないときだけ出る。
+// 見本ごとに、quit が actions にあるか（canQuit）と、出ているか（shown）を確かめる。
+// practice（高1春、高校）と practice:stopped（ランク外で前の試合に勝った）は quit がないので出ない。
+// practice:decline は自分でやめられるが、止まったリールの見本なので出ない
+const QUIT_PRESETS = [
+  { query: 'screen=practice', step: 'ready', canQuit: false, shown: false },
+  { query: 'screen=practice&preset=stopped', step: 'stopped', canQuit: false, shown: false },
+  { query: 'screen=practice&preset=ranker', step: 'ready', canQuit: true, shown: true },
+  { query: 'screen=practice&preset=champion', step: 'ready', canQuit: true, shown: true },
+  { query: 'screen=practice&preset=undefeated', step: 'ready', canQuit: true, shown: true },
+  { query: 'screen=practice&preset=decline', step: 'stopped', canQuit: true, shown: false },
+  { query: 'screen=practice&preset=hurt', step: 'ready', canQuit: true, shown: true },
+];
+test('flow practice quit shown', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of QUIT_PRESETS) {
+    await app.open(`${PAGE}?${t.query}`);
+    await waitReady(browser);
+    const q = await readQuit(browser);
+    expect.soft({ screen: q.screen, step: q.step, canQuit: q.canQuit, shown: !!q.quit }, t.query).toEqual({ screen: 'practice', step: t.step, canQuit: t.canQuit, shown: t.shown });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-209 の完了条件5：進行で止まったリールを見せているあいだ（data-step="stopped"）は「自分でやめる」を出さない。
+// 見本は practice:undefeated（自分でやめられ、主ボタンで押し進めても数期のあいだ練習が続く）。
+// (1) 待ち時間を100倍にして止まったリールに留め、actions に quit があるのに出ていないことを見る。主ボタンで次の期へ進むと、また出る
+// (2) 待ち時間0（setScale(0)）：「スピン」を3回押すあいだの移り変わりを、ページの中で全部記録し、止まったリールのときに
+//     一度も「自分でやめる」がなかったこと、スピンの前（ready）では actions の quit のとおりに出ていたことを見る
+test('flow practice quit stopped', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=practice&preset=undefeated`);
+  await waitReady(browser);
+  await setScale(browser, 100);
+  await tap(browser, '#app [data-primary][data-action="spin"]', '「スピン」');
+  const s1 = await readQuit(browser);
+  expect.soft({ screen: s1.screen, step: s1.step, canQuit: s1.canQuit, shown: !!s1.quit }, '止まったリール（待ち時間100倍）').toEqual({ screen: 'practice', step: 'stopped', canQuit: true, shown: false });
+  await tap(browser, '#app [data-primary][data-action="spin"]', '止まったリールの「スピン」');
+  const s2 = await readQuit(browser);
+  expect.soft({ screen: s2.screen, step: s2.step, canQuit: s2.canQuit, shown: !!s2.quit }, '次の期のスピンの前').toEqual({ screen: 'practice', step: 'ready', canQuit: true, shown: true });
+
+  // (2) 待ち時間0
+  await app.open(`${PAGE}?screen=practice&preset=undefeated`);
+  await waitReady(browser);
+  await setScale(browser, 0);
+  await browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const log = [];
+    const note = () => {
+      const pr = app.querySelector('[data-step]');
+      const cur = globalThis.Dopa.ui.game.current();
+      log.push({
+        screen: app.getAttribute('data-screen') || `unknown:${app.getAttribute('data-screen-unknown')}`,
+        step: pr ? pr.getAttribute('data-step') : null,
+        term: cur && cur.view && cur.view.boxer ? cur.view.boxer.term : null,
+        canQuit: !!(cur && (cur.actions || []).some((a) => a.type === 'quit')),
+        quit: !!app.querySelector('[data-action="quit"]'),
+      });
+    };
+    note();
+    new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true });
+    window.__dopaQuit = log;
+    return true;
+  });
+  const term0 = (await readQuit(browser)).term;
+  for (let i = 1; i <= 3; i++) {
+    const cur = await readQuit(browser);
+    if (cur.screen !== 'practice' || cur.step !== 'ready') break;
+    await browser.locator('#app [data-primary][data-action="spin"]').tap();
+    const until = Date.now() + WAIT_MS;
+    let q = await readQuit(browser);
+    while (!(q.screen !== 'practice' || (q.step === 'ready' && q.term === term0 + i)) && Date.now() < until) {
+      await pause(50);
+      q = await readQuit(browser);
+    }
+  }
+  const log = await browser.evaluate(() => window.__dopaQuit.slice());
+  const stopped = log.filter((x) => x.screen === 'practice' && x.step === 'stopped');
+  const ready = log.filter((x) => x.screen === 'practice' && x.step === 'ready');
+  expect.soft(stopped.length > 0 && stopped.some((x) => x.canQuit), '待ち時間0：quit のある止まったリールを記録できていない').toBe(true);
+  expect.soft(stopped.filter((x) => x.quit), '待ち時間0：止まったリールなのに「自分でやめる」が出ていた').toEqual([]);
+  expect.soft(ready.filter((x) => x.quit !== x.canQuit), '待ち時間0：スピンの前で「自分でやめる」が actions の quit と食い違う').toEqual([]);
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-209：主ボタンだけを押し続けても「自分でやめる」は押されない。自分でやめられる見本（スピンの前の4つ）から始め、
+// それぞれ主ボタンを押し続けて「準備中」か上限まで進む。「自分でやめる」は出ているが、構えず、主ボタンにならず、引退しない
+// （どの見本も、いまは数期で、まだ画面のない局面の「準備中」に着く。着く所は T-211 以降で先へ延びる）
+const QUIT_WALKS = ['ranker', 'champion', 'undefeated', 'hurt'];
+test('flow primary from quit presets', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  let seen = 0;
+  for (const preset of QUIT_WALKS) {
+    await app.open(`${PAGE}?screen=practice&preset=${preset}`);
+    await waitReady(browser);
+    await setScale(browser, 100);
+    const r = await walkFrom(browser, await look(browser), 40);
+    const where = `${preset}（押した順：${r.steps.join(' → ')}、着いた所：${r.end.unknown}）`;
+    expect.soft(r.trouble.filter((x) => !x.includes('「準備中」に着かない')), where).toEqual([]);
+    expect.soft({ armed: r.quits.armed, primary: r.quits.primary, ending: r.end.ending }, `${where}：主ボタンだけを押したときの「自分でやめる」`).toEqual({ armed: 0, primary: 0, ending: null });
+    expect.soft(r.end.unknown, `${where}：結果カードに着いた`).not.toBe('result');
+    seen += r.quits.seen;
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft(seen >= QUIT_WALKS.length, `「自分でやめる」が出ていた回数 ${seen}（見本ごとに1回以上のはず。確かめになっていない）`).toBe(true);
   expect.soft([...problems, ...net]).toEqual([]);
 });

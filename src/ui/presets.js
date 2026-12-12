@@ -641,4 +641,62 @@
       return true;
     },
   });
+
+  // ---- 練習 practice の上の帯の状態と「自分でやめる」（T-209）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // どの見本も、ファイター・適性のうち軽い階級・先輩なし・町ジムで、advance（上）で進め、狙った状態に初めて着いた期で止める。
+  // スピンの前の見本は、最後の操作がスピン（前の期の結果がリールに残っている。進行でスピンのあとに着く練習と同じ形）。
+  // T-210 のリールまわりの状態（ドパゾーン・当たり年・試合なし・階級変更や移籍の期）は含まない期にする
+  const afterSpin = (view, events) => view.phase === 'term' && reelsOf(events).length === Dopa.config.abilityKeys.length;
+  const quiet = (view, events) =>
+    !view.zone.active && !events.some((ev) => ev.type === 'gymLottery') && !view.condition.noFight && !view.condition.classChange && !view.condition.transfer;
+  // 止める条件は view と events しか受け取らないので、自分でやめられるか（actions に quit があるか）は
+  // tests/build/presets.test.js と画面の自己テストで確かめる
+  const rankerShowcase = (view, events) => {
+    if (!afterSpin(view, events) || !quiet(view, events)) return false;
+    const c = view.career;
+    return c.ranked && !c.title && c.record.l > 0 && c.record.ko > 0 && c.streak > 1 && !view.boxer.agingLabel && !view.condition.injury;
+  };
+  const championShowcase = (view, events) => {
+    if (!afterSpin(view, events) || !quiet(view, events)) return false;
+    const c = view.career;
+    return !!c.title && c.defenses > 0 && c.record.l > 0 && !view.boxer.agingLabel && !view.condition.injury;
+  };
+  const undefeatedShowcase = (view, events) => {
+    if (!afterSpin(view, events) || !quiet(view, events)) return false;
+    const c = view.career;
+    return c.classKey !== 'highschool' && c.record.w + c.record.d >= 5 && c.record.l === 0 && !c.title && !view.boxer.agingLabel && !view.condition.injury;
+  };
+  const declineShowcase = (view, events) => {
+    if (!afterSpin(view, events) || !quiet(view, events)) return false;
+    return !!view.boxer.agingLabel && events.some((ev) => ev.type === 'declined') && view.abilities.some((ab) => ab.delta < 0) && !view.condition.injury;
+  };
+  const hurtShowcase = (view, events) => {
+    if (!afterSpin(view, events) || !quiet(view, events)) return false;
+    const injury = view.condition.injury;
+    return !!injury && injury.severity === 'light' && view.career.classKey !== 'highschool' && !view.career.title && !view.boxer.agingLabel;
+  };
+  const toPractice = (seed, weightClass, until, max, extra) =>
+    Object.assign(
+      {
+        seed: seed,
+        mode: 'normal',
+        steps: toGym(weightClass).concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: until, max: max }]),
+        until: { phase: 'term' },
+        expect: (view, events) => until(view, events) || '狙った状態ではありません',
+      },
+      extra || {}
+    );
+
+  // 負けのある国内ランカー（シード3・ミドル級。9勝2敗 うち4KO・3連勝・3位で「挑戦圏」）。スピンの前、自分でやめられる
+  define('practice', 'ranker', toPractice(3, 'middle', rankerShowcase, 80));
+  // 国内王座を保持している（シード228・ミドル級。12勝1敗・通算防衛4回・7連勝。距離の段階は「王者」）
+  define('practice', 'champion', toPractice(228, 'middle', championShowcase, 80));
+  // 5戦以上して無敗のプロ（シード9・バンタム級。6勝0敗・6連勝・ランカー8位）。帯の色が変わる
+  define('practice', 'undefeated', toPractice(9, 'bantam', undefeatedShowcase, 80));
+  // 劣化が始まった選手のスピンの直後（シード94・バンタム級。31歳で「下り坂」。5つの能力が下がった。
+  // 王座を持ったまま年を重ねた選手。王座のない選手は、劣化で能力が下がる前に引退勧告を断りきれずに離れる）
+  define('practice', 'decline', toPractice(94, 'bantam', declineShowcase, 120, { draft: { stopped: true } }));
+  // 軽傷の次の期、スピンの前（シード1・ライト級。21歳春、A級）。帯の下に軽傷の知らせ
+  define('practice', 'hurt', toPractice(1, 'light', hurtShowcase, 80));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,5 +1,6 @@
 /* 練習（スピン）の画面（T-208。src/ui/screen-practice.js）。プレイ中の画面なので 360×560 でも1画面に収める。
-   上から、上の帯（期・級・ジム・戦績・王座までの距離）、知らせ（T-209・T-210 が使う。いまは空）、リール7本（上段4・下段3。
+   上から、上の帯（期・級・ジム・戦績・王座までの距離。T-209 で順位・連勝・王座名・年齢の印・「自分でやめる」・無敗の色）、
+   知らせ（T-209 の怪我。T-210 も使う。なければ高さを取らない）、リール7本（上段4・下段3。
    下段の4つ目の枠に「伸び×」）、能力一覧（幅の広い画面は2列、幅320は1列）、いちばん下に主ボタン「スピン」（企画書 V1）。
    役の格（data-tier）ごとに色を変える（伸びなし 灰 → 小 白 → 中 青 → 大 赤の枠 → 特大 赤 → 超特大 金 → ドパ級 黒地に金）。
    絵の作り込み・回る動き・光は M4。 */
@@ -32,12 +33,52 @@
   line-height: 1.35;
 }
 
+/* 帯の下の行（T-209）：王座名と防衛の回数・年齢の印。なければ高さを取らない */
+.pr-band-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 2px;
+}
 .pr-band-extra:empty { display: none; }
+
+/* 無敗（1戦以上して負けがない。T-209）：帯の色を変える */
+.pr-band-undefeated {
+  background: #fff4d6;
+  border-left-color: var(--gold);
+}
 
 .pr-when { justify-content: space-between; align-items: center; }
 .pr-when-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .pr-top { display: flex; flex: 0 0 auto; gap: 6px; }
 .pr-top:empty { display: none; }
+
+/* 「自分でやめる」（T-209。上の段・2回押し）。上だけ帯の余白（padding-top 5px）に4pxかけて、帯を高くしすぎない。
+   下にはかけない（かけると、2行目の右の序列の札に重なる。回23 の差し戻し） */
+.pr-quit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  height: var(--tap-min);
+  margin: -4px 0 0;
+  padding: 0 8px;
+  border: 1.5px solid var(--lose);
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--lose);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pr-quit span { white-space: nowrap; }
+.pr-quit[data-armed] { background: var(--lose); color: #ffffff; }
+.pr-quit:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 .pr-term {
   font-size: 18px;
@@ -100,6 +141,39 @@
   white-space: nowrap;
 }
 
+.pr-ko {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 戦績の行の右：ランカーの順位・連勝（T-209） */
+.pr-standing-marks {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* 帯の小さな札（順位・連勝・王座・年齢の印） */
+.pr-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.pr-ranking { background: var(--blue); color: #ffffff; }
+.pr-streak { background: var(--win); color: #ffffff; }
+.pr-title { background: var(--gold); color: #ffffff; }
+.pr-title span { white-space: nowrap; }
+.pr-defenses { font-weight: 700; }
+.pr-aging { background: var(--canvas); border: 1px solid var(--lose); color: var(--lose); }
+
 .pr-distance {
   padding: 0 6px;
   border-radius: 6px;
@@ -118,8 +192,53 @@
   white-space: nowrap;
 }
 
-/* ---- 知らせ（T-209・T-210。いまは空） ---- */
+/* ---- 知らせ（T-209 の怪我。T-210 も使う）。なければ高さを取らない ---- */
+.pr-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .pr-notices:empty { display: none; }
+
+.pr-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 10px;
+  border-radius: 8px;
+  line-height: 1.35;
+}
+
+.pr-notice-injury {
+  background: #fbeeee;
+  border: 1px solid var(--lose);
+}
+
+.pr-notice-tag {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--lose);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pr-notice-text {
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pr-notice-rate {
+  color: var(--lose);
+  font-size: var(--fs-body);
+  font-weight: 900;
+  white-space: nowrap;
+}
 
 /* ---- リール ---- */
 .pr-reels {
@@ -316,6 +435,16 @@
 .pr-up { color: var(--win); }
 .pr-down { color: var(--lose); }
 
+/* 下がった能力があるとき（劣化。T-209）：差の欄を広げて「DOWN」の印を入れる（ない期の見た目は変えない） */
+.pr-has-down { column-gap: 8px; }
+.pr-has-down .pr-ab {
+  grid-template-columns: minmax(0, 1fr) 28px 14px 38px;
+  gap: 1px;
+}
+.pr-ab-delta[data-down] {
+  letter-spacing: -0.04em;
+}
+
 /* ---- 主ボタン「スピン」：赤コーナーの色 ---- */
 .pr-spin {
   display: flex;
@@ -355,4 +484,7 @@
     grid-auto-flow: row;
   }
   .pr-ab { line-height: 1.35; }
+  /* 帯の行や知らせが増えたとき（T-209。.pr-dense）は、1列の能力一覧と画面のすき間を詰めて縦に収める */
+  .pr-dense { gap: 4px; }
+  .pr-dense .pr-ab { line-height: 1.25; }
 }

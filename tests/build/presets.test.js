@@ -490,3 +490,84 @@ test('T-208 の見本：practice は高1春のスピンの前、stopped はプ�
   assert.equal(vb.zone.active, false);
   assert.equal(vb.condition.injury, null);
 });
+
+test('T-209 の見本：ranker・champion・undefeated・decline・hurt が狙った帯の状態に届く（本物のエンジンで、シードと操作の並びから）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const reels = (events) => events.filter((e) => e.type === 'reelStopped');
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['practice:ranker', 'practice:champion', 'practice:undefeated', 'practice:decline', 'practice:hurt']) {
+    assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  }
+  const open = (name) => {
+    const b = P.build('practice', name, { seed: SEED });
+    const v = Dopa.engine.view(b.state);
+    const actions = plain(Dopa.engine.actions(b.state));
+    // どれも練習の局面で、最後の操作がスピン（前の期の結果がリールに残っている）。T-210 の状態は含まない
+    assert.equal(v.phase, 'term', `${name}：練習の局面`);
+    assert.equal(reels(b.events).length, Dopa.config.abilityKeys.length, `${name}：前の期のリールが残っている`);
+    assert.ok(actions.some((a) => a.type === 'spin'), `${name}：スピンできる`);
+    assert.equal(v.zone.active, false, `${name}：ドパゾーンではない（T-210）`);
+    assert.equal(v.condition.noFight, null, `${name}：試合なしの期ではない（T-210）`);
+    assert.ok(!b.events.some((e) => e.type === 'gymLottery'), `${name}：当たり年ではない（T-210）`);
+    assert.notEqual(v.career.classKey, 'highschool', `${name}：プロ`);
+    return { b, v, actions, quit: actions.some((a) => a.type === 'quit') };
+  };
+
+  // ranker：負けのある国内ランカー。スピンの前。順位と、KO と連勝が帯に出る。自分でやめられる
+  const r = open('ranker');
+  assert.equal(r.b.draft, null, 'ranker はスピンの前');
+  assert.equal(r.v.career.ranked, true);
+  assert.equal(r.v.career.title, null);
+  assert.ok(r.v.career.ranking > 0, '順位がある');
+  assert.ok(r.v.career.record.l > 0 && r.v.career.record.ko > 0, '負けがあり、KO がある');
+  assert.ok(r.v.career.streak > 1, '連勝が出る');
+  assert.ok(Dopa.config.career.ranking.stages.slice(1, 3).includes(r.v.progress.stage), '距離の段階が「ランカー」か「挑戦圏」');
+  assert.equal(r.v.boxer.agingLabel, null);
+  assert.equal(r.v.condition.injury, null);
+  assert.ok(r.quit, 'ranker は自分でやめられる（quit がある）');
+
+  // champion：王座を保持している（防衛1回以上、負けがある＝無敗の色ではない）
+  const c = open('champion');
+  assert.equal(c.b.draft, null);
+  assert.ok(c.v.career.title && c.v.career.titleLabel && c.v.boxer.weightClassLabel, '王座名と階級名');
+  assert.ok(c.v.career.defenses > 0, '防衛の回数');
+  assert.ok(c.v.career.record.l > 0, '負けがある');
+  assert.equal(c.v.progress.stage, '王者', '距離の段階が「王者」（view.progress のまま）');
+  assert.equal(c.v.boxer.agingLabel, null);
+  assert.equal(c.v.condition.injury, null);
+
+  // undefeated：5戦以上して無敗のプロ。連勝が出る
+  const u = open('undefeated');
+  assert.equal(u.b.draft, null);
+  const ur = u.v.career.record;
+  assert.equal(ur.l, 0, '負けがない');
+  assert.ok(ur.w + ur.d >= 5, '5戦以上');
+  assert.ok(u.v.career.streak > 1, '連勝が出る');
+  assert.equal(u.v.career.title, null);
+  assert.equal(u.v.condition.injury, null);
+  assert.ok(r.v.career.record.l > 0, 'ranker とは帯の色が違う（ranker は負けがある）');
+
+  // decline：劣化が始まった選手のスピンの直後。年齢の印と、下がった能力
+  const d = open('decline');
+  assert.deepEqual(plain(d.b.draft), { stopped: true }, 'decline はスピンの直後（止まったリール）');
+  assert.ok(d.v.boxer.agingLabel, '年齢の印（「ピークを過ぎた」か「下り坂」）');
+  assert.ok(d.b.events.some((e) => e.type === 'declined'), 'この期に劣化した');
+  assert.ok(d.v.abilities.some((ab) => ab.delta < 0), '下がった能力がある');
+  assert.equal(d.v.condition.injury, null);
+
+  // hurt：軽傷の次の期、スピンの前。怪我の言い方と練習の倍率は view.condition.injury
+  const h = open('hurt');
+  assert.equal(h.b.draft, null);
+  assert.equal(h.v.condition.injury && h.v.condition.injury.severity, 'light', '軽傷');
+  const lightDef = Dopa.config.injury.severity.find((x) => x.key === 'light');
+  assert.equal(h.v.condition.injury.label, lightDef.label, '重さの言い方（config.injury.severity の label）');
+  assert.ok(h.v.condition.injury.trainingRate < 1, '今期の練習が下がる');
+  assert.ok(h.b.events.some((e) => e.type === 'injury' && e.severity === 'light'), '前の期（この見本の最後のスピン）で軽傷');
+  assert.equal(h.v.career.title, null);
+  assert.equal(h.v.boxer.agingLabel, null);
+
+  // 5つの見本は別の選手（シードが違う）
+  const names = [r, c, u, d, h].map((x) => x.v.boxer.name + '/' + x.v.boxer.label);
+  assert.equal(new Set(names).size, 5);
+});

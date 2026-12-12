@@ -5,16 +5,24 @@
 // 画面の作り（上から）
 //   上の帯（.pr-band）：期の呼び方（view.boxer.label）・年齢・級（view.career.classLabel）／ジムの種類と名前・序列
 //     （序列のあるジムだけ。名前は config.gymRank の立場の label）／戦績／王座までの距離の段階と次の目標（view.progress）
-//     - .pr-top（帯の1行目の右）：T-209 の「自分でやめる」（上の段・2回押し）を置く場所。いまは空
-//     - .pr-band-extra（帯の下の行）：T-209 のランカーの順位・連勝・王座名と防衛の回数・年齢の印を足す場所。いまは空
-//   知らせ（.pr-notices）：T-209 の軽傷、T-210 の試合なし・当たり年・ドパゾーンを出す場所。いまは空（高さを取らない）
+//     - 戦績の行（T-209）：N勝N敗N分 に、勝ちがあれば「うちNKO」（record.ko）。右に、ランカーの順位「N位」
+//       （view.career.ranking。ランカーで王座のないとき）と連勝「N連勝」（view.career.streak。2つ以上続いたとき）
+//     - .pr-top（帯の1行目の右）：「自分でやめる」（T-209。actions に quit があるときだけ。上の段・2回押し。
+//       止まったリールを見せているあいだは出さない）
+//     - .pr-band-extra（帯の下の行。T-209）：王座名（階級名つき。view.boxer.weightClassLabel と view.career.titleLabel）と
+//       通算の防衛の回数（view.career.defenses）、年齢の印（view.boxer.agingLabel）。どれもなければ高さを取らない
+//     - 1戦以上して負けのない選手（view.career.record の l が 0）は、帯の色を変える（data-undefeated。T-209）
+//   知らせ（.pr-notices）：T-209 の怪我（view.condition.injury の重さの言い方と、今期の練習の倍率 trainingRate。
+//     軽傷は画面を増やさず、次の期の帯でここに知らせる）。T-210 の試合なし・当たり年・ドパゾーンもここ。なければ高さを取らない
 //   リール7本（.pr-reels）：並びは config.reelRows（上段4本・下段3本）。能力名は view.abilities の label
 //     - 止まったリール：その期の reelStopped の metric（小さな字の指標名 label、大きな字の計測 text、印 mark）と伸び growth。
 //       役の格（tier）ごとに色が違う（data-tier。絵の作り込みは M4）
 //     - まだ止まっていないリール（イベントに reelStopped がない）：「？」
 //     - 下段の4つ目の枠（.pr-boost）：伸びの倍率の合計「伸び×」（growthDetail の parts.total）。T-210 で押すと内訳が開く
 //   能力一覧（.pr-abilities）：7能力の数値・ランク・前の期からの差（view.abilities の value・rank・delta）。
-//     幅の広い画面は2列（左の列が上段のリール、右の列が下段のリールの能力）、幅320は1列
+//     幅の広い画面は2列（左の列が上段のリール、右の列が下段のリールの能力）、幅320は1列。
+//     下がった能力（delta が負。劣化）は差の欄に「DOWN」の印（T-209。企画書13節）。下がった能力があるときだけ、
+//     差の欄を広げる（.pr-has-down。ない期の見た目は T-208 のまま）
 //   主ボタン「スピン」（いちばん下）
 //
 // 【動き】1期＝1タップ（企画書 V2）
@@ -26,6 +34,9 @@
 //   - 自動で進むのは、進行が画面を移して描いたとき（Dopa.ui.game.live(data)）だけ。?screen= で直接開いた見本は止まったまま（K3）
 //   - 試合のある期も、いまは試合の画面（fight。T-211）がないので、止まったリールのあと本来の局面の画面へ進む。
 //     T-211 は afterStop の中で、fightStarted のある期に fight を挟む
+//   - 「自分でやめる」（T-209）：1回目で構える（data-armed。文字が「本当にやめる」に替わる。幅と高さは変えない）。
+//     構えたままもう一度押すと game.act(data, quit) で引退し、結果カード（T-215 までは「準備中」）へ進む。
+//     スピンと同じく1回だけ（押したあとに二重に進まない）
 //
 // 言葉と数は view・イベント・config から取る（D-059。画面に言葉の表を持たない）。確率・倍率・合計を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }（draft.stopped があれば止まったリールを見せているところ）。
@@ -55,6 +66,23 @@
   function recordText(record) {
     const r = record || {};
     return (r.w || 0) + '勝' + (r.l || 0) + '敗' + (r.d || 0) + '分';
+  }
+
+  // KO の書き方（うちNKO）。勝ちがないときは出さない（「うち」は勝ちのうちの意味。T-209）
+  function koText(record) {
+    const r = record || {};
+    return r.w ? `うち${r.ko || 0}KO` : '';
+  }
+
+  // 1戦以上して負けがないか（企画書8節「無敗の選手は帯の色を変える」。T-209）
+  function undefeated(record) {
+    const r = record || {};
+    return (r.w || 0) + (r.l || 0) + (r.d || 0) > 0 && !r.l;
+  }
+
+  // 連勝を出すか。「連勝」は2つ以上続いた勝ちの言い方なので、1つ目の勝ちでは出さない（言葉の決まりで、ゲームの数値ではない）
+  function streakShown(streak) {
+    return streak > 1;
   }
 
   // その期のリールの結果（能力のキー → reelStopped）と伸びの内訳
@@ -103,10 +131,22 @@
     }
     const row2 = el('div', { class: 'pr-band-row pr-gym' }, gymParts);
 
-    const row3 = el('div', { class: 'pr-band-row pr-standing' }, [
+    const standing = [
       label('戦績', { class: 'pr-band-name', 'data-nowrap': '' }),
       el('span', { class: 'pr-record', 'data-record': '', 'data-nowrap': '', text: recordText(career.record) }),
-    ]);
+    ];
+    const ko = koText(career.record);
+    if (ko) standing.push(el('span', { class: 'pr-ko', 'data-ko': '', 'data-nowrap': '', text: ko }));
+    // 右に、ランカーの順位と連勝（T-209）
+    const marks = [];
+    if (career.ranked && !career.title && career.ranking > 0) {
+      marks.push(el('span', { class: 'pr-chip pr-ranking', 'data-ranking': String(career.ranking), 'data-nowrap': '', text: career.ranking + '位' }));
+    }
+    if (streakShown(career.streak)) {
+      marks.push(el('span', { class: 'pr-chip pr-streak', 'data-streak': String(career.streak), 'data-nowrap': '', text: career.streak + '連勝' }));
+    }
+    if (marks.length) standing.push(el('span', { class: 'pr-standing-marks' }, marks));
+    const row3 = el('div', { class: 'pr-band-row pr-standing' }, standing);
 
     const row4 = el('div', { class: 'pr-band-row pr-progress' }, [
       label('王座まで', { class: 'pr-band-name', 'data-nowrap': '' }),
@@ -115,7 +155,43 @@
       el('span', { class: 'pr-goal', 'data-next-goal': '', 'data-nowrap': '', text: progress.nextGoal || '—' }),
     ]);
 
-    return el('header', { class: 'pr-band', 'data-band': '' }, [row1, row2, row3, row4, el('div', { class: 'pr-band-extra', 'data-band-extra': '' })]);
+    // 帯の下の行（T-209）：王座名（階級名つき）と通算の防衛の回数、年齢の印
+    const extra = [];
+    if (career.title) {
+      extra.push(
+        el('span', { class: 'pr-chip pr-title', 'data-title': career.title, 'data-nowrap': '' }, [
+          el('span', { class: 'pr-title-name', 'data-title-name': '', text: [boxer.weightClassLabel, career.titleLabel].filter(Boolean).join(' ') }),
+          el('span', { class: 'pr-defenses', 'data-defenses': String(career.defenses || 0), text: '通算防衛' + (career.defenses || 0) + '回' }),
+        ])
+      );
+    }
+    if (boxer.agingLabel) extra.push(el('span', { class: 'pr-chip pr-aging', 'data-aging': '', 'data-nowrap': '', text: boxer.agingLabel }));
+
+    const attrs = { class: 'pr-band', 'data-band': '' };
+    if (undefeated(career.record)) {
+      attrs.class += ' pr-band-undefeated';
+      attrs['data-undefeated'] = '';
+    }
+    return el('header', attrs, [row1, row2, row3, row4, el('div', { class: 'pr-band-extra', 'data-band-extra': '' }, extra)]);
+  }
+
+  // 知らせ（T-209）：前の期から持ち越した怪我（view.condition.injury）。重さの言い方と、今期の練習の倍率だけを出す
+  // （部位や傷病の言い方は出さない。D-053）
+  function notices(view) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const items = [];
+    const injury = view.condition && view.condition.injury;
+    if (injury) {
+      items.push(
+        el('div', { class: 'pr-notice pr-notice-injury', 'data-notice': 'injury', 'data-injury': injury.severity || '' }, [
+          el('span', { class: 'pr-notice-tag', 'data-injury-label': '', 'data-nowrap': '', text: injury.label || '' }),
+          label('今期の練習の伸び', { class: 'pr-notice-text', 'data-nowrap': '' }),
+          el('span', { class: 'pr-notice-rate', 'data-injury-rate': '', 'data-nowrap': '', text: times(injury.trainingRate) }),
+        ])
+      );
+    }
+    return el('div', { class: 'pr-notices', 'data-notices': '' }, items);
   }
 
   // リール1本
@@ -163,22 +239,29 @@
   function abilities(view, config) {
     const el = ui.parts.el;
     const items = [];
+    let down = false;
     for (const keys of config.reelRows) {
       for (const key of keys) {
         const ab = abilityOf(view, key);
         if (!ab) continue;
-        const delta = deltaText(ab.delta);
+        // 下がった能力（劣化）は DOWN の印（T-209）。差の数は data-delta に残す
+        const attrs = { class: 'pr-ab-delta' + (ab.delta > 0 ? ' pr-up' : ab.delta < 0 ? ' pr-down' : ''), 'data-delta': String(ab.delta || 0), 'data-nowrap': '', text: ab.delta < 0 ? 'DOWN' : deltaText(ab.delta) };
+        if (ab.delta < 0) {
+          attrs['data-down'] = '';
+          attrs['aria-label'] = 'DOWN ' + deltaText(ab.delta);
+          down = true;
+        }
         items.push(
           el('div', { class: 'pr-ab', 'data-ability': key }, [
             el('span', { class: 'pr-ab-name', 'data-label': '', 'data-nowrap': '', text: ab.label }),
             el('span', { class: 'pr-ab-value', 'data-value': '', 'data-nowrap': '', text: String(ab.value) }),
             el('span', { class: 'pr-ab-rank pr-rank-letter-' + ab.rank, 'data-rank-letter': '', 'data-nowrap': '', text: ab.rank }),
-            el('span', { class: 'pr-ab-delta' + (ab.delta > 0 ? ' pr-up' : ab.delta < 0 ? ' pr-down' : ''), 'data-delta': String(ab.delta || 0), 'data-nowrap': '', text: delta }),
+            el('span', attrs),
           ])
         );
       }
     }
-    return el('section', { class: 'pr-abilities', 'data-abilities': '' }, items);
+    return el('section', { class: 'pr-abilities' + (down ? ' pr-has-down' : ''), 'data-abilities': '' }, items);
   }
 
   function render(root, data, ctx) {
@@ -192,9 +275,10 @@
     const action = game.find(data, (a) => a.type === 'spin');
     const primary = el('button', { type: 'button', class: 'pr-spin', 'data-primary': '', 'data-action': 'spin' }, [el('span', { 'data-nowrap': '', text: 'スピン' })]);
 
+    const bandEl = band(view, config);
     const wrap = el('div', { class: 'pr' + (stopped ? ' pr-is-stopped' : ''), 'data-step': stopped ? 'stopped' : 'ready' }, [
-      band(view, config),
-      el('div', { class: 'pr-notices', 'data-notices': '' }),
+      bandEl,
+      notices(view),
       reels(view, config, spin),
       abilities(view, config),
       primary,
@@ -202,6 +286,33 @@
 
     let done = false;
     let cancel = null;
+
+    // 「自分でやめる」（T-209）：actions に quit があるときだけ、帯の1行目の右（上の段）に2回押しで置く。
+    // 止まったリールを見せているあいだ（タップなしで次へ進むところ）は出さない
+    const quit = stopped ? null : game.find(data, (a) => a.type === 'quit');
+    if (quit) {
+      const quitLabel = el('span', { class: 'pr-quit-label', 'data-nowrap': '', text: '自分でやめる' });
+      const quitBtn = el('button', { type: 'button', class: 'pr-quit', 'data-action': 'quit' }, [quitLabel]);
+      // 構えたら文字を替える（同じ文字数なので幅も高さも変わらない）
+      const group = ui.parts.confirmGroup(() => {
+        quitLabel.textContent = '本当にやめる';
+        quitLabel.setAttribute('data-armed-text', '');
+      });
+      group.add(
+        quitBtn,
+        () => {
+          if (done || !wrap.isConnected) return;
+          done = true;
+          if (cancel) cancel();
+          const res = game.act(data, quit);
+          if (!res.ok) done = false;
+        },
+        true
+      );
+      bandEl.querySelector('[data-top-actions]').appendChild(quitBtn);
+    }
+    // 帯の行や知らせが増えたとき（「自分でやめる」・帯の下の行・知らせ）は、幅320で縦を詰める目印（CSS の .pr-dense）
+    if (quit || wrap.querySelector('[data-band-extra] > *, [data-notices] > *')) wrap.classList.add('pr-dense');
 
     // 止まったリールを見せたあと、本来の局面の画面へ（1回だけ。画面がもう入れ替わっていたら進まない）。
     // T-211：fightStarted のある期は、ここで fight を挟む

@@ -94,5 +94,25 @@
  {
   "screen": "practice",
   "preset": "stopped"
+ },
+ {
+  "screen": "practice",
+  "preset": "ranker"
+ },
+ {
+  "screen": "practice",
+  "preset": "champion"
+ },
+ {
+  "screen": "practice",
+  "preset": "undefeated"
+ },
+ {
+  "screen": "practice",
+  "preset": "decline"
+ },
+ {
+  "screen": "practice",
+  "preset": "hurt"
  }
 ]
