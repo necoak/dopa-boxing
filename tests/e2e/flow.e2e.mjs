@@ -10,15 +10,21 @@
 // 選べるのは config.seniors.max 人まで、合計は view の値（試しにかけた先の seniorBonus）、主ボタンの言い方、押すと次の局面、
 // 戻る → weight、次の局面から戻ると選びかけが残る、0人でも出す、一覧だけが中で動き主ボタンが下に見えたまま。
 // T-207：確認の要らないジムは1回で決まり、要るジムは2回押しで構えが移る、序列のあるジムは gymrank・ないジムは次の局面へ、
-// gym の戻る → seniors、1期目が始まったら「戻る」はない、gymrank はタップなしで次へ進み押せばすぐ進む、?screen= では進まない）。
+// gym の戻る → seniors、1期目が始まったら「戻る」はない、gymrank はタップなしで次へ進み押せばすぐ進む、?screen= では進まない。
+// T-208：「スピン」1回で止まったリールが出て、タップなしで次の期へ進み view.boxer.term が1つ進む、表示の途中で押しても二重に進まない、
+// 動きを減らす設定で待ち時間が短い、?screen= の practice は進まない）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, SHORT_VIEWPORT, guard, waitReady } from './support.mjs';
 
-// 主ボタンを押し続けて通るはずの画面（順に。同じ画面が続いたら1つに数える）と、着く「準備中」の局面（phase）。
-// gym の主ボタンのジムに序列があれば（view.choices の aceChance が null でない）、gym のあとに gymrank を通る（T-207）
-const ROUTE = { screens: ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym'], ranked: 'gymrank', end: 'term' };
+// 主ボタンを押し続けて通るはずの画面（順に。同じ画面が続いたら1つに数える）。
+// gym の主ボタンのジムに序列があれば（view.choices の aceChance が null でない）、gym のあとに gymrank を通る（T-207）。
+// 1期目からは練習（practice。T-208）を通り、そのあとは practice と、序列の発表のし直し（gymrank）だけを通る。
+// 着く「準備中」の局面（phase）はシードごとに違う（高校の6期のあと、節目のまとめが出るシードと、プロテストへ進むシードがある。
+// T-208 の回21 で4つの環境とも同じ着き先を確かめた。T-212 で画面ができたら、ここを伸ばす）
+const ROUTE = { screens: ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym'], ranked: 'gymrank', after: ['practice', 'gymrank'] };
+const END = { 1: 'milestone', 2: 'proTest', 3: 'proTest', 42: 'proTest', 20261212: 'proTest' };
 const SEEDS = [1, 2, 3, 42, 20261212];
 const MAX_STEPS = 200; // 押す回数の上限（着かずに回り続けるのを止める）
 const WAIT_MS = 5_000; // 押したあと、#app が描き変わるのを待つ上限
@@ -42,6 +48,18 @@ const look = (browser) => browser.evaluate(() => {
     html: app.outerHTML,
     hscroll: document.documentElement.scrollWidth > innerWidth,
     state: cur ? { seed: cur.state.seed, phase: cur.state.phase, mode: cur.state.mode } : null,
+    term: cur && cur.view && cur.view.boxer ? cur.view.boxer.term : null,
+    // practice の目印（T-208）：スピンの前（ready）か止まったリールを見せているところ（stopped）か、自動で進むか、止まったリールの数
+    practice: (() => {
+      const pr = app.getAttribute('data-screen') === 'practice' ? app.querySelector('[data-step]') : null;
+      if (!pr) return null;
+      return {
+        step: pr.getAttribute('data-step'),
+        auto: pr.hasAttribute('data-auto'),
+        tiers: app.querySelectorAll('[data-reels] [data-tier]').length,
+        reels: globalThis.Dopa.config.abilityKeys.length,
+      };
+    })(),
     // gym の主ボタンのジム（キーと、序列があるか）。ほかの画面では null
     gymPrimary: (() => {
       if (app.getAttribute('data-screen') !== 'gym' || !cur || !cur.view.choices) return null;
@@ -87,13 +105,15 @@ async function tap(browser, selector, what) {
 }
 
 // 主ボタンだけを押し続ける。通った画面名（押す前に出ていた画面）を順に記録し、「準備中」に着いたら止まる。
-// gymrank はタップなしでも進むが、ここでは「主ボタンを押せば進む」を確かめるため、待ち時間を100倍にして自動では進ませない
-// （自動で進むことは flow gymrank auto が見る）
+// gymrank と practice の止まったリールはタップなしでも進むが、ここでは「主ボタンを押せば進む」を確かめるため、
+// 待ち時間を100倍にして自動では進ませない（自動で進むことは flow gymrank auto と flow practice auto が見る）。
+// practice では、押す前と後の目印と view.boxer.term を記録する（spins。1期＝1タップの確かめに使う）
 async function walk(app, browser, seed) {
   let now = await openTitle(app, browser, `seed=${seed}`);
   await setScale(browser, 100);
   const steps = [];
   const trouble = [];
+  const spins = [];
   let gym = null;
   while (now.unknown === null) {
     if (steps.length >= MAX_STEPS) {
@@ -111,10 +131,22 @@ async function walk(app, browser, seed) {
       trouble.push(`${now.screen}：見えている主ボタンが ${now.primaries}個`);
       break;
     }
+    const before = now;
     now = await tap(browser, '#app [data-primary]', `${now.screen} の主ボタン`);
+    if (before.practice) {
+      spins.push({
+        from: before.practice.step,
+        term: before.term,
+        to: now.practice ? now.practice.step : (now.screen || `unknown:${now.unknown}`),
+        termAfter: now.term,
+        auto: now.practice ? now.practice.auto : null,
+        tiers: now.practice ? now.practice.tiers : null,
+        reels: now.practice ? now.practice.reels : null,
+      });
+    }
   }
   const screens = steps.filter((s, i) => i === 0 || steps[i - 1] !== s);
-  return { steps, screens, end: now, trouble, gym };
+  return { steps, screens, end: now, trouble, gym, spins };
 }
 
 for (const seed of SEEDS) {
@@ -123,16 +155,39 @@ for (const seed of SEEDS) {
     const r = await walk(app, browser, seed);
     expect.soft(r.trouble).toEqual([]);
     expect.soft(r.gym, 'gym を通っていない').not.toBe(null);
-    const want = r.gym && r.gym.ranked ? [...ROUTE.screens, ROUTE.ranked] : ROUTE.screens;
-    expect.soft(r.screens, `通った画面（押した順：${r.steps.join(' → ')}。gym の主ボタン：${r.gym && r.gym.key}）`).toEqual(want);
+    const head = r.gym && r.gym.ranked ? [...ROUTE.screens, ROUTE.ranked] : ROUTE.screens;
+    const where = `通った画面（押した順：${r.steps.join(' → ')}。gym の主ボタン：${r.gym && r.gym.key}）`;
+    expect.soft(r.screens.slice(0, head.length + 1), where).toEqual([...head, 'practice']);
+    const rest = r.screens.slice(head.length + 1);
+    expect.soft(rest.filter((s) => !ROUTE.after.includes(s)), `${where}：1期目のあとに practice・gymrank 以外の画面`).toEqual([]);
+    // T-208 の完了条件6【動き】：practice のスピン前（ready）で主ボタン（スピン）を押すと、止まったリール（stopped。7本に役の格）が出て
+    // view.boxer.term が1つ進む。止まったリールで押すと、スピンをかけずに（term はそのまま）次の期の practice か止まる画面へ進む
+    const bad = r.spins.filter((x) => (x.from === 'ready'
+      ? !(x.to === 'stopped' && x.termAfter === x.term + 1 && x.auto === true && x.tiers === x.reels)
+      : !(x.from === 'stopped' && x.to !== 'stopped' && x.termAfter === x.term)));
+    expect.soft(bad, 'practice で押したときの移り方（ready → stopped で term が1つ進む／stopped → 次へで term はそのまま）').toEqual([]);
+    const terms = r.spins.filter((x) => x.from === 'ready').length;
+    expect.soft(terms >= 6 && r.spins.length === terms * 2, `practice で押した回数 ${r.spins.length}（スピン ${terms}回。高校の6期以上で、1期に「スピン」と止まったリールの2回）`).toBe(true);
     // 「準備中」の受け皿：局面の名前が立ち、data-screen は外れ、主ボタンはない（ここで止まる）
     expect.soft({ unknown: r.end.unknown, screen: r.end.screen, primaries: r.end.primaries }, '着いた所').toEqual({
-      unknown: ROUTE.end, screen: null, primaries: 0,
+      unknown: END[seed], screen: null, primaries: 0,
     });
-    expect.soft(r.end.state && r.end.state.phase, '着いた所の局面').toBe(ROUTE.end);
+    expect.soft(r.end.state && r.end.state.phase, '着いた所の局面').toBe(END[seed]);
     expect.soft(r.end.state && r.end.state.seed, '?seed= が state.seed に入っている').toBe(seed);
     expect.soft(r.end.hscroll, '「準備中」で横スクロール').toBe(false);
-    expect.soft([...r.end.problems, ...net]).toEqual([]);
+    // T-203 の完了条件4：「準備中」の受け皿の「タイトルへ」は title へ（T-208 で 1期目が practice になったので、flow weight back から移した）。
+    // タイトルからもう一度始めると、create の入力は空から（前のゲームの名前が残らない。T-204）
+    if (seed === SEEDS[0]) {
+      await tap(browser, '#app button[data-action="title"]', '「準備中」の「タイトルへ」');
+      const t = await look(browser);
+      expect.soft({ screen: t.screen, unknown: t.unknown }, '「準備中」の「タイトルへ」のあと').toEqual({ screen: 'title', unknown: null });
+      await tap(browser, '#app [data-action="start"]', 'もう一度「はじめる」');
+      await tap(browser, '#app button[data-mode="normal"]', 'もう一度「通常」');
+      const cr = await readCreate(browser);
+      expect.soft({ value: cr.value, pressed: cr.pressed }, '新しいゲームの create').toEqual({ value: '', pressed: cr.styles.slice(0, 1) });
+    }
+    const last = await look(browser);
+    expect.soft([...r.end.problems, ...last.problems, ...net]).toEqual([]);
   });
 }
 
@@ -482,10 +537,9 @@ async function openScreen(app, browser, query) {
 // 完了条件1・2：カードは view.choices の順、主ボタンは適性階級のうち軽いほう（view.choices の順で最初の適性）。
 // T-206 の完了条件4・5【動き】：本物のゲーム（保存0人）でも seniors を出す（飛ばさない）。seniors の「戻る」→ weight。
 // T-207 の完了条件1・5【動き】：seniors の主ボタン → gym。gym の「戻る」→ seniors。gym の主ボタン（本物のゲームで、町ジムに確認が
-// 要る候補。確認の要らないジムがいちばん下で主ボタン）→ 次の局面（1期目 term。まだ「準備中」）。1期目が始まったら「戻る」は出ない。
-// 序列のあるジムを主ボタンで決めて gymrank の「次へ」で進む形は flow primary が見る
-// T-203 の完了条件4：「準備中」の受け皿（T-207 から 1期目 term）の「タイトルへ」は title へ（「戻る」は gym の戻るで確かめる）。
-// タイトルからもう一度始めると、create の入力は空から（前のゲームの名前が残らない。T-204）
+// 要る候補。確認の要らないジムがいちばん下で主ボタン）→ 次の局面（1期目 term。T-208 から練習 practice）。1期目が始まったら「戻る」は出ない。
+// 序列のあるジムを主ボタンで決めて gymrank の「次へ」で進む形は flow primary が見る。
+// T-203 の完了条件4（「準備中」の受け皿の「タイトルへ」と、新しいゲームの create が空から）は、T-208 で受け皿が先へ進んだので flow primary へ移した
 test('flow weight back', async ({ app, browser }) => {
   const net = await guard(browser);
   await toCreate(app, browser, 13);
@@ -538,16 +592,10 @@ test('flow weight back', async ({ app, browser }) => {
     await tap(browser, '#app [data-primary][data-action="next"]', 'gymrank の「次へ」');
   }
   g = await readGym(browser);
-  expect.soft({ unknown: g.unknown, screen: g.screen, phase: g.phase, gym: g.gym, back: g.back, backAction: g.backAction }, '主ボタンで決めたあと（1期目。「戻る」は出ない）').toEqual({
-    unknown: 'term', screen: null, phase: 'term', gym: want, back: false, backAction: false,
+  expect.soft({ unknown: g.unknown, screen: g.screen, phase: g.phase, gym: g.gym, term: g.term, back: g.back, backAction: g.backAction }, '主ボタンで決めたあと（1期目の practice。「戻る」は出ない）').toEqual({
+    unknown: null, screen: 'practice', phase: 'term', gym: want, term: 0, back: false, backAction: false,
   });
-  let now = await tap(browser, '#app button[data-action="title"]', '「準備中」の「タイトルへ」');
-  expect.soft({ screen: now.screen, unknown: now.unknown }, '「準備中」の「タイトルへ」のあと').toEqual({ screen: 'title', unknown: null });
-  await tap(browser, '#app [data-action="start"]', 'もう一度「はじめる」');
-  await tap(browser, '#app button[data-mode="normal"]', 'もう一度「通常」');
-  const cr = await readCreate(browser);
-  expect.soft({ value: cr.value, pressed: cr.pressed }, '新しいゲームの create').toEqual({ value: '', pressed: cr.styles.slice(0, 1) });
-  now = await look(browser);
+  const now = await look(browser);
   expect.soft([...now.problems, ...net]).toEqual([]);
 });
 
@@ -1227,7 +1275,7 @@ test('flow gym confirm', async ({ app, browser }) => {
 });
 
 // T-207 の完了条件4・5【動き】：どのカードも、確認の要らないものは1回で、要るものは2回で決まり、
-// 序列のあるジム（町・金満）は gymrank、ないジム（根性・出稽古）は次の局面（1期目 term の「準備中」）へ。決めたジムが view.gym に入る。
+// 序列のあるジム（町・金満）は gymrank、ないジム（根性・出稽古）は次の局面（1期目 term。T-208 から練習 practice）へ。決めたジムが view.gym に入る。
 // gym:confirm（金満ジムを構えたところから始まる見本）は、金満ジムを1回押せば決まる
 const GYM_CHOICES = [
   { query: 'screen=gym', key: 'town', taps: 1, to: 'gymrank' },
@@ -1258,7 +1306,7 @@ test('flow gym choose', async ({ app, browser }) => {
     const g = await readGym(browser);
     const want = t.to === 'gymrank'
       ? { screen: 'gymrank', unknown: null, phase: 'rankAnnounce', gym: t.key }
-      : { screen: null, unknown: 'term', phase: 'term', gym: t.key };
+      : { screen: 'practice', unknown: null, phase: 'term', gym: t.key };
     expect.soft({ screen: g.screen, unknown: g.unknown, phase: g.phase, gym: g.gym }, `${where}：${t.taps}回押したあと`).toEqual(want);
     // 1期目が始まったら（序列の発表でも）「戻る」はない
     expect.soft({ back: g.back, backAction: g.backAction }, `${where}：決めたあとの「戻る」`).toEqual({ back: false, backAction: false });
@@ -1312,8 +1360,8 @@ async function waitScreen(browser, target, timeoutMs) {
 }
 
 // T-207 の完了条件6【動き】：進行で来た gymrank は、タップなしで次の局面へ進む。
-// (1) 待ち時間0（setScale(0)）：gym の主ボタン → gymrank（data-auto が立つ）→ 押さずに term の「準備中」
-// (2) 待ち時間そのまま（倍率1）：gymrank が出てから、Dopa.ui.timing.wait('gymrank') ミリ秒ほどで、押さずに term へ。
+// (1) 待ち時間0（setScale(0)）：gym の主ボタン → gymrank（data-auto が立つ）→ 押さずに 1期目（term）の practice（T-208 から。それまでは「準備中」）
+// (2) 待ち時間そのまま（倍率1）：gymrank が出てから、Dopa.ui.timing.wait('gymrank') ミリ秒ほどで、押さずに practice へ。
 //     早すぎず（待ち時間の前に進まない）、遅すぎない（待ち時間＋2秒以内）。進むのは1回だけ（1期目のまま、問題が記録されない）
 test('flow gymrank auto', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -1323,11 +1371,11 @@ test('flow gymrank auto', async ({ app, browser }) => {
   await setScale(browser, 0);
   await recordScreens(browser);
   await browser.locator('#app [data-gym][data-primary]').tap();
-  let log = await waitScreen(browser, 'unknown:term', WAIT_MS);
-  expect.soft(log.map((x) => x.name), '待ち時間0：押さずに通った画面').toEqual(['gym', 'gymrank', 'unknown:term']);
+  let log = await waitScreen(browser, 'practice', WAIT_MS);
+  expect.soft(log.map((x) => x.name), '待ち時間0：押さずに通った画面').toEqual(['gym', 'gymrank', 'practice']);
   expect.soft((log.find((x) => x.name === 'gymrank') || {}).auto, '待ち時間0：gymrank に data-auto が立っていない').toBe(true);
   let g = await readGym(browser);
-  expect.soft({ unknown: g.unknown, phase: g.phase, gym: g.gym, back: g.back }, '待ち時間0：着いた所').toEqual({ unknown: 'term', phase: 'term', gym: 'town', back: false });
+  expect.soft({ unknown: g.unknown, screen: g.screen, phase: g.phase, gym: g.gym, term: g.term, back: g.back }, '待ち時間0：着いた所').toEqual({ unknown: null, screen: 'practice', phase: 'term', gym: 'town', term: 0, back: false });
 
   // (2) 待ち時間そのまま
   await app.open(`${PAGE}?screen=gym`);
@@ -1337,18 +1385,16 @@ test('flow gymrank auto', async ({ app, browser }) => {
   expect.soft(wait.ms > 0, `gymrank の待ち時間 ${wait.ms}ms`).toBe(true);
   await recordScreens(browser);
   await browser.locator('#app [data-gym][data-primary]').tap();
-  log = await waitScreen(browser, 'unknown:term', wait.ms + 5_000);
-  expect.soft(log.map((x) => x.name), '倍率1：押さずに通った画面').toEqual(['gym', 'gymrank', 'unknown:term']);
+  log = await waitScreen(browser, 'practice', wait.ms + 5_000);
+  expect.soft(log.map((x) => x.name), '倍率1：押さずに通った画面').toEqual(['gym', 'gymrank', 'practice']);
   const shown = log.find((x) => x.name === 'gymrank');
-  const left = log.find((x) => x.name === 'unknown:term');
+  const left = log.find((x) => x.name === 'practice');
   const stay = shown && left ? left.at - shown.at : null;
   expect.soft(shown && shown.auto, '倍率1：gymrank に data-auto が立っていない').toBe(true);
   expect.soft(stay !== null && stay >= wait.ms - 50 && stay <= wait.ms + 2_000, `倍率1：gymrank が出ていた長さ ${stay}ms（待ち時間 ${wait.ms}ms から +2秒以内のはず）`).toBe(true);
-  g = await readGym(browser);
-  const term = g.term;
   await pause(wait.ms + 300); // 進んだあとに、もう一度進まない
   const g2 = await readGym(browser);
-  expect.soft({ unknown: g2.unknown, phase: g2.phase, term: g2.term, back: g2.back }, '倍率1：着いたあとも1期目のまま').toEqual({ unknown: 'term', phase: 'term', term, back: false });
+  expect.soft({ unknown: g2.unknown, screen: g2.screen, phase: g2.phase, term: g2.term, back: g2.back }, '倍率1：着いたあとも1期目のまま').toEqual({ unknown: null, screen: 'practice', phase: 'term', term: 0, back: false });
   const now = await look(browser);
   expect.soft([...now.problems, ...net]).toEqual([]);
 });
@@ -1364,15 +1410,13 @@ test('flow gymrank next', async ({ app, browser }) => {
   expect.soft({ screen: g.screen, auto: g.auto }, '主ボタンのあと').toEqual({ screen: 'gymrank', auto: true });
   await recordScreens(browser);
   await browser.locator('#app [data-primary][data-action="next"]').tap();
-  const log = await waitScreen(browser, 'unknown:term', WAIT_MS);
-  const left = log.find((x) => x.name === 'unknown:term');
-  expect.soft(log.map((x) => x.name), '「次へ」のあと').toEqual(['gymrank', 'unknown:term']);
+  const log = await waitScreen(browser, 'practice', WAIT_MS);
+  const left = log.find((x) => x.name === 'practice');
+  expect.soft(log.map((x) => x.name), '「次へ」のあと').toEqual(['gymrank', 'practice']);
   expect.soft(left && left.at < ms / 2, `「次へ」を押してから進むまで ${left && left.at}ms（待ち時間 ${ms}ms を待っている）`).toBe(true);
-  g = await readGym(browser);
-  const term = g.term;
   await pause(ms + 300);
   const g2 = await readGym(browser);
-  expect.soft({ unknown: g2.unknown, phase: g2.phase, term: g2.term }, '待ち時間が過ぎたあと（二重に進まない）').toEqual({ unknown: 'term', phase: 'term', term });
+  expect.soft({ unknown: g2.unknown, screen: g2.screen, phase: g2.phase, term: g2.term }, '待ち時間が過ぎたあと（二重に進まない）').toEqual({ unknown: null, screen: 'practice', phase: 'term', term: 0 });
   const now = await look(browser);
   expect.soft([...now.problems, ...net]).toEqual([]);
 });
@@ -1398,6 +1442,235 @@ test('flow gymrank still', async ({ app, browser }) => {
     await pause(ms + 400);
     const g1 = await readGym(browser);
     expect.soft({ screen: g1.screen, phase: g1.phase, same: g1.html === g0.html }, `${t.query}：待ち時間（${ms}ms）より長く待ったあと`).toEqual({ screen: 'gymrank', phase: 'rankAnnounce', same: true });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// ---- T-208 練習（スピン）----
+
+// practice の目印とエンジンの状態を読む
+const readPractice = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const cur = globalThis.Dopa.ui.game.current();
+  const v = cur && cur.view;
+  const cfg = globalThis.Dopa.config;
+  const pr = app.querySelector('[data-step]');
+  return {
+    screen: app.getAttribute('data-screen'),
+    unknown: app.getAttribute('data-screen-unknown'),
+    phase: cur ? cur.state.phase : null,
+    term: v && v.boxer ? v.boxer.term : null,
+    step: pr ? pr.getAttribute('data-step') : null,
+    auto: !!(pr && pr.hasAttribute('data-auto')),
+    // リールの並び（行ごとの data-ability）と、止まったリールの役の格
+    rows: Array.from(app.querySelectorAll('[data-reels] .pr-reel-row')).map((row) => Array.from(row.querySelectorAll('[data-ability]')).map((n) => n.getAttribute('data-ability'))),
+    wantRows: cfg.reelRows,
+    tiers: Array.from(app.querySelectorAll('[data-reels] [data-tier]')).map((n) => n.getAttribute('data-tier')),
+    tierKeys: cfg.reel.tiers.map((t) => t.key),
+    reels: cfg.abilityKeys.length,
+    primary: (() => {
+      const p = app.querySelectorAll('[data-primary]');
+      return p.length === 1 ? p[0].getAttribute('data-action') : `${p.length}個`;
+    })(),
+    html: app.outerHTML,
+  };
+});
+
+// practice の移り変わり（画面・data-step・data-auto・view.boxer.term）を、ページの中で時刻つきで記録し始める
+// （待ち時間0では止まったリールが一瞬で過ぎるので、外から読むと見落とす）
+const recordPractice = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const log = [];
+  const t0 = performance.now();
+  const note = () => {
+    const pr = app.querySelector('[data-step]');
+    const cur = globalThis.Dopa.ui.game.current();
+    const name = `${app.getAttribute('data-screen') || `unknown:${app.getAttribute('data-screen-unknown')}`}:${pr ? pr.getAttribute('data-step') : '-'}`;
+    const term = cur && cur.view && cur.view.boxer ? cur.view.boxer.term : null;
+    const last = log[log.length - 1];
+    if (!last || last.name !== name || last.term !== term) log.push({ name, term, at: Math.round(performance.now() - t0), auto: !!(pr && pr.hasAttribute('data-auto')) });
+  };
+  note();
+  new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true });
+  window.__dopaPractice = log;
+  return true;
+});
+const readPracticeLog = (browser) => browser.evaluate(() => window.__dopaPractice.slice());
+
+// 記録の最後が test(最後の1件) を満たすまで待つ（timeoutMs まで）
+async function waitPractice(browser, test, timeoutMs) {
+  const until = Date.now() + timeoutMs;
+  let log = await readPracticeLog(browser);
+  while (!test(log[log.length - 1]) && Date.now() < until) {
+    await pause(50);
+    log = await readPracticeLog(browser);
+  }
+  return log;
+}
+
+async function openPractice(app, browser, query) {
+  await app.open(`${PAGE}?${query}`);
+  await waitReady(browser);
+  return readPractice(browser);
+}
+
+// T-208 の完了条件2・6【動き】（見本 practice：高1春、スピンの前）：リールは config.reelRows の並びで7本、まだ止まっていない。
+// 「スピン」を1回押すと、止まったリール（data-step="stopped"、7本とも役の格 data-tier、data-auto）が出て、view.boxer.term が1つ進む。
+// 止まったリールを見せている途中に押すと、待たずに次の期の practice（ready）へ進み、term は1つ進んだまま（スピンはかからない）。
+// そのあと待ち時間が過ぎても、もう一度は進まない（二重に進まない）。表示を長くするため、待ち時間を10倍にする
+test('flow practice spin', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const p0 = await openPractice(app, browser, 'screen=practice');
+  expect.soft({ screen: p0.screen, phase: p0.phase, term: p0.term, step: p0.step, auto: p0.auto, tiers: p0.tiers, primary: p0.primary }, '開いた画面（高1春、スピンの前）').toEqual({
+    screen: 'practice', phase: 'term', term: 0, step: 'ready', auto: false, tiers: [], primary: 'spin',
+  });
+  expect.soft(p0.rows, 'リールの並び（config.reelRows）').toEqual(p0.wantRows);
+  expect.soft(p0.rows.flat().length, 'リールの数').toBe(p0.reels);
+  await setScale(browser, 10);
+  const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('practice'));
+
+  // 1回目：スピン → 止まったリール。term が1つ進む
+  await tap(browser, '#app [data-primary][data-action="spin"]', '「スピン」');
+  const p1 = await readPractice(browser);
+  expect.soft({ screen: p1.screen, step: p1.step, auto: p1.auto, term: p1.term, primary: p1.primary }, '「スピン」を押した直後').toEqual({
+    screen: 'practice', step: 'stopped', auto: true, term: p0.term + 1, primary: 'spin',
+  });
+  expect.soft(p1.tiers.length, '止まったリールの数').toBe(p1.reels);
+  expect.soft(p1.tiers.filter((t) => !p1.tierKeys.includes(t)), '知らない役の格').toEqual([]);
+  expect.soft(p1.rows, '止まったリールの並び（config.reelRows）').toEqual(p1.wantRows);
+
+  // 2回目（表示の途中）：待たずに次の期の practice へ。term はそのまま
+  await recordPractice(browser);
+  await tap(browser, '#app [data-primary][data-action="spin"]', '止まったリールを見せている途中の「スピン」');
+  const p2 = await readPractice(browser);
+  const log = await readPracticeLog(browser);
+  const left = log.find((x) => x.name === 'practice:ready');
+  expect.soft({ screen: p2.screen, phase: p2.phase, step: p2.step, auto: p2.auto, term: p2.term, tiers: p2.tiers.length }, '表示の途中で押したあと（次の期のスピンの前）').toEqual({
+    screen: 'practice', phase: 'term', step: 'ready', auto: false, term: p0.term + 1, tiers: p2.reels,
+  });
+  expect.soft(left && left.at < ms / 2, `表示の途中で押してから進むまで ${left && left.at}ms（待ち時間 ${ms}ms を待っている）`).toBe(true);
+
+  // 待ち時間が過ぎても、もう一度は進まない
+  await pause(ms + 400);
+  const p3 = await readPractice(browser);
+  expect.soft({ screen: p3.screen, step: p3.step, term: p3.term, same: p3.html === p2.html }, `待ち時間（${ms}ms）が過ぎたあと（二重に進まない）`).toEqual({
+    screen: 'practice', step: 'ready', term: p0.term + 1, same: true,
+  });
+  expect.soft((await readPracticeLog(browser)).map((x) => `${x.name}@${x.term}`), '押してからの移り変わり').toEqual([`practice:stopped@${p0.term + 1}`, `practice:ready@${p0.term + 1}`]);
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-208 の完了条件6【動き】：続けて押しても二重に進まない。ページの中で同じボタンを続けて2回 click する（2回目は、1回目で
+// 描き変わる前のボタン）。スピンの前で2回 → 止まったリールで term は1つだけ進む。止まったリールで2回 → 次の期の practice へ1回だけ
+// 進み、term はそのまま（2回目でスピンがかからない）
+test('flow practice double', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const p0 = await openPractice(app, browser, 'screen=practice');
+  await setScale(browser, 100); // 自動で進ませない
+  const twice = () => browser.evaluate(() => {
+    const b = document.querySelector('#app [data-primary][data-action="spin"]');
+    b.click();
+    b.click();
+    return true;
+  });
+  await twice();
+  await pause(300);
+  const p1 = await readPractice(browser);
+  expect.soft({ screen: p1.screen, step: p1.step, term: p1.term, tiers: p1.tiers.length }, 'スピンの前で続けて2回押したあと').toEqual({
+    screen: 'practice', step: 'stopped', term: p0.term + 1, tiers: p1.reels,
+  });
+  await twice();
+  await pause(300);
+  const p2 = await readPractice(browser);
+  expect.soft({ screen: p2.screen, phase: p2.phase, step: p2.step, term: p2.term }, '止まったリールで続けて2回押したあと').toEqual({
+    screen: 'practice', phase: 'term', step: 'ready', term: p0.term + 1,
+  });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-208 の完了条件6・7【動き】：進行で出た止まったリールは、タップなしで次の期へ進む（1期＝1タップ）。
+// (1) 待ち時間0（setScale(0)）：「スピン」を3回（毎回、次の期の ready を待ってから）押すと、毎回 stopped（data-auto）→ ready と移り、
+//     term が1つずつ進む（押すのは1期に1回だけ）
+// (2) 動きを減らす設定（e2e の環境は reducedMotion: 'reduce'）・倍率1：止まったリールが、Dopa.ui.timing.wait('practice') ミリ秒ほど
+//     出てから、押さずに次の期へ。早すぎず、遅すぎない（待ち時間＋2秒以内）。進むのは1回だけ
+// (3) 動きを減らさない設定（emulateMedia で no-preference）：wait('practice') が (2) より長く、止まったリールもその長さほど出る
+async function autoOnce(browser, where) {
+  const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('practice'));
+  const p0 = await readPractice(browser);
+  await recordPractice(browser);
+  await browser.locator('#app [data-primary][data-action="spin"]').tap();
+  const log = await waitPractice(browser, (x) => x.name === 'practice:ready' && x.term === p0.term + 1, ms + 5_000);
+  const shown = log.find((x) => x.name === 'practice:stopped');
+  const left = log.find((x) => x.name === 'practice:ready' && x.term === p0.term + 1);
+  const stay = shown && left ? left.at - shown.at : null;
+  expect.soft(log.map((x) => `${x.name}@${x.term}`), `${where}：押さずに通った所`).toEqual([`practice:ready@${p0.term}`, `practice:stopped@${p0.term + 1}`, `practice:ready@${p0.term + 1}`]);
+  expect.soft(shown && shown.auto, `${where}：止まったリールに data-auto が立っていない`).toBe(true);
+  expect.soft(stay !== null && stay >= ms - 50 && stay <= ms + 2_000, `${where}：止まったリールが出ていた長さ ${stay}ms（待ち時間 ${ms}ms から +2秒以内のはず）`).toBe(true);
+  return { ms, term: p0.term };
+}
+
+test('flow practice auto', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  // (1) 待ち時間0：1期＝1タップ
+  const p0 = await openPractice(app, browser, 'screen=practice');
+  await setScale(browser, 0);
+  await recordPractice(browser);
+  for (let i = 1; i <= 3; i++) {
+    await browser.locator('#app [data-primary][data-action="spin"]').tap();
+    await waitPractice(browser, (x) => x.name === 'practice:ready' && x.term === p0.term + i, WAIT_MS);
+  }
+  const log0 = await readPracticeLog(browser);
+  const want = [`practice:ready@${p0.term}`];
+  for (let i = 1; i <= 3; i++) want.push(`practice:stopped@${p0.term + i}`, `practice:ready@${p0.term + i}`);
+  expect.soft(log0.map((x) => `${x.name}@${x.term}`), '待ち時間0：「スピン」を3回押して通った所').toEqual(want);
+  expect.soft(log0.filter((x) => x.name === 'practice:stopped').every((x) => x.auto), '待ち時間0：止まったリールに data-auto が立っていない').toBe(true);
+  problems.push(...(await look(browser)).problems);
+
+  // (2) 動きを減らす設定・倍率1
+  await openPractice(app, browser, 'screen=practice');
+  const reduce = await browser.evaluate(() => ({ media: matchMedia('(prefers-reduced-motion: reduce)').matches, reduced: globalThis.Dopa.ui.timing.reduced(), scale: globalThis.Dopa.ui.timing.scale() }));
+  expect.soft(reduce, '動きを減らす設定の環境').toEqual({ media: true, reduced: true, scale: 1 });
+  const short = await autoOnce(browser, '動きを減らす設定');
+  await pause(short.ms + 300); // 進んだあとに、もう一度進まない
+  const p2 = await readPractice(browser);
+  expect.soft({ screen: p2.screen, step: p2.step, term: p2.term }, '動きを減らす設定：着いたあと（二重に進まない）').toEqual({ screen: 'practice', step: 'ready', term: short.term + 1 });
+  problems.push(...(await look(browser)).problems);
+
+  // (3) 動きを減らさない設定
+  await browser.emulateMedia({ reducedMotion: 'no-preference' });
+  await openPractice(app, browser, 'screen=practice');
+  const full = await browser.evaluate(() => ({ media: matchMedia('(prefers-reduced-motion: reduce)').matches, reduced: globalThis.Dopa.ui.timing.reduced() }));
+  expect.soft(full, '動きを減らさない設定に切り替えたあと').toEqual({ media: false, reduced: false });
+  const long = await autoOnce(browser, '動きを減らさない設定');
+  expect.soft(short.ms > 0 && short.ms < long.ms, `動きを減らす設定の待ち時間 ${short.ms}ms が、減らさない設定の ${long.ms}ms より短くない`).toBe(true);
+  problems.push(...(await look(browser)).problems);
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-208 の完了条件6・K3（見本 practice・practice:stopped）：?screen= で開いた practice は進まない
+// （data-auto がなく、待ち時間より長く待っても画面が変わらない）。practice:stopped は止まったリール7本、伸び×の数がある
+const PRACTICE_PRESETS = [
+  { query: 'screen=practice', step: 'ready', stopped: false },
+  { query: 'screen=practice&preset=stopped', step: 'stopped', stopped: true },
+];
+test('flow practice still', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of PRACTICE_PRESETS) {
+    const p0 = await openPractice(app, browser, t.query);
+    const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('practice'));
+    expect.soft({ screen: p0.screen, phase: p0.phase, step: p0.step, auto: p0.auto, tiers: p0.tiers.length }, `${t.query}：開いた画面`).toEqual({
+      screen: 'practice', phase: 'term', step: t.step, auto: false, tiers: t.stopped ? p0.reels : 0,
+    });
+    await pause(ms + 400);
+    const p1 = await readPractice(browser);
+    expect.soft({ screen: p1.screen, step: p1.step, term: p1.term, same: p1.html === p0.html }, `${t.query}：待ち時間（${ms}ms）より長く待ったあと`).toEqual({
+      screen: 'practice', step: t.step, term: p0.term, same: true,
+    });
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);

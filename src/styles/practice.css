@@ -1,0 +1,358 @@
+/* 練習（スピン）の画面（T-208。src/ui/screen-practice.js）。プレイ中の画面なので 360×560 でも1画面に収める。
+   上から、上の帯（期・級・ジム・戦績・王座までの距離）、知らせ（T-209・T-210 が使う。いまは空）、リール7本（上段4・下段3。
+   下段の4つ目の枠に「伸び×」）、能力一覧（幅の広い画面は2列、幅320は1列）、いちばん下に主ボタン「スピン」（企画書 V1）。
+   役の格（data-tier）ごとに色を変える（伸びなし 灰 → 小 白 → 中 青 → 大 赤の枠 → 特大 赤 → 超特大 金 → ドパ級 黒地に金）。
+   絵の作り込み・回る動き・光は M4。 */
+
+.pr {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 6px 8px 10px;
+}
+
+/* ---- 上の帯 ---- */
+.pr-band {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 10px 6px;
+  border-radius: 10px;
+  background: #eef2f7;
+  border-left: 4px solid var(--blue);
+}
+
+.pr-band-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.pr-band-extra:empty { display: none; }
+
+.pr-when { justify-content: space-between; align-items: center; }
+.pr-when-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pr-top { display: flex; flex: 0 0 auto; gap: 6px; }
+.pr-top:empty { display: none; }
+
+.pr-term {
+  font-size: 18px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.pr-age,
+.pr-class {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pr-gym-kind {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid var(--ink-weak);
+  border-radius: 6px;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pr-gym-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-rank {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-rank-ace { background: #7a5306; }
+.pr-rank-second { background: var(--blue); }
+
+.pr-band-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pr-record {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pr-distance {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pr-goal-name { margin-left: 4px; }
+
+.pr-goal {
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ---- 知らせ（T-209・T-210。いまは空） ---- */
+.pr-notices:empty { display: none; }
+
+/* ---- リール ---- */
+.pr-reels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pr-reel-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pr-reel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.pr-reel-name {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pr-reel-window {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: clamp(78px, 11.5vh, 100px);
+  padding: 3px 2px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  text-align: center;
+}
+
+.pr-metric-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  overflow: hidden;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  line-height: 1.25;
+  /* 語の切れ目で折る（収まらない語は途中でも折る） */
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+}
+
+.pr-metric {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.pr-growth {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.pr-mark { color: var(--red); }
+
+/* まだ止まっていないリール */
+.pr-reel-idle .pr-reel-window {
+  border-style: dashed;
+  background: var(--bg);
+}
+
+.pr-reel-blank {
+  color: var(--line);
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* 役の格ごとの見た目（M2 は色と枠だけ） */
+.pr-tier-none .pr-reel-window { background: var(--bg); }
+.pr-tier-none .pr-metric,
+.pr-tier-none .pr-growth { color: var(--ink-weak); }
+
+.pr-tier-mid .pr-reel-window { border-color: var(--blue); background: #eef4fb; }
+
+.pr-tier-big .pr-reel-window { border-color: var(--red); background: #fdeef1; }
+.pr-tier-big .pr-metric { color: var(--red); }
+
+.pr-tier-huge .pr-reel-window { border-color: var(--red); background: var(--red); }
+.pr-tier-huge .pr-metric-label,
+.pr-tier-huge .pr-metric,
+.pr-tier-huge .pr-growth,
+.pr-tier-huge .pr-mark { color: #ffffff; }
+
+.pr-tier-superHuge .pr-reel-window { border-color: var(--gold); background: #7a5306; }
+.pr-tier-superHuge .pr-metric-label,
+.pr-tier-superHuge .pr-metric,
+.pr-tier-superHuge .pr-growth,
+.pr-tier-superHuge .pr-mark { color: #ffffff; }
+
+.pr-tier-dopa .pr-reel-window { border-color: #f4c14a; background: var(--ink); }
+.pr-tier-dopa .pr-metric-label,
+.pr-tier-dopa .pr-metric,
+.pr-tier-dopa .pr-growth,
+.pr-tier-dopa .pr-mark { color: #f4c14a; }
+
+/* 下段の4つ目の枠：伸び× */
+.pr-boost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: end;
+  height: clamp(78px, 11.5vh, 100px);
+  min-width: 0;
+  border-radius: 8px;
+  background: #fff8e6;
+  border: 2px solid var(--gold);
+}
+
+.pr-boost-name {
+  color: #7a5306;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pr-boost-value {
+  color: #7a5306;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* ---- 能力一覧（2列。左が上段のリール、右が下段のリールの能力） ---- */
+.pr-abilities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(4, auto);
+  grid-auto-flow: column;
+  column-gap: 12px;
+  padding: 2px 4px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.pr-ab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px 14px 26px;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.pr-ab-name {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pr-ab-value {
+  font-size: var(--fs-body);
+  font-weight: 900;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pr-ab-rank {
+  color: var(--blue);
+  font-size: var(--fs-label);
+  font-weight: 900;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pr-ab-delta {
+  font-size: var(--fs-min);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pr-up { color: var(--win); }
+.pr-down { color: var(--lose); }
+
+/* ---- 主ボタン「スピン」：赤コーナーの色 ---- */
+.pr-spin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: var(--tap-min);
+  margin: auto 0 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pr-spin span { white-space: nowrap; }
+.pr-spin:active { background: #a32840; }
+.pr-spin:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 幅320：リールの枠を広げる（能力名は13pxのまま1行に収める）。能力一覧は1列 */
+@media (max-width: 340px) {
+  .pr { padding-left: 4px; padding-right: 4px; }
+  .pr-band { padding-left: 8px; padding-right: 8px; }
+  .pr-reel-row { gap: 2px; }
+  .pr-reel-name { letter-spacing: -0.06em; }
+  .pr-abilities {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+  .pr-ab { line-height: 1.35; }
+}

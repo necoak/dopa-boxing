@@ -400,7 +400,7 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   const context = vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
   const T = sandbox.Dopa.ui.timing;
-  assert.deepEqual(plain(T.names()), ['gymrank']);
+  assert.deepEqual(plain(T.names()), ['gymrank', 'practice']);
   const full = T.wait('gymrank');
   assert.ok(full > 0, '待ち時間がある');
   assert.throws(() => T.wait('nope'), /知らない場面/);
@@ -416,4 +416,77 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(called, 1, '取り消したほうは呼ばれない');
   assert.equal(T.scale(), 0);
+});
+
+// T-208：練習の結果を見せる長さ（場面 practice）。動きを減らす設定のときは短く、序列の発表は変えない（完了条件7）
+test('T-208：待ち時間の場面 practice は、動きを減らす設定のとき短くなる（gymrank は変わらない）', () => {
+  const load = (reduce) => {
+    const sandbox = { console, setTimeout, clearTimeout };
+    if (reduce !== undefined) sandbox.matchMedia = (q) => ({ matches: reduce && /prefers-reduced-motion:\s*reduce/.test(q) });
+    sandbox.globalThis = sandbox;
+    const context = vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
+    return sandbox.Dopa.ui.timing;
+  };
+  const none = load();
+  const normal = load(false);
+  const reduced = load(true);
+  assert.equal(none.reduced(), false, 'matchMedia のない所（node）は動きを減らさない');
+  assert.equal(normal.reduced(), false);
+  assert.equal(reduced.reduced(), true);
+  assert.ok(normal.wait('practice') > 0);
+  assert.equal(none.wait('practice'), normal.wait('practice'));
+  assert.ok(reduced.wait('practice') > 0 && reduced.wait('practice') < normal.wait('practice'), '動きを減らす設定のとき短い');
+  assert.equal(reduced.wait('gymrank'), normal.wait('gymrank'), '序列の発表は読む文があるので短くしない');
+  reduced.setScale(0.5);
+  assert.equal(reduced.wait('practice'), load(true).wait('practice') / 2, '倍率は短いほうにもかかる');
+  // matchMedia が例外を投げても止まらない
+  const broken = load(false);
+  assert.equal(typeof broken.wait('practice'), 'number');
+});
+
+test('T-208 の見本：practice は高1春のスピンの前、stopped はプロの計測が出る期のスピンの直後（大以上の役を含む）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const reels = (events) => events.filter((e) => e.type === 'reelStopped');
+  const tierIndex = (key) => Dopa.config.reel.tiers.findIndex((t) => t.key === key);
+
+  // practice：gymrank と同じ選手が序列の発表から次へ進んだ、高1春のスピンの前
+  const a = P.build('practice', null, { seed: SEED });
+  const va = Dopa.engine.view(a.state);
+  assert.equal(va.phase, 'term');
+  assert.equal(va.boxer.term, 0, '高1春');
+  assert.equal(va.boxer.label, '高1春');
+  assert.equal(va.career.classKey, 'highschool');
+  assert.equal(reels(a.events).length, 0, 'スピンの前（リールは止まっていない）');
+  assert.ok(va.gym.rank && Dopa.config.gyms.find((g) => g.key === va.gym.key).hasRank, '序列のあるジム（帯に序列が出る）');
+  assert.deepEqual(plain(va.career.record), { w: 0, l: 0, d: 0, ko: 0, fights: 0 });
+  assert.ok(Dopa.engine.actions(a.state).some((x) => x.type === 'spin'), 'スピンできる');
+  assert.equal(a.draft, null, '止まったリールを見せているところではない');
+  assert.equal(va.boxer.name, Dopa.engine.view(P.build('gymrank', null, { seed: SEED }).state).boxer.name, 'gymrank と同じ選手');
+
+  // practice:stopped：プロのスピンの直後。7本とも計測の数字があり、大以上・超特大以上・伸びなしを含む
+  const b = P.build('practice', 'stopped', { seed: SEED });
+  const vb = Dopa.engine.view(b.state);
+  assert.equal(vb.phase, 'term', 'スピンのあとも練習の局面（止まる画面ではない）');
+  assert.notEqual(vb.career.classKey, 'highschool', 'プロ');
+  assert.deepEqual(plain(b.draft), { stopped: true }, '止まったリールを見せているところ（画面だけが持つ）');
+  const rs = reels(b.events);
+  assert.equal(rs.length, Dopa.config.abilityKeys.length);
+  assert.deepEqual(plain(rs.map((r) => r.ability)).sort(), plain(Dopa.config.abilityKeys).slice().sort());
+  for (const r of rs) assert.ok(r.metric && typeof r.metric.text === 'string' && r.metric.text.length > 0, `${r.ability} に計測の数字がない`);
+  const idx = rs.map((r) => tierIndex(r.tier));
+  assert.ok(idx.some((i) => i >= tierIndex(Dopa.config.reel.bigTierFrom)), '大以上の役がある');
+  assert.ok(idx.some((i) => i >= tierIndex(Dopa.config.reel.superFrom)), '超特大以上の役がある（！！）');
+  assert.ok(idx.includes(0), '伸びなしの役がある');
+  assert.ok(rs.some((r) => r.metric.mark), '印のあるリールがある');
+  assert.ok(b.events.some((e) => e.type === 'growthDetail' && typeof e.parts.total === 'number'), '伸びの倍率の合計');
+  assert.ok(vb.abilities.some((ab) => ab.delta > 0), '能力一覧に前の期からの差');
+  // T-209・T-210 の状態を含まない（あとのタスクで帯やリールまわりが変わっても、この見本が巻き込まれにくい）
+  assert.equal(vb.career.ranked, false);
+  assert.equal(vb.career.title, null);
+  assert.ok(vb.career.record.l > 0, '負けがある（無敗の色にならない）');
+  assert.equal(vb.boxer.agingLabel, null);
+  assert.equal(vb.zone.active, false);
+  assert.equal(vb.condition.injury, null);
 });

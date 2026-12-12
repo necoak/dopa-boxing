@@ -585,4 +585,60 @@
     until: { phase: 'rankAnnounce' },
     expect: rankIs('buried'),
   });
+
+  // ---- 練習 practice（T-208）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // スピンの前の見本は、イベントにリールがない（まだ止まっていない見た目）。スピンの直後の見本は、最後の操作がスピンで、
+  // 画面だけが持つ「止まったリールを見せているところ」を draft.stopped で描く（進行では、スピンを押すと game.act が
+  // practice に draft { stopped: true } を付けて描く。直接開いた見本は自動で進まない。K3）
+  const reelsOf = (events) => (events || []).filter((ev) => ev.type === 'reelStopped');
+  const tierIndex = (key) => Dopa.config.reel.tiers.findIndex((t) => t.key === key);
+
+  // gymrank と同じ選手（シード34・ファイター・ライト級・町ジムのエース）が、序列の発表から次へ進んだ高1春
+  define('practice', null, {
+    seed: GYM_TOWN_RICH.seed,
+    mode: 'normal',
+    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'town' }, { type: 'next' }]),
+    until: { phase: 'term' },
+    expect: (view, events) => {
+      if (view.boxer.term !== 0 || view.career.classKey !== 'highschool') return '高1春ではありません（' + view.boxer.label + '）';
+      if (reelsOf(events).length) return 'スピンのあとです';
+      if (!view.gym.rank) return '序列がありません';
+      return true;
+    },
+  });
+  // プロの選手のスピンの直後。計測が出る期（7本とも計測の数字がある）で、大以上の役を含む。
+  // 見た目の幅のため、「！」の役（大・特大）と「！！」の役（超特大以上）と伸びなしを1本ずつ以上含む期まで進める。
+  // T-209・T-210 の帯とリールまわりの状態（ランカー・王座・無敗・劣化・怪我・ドパゾーン・当たり年）は含まない期にする。
+  // シード70のファイター（適性はミドル級）が町ジムに入り、スピンを続けた（プロ転向の階級の変更は「変えない」）。A級で、級の名前がいちばん長い
+  const stoppedPro = (view, events) => {
+    if (view.phase !== 'term' || !view.career || view.career.classKey === 'highschool') return false;
+    const reels = reelsOf(events);
+    if (reels.length !== Dopa.config.abilityKeys.length) return false;
+    if (reels.some((r) => !r.metric || r.metric.text === null)) return false;
+    return reels.some((r) => tierIndex(r.tier) >= tierIndex(Dopa.config.reel.bigTierFrom));
+  };
+  const stoppedShowcase = (view, events) => {
+    if (!stoppedPro(view, events)) return false;
+    const tiers = reelsOf(events).map((r) => tierIndex(r.tier));
+    const big = tierIndex(Dopa.config.reel.bigTierFrom);
+    const sup = tierIndex(Dopa.config.reel.superFrom);
+    if (!tiers.some((t) => t >= sup) || !tiers.some((t) => t >= big && t < sup) || tiers.indexOf(0) < 0) return false;
+    const c = view.career;
+    if (c.ranked || c.title || c.record.l === 0 || view.boxer.agingLabel || view.zone.active || view.condition.injury) return false;
+    if (events.some((ev) => ev.type === 'gymLottery')) return false;
+    return view.abilities.every((ab) => ab.delta >= 0) && view.abilities.some((ab) => ab.delta > 0);
+  };
+  define('practice', 'stopped', {
+    seed: 70,
+    mode: 'normal',
+    steps: toGym('middle').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: stoppedShowcase, max: 80 }]),
+    until: { phase: 'term' },
+    draft: { stopped: true },
+    expect: (view, events) => {
+      if (!stoppedShowcase(view, events)) return 'プロの計測が出る期で、！・！！・伸びなしを含むスピンの直後ではありません';
+      if (!events.some((ev) => ev.type === 'growthDetail')) return '伸びの内訳がありません';
+      return true;
+    },
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

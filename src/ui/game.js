@@ -15,8 +15,13 @@
 //   作るのは game.frame(state, events)。見本も同じ形で作る（T-204 の見本の仕組みはこれに合わせる）。
 //
 // 画面からの進め方
-//   Dopa.ui.game.act(data, action)  data.state に action をかけ、返った状態の局面の画面へ移る。
-//                                   rejected が返ったら画面を変えずに { ok: false, reason } を返す（例外も console.error も出さない）
+//   Dopa.ui.game.act(data, action, opts)  data.state に action をかけ、返った状態の局面の画面へ移る。
+//                                   rejected が返ったら画面を変えずに { ok: false, reason } を返す（例外も console.error も出さない）。
+//                                   opts（省略可。T-208）：{ screen, draft }。screen があれば、返った局面の画面ではなくその画面に描く
+//                                   （練習の「止まったリール」：スピンのあと、局面が何であっても先に practice で結果を見せる）。
+//                                   draft があれば、描く data に data.draft として足す（practice は { stopped: true }）
+//   Dopa.ui.game.proceed(data)      data の状態とイベントのまま、その局面の画面へ移る（T-208。act の opts.screen で寄り道した
+//                                   画面から、本来の局面の画面へ進む。エンジンの操作はかけない。新しい data は draft を持たない）
 //   Dopa.ui.game.find(data, test)   data.actions から test(action) に合う操作を1つ探す（なければ null）
 //   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
 //   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）
@@ -126,14 +131,16 @@
     doc.documentElement.removeAttribute('data-preset');
   }
 
-  // 状態の局面の画面を描く。画面がまだなければ「準備中」。saved は前の data から持ち越す保存した選手（あれば）
-  function go(state, events, saved) {
+  // 状態の局面の画面を描く。画面がまだなければ「準備中」。saved は前の data から持ち越す保存した選手（あれば）。
+  // opts（act から。T-208）：screen があれば局面の画面の代わりにその画面へ、draft があれば data.draft に足す
+  function go(state, events, saved, opts) {
     const data = frame(state, events);
     if (saved) data.saved = saved;
+    if (opts && opts.draft) data.draft = opts.draft;
     moved.add(data);
     const root = doc.getElementById('app');
     clearMarks(root);
-    const name = screenFor(state.phase);
+    const name = (opts && opts.screen) || screenFor(state.phase);
     if (name && ui.hasScreen(name)) {
       ui.show(name, data, null);
       return data;
@@ -173,11 +180,17 @@
     return null;
   }
 
-  function act(data, action) {
+  function act(data, action, opts) {
     const res = engine().apply(data.state, action);
     const rejected = rejectedOf(res.events);
     if (rejected) return { ok: false, reason: rejected.reason };
-    go(res.state, res.events, data.saved);
+    go(res.state, res.events, data.saved, opts);
+    return { ok: true };
+  }
+
+  // 寄り道した画面（act の opts.screen）から、同じ状態とイベントのまま本来の局面の画面へ（T-208）
+  function proceed(data) {
+    go(data.state, data.events, data.saved);
     return { ok: true };
   }
 
@@ -207,6 +220,7 @@
     frame: frame,
     fresh: fresh,
     act: act,
+    proceed: proceed,
     find: find,
     preview: preview,
     begin: begin,

@@ -8,9 +8,14 @@
 //                                    e2e は page.evaluate(() => Dopa.ui.timing.setScale(0)) のように使う
 //   Dopa.ui.timing.scale()           いまの倍率
 //   Dopa.ui.timing.names()           場面の名前の一覧
+//   Dopa.ui.timing.reduced()         動きを減らす設定（prefers-reduced-motion: reduce）か。node では false
 //
 // 場面
-//   gymrank : 序列の発表を出してから、次の局面へ進むまで（docs/backlog.md M2 の PM が決めたこと8。押せばすぐ進む）
+//   gymrank  : 序列の発表を出してから、次の局面へ進むまで（docs/backlog.md M2 の PM が決めたこと8。押せばすぐ進む）
+//   practice : 練習でスピンを押して止まったリールを見せてから、次の期（か止まる画面）へ進むまで（T-208。押せばすぐ進む）
+//
+// 動きを減らす設定のときは、REDUCED に値のある場面だけ短くする（T-208 の完了条件7。企画書「prefers-reduced-motion の
+// ときは演出を短くする」）。序列の発表は読む文があるので短くしない。倍率（setScale）は、どちらの値にもかける。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -19,13 +24,28 @@
   // 場面ごとの待ち時間（ミリ秒）
   const WAITS = {
     gymrank: 1800,
+    practice: 1600,
   };
+
+  // 動きを減らす設定のときの待ち時間（ミリ秒）。ない場面は WAITS のまま
+  const REDUCED = {
+    practice: 600,
+  };
+
+  function reduced() {
+    try {
+      return !!(typeof global.matchMedia === 'function' && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
 
   let factor = 1;
 
   function wait(name) {
     if (!Object.prototype.hasOwnProperty.call(WAITS, name)) throw new Error('timing: 知らない場面です: ' + name);
-    return WAITS[name] * factor;
+    const base = reduced() && Object.prototype.hasOwnProperty.call(REDUCED, name) ? REDUCED[name] : WAITS[name];
+    return base * factor;
   }
 
   function after(name, fn) {
@@ -54,5 +74,6 @@
     setScale: setScale,
     scale: () => factor,
     names: () => Object.keys(WAITS),
+    reduced: reduced,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
