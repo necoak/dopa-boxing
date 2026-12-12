@@ -188,9 +188,10 @@
     return { ok: true };
   }
 
-  // 寄り道した画面（act の opts.screen）から、同じ状態とイベントのまま本来の局面の画面へ（T-208）
-  function proceed(data) {
-    go(data.state, data.events, data.saved);
+  // 寄り道した画面（act の opts.screen）から、同じ状態とイベントのまま本来の局面の画面へ（T-208）。
+  // opts（T-211）があれば、同じ状態とイベントのまま、もう1つ別の画面へ寄り道する（練習の止まったリール → 試合 fight）
+  function proceed(data, opts) {
+    go(data.state, data.events, data.saved, opts);
     return { ok: true };
   }
 

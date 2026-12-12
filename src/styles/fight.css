@@ -1,0 +1,237 @@
+/* 試合の画面（T-211。src/ui/screen-fight.js）。プレイ中の画面なので 360×560 でも1画面に収める（防衛戦の12Rの行を含む）。
+   上から、上の帯（戦績・王座までの距離・順位）、見出し（試合の種類・ラウンド数、王座の懸かった試合は王座名）、
+   相手（名前・スタイル・強さの言い方）、ラウンドの行（R・手数・被弾・ダウン）、結果（結果の言い方・終わったラウンド、
+   王座・ランキングの知らせ。アマは結果の段とライセンス）、伸び、いちばん下に主ボタン「次へ」（企画書 V1）。
+   王座の懸かった試合は金の縁取り。勝ちは緑、負けは赤茶。ラウンドが進む動き・光・振動は M4（止まった見た目）。 */
+
+.fi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 6px 10px 10px;
+}
+
+/* ---- 上の帯 ---- */
+.fi-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #eef2f7;
+  border-left: 4px solid var(--blue);
+}
+.fi-band-left,
+.fi-band-right {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.fi-band-right { flex: 0 0 auto; align-items: center; gap: 4px; }
+.fi-band-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fi-record { font-size: var(--fs-body); font-weight: 800; white-space: nowrap; }
+.fi-ko { font-size: var(--fs-label); font-weight: 700; white-space: nowrap; }
+.fi-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.fi-ranking { background: var(--blue); color: #ffffff; }
+.fi-distance { background: var(--canvas); border: 1px solid var(--line); }
+
+/* ---- 見出し ---- */
+.fi-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #1b2430;
+  color: #ffffff;
+}
+.fi-head-main { display: flex; align-items: baseline; gap: 8px; }
+.fi-kind { font-size: 22px; font-weight: 900; letter-spacing: 0.06em; line-height: 1.3; white-space: nowrap; }
+.fi-rounds-count {
+  padding: 0 6px;
+  border: 1px solid #ffffff;
+  border-radius: 6px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.fi-head-title { background: linear-gradient(180deg, #2a2110 0%, #1b2430 100%); box-shadow: inset 0 0 0 2px var(--gold); }
+.fi-title-at-stake { color: #ffd36b; font-size: 14px; font-weight: 800; line-height: 1.35; white-space: nowrap; }
+
+/* ---- 相手 ---- */
+.fi-opp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.fi-opp-role { color: var(--blue); font-size: var(--fs-label); font-weight: 800; white-space: nowrap; }
+.fi-opp-name { font-size: 17px; font-weight: 900; white-space: nowrap; }
+.fi-opp-style { color: var(--ink-weak); font-size: var(--fs-label); font-weight: 700; white-space: nowrap; }
+.fi-opp-strength {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #fbe7ea;
+  color: var(--red);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ---- ラウンドの行 ---- */
+.fi-rounds {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.fi-row {
+  display: grid;
+  grid-template-columns: 3em 1fr 1fr 1.4fr;
+  align-items: center;
+  min-height: 19px;
+  padding: 0 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.fi-row:nth-child(even) { background: #f5f7fa; }
+.fi-row-head { background: #e6ebf1; }
+.fi-row-head .fi-cell { color: var(--ink-weak); font-weight: 800; }
+.fi-cell { text-align: right; white-space: nowrap; }
+.fi-cell-r { text-align: left; font-weight: 800; }
+.fi-cell-down { display: flex; justify-content: flex-end; gap: 4px; }
+.fi-row-head .fi-cell-down { display: block; }
+.fi-down { padding: 0 5px; border-radius: 4px; font-size: var(--fs-min); font-weight: 800; line-height: 1.35; color: #ffffff; }
+.fi-down-opp { background: var(--win); }
+.fi-down-own { background: var(--lose); }
+/* 12Rの防衛戦・王座戦（行が10を超える）は、行を少し詰める（360×560 で1画面に収める） */
+.fi-rounds-long .fi-row { min-height: 17px; line-height: 1.3; }
+
+/* ---- 結果 ---- */
+.fi-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px 6px;
+  border-radius: 10px;
+  background: #f5f7fa;
+}
+.fi-result-main { display: flex; align-items: baseline; gap: 8px; }
+.fi-result-label { font-size: 26px; font-weight: 900; line-height: 1.25; white-space: nowrap; }
+.fi-finish { color: var(--ink-weak); font-size: 14px; font-weight: 800; white-space: nowrap; }
+.fi-tone-win { background: #e7f4ec; }
+.fi-tone-win .fi-result-label { color: var(--win); }
+.fi-tone-lose { background: #f7eaea; }
+.fi-tone-lose .fi-result-label { color: var(--lose); }
+.fi-notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; }
+.fi-note { display: inline-flex; align-items: baseline; gap: 4px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.fi-note-name { color: var(--ink-weak); font-size: var(--fs-label); font-weight: 700; }
+.fi-note-title .fi-note-tag { padding: 0 8px; border-radius: 6px; background: var(--gold); color: #ffffff; }
+.fi-note-lost { color: var(--lose); }
+.fi-rank-move { font-size: var(--fs-label); }
+.fi-rank-up .fi-rank-move { color: var(--win); }
+.fi-rank-down .fi-rank-move { color: var(--lose); }
+.fi-note-license .fi-note-text { color: var(--blue); }
+
+/* アマの結果の段（上がいちばん上の段） */
+.fi-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fi-step {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--ink-weak);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.fi-step-passed { color: var(--ink); }
+.fi-step-reached { border: 2px solid var(--win); background: var(--win); color: #ffffff; font-weight: 900; }
+
+/* ---- 伸び ---- */
+.fi-growth { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.fi-growth-name { color: var(--ink-weak); font-size: var(--fs-label); font-weight: 700; white-space: nowrap; }
+.fi-growth-scope { font-size: var(--fs-label); font-weight: 700; white-space: nowrap; }
+.fi-growth-value { font-size: 18px; font-weight: 900; color: var(--win); white-space: nowrap; }
+
+/* ---- 主ボタン ---- */
+.fi-next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: var(--tap-min);
+  margin: auto 0 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fi-next span { white-space: nowrap; }
+.fi-next:active { background: #a32840; }
+.fi-next:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 幅320：横の余白を詰める */
+@media (max-width: 340px) {
+  .fi { padding-left: 6px; padding-right: 6px; }
+  .fi-band { padding-left: 8px; padding-right: 8px; }
+  .fi-row { grid-template-columns: 2.6em 1fr 1fr 1.5fr; padding: 0 6px; }
+}
+
+/* 高さが足りないとき（360×560 など）：すき間と見出しを詰める */
+@media (max-height: 600px) {
+  .fi { gap: 4px; padding-top: 4px; padding-bottom: 6px; }
+  .fi-kind { font-size: 20px; }
+  .fi-result-label { font-size: 22px; }
+  .fi-next { height: 48px; }
+}
+
+/* 高さに余裕があるとき（390×844 など）：ラウンドの行とすき間を広げて読みやすくする */
+@media (min-height: 700px) {
+  .fi { gap: 10px; padding-top: 8px; }
+  .fi-row { min-height: 24px; }
+  .fi-rounds-long .fi-row { min-height: 22px; line-height: 1.4; }
+  .fi-step { padding: 4px 10px; }
+}

@@ -800,4 +800,53 @@
   };
   // シード41・ミドル級・町ジム（31歳春、国内王者、下り坂）
   define('practice', 'crowded', toPracticeAt('town', 41, 'middle', crowdedShowcase, 80));
+
+  // ---- 試合 fight（T-211）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // どの見本も、ファイター・先輩なし・町ジムで advance（上）で進め、狙った試合をした spin の直後（最後の操作が spin）で止める。
+  // 試合の画面は局面と1対1ではない（spin が返したイベントから出す）ので、止める条件は局面ではなく、その期のイベント。
+  // 局面は試合のあとの本来の局面（term・promote・titleChoice など）のまま。直接開いた見本は自動で進まない（K3）
+  const fightStartedOf = (events) => events.filter((ev) => ev.type === 'fightStarted')[0] || null;
+  const titleFightKinds = () => Dopa.config.career.titles.map((t) => t.fight);
+  const fightOf = (kind, test) => (view, events) => {
+    const started = fightStartedOf(events);
+    const result = fightResultOf(events);
+    if (!started || !result || (kind && started.kind !== kind)) return false;
+    return test(started, result, events, view);
+  };
+  const toFight = (seed, weightClass, until, max) => ({
+    seed: seed,
+    mode: 'normal',
+    steps: toGym(weightClass).concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: until, max: max }]),
+    until: until,
+  });
+
+  // プロのふつうの試合（6回戦）に判定で勝った。ダウンのあるラウンドを含む（シード3・ミドル級。B級、4勝0敗）
+  const fightShowcase = fightOf('b6', (started, result, events) =>
+    !started.titleAtStake && result.result === 'decisionWin' && events.some((ev) => ev.type === 'fightRound' && (ev.own.down || ev.opponent.down)));
+  define('fight', null, toFight(3, 'middle', fightShowcase, 80));
+
+  // アマの大会で「全国ベスト8」（プロテスト免除のライセンスが付く段）。相手とラウンドの行はない（シード2・ミドル級。高校、拳聖旗）
+  const amateurShowcase = fightOf('amateur', (started, result) => !started.opponent && result.result === 'nationalBest8' && !!result.license);
+  define('fight', 'amateur', toFight(2, 'middle', amateurShowcase, 20));
+
+  // ランカーが、王座の懸からない試合で KO負けか TKO負けして、ランキングが下がった
+  // （シード26・ライト級。ランキング戦の9RにTKO負け、8位から10位へ）
+  const koLossShowcase = fightOf(null, (started, result) =>
+    !!started.opponent && !started.titleAtStake && (result.result === 'koLoss' || result.result === 'tkoLoss') && result.rankDelta < 0);
+  define('fight', 'ko-loss', toFight(26, 'light', koLossShowcase, 80));
+
+  // 国内王座戦に勝った（王座に挑む試合なので、結果を出したところで止まる。シード2・ミドル級。7RにTKO勝ち）
+  const titleWinShowcase = fightOf(null, (started, result, events) =>
+    started.kind === titleFightKinds()[0] && events.some((ev) => ev.type === 'titleWon'));
+  define('fight', 'title-win', toFight(2, 'middle', titleWinShowcase, 80));
+
+  // 防衛戦に12Rの判定で勝った（ラウンドの行がいちばん多い）。3度目以上の防衛で、ダウンのあるラウンドを含む
+  // （シード2・ミドル級。title-win と同じ選手の8度目の防衛。相手は「強敵」）
+  const defenseShowcase = fightOf('defense', (started, result, events) => {
+    const defended = events.filter((ev) => ev.type === 'titleDefended')[0];
+    return result.result === 'decisionWin' && result.rounds === started.rounds && !!defended && defended.defenses >= 3 &&
+      events.some((ev) => ev.type === 'fightRound' && (ev.own.down || ev.opponent.down));
+  });
+  define('fight', 'defense', toFight(2, 'middle', defenseShowcase, 200));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

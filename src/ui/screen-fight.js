@@ -1,0 +1,317 @@
+'use strict';
+// 試合の画面（企画書8節「試合」「アマ（高校）の大会」「試合の演出」・12節「王座」・17節「画面一覧」の試合・王座戦・防衛戦。T-211）。
+// プレイ中の画面（360×560 でも1画面に収める）。局面と1対1ではない画面：局面 term の spin が返したイベント
+// （fightStarted・fightRound・fightResult・titleWon・titleDefended・titleLost）から出す（docs/api.md 4節の2つ目の表）。
+//
+// 画面の作り（上から）
+//   上の帯（.fi-band）：戦績（view.career.record。勝ちがあれば「うちNKO」）、右に王座までの距離の段階（view.progress.stage）と
+//     ランカーの順位（view.career.ranking。ランカーで王座のないとき）。view は試合のあとの状態
+//   見出し（.fi-head）：試合の種類（fightStarted.label。アマは大会名）とラウンド数（fightStarted.rounds。アマは出さない）。
+//     王座の懸かった試合は、階級名つきの王座名（view.boxer.weightClassLabel と、titleAtStake の config.career.titles の label）
+//   相手（.fi-opp。プロだけ）：名前、スタイル（styleLabel）、強さの言い方（opponent.strength。config.fight.strengthBands の label。
+//     数字にしない。K9：内部の点数＝試合力を出さない）。防衛戦は「指名挑戦者」（仮に置いた言葉。下の PROVISIONAL）
+//   ラウンドの行（.fi-rounds。プロだけ）：fightRound ごとに、手数（own.punches）・被弾（opponent.landed）・ダウン（相手が倒れたか
+//     opponent.down、自分が倒れたか own.down）
+//   結果（.fi-result）：結果の言い方（fightResult.label）と終わったラウンド（fightResult.rounds）。王座のイベントがあれば
+//     新王者（titleWon）・N度目の防衛（titleDefended.defenses）・王座を失った（titleLost）。ランキングが動いたら
+//     「ランキング N位」と動いた数（fightResult.rankAfter・rankDelta）。
+//     アマは、結果の段（config.amateur.stages の label を下から並べ、fightResult.stage の段に印）と、ライセンスの知らせ
+//     （その段がライセンスの段で、fightResult.license があるとき）
+//   伸び（.fi-growth）：fightResult.growth（能力ごとの伸び）。全部同じなら「全能力 +N」、違えば「全能力 +N〜+M」（見せ方だけ）
+//   主ボタン「次へ」（いちばん下）
+//
+// 【動き】1期＝1タップ（企画書 V2）
+//   - 練習の止まったリールのあと、試合のある期は practice が game.proceed(data, { screen: 'fight' }) でこの画面を描く
+//     （同じ状態とイベント。src/ui/screen-practice.js の afterStop）
+//   - アマの大会・ふつうの試合・防衛戦：結果を見せたら、タップなしで game.proceed(data) で本来の局面の画面へ進む（局面 term なら
+//     次の期の practice、止まる局面ならその画面）。待ち時間は Dopa.ui.timing の 'fight'（動きを減らす設定のときは短い）。
+//     見せている途中に「次へ」を押すと、待たずにすぐ進む（1回だけ。二重に進まない）。.fi の data-auto
+//   - 王座に挑む試合（国内・環太平洋・世界の王座戦。fightStarted.kind が config.career.titles の fight のどれか）：結果を出したところで
+//     止まり、「次へ」（主ボタン）で進む（docs/backlog.md M2 の PM が決めたこと8）。.fi の data-stop
+//   - 自動で進むのは、進行が画面を移して描いたとき（Dopa.ui.game.live(data)）だけ。?screen= で直接開いた見本は止まったまま（K3）
+//   - ラウンドが進む動き・光・振動は M4。M2 は結果まで出そろった止まった見た目
+//
+// 言葉と数はイベント・view・config から取る（D-059。画面に言葉の表を持たない）。確率・判定・倍率・合計を計算し直さない（K5）。
+// 勝ち・負けの色分けだけは、fightResult.result のキーの終わり（Win・Loss）で決める（見た目だけ。エンジンに足してほしいもの）。
+// 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+
+  // 仮に置いた言葉（T-211。config にもイベントにもないもの。エンジンに足してほしいものとして報告し、後続で config から引く形に直す）
+  //   challenger : 防衛戦の相手の呼び方
+  //   license    : アマの大会で得たプロのライセンスの言い方（fightResult.license のキー）
+  const PROVISIONAL = {
+    challenger: '指名挑戦者',
+    license: { testExempt: 'プロテスト免除', classB: 'B級（6回戦）から', classA: 'A級（8〜10回戦）から' },
+  };
+
+  function eventOf(events, type) {
+    for (const ev of events || []) if (ev.type === type) return ev;
+    return null;
+  }
+
+  function eventsOf(events, type) {
+    return (events || []).filter((ev) => ev.type === type);
+  }
+
+  // 戦績の書き方（N勝N敗N分）と KO（うちNKO。勝ちがあるときだけ）。practice の帯と同じ書き方
+  function recordText(record) {
+    const r = record || {};
+    return (r.w || 0) + '勝' + (r.l || 0) + '敗' + (r.d || 0) + '分';
+  }
+  function koText(record) {
+    const r = record || {};
+    return r.w ? `うち${r.ko || 0}KO` : '';
+  }
+
+  // 伸びの書き方（1.2 → 「+1.2」。小数1桁まで。見せ方の丸めだけ）
+  function growthText(g) {
+    return '+' + String(Number(Number(g).toFixed(1)));
+  }
+
+  // 能力ごとの伸びを1行に（全部同じなら「+N」、違えば「+N〜+M」。並べ替えて端を取るだけ）
+  function growthRange(growth) {
+    const values = Object.keys(growth || {}).map((k) => Number(Number(growth[k]).toFixed(1)));
+    if (!values.length) return '';
+    const lo = Math.min.apply(null, values);
+    const hi = Math.max.apply(null, values);
+    return lo === hi ? growthText(lo) : growthText(lo) + '〜' + growthText(hi);
+  }
+
+  // 結果の色分け（見た目だけ）：win・lose・draw
+  function toneOf(resultKey) {
+    const k = String(resultKey || '');
+    if (/Win$/.test(k)) return 'win';
+    if (/Loss$/.test(k)) return 'lose';
+    return 'draw';
+  }
+
+  function titleRow(config, key) {
+    for (const t of config.career.titles || []) if (t.key === key) return t;
+    return null;
+  }
+
+  // 王座に挑む試合か（試合の種類が、config.career.titles のどれかの王座戦）
+  function isTitleChallenge(config, started) {
+    if (!started) return false;
+    return (config.career.titles || []).some((t) => t.fight === started.kind);
+  }
+
+  // 上の帯：戦績と、王座までの距離・順位
+  function band(view) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const career = view.career || {};
+    const left = [
+      label('戦績', { class: 'fi-band-name', 'data-nowrap': '' }),
+      el('span', { class: 'fi-record', 'data-record': '', 'data-nowrap': '', text: recordText(career.record) }),
+    ];
+    const ko = koText(career.record);
+    if (ko) left.push(el('span', { class: 'fi-ko', 'data-ko': '', 'data-nowrap': '', text: ko }));
+    const right = [];
+    if (career.ranked && !career.title && career.ranking > 0) {
+      right.push(el('span', { class: 'fi-chip fi-ranking', 'data-ranking': String(career.ranking), 'data-nowrap': '', text: career.ranking + '位' }));
+    }
+    const stage = view.progress && view.progress.stage;
+    if (stage) right.push(el('span', { class: 'fi-chip fi-distance', 'data-distance': '', 'data-nowrap': '', text: stage }));
+    return el('header', { class: 'fi-band', 'data-band': '' }, [
+      el('div', { class: 'fi-band-left' }, left),
+      el('div', { class: 'fi-band-right' }, right),
+    ]);
+  }
+
+  // 見出し：試合の種類（アマは大会名）とラウンド数、王座の懸かった試合は階級名つきの王座名
+  function head(view, config, started) {
+    const el = ui.parts.el;
+    const amateur = !started.opponent;
+    const main = [el('span', { class: 'fi-kind', 'data-kind': started.kind || '', 'data-kind-label': '', 'data-nowrap': '', text: started.label || '' })];
+    if (!amateur && started.rounds) main.push(el('span', { class: 'fi-rounds-count', 'data-rounds': String(started.rounds), 'data-nowrap': '', text: started.rounds + 'R' }));
+    const children = [el('div', { class: 'fi-head-main' }, main)];
+    const title = started.titleAtStake ? titleRow(config, started.titleAtStake) : null;
+    if (title) {
+      children.push(
+        el('div', { class: 'fi-title-at-stake', 'data-title-at-stake': started.titleAtStake, 'data-nowrap': '', text: [view.boxer && view.boxer.weightClassLabel, title.label].filter(Boolean).join(' ') })
+      );
+    }
+    return el('div', { class: 'fi-head' + (title ? ' fi-head-title' : '') }, children);
+  }
+
+  // 相手（プロだけ）：防衛戦（王座が懸かっていて、王座に挑む試合ではない）は指名挑戦者。名前・スタイル・強さの言い方
+  function opponent(config, started) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const o = started.opponent;
+    const role = started.titleAtStake && !isTitleChallenge(config, started) ? PROVISIONAL.challenger : '相手';
+    return el('div', { class: 'fi-opp', 'data-opponent': '' }, [
+      label(role, { class: 'fi-opp-role', 'data-opponent-role': '', 'data-nowrap': '' }),
+      el('span', { class: 'fi-opp-name', 'data-opponent-name': '', 'data-nowrap': '', text: o.name || '' }),
+      el('span', { class: 'fi-opp-style', 'data-opponent-style': '', 'data-nowrap': '', text: o.styleLabel || '' }),
+      el('span', { class: 'fi-opp-strength', 'data-strength': '', 'data-nowrap': '', text: o.strength || '' }),
+    ]);
+  }
+
+  // ラウンドの行（プロだけ）：R・手数・被弾・ダウン
+  function rounds(events) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const rows = eventsOf(events, 'fightRound');
+    const headRow = el('div', { class: 'fi-row fi-row-head' }, [
+      label('R', { class: 'fi-cell fi-cell-r', 'data-nowrap': '' }),
+      label('手数', { class: 'fi-cell', 'data-nowrap': '' }),
+      label('被弾', { class: 'fi-cell', 'data-nowrap': '' }),
+      label('ダウン', { class: 'fi-cell fi-cell-down', 'data-nowrap': '' }),
+    ]);
+    const body = rows.map((r) => {
+      const own = r.own || {};
+      const opp = r.opponent || {};
+      const downs = [];
+      if (opp.down) downs.push(el('span', { class: 'fi-down fi-down-opp', 'data-down': 'opponent', 'data-nowrap': '', text: '相手' }));
+      if (own.down) downs.push(el('span', { class: 'fi-down fi-down-own', 'data-down': 'own', 'data-nowrap': '', text: '自分' }));
+      return el('div', { class: 'fi-row', 'data-round': String(r.round) }, [
+        el('span', { class: 'fi-cell fi-cell-r', 'data-nowrap': '', text: String(r.round) }),
+        el('span', { class: 'fi-cell', 'data-punches': '', 'data-nowrap': '', text: String(own.punches) }),
+        el('span', { class: 'fi-cell', 'data-taken': '', 'data-nowrap': '', text: String(opp.landed) }),
+        el('span', { class: 'fi-cell fi-cell-down', 'data-nowrap': '' }, downs),
+      ]);
+    });
+    return el('section', { class: 'fi-rounds' + (rows.length > 10 ? ' fi-rounds-long' : ''), 'data-round-rows': String(rows.length) }, [headRow].concat(body));
+  }
+
+  // アマの結果の段（config.amateur.stages を下から並べ、fightResult.stage の段に印）
+  function ladder(config, result) {
+    const el = ui.parts.el;
+    const stages = (config.amateur && config.amateur.stages) || [];
+    const items = stages.map((s, i) => {
+      const attrs = { class: 'fi-step', 'data-stage': s.key, 'data-nowrap': '', text: s.label };
+      if (i === result.stage) {
+        attrs.class += ' fi-step-reached';
+        attrs['data-reached'] = '';
+      } else if (i < result.stage) attrs.class += ' fi-step-passed';
+      return el('li', attrs);
+    });
+    return el('ol', { class: 'fi-ladder', 'data-ladder': '' }, items.reverse());
+  }
+
+  // 結果
+  function resultBlock(view, config, started, result, events) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const amateur = !started.opponent;
+    const tone = amateur ? (result.stage > 0 ? 'win' : 'lose') : toneOf(result.result);
+    const main = [el('span', { class: 'fi-result-label', 'data-result': result.result || '', 'data-result-label': '', 'data-nowrap': '', text: result.label || '' })];
+    if (!amateur && result.rounds) main.push(el('span', { class: 'fi-finish', 'data-finish-round': String(result.rounds), 'data-nowrap': '', text: result.rounds + 'R' }));
+    const children = [el('div', { class: 'fi-result-main' }, main)];
+
+    const notes = [];
+    const won = eventOf(events, 'titleWon');
+    const defended = eventOf(events, 'titleDefended');
+    const lost = eventOf(events, 'titleLost');
+    const titleName = (ev) => [view.boxer && view.boxer.weightClassLabel, ev.titleLabel].filter(Boolean).join(' ');
+    if (won) {
+      notes.push(
+        el('span', { class: 'fi-note fi-note-title', 'data-title-won': won.title, 'data-nowrap': '' }, [
+          el('span', { class: 'fi-note-tag', 'data-nowrap': '', text: '新王者' }),
+          el('span', { class: 'fi-note-text', 'data-title-name': '', 'data-nowrap': '', text: titleName(won) }),
+        ])
+      );
+    }
+    if (defended) {
+      notes.push(
+        el('span', { class: 'fi-note fi-note-title', 'data-title-defended': defended.title, 'data-nowrap': '' }, [
+          el('span', { class: 'fi-note-tag', 'data-defenses': String(defended.defenses), 'data-nowrap': '', text: defended.defenses + '度目の防衛' }),
+        ])
+      );
+    }
+    if (lost) {
+      notes.push(
+        el('span', { class: 'fi-note fi-note-lost', 'data-title-lost': lost.title, 'data-nowrap': '' }, [
+          el('span', { class: 'fi-note-text', 'data-title-name': '', 'data-nowrap': '', text: titleName(lost) }),
+          el('span', { class: 'fi-note-tag', 'data-nowrap': '', text: 'を失った' }),
+        ])
+      );
+    }
+    if (!amateur && result.rankDelta) {
+      const up = result.rankDelta > 0;
+      notes.push(
+        el('span', { class: 'fi-note fi-note-rank' + (up ? ' fi-rank-up' : ' fi-rank-down'), 'data-rank-after': String(result.rankAfter), 'data-rank-delta': String(result.rankDelta), 'data-nowrap': '' }, [
+          label('ランキング', { class: 'fi-note-name', 'data-nowrap': '' }),
+          el('span', { class: 'fi-note-text', 'data-nowrap': '', text: result.rankAfter + '位' }),
+          el('span', { class: 'fi-rank-move', 'data-nowrap': '', text: (up ? '↑' : '↓') + Math.abs(result.rankDelta) }),
+        ])
+      );
+    }
+    if (amateur) {
+      const stageDef = ((config.amateur && config.amateur.stages) || [])[result.stage];
+      const word = result.license && stageDef && stageDef.license ? PROVISIONAL.license[result.license] : null;
+      if (word) {
+        notes.push(
+          el('span', { class: 'fi-note fi-note-license', 'data-license': result.license, 'data-nowrap': '' }, [
+            label('プロのライセンス', { class: 'fi-note-name', 'data-nowrap': '' }),
+            el('span', { class: 'fi-note-text', 'data-license-label': '', 'data-nowrap': '', text: word }),
+          ])
+        );
+      }
+    }
+    if (notes.length) children.push(el('div', { class: 'fi-notes', 'data-result-notes': '' }, notes));
+    if (amateur) children.push(ladder(config, result));
+    return el('section', { class: 'fi-result fi-tone-' + tone, 'data-tone': tone, 'data-result-block': '' }, children);
+  }
+
+  function growthRow(result) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    return el('div', { class: 'fi-growth', 'data-fight-growth': '' }, [
+      label('伸び', { class: 'fi-growth-name', 'data-nowrap': '' }),
+      el('span', { class: 'fi-growth-scope', 'data-nowrap': '', text: '全能力' }),
+      el('span', { class: 'fi-growth-value', 'data-growth-range': '', 'data-nowrap': '', text: growthRange(result.growth) }),
+    ]);
+  }
+
+  function render(root, data, ctx) {
+    const el = ui.parts.el;
+    const game = ui.game;
+    const config = ctx.config;
+    const view = data.view;
+    const started = eventOf(data.events, 'fightStarted') || { kind: '', label: '', rounds: 0, opponent: null, titleAtStake: null };
+    const result = eventOf(data.events, 'fightResult') || { result: '', label: '', growth: {} };
+    const amateur = !started.opponent;
+    const stop = isTitleChallenge(config, started);
+
+    const parts = [band(view), head(view, config, started)];
+    if (!amateur) parts.push(opponent(config, started), rounds(data.events));
+    parts.push(resultBlock(view, config, started, result, data.events), growthRow(result));
+
+    const primary = el('button', { type: 'button', class: 'fi-next', 'data-primary': '', 'data-action': 'next' }, [el('span', { 'data-nowrap': '', text: '次へ' })]);
+    parts.push(primary);
+
+    const attrs = { class: 'fi' + (amateur ? ' fi-amateur' : ' fi-pro') + (stop ? ' fi-is-stop' : ''), 'data-fight': amateur ? 'amateur' : 'pro' };
+    if (stop) attrs['data-stop'] = '';
+    const wrap = el('div', attrs, parts);
+
+    // 先へ進むのは1回だけ（画面がもう入れ替わっていたら進まない）。進む先は、同じ状態とイベントのままの本来の局面の画面
+    let done = false;
+    let cancel = null;
+    function go() {
+      if (done || !wrap.isConnected) return;
+      done = true;
+      if (cancel) cancel();
+      game.proceed(data);
+    }
+    primary.addEventListener('click', go);
+    root.appendChild(wrap);
+
+    // タップなしで次へ（進行で来たときだけ。王座に挑む試合は止まる。?screen= で開いた見本は止まったまま）
+    if (!stop && game.live(data)) {
+      wrap.setAttribute('data-auto', '');
+      cancel = ui.timing.after('fight', go);
+    }
+  }
+
+  ui.addScreen('fight', {
+    data: ui.presets.defaultFor('fight'),
+    presets: ui.presets.forScreen('fight'),
+    render: render,
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

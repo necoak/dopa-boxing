@@ -42,8 +42,9 @@
 //     止まる局面ならその画面、画面がまだなければ「準備中」）。待ち時間は Dopa.ui.timing の 'practice'（src/ui/timing.js。
 //     動きを減らす設定のときは短い）。見せている途中に「スピン」を押すと、待たずにすぐ進む（スピンはかけない。二重に進まない）
 //   - 自動で進むのは、進行が画面を移して描いたとき（Dopa.ui.game.live(data)）だけ。?screen= で直接開いた見本は止まったまま（K3）
-//   - 試合のある期も、いまは試合の画面（fight。T-211）がないので、止まったリールのあと本来の局面の画面へ進む。
-//     T-211 は afterStop の中で、fightStarted のある期に fight を挟む
+//   - 試合のある期（その期のイベントに fightStarted がある。T-211）は、止まったリールのあと、本来の局面の画面の前に
+//     game.proceed(data, { screen: 'fight' }) で試合の画面（fight）を挟む。fight から先（次の期の practice か止まる画面）は
+//     fight が進める（src/ui/screen-fight.js）。試合のない期（fightStarted がない。noFight の期）は fight を出さない
 //   - 「自分でやめる」（T-209）：1回目で構える（data-armed。文字が「本当にやめる」に替わる。幅と高さは変えない）。
 //     構えたままもう一度押すと game.act(data, quit) で引退し、結果カード（T-215 までは「準備中」）へ進む。
 //     スピンと同じく1回だけ（押したあとに二重に進まない）
@@ -518,12 +519,13 @@
     if (quit || wrap.querySelector('[data-band-extra] > *, [data-notices] > *')) wrap.classList.add('pr-dense');
 
     // 止まったリールを見せたあと、本来の局面の画面へ（1回だけ。画面がもう入れ替わっていたら進まない）。
-    // T-211：fightStarted のある期は、ここで fight を挟む
+    // 試合のある期（fightStarted がある。T-211）は、先に試合の画面 fight へ寄り道する（同じ状態とイベントのまま）
     function afterStop() {
       if (done || !wrap.isConnected) return;
       done = true;
       if (cancel) cancel();
-      game.proceed(data);
+      if (eventOf(data.events, 'fightStarted')) game.proceed(data, { screen: 'fight' });
+      else game.proceed(data);
     }
 
     // スピン（1回だけ。rejected なら押し直せる）

@@ -400,7 +400,7 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   const context = vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
   const T = sandbox.Dopa.ui.timing;
-  assert.deepEqual(plain(T.names()), ['gymrank', 'practice']);
+  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight']);
   const full = T.wait('gymrank');
   assert.ok(full > 0, '待ち時間がある');
   assert.throws(() => T.wait('nope'), /知らない場面/);
@@ -438,6 +438,9 @@ test('T-208：待ち時間の場面 practice は、動きを減らす設定の�
   assert.equal(none.wait('practice'), normal.wait('practice'));
   assert.ok(reduced.wait('practice') > 0 && reduced.wait('practice') < normal.wait('practice'), '動きを減らす設定のとき短い');
   assert.equal(reduced.wait('gymrank'), normal.wait('gymrank'), '序列の発表は読む文があるので短くしない');
+  // T-211：試合の結果を見せる長さ（場面 fight）も、動きを減らす設定のとき短い
+  assert.ok(normal.wait('fight') > 0);
+  assert.ok(reduced.wait('fight') > 0 && reduced.wait('fight') < normal.wait('fight'), '試合も動きを減らす設定のとき短い');
   reduced.setScale(0.5);
   assert.equal(reduced.wait('practice'), load(true).wait('practice') / 2, '倍率は短いほうにもかかる');
   // matchMedia が例外を投げても止まらない
@@ -705,4 +708,84 @@ test('T-223 の見本：detail-extra が、内訳に添える行（ドパゾー�
   assert.equal(v.condition.noFight, null);
   assert.equal(v.career.title, null);
   assert.equal(v.boxer.agingLabel, null);
+});
+
+test('T-211 の見本：fight・amateur・ko-loss・title-win・defense が狙った試合に届く（本物のエンジンで、シードと操作の並びから。最後の操作は spin）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['fight', 'fight:amateur', 'fight:ko-loss', 'fight:title-win', 'fight:defense']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const titleFights = C.career.titles.map((t) => t.fight);
+  const get = (preset) => {
+    const b = P.build('fight', preset, { seed: SEED });
+    const ev = b.events;
+    const one = (t) => ev.filter((e) => e.type === t);
+    assert.equal(one('fightStarted').length, 1, `${preset || 'fight'}：その期に試合が1つ`);
+    assert.equal(one('fightResult').length, 1, `${preset || 'fight'}：結果が1つ`);
+    assert.equal(b.draft, null, `${preset || 'fight'}：画面だけの状態はない`);
+    // 試合の画面は spin が返したイベントから出す：最後の操作が spin（リール7本の結果と伸びの内訳がある）
+    assert.equal(one('reelStopped').length, C.abilityKeys.length, `${preset || 'fight'}：最後の操作が spin`);
+    return { v: Dopa.engine.view(b.state), ev, s: one('fightStarted')[0], r: one('fightResult')[0], rounds: one('fightRound'), one };
+  };
+
+  // fight（既定）：プロのふつうの試合（6回戦）に判定勝ち。相手（名前・スタイル・強さの言い方）とラウンドの行がある
+  const f = get(null);
+  assert.equal(f.s.kind, 'b6');
+  assert.equal(f.s.titleAtStake, null, '王座は懸かっていない');
+  assert.equal(f.r.result, 'decisionWin');
+  assert.equal(f.rounds.length, f.s.rounds, '判定なので予定のラウンドまで行がある');
+  assert.ok(f.s.opponent && f.s.opponent.name && f.s.opponent.styleLabel, '相手の名前とスタイル');
+  assert.ok(C.fight.strengthBands.some((b) => b.label === f.s.opponent.strength), '強さは config.fight.strengthBands の言い方');
+  assert.ok(f.rounds.some((x) => x.own.down || x.opponent.down), 'ダウンのあるラウンドがある');
+  assert.ok(!titleFights.includes(f.s.kind), '王座に挑む試合ではない（自動で進む）');
+
+  // amateur：アマの大会で全国ベスト8（ライセンスの段）。相手とラウンドの行はない
+  const a = get('amateur');
+  assert.equal(a.s.kind, 'amateur');
+  assert.equal(a.s.opponent, null, '相手はいない');
+  assert.equal(a.rounds.length, 0, 'ラウンドの行はない');
+  assert.ok(C.amateur.tournaments.some((t) => t.label === a.s.label), '大会名は config.amateur.tournaments のどれか');
+  assert.equal(a.r.result, 'nationalBest8');
+  assert.equal(C.amateur.stages[a.r.stage].key, a.r.result, '段の番号と結果のキーが合う');
+  assert.ok(a.r.license && C.amateur.stages[a.r.stage].license, 'ライセンスの付く段で、ライセンスがある');
+
+  // ko-loss：ランカーが王座の懸からない試合で KO負けか TKO負け、ランキングが下がった
+  const k = get('ko-loss');
+  assert.ok(['koLoss', 'tkoLoss'].includes(k.r.result), `KO負けか TKO負け（${k.r.result}）`);
+  assert.equal(k.s.titleAtStake, null);
+  assert.ok(k.r.rankDelta < 0, 'ランキングが下がった');
+  assert.ok(k.r.rankAfter > 0 && k.v.career.ranked, 'ランカーのまま');
+  assert.equal(k.rounds.length, k.r.rounds, '終わったラウンドまで行がある');
+  assert.ok(k.r.rounds < k.s.rounds, '予定より前に終わった');
+
+  // title-win：国内王座戦に勝った（王座に挑む試合なので止まる）
+  const t = get('title-win');
+  assert.equal(t.s.kind, C.career.titles[0].fight, '国内王座戦');
+  assert.ok(titleFights.includes(t.s.kind), '王座に挑む試合');
+  assert.equal(t.s.titleAtStake, C.career.titles[0].key);
+  assert.equal(t.one('titleWon').length, 1, '王座を獲った');
+  assert.ok(/Win$/.test(t.r.result));
+  assert.equal(t.v.career.title, C.career.titles[0].key, '試合のあと王者');
+
+  // defense：防衛戦に12Rの判定で勝った（行がいちばん多い）。3度目以上の防衛
+  const d = get('defense');
+  assert.equal(d.s.kind, 'defense');
+  assert.ok(!titleFights.includes(d.s.kind), '防衛戦は王座に挑む試合ではない（自動で進む）');
+  assert.ok(d.s.titleAtStake, '王座が懸かっている');
+  assert.equal(d.r.result, 'decisionWin');
+  assert.equal(d.rounds.length, 12, 'ラウンドの行が12本');
+  const def = d.one('titleDefended');
+  assert.equal(def.length, 1, '防衛した');
+  assert.ok(def[0].defenses >= 3, `3度目以上の防衛（${def[0].defenses}）`);
+  const most = Math.max(...['fight', 'amateur', 'ko-loss', 'title-win'].map((p) => get(p === 'fight' ? null : p).rounds.length));
+  assert.ok(d.rounds.length >= most, '行がいちばん多い見本');
+});
+
+test('T-211：試合のない期の spin には fightStarted がない（practice は試合の画面を挟まない）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const b = P.build('practice', 'nofight', { seed: SEED });
+  assert.equal(b.events.filter((e) => e.type === 'fightStarted').length, 0, '試合なしの期に fightStarted がある');
+  assert.equal(b.events.find((e) => e.type === 'fightResult').result, 'noFight');
 });
