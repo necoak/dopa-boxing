@@ -1,6 +1,6 @@
 'use strict';
 // 選手作成の引き直しと、ガチャの目（T-172、M1.6、issue #4）のテスト。
-// 企画書3節「初期値のガチャと引き直し」、docs/api.md 4〜7節の「M1.6 で足したもの」、D-056・D-061。
+// 企画書3節「初期値のガチャと引き直し」、docs/api.md 4〜7節の「M1.6 で足したもの」、D-056・D-061・D-065・D-066。
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -154,7 +154,7 @@ test('引き直しのイベントは boxerRerolled → boxerCreated → 特殊�
     for (let i = 1; i <= config.create.rerollMax; i += 1) {
       const out = step(st, { type: 'reroll' });
       st = out.state;
-      const types = out.events.map((e) => e.type);
+      const types = plain(out.events.map((e) => e.type));
       const wantTypes = ['boxerRerolled', 'boxerCreated'].concat(st.perks.map(() => 'perkGained'));
       assert.deepStrictEqual(plain(types), plain(wantTypes), 'seed=' + seed);
       assert.deepStrictEqual(plain(out.events[0]), { type: 'boxerRerolled', used: i, left: 3 - i, max: 3 });
@@ -365,28 +365,50 @@ test('引き直す前に back で create へ戻って決め直すと、1回目�
   }
 });
 
-test('引き直す前に mode まで戻ってモードを変えると、1回目の結果に、選び直したモードの天才型の分と上限をかけ直す（D-065）', () => {
+// 13-b は D-066 で期待が変わった。もとは「モードを変えると1回目の結果に新しいモードの天才型の分と上限をかけ直す」だったが、
+// それだと超接待（天才型が多い）で引いた天才型を通常へ持ち出せる。D-066 で、抽選の結果は引いたときのモードに結びつき、
+// 同じモードを選び直したときだけ記録の結果が出て、別のモードでは新しく引く（引き直しを1回使う）ことになった
+test('引き直す前に mode まで戻って同じモードを選び直すと1回目の結果、別のモードなら新しく引く（D-065・D-066）', () => {
   let genius = 0;
   for (let seed = 1; seed <= 400; seed += 1) {
     const { state: first } = toCreated({ seed, mode: 'veryEasy', style: 'boxer', name: 'モード' });
+    assert.strictEqual(first.reroll.last.mode, 'veryEasy', '抽選の記録に引いたときのモードがない');
     for (const next of ['normal', 'easy', 'veryEasy']) {
       let st = step(first, { type: 'back' }).state;
       st = step(st, { type: 'back' }).state;
       assert.strictEqual(st.phase, 'mode');
       st = step(st, { type: 'chooseMode', mode: next }).state;
       const rngBefore = st.rng;
-      st = step(st, { type: 'createBoxer', name: 'モード', style: 'fighter' }).state;
+      const out = step(st, { type: 'createBoxer', name: 'モード', style: 'fighter' });
+      st = out.state;
       const where = 'seed=' + seed + ' mode=' + next;
-      assert.strictEqual(st.rng, rngBefore, where);
       assert.strictEqual(st.mode, next);
-      assert.strictEqual(st.boxer.id, first.boxer.id);
-      assert.deepStrictEqual(rolledPart(st), rolledPart(first), where);
-      assert.deepStrictEqual(plain(st.abilities), composeByHand(first.reroll.last.base, 'fighter', first.boxer.genius, modeDef(next)), where);
+      assert.strictEqual(st.boxer.id, first.boxer.id, where);
+      if (next === 'veryEasy') {
+        // 同じモード：記録の結果（乱数を引かない）
+        assert.strictEqual(st.rng, rngBefore, where);
+        assert.deepStrictEqual(rolledPart(st), rolledPart(first), where);
+        assert.deepStrictEqual(plain(st.abilities), composeByHand(first.reroll.last.base, 'fighter', first.boxer.genius, modeDef(next)), where);
+        assert.strictEqual(st.reroll.used, 0);
+        assert.ok(!out.events.some((e) => e.type === 'boxerRerolled'), where);
+      } else {
+        // 別のモード：いまの乱数からそのモードで引く。引き直しを1回使う
+        const rng = Dopa.rng.create(rngBefore);
+        const want = Dopa.boxer.roll(rng, { name: 'モード', style: 'fighter', mode: modeDef(next) });
+        assert.strictEqual(st.rng, rng.save(), where);
+        assert.strictEqual(st.boxer.genius, want.genius, where);
+        assert.strictEqual(st.boxer.height, want.height, where);
+        assert.deepStrictEqual(plain(st.abilities), plain(want.abilities), where);
+        assert.deepStrictEqual(plain(st.perks), plain(want.perks), where);
+        assert.deepStrictEqual(plain(st.reroll.last.base), plain(want.base), where);
+        assert.strictEqual(st.reroll.last.mode, next, where);
+        assert.strictEqual(st.reroll.used, 1, where);
+        assert.strictEqual(out.events[0].type, 'boxerRerolled', where);
+      }
     }
     if (first.boxer.genius) genius += 1;
   }
-  // 天才型の分の付け替えを確かめられたか（超接待は天才型が多い）
-  assert.ok(genius >= 5, '天才型の1回目が少なすぎて、天才型の分のかけ直しを確かめられていない（' + genius + '）');
+  assert.ok(genius >= 5, '天才型の1回目が少なすぎる（' + genius + '）');
 });
 
 test('引き直す前に戻ってから引き直すと、いまの乱数から引き、そのあと戻ると最後に引き直した結果が出る', () => {
@@ -407,15 +429,33 @@ test('引き直す前に戻ってから引き直すと、いまの乱数から�
   }
 });
 
-test('戻る・決め直す・引き直すをどう混ぜても、1つの state で出る抽選の結果は「1回目＋引き直し3回」の4通りまで（D-065）', () => {
+test('戻る・決め直す・モードの決め直し・引き直すをどう混ぜても、1つの state で出る抽選の結果は「1回目＋引き直し3回」の4通りまで（D-065・D-066）', () => {
   const pick = Dopa.rng.create(9001);
+  let lockedHits = 0;
+  let modeRedraws = 0;
   for (let seed = 1; seed <= 60; seed += 1) {
     let st = Dopa.engine.create({ seed });
     const seen = new Set();
     let draws = 0;
     for (let i = 0; i < 300; i += 1) {
       let action;
-      if (st.phase === 'mode') action = { type: 'chooseMode', mode: pick.pick(['normal', 'easy', 'veryEasy']) };
+      if (st.phase === 'mode') {
+        // モードの決め直しも混ぜる（D-066）。選べないモード（残り0で記録と違うモード）は modeLocked ではじかれ、
+        // state は変わらず、actions にも出ない。そのときは actions から選び直す
+        action = { type: 'chooseMode', mode: pick.pick(['normal', 'easy', 'veryEasy']) };
+        const listed = Dopa.engine.actions(st).filter((a) => a.type === 'chooseMode').map((a) => a.mode);
+        const locked = Dopa.engine.view(st).choices.find((c) => c.key === action.mode).locked;
+        assert.strictEqual(listed.indexOf(action.mode) < 0, locked, 'seed=' + seed + ' actions と choices の locked が食い違う');
+        if (locked) {
+          lockedHits += 1;
+          const before = JSON.stringify(st);
+          const out = Dopa.engine.apply(st, action);
+          assert.deepStrictEqual(plain(out.events), [{ type: 'rejected', reason: 'modeLocked' }]);
+          assert.strictEqual(JSON.stringify(out.state), before);
+          assert.strictEqual(st.reroll.used, config.create.rerollMax, 'seed=' + seed + ' 残りがあるのに選べない');
+          action = { type: 'chooseMode', mode: pick.pick(listed) };
+        }
+      }
       else if (st.phase === 'create' && pick.chance(0.2)) action = { type: 'back' };
       else if (st.phase === 'create') {
         action = { type: 'createBoxer', name: pick.chance(0.5) ? '' : '混', style: pick.pick(config.styles).key };
@@ -424,15 +464,23 @@ test('戻る・決め直す・引き直すをどう混ぜても、1つの state 
         action = pick.pick(acts);
       } else action = { type: 'back' };
       const out = step(st, action);
-      if (out.events.some((e) => e.type === 'boxerRerolled')) draws += 1;
+      if (out.events.some((e) => e.type === 'boxerRerolled')) {
+        draws += 1;
+        if (action.type === 'createBoxer') modeRedraws += 1;
+      }
       st = out.state;
       if (st.phase === 'created') {
         seen.add(JSON.stringify([rolledPart(st), st.reroll.last.base, st.boxer.id]));
+        // いまの選手は、いまのモードで引いたもの（D-066）
+        assert.strictEqual(st.reroll.last.mode, st.mode, 'seed=' + seed + ' 別のモードで引いた選手が出た');
       }
     }
     assert.ok(draws <= config.create.rerollMax, 'seed=' + seed + ' 引き直しが ' + draws + ' 回通った');
     assert.ok(seen.size <= 1 + draws, 'seed=' + seed + ' 抽選の結果が ' + seen.size + ' 通り出た（引き直し ' + draws + ' 回）');
   }
+  // モードを変えた引き直しと、選べないモードの両方を通ったか
+  assert.ok(modeRedraws > 0, 'モードを変えて新しく引く場合を通っていない');
+  assert.ok(lockedHits > 0, '選べないモードの場合を通っていない');
   // 新しい state を作ったときだけ、記録がなくなって新しく抽選する
   assert.deepStrictEqual(plain(Dopa.engine.create({ seed: 1 }).reroll), { used: 0, last: null });
 });
@@ -481,6 +529,186 @@ test('boxer.compose は roll の中の足し方と同じ（base にスタイル�
       }
     }
   }
+});
+
+// ---------------------------------------------------------------------------
+// 14. 抽選の結果は、引いたときのモードに結びつく（D-066）
+// ---------------------------------------------------------------------------
+// created から mode まで戻る
+function toModeAgain(st) {
+  let cur = step(st, { type: 'back' }).state;
+  cur = step(cur, { type: 'back' }).state;
+  assert.strictEqual(cur.phase, 'mode');
+  return cur;
+}
+
+test('抽選の記録には引いたときのモードが入り、引き直しでも替わる（D-066）', () => {
+  for (const mode of ['normal', 'easy', 'veryEasy']) {
+    const { state: first } = toCreated({ seed: 61, mode });
+    assert.strictEqual(first.reroll.last.mode, mode);
+    const re = step(first, { type: 'reroll' }).state;
+    assert.strictEqual(re.reroll.last.mode, mode);
+  }
+});
+
+test('別のモードで決め直すと、記録を捨てていまの乱数からそのモードで引き、引き直しを1回使う（D-066）', () => {
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const { state: first } = toCreated({ seed, mode: 'normal', name: '' });
+    let st = step(first, { type: 'reroll' }).state; // used 1
+    st = toModeAgain(st);
+    st = step(st, { type: 'chooseMode', mode: 'easy' }).state;
+    const rngBefore = st.rng;
+    // 名前が空なら、おまかせの名前の乱数は引いてよい（roll の中で引く）
+    const out = step(st, { type: 'createBoxer', name: '', style: 'boxerFighter' });
+    const rng = Dopa.rng.create(rngBefore);
+    const want = Dopa.boxer.roll(rng, { name: '', style: 'boxerFighter', mode: modeDef('easy') });
+    const where = 'seed=' + seed;
+    assert.strictEqual(out.state.rng, rng.save(), where + ' 抽選のほかに乱数を引いた（id は引き直さない）');
+    assert.strictEqual(out.state.boxer.id, first.boxer.id, where);
+    assert.strictEqual(out.state.boxer.name, want.name, where);
+    assert.strictEqual(out.state.boxer.style, 'boxerFighter');
+    assert.strictEqual(out.state.mode, 'easy');
+    assert.strictEqual(out.state.phase, 'created');
+    assert.strictEqual(out.state.boxer.growthType, want.growthType);
+    assert.strictEqual(out.state.boxer.growthTypeKnown, false);
+    assert.strictEqual(out.state.boxer.genius, want.genius);
+    assert.deepStrictEqual(plain(out.state.abilities), plain(want.abilities));
+    assert.deepStrictEqual(plain(out.state.perks), plain(want.perks));
+    assert.strictEqual(out.state.peakTotal, Dopa.util.total(out.state.abilities));
+    assert.deepStrictEqual(plain(out.state.reroll.last.base), plain(want.base));
+    assert.strictEqual(out.state.reroll.last.mode, 'easy');
+    assert.strictEqual(out.state.reroll.used, 2);
+    // イベントは引き直しと同じ：boxerRerolled → boxerCreated → perkGained
+    const types = plain(out.events.map((e) => e.type));
+    assert.deepStrictEqual(types, ['boxerRerolled', 'boxerCreated'].concat(plain(want.perks).map(() => 'perkGained')), where);
+    assert.deepStrictEqual(plain(out.events[0]), { type: 'boxerRerolled', used: 2, left: 1, max: 3 });
+    assert.deepStrictEqual(plain(out.events[1].reroll), { max: 3, used: 2, left: 1 });
+    assert.deepStrictEqual(plain(out.events[1].reels), plain(Dopa.engine.view(out.state).gacha.reels));
+    // その後 create まで戻って決め直すと、この新しい結果が出る（乱数を引かない）
+    let again = step(out.state, { type: 'back' }).state;
+    const r2 = again.rng;
+    again = step(again, { type: 'createBoxer', name: '再', style: 'boxerFighter' }).state;
+    assert.strictEqual(again.rng, r2);
+    assert.deepStrictEqual(rolledPart(again), rolledPart(out.state));
+    assert.deepStrictEqual(plain(again.abilities), plain(out.state.abilities));
+    assert.strictEqual(again.reroll.used, 2);
+  }
+});
+
+test('別のモードで引いたあと、もとのモードへ戻すのも別のモードなので、もう1回使う（1回目の結果には戻れない）', () => {
+  for (let seed = 1; seed <= 30; seed += 1) {
+    const { state: first } = toCreated({ seed, mode: 'veryEasy', name: '往復' });
+    let st = toModeAgain(first);
+    st = step(st, { type: 'chooseMode', mode: 'normal' }).state;
+    st = step(st, { type: 'createBoxer', name: '往復', style: 'boxer' }).state;
+    assert.strictEqual(st.reroll.used, 1);
+    st = toModeAgain(st);
+    st = step(st, { type: 'chooseMode', mode: 'veryEasy' }).state;
+    const rngBefore = st.rng;
+    const out = step(st, { type: 'createBoxer', name: '往復', style: 'boxer' });
+    assert.strictEqual(out.state.reroll.used, 2);
+    assert.strictEqual(out.events[0].type, 'boxerRerolled');
+    assert.notStrictEqual(out.state.rng, rngBefore);
+    assert.notDeepStrictEqual(plain(out.state.reroll.last.base), plain(first.reroll.last.base), 'seed=' + seed + ' 1回目の結果に戻った');
+  }
+});
+
+test('残りが0のとき、記録と違うモードは modeLocked ではじかれ、actions に出ず、view.choices に locked が立つ（D-066）', () => {
+  let { state: st } = toCreated({ seed: 71, mode: 'veryEasy' });
+  // 選手を引いたあとで残りがあるときは、別のモードは選べるが、引き直しを1回使う印が立つ
+  let atMode = toModeAgain(st);
+  let choices = Dopa.engine.view(atMode).choices;
+  assert.deepStrictEqual(
+    plain(choices.map((c) => [c.key, c.usesReroll, c.locked])),
+    [['normal', true, false], ['easy', true, false], ['veryEasy', false, false]]
+  );
+  assert.deepStrictEqual(
+    plain(Dopa.engine.actions(atMode).filter((a) => a.type === 'chooseMode').map((a) => a.mode)),
+    ['normal', 'easy', 'veryEasy']
+  );
+  for (let i = 0; i < config.create.rerollMax; i += 1) st = step(st, { type: 'reroll' }).state;
+  atMode = toModeAgain(st);
+  assert.deepStrictEqual(plain(Dopa.engine.view(atMode).reroll), { max: 3, used: 3, left: 0 });
+  choices = Dopa.engine.view(atMode).choices;
+  assert.deepStrictEqual(
+    plain(choices.map((c) => [c.key, c.usesReroll, c.locked])),
+    [['normal', true, true], ['easy', true, true], ['veryEasy', false, false]]
+  );
+  // actions には選べるモードだけが出る（actions に出る操作は、はじかれない）
+  assert.deepStrictEqual(
+    plain(Dopa.engine.actions(atMode).map((a) => a.type === 'chooseMode' ? a.mode : a.type)),
+    ['veryEasy']
+  );
+  for (const mode of ['normal', 'easy']) {
+    const before = JSON.stringify(atMode);
+    const out = Dopa.engine.apply(atMode, { type: 'chooseMode', mode });
+    assert.deepStrictEqual(plain(out.events), [{ type: 'rejected', reason: 'modeLocked' }]);
+    assert.strictEqual(JSON.stringify(out.state), before);
+    assert.strictEqual(JSON.stringify(atMode), before, '渡した state が書き換えられた');
+  }
+  // 知らないモードはいまどおり unknownMode
+  assert.strictEqual(Dopa.engine.apply(atMode, { type: 'chooseMode', mode: 'hard' }).events[0].reason, 'unknownMode');
+  // 同じモードは選べて、最後に引いた結果が出る
+  let ok = step(atMode, { type: 'chooseMode', mode: 'veryEasy' }).state;
+  ok = step(ok, { type: 'createBoxer', name: '同じ', style: st.boxer.style }).state;
+  assert.deepStrictEqual(rolledPart(ok), rolledPart(st));
+  assert.deepStrictEqual(plain(ok.abilities), plain(st.abilities));
+});
+
+test('局面 create で記録と違うモードのまま残り0の state（作り替えたもの）は、createBoxer も modeLocked ではじく', () => {
+  let { state: st } = toCreated({ seed: 72, mode: 'veryEasy' });
+  for (let i = 0; i < config.create.rerollMax; i += 1) st = step(st, { type: 'reroll' }).state;
+  st = step(st, { type: 'back' }).state;
+  const tampered = JSON.parse(JSON.stringify(st));
+  tampered.mode = 'normal';
+  const before = JSON.stringify(tampered);
+  const out = Dopa.engine.apply(tampered, { type: 'createBoxer', name: 'x', style: 'boxer' });
+  assert.deepStrictEqual(plain(out.events), [{ type: 'rejected', reason: 'modeLocked' }]);
+  assert.strictEqual(JSON.stringify(out.state), before);
+});
+
+test('選手をまだ引いていない state では、どのモードも自由に選べ、印は立たない', () => {
+  let st = Dopa.engine.create({ seed: 73 });
+  for (const c of Dopa.engine.view(st).choices) {
+    assert.strictEqual(c.usesReroll, false);
+    assert.strictEqual(c.locked, false);
+  }
+  // mode → create → back → 別のモード → create を何度しても、引き直しは使わない
+  for (const mode of ['veryEasy', 'normal', 'easy', 'veryEasy']) {
+    assert.strictEqual(st.phase, 'mode');
+    assert.ok(Dopa.engine.actions(st).some((a) => a.type === 'chooseMode' && a.mode === mode));
+    st = step(st, { type: 'chooseMode', mode }).state;
+    st = step(st, { type: 'back' }).state;
+  }
+  st = step(st, { type: 'chooseMode', mode: 'easy' }).state;
+  const out = step(st, { type: 'createBoxer', name: '初', style: 'boxer' });
+  assert.ok(!out.events.some((e) => e.type === 'boxerRerolled'));
+  assert.strictEqual(out.state.reroll.used, 0);
+  assert.strictEqual(out.state.reroll.last.mode, 'easy');
+});
+
+test('超接待で引いた天才型は通常へ持ち出せない：通常で出る選手は、いつも通常の確率で引いたもの（D-066）', () => {
+  let carried = 0;
+  let geniusFirst = 0;
+  let normalGenius = 0;
+  for (let seed = 1; seed <= 600; seed += 1) {
+    const { state: first } = toCreated({ seed, mode: 'veryEasy', name: '持出' });
+    if (!first.boxer.genius) continue;
+    geniusFirst += 1;
+    let st = toModeAgain(first);
+    st = step(st, { type: 'chooseMode', mode: 'normal' }).state;
+    const rng = Dopa.rng.create(st.rng);
+    st = step(st, { type: 'createBoxer', name: '持出', style: 'boxer' }).state;
+    const want = Dopa.boxer.roll(rng, { name: '持出', style: 'boxer', mode: modeDef('normal') });
+    assert.strictEqual(st.boxer.genius, want.genius, 'seed=' + seed);
+    assert.deepStrictEqual(plain(st.reroll.last.base), plain(want.base));
+    if (JSON.stringify(st.reroll.last.base) === JSON.stringify(first.reroll.last.base)) carried += 1;
+    if (st.boxer.genius) normalGenius += 1;
+  }
+  assert.ok(geniusFirst >= 50, '超接待の天才型が少なすぎる（' + geniusFirst + '）');
+  assert.strictEqual(carried, 0, '超接待の抽選の結果が通常に持ち出された');
+  // 通常の天才型は 2%（企画書3節）。超接待の天才型を持ち出せたら 100% になる
+  assert.ok(normalGenius <= geniusFirst * 0.1, '通常で天才型が多すぎる（' + normalGenius + ' / ' + geniusFirst + '）');
 });
 
 // ---------------------------------------------------------------------------

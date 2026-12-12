@@ -64,9 +64,10 @@
       mode: Dopa.util.find(config.modes, o.mode) ? o.mode : config.modes[0].key,
       phase: 'mode',
       setupHistory: [],
-      // 初期値の抽選と引き直しの記録（M1.6・T-172。D-061・D-065）。back で戻しても戻さない（goBack が残す）。
-      // used は引き直した回数。last は最後に引いた抽選の結果（1回目の createBoxer で入り、引き直すたびに替わる）。
-      // back で戻って決め直すと、新しく抽選せずにこれを使う。新しい抽選は、新しい state の最初の1回だけ
+      // 初期値の抽選と引き直しの記録（M1.6・T-172。D-061・D-065・D-066）。back で戻しても戻さない（goBack が残す）。
+      // used は引き直した回数。last は最後に引いた抽選の結果と、引いたときのモード（last.mode）
+      // （1回目の createBoxer で入り、引き直すたびに替わる）。back で戻って同じモードで決め直すと、新しく抽選せずにこれを使う。
+      // 別のモードで決め直すと、記録を捨てて新しく引き、引き直しを1回使う（残り0なら、そのモードは選べない）
       reroll: { used: 0, last: null },
       savedList,
       records: { bestTotal: summary.bestTotal, bestStreak: summary.bestStreak },
