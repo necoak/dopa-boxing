@@ -61,6 +61,13 @@ function words() {
   for (const m of config.weightClassTraits || []) add('config.weightClassTraits ' + m.key, m.label);
   for (const g of config.gyms || []) add('config.gyms ' + g.key + ' の trainingNote', g.trainingNote);
   for (const p of config.perks.talents || []) add('config.perks.talents ' + p.key + ' の note', p.note);
+  // T-222（E14〜E18）で config に置いた練習の画面の言葉（T-223 で画面の表を消した。D-065・D-066）：
+  // 伸びの内訳の行の名前、内訳に添える行の名前と効き方、試合なしの理由、出稽古ジムの抽選結果の短い言い方と中身の文、怪我の重さの言い方
+  for (const p of config.growthParts || []) add('config.growthParts ' + p.key, p.label);
+  for (const x of config.growthExtras || []) { add('config.growthExtras ' + x.key + ' の label', x.label); add('config.growthExtras ' + x.key + ' の effect', x.effect); }
+  for (const [k, v] of Object.entries((config.career && config.career.noFightLabels) || {})) add('config.career.noFightLabels.' + k, v);
+  for (const g of config.gyms || []) for (const l of g.lottery || []) { add('config.gyms ' + g.key + ' の lottery ' + l.key + ' の tag', l.tag); add('config.gyms ' + g.key + ' の lottery ' + l.key + ' の label', l.label); }
+  for (const r of config.injury.severity || []) add('config.injury.severity ' + r.key + ' の label', r.label);
   return w;
 }
 
@@ -73,6 +80,10 @@ const ALLOW = [
   ['screen-seniors.js', 'KO', '戦績「N勝N敗N分 NKO」の単位'],
   ['selftest-seniors.js', 'KO', '戦績の単位（画面の文と突き合わせる期待値の一部）'],
   ['screen-seniors.js', '特殊能力', '先輩のカードの「特殊能力」欄の見出し（種類の名前ではない）'],
+  ['screen-seniors.js', '先輩', '「先輩N人と進む」の文の部品（内訳の行の名前 growthParts の seniors とは別の文）'],
+  ['selftest-seniors.js', '先輩', '上と同じ文の期待値の部品'],
+  ['screen-weight.js', '怪我', '階級変更の「怪我×N」（階級を変えたときの怪我の確率の倍率。伸びの内訳の行ではない）'],
+  ['selftest-created.js', '成長型', '伏せている成長型の言葉が画面に漏れていないかの確認（indexOf）。言葉の表を引く用途ではない'],
   ['selftest-gym.js', 'エース', '「エース N%・二番手以上 N%」の文に含まれるかの確認（indexOf）。立場の名前を引く表ではない'],
 ];
 const allowed = (file, s) => ALLOW.some((a) => a[0] === file && a[1] === s);
@@ -84,6 +95,9 @@ function files() {
 test('config の言葉が読めている（この検査が空振りしない）', () => {
   const w = words();
   assert.ok(w.size >= 20, `config の言葉が ${w.size} 個しか読めない`);
+  for (const must of ['成長型', 'ジムと序列', 'ドパゾーン', '特大以上×2.5', '80以上の半減', 'プロテストの再受験', 'ガラスの拳', '大当たり', '名トレーナーが出稽古に来た', '軽い怪我', '重い怪我', 'ドクターストップ']) {
+    assert.ok(w.has(must), `config から「${must}」が読めない（T-222 の言葉。config の書き方が変わった？）`);
+  }
   for (const must of ['エース', '二番手', '埋もれ', '相手を選べる', '不利な相手', 'ふつうの相手', '国内ランカー', 'ランカーに届かず', '回復力次第', '毎期抽選', 'マッチメイク', '国内の層', '世界の壁', 'レア', 'マイナス']) {
     assert.ok(w.has(must), `config から「${must}」が読めない（config の書き方が変わった？）`);
   }
@@ -109,6 +123,11 @@ test('この検査の検出力：HEAD の T-207 までの画面にあった表�
     "if (def && def.trainingByRecovery) return '回復力次第';",
     "{ key: 'depth', label: '国内の層' }",
     "if (bonus > 0) return '不利な相手';",
+    "case 'gym': return 'ジムと序列';",
+    "if (reason === 'retake') return 'プロテストの再受験';",
+    "el('span', { text: 'ドパゾーン' })",
+    "if (lot.key === 'jackpot') return '大当たり';",
+    "return sev === 'mid' ? '重い怪我' : '軽い怪我';",
   ];
   for (const code of bad) {
     const hit = literals(code).some((s) => w.has(s));

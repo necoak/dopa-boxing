@@ -429,8 +429,15 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   white-space: nowrap;
 }
 
-/* 当たり年の言い方は文（ラベルではない）なので12pxにして、幅320でも1行に収める */
-.pr-lottery-tag { font-size: var(--fs-min); }
+/* 当たり年（T-223）：短い言い方（大当たり・ふつう・外れ）は札、そのあとに練習の倍率、抽選の中身の文。
+   文はラベルではないので12pxの弱い色。幅が足りなければ、文だけが次の行に回る（.pr-notice-lottery の flex-wrap。どれも折れない） */
+.pr-lottery-text {
+  min-width: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  font-weight: 700;
+  white-space: nowrap;
+}
 
 /* 「伸び×」は下段の4つ目の列の下に寄せ、上の空き（能力名の高さ）にドパゾーンの札を置く（T-210） */
 .pr-reel-row > .pr-boost { grid-row: 1; grid-column: 4; }
@@ -585,6 +592,34 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   white-space: nowrap;
 }
 .pr-part-masked { color: var(--ink-weak); }
+
+/* 内訳に添える行（T-223。config.growthExtras）：合計に入らないので、倍率の行と見分けがつくよう、点線の区切りの下に
+   弱い色の字で出す。1行に1つ（左に名前、右に効き方） */
+.pr-extras {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px dashed var(--ink-weak);
+  padding-top: 2px;
+}
+.pr-extra {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-weak);
+  line-height: 1.45;
+}
+.pr-extra-name {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pr-extra-effect {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
 
 /* ---- 能力一覧（2列。左が上段のリール、右が下段のリールの能力） ---- */
 .pr-abilities {

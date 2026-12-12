@@ -556,14 +556,14 @@ test('T-209 の見本：ranker・champion・undefeated・decline・hurt が狙�
   assert.ok(d.v.abilities.some((ab) => ab.delta < 0), '下がった能力がある');
   assert.equal(d.v.condition.injury, null);
 
-  // hurt：軽傷の次の期、スピンの前。怪我の言い方と練習の倍率は view.condition.injury
+  // hurt：軽い怪我の次の期、スピンの前。怪我の言い方と練習の倍率は view.condition.injury
   const h = open('hurt');
   assert.equal(h.b.draft, null);
-  assert.equal(h.v.condition.injury && h.v.condition.injury.severity, 'light', '軽傷');
+  assert.equal(h.v.condition.injury && h.v.condition.injury.severity, 'light', '軽い怪我');
   const lightDef = Dopa.config.injury.severity.find((x) => x.key === 'light');
   assert.equal(h.v.condition.injury.label, lightDef.label, '重さの言い方（config.injury.severity の label）');
   assert.ok(h.v.condition.injury.trainingRate < 1, '今期の練習が下がる');
-  assert.ok(h.b.events.some((e) => e.type === 'injury' && e.severity === 'light'), '前の期（この見本の最後のスピン）で軽傷');
+  assert.ok(h.b.events.some((e) => e.type === 'injury' && e.severity === 'light'), '前の期（この見本の最後のスピン）で軽い怪我');
   assert.equal(h.v.career.title, null);
   assert.equal(h.v.boxer.agingLabel, null);
 
@@ -640,7 +640,7 @@ test('T-210 の見本：buried・zone・detail・detail-hidden・nofight・lotte
   assert.equal(h.v.boxer.growthType, null, '成長型は伏せてある');
   assert.equal(h.v.boxer.name, Dopa.engine.view(P.build('practice', null, { seed: SEED }).state).boxer.name, 'practice と同じ選手');
 
-  // nofight：試合が組まれなかった期のスピンの直後（理由は中傷）
+  // nofight：試合が組まれなかった期のスピンの直後（理由は重い怪我）
   const n = open('nofight');
   spun(n, 'nofight');
   assert.deepEqual(plain(n.b.draft), { stopped: true });
@@ -659,15 +659,50 @@ test('T-210 の見本：buried・zone・detail・detail-hidden・nofight・lotte
   assert.ok(lot, '当たり年の抽選がある');
   assert.equal(lot.key, 'jackpot', '大当たり');
   assert.ok(lot.training > 1 && typeof lot.label === 'string' && lot.label.length > 0);
+  // T-223：短い言い方（tag）は config の出稽古ジムの抽選の行と同じ。合計（「伸び×」）が1を超える期（D-063 (3)）
+  const nomad = C.gyms.find((g) => g.key === 'nomad');
+  assert.equal(lot.tag, nomad.lottery.find((x) => x.key === 'jackpot').tag, '短い言い方（大当たり）');
+  assert.ok(find(l.ev, 'growthDetail').parts.total > 1, '合計が1を超える');
   assert.equal(l.v.gym.key, 'nomad');
   assert.notEqual(find(l.ev, 'fightResult').result, 'noFight');
 
-  // crowded：帯と知らせがいちばん多い状態（王座・年齢の印・自分でやめる・中傷の次の期の怪我と試合なし・ドパゾーン）。スピンの前
+  // crowded：帯と知らせがいちばん多い状態（王座・年齢の印・自分でやめる・重い怪我の次の期の怪我と試合なし・ドパゾーン）。スピンの前
   const c = open('crowded');
   assert.equal(c.b.draft, null);
   assert.ok(c.v.career.title && c.v.boxer.agingLabel, '王座と年齢の印');
-  assert.equal(c.v.condition.injury && c.v.condition.injury.severity, 'mid', '中傷の次の期');
+  assert.equal(c.v.condition.injury && c.v.condition.injury.severity, 'mid', '重い怪我の次の期');
   assert.equal(c.v.condition.noFight, 'injury', '今期は試合なし');
   assert.equal(c.v.zone.active, true);
   assert.ok(c.actions.some((a) => a.type === 'quit'), '自分でやめるが出る');
+});
+
+test('T-223 の見本：detail-extra が、内訳に添える行（ドパゾーンと80以上の半減）の出る期に届く（本物のエンジンで、シードと操作の並びから）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  assert.ok(P.list().map((x) => x.key).includes('practice:detail-extra'), 'practice:detail-extra の書き付けがない');
+  const b = P.build('practice', 'detail-extra', { seed: SEED });
+  const v = Dopa.engine.view(b.state);
+  const ev = b.events;
+  const reels = ev.filter((e) => e.type === 'reelStopped');
+  assert.equal(v.phase, 'term', '練習の局面');
+  assert.deepEqual(plain(b.draft), { detail: true }, '内訳を開いたところ（画面だけの状態 draft.detail）。スピンの前');
+  assert.equal(reels.length, C.abilityKeys.length, 'リール7本の結果がある');
+  const detail = ev.find((e) => e.type === 'growthDetail');
+  assert.ok(detail, '伸びの内訳がある');
+  // 添えの行が2つとも出る：その期にドパゾーンの中で、80以上の半減がかかったリールがある（docs/api.md 7節 E15）
+  assert.ok(ev.some((e) => e.type === 'zoneEnter' || e.type === 'zoneContinue'), 'その期にドパゾーンの中（zone の行が出る）');
+  assert.ok(reels.some((r) => r.halved), '80以上の半減がかかったリールがある（halved の行が出る）');
+  assert.deepEqual(plain(C.growthExtras.map((x) => x.key)), ['zone', 'halved'], '添えの行は config.growthExtras の2行');
+  // 倍率の行も出る（成長型が判明したプロ。1.0 でない倍率が3つ以上）
+  assert.notEqual(v.career.classKey, 'highschool', 'プロ');
+  assert.ok(v.boxer.growthType, '成長型が判明している');
+  const parts = detail.parts;
+  assert.ok(Object.keys(parts).filter((k) => k !== 'total' && parts[k] !== 1).length >= 3, '1.0 でない倍率が3つ以上');
+  // ほかの知らせは含まない（内訳の見た目だけを見る見本）
+  assert.equal(ev.find((e) => e.type === 'gymLottery'), undefined, '当たり年ではない');
+  assert.equal(v.condition.injury, null);
+  assert.equal(v.condition.noFight, null);
+  assert.equal(v.career.title, null);
+  assert.equal(v.boxer.agingLabel, null);
 });

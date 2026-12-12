@@ -2122,15 +2122,93 @@ test('flow practice detail act', async ({ app, browser }) => {
   expect.soft([...now.problems, ...net]).toEqual([]);
 });
 
+// ---- T-223 練習：伸びの内訳に添える行（config.growthExtras。docs/api.md 7節 E15・D-065） ----
+
+// 内訳に添える行を読み、その期のイベントから見込みを作る。見込み：その期のイベントに growthDetail があるときだけ内訳があり、
+// zoneEnter か zoneContinue があれば zone の行、reelStopped のどれかの halved が真なら halved の行（並びと言葉は config.growthExtras）。
+// 合計に入らないこと：行は倍率の行の入れ物（data-parts）の外にあり、倍率の目印（data-part・data-part-rate）を持たない。
+// 合計の数字は growthDetail の parts.total（ゾーン・半減の倍率を掛けない）で、parts.total は倍率の行（total 以外の parts）の積
+const readExtras = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const cfg = globalThis.Dopa.config;
+  const cur = globalThis.Dopa.ui.game.current();
+  const evs = (cur && cur.events) || [];
+  const gd = evs.find((e) => e.type === 'growthDetail') || null;
+  const want = {
+    zone: evs.some((e) => e.type === 'zoneEnter' || e.type === 'zoneContinue'),
+    halved: evs.some((e) => e.type === 'reelStopped' && e.halved),
+  };
+  const expected = gd ? cfg.growthExtras.filter((x) => want[x.key]).map((x) => ({ key: x.key, label: x.label, effect: x.effect })) : [];
+  const d = app.querySelector('[data-detail]');
+  const rows = d ? Array.from(d.querySelectorAll('[data-extra]')) : [];
+  const text = (n, sel) => { const t = n && n.querySelector(sel); return t ? t.textContent.trim() : null; };
+  const num = (t) => (t == null ? null : Number(String(t).replace(/[^0-9.]/g, '')));
+  let product = null;
+  if (gd) {
+    product = 1;
+    for (const k of Object.keys(gd.parts)) if (k !== 'total') product *= gd.parts[k];
+  }
+  const panelShown = !!d && !d.hidden && getComputedStyle(d).display !== 'none';
+  const pr = d ? d.getBoundingClientRect() : null;
+  const box = d ? d.querySelector('[data-extras]') : null;
+  const partsBox = d ? d.querySelector('[data-parts]') : null;
+  return {
+    hasDetail: !!gd,
+    panel: !!d,
+    panelShown,
+    want,
+    expected,
+    actual: rows.map((n) => ({ key: n.getAttribute('data-extra'), label: text(n, '[data-extra-label]'), effect: text(n, '[data-extra-effect]') })),
+    box: !!box,
+    inParts: rows.some((n) => !!n.closest('[data-parts]')),
+    partMarks: rows.some((n) => !!n.closest('[data-part]') || !!n.querySelector('[data-part],[data-part-rate],[data-part-total]')),
+    partKeys: d ? Array.from(d.querySelectorAll('[data-part]')).map((n) => n.getAttribute('data-part')) : [],
+    // 見分けがつく出し方：入れ物の上に区切りの線があり、倍率の行のあと（下）に並ぶ
+    divider: box ? getComputedStyle(box).borderTopStyle !== 'none' && parseFloat(getComputedStyle(box).borderTopWidth) > 0 : null,
+    below: box && partsBox ? box.getBoundingClientRect().top >= partsBox.getBoundingClientRect().bottom - 0.5 : null,
+    // 内訳を開いているときだけ：行が見えていて、内訳と画面の中に収まり、言葉が折れていない（1行の高さ）
+    fit: panelShown ? rows.every((n) => {
+      const r = n.getBoundingClientRect();
+      const lab = n.querySelector('[data-extra-label]').getBoundingClientRect();
+      const eff = n.querySelector('[data-extra-effect]').getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(n.querySelector('[data-extra-label]')).fontSize) * 1.9;
+      return r.width > 0 && r.height > 0 && r.left >= pr.left - 0.5 && r.right <= pr.right + 0.5 && r.top >= pr.top - 0.5 && r.bottom <= pr.bottom + 0.5
+        && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5 && lab.height < lh && eff.height < lh && lab.right <= eff.left + 0.5;
+    }) : null,
+    total: gd ? gd.parts.total : null,
+    product,
+    shownTotal: d ? num(text(d.parentNode, '[data-detail] [data-part-total]')) : null,
+    boostTotal: num(text(app, 'button[data-boost] [data-boost-total]')),
+  };
+});
+
+const checkExtras = (x, where) => {
+  expect.soft(x.panel, `${where}：内訳の入れ物（data-detail）がその期の growthDetail の有無と合わない`).toBe(x.hasDetail);
+  expect.soft(x.actual, `${where}：内訳に添える行（data-extra）がその期のイベント（zone=${x.want.zone}、halved=${x.want.halved}）と合わない`).toEqual(x.expected);
+  expect.soft({ box: x.box, inParts: x.inParts, partMarks: x.partMarks, extraKeysInParts: x.partKeys.filter((k) => k === 'zone' || k === 'halved') },
+    `${where}：添えの行が倍率の行に混ざっている（入れ物 data-extras は行があるときだけ）`).toEqual({ box: x.actual.length > 0, inParts: false, partMarks: false, extraKeysInParts: [] });
+  if (x.box) expect.soft({ divider: x.divider, below: x.below }, `${where}：添えの行が区切りの線の下にない`).toEqual({ divider: true, below: true });
+  if (x.panelShown && x.actual.length) expect.soft(x.fit, `${where}：開いた内訳の添えの行が見えていない・はみ出している・折れている`).toBe(true);
+  if (x.hasDetail) {
+    expect.soft(Math.abs(x.product - x.total) < 1e-4, `${where}：parts.total（${x.total}）が倍率の行の積（${x.product}）でない`).toBe(true);
+    expect.soft(Math.abs(x.shownTotal - x.total) < 0.006, `${where}：内訳の合計（${x.shownTotal}）が parts.total（${x.total}）でない（添えの行が合計に入っている）`).toBe(true);
+    expect.soft(Math.abs(x.boostTotal - x.total) < 0.006, `${where}：「伸び×」（${x.boostTotal}）が parts.total（${x.total}）でない`).toBe(true);
+  }
+};
+
 // T-210 の K3・K6（足した7見本）：?screen= で開いた見本は進まない（data-auto がなく、待ち時間より長く待っても変わらない）。
 // 開いた状態（data-step、内訳の開閉）と、目印（計測なし・ドパゾーン・試合なし・当たり年）を見本の表と突き合わせる。
 // 縦に収まっている（スクロールなし）。詰め方（data-fit）は crowded にだけ付き、ほかの見本には付かない。
 // 幅390・高さ844（Chromium）では crowded にも付かない。幅320・高さ568 と 360×560 では crowded に付く（詰め方が実際に働いている）
+// T-223：見本 detail-extra（内訳を開いた、ドパゾーンと80以上の半減の添えの行が出る）を足した。当たり年の目印は、短い言い方（data-lottery-tag）・
+// 倍率・抽選の中身の文（data-lottery-label）の中身をイベント gymLottery と突き合わせる。どの見本でも、内訳に添える行（readExtras）を
+// その期のイベントと突き合わせる（checkExtras）
 const T210_PRESETS = [
   { preset: 'buried', step: 'stopped', detail: false, mark: 'noMetric' },
   { preset: 'zone', step: 'stopped', detail: false, mark: 'zone' },
   { preset: 'detail', step: 'ready', detail: true, mark: 'detail' },
   { preset: 'detail-hidden', step: 'ready', detail: true, mark: 'hidden' },
+  { preset: 'detail-extra', step: 'ready', detail: true, mark: 'extras' },
   { preset: 'nofight', step: 'stopped', detail: false, mark: 'nofight' },
   { preset: 'lottery', step: 'stopped', detail: false, mark: 'lottery' },
   { preset: 'crowded', step: 'ready', detail: false, mark: 'crowded' },
@@ -2150,7 +2228,21 @@ const readMarks = (browser) => browser.evaluate(() => {
     noMetric: reels.length > 0 && reels.every((n) => n.hasAttribute('data-no-metric') && n.querySelector('[data-tier-label]') && !n.querySelector('[data-metric]')),
     zone: !!(pr && pr.hasAttribute('data-zone-active')) && !!app.querySelector('[data-reels] [data-zone]') && !!(cur && cur.view.zone && cur.view.zone.active),
     nofight: !!app.querySelector('[data-notice="nofight"] [data-nofight-reason]'),
-    lottery: !!app.querySelector('[data-notice="lottery"] [data-lottery-label]') && !!app.querySelector('[data-notice="lottery"] [data-lottery-rate]'),
+    // 当たり年（T-223）：短い言い方（tag）・練習の倍率・抽選の中身の文（label）が、その期の gymLottery と同じ。見本 lottery は
+    // 大当たり（config の出稽古ジムの抽選で練習の倍率がいちばん高いもの）で、合計（「伸び×」）が1を超える期（D-063 (3)）
+    lottery: (() => {
+      const n = app.querySelector('[data-notice="lottery"]');
+      const ev = ((cur && cur.events) || []).find((e) => e.type === 'gymLottery');
+      const gd = ((cur && cur.events) || []).find((e) => e.type === 'growthDetail');
+      if (!n || !ev || !gd) return false;
+      const list = [];
+      for (const g of globalThis.Dopa.config.gyms) for (const x of g.lottery || []) list.push(x);
+      const top = list.reduce((a, b) => (b.training > a.training ? b : a), list[0]);
+      const text = (sel) => { const t = n.querySelector(sel); return t ? t.textContent.trim() : null; };
+      return text('[data-lottery-tag]') === ev.tag && text('[data-lottery-label]') === ev.label && !!text('[data-lottery-rate]')
+        && n.getAttribute('data-lottery') === ev.key && ev.key === top.key && ev.tag === top.tag && ev.training > 1 && gd.parts.total > 1;
+    })(),
+    extras: !!app.querySelector('[data-detail] [data-extra="zone"]') && !!app.querySelector('[data-detail] [data-extra="halved"]'),
     hidden: !!masked && masked.textContent.trim() === '？' && !!(cur && cur.view.boxer.growthType === null),
     shownRate: !!masked && masked.textContent.trim() !== '？' && !!(cur && cur.view.boxer.growthType),
     // 帯と知らせがいちばん多い状態：王座・年齢の印・「自分でやめる」・怪我と試合なしの知らせ・ドパゾーンが同時に出ている
@@ -2181,6 +2273,7 @@ test('flow practice t210 presets', async ({ app, browser }) => {
       });
       expect.soft(m0[t.mark === 'detail' ? 'shownRate' : t.mark], `${where}：見本の目印（${t.mark}）`).toBe(true);
       expect.soft(m0.vscroll, `${where}：縦にスクロールがある`).toBe(false);
+      checkExtras(await readExtras(browser), where);
       if (t.preset !== 'crowded') expect.soft(m0.fit, `${where}：crowded 以外に詰め方が付いている`).toBe(null);
       else if (m0.browser === 'chromium' && m0.viewport === '390x844') expect.soft(m0.fit, `${where}：幅390・高さ844 で詰め方が付いている`).toBe(null);
       else if (m0.viewport === '320x568' || m0.viewport === '360x560') expect.soft(m0.fit !== null, `${where}：詰め方が付いていない（詰め方を確かめられていない）`).toBe(true);
@@ -2215,4 +2308,71 @@ test('flow practice crowded resize', async ({ app, browser }) => {
   expect.soft({ viewport: m2.viewport, fit: m2.fit, vscroll: m2.vscroll }, '360×640 に戻したあと（開いた直後と同じ）').toEqual({ viewport: '360x640', fit: m0.fit, vscroll: false });
   const now = await look(browser);
   expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-223 の完了条件4・6【動き】（内訳に添える行は、その期のイベントに当たるものがあるときだけ出る）：
+// (1) 見本 lottery（大当たりの期のスピンの直後。ドパゾーン中）で「伸び×」を押すと、内訳が開き、添えの行は zone の1行だけ（その期に半減はない）。
+//     もう一度押すと閉じる（T-210 の開閉のまま）。見本 detail-extra（開いたところ）は zone と halved の2行。見本 detail（開いたところ）は
+//     添えの行がない（その期にゾーンも半減もない）。どれも、添えの行は合計（「伸び×」と内訳の合計）に入らない（checkExtras）
+// (2) 見本 zone・detail・detail-extra・lottery から、ページの中で game.act に spin と { screen: 'practice', draft: { stopped: true } } を渡して
+//     （T-210 の flow practice detail act と同じ手順）期を進め、毎期の止まったリールで、添えの行がその期のイベントと合うことを確かめる。
+//     zone の行が出る期・halved の行が出る期・どちらも出ない期が、それぞれ1期以上あること（見込みがいつも同じだと、出る・出ないを確かめられない）
+test('flow practice t223 extras', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  // (1)
+  await app.open(`${PAGE}?screen=practice&preset=lottery`);
+  await waitReady(browser);
+  const l0 = await readExtras(browser);
+  const where0 = 'practice:lottery（閉じている）';
+  checkExtras(l0, where0);
+  expect.soft({ panelShown: l0.panelShown, keys: l0.actual.map((r) => r.key) }, `${where0}：閉じていて、zone の行だけを持つ`).toEqual({ panelShown: false, keys: ['zone'] });
+  await browser.locator('#app button[data-boost]').tap();
+  const l1 = await readExtras(browser);
+  const where1 = 'practice:lottery で「伸び×」を押したあと';
+  checkExtras(l1, where1);
+  expect.soft({ panelShown: l1.panelShown, keys: l1.actual.map((r) => r.key) }, `${where1}：内訳が開き、添えの行は zone の1行`).toEqual({ panelShown: true, keys: ['zone'] });
+  await browser.locator('#app button[data-boost]').tap();
+  const l2 = await readExtras(browser);
+  expect.soft({ panelShown: l2.panelShown, keys: l2.actual.map((r) => r.key) }, 'practice:lottery でもう一度押したあと：閉じる').toEqual({ panelShown: false, keys: ['zone'] });
+  problems.push(...(await look(browser)).problems);
+  for (const [preset, keys] of [['detail-extra', ['zone', 'halved']], ['detail', []]]) {
+    await app.open(`${PAGE}?screen=practice&preset=${preset}`);
+    await waitReady(browser);
+    const x = await readExtras(browser);
+    const where = `practice:${preset}（開いたところ）`;
+    checkExtras(x, where);
+    expect.soft({ panelShown: x.panelShown, keys: x.actual.map((r) => r.key) }, `${where}：添えの行`).toEqual({ panelShown: true, keys });
+    problems.push(...(await look(browser)).problems);
+  }
+  // (2)
+  const seen = { zone: 0, halved: 0, none: 0, terms: 0 };
+  for (const preset of ['zone', 'detail', 'detail-extra', 'lottery']) {
+    await app.open(`${PAGE}?screen=practice&preset=${preset}`);
+    await waitReady(browser);
+    await setScale(browser, 50); // 止まったリールのあいだに自動で進まない
+    for (let i = 0; i < 12; i += 1) {
+      const res = await browser.evaluate(() => {
+        const g = globalThis.Dopa.ui.game;
+        const cur = g.current();
+        const spin = g.find(cur, (a) => a.type === 'spin');
+        if (!spin) return { ok: false, phase: cur.state.phase };
+        const r = g.act(cur, spin, { screen: 'practice', draft: { stopped: true } });
+        return { ok: r.ok, phase: g.current().state.phase };
+      });
+      if (!res.ok) break;
+      const d = await readDetail(browser);
+      const x = await readExtras(browser);
+      const where = `practice:${preset} から${i + 1}期（term ${d.term}、${res.phase}）`;
+      expect.soft({ screen: d.screen, step: d.step }, `${where}：止まったリール`).toEqual({ screen: 'practice', step: 'stopped' });
+      checkExtras(x, where);
+      seen.terms += 1;
+      if (x.want.zone) seen.zone += 1;
+      if (x.want.halved) seen.halved += 1;
+      if (!x.want.zone && !x.want.halved) seen.none += 1;
+    }
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft({ zone: seen.zone > 0, halved: seen.halved > 0, none: seen.none > 0 }, `添えの行の出る・出ないの両方を確かめた（${JSON.stringify(seen)}）`).toEqual({ zone: true, halved: true, none: true });
+  expect.soft([...problems, ...net]).toEqual([]);
 });

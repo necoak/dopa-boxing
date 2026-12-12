@@ -13,8 +13,8 @@
 //       通算の防衛の回数（view.career.defenses）、年齢の印（view.boxer.agingLabel）。どれもなければ高さを取らない
 //     - 1戦以上して負けのない選手（view.career.record の l が 0）は、帯の色を変える（data-undefeated。T-209）
 //   知らせ（.pr-notices）：T-209 の怪我（view.condition.injury の重さの言い方と、今期の練習の倍率 trainingRate。
-//     軽傷は画面を増やさず、次の期の帯でここに知らせる）。T-210 の当たり年（gymLottery）と試合なし（「今期は試合なし」と理由）も
-//     ここ（notices の説明）。なければ高さを取らない
+//     軽い怪我は画面を増やさず、次の期の帯でここに知らせる）。T-210 の当たり年（gymLottery。T-223 から短い言い方 tag と倍率と
+//     抽選の中身の文）と試合なし（「今期は試合なし」と理由）もここ（notices の説明）。なければ高さを取らない
 //   リール7本（.pr-reels）：並びは config.reelRows（上段4本・下段3本）。能力名は view.abilities の label
 //     - 止まったリール：その期の reelStopped の metric（小さな字の指標名 label、大きな字の計測 text、印 mark）と伸び growth。
 //       役の格（tier）ごとに色が違う（data-tier。絵の作り込みは M4）
@@ -30,7 +30,8 @@
 //     下がった能力（delta が負。劣化）は差の欄に「DOWN」の印（T-209。企画書13節）。下がった能力があるときだけ、
 //     差の欄を広げる（.pr-has-down。ない期の見た目は T-208 のまま）
 //     能力一覧は入れ物 .pr-lower（リールとスピンのあいだの残りの高さを埋める）の中。伸びの内訳（T-210）はこの上に重ねて開く
-//     （growthDetail の parts のうち 1.0 でないものと合計。成長型が判明する前は成長型の行を「？」。閉じるボタン）
+//     （growthDetail の parts のうち 1.0 でないものと合計。成長型が判明する前は成長型の行を「？」。閉じるボタン。
+//     T-223 から、倍率の行の下に合計に入らない添えの行〔ドパゾーン・80以上の半減〕。detailPanel の説明）
 //   主ボタン「スピン」（いちばん下）
 //   1画面に収まらないとき（帯の状態と知らせが重なったとき）だけ、描いたあとに測って詰める（fitToScreen。data-fit。T-210）
 //
@@ -53,8 +54,8 @@
 // 言葉と数は view・イベント・config から取る（D-059。画面に言葉の表を持たない）。確率・倍率・合計を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }（draft.stopped があれば止まったリールを見せているところ、
 // draft.detail があれば伸びの内訳を開いたところ）。
-// 仮に置いた言葉（config にも view にもないもの。T-210 の報告でエンジンに置き場所を頼む）：伸びの内訳の行の名前（partName）と、
-// 試合のない理由のうちプロテストの再受験の言い方（noFightReason）。
+// 伸びの内訳の行の名前と並びは config.growthParts、内訳に添える行は config.growthExtras、試合のない理由の言い方は
+// config.career.noFightLabels、当たり年の短い言い方は gymLottery の tag（T-223。docs/api.md 7節 E14〜E17）。
 // 見本は src/ui/presets.js の表から作る。
 
 (function (global) {
@@ -100,15 +101,22 @@
     return streak > 1;
   }
 
-  // その期のリールの結果（能力のキー → reelStopped）と伸びの内訳
+  // その期のリールの結果（能力のキー → reelStopped）と伸びの内訳。内訳に添える行（T-223。docs/api.md 7節 E15）のために、
+  // その期にドパゾーンの中だったか（zoneEnter か zoneContinue があるか）と、80以上の半減がかかったリールがあるか
+  // （reelStopped のどれかの halved が真か）。どちらもイベントにある事実を見るだけ（計算しない）
   function spinOf(events) {
     const reels = {};
     let detail = null;
+    let zone = false;
+    let halved = false;
     for (const ev of events || []) {
-      if (ev.type === 'reelStopped') reels[ev.ability] = ev;
-      else if (ev.type === 'growthDetail') detail = ev;
+      if (ev.type === 'reelStopped') {
+        reels[ev.ability] = ev;
+        if (ev.halved) halved = true;
+      } else if (ev.type === 'growthDetail') detail = ev;
+      else if (ev.type === 'zoneEnter' || ev.type === 'zoneContinue') zone = true;
     }
-    return { reels: reels, detail: detail };
+    return { reels: reels, detail: detail, extras: { zone: zone, halved: halved } };
   }
 
   function abilityOf(view, key) {
@@ -190,26 +198,6 @@
     return el('header', attrs, [row1, row2, row3, row4, el('div', { class: 'pr-band-extra', 'data-band-extra': '' }, extra)]);
   }
 
-  // 試合のない理由の言い方（T-210）。fightResult の reason と view.condition.noFight のキーから、config の言葉を引く：
-  // 埋もれは立場の名前（config.gymRank.buried.label）、怪我は試合のなくなる重さの言い方（config.injury.severity の noFight の行。
-  // 重さの言い方だけ。D-053）、手はガラスの拳の名前（config.perks）。プロテストの再受験だけは config に言葉がないので仮に置いた
-  // （エンジンに置き場所を頼む。docs/backlog.md T-210 の報告）
-  function noFightReason(config, reason) {
-    if (reason === 'buried') return (config.gymRank.buried && config.gymRank.buried.label) || reason;
-    if (reason === 'injury') {
-      for (const row of config.injury.severity || []) if (row.noFight) return row.label;
-      return reason;
-    }
-    if (reason === 'hand') {
-      for (const list of [config.perks.minus, config.perks.rare, config.perks.talents]) {
-        for (const p of list || []) if (p.key === 'glassHands') return p.label;
-      }
-      return reason;
-    }
-    if (reason === 'retake') return 'プロテストの再受験';
-    return reason || '';
-  }
-
   function eventOf(events, type) {
     for (const ev of events || []) if (ev.type === type) return ev;
     return null;
@@ -221,7 +209,9 @@
   //   - 試合なし（T-210）：止まったリールを見せているあいだは、その期の fightResult が noFight なら「今期は試合なし」と理由。
   //     スピンの前は、前もって決まっている view.condition.noFight（E4）。スピンの前に出ている結果は前の期のものなので、
   //     前の期の試合なしは「今期」と言わない（出さない）
-  //   - 当たり年（T-210）：出稽古ジムの抽選（gymLottery）の言い方と練習の倍率。リールに出ている結果と同じ期の抽選
+  //   - 当たり年（T-210。T-223）：出稽古ジムの抽選（gymLottery）の短い言い方（tag。大当たり・ふつう・外れ）と練習の倍率、
+  //     そのあとに抽選の中身の文（label）。幅が足りなければ、文だけが次の行に回る（どれも折れない）。
+  //     リールに出ている結果と同じ期の抽選
   function notices(view, config, events, stopped) {
     const el = ui.parts.el;
     const label = ui.parts.label;
@@ -231,22 +221,25 @@
       const tone = lottery.training > 1 ? ' pr-lottery-up' : lottery.training < 1 ? ' pr-lottery-down' : '';
       items.push(
         el('div', { class: 'pr-notice pr-notice-lottery' + tone, 'data-notice': 'lottery', 'data-lottery': lottery.key || '' }, [
-          el('span', { class: 'pr-notice-tag pr-lottery-tag', 'data-lottery-label': '', 'data-nowrap': '', text: lottery.label || '' }),
+          el('span', { class: 'pr-notice-tag pr-lottery-tag', 'data-lottery-tag': '', 'data-nowrap': '', text: lottery.tag || '' }),
           el('span', { class: 'pr-notice-pair', 'data-nowrap': '' }, [
             label('練習の伸び', { class: 'pr-notice-text', 'data-nowrap': '' }),
             el('span', { class: 'pr-notice-rate', 'data-lottery-rate': '', 'data-nowrap': '', text: times(lottery.training) }),
           ]),
+          el('span', { class: 'pr-lottery-text', 'data-lottery-label': '', 'data-nowrap': '', text: lottery.label || '' }),
         ])
       );
     }
     const fight = eventOf(events, 'fightResult');
     const noFight = stopped ? (fight && fight.result === 'noFight' ? fight.reason || '' : null) : (view.condition && view.condition.noFight) || null;
     if (noFight !== null) {
+      // 理由の言い方は、理由のキーで config.career.noFightLabels を引く（docs/api.md 7節 E16。怪我は重さの言い方だけ。D-053）
+      const noFightLabels = (config.career && config.career.noFightLabels) || {};
       items.push(
         el('div', { class: 'pr-notice pr-notice-nofight', 'data-notice': 'nofight', 'data-reason': noFight }, [
           el('span', { class: 'pr-notice-tag pr-nofight-tag', 'data-nowrap': '', text: '今期は試合なし' }),
           label('理由', { class: 'pr-notice-text', 'data-nowrap': '' }),
-          el('span', { class: 'pr-notice-reason', 'data-nofight-reason': '', 'data-nowrap': '', text: noFightReason(config, noFight) }),
+          el('span', { class: 'pr-notice-reason', 'data-nofight-reason': '', 'data-nowrap': '', text: noFightLabels[noFight] || '' }),
         ])
       );
     }
@@ -313,30 +306,15 @@
     rows[rows.length - 1].appendChild(boost);
     // ドパゾーン中（view.zone.active。T-210）：「伸び×」の上の空き（下段の4つ目の列の、能力名の高さ）に「ドパゾーン」の札。
     // 高さを足さない。リールのまわりもゾーンの見た目にする（.pr-reels-zone）
+    // 札の言葉は、内訳に添える行と同じ config.growthExtras の zone の label（T-223）
     if (view.zone && view.zone.active) {
       const terms = view.zone.terms || 0;
+      const zoneWord = ((config.growthExtras || []).filter((x) => x.key === 'zone')[0] || {}).label || '';
       rows[rows.length - 1].appendChild(
-        el('span', { class: 'pr-zone-badge', 'data-zone': String(terms), 'data-label': '', 'data-nowrap': '', 'aria-label': 'ドパゾーン ' + terms + '期目', text: 'ドパゾーン' })
+        el('span', { class: 'pr-zone-badge', 'data-zone': String(terms), 'data-label': '', 'data-nowrap': '', 'aria-label': zoneWord + ' ' + terms + '期目', text: zoneWord })
       );
     }
     return el('section', { class: 'pr-reels' + (view.zone && view.zone.active ? ' pr-reels-zone' : ''), 'data-reels': '' }, rows);
-  }
-
-  // 伸びの内訳の行の名前（仮。growthDetail の parts のキーごとの名前が config にも view にもないので、画面に置いている。
-  // エンジンに名前と並びの置き場所を足してもらったら、そこから引く形に替える。docs/backlog.md T-210 の報告）
-  function partName(key) {
-    switch (key) {
-      case 'growthType': return '成長型';
-      case 'gym': return 'ジムと序列';
-      case 'seniors': return '先輩';
-      case 'mode': return 'モード';
-      case 'injury': return '怪我';
-      case 'classChange': return '階級変更';
-      case 'transfer': return '移籍';
-      case 'age': return '年齢';
-      case 'trust': return '信頼';
-      default: return key;
-    }
   }
 
   // 行の添え書き（その行の中身の名前。view から取れて、期によって変わらないものだけ：成長型の名前とモードの名前）。
@@ -347,25 +325,39 @@
     return '';
   }
 
-  // 伸びの内訳（T-210。企画書7節・U4）：growthDetail の parts のうち 1.0 でないものと合計。並びはエンジンの parts の順。
-  // 成長型が判明する前（view.boxer.growthType が null）は、成長型の行を倍率ではなく「？」で出す
-  // （倍率が 1.0 でも行を出す。出したり消したりすると伏せている成長型がわかる。M2 の「PM が決めたこと」12）
-  function detailPanel(view, parts, open) {
+  // 伸びの内訳（T-210。企画書7節・U4）：growthDetail の parts のうち 1.0 でないものと合計。行の名前と並びは config.growthParts
+  // （T-223。docs/api.md 7節 E14）。成長型が判明する前（view.boxer.growthType が null）は、成長型の行を倍率ではなく「？」で出す
+  // （倍率が 1.0 でも行を出す。出したり消したりすると伏せている成長型がわかる。M2 の「PM が決めたこと」12）。
+  // 倍率の行の下に、合計に入らない添えの行（config.growthExtras。T-223。E15・D-065）：その期にドパゾーンの中なら zone の行、
+  // 80以上の半減がかかったリールがあれば halved の行。倍率の行と見分けがつくよう、区切りの線の下に、弱い色の字で出す
+  // （目印は data-extras〔入れ物〕・data-extra="zone" | "halved"・data-extra-label・data-extra-effect）
+  function detailPanel(view, config, parts, extras, open) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const hidden = !view.boxer.growthType;
     const rows = [];
-    for (const key of Object.keys(parts)) {
-      if (key === 'total') continue;
+    for (const def of config.growthParts || []) {
+      const key = def.key;
+      if (typeof parts[key] !== 'number') continue;
       const masked = key === 'growthType' && hidden;
       if (!masked && parts[key] === 1) continue;
       const note = masked ? '' : partNote(view, key);
-      const nameParts = [label(partName(key), { class: 'pr-part-name', 'data-nowrap': '' })];
+      const nameParts = [label(def.label, { class: 'pr-part-name', 'data-nowrap': '' })];
       if (note) nameParts.push(el('span', { class: 'pr-part-note', 'data-part-note': '', 'data-nowrap': '', text: note }));
       rows.push(
         el('div', { class: 'pr-part', 'data-part': key }, [
           el('span', { class: 'pr-part-head' }, nameParts),
           el('span', { class: 'pr-part-rate' + (masked ? ' pr-part-masked' : ''), 'data-part-rate': '', 'data-nowrap': '', text: masked ? '？' : times(parts[key]) }),
+        ])
+      );
+    }
+    const extraRows = [];
+    for (const def of config.growthExtras || []) {
+      if (!extras[def.key]) continue;
+      extraRows.push(
+        el('div', { class: 'pr-extra', 'data-extra': def.key }, [
+          label(def.label, { class: 'pr-extra-name', 'data-extra-label': '', 'data-nowrap': '' }),
+          el('span', { class: 'pr-extra-effect', 'data-extra-effect': '', 'data-nowrap': '', text: def.effect }),
         ])
       );
     }
@@ -378,9 +370,11 @@
       ]),
       close,
     ]);
+    const body = [head, el('div', { class: 'pr-parts', 'data-parts': '' }, rows)];
+    if (extraRows.length) body.push(el('div', { class: 'pr-extras', 'data-extras': '' }, extraRows));
     const attrs = { class: 'pr-detail', id: 'pr-detail', 'data-detail': '', role: 'region', 'aria-label': '伸びの内訳' };
     if (!open) attrs.hidden = '';
-    return { panel: el('div', attrs, [head, el('div', { class: 'pr-parts', 'data-parts': '' }, rows)]), close: close };
+    return { panel: el('div', attrs, body), close: close };
   }
 
   // 能力一覧
@@ -474,7 +468,7 @@
     // （内訳を読んでいるあいだに画面が替わらない。先へはスピンで進む）
     const boostBtn = reelsEl.querySelector('button[data-boost]');
     if (boostBtn && spin.detail && spin.detail.parts) {
-      const d = detailPanel(view, spin.detail.parts, !!(data.draft && data.draft.detail));
+      const d = detailPanel(view, config, spin.detail.parts, spin.extras, !!(data.draft && data.draft.detail));
       lower.appendChild(d.panel);
       const setOpen = (open) => {
         if (open) d.panel.removeAttribute('hidden');

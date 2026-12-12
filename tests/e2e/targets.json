@@ -133,6 +133,10 @@
  },
  {
   "screen": "practice",
+  "preset": "detail-extra"
+ },
+ {
+  "screen": "practice",
   "preset": "nofight"
  },
  {

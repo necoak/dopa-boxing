@@ -1,6 +1,8 @@
 'use strict';
 // 練習の画面だけの自己テスト（T-208。T-209 で上の帯の状態・怪我の知らせ・DOWN の印・「自分でやめる」を、
-// T-210 で計測のない期・ドパゾーン・伸びの内訳・試合なし・当たり年・1画面に収める詰め方を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
+// T-210 で計測のない期・ドパゾーン・伸びの内訳・試合なし・当たり年・1画面に収める詰め方を足した。T-223 で、内訳の行の名前を
+// config.growthParts、試合なしの理由を config.career.noFightLabels、当たり年の短い言い方を gymLottery の tag と突き合わせる形にし、
+// 内訳に添える行〔config.growthExtras〕の項目を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view）・イベント（data.events）・config。画面がそれをそのまま出しているかを見る。
 
@@ -383,7 +385,9 @@
       if (look && look !== 'none') return 'ゾーンでないのにリールのまわりが光っています';
       return { ok: true, detail: 'ゾーンではない' };
     }
-    if (!badge || text(badge) !== 'ドパゾーン') return 'ゾーン中なのに「ドパゾーン」の札がありません';
+    const zoneWord = (Dopa.config.growthExtras.filter((x) => x.key === 'zone')[0] || {}).label;
+    if (!zoneWord) return 'config.growthExtras に zone の行がありません';
+    if (!badge || text(badge) !== zoneWord) return 'ゾーン中なのに「' + zoneWord + '」の札がありません';
     if (badge.getAttribute('data-zone') !== String(zone.terms)) return '札の期数が ' + badge.getAttribute('data-zone') + '（view は ' + zone.terms + '）';
     const b = shownBox(badge);
     if (!b) return '札が見えていません';
@@ -396,7 +400,8 @@
     return { ok: true, detail: 'ドパゾーン ' + zone.terms + '期目' };
   }, { screen: 'practice' });
 
-  // 伸びの内訳：growthDetail の parts のうち 1.0 でないもの（エンジンの並び）と合計。成長型が判明する前は成長型の行を「？」
+  // 伸びの内訳：growthDetail の parts のうち 1.0 でないもの（行の名前と並びは config.growthParts。T-223）と合計。
+  // 成長型が判明する前は成長型の行を「？」
   ui.registerSelfTest('練習：伸びの内訳が growthDetail のまま（1.0 でない倍率と合計。成長型が判明する前は「？」）', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
@@ -412,13 +417,20 @@
     if (!panel) return '内訳の欄がありません';
     const parts = d.parts;
     const hidden = !data.view.boxer.growthType;
-    const want = Object.keys(parts).filter((k) => k !== 'total' && (parts[k] !== 1 || (k === 'growthType' && hidden)));
+    const defs = Dopa.config.growthParts || [];
+    const names = {};
+    for (const def of defs) names[def.key] = def.label;
+    // parts のキー（total を除く）は、どれも config.growthParts にある（名前のない倍率を黙って落とさない）
+    const unnamed = Object.keys(parts).filter((k) => k !== 'total' && !names[k]);
+    if (unnamed.length) return 'config.growthParts に名前のない倍率があります：' + unnamed.join(',');
+    const want = defs.map((def) => def.key).filter((k) => typeof parts[k] === 'number' && (parts[k] !== 1 || (k === 'growthType' && hidden)));
     const rows = panel.querySelectorAll('[data-part]');
     const got = Array.prototype.map.call(rows, (n) => n.getAttribute('data-part'));
     if (got.join(',') !== want.join(',')) return '内訳の行が ' + got.join(',') + '（1.0 でないものは ' + want.join(',') + '）';
     for (const n of rows) {
       const key = n.getAttribute('data-part');
       const rate = text(q(n, '[data-part-rate]'));
+      if (text(q(n, '.pr-part-name')) !== names[key]) return key + ' の行の名前が「' + text(q(n, '.pr-part-name')) + '」（config.growthParts は ' + names[key] + '）';
       if (key === 'growthType' && hidden) {
         if (rate !== '？' || text(n).indexOf('×') >= 0) return '成長型が判明する前なのに、成長型の行が「' + text(n) + '」';
         if (q(n, '[data-part-note]')) return '成長型が判明する前なのに、成長型の名前が出ています';
@@ -487,7 +499,7 @@
   }, { screen: 'practice' });
 
   // 試合なし：止まったリールのときはその期の fightResult（noFight と reason）、スピンの前は view.condition.noFight。
-  // 「今期は試合なし」と理由（config の言葉：埋もれは立場の名前、怪我は試合のなくなる重さ、手はガラスの拳の名前）
+  // 「今期は試合なし」と理由（理由のキーで config.career.noFightLabels を引いた言葉。T-223。docs/api.md 7節 E16）
   ui.registerSelfTest('練習：試合のない期は「今期は試合なし」と理由', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
@@ -499,19 +511,15 @@
     if (!n || !shownBox(n)) return '試合のない期（' + reason + '）なのに知らせがありません';
     if (text(n).indexOf('今期は試合なし') !== 0) return '知らせが「' + text(n) + '」';
     if (n.getAttribute('data-reason') !== reason) return '理由の目印が ' + n.getAttribute('data-reason') + '（' + reason + '）';
-    const cfg = Dopa.config;
-    const words = {
-      buried: cfg.gymRank.buried.label,
-      injury: (cfg.injury.severity.filter((r) => r.noFight)[0] || {}).label,
-      hand: ([].concat(cfg.perks.minus || [], cfg.perks.rare || []).filter((p) => p.key === 'glassHands')[0] || {}).label,
-    };
+    const word = (Dopa.config.career.noFightLabels || {})[reason];
+    if (!word) return '理由 ' + reason + ' の言い方が config.career.noFightLabels にありません';
     const shown = text(q(n, '[data-nofight-reason]'));
-    if (words[reason] !== undefined && shown !== words[reason]) return '理由が「' + shown + '」（config は ' + words[reason] + '）';
-    if (!shown) return '理由が空です';
+    if (shown !== word) return '理由が「' + shown + '」（config.career.noFightLabels は ' + word + '）';
     return { ok: true, detail: text(n) };
   }, { screen: 'practice' });
 
-  // 当たり年：その期の gymLottery の言い方（label）と練習の倍率（training）。なければ知らせはない
+  // 当たり年：その期の gymLottery の短い言い方（tag。T-223。docs/api.md 7節 E17）・練習の倍率（training）・抽選の中身の文（label）。
+  // tag は view.gym.lottery の写しとも同じ。抽選がなければ知らせはない
   ui.registerSelfTest('練習：出稽古ジムの当たり年を知らせる', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
@@ -519,9 +527,66 @@
     const n = q(ctx.root, '[data-notices] [data-notice="lottery"]');
     if (!lot) return !n || '抽選がないのに「' + text(n) + '」';
     if (!n || !shownBox(n)) return '当たり年の知らせがありません';
-    if (text(q(n, '[data-lottery-label]')) !== lot.label) return '言い方が「' + text(q(n, '[data-lottery-label]')) + '」（' + lot.label + '）';
+    if (!lot.tag) return 'gymLottery のイベントに tag がありません';
+    const copy = data.view.gym && data.view.gym.lottery;
+    if (copy && copy.tag !== lot.tag) return 'view.gym.lottery の tag（' + copy.tag + '）がイベント（' + lot.tag + '）と違います';
+    const tag = q(n, '[data-lottery-tag]');
+    if (text(tag) !== lot.tag) return '短い言い方が「' + text(tag) + '」（' + lot.tag + '）';
+    if (!shownBox(tag)) return '短い言い方が見えていません';
     if (text(q(n, '[data-lottery-rate]')) !== times(lot.training)) return '練習の倍率が「' + text(q(n, '[data-lottery-rate]')) + '」（' + lot.training + '）';
+    const label = q(n, '[data-lottery-label]');
+    if (label && text(label) !== lot.label) return '抽選の中身の文が「' + text(label) + '」（' + lot.label + '）';
+    // 短い言い方が先頭（知らせの左端）
+    if (text(n).indexOf(lot.tag) !== 0) return '知らせが短い言い方から始まっていません「' + text(n) + '」';
     return { ok: true, detail: text(n) };
+  }, { screen: 'practice' });
+
+  // 内訳に添える行（T-223。docs/api.md 7節 E15・D-065）：config.growthExtras の行を、その期のイベントに当たるものがあるときだけ出す。
+  // zone はその期のイベントに zoneEnter か zoneContinue があるとき、halved はその期の reelStopped のどれかの halved が真のとき。
+  // 名前と効き方は config のまま、並びも config の順。合計に入らないので、倍率の行（data-part）とは別の入れ物で、
+  // 区切りの線があり、字の色が倍率の行と違う。開いているときは、内訳の欄の中に見えている
+  ui.registerSelfTest('練習：内訳に添える行（ドパゾーン・80以上の半減）は当たるイベントがあるときだけ', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const panel = q(ctx.root, '[data-detail]');
+    const d = detailOf(data);
+    if (!d) return panel ? '内訳がないのに内訳の欄があります' : { ok: true, detail: '内訳なし（スピンの前）' };
+    if (!panel) return '内訳の欄がありません';
+    const evs = data.events || [];
+    const facts = {
+      zone: evs.some((ev) => ev.type === 'zoneEnter' || ev.type === 'zoneContinue'),
+      halved: evs.some((ev) => ev.type === 'reelStopped' && !!ev.halved),
+    };
+    const defs = Dopa.config.growthExtras || [];
+    if (!defs.length) return 'config.growthExtras がありません';
+    for (const def of defs) if (!(def.key in facts)) return 'config.growthExtras の ' + def.key + ' を出す条件を、この項目が知りません';
+    const want = defs.filter((def) => facts[def.key]);
+    const rows = panel.querySelectorAll('[data-extra]');
+    const got = Array.prototype.map.call(rows, (n) => n.getAttribute('data-extra'));
+    if (got.join(',') !== want.map((def) => def.key).join(',')) return '添えの行が「' + got.join(',') + '」（イベントから出るはずのものは「' + want.map((def) => def.key).join(',') + '」）';
+    const box = q(panel, '[data-extras]');
+    if (!want.length) return box ? '添えの行がないのに入れ物があります' : { ok: true, detail: '添えの行なし（ゾーンでも半減でもない期）' };
+    if (!box) return '添えの行の入れ物（data-extras）がありません';
+    if (box.closest('[data-parts]') || q(box, '[data-part]')) return '添えの行が倍率の行と同じ入れ物に入っています';
+    for (let i = 0; i < want.length; i++) {
+      const n = rows[i];
+      if (text(q(n, '[data-extra-label]')) !== want[i].label) return want[i].key + ' の名前が「' + text(q(n, '[data-extra-label]')) + '」（config は ' + want[i].label + '）';
+      if (text(q(n, '[data-extra-effect]')) !== want[i].effect) return want[i].key + ' の効き方が「' + text(q(n, '[data-extra-effect]')) + '」（config は ' + want[i].effect + '）';
+    }
+    // 見分けがつくか：区切りの線と、倍率の行と違う字の色
+    const cs = getComputedStyle(box);
+    if (!(parseFloat(cs.borderTopWidth) > 0) || cs.borderTopStyle === 'none') return '添えの行の上に区切りの線がありません';
+    const partRow = q(panel, '[data-part] .pr-part-name') || q(panel, '[data-part-total] .pr-part-name');
+    if (partRow && getComputedStyle(q(rows[0], '[data-extra-label]')).color === getComputedStyle(partRow).color) return '添えの行の字の色が倍率の行と同じです';
+    const open = !panel.hasAttribute('hidden');
+    if (!open) return { ok: true, detail: '閉じている（' + got.join('・') + '）' };
+    const p = shownBox(panel);
+    if (!p) return '開いているのに内訳が見えていません';
+    for (const n of rows) {
+      const r = shownBox(n);
+      if (!r || r.bottom > p.bottom + 0.5 || r.top < p.top - 0.5) return '添えの行が内訳の欄の外に出ています（' + n.getAttribute('data-extra') + '）';
+    }
+    return { ok: true, detail: Array.prototype.map.call(rows, text).join('・') };
   }, { screen: 'practice' });
 
   // 1画面に収める詰め方：収まっている画面には付けない。付けたなら、詰める前は収まっていなかった（外して測り、すぐ戻す）
