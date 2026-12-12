@@ -1,0 +1,253 @@
+/* 選手作成（抽選の結果）の画面（T-204。src/ui/screen-created.js）。
+   上の行に「戻る」と見出し。選手の名前とスタイル（天才型は金色の印）、体格と適性階級、7能力と総合、特殊能力、
+   いちばん下に主ボタン「次へ」（企画書 V1）。マイナス能力は灰色がかった赤の枠と「マイナス」の札で見分ける。動きはない（M4）。 */
+
+.created {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+  /* 白い文字を載せる金色（var(--gold) より濃い。白い文字に対して 5.7:1） */
+  --gold-deep: #8a5e08;
+}
+
+.created-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 0 14px;
+}
+
+/* 名前とスタイル */
+.created-profile {
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+}
+
+.created-is-genius .created-profile {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, #fff8e1 0%, var(--canvas) 60%);
+}
+
+.created-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.created-name {
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 天才型の金色の印。濃い金色に白い文字（5.7:1）、明るい金色の縁 */
+.created-genius {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--gold-deep);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px #f3d27a;
+}
+
+.created-style {
+  margin-top: 2px;
+  color: var(--ink-weak);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 体格と適性階級 */
+.created-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.created-facts-row {
+  display: flex;
+  column-gap: 16px;
+}
+
+.created-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.created-fact-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.created-fact-value {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 7能力と総合：2列 */
+.created-abilities {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.created-ability {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 24px;
+}
+
+.created-ability-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.created-ability-value {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.created-rank {
+  display: inline-block;
+  width: 20px;
+  border-radius: 4px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 20px;
+  text-align: center;
+}
+
+.created-rank-S { background: var(--gold-deep); }
+.created-rank-A { background: var(--red); }
+.created-rank-B { background: #b4532a; }
+.created-rank-C { background: var(--win); }
+.created-rank-D { background: var(--blue); }
+
+.created-total .created-ability-name { color: var(--ink); font-weight: 900; }
+
+/* 特殊能力 */
+.created-perks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.created-perk {
+  padding: 6px 10px;
+  border: 2px solid var(--blue);
+  border-left-width: 6px;
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.created-perk-rare { border-color: var(--gold); background: #fffaf0; }
+
+/* マイナス能力：灰色がかった赤の枠と札 */
+.created-perk-minus { border-color: var(--lose); background: #f8f1f1; }
+
+.created-perk-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.created-perk-kind {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: var(--fs-min);
+  font-weight: 800;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.created-perk-rare .created-perk-kind { background: var(--gold-deep); }
+.created-perk-minus .created-perk-kind { background: var(--lose); }
+
+.created-perk-name {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.created-perk-minus .created-perk-name { color: var(--lose); }
+
+.created-perk-note {
+  margin-top: 2px;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 主ボタン「次へ」：赤コーナーの色 */
+.created-next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 56px;
+  min-height: var(--tap-min);
+  margin: auto 0 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.created-next span { white-space: nowrap; }
+.created-next:active { background: #a32840; }
+.created-next:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+@media (max-width: 340px) {
+  .created { padding-left: 10px; padding-right: 10px; }
+  .created-abilities { column-gap: 8px; padding-left: 8px; padding-right: 8px; }
+  /* 8文字の名前と「天才型」の印が1行に並ぶように（字の幅が広いフォントでも余裕を残す） */
+  .created-name { font-size: 20px; }
+}

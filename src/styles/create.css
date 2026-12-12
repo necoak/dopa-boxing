@@ -1,0 +1,209 @@
+/* 選手作成（入力）の画面（T-204。src/ui/screen-create.js）。
+   上の行に「戻る」と見出し。名前の入力欄と「おまかせ」、スタイルのカード3枚、いちばん下に主ボタン「決定」（企画書 V1）。
+   選んだスタイルは青コーナーの色の枠と印。主ボタンはタイトルの「はじめる」と同じ赤コーナーの色。動きはない（M4）。 */
+
+.create {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.create-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 0 16px;
+}
+
+.create-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.create-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.create-section-label {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  color: var(--ink-weak);
+  letter-spacing: 0.08em;
+}
+
+.create-section-note {
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  white-space: nowrap;
+}
+
+.create-name-row {
+  display: flex;
+  gap: 8px;
+}
+
+.create-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48px;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 0 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  /* 16px 未満だと iOS が拡大する。8文字が全部見える大きさ */
+  font-size: 18px;
+  font-weight: 700;
+  /* 1行の高さを中の高さ（48px − 枠 2px×2）にそろえる。名前の1行の検査（data-name）が、入力欄の高さを2行と見ない */
+  line-height: 44px;
+}
+
+.create-name-input::placeholder { color: var(--ink-weak); font-weight: 400; font-size: var(--fs-body); }
+.create-name-input:focus { outline: none; border-color: var(--blue); }
+
+.create-suggest {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap-min);
+  height: 48px;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--blue);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--blue);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.create-suggest span { white-space: nowrap; }
+.create-suggest:active { background: var(--bg); }
+
+.create-styles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.create-style {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.create-style:active { background: var(--bg); }
+.create-style:focus-visible, .create-suggest:focus-visible, .create-decide:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.create-style[data-selected] {
+  border-color: var(--blue);
+  background: #eef4fb;
+}
+
+.create-style-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+
+/* 選んだ印（丸）。選ばれていないときは空の丸 */
+.create-style-check {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--canvas);
+}
+
+.create-style[data-selected] .create-style-check {
+  border-color: var(--blue);
+  background: radial-gradient(circle, var(--blue) 0 4px, var(--canvas) 5px);
+}
+
+.create-style-label {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.create-style-bonus {
+  margin-left: auto;
+  color: var(--blue);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.create-style-note {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 主ボタン「決定」：赤コーナーの色。白い文字は #c0304a に対して 5.4:1 */
+.create-decide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 56px;
+  min-height: var(--tap-min);
+  margin: auto 0 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.create-decide span { white-space: nowrap; }
+.create-decide:active { background: #a32840; }
+
+/* 幅320前後：余白を詰める */
+@media (max-width: 340px) {
+  .create { padding-left: 10px; padding-right: 10px; }
+  .create-style { padding-left: 10px; padding-right: 10px; }
+}

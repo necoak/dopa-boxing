@@ -20,6 +20,9 @@
 //   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
 //   Dopa.ui.game.screenFor(phase)   局面に対応する画面名（docs/api.md 4節の表。画面がまだなくても名前は返す）
 //   Dopa.ui.game.current()          最後に frame で作った data（検査用）
+//   Dopa.ui.game.memo(name)         画面だけが持つ入力の控え（name ごとの素のオブジェクト。T-204）。
+//                                   エンジンの状態に入らない入力（選手作成の入力欄の名前・スタイルなど）を、「戻る」で
+//                                   戻ってきたときに出し直すために使う。begin と toTitle で空に戻る（新しいゲームは空から）
 //
 // シード（docs/api.md 3節「create の options」）：?seed=N（整数）があればそれ、なければ起動のたびに作る。
 // ?screen= で直接開いた画面の既定の状態は、開くたびに同じ見た目にするため、?seed= がなければ PRESET_SEED を使う。
@@ -60,6 +63,8 @@
   const PRESET_SEED = 1;
 
   let last = null;
+  // 画面だけが持つ入力の控え（memo）。begin・toTitle で空に戻す
+  let memos = Object.create(null);
 
   function engine() {
     return Dopa.engine;
@@ -172,12 +177,19 @@
     return rejectedOf(res.events) ? null : engine().view(res.state);
   }
 
+  function memo(name) {
+    if (!memos[name]) memos[name] = {};
+    return memos[name];
+  }
+
   function begin() {
+    memos = Object.create(null);
     return go(fresh(false), []);
   }
 
   function toTitle() {
     last = null;
+    memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
     ui.open(TITLE);
   }
@@ -193,5 +205,6 @@
     screenFor: screenFor,
     seedFor: seedFor,
     current: () => last,
+    memo: memo,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

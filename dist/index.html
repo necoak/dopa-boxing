@@ -18,6 +18,12 @@
 
 /* ---- src/styles/mode.css ---- */
 .mode{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:8px 16px 16px;background:radial-gradient(ellipse 80% 40% at 50% 0%,#fffbea 0%,var(--canvas) 70%)}.mode-list{display:flex;flex-direction:column;gap:12px;margin-top:auto;padding-top:16px}.mode-card{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;min-height:84px;margin:0;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--canvas);color:var(--ink);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}.mode-card:active{background:var(--bg)}.mode-card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.mode-card-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.mode-card-label{font-size:24px;font-weight:900;line-height:1.2;letter-spacing:0.06em;white-space:nowrap}.mode-card-cap{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}.mode-card-cap-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700}.mode-card-cap-value{font-size:var(--fs-head);font-weight:800;line-height:1.2}.mode-card-note{color:var(--ink-weak);font-size:var(--fs-label);line-height:1.4;word-break:auto-phrase;text-wrap:pretty}.mode-card-primary{border-color:var(--red);background:var(--red);color:#ffffff}.mode-card-primary .mode-card-cap-name,.mode-card-primary .mode-card-note{color:#ffffff}.mode-card-primary:active{background:#a32840}@media (max-width:340px){.mode{padding-left:10px;padding-right:10px}.mode-card{padding-left:10px;padding-right:10px}}
+
+/* ---- src/styles/create.css ---- */
+.create{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:8px 16px 16px;background:radial-gradient(ellipse 80% 40% at 50% 0%,#fffbea 0%,var(--canvas) 70%)}.create-body{display:flex;flex-direction:column;gap:14px;padding:8px 0 16px}.create-section{display:flex;flex-direction:column;gap:6px}.create-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.create-section-label{font-size:var(--fs-label);font-weight:800;color:var(--ink-weak);letter-spacing:0.08em}.create-section-note{color:var(--ink-weak);font-size:var(--fs-min);white-space:nowrap}.create-name-row{display:flex;gap:8px}.create-name-input{flex:1 1 auto;min-width:0;height:48px;min-height:var(--tap-min);margin:0;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:18px;font-weight:700;line-height:44px}.create-name-input::placeholder{color:var(--ink-weak);font-weight:400;font-size:var(--fs-body)}.create-name-input:focus{outline:none;border-color:var(--blue)}.create-suggest{flex:0 0 auto;display:flex;align-items:center;justify-content:center;min-width:var(--tap-min);height:48px;min-height:var(--tap-min);margin:0;padding:0 12px;border:2px solid var(--blue);border-radius:10px;background:var(--canvas);color:var(--blue);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.create-suggest span{white-space:nowrap}.create-suggest:active{background:var(--bg)}.create-styles{display:flex;flex-direction:column;gap:8px}.create-style{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;min-height:var(--tap-min);margin:0;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--canvas);color:var(--ink);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}.create-style:active{background:var(--bg)}.create-style:focus-visible,.create-suggest:focus-visible,.create-decide:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.create-style[data-selected]{border-color:var(--blue);background:#eef4fb}.create-style-top{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:2px}.create-style-check{flex:0 0 auto;width:18px;height:18px;border:2px solid var(--line);border-radius:50%;background:var(--canvas)}.create-style[data-selected] .create-style-check{border-color:var(--blue);background:radial-gradient(circle,var(--blue) 0 4px,var(--canvas) 5px)}.create-style-label{font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.create-style-bonus{margin-left:auto;color:var(--blue);font-size:var(--fs-label);font-weight:700;line-height:1.3;white-space:nowrap}.create-style-note{color:var(--ink-weak);font-size:var(--fs-label);line-height:1.4;word-break:auto-phrase;text-wrap:pretty}.create-decide{display:flex;align-items:center;justify-content:center;width:100%;height:56px;min-height:var(--tap-min);margin:auto 0 0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.1em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.create-decide span{white-space:nowrap}.create-decide:active{background:#a32840}@media (max-width:340px){.create{padding-left:10px;padding-right:10px}.create-style{padding-left:10px;padding-right:10px}}
+
+/* ---- src/styles/created.css ---- */
+.created{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:8px 16px 16px;background:radial-gradient(ellipse 80% 40% at 50% 0%,#fffbea 0%,var(--canvas) 70%);--gold-deep:#8a5e08}.created-body{display:flex;flex-direction:column;gap:10px;padding:6px 0 14px}.created-profile{padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--canvas)}.created-is-genius .created-profile{border-color:var(--gold);background:linear-gradient(135deg,#fff8e1 0%,var(--canvas) 60%)}.created-name-row{display:flex;align-items:center;gap:8px;min-width:0}.created-name{min-width:0;font-size:22px;font-weight:900;line-height:1.3;white-space:nowrap}.created-genius{flex:0 0 auto;margin-left:auto;padding:2px 10px;border-radius:999px;background:var(--gold-deep);color:#ffffff;font-size:15px;font-weight:900;letter-spacing:0.08em;line-height:1.4;white-space:nowrap;box-shadow:0 0 0 2px #f3d27a}.created-style{margin-top:2px;color:var(--ink-weak);font-size:var(--fs-body);font-weight:700;line-height:1.3;white-space:nowrap}.created-facts{display:flex;flex-direction:column;gap:4px}.created-facts-row{display:flex;column-gap:16px}.created-fact{display:flex;align-items:baseline;gap:6px;min-width:0}.created-fact-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.created-fact-value{font-size:var(--fs-body);font-weight:800;line-height:1.3;white-space:nowrap}.created-abilities{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:8px 10px;border-radius:12px;background:var(--bg)}.created-ability{display:flex;align-items:center;gap:6px;min-width:0;min-height:24px}.created-ability-name{flex:1 1 auto;min-width:0;font-size:var(--fs-label);font-weight:700;white-space:nowrap}.created-ability-value{font-size:var(--fs-body);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}.created-rank{display:inline-block;width:20px;border-radius:4px;background:var(--ink-weak);color:#ffffff;font-size:var(--fs-label);font-weight:900;line-height:20px;text-align:center}.created-rank-S{background:var(--gold-deep)}.created-rank-A{background:var(--red)}.created-rank-B{background:#b4532a}.created-rank-C{background:var(--win)}.created-rank-D{background:var(--blue)}.created-total .created-ability-name{color:var(--ink);font-weight:900}.created-perks{display:flex;flex-direction:column;gap:6px}.created-perk{padding:6px 10px;border:2px solid var(--blue);border-left-width:6px;border-radius:10px;background:var(--canvas)}.created-perk-rare{border-color:var(--gold);background:#fffaf0}.created-perk-minus{border-color:var(--lose);background:#f8f1f1}.created-perk-top{display:flex;align-items:center;gap:8px}.created-perk-kind{flex:0 0 auto;padding:0 6px;border-radius:4px;background:var(--blue);color:#ffffff;font-size:var(--fs-min);font-weight:800;line-height:18px;white-space:nowrap}.created-perk-rare .created-perk-kind{background:var(--gold-deep)}.created-perk-minus .created-perk-kind{background:var(--lose)}.created-perk-name{font-size:var(--fs-body);font-weight:800;line-height:1.3;white-space:nowrap}.created-perk-minus .created-perk-name{color:var(--lose)}.created-perk-note{margin-top:2px;color:var(--ink-weak);font-size:var(--fs-label);line-height:1.4;word-break:auto-phrase;text-wrap:pretty}.created-next{display:flex;align-items:center;justify-content:center;width:100%;height:56px;min-height:var(--tap-min);margin:auto 0 0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.1em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.created-next span{white-space:nowrap}.created-next:active{background:#a32840}.created-next:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media (max-width:340px){.created{padding-left:10px;padding-right:10px}.created-abilities{column-gap:8px;padding-left:8px;padding-right:8px}.created-name{font-size:20px}}
 </style>
 </head>
 <body>
@@ -4864,6 +4870,9 @@ ui.parts = { el: el, label: label, backButton: backButton, header: header };
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -4897,6 +4906,8 @@ const TITLE = 'title';
 const PRESET_SEED = 1;
 
 let last = null;
+
+let memos = Object.create(null);
 
 function engine() {
 return Dopa.engine;
@@ -5009,12 +5020,19 @@ const res = engine().apply(data.state, action);
 return rejectedOf(res.events) ? null : engine().view(res.state);
 }
 
+function memo(name) {
+if (!memos[name]) memos[name] = {};
+return memos[name];
+}
+
 function begin() {
+memos = Object.create(null);
 return go(fresh(false), []);
 }
 
 function toTitle() {
 last = null;
+memos = Object.create(null);
 clearMarks(doc.getElementById('app'));
 ui.open(TITLE);
 }
@@ -5030,9 +5048,253 @@ toTitle: toTitle,
 screenFor: screenFor,
 seedFor: seedFor,
 current: () => last,
+memo: memo,
 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/game.js
+</script>
+<script>
+/* ---- src/ui/presets.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+
+const LONG = '@long';
+
+
+const table = Object.create(null);
+const keys = [];
+
+function keyOf(screen, preset) {
+return preset ? screen + ':' + preset : screen;
+}
+
+function define(screen, preset, spec) {
+const key = keyOf(screen, preset);
+if (table[key]) throw new Error('見本の書き付けが2回あります: ' + key);
+if (!spec || !Array.isArray(spec.steps)) throw new Error('見本の書き付けに steps がありません: ' + key);
+if (!spec.until) throw new Error('見本の書き付けに until（止める条件）がありません: ' + key);
+table[key] = Object.assign({ screen: screen, preset: preset || null }, spec);
+keys.push(key);
+}
+
+function engine() {
+return Dopa.engine;
+}
+
+
+function longName(state) {
+const max = Dopa.config.create.nameMaxLength;
+let chars = [];
+for (let n = 0; chars.length < max; n++) chars = chars.concat(Array.from(engine().suggestName(state, n)));
+return chars.slice(0, max).join('');
+}
+
+function rejectedOf(events) {
+for (const ev of events || []) if (ev && ev.type === 'rejected') return ev;
+return null;
+}
+
+
+function judge(test, view, events) {
+if (typeof test === 'function') {
+const r = test(view, events);
+if (r === true) return { ok: true, detail: '' };
+return { ok: false, detail: typeof r === 'string' ? r : '条件に合いません' };
+}
+if (test && test.phase) {
+return view.phase === test.phase ? { ok: true, detail: '' } : { ok: false, detail: '局面が ' + view.phase + '（狙いは ' + test.phase + '）' };
+}
+return { ok: false, detail: '条件の書き方が違います' };
+}
+
+function build(screen, preset, opts) {
+const key = keyOf(screen, preset);
+const spec = table[key];
+if (!spec) throw new Error('見本の書き付けがありません: ' + key);
+const o = opts || {};
+const e = engine();
+const long = !!(spec.longName || o.longName);
+const seed = spec.seed !== undefined ? spec.seed : o.seed;
+if (seed === undefined || seed === null) throw new Error('見本のシードが決まっていません: ' + key);
+
+let state = e.create({ seed: seed, saved: spec.saved || [] });
+let events = [];
+let count = 0;
+
+function step(action) {
+let a = action;
+if (a.type === 'createBoxer' && (a.name === undefined || long)) {
+a = Object.assign({}, a, { name: long ? longName(state) : e.suggestName(state, 0) });
+}
+const res = e.apply(state, a);
+const rejected = rejectedOf(res.events);
+if (rejected) throw new Error('見本 ' + key + ' の ' + (count + 1) + '番目の操作 ' + a.type + ' が通りません（' + rejected.reason + '）');
+state = res.state;
+events = res.events;
+count++;
+}
+
+if (spec.mode) step({ type: 'chooseMode', mode: spec.mode });
+for (const s of spec.steps) {
+if (s && s.repeat) {
+const max = s.max;
+if (!(max > 0)) throw new Error('見本 ' + key + ' の繰り返しに max がありません');
+let done = false;
+for (let i = 0; i < max; i++) {
+if (s.until(e.view(state), events)) {
+done = true;
+break;
+}
+step(typeof s.repeat === 'function' ? s.repeat(e.view(state), e.actions(state)) : s.repeat);
+}
+if (!done && !s.until(e.view(state), events)) throw new Error('見本 ' + key + ' の繰り返しが ' + max + '回で止める条件に届きません');
+} else {
+step(s);
+}
+}
+
+const view = e.view(state);
+const reached = judge(spec.until, view, events);
+if (!reached.ok) throw new Error('見本 ' + key + ' が止める条件に届きません: ' + reached.detail);
+if (spec.expect) {
+const want = judge(spec.expect, view, events);
+if (!want.ok) throw new Error('見本 ' + key + ' が狙った状態になりません: ' + want.detail);
+}
+
+let draft = null;
+if (spec.draft) {
+draft = Object.assign({}, spec.draft);
+if (draft.name === LONG) draft.name = longName(state);
+}
+return { state: state, events: events, draft: draft, steps: count };
+}
+
+
+function frame(screen, preset, ctx) {
+const params = (ctx && ctx.params) || ui.params || {};
+const built = build(screen, preset, { seed: ui.game.seedFor(true), longName: params.name === 'long' });
+const data = ui.game.frame(built.state, built.events);
+if (built.draft) data.draft = built.draft;
+return data;
+}
+
+
+function forScreen(screen) {
+const out = {};
+for (const key of keys) {
+const spec = table[key];
+if (spec.screen !== screen || !spec.preset) continue;
+const name = spec.preset;
+out[name] = (ctx) => frame(screen, name, ctx);
+}
+return out;
+}
+
+
+function defaultFor(screen) {
+if (!table[screen]) throw new Error('既定の状態の書き付けがありません: ' + screen);
+return (ctx) => frame(screen, null, ctx);
+}
+
+
+function list() {
+return keys.map((key) => ({ key: key, screen: table[key].screen, preset: table[key].preset, spec: table[key] }));
+}
+
+ui.presets = { define: define, build: build, frame: frame, forScreen: forScreen, defaultFor: defaultFor, list: list, longName: longName, LONG: LONG };
+
+
+
+
+
+
+
+define('create', null, {
+mode: 'normal',
+steps: [],
+until: { phase: 'create' },
+});
+
+define('create', 'filled', {
+mode: 'normal',
+steps: [],
+until: { phase: 'create' },
+draft: { name: LONG, style: 'boxer' },
+expect: (view) => (view.choices.length > 1 && view.choices[0].key !== 'boxer' && view.choices.some((c) => c.key === 'boxer')) || '選んだスタイルが既定（先頭）と同じか、ありません',
+});
+
+
+
+
+define('created', null, {
+seed: 1,
+mode: 'normal',
+steps: [{ type: 'createBoxer', style: 'fighter' }],
+until: { phase: 'created' },
+expect: (view) => (!view.boxer.genius && view.perks.length === 0) || '天才型か、特殊能力があります',
+});
+
+define('created', 'genius', {
+seed: 266,
+mode: 'normal',
+steps: [{ type: 'createBoxer', style: 'boxer' }],
+until: { phase: 'created' },
+expect: (view) => (view.boxer.genius && view.perks.length === 1 && view.perks[0].kind === 'rare') || '天才型でないか、レアの特殊能力1つではありません',
+});
+
+define('created', 'perks', {
+seed: 14,
+mode: 'normal',
+longName: true,
+steps: [{ type: 'createBoxer', style: 'boxerFighter' }],
+until: { phase: 'created' },
+expect: (view) => {
+if (view.boxer.genius) return '天才型です';
+const kinds = view.perks.map((p) => p.kind).sort().join(',');
+if (kinds !== 'minus,talent') return '特殊能力が ' + (kinds || 'なし') + '（狙いは通常1つとマイナス1つ）';
+if (Array.from(view.boxer.name).length !== Dopa.config.create.nameMaxLength) return '名前が ' + view.boxer.name;
+return true;
+},
+});
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/presets.js
 </script>
 <script>
 /* ---- src/ui/screen-title.js ---- */
@@ -5186,6 +5448,276 @@ render: render,
 });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-mode.js
+</script>
+<script>
+/* ---- src/ui/screen-create.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+function abilityLabel(config, key) {
+for (const a of config.abilities) if (a.key === key) return a.label;
+return key;
+}
+
+
+function clip(text, max) {
+const chars = Array.from(text || '');
+return chars.length > max ? chars.slice(0, max).join('') : text || '';
+}
+
+function render(root, data, ctx) {
+const el = ui.parts.el;
+const game = ui.game;
+const config = ctx.config;
+const view = data.view;
+const max = config.create.nameMaxLength;
+
+
+const styles = view.choices.filter((c) => game.find(data, (a) => a.type === 'createBoxer' && a.style === c.key));
+const has = (key) => styles.some((c) => c.key === key);
+
+
+const memo = game.memo('create');
+const start = data.draft || memo;
+memo.name = clip(start.name || '', max);
+memo.style = start.style && has(start.style) ? start.style : styles.length ? styles[0].key : null;
+if (!(memo.suggested >= 0)) memo.suggested = 0;
+
+const back = game.find(data, (a) => a.type === 'back');
+const head = ui.parts.header('選手を作る', () => (back ? game.act(data, back) : game.toTitle()));
+
+
+const input = el('input', {
+type: 'text',
+class: 'create-name-input',
+'data-name': '',
+maxlength: String(max),
+autocomplete: 'off',
+enterkeyhint: 'done',
+'aria-label': '名前',
+placeholder: 'おまかせでもよい',
+});
+input.value = memo.name;
+const keep = () => {
+const v = clip(input.value, max);
+if (v !== input.value) input.value = v;
+memo.name = v;
+};
+input.addEventListener('input', (e) => {
+if (!e.isComposing) keep();
+});
+input.addEventListener('compositionend', keep);
+
+const suggest = el('button', { type: 'button', class: 'create-suggest', 'data-action': 'suggest' }, [el('span', { 'data-nowrap': '', text: 'おまかせ' })]);
+suggest.addEventListener('click', () => {
+input.value = clip(Dopa.engine.suggestName(data.state, memo.suggested), max);
+memo.suggested += 1;
+memo.name = input.value;
+});
+
+const nameBox = el('div', { class: 'create-section' }, [
+el('div', { class: 'create-section-head' }, [
+ui.parts.label('名前', { class: 'create-section-label' }),
+el('span', { class: 'create-section-note', 'data-nowrap': '', text: max + '文字まで' }),
+]),
+el('div', { class: 'create-name-row' }, [input, suggest]),
+]);
+
+
+const list = el('div', { class: 'create-styles', role: 'group', 'aria-label': 'スタイル' });
+const cards = [];
+const mark = () => {
+for (const c of cards) {
+const on = c.getAttribute('data-style') === memo.style;
+c.setAttribute('aria-pressed', on ? 'true' : 'false');
+if (on) c.setAttribute('data-selected', '');
+else c.removeAttribute('data-selected');
+}
+};
+for (const s of styles) {
+const bonus = s.bonus.map((k) => abilityLabel(config, k)).join('・');
+const card = el('button', { type: 'button', class: 'create-style', 'data-style': s.key, 'aria-pressed': 'false' }, [
+el('span', { class: 'create-style-top' }, [
+el('span', { class: 'create-style-check', 'aria-hidden': 'true' }),
+el('span', { class: 'create-style-label', 'data-nowrap': '', text: s.label }),
+el('span', { class: 'create-style-bonus', 'data-bonus': '', 'data-nowrap': '', text: bonus + ' +' + config.create.styleBonus }),
+]),
+el('span', { class: 'create-style-note', 'data-note': '', text: s.note }),
+]);
+card.addEventListener('click', () => {
+memo.style = s.key;
+mark();
+});
+cards.push(card);
+list.appendChild(card);
+}
+mark();
+
+const styleBox = el('div', { class: 'create-section' }, [
+el('div', { class: 'create-section-head' }, [ui.parts.label('スタイル', { class: 'create-section-label' })]),
+list,
+]);
+
+
+const decide = el('button', { type: 'button', class: 'create-decide', 'data-primary': '', 'data-action': 'decide' }, [el('span', { 'data-nowrap': '', text: '決定' })]);
+decide.addEventListener('click', () => {
+keep();
+const action = game.find(data, (a) => a.type === 'createBoxer' && a.style === memo.style);
+if (!action) return;
+game.act(data, { type: 'createBoxer', style: action.style, name: memo.name });
+});
+
+root.appendChild(el('div', { class: 'create' }, [head, el('div', { class: 'create-body' }, [nameBox, styleBox]), decide]));
+}
+
+ui.addScreen('create', {
+data: ui.presets.defaultFor('create'),
+presets: ui.presets.forScreen('create'),
+render: render,
+});
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-create.js
+</script>
+<script>
+/* ---- src/ui/screen-created.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+function findKey(list, key) {
+for (const x of list || []) if (x.key === key) return x;
+return null;
+}
+
+
+function classLabels(config, keys) {
+return keys.map((k) => (findKey(config.weightClasses, k) || { label: k }).label).join('・');
+}
+
+
+function perkNote(config, perk) {
+if (perk.note) return perk.note;
+if (perk.kind !== 'talent') return '';
+const def = findKey(config.perks.talents, perk.key);
+const ability = def ? findKey(config.abilities, def.ability) : null;
+const tier = findKey(config.reel.tiers, config.reel.bigTierFrom);
+if (!ability || !tier) return '';
+return ability.label + 'の' + tier.label + '以上の確率が' + config.perks.talentBigMultiplier + '倍';
+}
+
+const KIND_LABEL = { talent: '特殊能力', rare: 'レア', minus: 'マイナス' };
+
+function render(root, data, ctx) {
+const el = ui.parts.el;
+const label = ui.parts.label;
+const game = ui.game;
+const config = ctx.config;
+const view = data.view;
+const boxer = view.boxer;
+
+const back = game.find(data, (a) => a.type === 'back');
+const head = ui.parts.header('抽選の結果', back ? () => game.act(data, back) : null);
+
+
+const nameRow = el('div', { class: 'created-name-row' }, [el('span', { class: 'created-name', 'data-name': '', text: boxer.name })]);
+if (boxer.genius) nameRow.appendChild(el('span', { class: 'created-genius', 'data-genius': '', 'data-nowrap': '', 'data-label': '', text: '天才型' }));
+const profile = el('div', { class: 'created-profile' }, [
+nameRow,
+el('div', { class: 'created-style', 'data-style': boxer.style, 'data-nowrap': '', text: boxer.styleLabel }),
+]);
+
+
+const fact = (name, value, attrs) =>
+el('div', { class: 'created-fact' }, [label(name, { class: 'created-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'created-fact-value', 'data-nowrap': '', text: value }, attrs || {}))]);
+const facts = el('div', { class: 'created-facts' }, [
+el('div', { class: 'created-facts-row' }, [
+fact('身長', boxer.height + 'cm', { 'data-height': '' }),
+fact('リーチ', boxer.reach + 'cm', { 'data-reach': '' }),
+]),
+fact('適性階級', classLabels(config, boxer.fitClasses), { 'data-fit': '' }),
+]);
+
+
+const grid = el('div', { class: 'created-abilities' });
+for (const a of view.abilities) {
+grid.appendChild(
+el('div', { class: 'created-ability', 'data-ability': a.key }, [
+label(a.label, { class: 'created-ability-name', 'data-nowrap': '' }),
+el('span', { class: 'created-ability-value', 'data-value': '', text: String(a.value) }),
+el('span', { class: 'created-rank created-rank-' + a.rank, 'data-rank': '', text: a.rank }),
+])
+);
+}
+grid.appendChild(
+el('div', { class: 'created-ability created-total', 'data-total': '' }, [
+label('総合', { class: 'created-ability-name', 'data-nowrap': '' }),
+el('span', { class: 'created-ability-value', 'data-value': '', text: String(view.total) }),
+el('span', { class: 'created-rank created-rank-' + view.totalRank, 'data-rank': '', text: view.totalRank }),
+])
+);
+
+const body = [profile, facts, grid];
+
+
+if (view.perks.length) {
+const perks = el('div', { class: 'created-perks' });
+for (const p of view.perks) {
+perks.appendChild(
+el('div', { class: 'created-perk created-perk-' + p.kind, 'data-perk': p.key, 'data-kind': p.kind }, [
+el('div', { class: 'created-perk-top' }, [
+el('span', { class: 'created-perk-kind', 'data-nowrap': '', text: KIND_LABEL[p.kind] || '' }),
+label(p.label, { class: 'created-perk-name', 'data-nowrap': '' }),
+]),
+el('div', { class: 'created-perk-note', 'data-note': '', text: perkNote(config, p) }),
+])
+);
+}
+body.push(perks);
+}
+
+const next = game.find(data, (a) => a.type === 'next');
+const nextBtn = el('button', { type: 'button', class: 'created-next', 'data-primary': '', 'data-action': 'next' }, [el('span', { 'data-nowrap': '', text: '次へ' })]);
+nextBtn.addEventListener('click', () => {
+if (next) game.act(data, next);
+});
+
+root.appendChild(el('div', { class: 'created' + (boxer.genius ? ' created-is-genius' : '') }, [head, el('div', { class: 'created-body' }, body), nextBtn]));
+}
+
+ui.addScreen('created', {
+data: ui.presets.defaultFor('created'),
+presets: ui.presets.forScreen('created'),
+render: render,
+});
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-created.js
 </script>
 </body>
 </html>
