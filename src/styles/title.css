@@ -1,0 +1,124 @@
+/* タイトルの画面（T-201）。
+   上にリングの絵とロゴ、下にボタン。主ボタン「はじめる」をいちばん下に置く（企画書 V1）。
+   照明の当たったリングのキャンバスの白を基調に、赤コーナー・青コーナーをアクセントにする（企画書17節「色」）。
+   動きはない（見本は開くたびに同じ見た目。M4 で演出を足す）。 */
+
+.title {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 16px 20px 12px;
+  /* 上からの照明 */
+  background: radial-gradient(ellipse 80% 48% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.title-hero {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 16px;
+  text-align: center;
+}
+
+.title-ring {
+  display: block;
+  width: 60%;
+  max-width: 220px;
+  height: auto;
+  margin-bottom: 8px;
+}
+
+.title-ring-floor { fill: var(--canvas); stroke: var(--line); stroke-width: 1.5; }
+.title-ring-apron { fill: var(--blue); }
+.title-ring-rope { stroke: var(--ink-weak); stroke-width: 1.5; stroke-linecap: round; }
+.title-ring-post { stroke: var(--line); stroke-width: 5; stroke-linecap: round; }
+.title-ring-red { stroke: var(--red); }
+.title-ring-blue { stroke: var(--blue); }
+
+.title-logo {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.title-logo-a { color: var(--ink); }
+.title-logo-b { color: var(--red); }
+
+.title-sub {
+  margin: 4px 0 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.title-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title-row {
+  display: flex;
+  gap: 10px;
+}
+
+.title-row .title-btn { flex: 1 1 0; min-width: 0; }
+
+.title-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  height: 48px;
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.title-btn span { white-space: nowrap; }
+
+.title-btn:active { background: var(--bg); }
+
+.title-btn-last {
+  height: 52px;
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.title-btn-primary {
+  height: 60px;
+  border-color: var(--red);
+  background: var(--red);
+  color: #ffffff;
+  font-size: var(--fs-head);
+  letter-spacing: 0.1em;
+}
+
+.title-btn-primary:active { background: #a32840; }
+
+.title-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.title-version {
+  margin: 2px 0 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  text-align: center;
+  white-space: nowrap;
+}

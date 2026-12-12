@@ -1,4 +1,4 @@
-// 画面内の自己テスト。URL に ?selftest を付けたときだけ動く（src/ui/boot.js の起動から呼ばれる）。
+// 画面内の自己テスト。URL に ?selftest を付けたときだけ動く（src/ui/app.js の起動から呼ばれる）。
 // 土台はドパ球（dopa-yakyu）の src/ui/selftest.js を移したもの（D-045）。全画面に共通の項目だけを置く。
 // 画面ごとの項目は、画面のファイルか src/ui/selftest-*.js で ui.registerSelfTest を呼んで足す（T-208）。
 //

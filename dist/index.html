@@ -8,7 +8,10 @@
 <title>ドパ拳</title>
 <style>
 /* ---- src/styles/base.css ---- */
-:root{--bg:#f2f4f7;--canvas:#ffffff;--ink:#1b2430;--ink-weak:#4d5a68;--line:#c9d2dc;--red:#c0304a;--blue:#1f5fa8;--gold:#a8730a;--win:#1d7a4b;--lose:#8a3b3b;--fs-min:12px;--fs-label:13px;--fs-body:15px;--fs-head:20px;--tap-min:44px;--app-max:430px}*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:var(--fs-body);line-height:1.5;-webkit-text-size-adjust:100%}body{overflow-x:hidden}#app{max-width:var(--app-max);margin:0 auto;min-height:100vh;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.noscript{margin:24px 16px;font-size:var(--fs-body)}.boot{padding:24px 16px;text-align:center}.boot h1{margin:0 0 4px;font-size:28px;letter-spacing:0.08em}.boot p{margin:4px 0;color:var(--ink-weak);font-size:var(--fs-label)}@media (prefers-reduced-motion:reduce){*{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important}}
+:root{--bg:#f2f4f7;--canvas:#ffffff;--ink:#1b2430;--ink-weak:#4d5a68;--line:#c9d2dc;--red:#c0304a;--blue:#1f5fa8;--gold:#a8730a;--win:#1d7a4b;--lose:#8a3b3b;--fs-min:12px;--fs-label:13px;--fs-body:15px;--fs-head:20px;--tap-min:44px;--app-max:430px}*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:var(--fs-body);line-height:1.5;-webkit-text-size-adjust:100%}body{overflow-x:hidden}#app{max-width:var(--app-max);margin:0 auto;min-height:100vh;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.noscript{margin:24px 16px;font-size:var(--fs-body)}@media (prefers-reduced-motion:reduce){*{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important}}
+
+/* ---- src/styles/title.css ---- */
+.title{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:16px 20px 12px;background:radial-gradient(ellipse 80% 48% at 50% 0%,#fffbea 0%,var(--canvas) 70%)}.title-hero{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0 16px;text-align:center}.title-ring{display:block;width:60%;max-width:220px;height:auto;margin-bottom:8px}.title-ring-floor{fill:var(--canvas);stroke:var(--line);stroke-width:1.5}.title-ring-apron{fill:var(--blue)}.title-ring-rope{stroke:var(--ink-weak);stroke-width:1.5;stroke-linecap:round}.title-ring-post{stroke:var(--line);stroke-width:5;stroke-linecap:round}.title-ring-red{stroke:var(--red)}.title-ring-blue{stroke:var(--blue)}.title-logo{margin:0;font-size:56px;font-weight:900;line-height:1.15;letter-spacing:0.06em;white-space:nowrap}.title-logo-a{color:var(--ink)}.title-logo-b{color:var(--red)}.title-sub{margin:4px 0 0;color:var(--ink-weak);font-size:var(--fs-body);font-weight:700;letter-spacing:0.12em;white-space:nowrap}.title-menu{display:flex;flex-direction:column;gap:10px}.title-row{display:flex;gap:10px}.title-row .title-btn{flex:1 1 0;min-width:0}.title-btn{display:flex;align-items:center;justify-content:center;min-height:var(--tap-min);height:48px;margin:0;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.title-btn span{white-space:nowrap}.title-btn:active{background:var(--bg)}.title-btn-last{height:52px;border-color:var(--blue);color:var(--blue)}.title-btn-primary{height:60px;border-color:var(--red);background:var(--red);color:#ffffff;font-size:var(--fs-head);letter-spacing:0.1em}.title-btn-primary:active{background:#a32840}.title-btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.title-version{margin:2px 0 0;color:var(--ink-weak);font-size:var(--fs-label);text-align:center;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -4470,8 +4473,21 @@ tests.push({ name: String(name), fn: fn, screen: opts && opts.screen ? String(op
 //# sourceURL=src/ui/testapi.js
 </script>
 <script>
-/* ---- src/ui/boot.js ---- */
+/* ---- src/ui/app.js ---- */
 'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -4483,66 +4499,83 @@ const ui = (Dopa.ui = Dopa.ui || {});
 const doc = global.document;
 
 
-const screens = ['boot'];
-ui.listScreens = () => screens.slice();
-ui.listPresets = () => [];
+const HOME = 'title';
 
 
-function params() {
+const order = [];
+const table = Object.create(null);
+
+ui.addScreen = function (name, def) {
+if (!name || !/^[a-z]+$/.test(name)) throw new Error('addScreen: 画面名は英小文字だけにしてください: ' + name);
+if (!def || typeof def.render !== 'function') throw new Error('addScreen: render が要ります: ' + name);
+if (table[name]) throw new Error('addScreen: 画面名が2回登録されました: ' + name);
+const presets = def.presets || {};
+for (const p of Object.keys(presets)) {
+if (!/^[a-z][a-z-]*$/.test(p)) throw new Error('addScreen: 見本名は英小文字とハイフンだけにしてください: ' + name + ':' + p);
+if (typeof presets[p] !== 'function') throw new Error('addScreen: 見本は関数にしてください: ' + name + ':' + p);
+}
+table[name] = { name: name, render: def.render, data: def.data || null, presets: presets };
+order.push(name);
+};
+
+ui.listScreens = () => order.slice();
+ui.listPresets = () => {
+const out = [];
+for (const name of order) for (const p of Object.keys(table[name].presets)) out.push({ screen: name, preset: p });
+return out;
+};
+
+
+function readParams() {
+let q;
 try {
-return new global.URLSearchParams(global.location ? global.location.search : '');
+q = new global.URLSearchParams(global.location ? global.location.search : '');
 } catch (e) {
-return new global.URLSearchParams('');
+q = new global.URLSearchParams('');
 }
-}
-
-function renderBoot(root, config) {
-const box = doc.createElement('div');
-box.className = 'boot';
-
-const h1 = doc.createElement('h1');
-h1.textContent = 'ドパ拳';
-box.appendChild(h1);
-
-const lines = [
-'ドーパミン・ボクシング',
-config ? 'ver ' + config.version : 'config が読めていません',
-'準備中（M0）。画面は M2 で作ります',
-];
-if (config) {
-lines.push(
-'能力 ' + config.abilityKeys.length + '項目 / 階級 ' + config.weightClasses.length + ' / ジム ' + config.gyms.length,
-);
-}
-for (const text of lines) {
-const p = doc.createElement('p');
-p.textContent = text;
-box.appendChild(p);
-}
-root.appendChild(box);
+return { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest') };
 }
 
-function render() {
+
+function show(name, data, preset) {
+const root = doc.getElementById('app');
+const def = table[name];
+root.textContent = '';
+root.setAttribute('data-screen', name);
+def.render(root, data, { screen: name, preset: preset || null, params: ui.params, config: Dopa.config });
+}
+
+function start() {
 if (!doc) return;
 const root = doc.getElementById('app');
 if (!root) return;
 const html = doc.documentElement;
-const want = params().get('screen') || 'boot';
-const known = screens.indexOf(want) >= 0;
-const screen = known ? want : 'boot';
 
-root.textContent = '';
-root.setAttribute('data-screen', screen);
+
+const params = (ui.params = readParams());
+const want = params.screen || HOME;
+const known = !!table[want];
+const screen = known ? want : HOME;
 if (known) root.removeAttribute('data-screen-unknown');
 else root.setAttribute('data-screen-unknown', want);
-
-
-const q = params();
-ui.params = { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest') };
+root.removeAttribute('data-preset-unknown');
+html.removeAttribute('data-preset');
 
 let failure = null;
 try {
-renderBoot(root, Dopa.config);
+if (!table[screen]) throw new Error('画面が登録されていません: ' + screen);
+const def = table[screen];
+
+let preset = null;
+if (known && params.preset) {
+if (def.presets[params.preset]) preset = params.preset;
+else root.setAttribute('data-preset-unknown', params.preset);
+}
+const ctx = { screen: screen, preset: preset, params: params, config: Dopa.config };
+const make = preset ? def.presets[preset] : def.data;
+const data = make ? make(ctx) : null;
+show(screen, data, preset);
+if (preset) html.setAttribute('data-preset', preset);
 html.setAttribute('data-ready', '1');
 } catch (e) {
 html.setAttribute('data-ready', 'error');
@@ -4550,18 +4583,112 @@ html.setAttribute('data-error', String(e && e.message ? e.message : e));
 failure = e;
 }
 
-if (ui.params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
+if (params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
 if (failure) throw failure;
 }
 
-ui.render = render;
+ui.start = start;
+
+ui.show = show;
 
 if (doc) {
-if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', render, { once: true });
-else render();
+
+if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start, { once: true });
+else global.setTimeout(start, 0);
 }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
-//# sourceURL=src/ui/boot.js
+//# sourceURL=src/ui/app.js
+</script>
+<script>
+/* ---- src/ui/screen-title.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+const doc = global.document;
+
+function el(tag, attrs, children) {
+const node = doc.createElement(tag);
+for (const k of Object.keys(attrs || {})) {
+if (k === 'text') node.textContent = attrs[k];
+else node.setAttribute(k, attrs[k]);
+}
+for (const c of children || []) node.appendChild(c);
+return node;
+}
+
+
+
+function ring() {
+const shapes = [
+'<polygon class="title-ring-apron" points="22,92 178,92 174,108 26,108"/>',
+'<polygon class="title-ring-floor" points="22,92 178,92 152,56 48,56"/>',
+'<line class="title-ring-post" x1="48" y1="56" x2="48" y2="26"/>',
+'<line class="title-ring-post" x1="152" y1="56" x2="152" y2="26"/>',
+];
+
+for (const dy of [0, 9, 18]) {
+shapes.push('<line class="title-ring-rope" x1="48" y1="' + (28 + dy) + '" x2="152" y2="' + (28 + dy) + '"/>');
+shapes.push('<line class="title-ring-rope" x1="22" y1="' + (60 + dy) + '" x2="48" y2="' + (28 + dy) + '"/>');
+shapes.push('<line class="title-ring-rope" x1="178" y1="' + (60 + dy) + '" x2="152" y2="' + (28 + dy) + '"/>');
+}
+shapes.push('<line class="title-ring-post title-ring-red" x1="22" y1="92" x2="22" y2="56"/>');
+shapes.push('<line class="title-ring-post title-ring-blue" x1="178" y1="92" x2="178" y2="56"/>');
+const holder = doc.createElement('div');
+holder.innerHTML = '<svg class="title-ring" viewBox="0 0 200 112" aria-hidden="true" focusable="false">' + shapes.join('') + '</svg>';
+return holder.firstChild;
+}
+
+function button(label, attrs) {
+return el('button', Object.assign({ type: 'button', class: 'title-btn' }, attrs), [el('span', { 'data-nowrap': '', text: label })]);
+}
+
+function render(root, data, ctx) {
+const config = ctx.config;
+const hero = el('div', { class: 'title-hero' }, [
+ring(),
+el('h1', { class: 'title-logo', 'data-nowrap': '' }, [
+el('span', { class: 'title-logo-a', text: 'ドパ' }),
+el('span', { class: 'title-logo-b', text: '拳' }),
+]),
+el('p', { class: 'title-sub', 'data-nowrap': '', text: 'ドーパミン・ボクシング' }),
+]);
+
+const menu = el('div', { class: 'title-menu' }, [
+el('div', { class: 'title-row' }, [
+button('選手名鑑', { 'data-action': 'book' }),
+button('遊び方', { 'data-action': 'howto' }),
+]),
+]);
+if (data && data.hasLast) menu.appendChild(button('前回と同じ設定で', { 'data-action': 'last', class: 'title-btn title-btn-last' }));
+menu.appendChild(button('はじめる', { 'data-action': 'start', 'data-primary': '', class: 'title-btn title-btn-primary' }));
+menu.appendChild(el('p', { class: 'title-version', 'data-version': '', 'data-nowrap': '', text: 'ver ' + config.version }));
+
+root.appendChild(el('div', { class: 'title' }, [hero, menu]));
+}
+
+ui.addScreen('title', {
+data: function () {
+return { hasLast: false };
+},
+presets: {
+returning: function () {
+return { hasLast: true };
+},
+},
+render: render,
+});
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-title.js
 </script>
 </body>
 </html>

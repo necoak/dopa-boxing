@@ -85,8 +85,10 @@ function prepare() {
     const b = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'build.mjs')], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(b.status, 0, `ビルドできない：${b.stdout}${b.stderr}`);
     const html = fs.readFileSync(PAGE, 'utf8');
-    // 開く画面は、撮る対象の一覧の最初のもの（画面が入れ替わっても追従する）
-    const screen = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'e2e', 'targets.json'), 'utf8'))[0].screen;
+    // 開く画面は title（入口の既定の画面。src/ui/app.js の HOME で、?screen= がなくても開く）に固定する。
+    // 以前は tests/e2e/targets.json の最初の画面を読んでいたが、あれは e2e の持ち物で、dev-ui が画面を消す回
+    // （T-201 の boot）は、e2e が一覧を作り直す前に dev-ui のゲートが落ちた（T-201 の申し送り）
+    const screen = 'title';
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dopa-selftest-power-'));
     fs.writeFileSync(path.join(dir, 'control.html'), html);
     control = await shot(path.join(dir, 'control.html'), path.join(dir, 'shots-control'), screen);
