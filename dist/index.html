@@ -7238,7 +7238,7 @@ const max = config.seniors.max;
 const back = game.find(data, (a) => a.type === 'back');
 const head = ui.parts.header('先輩を選ぶ', back ? () => game.act(data, back) : null);
 
-const lead = el('p', { class: 'seniors-lead', 'data-lead': '', text: '選べるのは' + max + '人まで。選んだ先輩の分だけ、練習の伸びと試合力が上がる' });
+const lead = el('p', { class: 'seniors-lead', 'data-lead': '', text: '選べるのは' + max + '人まで。選んだ先輩の分だけ、練習の伸びと試合での強さが上がる' });
 const own = el('p', { class: 'seniors-own' }, [
 label('自分', { class: 'sn-fact-name', 'data-nowrap': '' }),
 el('span', { class: 'seniors-own-value', 'data-own': '', 'data-nowrap': '', text: view.boxer.styleLabel + '・' + view.boxer.weightClassLabel }),
@@ -8206,17 +8206,10 @@ render: render,
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
-
-
-
-
-const PROVISIONAL = {
-challenger: '指名挑戦者',
-license: { testExempt: 'プロテスト免除', classB: 'B級（6回戦）から', classA: 'A級（8〜10回戦）から' },
-};
 
 function eventOf(events, type) {
 for (const ev of events || []) if (ev.type === type) return ev;
@@ -8251,17 +8244,21 @@ const hi = Math.max.apply(null, values);
 return lo === hi ? growthText(lo) : growthText(lo) + '〜' + growthText(hi);
 }
 
+function findKey(list, key) {
+for (const x of list || []) if (x.key === key) return x;
+return null;
+}
 
-function toneOf(resultKey) {
-const k = String(resultKey || '');
-if (/Win$/.test(k)) return 'win';
-if (/Loss$/.test(k)) return 'lose';
-return 'draw';
+
+
+function toneOf(config, amateur, result) {
+const row = amateur ? ((config.amateur && config.amateur.stages) || [])[result.stage] : findKey(config.fight.results, result.result);
+const outcome = (row && row.outcome) || 'draw';
+return outcome === 'loss' ? 'lose' : outcome;
 }
 
 function titleRow(config, key) {
-for (const t of config.career.titles || []) if (t.key === key) return t;
-return null;
+return findKey(config.career.titles, key);
 }
 
 
@@ -8314,7 +8311,8 @@ function opponent(config, started) {
 const el = ui.parts.el;
 const label = ui.parts.label;
 const o = started.opponent;
-const role = started.titleAtStake && !isTitleChallenge(config, started) ? PROVISIONAL.challenger : '相手';
+const kind = findKey(config.fight.kinds, started.kind);
+const role = (kind && kind.opponentLabel) || '';
 return el('div', { class: 'fi-opp', 'data-opponent': '' }, [
 label(role, { class: 'fi-opp-role', 'data-opponent-role': '', 'data-nowrap': '' }),
 el('span', { class: 'fi-opp-name', 'data-opponent-name': '', 'data-nowrap': '', text: o.name || '' }),
@@ -8370,7 +8368,7 @@ function resultBlock(view, config, started, result, events) {
 const el = ui.parts.el;
 const label = ui.parts.label;
 const amateur = !started.opponent;
-const tone = amateur ? (result.stage > 0 ? 'win' : 'lose') : toneOf(result.result);
+const tone = toneOf(config, amateur, result);
 const main = [el('span', { class: 'fi-result-label', 'data-result': result.result || '', 'data-result-label': '', 'data-nowrap': '', text: result.label || '' })];
 if (!amateur && result.rounds) main.push(el('span', { class: 'fi-finish', 'data-finish-round': String(result.rounds), 'data-nowrap': '', text: result.rounds + 'R' }));
 const children = [el('div', { class: 'fi-result-main' }, main)];
@@ -8415,7 +8413,8 @@ el('span', { class: 'fi-rank-move', 'data-nowrap': '', text: (up ? '↑' : '↓'
 }
 if (amateur) {
 const stageDef = ((config.amateur && config.amateur.stages) || [])[result.stage];
-const word = result.license && stageDef && stageDef.license ? PROVISIONAL.license[result.license] : null;
+const labels = (config.amateur && config.amateur.licenseLabels) || {};
+const word = result.license && stageDef && stageDef.license ? labels[result.license] : null;
 if (word) {
 notes.push(
 el('span', { class: 'fi-note fi-note-license', 'data-license': result.license, 'data-nowrap': '' }, [
@@ -8813,9 +8812,10 @@ const ui = (Dopa.ui = Dopa.ui || {});
 
 
 
-const PROVISIONAL = {
-stages: { highschool: '高校', cb: 'C級・B級', a: 'A級', ranked: 'ランカー\u200b以降' },
-};
+
+function breakable(label) {
+return String(label || '').replace(/([\u30a0-\u30ff])(?=[\u4e00-\u9fff])/g, '$1\u200b');
+}
 
 function findKey(list, key) {
 for (const x of list || []) if (x.key === key) return x;
@@ -8855,9 +8855,12 @@ el('div', { class: 'ms-main' }, children),
 function growthRow(config, key) {
 const el = ui.parts.el;
 const def = findKey(config.growthTypes, key) || { label: '', byStage: {} };
-const stages = Object.keys(def.byStage || {});
+
+const stageDefs = (config.growthStages || []).filter((s) => def.byStage && s.key in def.byStage);
+const stages = stageDefs.map((s) => s.key);
 const top = Math.max.apply(null, stages.map((s) => def.byStage[s]));
-const cells = stages.map((s) => {
+const cells = stageDefs.map((sd) => {
+const s = sd.key;
 const attrs = { class: 'ms-stage', 'data-stage': s, 'data-stage-rate': String(def.byStage[s]) };
 if (def.byStage[s] === top) {
 attrs.class += ' ms-stage-peak';
@@ -8865,7 +8868,7 @@ attrs['data-peak'] = '';
 }
 return el('span', attrs, [
 
-el('span', { class: 'ms-stage-name', text: PROVISIONAL.stages[s] || s }),
+el('span', { class: 'ms-stage-name', 'data-stage-name': '', text: breakable(sd.label) }),
 el('span', { class: 'ms-stage-rate', 'data-nowrap': '', text: times(def.byStage[s]) }),
 ]);
 });
@@ -9110,6 +9113,8 @@ render: render,
 
 
 
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -9199,16 +9204,27 @@ el('div', { class: 'nt-facts tr-facts', 'data-facts': '' }, facts),
 const go = game.find(data, (a) => a.type === 'answer' && a.yes === true);
 const stay = game.find(data, (a) => a.type === 'answer' && a.yes === false);
 
+
+let done = false;
+let wrap = null;
+function answer(action) {
+if (done || !action || (wrap && !wrap.isConnected)) return;
+done = true;
+const res = game.act(data, action);
+if (!res.ok) done = false;
+}
+
 const upper = [];
 if (go) {
-const note = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '', text: '移ると元のジムには戻れない。2回押して決める' });
+
+const note = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '', text: '移るとジムが変わる。2回押して決める' });
 const button = el('button', { type: 'button', class: 'nt-sub', 'data-action': 'transfer' }, [el('span', { 'data-nowrap': '', text: '移籍する' })]);
 
 const group = ui.parts.confirmGroup(() => {
 note.textContent = 'もう一度押すと、' + (c.name || '') + 'に移る';
 note.setAttribute('data-armed-text', '');
 });
-group.add(button, () => game.act(data, go), true);
+group.add(button, () => answer(go), true);
 upper.push(note, button);
 }
 
@@ -9221,9 +9237,8 @@ upper: upper,
 primaryText: '断って残る',
 primaryAction: 'stay',
 });
-n.primary.addEventListener('click', () => {
-if (stay) game.act(data, stay);
-});
+wrap = n.wrap;
+n.primary.addEventListener('click', () => answer(stay));
 root.appendChild(n.wrap);
 }
 

@@ -4,7 +4,8 @@
 // 節目（高3の終わり、プロテスト合格、B級・A級昇格、ランカー入り、王座獲得）に、何かが起きたときだけエンジンが局面 milestone を積む
 // （何も起きない節目は出さない。企画書 V3）。中身は view.current の4つを、種類ごとに見分けがつく行で出す。
 //   - 成長型の判明（view.current.growthType。プロテスト合格のとき）：成長型の名前（config.growthTypes の label）と、
-//     時期ごとの伸びの倍率（config.growthTypes の byStage）。いちばん伸びる時期に印（data-peak）
+//     時期ごとの伸びの倍率（config.growthTypes の byStage）。時期の名前と並びは config.growthStages（T-226。E23）。
+//     いちばん伸びる時期に印（data-peak）
 //   - 克服（view.current.overcome）：消えたマイナス能力の名前・種類・説明
 //   - 開眼（view.current.gained）：得た特殊能力の名前・種類・説明
 //   - 継承（view.current.inherited）：受け継いだ特殊能力の名前・種類・説明と、先輩の名前（inherited[].from。エンジンが保存した選手の
@@ -12,20 +13,20 @@
 //   特殊能力の名前・説明・種類は config.perks（talents・rare・minus）、種類の表示名は config.perks.kindLabels から引く。
 // 主ボタン「次へ」（いちばん下）。【動き】押すと next をかけて次の画面へ（タップなしでは進まない）
 //
-// 言葉と数は view と config から取る（D-059）。時期の名前だけは config にもエンジンにもないので、下の PROVISIONAL に仮に置く
-// （エンジンに足してほしいものとして報告した。D-067 の後続でまとめて直す）。確率・判定を計算し直さない（K5）。
+// 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
 
-  // 仮に置いた言葉（T-212。config にもエンジンにもないもの。後続のタスクで config から引く形に直す。D-067）
-  //   stages : 成長型の時期の名前（キーは config.growthTypes の byStage のキー。企画書3節「成長型」の表の列の名前）。
-  //            狭い幅で2行に折れるのは \u200b（幅のない区切り）の所だけ（CSS の word-break: keep-all。「ランカー／以降」）
-  const PROVISIONAL = {
-    stages: { highschool: '高校', cb: 'C級・B級', a: 'A級', ranked: 'ランカー\u200b以降' },
-  };
+  // 時期の名前の折れ方（見せ方だけ。config の言葉には区切りの印がない。docs/api.md 7節 E23）。
+  // CSS の word-break: keep-all で語の途中では折らず、カタカナ（長音を含む）の語のすぐあとに漢字が続く所にだけ
+  // \u200b（幅のない区切り）を入れて、狭い幅ではそこで2行に折れてよいことにする（「ランカー以降」なら「ランカー／以降」。
+  // 「C級・B級」の中黒のあとは英字なので区切らない）。言葉そのものは変えない
+  function breakable(label) {
+    return String(label || '').replace(/([\u30a0-\u30ff])(?=[\u4e00-\u9fff])/g, '$1\u200b');
+  }
 
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;
@@ -65,9 +66,12 @@
   function growthRow(config, key) {
     const el = ui.parts.el;
     const def = findKey(config.growthTypes, key) || { label: '', byStage: {} };
-    const stages = Object.keys(def.byStage || {});
+    // 時期の並びは config.growthStages の順（byStage にある時期だけ）
+    const stageDefs = (config.growthStages || []).filter((s) => def.byStage && s.key in def.byStage);
+    const stages = stageDefs.map((s) => s.key);
     const top = Math.max.apply(null, stages.map((s) => def.byStage[s]));
-    const cells = stages.map((s) => {
+    const cells = stageDefs.map((sd) => {
+      const s = sd.key;
       const attrs = { class: 'ms-stage', 'data-stage': s, 'data-stage-rate': String(def.byStage[s]) };
       if (def.byStage[s] === top) {
         attrs.class += ' ms-stage-peak';
@@ -75,7 +79,7 @@
       }
       return el('span', attrs, [
         // 時期の名前は、狭い幅では区切りの所で2行に折れてよい（D-055 (1)。倍率は1行のまま）
-        el('span', { class: 'ms-stage-name', text: PROVISIONAL.stages[s] || s }),
+        el('span', { class: 'ms-stage-name', 'data-stage-name': '', text: breakable(sd.label) }),
         el('span', { class: 'ms-stage-rate', 'data-nowrap': '', text: times(def.byStage[s]) }),
       ]);
     });

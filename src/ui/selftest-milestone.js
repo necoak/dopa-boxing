@@ -83,7 +83,8 @@
     return { ok: true, detail: rows.length + '件' + (inh.length ? '・先輩 ' + c.inherited.map((x) => x.from).join('・') : '') };
   }, { screen: 'milestone' });
 
-  // 成長型の判明：名前が config.growthTypes の label、時期ごとの倍率が byStage、いちばん伸びる時期に印
+  // 成長型の判明：名前が config.growthTypes の label、時期の名前と並びが config.growthStages（T-226。E23）、
+  // 時期ごとの倍率が byStage、いちばん伸びる時期に印
   ui.registerSelfTest('節目のまとめ：成長型の名前と、どの時期に伸びる型か（config.growthTypes）', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
@@ -95,9 +96,15 @@
     if (!node || text(node) !== def.label) return '成長型が「' + text(node) + '」（config は ' + def.label + '）';
     if (data.view.boxer.growthType !== key) return 'view.boxer.growthType と違います';
     const cells = Array.from(ctx.root.querySelectorAll('[data-stage]'));
-    const stages = Object.keys(def.byStage);
-    if (cells.map((n) => n.getAttribute('data-stage')).join(',') !== stages.join(',')) return '時期の並びが config.growthTypes の byStage と違います';
-    for (const n of cells) {
+    const stageDefs = Dopa.config.growthStages.filter((s) => s.key in def.byStage);
+    const stages = stageDefs.map((s) => s.key);
+    if (stages.length !== Object.keys(def.byStage).length) return 'config.growthTypes の byStage に、config.growthStages にない時期があります';
+    if (cells.map((n) => n.getAttribute('data-stage')).join(',') !== stages.join(',')) return '時期の並びが config.growthStages と違います: ' + cells.map((n) => n.getAttribute('data-stage')).join(',');
+    for (let i = 0; i < cells.length; i++) {
+      const n = cells[i];
+      // 名前は config.growthStages の label（折れてよい所の幅のない区切り \u200b は除いて比べる）
+      const name = text(n.querySelector('[data-stage-name]')).replace(/\u200b/g, '');
+      if (name !== stageDefs[i].label) return '時期 ' + stages[i] + ' の名前が「' + name + '」（config.growthStages は ' + stageDefs[i].label + '）';
       const rate = def.byStage[n.getAttribute('data-stage')];
       if (Number(n.getAttribute('data-stage-rate')) !== rate) return '時期 ' + n.getAttribute('data-stage') + ' の倍率が違います';
       if (text(n).indexOf('×' + Number(rate.toFixed(2))) < 0) return '時期 ' + n.getAttribute('data-stage') + ' の倍率が「' + text(n) + '」';

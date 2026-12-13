@@ -131,7 +131,7 @@
     const back = game.find(data, (a) => a.type === 'back');
     const head = ui.parts.header('先輩を選ぶ', back ? () => game.act(data, back) : null);
 
-    const lead = el('p', { class: 'seniors-lead', 'data-lead': '', text: '選べるのは' + max + '人まで。選んだ先輩の分だけ、練習の伸びと試合力が上がる' });
+    const lead = el('p', { class: 'seniors-lead', 'data-lead': '', text: '選べるのは' + max + '人まで。選んだ先輩の分だけ、練習の伸びと試合での強さが上がる' });
     const own = el('p', { class: 'seniors-own' }, [
       label('自分', { class: 'sn-fact-name', 'data-nowrap': '' }),
       el('span', { class: 'seniors-own-value', 'data-own': '', 'data-nowrap': '', text: view.boxer.styleLabel + '・' + view.boxer.weightClassLabel }),

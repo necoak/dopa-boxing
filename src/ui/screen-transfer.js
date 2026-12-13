@@ -12,6 +12,8 @@
 //   - ボタン：「断って残る」（主ボタン、いちばん下。answer no）。「移籍する」（上の段、2回押し。parts.confirmGroup。answer yes）。
 //     1回目で構えて、上の注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
 // 【動き】どちらを押しても game.act で次の画面へ進む（待ち行列の次の画面か、次の期の練習）。タップなしでは進まない。
+//   操作をかけるのは1回だけ（T-226）：「断って残る」か「移籍する」（2回目）で一度かけたら、画面が替わるまでもう一度押しても
+//   かけない。画面がもう入れ替わっていたら何もしない。rejected が返ったら（画面は変わらない）止めを外す（injury の「次へ」と同じ形）
 //
 // 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
@@ -105,16 +107,27 @@
     const go = game.find(data, (a) => a.type === 'answer' && a.yes === true);
     const stay = game.find(data, (a) => a.type === 'answer' && a.yes === false);
 
+    // 操作をかけるのは1回だけ（画面がもう入れ替わっていたら何もしない。rejected なら止めを外す）。wrap は下で作る
+    let done = false;
+    let wrap = null;
+    function answer(action) {
+      if (done || !action || (wrap && !wrap.isConnected)) return;
+      done = true;
+      const res = game.act(data, action);
+      if (!res.ok) done = false;
+    }
+
     const upper = [];
     if (go) {
-      const note = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '', text: '移ると元のジムには戻れない。2回押して決める' });
+      // 注意の文は、企画書にもエンジンにもない規則を足さない言い方にする（D-069 (1)）
+      const note = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '', text: '移るとジムが変わる。2回押して決める' });
       const button = el('button', { type: 'button', class: 'nt-sub', 'data-action': 'transfer' }, [el('span', { 'data-nowrap': '', text: '移籍する' })]);
       // 2回押しの組。1回目で構えて注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
       const group = ui.parts.confirmGroup(() => {
         note.textContent = 'もう一度押すと、' + (c.name || '') + 'に移る';
         note.setAttribute('data-armed-text', '');
       });
-      group.add(button, () => game.act(data, go), true);
+      group.add(button, () => answer(go), true);
       upper.push(note, button);
     }
 
@@ -127,9 +140,8 @@
       primaryText: '断って残る',
       primaryAction: 'stay',
     });
-    n.primary.addEventListener('click', () => {
-      if (stay) game.act(data, stay);
-    });
+    wrap = n.wrap;
+    n.primary.addEventListener('click', () => answer(stay));
     root.appendChild(n.wrap);
   }
 

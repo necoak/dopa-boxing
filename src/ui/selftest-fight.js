@@ -24,6 +24,7 @@
 
   const recordText = (r) => (r.w || 0) + '勝' + (r.l || 0) + '敗' + (r.d || 0) + '分';
   const isChallenge = (started) => Dopa.config.career.titles.some((t) => t.fight === started.kind);
+  const findKey = (list, key) => (list || []).filter((x) => x.key === key)[0] || null;
 
   // 試合の種類（アマは大会名）とラウンド数、相手の名前・スタイル・強さの言い方が fightStarted のまま。強さは数字にしない（K9）
   ui.registerSelfTest('試合：種類と相手が fightStarted のまま（強さは言い方）', function (ctx) {
@@ -48,7 +49,12 @@
     if (strength !== s.opponent.strength) return '強さが「' + strength + '」（opponent.strength は ' + s.opponent.strength + '）';
     if (!Dopa.config.fight.strengthBands.some((b) => b.label === strength)) return '強さが config.fight.strengthBands の言い方ではありません';
     if (/\d/.test(text(opp))) return '相手の欄に数字が出ています（内部の点数を出さない。K9）';
-    return { ok: true, detail: kind + '・' + s.opponent.name + '・' + strength };
+    // 相手の呼び方：config.fight.kinds の fightStarted.kind の行の opponentLabel（T-226。E20。防衛戦かを画面で判定しない）
+    const kindRow = findKey(Dopa.config.fight.kinds, s.kind);
+    if (!kindRow || !kindRow.opponentLabel) return '試合の種類 ' + s.kind + ' の opponentLabel が config.fight.kinds にありません';
+    const role = text(opp.querySelector('[data-opponent-role]'));
+    if (role !== kindRow.opponentLabel) return '相手の呼び方が「' + role + '」（config.fight.kinds の ' + s.kind + ' は ' + kindRow.opponentLabel + '）';
+    return { ok: true, detail: kind + '・' + role + ' ' + s.opponent.name + '・' + strength };
   }, { screen: 'fight' });
 
   // ラウンドの行が fightRound と同じ数・同じ値（手数 own.punches・被弾 opponent.landed・ダウン）。アマは行がない
@@ -99,7 +105,14 @@
     const want = lo === hi ? '+' + lo : '+' + lo + '〜+' + hi;
     const g = text(ctx.root.querySelector('[data-growth-range]'));
     if (g !== want) return '伸びが「' + g + '」（fightResult.growth から ' + want + '）';
-    return { ok: true, detail: label + (won ? '・新王者' : '') + (defended ? '・' + defended.defenses + '度目の防衛' : '') + (rank ? '・' + text(rank) : '') + '・伸び ' + g };
+    // 色分け：config の行の outcome（プロは config.fight.results を fightResult.result で、アマは config.amateur.stages を
+    // fightResult.stage で引く。T-226。E22）。目印 data-tone は loss を lose と書く（docs/api.md 9節）
+    const row = s.opponent ? findKey(Dopa.config.fight.results, r.result) : Dopa.config.amateur.stages[r.stage];
+    if (!row || !row.outcome) return '結果 ' + (s.opponent ? r.result : 'stage ' + r.stage) + ' の outcome が config にありません';
+    const block = ctx.root.querySelector('[data-result-block]');
+    const tone = block && block.getAttribute('data-tone');
+    if (tone !== (row.outcome === 'loss' ? 'lose' : row.outcome)) return '色分けが ' + tone + '（config の outcome は ' + row.outcome + '）';
+    return { ok: true, detail: label + '（' + tone + '）' + (won ? '・新王者' : '') + (defended ? '・' + defended.defenses + '度目の防衛' : '') + (rank ? '・' + text(rank) : '') + '・伸び ' + g };
   }, { screen: 'fight' });
 
   // アマ：結果の段が config.amateur.stages を上から並べたもので、fightResult.stage の段に印
@@ -119,6 +132,8 @@
     const lic = ctx.root.querySelector('[data-license]');
     if (!!lic !== !!(r.license && stages[r.stage].license)) return 'ライセンスの知らせの有無が違います';
     if (lic && lic.getAttribute('data-license') !== r.license) return 'ライセンスのキーが違います';
+    // ライセンスの言い方：config.amateur.licenseLabels（T-226。E21）
+    if (lic && text(lic.querySelector('[data-license-label]')) !== Dopa.config.amateur.licenseLabels[r.license]) return 'ライセンスの言い方が「' + text(lic.querySelector('[data-license-label]')) + '」（config.amateur.licenseLabels と違います）';
     return { ok: true, detail: text(reached[0]) + (lic ? '・' + text(lic) : '') };
   }, { screen: 'fight' });
 

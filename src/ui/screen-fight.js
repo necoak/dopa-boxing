@@ -9,14 +9,16 @@
 //   見出し（.fi-head）：試合の種類（fightStarted.label。アマは大会名）とラウンド数（fightStarted.rounds。アマは出さない）。
 //     王座の懸かった試合は、階級名つきの王座名（view.boxer.weightClassLabel と、titleAtStake の config.career.titles の label）
 //   相手（.fi-opp。プロだけ）：名前、スタイル（styleLabel）、強さの言い方（opponent.strength。config.fight.strengthBands の label。
-//     数字にしない。K9：内部の点数＝試合力を出さない）。防衛戦は「指名挑戦者」（仮に置いた言葉。下の PROVISIONAL）
+//     数字にしない。K9：内部の点数を出さない）。呼び方は config.fight.kinds の fightStarted.kind の行の opponentLabel（T-226。E20）
 //   ラウンドの行（.fi-rounds。プロだけ）：fightRound ごとに、手数（own.punches）・被弾（opponent.landed）・ダウン（相手が倒れたか
 //     opponent.down、自分が倒れたか own.down）
 //   結果（.fi-result）：結果の言い方（fightResult.label）と終わったラウンド（fightResult.rounds）。王座のイベントがあれば
 //     新王者（titleWon）・N度目の防衛（titleDefended.defenses）・王座を失った（titleLost）。ランキングが動いたら
 //     「ランキング N位」と動いた数（fightResult.rankAfter・rankDelta）。
 //     アマは、結果の段（config.amateur.stages の label を下から並べ、fightResult.stage の段に印）と、ライセンスの知らせ
-//     （その段がライセンスの段で、fightResult.license があるとき）
+//     （その段がライセンスの段で、fightResult.license があるとき。言い方は config.amateur.licenseLabels。T-226。E21）
+//   結果の色分け：fightResult.result で config.fight.results（アマは config.amateur.stages を fightResult.stage で）の行を引いた
+//     outcome（win・loss・draw。T-226。E22）。目印 data-tone は loss を lose と書く（docs/api.md 9節）
 //   伸び（.fi-growth）：fightResult.growth（能力ごとの伸び）。全部同じなら「全能力 +N」、違えば「全能力 +N〜+M」（見せ方だけ）
 //   主ボタン「次へ」（いちばん下）
 //
@@ -34,20 +36,11 @@
 //   - ラウンドが進む動き・光・振動は M4。M2 は結果まで出そろった止まった見た目
 //
 // 言葉と数はイベント・view・config から取る（D-059。画面に言葉の表を持たない）。確率・判定・倍率・合計を計算し直さない（K5）。
-// 勝ち・負けの色分けだけは、fightResult.result のキーの終わり（Win・Loss）で決める（見た目だけ。エンジンに足してほしいもの）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
-
-  // 仮に置いた言葉（T-211。config にもイベントにもないもの。エンジンに足してほしいものとして報告し、後続で config から引く形に直す）
-  //   challenger : 防衛戦の相手の呼び方
-  //   license    : アマの大会で得たプロのライセンスの言い方（fightResult.license のキー）
-  const PROVISIONAL = {
-    challenger: '指名挑戦者',
-    license: { testExempt: 'プロテスト免除', classB: 'B級（6回戦）から', classA: 'A級（8〜10回戦）から' },
-  };
 
   function eventOf(events, type) {
     for (const ev of events || []) if (ev.type === type) return ev;
@@ -82,17 +75,21 @@
     return lo === hi ? growthText(lo) : growthText(lo) + '〜' + growthText(hi);
   }
 
-  // 結果の色分け（見た目だけ）：win・lose・draw
-  function toneOf(resultKey) {
-    const k = String(resultKey || '');
-    if (/Win$/.test(k)) return 'win';
-    if (/Loss$/.test(k)) return 'lose';
-    return 'draw';
+  function findKey(list, key) {
+    for (const x of list || []) if (x.key === key) return x;
+    return null;
+  }
+
+  // 結果の色分け（見た目だけ）：config の行の outcome（win・loss・draw）。目印とクラスは loss を lose と書く（docs/api.md 9節）。
+  // プロは config.fight.results を fightResult.result で、アマは config.amateur.stages を fightResult.stage で引く
+  function toneOf(config, amateur, result) {
+    const row = amateur ? ((config.amateur && config.amateur.stages) || [])[result.stage] : findKey(config.fight.results, result.result);
+    const outcome = (row && row.outcome) || 'draw';
+    return outcome === 'loss' ? 'lose' : outcome;
   }
 
   function titleRow(config, key) {
-    for (const t of config.career.titles || []) if (t.key === key) return t;
-    return null;
+    return findKey(config.career.titles, key);
   }
 
   // 王座に挑む試合か（試合の種類が、config.career.titles のどれかの王座戦）
@@ -140,12 +137,13 @@
     return el('div', { class: 'fi-head' + (title ? ' fi-head-title' : '') }, children);
   }
 
-  // 相手（プロだけ）：防衛戦（王座が懸かっていて、王座に挑む試合ではない）は指名挑戦者。名前・スタイル・強さの言い方
+  // 相手（プロだけ）：呼び方（config.fight.kinds の試合の種類の行の opponentLabel）・名前・スタイル・強さの言い方
   function opponent(config, started) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const o = started.opponent;
-    const role = started.titleAtStake && !isTitleChallenge(config, started) ? PROVISIONAL.challenger : '相手';
+    const kind = findKey(config.fight.kinds, started.kind);
+    const role = (kind && kind.opponentLabel) || '';
     return el('div', { class: 'fi-opp', 'data-opponent': '' }, [
       label(role, { class: 'fi-opp-role', 'data-opponent-role': '', 'data-nowrap': '' }),
       el('span', { class: 'fi-opp-name', 'data-opponent-name': '', 'data-nowrap': '', text: o.name || '' }),
@@ -201,7 +199,7 @@
     const el = ui.parts.el;
     const label = ui.parts.label;
     const amateur = !started.opponent;
-    const tone = amateur ? (result.stage > 0 ? 'win' : 'lose') : toneOf(result.result);
+    const tone = toneOf(config, amateur, result);
     const main = [el('span', { class: 'fi-result-label', 'data-result': result.result || '', 'data-result-label': '', 'data-nowrap': '', text: result.label || '' })];
     if (!amateur && result.rounds) main.push(el('span', { class: 'fi-finish', 'data-finish-round': String(result.rounds), 'data-nowrap': '', text: result.rounds + 'R' }));
     const children = [el('div', { class: 'fi-result-main' }, main)];
@@ -246,7 +244,8 @@
     }
     if (amateur) {
       const stageDef = ((config.amateur && config.amateur.stages) || [])[result.stage];
-      const word = result.license && stageDef && stageDef.license ? PROVISIONAL.license[result.license] : null;
+      const labels = (config.amateur && config.amateur.licenseLabels) || {};
+      const word = result.license && stageDef && stageDef.license ? labels[result.license] : null;
       if (word) {
         notes.push(
           el('span', { class: 'fi-note fi-note-license', 'data-license': result.license, 'data-nowrap': '' }, [

@@ -28,6 +28,9 @@
 // view.current.rankDelta が0でないときだけ（動いたあとの順位は出さない）。3回目のプロテスト不合格は、引退の知らせと「次へ」だけで、
 // 「次へ」で結果カード（本物の起動でも、もう一度受けるを2回続けて3回目に落ちると着く）。protest・injury の主ボタンと「あきらめる」は、
 // 1回押したら画面が替わるまで、もう一度押しても操作をかけない（rejected のときは止めを外す）。
+// T-226：transfer の「断って残る」と「移籍する」（2回目）も、1回押したら画面が替わるまで操作をかけない（rejected のときは止めを外す）。
+// 試合の相手の呼び方・アマのライセンスの言い方・結果の色は config から出る（fight:defense は「指名挑戦者」、fight:amateur は「プロテスト免除」）。
+// 節目のまとめの時期の名前と並びは config.growthStages で、折れるなら区切りの所（「ランカー／以降」）だけ。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
@@ -3726,4 +3729,276 @@ test('flow primary from transfer', async ({ app, browser }) => {
   expect.soft(injuryRule(r), `${where}：怪我の知らせの出方`).toEqual([]);
   const now = await look(browser);
   expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// ---- T-226 試合・節目・移籍の画面を T-224 の言葉に切り替える ----
+
+// T-226 の完了条件5【動き】：移籍の話の「断って残る」（主ボタン）と「移籍する」（2回目）は、1回押したら画面が替わるまで、
+// もう一度押しても操作をかけない（injury の「次へ」と同じ形）。ページの中で、押す前に取っておいたボタンを続けて click し
+// （間に描き直しを待たない。2回目からは描き直しで外れたボタンを押すことになる）、Dopa.ui.game.act が呼ばれた回数を数える
+// （数えるだけで、本物の act をそのまま呼ぶ。確かめのあと元に戻す）。並び：
+//   stay2       「断って残る」を2回 → act は1回、次の期の practice（ジムはそのまま）
+//   move3       「移籍する」を3回 → 1回目は構えるだけ、2回目で移る（act は1回）、3回目は何もしない
+//   armStay2    「移籍する」で構えてから「断って残る」を2回 → act は1回、ジムはそのまま
+//   stayThenMove「断って残る」のあとに、構えた「移籍する」を押す → act は1回（断ったまま。移らない）
+//   moveThenStay「移籍する」2回目のあとに「断って残る」を押す → act は1回（移ったまま）
+const TRANSFER_PRESS = [
+  { name: 'stay2', presses: ['stay', 'stay'], acts: 1, phase: 'term', moved: false },
+  { name: 'move3', presses: ['transfer', 'transfer', 'transfer'], acts: 1, phase: 'rankAnnounce', moved: true },
+  { name: 'armStay2', presses: ['transfer', 'stay', 'stay'], acts: 1, phase: 'term', moved: false },
+  { name: 'stayThenMove', presses: ['transfer', 'stay', 'transfer'], acts: 1, phase: 'term', moved: false },
+  { name: 'moveThenStay', presses: ['transfer', 'transfer', 'stay'], acts: 1, phase: 'rankAnnounce', moved: true },
+];
+test('flow transfer double', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of TRANSFER_PRESS) {
+    await app.open(`${PAGE}?screen=transfer`);
+    await waitReady(browser);
+    await setScale(browser, 100); // 移ったあとの gymrank を自動では進ませない
+    const r = await browser.evaluate((presses) => {
+      const g = globalThis.Dopa.ui.game;
+      const orig = g.act;
+      let acts = 0;
+      g.act = function (...args) {
+        acts += 1;
+        return orig.apply(this, args);
+      };
+      try {
+        const buttons = {
+          stay: document.querySelector('#app [data-primary][data-action="stay"]'),
+          transfer: document.querySelector('#app [data-action="transfer"]'),
+        };
+        if (!buttons.stay || !buttons.transfer) return null;
+        const s0 = g.current();
+        const gym0 = s0.view.gym.key;
+        const offer = s0.view.current.gym;
+        const states = [];
+        for (const p of presses) {
+          buttons[p].click();
+          states.push(g.current());
+        }
+        const end = g.current();
+        return { acts, phase: end.state.phase, gym: end.view.gym ? end.view.gym.key : null, gym0, offer, changes: states.map((s, i) => (i === 0 ? s !== s0 : s !== states[i - 1])) };
+      } finally {
+        g.act = orig;
+      }
+    }, t.presses);
+    expect.soft(r, `${t.name}：ボタンが見つからない`).not.toBe(null);
+    if (!r) continue;
+    // どの押しで進行が変わったか：操作をかけた押し（stay か、構えたあとの transfer）の最初の1つだけが true
+    const want = [];
+    let armed = false;
+    let fired = false;
+    for (const p of t.presses) {
+      if (fired) { want.push(false); continue; }
+      if (p === 'transfer' && !armed) { armed = true; want.push(false); continue; }
+      fired = true;
+      want.push(true);
+    }
+    expect.soft({ acts: r.acts, phase: r.phase, gym: r.gym, changes: r.changes }, `transfer：${t.presses.join(' → ')} と続けて押す`).toEqual({
+      acts: t.acts, phase: t.phase, gym: t.moved ? r.offer : r.gym0, changes: want,
+    });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-226 の完了条件5【動き】：rejected が返ったら（画面は変わらない）止めを外し、もう一度押せば操作をかける。
+// エンジンが rejected を返す場面は見本にないので、Dopa.ui.game.act を1回目だけ { ok: false } を返す形に差し替える
+// （画面の止めの確かめ。エンジンには触れない。確かめのあと元に戻す）。「断って残る」は 押す（rejected）→ 押す で進む。
+// 「移籍する」は 構える → 押す（rejected。構えは残る）→ 押す で移る
+const TRANSFER_REJECT = [
+  { name: '断って残る', presses: ['stay', 'stay'], phase: 'term', moved: false },
+  { name: '移籍する', presses: ['transfer', 'transfer', 'transfer'], phase: 'rankAnnounce', moved: true },
+];
+test('flow transfer rejected unlock', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of TRANSFER_REJECT) {
+    await app.open(`${PAGE}?screen=transfer`);
+    await waitReady(browser);
+    await setScale(browser, 100);
+    const r = await browser.evaluate((presses) => {
+      const g = globalThis.Dopa.ui.game;
+      const orig = g.act;
+      let calls = 0;
+      g.act = function (...args) {
+        calls += 1;
+        if (calls === 1) return { ok: false, reason: 'e2e の確かめ' };
+        return orig.apply(this, args);
+      };
+      try {
+        const buttons = {
+          stay: document.querySelector('#app [data-primary][data-action="stay"]'),
+          transfer: document.querySelector('#app [data-action="transfer"]'),
+        };
+        if (!buttons.stay || !buttons.transfer) return null;
+        const s0 = g.current();
+        const offer = s0.view.current.gym;
+        const gym0 = s0.view.gym.key;
+        const seen = [];
+        for (const p of presses) {
+          buttons[p].click();
+          seen.push(g.current() === s0);
+        }
+        const end = g.current();
+        return { calls, staysUntilLast: seen.slice(0, -1).every(Boolean), movedAtLast: !seen[seen.length - 1], phase: end.state.phase, gym: end.view.gym ? end.view.gym.key : null, offer, gym0 };
+      } finally {
+        g.act = orig;
+      }
+    }, t.presses);
+    expect.soft(r, `${t.name}：ボタンが見つからない`).not.toBe(null);
+    if (!r) continue;
+    expect.soft({ calls: r.calls, staysUntilLast: r.staysUntilLast, movedAtLast: r.movedAtLast, phase: r.phase, gym: r.gym }, `transfer の「${t.name}」：rejected のあと、もう一度押すと進む`).toEqual({
+      calls: 2, staysUntilLast: true, movedAtLast: true, phase: t.phase, gym: t.moved ? r.offer : r.gym0,
+    });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-226 の完了条件2・9：試合の画面の言葉と色が config から出る。相手の呼び方は config.fight.kinds の fightStarted.kind の行の
+// opponentLabel（防衛戦 defense は「指名挑戦者」、ほかのプロの試合は「相手」）、アマのライセンスの言い方は
+// config.amateur.licenseLabels（見本 amateur は全国ベスト8 でプロテスト免除）、結果の色（data-tone）は config の行の outcome
+// （プロは config.fight.results を fightResult.result で、アマは config.amateur.stages を fightResult.stage で引く。loss は lose と書く）。
+// 言葉そのもの（「指名挑戦者」「プロテスト免除」）も、config の値と画面の両方で確かめる（config の言葉が変わったら、ここも見直す）
+const FIGHT_WORDS = [
+  { preset: null, role: '相手', license: null },
+  { preset: 'amateur', role: null, license: { key: 'testExempt', text: 'プロテスト免除' } },
+  { preset: 'ko-loss', role: '相手', license: null },
+  { preset: 'title-win', role: '相手', license: null },
+  { preset: 'defense', role: '指名挑戦者', license: null },
+];
+test('flow fight words', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of FIGHT_WORDS) {
+    const name = `fight${t.preset ? `:${t.preset}` : ''}`;
+    await app.open(`${PAGE}?screen=fight${t.preset ? `&preset=${t.preset}` : ''}`);
+    await waitReady(browser);
+    const w = await browser.evaluate(() => {
+      const app = document.getElementById('app');
+      const cfg = globalThis.Dopa.config;
+      const cur = globalThis.Dopa.ui.game.current();
+      const evs = (cur && cur.events) || [];
+      const started = evs.find((e) => e.type === 'fightStarted') || null;
+      const result = evs.find((e) => e.type === 'fightResult') || null;
+      const kind = started ? cfg.fight.kinds.find((k) => k.key === started.kind) : null;
+      const row = !started || !result ? null : started.opponent ? cfg.fight.results.find((x) => x.key === result.result) : cfg.amateur.stages[result.stage];
+      const text = (sel) => { const n = app.querySelector(sel); return n ? n.textContent : null; };
+      const lic = app.querySelector('[data-license]');
+      return {
+        kind: started ? started.kind : null,
+        role: text('[data-opponent-role]'),
+        configRole: kind ? kind.opponentLabel : null, // アマの大会（kind が amateur）は config.fight.kinds になく、相手の欄もない
+        license: lic ? { key: lic.getAttribute('data-license'), text: text('[data-license] [data-license-label]') } : null,
+        configLicense: result && result.license ? (cfg.amateur.licenseLabels || {})[result.license] : null,
+        tone: (() => { const b = app.querySelector('[data-result-block]'); return b ? b.getAttribute('data-tone') : null; })(),
+        outcome: row ? row.outcome : null,
+      };
+    });
+    const wantTone = w.outcome === 'loss' ? 'lose' : w.outcome;
+    expect.soft({ role: w.role, configRole: w.configRole, license: w.license, tone: w.tone }, `${name}（試合の種類 ${w.kind}）：相手の呼び方・ライセンス・結果の色`).toEqual({
+      role: t.role, configRole: t.role, license: t.license, tone: wantTone,
+    });
+    if (t.license) expect.soft(w.configLicense, `${name}：config.amateur.licenseLabels の ${t.license.key}`).toBe(t.license.text);
+    expect.soft(['win', 'loss', 'draw'].includes(w.outcome), `${name}：config の outcome が win・loss・draw でない（${w.outcome}）`).toBe(true);
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-226 の完了条件2・7（見本 milestone・milestone:many）：成長型の時期の名前と並びは config.growthStages の順。
+// 名前は1行か2行で枠に収まり、折れるなら1語の途中ではなく自然な所（幅のない区切り \u200b の所。「ランカー／以降」）で折れる。
+// 倍率は1行。1字ずつの位置（Range の矩形）から行を組み立てて確かめる（WebKit を含む4つの環境。360×640 の環境では 360×560 でも）
+test('flow milestone stage names', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  await app.open(`${PAGE}?screen=milestone`);
+  await waitReady(browser);
+  const vp = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  const sizes = [null];
+  if (vp === '360x640') sizes.push(SHORT_VIEWPORT);
+  for (const size of sizes) {
+    if (size) await browser.setViewport(size);
+    for (const preset of [null, 'many']) {
+      const where = `${size ? '360x560' : vp} milestone${preset ? `:${preset}` : ''}`;
+      await app.open(`${PAGE}?screen=milestone${preset ? `&preset=${preset}` : ''}`);
+      await waitReady(browser);
+      const m = await browser.evaluate(() => {
+        const app = document.getElementById('app');
+        const cfg = globalThis.Dopa.config;
+        // 要素の中の文字を1字ずつ測り、行ごとの文字列にする（\u200b は数えない）
+        const linesOf = (node) => {
+          const tn = node.firstChild;
+          if (!tn || tn.nodeType !== 3) return null;
+          const s = tn.textContent;
+          const lines = [];
+          let top = null;
+          for (let i = 0; i < s.length; i++) {
+            if (s[i] === '\u200b') continue;
+            const r = document.createRange();
+            r.setStart(tn, i);
+            r.setEnd(tn, i + 1);
+            const rect = r.getBoundingClientRect();
+            if (top === null || rect.top > top + rect.height / 2) {
+              lines.push('');
+              top = rect.top;
+            }
+            lines[lines.length - 1] += s[i];
+          }
+          return lines;
+        };
+        const cells = Array.from(app.querySelectorAll('[data-stage]'));
+        return {
+          growthStages: cfg.growthStages.map((s) => ({ key: s.key, label: s.label })),
+          cells: cells.map((c) => {
+            const name = c.querySelector('[data-stage-name]');
+            const rate = c.querySelector('.ms-stage-rate');
+            const cb = c.getBoundingClientRect();
+            const nb = name ? name.getBoundingClientRect() : null;
+            return {
+              key: c.getAttribute('data-stage'),
+              raw: name ? name.textContent : null,
+              lines: name ? linesOf(name) : null,
+              rateLines: rate ? linesOf(rate).length : null,
+              inside: !!nb && nb.left >= cb.left - 0.5 && nb.right <= cb.right + 0.5 && nb.top >= cb.top - 0.5 && nb.bottom <= cb.bottom + 0.5,
+              overflow: !!name && name.scrollWidth > name.clientWidth + 0.5,
+            };
+          }),
+          hscroll: document.documentElement.scrollWidth > innerWidth,
+          vscroll: document.documentElement.scrollHeight > innerHeight,
+        };
+      });
+      expect.soft(m.cells.length > 0, `${where}：時期の欄がない`).toBe(true);
+      // 並びは config.growthStages の順（成長型の byStage にある時期だけ。全部ある前提で、config の並びと同じ）
+      expect.soft(m.cells.map((c) => c.key), `${where}：時期の並び`).toEqual(m.growthStages.map((s) => s.key));
+      for (const c of m.cells) {
+        const label = (m.growthStages.find((s) => s.key === c.key) || {}).label;
+        // 折れてよい所：区切り \u200b の所だけ。行の分け方は、区切りで分けた語を順につないだもの
+        const words = c.raw.split('\u200b');
+        const okSplits = [];
+        const n = words.length;
+        for (let mask = 0; mask < 1 << (n - 1); mask++) {
+          const ls = [words[0]];
+          for (let i = 1; i < n; i++) {
+            if (mask & (1 << (i - 1))) ls.push(words[i]);
+            else ls[ls.length - 1] += words[i];
+          }
+          okSplits.push(JSON.stringify(ls));
+        }
+        const fine = !!c.lines && c.lines.length <= 2 && okSplits.includes(JSON.stringify(c.lines));
+        expect.soft({ name: c.raw.replace(/\u200b/g, ''), fine, rateLines: c.rateLines, inside: c.inside, overflow: c.overflow }, `${where} 時期 ${c.key}：名前の行 ${JSON.stringify(c.lines)}`).toEqual({
+          name: label, fine: true, rateLines: 1, inside: true, overflow: false,
+        });
+      }
+      // 「ランカー以降」は「ランカー」と「以降」の間でだけ折れてよい（区切りがそこにある）
+      const ranked = m.cells.find((c) => c.key === 'ranked');
+      if (ranked) expect.soft(ranked.raw, `${where}：ランカー以降の区切り`).toBe('ランカー\u200b以降');
+      expect.soft({ hscroll: m.hscroll, vscroll: m.vscroll }, `${where}：はみ出し`).toEqual({ hscroll: false, vscroll: false });
+      problems.push(...(await look(browser)).problems);
+    }
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
 });
