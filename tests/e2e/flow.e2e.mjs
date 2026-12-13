@@ -20,8 +20,11 @@ const SEED = 1;
 // practice（練習）は「スピン」を1回押すと、同じ画面のまま止まったリールを見せ（.screen[data-busy]）、タップなしで次の期へ進む
 // （T-208 の完了条件6）。見せている間は押さずに描き直されるのを待つ（押すと、自動で移った先の主ボタンを押してしまうことがある）。
 // 練習の期は何度も続くので、比べるときは squash で1つにまとめる。シード1では、練習の途中で序列の発表（局面 rankAnnounce）が
-// もう一度入り、止まる画面（いまは「準備中」の milestone）に着く
-const WALK = ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym', 'gymrank', 'practice', 'gymrank', 'practice', 'pending:milestone'];
+// もう一度入り、止まる画面（いまは「準備中」の milestone）に着く。
+// fight（試合）は、練習の止まったリールを見せ終えたあと、そのスピンに試合があれば出る（T-211）。タップなしで次へ進む試合
+// （.screen[data-auto-ms]）は押さずに待つ。王座に挑む試合は止まるので、主ボタン「次へ」を押す。シード1の高校の期は毎期アマの大会がある
+const WALK = ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym', 'gymrank', 'practice', 'fight', 'gymrank',
+  'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'pending:milestone'];
 const WAIT_SCREENS = ['gymrank'];
 
 // 押してから次の画面が描かれるまで待つ長さと、歩く歩数の上限（終わらない流れで止まらないように）
@@ -43,6 +46,8 @@ async function where(browser) {
       preset: html.hasAttribute('data-preset') ? html.getAttribute('data-preset') : null,
       primaries: document.querySelectorAll('#app [data-primary]').length,
       busy: !!document.querySelector('#app > .screen[data-busy]'),
+      // タップなしで進む画面の待ち時間（.screen[data-auto-ms]。なければ 0）
+      auto: Number((document.querySelector('#app > .screen[data-auto-ms]') || { getAttribute: () => 0 }).getAttribute('data-auto-ms')) || 0,
     };
   });
 }
@@ -82,6 +87,17 @@ async function waitNotBusy(browser, timeoutMs = MOVE_MS) {
   return null;
 }
 
+// 練習の「スピン」のあと：見せている間が終わるまで待ち、試合の画面（タップなしで進むもの）が出たら、それも押さずに去るまで待つ
+// （T-211。1期＝1タップ）。返すのは着いた所（where）に、試合の画面を通ったか（fight）を足したもの。進まなければ null
+async function afterSpin(browser, timeoutMs = MOVE_MS) {
+  const w = await waitNotBusy(browser, timeoutMs);
+  if (!w) return null;
+  if (w.at !== 'fight' || !w.auto) return { ...w, fight: w.at === 'fight' };
+  const left = await waitLeave(browser, 'fight', timeoutMs);
+  if (left.ms === null) return null;
+  return { ...(await where(browser)), fight: true };
+}
+
 // selector の要素を押して、描き直されるのを待つ
 async function press(browser, selector) {
   await markPainted(browser);
@@ -107,6 +123,7 @@ test('flow walk', async ({ app, browser }) => {
   await openTitle(app, browser);
   const path = ['title'];
   const notes = [];
+  let autoFights = 0;
   for (let step = 0; step < MAX_STEPS && !path[path.length - 1].startsWith('pending:'); step++) {
     const here = await where(browser);
     if (here.ready !== '1') {
@@ -127,7 +144,9 @@ test('flow walk', async ({ app, browser }) => {
       path.push(next.at);
       continue;
     }
-    if (WAIT_SCREENS.includes(here.at)) {
+    if (WAIT_SCREENS.includes(here.at) || (here.at === 'fight' && here.auto)) {
+      // 序列の発表と、タップなしで進む試合：押さずに待つ
+      if (here.at === 'fight') autoFights++;
       const left = await waitLeave(browser, here.at, MOVE_MS);
       if (left.ms === null) {
         notes.push(`${here.at}: タップなしで ${MOVE_MS / 1000} 秒待っても進まない`);
@@ -145,6 +164,8 @@ test('flow walk', async ({ app, browser }) => {
   }
   expect.soft(notes).toEqual([]);
   expect.soft(squash(path)).toEqual(WALK);
+  // シード1の道の試合（高校のアマの大会）は、どれもタップなしで進んだ（T-211 の完了条件3）
+  expect.soft(autoFights, 'タップなしで進んだ試合の数').toBe(WALK.filter((x) => x === 'fight').length);
   // 着いた「準備中」の印（T-203 の完了条件4）
   const end = await where(browser);
   expect.soft(end.ready).toBe('1');
@@ -1701,9 +1722,12 @@ async function spinOnce(app, browser, label) {
     expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}: 見せている間に押して state が変わった`).toBe(true);
   }
 
-  // タップなしで次の期へ（view.boxer.term が1つ進む）。移っても state は spin 1回のまま（移るだけで操作は送らない）
-  const after = await waitNotBusy(browser, 5000);
-  expect.soft(after, `${label}: タップなしで5秒以内に進む`).not.toBe(null);
+  // タップなしで次の期へ（view.boxer.term が1つ進む）。移っても state は spin 1回のまま（移るだけで操作は送らない）。
+  // そのスピンに試合があれば、間に試合の画面が入り、それもタップなしで進む（T-211。高1春はアマの大会がある）
+  const hadFight = await browser.evaluate(() => !!globalThis.Dopa.ui.fightText.read(globalThis.Dopa.ui.game.events));
+  const after = await afterSpin(browser, 5000);
+  expect.soft(after, `${label}: タップなしで進む`).not.toBe(null);
+  expect.soft(after && after.fight, `${label}: 試合の画面を通ったか（そのスピンに試合があったか ${hadFight}）`).toBe(hadFight);
   r = await practiceNow(browser);
   expect.soft(r.at, `${label}: 次の期の練習`).toBe('practice');
   expect.soft(r.stage, `${label}: 次の期はスピンの前`).toBe('ready');
@@ -1901,8 +1925,8 @@ test('T-209 quit', async ({ app, browser }) => {
     expect.soft(twice.ending, '見せている間に2回押してやめた').toBe(null);
     expect.soft(await sameAsEngine(browser, { type: 'spin' }), '見せている間に押して state が変わった').toBe(true);
   }
-  // 見せ終えたら次の期の練習（押したことは持ち越さない）
-  const after = await waitNotBusy(browser, 5000);
+  // 見せ終えたら次の期の練習（押したことは持ち越さない。試合があれば、間の試合の画面もタップなしで進む。T-211）
+  const after = await afterSpin(browser, 5000);
   expect.soft(after && after.at, '見せ終えたあと').toBe('practice');
   b = await bandNow(browser);
   expect.soft(b.ending, '見せ終えたあともやめていない').toBe(null);
@@ -2091,7 +2115,7 @@ test('T-210 growth detail', async ({ app, browser }) => {
   await openPreset(app, browser, 'practice');
   expect.soft((await detailNow(browser)).rates, 'practice（スピンの前）は「伸び×」がない').toBe(0);
   await press(browser, '#app [data-primary]');
-  expect.soft(await waitNotBusy(browser, 5000), 'スピンのあと、タップなしで次の期へ').not.toBe(null);
+  expect.soft(await afterSpin(browser, 5000), 'スピンのあと、タップなしで次の期へ（間の試合の画面も。T-211）').not.toBe(null);
   let d = await detailNow(browser);
   expect.soft(d.rates, '次の期の練習に、前の期の「伸び×」がある').toBe(1);
   if (d.rates === 1) {
@@ -2102,7 +2126,7 @@ test('T-210 growth detail', async ({ app, browser }) => {
     await press(browser, '#app [data-primary]');
     const shown = await detailNow(browser);
     if (shown.busy) expect.soft(shown.flag, '流れ: スピンで閉じる（見せている間）').toBe(false);
-    expect.soft(await waitNotBusy(browser, 5000), '流れ: 2回目のスピンのあと、次の期へ').not.toBe(null);
+    expect.soft(await afterSpin(browser, 5000), '流れ: 2回目のスピンのあと、次の期へ').not.toBe(null);
     d = await detailNow(browser);
     expect.soft(d.open, '流れ: 2回目のスピンのあとは閉じている').toBe(false);
     expect.soft(d.flag, '流れ: game.practiceDetail').toBe(false);
@@ -2121,6 +2145,237 @@ test('T-210 growth detail', async ({ app, browser }) => {
     expect.soft(other.scrollH <= other.innerH, `${label}: 開け閉めのあとも1画面（${other.scrollH} / ${other.innerH}）`).toBe(true);
     expectSameLayout(first, other, label);
     expectTapSizes(other, label);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// ---- T-211 試合 ----
+
+// 試合の見本（fight:*）の、狙ったスピンの1つ手前（局面 term、スピンの前）の state を作って、練習の画面を流れの中として出す。
+// 見本と同じ道（src/ui/presets.js の fightRecipe）を、最後の繰り返しだけ「次のスピンで見本の状態になる期」で止める。
+// preset が 'nofight' のときは、シード2で「次のスピンに試合がない（fightStarted がなく、fightResult が noFight）期」で止める。
+// 練習の画面は ui.show で出す（ctx.boot が立たない＝流れの中。?screen= で開いた画面ではない）
+const toBeforeFight = (browser, preset) => browser.evaluate((p) => {
+  const D = globalThis.Dopa;
+  const E = D.engine;
+  const ui = D.ui;
+  const game = ui.game;
+  const nofight = p === 'nofight';
+  const base = ui.presets.find('fight', nofight ? null : p);
+  const hits = nofight
+    ? (s) => {
+      const o = E.apply(s, { type: 'spin' });
+      return o.state.phase === 'term' && !o.events.some((e) => e && e.type === 'fightStarted') &&
+        o.events.some((e) => e && e.type === 'fightResult' && e.result === 'noFight');
+    }
+    : (s) => {
+      const o = E.apply(s, { type: 'spin' });
+      return o.state.phase === base.stop.phase && base.expect(E.view(o.state), o.events, o.state) === true;
+    };
+  const steps = base.steps.slice();
+  const last = steps[steps.length - 1];
+  steps[steps.length - 1] = { repeat: last.repeat, until: (view, state) => view.phase === 'term' && hits(state), max: last.max };
+  const out = ui.presets.run(Object.assign({}, base, { preset: null, seed: nofight ? 2 : base.seed, steps, stop: null, expect: null }));
+  game.state = out.state;
+  game.seed = out.seed;
+  game.events = out.events;
+  game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
+  game.saved = out.saved;
+  game.seniorPicks = null;
+  game.gymArmed = null;
+  game.showing = null;
+  game.fightShowing = null;
+  game.practiceDetail = false;
+  ui.show('practice');
+  return { phase: out.state.phase, term: E.view(out.state).boxer.term };
+}, preset);
+
+// いまの試合の画面
+const fightNow = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const page = app.querySelector(':scope > .screen');
+  const g = globalThis.Dopa.ui.game;
+  return {
+    at: app.getAttribute('data-screen'),
+    kind: page ? page.getAttribute('data-kind') : null,
+    challenge: !!page && page.hasAttribute('data-challenge'),
+    autoMs: page && page.hasAttribute('data-auto-ms') ? Number(page.getAttribute('data-auto-ms')) : null,
+    timer: !!app.querySelector('.fight-timer'),
+    primaries: app.querySelectorAll('[data-primary]').length,
+    result: (app.querySelector('[data-result]') || { getAttribute: () => null }).getAttribute('data-result'),
+    showing: g.fightShowing !== null && g.fightShowing === g.state,
+    phase: g.state ? g.state.phase : null,
+  };
+});
+
+// ページの中で、#app の中身が替わるたびに、画面の名前と時刻を記録する
+const logScreens = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  window.__t211log = [];
+  new MutationObserver(() => {
+    const page = app.querySelector(':scope > .screen');
+    window.__t211log.push({ at: app.getAttribute('data-screen'), busy: !!page && page.hasAttribute('data-busy'), t: performance.now() });
+  }).observe(app, { childList: true });
+  return true;
+});
+const screensLog = (browser) => browser.evaluate(() => window.__t211log.slice());
+
+// 画面の名前が name になるまで待つ（タップしない）。なれば where、ならなければ null
+async function waitAt(browser, name, timeoutMs) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const w = await where(browser);
+    if (w.at === name) return w;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return null;
+}
+
+// 試合の画面を見せていた長さ（ms）：最初に fight に替わってから、次の画面に替わるまで
+function fightStay(log) {
+  const i = log.findIndex((x) => x.at === 'fight');
+  const j = log.findIndex((x, k) => k > i && x.at !== 'fight');
+  return i >= 0 && j > i ? Math.round(log[j].t - log[i].t) : null;
+}
+
+// 「スピン」を1回だけ押して、止まったリール → 試合 → 次の期の練習 まで、追加のタップなしで進むか（完了条件3）
+async function oneTapThroughFight(app, browser, preset, kind, autoMs) {
+  const label = `fight:${preset} の手前`;
+  await openPreset(app, browser, 'practice');
+  const pre = await toBeforeFight(browser, preset === null ? null : preset);
+  let p = await practiceNow(browser);
+  expect.soft(p.at, `${label}: 練習`).toBe('practice');
+  expect.soft(p.stage, `${label}: スピンの前`).toBe('ready');
+  expect.soft(p.term, `${label}: 期`).toBe(pre.term);
+  await keepState(browser);
+  await logScreens(browser);
+
+  // タップはこの1回だけ
+  await browser.locator('#app [data-primary]').tap();
+  const atFight = await waitAt(browser, 'fight', 5000);
+  expect.soft(atFight, `${label}: スピンのあと、タップなしで試合の画面が出る`).not.toBe(null);
+  const f = await fightNow(browser);
+  expect.soft(f.kind, `${label}: 試合の種類`).toBe(kind);
+  expect.soft(f.challenge, `${label}: 王座に挑む試合ではない`).toBe(false);
+  expect.soft(f.autoMs, `${label}: タップなしで進む待ち時間（fightShow）`).toBe(autoMs);
+  expect.soft(f.timer, `${label}: 残り時間の帯`).toBe(true);
+  expect.soft(f.primaries, `${label}: 主ボタン「次へ」`).toBe(1);
+  expect.soft(f.showing, `${label}: game.fightShowing`).toBe(true);
+  expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}: 試合の画面に来るまでに spin を1回だけ`).toBe(true);
+
+  const left = await waitLeave(browser, 'fight', autoMs + 3000);
+  expect.soft(left.ms, `${label}: 試合の画面がタップなしで進む`).not.toBe(null);
+  p = await practiceNow(browser);
+  expect.soft(p.at, `${label}: 次の期の練習`).toBe('practice');
+  expect.soft(p.phase).toBe('term');
+  expect.soft(p.stage, `${label}: 次の期はスピンの前`).toBe('ready');
+  expect.soft(p.busy).toBe(false);
+  expect.soft(p.term, `${label}: 期は1つだけ進む`).toBe(pre.term + 1);
+  expect.soft(p.pageTerm).toBe(String(pre.term + 1));
+  expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}: 移るときに操作を送った`).toBe(true);
+  expect.soft(await browser.evaluate(() => globalThis.Dopa.ui.game.fightShowing), `${label}: 見せ終えたら fightShowing を捨てる`).toBe(null);
+
+  // そのまま待っても、もう進まない
+  await markPainted(browser);
+  expect.soft(await waitPainted(browser, 1500), `${label}: 待っていたら、また進んだ`).toBe(null);
+  const log = await screensLog(browser);
+  expect.soft(squash(log.map((x) => (x.busy ? `${x.at}:busy` : x.at))), `${label}: 通った画面`).toEqual(['practice:busy', 'fight', 'practice']);
+  const stay = fightStay(log);
+  console.log(`T-211 fight:${preset}: 試合の画面を見せた長さ ${stay} ms（data-auto-ms ${f.autoMs}）`);
+  // 印の時刻は描いた処理の終わりなので、タイマーを掛けた時刻より数 ms 遅れうる。その分の 50ms だけ見込む。遅れは待ち時間 + 1秒まで
+  expect.soft(stay !== null && stay >= autoMs - 50, `${label}: 早すぎる（${stay} ms）`).toBe(true);
+  expect.soft(stay !== null && stay <= autoMs + 1000, `${label}: 遅すぎる（${stay} ms）`).toBe(true);
+}
+
+// T-211 の完了条件3・4・5【動き】と K3：
+// 3. 「スピン」1回で、止まったリール → 試合 → 次の期の練習まで、追加のタップなし（アマの大会、ふつうの試合、防衛戦。ランキング戦の負けも）。期は1つだけ進む
+// 4. 王座に挑む試合は、結果で止まり、「次へ」で進む
+// 5. 試合のない期は試合の画面を出さない
+// K3. ?screen= で開いた試合の画面は自動で進まない
+// 待ち時間は src/ui/timing.js の fightShow（ふだん 2400ms、動きを減らす設定で 1200ms）
+test('T-211 fight one tap', async ({ app, browser }) => {
+  const net = await guard(browser);
+
+  // 3：動きを減らす設定（e2e.config.mjs の reducedMotion: 'reduce'）
+  await oneTapThroughFight(app, browser, 'amateur', 'amateur', 1200);
+  await oneTapThroughFight(app, browser, null, 'b6', 1200);
+  await oneTapThroughFight(app, browser, 'ko-loss', 'rankingBout', 1200);
+  await oneTapThroughFight(app, browser, 'defense', 'defense', 1200);
+  // ふだんの設定
+  await browser.emulateMedia({ reducedMotion: 'no-preference' });
+  await oneTapThroughFight(app, browser, 'defense', 'defense', 2400);
+  await browser.emulateMedia({ reducedMotion: 'reduce' });
+
+  // 4：王座に挑む試合（国内王座戦）は結果で止まる。「次へ」で進む（いまは王座を獲ったあとの選択の「準備中」）
+  {
+    const label = 'fight:title-win の手前';
+    await openPreset(app, browser, 'practice');
+    const pre = await toBeforeFight(browser, 'title-win');
+    await keepState(browser);
+    await logScreens(browser);
+    await browser.locator('#app [data-primary]').tap();
+    expect.soft(await waitAt(browser, 'fight', 5000), `${label}: スピンのあと、タップなしで試合の画面が出る`).not.toBe(null);
+    const f = await fightNow(browser);
+    expect.soft(f.kind, `${label}: 試合の種類`).toBe('titleDomestic');
+    expect.soft(f.challenge, `${label}: 王座に挑む試合`).toBe(true);
+    expect.soft(f.autoMs, `${label}: data-auto-ms がない`).toBe(null);
+    expect.soft(f.timer, `${label}: 残り時間の帯がない`).toBe(false);
+    expect.soft(f.primaries).toBe(1);
+    expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}: spin を1回だけ`).toBe(true);
+    // ふだんの待ち時間（2400ms）より長く待っても進まない
+    await markPainted(browser);
+    expect.soft(await waitPainted(browser, 3000), `${label}: 結果で止まらずに進んだ`).toBe(null);
+    expect.soft((await where(browser)).at).toBe('fight');
+    const next = await press(browser, '#app [data-primary]');
+    expect.soft(next && next.at, `${label}:「次へ」のあと`).toBe('pending:titleChoice');
+    expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}:「次へ」は操作を送らずに移るだけ`).toBe(true);
+    const log = await screensLog(browser);
+    expect.soft(squash(log.map((x) => (x.busy ? `${x.at}:busy` : x.at))), `${label}: 通った画面`).toEqual(['practice:busy', 'fight', 'pending']);
+    expect.soft(await browser.evaluate(() => globalThis.Dopa.ui.game.view().boxer.term), `${label}: 期は1つだけ進む`).toBe(pre.term + 1);
+  }
+
+  // 5：試合のない期（シード2、怪我で次の期は試合がない）は、止まったリールのあと、試合の画面を出さずに次の期の練習へ
+  {
+    const label = '試合のない期';
+    await openPreset(app, browser, 'practice');
+    const pre = await toBeforeFight(browser, 'nofight');
+    await keepState(browser);
+    await logScreens(browser);
+    await browser.locator('#app [data-primary]').tap();
+    const after = await afterSpin(browser, 5000);
+    expect.soft(after && after.at, `${label}: 次の期の練習`).toBe('practice');
+    expect.soft(after && after.fight, `${label}: 試合の画面を通った`).toBe(false);
+    const ev = await browser.evaluate(() => {
+      const events = globalThis.Dopa.ui.game.events || [];
+      return { started: events.some((e) => e && e.type === 'fightStarted'), noFight: events.some((e) => e && e.type === 'fightResult' && e.result === 'noFight') };
+    });
+    expect.soft(ev, `${label}: スピンのイベント`).toEqual({ started: false, noFight: true });
+    const p = await practiceNow(browser);
+    expect.soft(p.term, `${label}: 期は1つだけ進む`).toBe(pre.term + 1);
+    expect.soft(await sameAsEngine(browser, { type: 'spin' })).toBe(true);
+    await markPainted(browser);
+    expect.soft(await waitPainted(browser, 1500), `${label}: 待っていたら、また進んだ`).toBe(null);
+    const log = await screensLog(browser);
+    expect.soft(squash(log.map((x) => (x.busy ? `${x.at}:busy` : x.at))), `${label}: 通った画面`).toEqual(['practice:busy', 'practice']);
+  }
+
+  // K3：?screen= で開いた試合の画面は、自動で進まない（帯も data-auto-ms も出さない）。「次へ」を押せば進む
+  for (const [preset, then] of [[null, 'practice'], ['amateur', 'practice'], ['ko-loss', 'practice'], ['title-win', 'pending:titleChoice'], ['defense', 'practice']]) {
+    const label = `fight:${preset}`;
+    await openPreset(app, browser, 'fight', preset);
+    const f = await fightNow(browser);
+    expect.soft(f.autoMs, `${label}: data-auto-ms`).toBe(null);
+    expect.soft(f.timer, `${label}: 帯`).toBe(false);
+    expect.soft(f.showing, `${label}: game.fightShowing`).toBe(false);
+    await keepState(browser);
+    await markPainted(browser);
+    expect.soft(await waitPainted(browser, preset === null ? 3000 : 1500), `${label} が進んだ`).toBe(null);
+    expect.soft(await sameState(browser), `${label} の state が変わった`).toBe(true);
+    const next = await press(browser, '#app [data-primary]');
+    expect.soft(next && next.at, `${label}:「次へ」のあと`).toBe(then);
+    expect.soft(await sameState(browser), `${label}:「次へ」は操作を送らずに移るだけ`).toBe(true);
   }
 
   expect.soft(await problems(browser)).toEqual([]);

@@ -158,5 +158,25 @@
  {
   "screen": "practice",
   "preset": "lottery"
+ },
+ {
+  "screen": "fight",
+  "preset": null
+ },
+ {
+  "screen": "fight",
+  "preset": "amateur"
+ },
+ {
+  "screen": "fight",
+  "preset": "ko-loss"
+ },
+ {
+  "screen": "fight",
+  "preset": "title-win"
+ },
+ {
+  "screen": "fight",
+  "preset": "defense"
  }
 ]

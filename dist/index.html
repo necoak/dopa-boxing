@@ -48,6 +48,9 @@
 
 /* ---- src/styles/practice.css ---- */
 .screen.practice{padding:6px 6px 10px;gap:4px}.practice-reels{display:flex;flex-direction:column;gap:4px}.preel-row{display:grid;grid-template-columns:repeat(var(--reel-cols,4),minmax(0,1fr));gap:3px}.preel-row:nth-child(2){grid-template-columns:repeat(var(--reel-cols,3),calc((100% - 9px) / 4));justify-content:center}.preel{display:flex;flex-direction:column;align-items:center;min-width:0;padding:2px 0 3px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);text-align:center}.preel-name{font-size:var(--fs-label);font-weight:800;line-height:1.3;white-space:nowrap}.preel-metric-label{display:block;width:100%;min-height:calc(var(--fs-min) * 1.2 * 2);padding:0 2px;font-size:var(--fs-min);line-height:1.2;color:var(--ink-weak);word-break:keep-all;overflow-wrap:anywhere}.preel-metric{font-size:18px;font-weight:900;line-height:1.25;white-space:nowrap}.preel-unknown{color:#9aa6b2}.preel-growth{min-height:calc(var(--fs-label) * 1.3);font-size:var(--fs-label);font-weight:800;line-height:1.3;white-space:nowrap}.preel-mark{margin-left:1px;color:var(--red)}.practice-reels[data-stopped="0"] .preel{border-style:dashed;background:#f6f8fa}.preel[data-tier="none"]{background:#eef0f3}.preel[data-tier="none"] .preel-metric,.preel[data-tier="none"] .preel-growth{color:var(--ink-weak)}.preel[data-tier="small"]{background:var(--canvas)}.preel[data-tier="mid"]{border-color:#8fb0d8;background:#eef3fa}.preel[data-tier="big"]{border:2px solid var(--gold);padding:1px 0 2px;background:#fbf1d8}.preel[data-tier="big"] .preel-growth{color:#7a5306}.preel[data-tier="huge"]{border:2px solid #c85a1e;padding:1px 0 2px;background:#fde3cf}.preel[data-tier="huge"] .preel-growth{color:#9a3f0f}.preel[data-tier="superHuge"]{border:2px solid #8e2236;padding:1px 0 2px;background:var(--red);color:#ffffff}.preel[data-tier="superHuge"] .preel-metric-label{color:#fbe3e8}.preel[data-tier="superHuge"] .preel-mark{color:#ffe08a}.preel[data-tier="dopa"]{border:2px solid #e0b33a;padding:1px 0 2px;background:#1b2430;color:#ffd75e}.preel[data-tier="dopa"] .preel-name{color:#ffffff}.preel[data-tier="dopa"] .preel-metric-label{color:#e6d6a6}.preel[data-tier="dopa"] .preel-mark{color:#ffd75e}.practice-quit{width:auto;min-width:var(--tap-min);min-height:var(--tap-min);padding:2px 8px;border:1px solid #c7d2de;background:transparent;color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.25;white-space:pre-line}.practice-quit[data-armed]{border-color:#ffffff;background:var(--lose);color:#ffffff}.practice[data-busy] .practice-quit{opacity:0.6;cursor:default}.preel-tier{font-size:16px;line-height:22.5px}.practice-reels{position:relative;border-radius:10px}.practice-reels[data-zone]{background:#fde7f1;box-shadow:0 0 0 3px #d81b72,0 0 10px 3px rgba(216,27,114,0.45)}.practice-rate-row{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:22px}.practice-notes{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;min-width:0}.pnote{padding:0 6px;border-radius:4px;font-size:var(--fs-label);font-weight:800;line-height:20px;white-space:nowrap}.pnote-zone{background:#b3125d;color:#ffffff;letter-spacing:0.04em}.pnote-lottery{border:1px solid #c9d2dc;background:#f2f4f7;color:var(--ink);line-height:18px}.pnote-lottery[data-lottery="jackpot"]{border-color:var(--gold);background:#f4d27a}.pnote-lottery[data-lottery="miss"]{border-color:#b9c2cc;background:#e3e6ea;color:var(--ink-weak)}.pnote-nofight{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.pnote-nofight-head{background:#4d5a68;color:#ffffff}.pnote-reason{font-size:var(--fs-min);font-weight:700;color:var(--ink-weak);white-space:nowrap}.practice-rate{flex:none;position:relative;z-index:3;display:flex;align-items:center;width:auto;min-width:var(--tap-min);height:var(--tap-min);min-height:var(--tap-min);margin:-11px 0;padding:0;border:0;border-radius:0;background:transparent}.practice-rate-face{display:block;padding:0 7px 0 9px;border:1px solid #9fb0c3;border-radius:11px;background:#e8edf3;font-size:var(--fs-label);font-weight:800;line-height:20px;white-space:nowrap}.practice-rate-face::after{content:"";display:inline-block;margin-left:5px;border-top:5px solid currentColor;border-right:4px solid transparent;border-left:4px solid transparent;vertical-align:2px}.practice-rate[aria-expanded="true"] .practice-rate-face{border-color:#1f2c3b;background:#1f2c3b;color:#ffffff}.practice-rate[aria-expanded="true"] .practice-rate-face::after{border-top:0;border-bottom:5px solid currentColor}.practice-detail{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;padding:0 8px 4px;border:2px solid #1f2c3b;border-radius:10px;background:var(--canvas);box-shadow:0 3px 8px rgba(27,36,48,0.25)}.practice-detail[hidden]{display:none}.pdetail-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.pdetail-title{font-size:var(--fs-body);font-weight:900;line-height:1.3;white-space:nowrap}.pdetail-close{width:auto;padding:4px 14px;font-size:var(--fs-label)}.pdetail-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;align-content:start}.pdetail-row{display:flex;align-items:baseline;justify-content:space-between;gap:4px;min-width:0;border-bottom:1px dotted var(--line);font-size:var(--fs-label);line-height:1.45}.pdetail-name{font-weight:700;white-space:nowrap}.pdetail-value{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.pdetail-value.is-unknown{color:var(--ink-weak)}.pdetail-total{margin-top:auto;border-top:2px solid #1f2c3b;border-bottom:0;font-size:var(--fs-body)}.pdetail-total .pdetail-name,.pdetail-total .pdetail-value{font-weight:900}.practice-abilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px;padding:3px 6px;border:1px solid var(--line);border-radius:8px}.pab{display:grid;grid-template-columns:minmax(0,1fr) 2.1em 1.3em 2.3em;align-items:baseline;gap:3px;font-size:var(--fs-label);line-height:1.45}.pab-name{font-weight:700;white-space:nowrap}.pab-value{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.pab-rank{text-align:center;font-weight:900}.pab-rank.rank-S{color:var(--gold)}.pab-rank.rank-A{color:var(--red)}.pab-delta-cell{display:flex;flex-direction:column;align-items:flex-start;min-width:0}.pab-delta{font-size:var(--fs-min);font-weight:800;color:var(--win);white-space:nowrap}.pab-delta.is-down{color:var(--lose)}.pab-down{padding:0 1px;border-radius:3px;background:var(--lose);color:#ffffff;font-size:var(--fs-min);font-weight:900;line-height:1;letter-spacing:-0.04em;white-space:nowrap}.pab[data-down]{align-items:center}.pab[data-down] .pab-delta{line-height:1}.practice-abilities[data-down]{grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr) auto auto auto;column-gap:3px}.practice-abilities[data-down] .pab{grid-column:span 4;grid-template-columns:subgrid}.practice-abilities[data-down] .pab:nth-child(odd) .pab-delta-cell{padding-right:5px}.practice[data-busy] .practice-spin{opacity:0.6;cursor:default}@media (max-width:349px){.preel-name,.pab-name{letter-spacing:-0.08em}.preel-metric-label{padding:0 1px;letter-spacing:-0.08em}.practice-abilities{gap:2px 6px;padding:3px 4px}.pab{grid-template-columns:minmax(0,1fr) 1.9em 1.1em 1.9em;gap:2px}.practice-abilities[data-down]{column-gap:2px;padding:3px 3px}.practice-abilities[data-down] .pab:nth-child(odd) .pab-delta-cell{padding-right:4px}}
+
+/* ---- src/styles/fight.css ---- */
+.screen.fight{padding:6px 6px 10px;gap:4px}.fight-head{display:flex;flex-direction:column;gap:2px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}.fight-kind-row,.fight-opponent{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:0;min-width:0;line-height:1.35}.fight-kind{padding:0 8px;border-radius:4px;background:var(--ink);color:#ffffff;font-size:var(--fs-label);font-weight:900;white-space:nowrap}.fight-kind.is-title{background:linear-gradient(#ffe7a0,#e9bf4f);color:#3d2a00}.fight-kind-ama{background:var(--blue)}.fight-tour{font-size:18px;font-weight:900;white-space:nowrap}.fight-rounds-total{font-size:var(--fs-label);font-weight:800;color:var(--ink-weak);white-space:nowrap}.fight-title-name{min-width:0;font-size:var(--fs-label);font-weight:900;color:var(--gold);white-space:nowrap}.fight-opp-head{padding:0 6px;border:1px solid var(--blue);border-radius:4px;color:var(--blue);font-size:var(--fs-label);font-weight:800;white-space:nowrap}.fight-opp-name{font-size:var(--fs-body);font-weight:900;white-space:nowrap}.fight-opp-style{min-width:0;font-size:var(--fs-min);color:var(--ink-weak);white-space:nowrap}.fight-strength{margin-left:auto;padding:0 6px;border-radius:4px;background:#e8eef5;font-size:var(--fs-label);font-weight:800;white-space:nowrap}.fight-rounds{display:grid;grid-template-columns:minmax(0,1fr);column-gap:10px;padding:2px 8px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}.fight-rounds[data-split]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fround-col{display:flex;flex-direction:column;min-width:0}.fround{display:grid;grid-template-columns:2.6em 1fr 1fr 3.4em;align-items:center;font-size:var(--fs-min);line-height:1.4;text-align:center;font-variant-numeric:tabular-nums}.fround + .fround{border-top:1px solid #edf0f4}.fround-head{color:var(--ink-weak);font-weight:800}.fround-round{font-weight:800;text-align:left}.fround[data-down="own"]{background:#fbeeee}.fround[data-down="opponent"]{background:#eaf5ee}.fdown{padding:0 4px;border-radius:3px;color:#ffffff;font-weight:800}.fdown-own{background:var(--lose)}.fdown-opp{background:var(--win)}.fight-result{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 8px 6px;border:2px solid var(--line);border-radius:10px;background:var(--canvas)}.fight[data-outcome="win"] .fight-result{border-color:var(--win)}.fight[data-outcome="loss"] .fight-result{border-color:var(--lose)}.fight[data-outcome="amateur"] .fight-result{border-color:var(--blue)}.fight[data-challenge][data-outcome="win"] .fight-result{border-color:#e0b33a;background:#fff8e4}.fight-result-main{display:flex;align-items:baseline;gap:8px}.fight-finish{font-size:var(--fs-body);font-weight:900;color:var(--ink-weak);white-space:nowrap}.fight-result-label{font-size:26px;font-weight:900;line-height:1.2;white-space:nowrap}.fight[data-outcome="win"] .fight-result-label{color:var(--win)}.fight[data-outcome="loss"] .fight-result-label{color:var(--lose)}.fight[data-outcome="draw"] .fight-result-label{color:var(--ink-weak)}.fight[data-outcome="amateur"] .fight-result-label{color:var(--blue)}.fight-title-result{padding:0 10px;border-radius:4px;font-size:var(--fs-body);font-weight:900;line-height:1.4;white-space:nowrap}.fight-title-result.is-won,.fight-title-result.is-defended{background:linear-gradient(#ffe7a0,#e9bf4f);color:#3d2a00}.fight-title-result.is-lost,.fight-title-result.is-missed{background:#f1e4e4;color:var(--lose)}.fight-facts{display:flex;flex-wrap:wrap;justify-content:center;column-gap:12px;row-gap:0;margin:0}.fight-fact{display:flex;align-items:baseline;gap:5px;font-size:var(--fs-label);line-height:1.4}.fight-fact-name{color:var(--ink-weak);font-weight:800;white-space:nowrap}.fight-fact-value{margin:0;font-weight:800;white-space:nowrap}.fight-fact-value.is-down{color:var(--lose)}.fight-fact-value.is-up{color:var(--win)}.fight[data-outcome="amateur"] .fight-result{padding:14px 8px;gap:6px}.fight[data-outcome="amateur"] .fight-result-label{font-size:30px}.fight-timer{height:4px;margin:4px 0 0;border-radius:2px;background:#e3e8ee;overflow:hidden}.fight-timer-fill{display:block;height:100%;background:var(--red);transform-origin:left center;animation:fight-timer var(--fight-auto) linear forwards}@keyframes fight-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 </style>
 </head>
 <body>
@@ -5175,6 +5178,10 @@ else global.setTimeout(render, 0);
 
 
 
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5247,6 +5254,7 @@ saved: [],
 seniorPicks: null,
 gymArmed: null,
 showing: null,
+fightShowing: null,
 practiceDetail: false,
 
 
@@ -5259,6 +5267,7 @@ game.draft = null;
 game.seniorPicks = null;
 game.gymArmed = null;
 game.showing = null;
+game.fightShowing = null;
 game.practiceDetail = false;
 return game.state;
 },
@@ -5301,6 +5310,7 @@ game.events = events;
 game.seniorPicks = null;
 game.gymArmed = null;
 game.showing = null;
+game.fightShowing = null;
 game.practiceDetail = false;
 if (!(opts && opts.stay)) game.go();
 return { ok: true, events };
@@ -5327,6 +5337,7 @@ game.draft = null;
 game.seniorPicks = null;
 game.gymArmed = null;
 game.showing = null;
+game.fightShowing = null;
 game.practiceDetail = false;
 ui.show('title');
 },
@@ -5709,6 +5720,32 @@ return Object.keys(d.parts).filter((k) => k !== 'total' && d.parts[k] !== 1);
 
 
 const DETAIL_ROWS = 7;
+
+
+
+
+function fightRecipe(preset, seed, phase, until) {
+return {
+screen: 'fight',
+preset,
+seed,
+mode: 'normal',
+steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance(), until: (view, state, events) => view.phase === phase && until(view, events), max: 200 }]),
+stop: { phase },
+expect: (view, events) => until(view, events) || '狙った状態でない',
+};
+}
+
+
+function fightOf(events) {
+const started = eventOf(events, 'fightStarted');
+const result = eventOf(events, 'fightResult');
+if (!started || !result) return null;
+return { started, result, rounds: (events || []).filter((e) => e && e.type === 'fightRound').length };
+}
+
+
+const DEFENSE_ROUNDS = 12;
 
 
 const RECIPES = [
@@ -6138,6 +6175,34 @@ termRecipe('lottery', 3, (view, state, events) => {
 const lottery = eventOf(events, 'gymLottery');
 return !!lottery && lottery.key === 'jackpot' && hasStopped(events);
 }, { gym: 'nomad' }),
+
+fightRecipe(null, 82, 'term', (view, events) => {
+
+const f = fightOf(events);
+return !!f && f.started.kind === 'b6' && f.result.result === 'decisionWin';
+}),
+fightRecipe('amateur', 2, 'term', (view, events) => {
+
+const f = fightOf(events);
+return !!f && f.started.kind === 'amateur' && !!f.result.license;
+}),
+fightRecipe('ko-loss', 84, 'term', (view, events) => {
+
+const f = fightOf(events);
+return !!f && !f.started.titleAtStake && (f.result.result === 'koLoss' || f.result.result === 'tkoLoss') &&
+f.result.rankDelta < 0 && f.result.rankAfter > 0;
+}),
+fightRecipe('title-win', 1, 'titleChoice', (view, events) => {
+
+const f = fightOf(events);
+return !!f && f.started.kind !== 'defense' && !!eventOf(events, 'titleWon');
+}),
+fightRecipe('defense', 1, 'term', (view, events) => {
+
+const f = fightOf(events);
+return !!f && f.started.kind === 'defense' && f.result.result === 'decisionWin' && f.rounds === DEFENSE_ROUNDS &&
+!!eventOf(events, 'titleDefended');
+}),
 ];
 
 
@@ -6242,6 +6307,7 @@ game.saved = out.saved;
 game.seniorPicks = out.picks ? out.picks.slice() : null;
 game.gymArmed = out.armed;
 game.showing = null;
+game.fightShowing = null;
 game.practiceDetail = out.detail;
 return true;
 }
@@ -6343,6 +6409,8 @@ ui.parts = { el, button, confirmButton, topRow };
 
 
 
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -6350,6 +6418,7 @@ const ui = (Dopa.ui = Dopa.ui || {});
 const TABLE = {
 gymrankAuto: { normal: 1800, reduced: 900 },
 practiceStop: { normal: 1200, reduced: 500 },
+fightShow: { normal: 2400, reduced: 1200 },
 };
 
 function reduced() {
@@ -8526,6 +8595,7 @@ ui.registerScreen('gymrank', { render, presets: ui.presets ? ui.presets.names('g
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -8930,6 +9000,13 @@ const at = game.state;
 const leave = () => {
 if (!page.isConnected || game.state !== at || game.showing !== at) return;
 game.showing = null;
+
+
+if (ui.fightText && ui.hasScreen('fight') && ui.fightText.read(game.events)) {
+game.fightShowing = at;
+ui.show('fight');
+return;
+}
 game.go();
 };
 page.setAttribute('data-auto-ms', String(ms === null ? 0 : ms));
@@ -8940,6 +9017,368 @@ global.setTimeout(leave, ms === null ? 0 : ms);
 ui.registerScreen('practice', { render, presets: ui.presets ? ui.presets.names('practice') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-practice.js
+</script>
+<script>
+/* ---- src/ui/screen-fight.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const BAND = ui.band.TEXT;
+const TEXT = {
+amateur: 'アマの大会',
+roundsOf: (n) => n + 'R',
+opponent: '相手',
+challenger: '指名挑戦者',
+strength: '強さ',
+head: { round: 'R', punches: '手数', taken: '被弾', down: 'ダウン' },
+down: { own: '自分', opponent: '相手' },
+finish: (n) => n + 'R',
+record: '通算',
+ko: BAND.ko,
+ranking: 'ランキング',
+rankPos: BAND.rankPos,
+rankMove: (d) => (d > 0 ? d + 'つ上昇' : d < 0 ? Math.abs(d) + 'つ後退' : '変わらず'),
+growth: '伸び',
+growthAll: '全能力',
+growthNone: 'なし',
+titleWon: '新王者',
+titleDefended: (n) => n + '度目の防衛',
+titleLost: '王座を失った',
+titleMissed: '王座に届かず',
+license: 'ライセンス',
+licenses: { testExempt: 'プロテスト免除', classB: 'B級から始められる', classA: 'A級から始められる' },
+next: '次へ',
+};
+
+
+function outcomeOf(key) {
+const k = String(key || '');
+if (/Win$/.test(k)) return 'win';
+if (/Loss$/.test(k)) return 'loss';
+return 'draw';
+}
+
+
+function growthText(v) {
+return '+' + String(Number(Number(v || 0).toFixed(1)));
+}
+
+
+function growthLine(growth) {
+const vals = Object.keys(growth || {}).map((k) => Number(Number(growth[k] || 0).toFixed(1)));
+if (!vals.length || vals.every((v) => v === 0)) return TEXT.growthNone;
+const lo = Math.min.apply(null, vals);
+const hi = Math.max.apply(null, vals);
+return TEXT.growthAll + ' ' + (lo === hi ? growthText(lo) : growthText(lo) + '〜' + growthText(hi));
+}
+
+function find(list, key) {
+return (list || []).filter((x) => x && x.key === key)[0] || null;
+}
+
+
+function titleName(config, weightClass, title, titleLabel) {
+const wc = find(config.weightClasses, weightClass);
+const t = find((config.career || {}).titles, title);
+return BAND.title(wc ? wc.label : null, titleLabel || (t ? t.label : title));
+}
+
+
+function read(events) {
+let started = null;
+let result = null;
+let won = null;
+let defended = null;
+let lost = null;
+const rounds = [];
+(events || []).forEach((e) => {
+if (!e) return;
+if (e.type === 'fightStarted') started = e;
+if (e.type === 'fightRound') rounds.push(e);
+if (e.type === 'fightResult') result = e;
+if (e.type === 'titleWon') won = e;
+if (e.type === 'titleDefended') defended = e;
+if (e.type === 'titleLost') lost = e;
+});
+if (!started || !result || result.result === 'noFight') return null;
+const amateur = started.kind === 'amateur';
+const defense = started.kind === 'defense';
+return {
+started,
+result,
+rounds,
+won,
+defended,
+lost,
+amateur,
+defense,
+
+challenge: !!started.titleAtStake && !defense,
+};
+}
+
+
+const COLUMN_ROWS = 6;
+
+ui.fightText = { TEXT, read, outcomeOf, growthLine, growthText, titleName };
+
+function render(root, ctx) {
+const P = ui.parts;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const fight = read(game.events);
+if (!fight) throw new Error('最後の操作のイベントに試合がありません');
+const view = game.view();
+const live = !ctx.boot && game.fightShowing !== null && game.fightShowing === game.state;
+const s = fight.started;
+const r = fight.result;
+
+const page = P.el('div', 'screen fight');
+page.setAttribute('data-kind', s.kind);
+page.setAttribute('data-outcome', fight.amateur ? 'amateur' : outcomeOf(r.result));
+if (fight.challenge) page.setAttribute('data-challenge', '');
+
+
+page.appendChild(ui.band.render(view));
+
+
+const head = P.el('section', 'fight-head');
+const kindRow = P.el('div', 'fight-kind-row');
+if (fight.amateur) {
+const k = P.el('span', 'fight-kind fight-kind-ama', TEXT.amateur);
+k.setAttribute('data-label', '');
+k.setAttribute('data-nowrap', '');
+kindRow.appendChild(k);
+const t = P.el('span', 'fight-tour', s.label);
+t.setAttribute('data-tournament', '');
+t.setAttribute('data-nowrap', '');
+kindRow.appendChild(t);
+} else {
+const k = P.el('span', 'fight-kind' + (s.titleAtStake ? ' is-title' : ''), s.label);
+k.setAttribute('data-fight-kind', s.kind);
+k.setAttribute('data-label', '');
+k.setAttribute('data-nowrap', '');
+kindRow.appendChild(k);
+const rn = P.el('span', 'fight-rounds-total', TEXT.roundsOf(s.rounds));
+rn.setAttribute('data-nowrap', '');
+kindRow.appendChild(rn);
+if (s.titleAtStake) {
+const ev = fight.won || fight.defended || fight.lost;
+const name = titleName(config, ev ? ev.weightClass : (view.boxer || {}).weightClass, s.titleAtStake, ev ? ev.titleLabel : null);
+const tn = P.el('span', 'fight-title-name', name);
+tn.setAttribute('data-title-name', '');
+tn.setAttribute('data-nowrap', '');
+kindRow.appendChild(tn);
+}
+}
+head.appendChild(kindRow);
+
+if (!fight.amateur && s.opponent) {
+const opp = P.el('div', 'fight-opponent');
+opp.setAttribute('data-opponent', '');
+const oh = P.el('span', 'fight-opp-head', fight.defense ? TEXT.challenger : TEXT.opponent);
+oh.setAttribute('data-label', '');
+oh.setAttribute('data-nowrap', '');
+if (fight.defense) oh.setAttribute('data-challenger', '');
+opp.appendChild(oh);
+const on = P.el('span', 'fight-opp-name', s.opponent.name);
+on.setAttribute('data-opponent-name', '');
+on.setAttribute('data-nowrap', '');
+opp.appendChild(on);
+const os = P.el('span', 'fight-opp-style', s.opponent.styleLabel);
+os.setAttribute('data-opponent-style', '');
+os.setAttribute('data-nowrap', '');
+opp.appendChild(os);
+const st = P.el('span', 'fight-strength', s.opponent.strength);
+st.setAttribute('data-strength', '');
+st.setAttribute('data-label', '');
+st.setAttribute('data-nowrap', '');
+opp.appendChild(st);
+head.appendChild(opp);
+}
+page.appendChild(head);
+
+
+if (!fight.amateur && fight.rounds.length) {
+const table = P.el('div', 'fight-rounds');
+table.setAttribute('data-rounds', String(fight.rounds.length));
+const n = fight.rounds.length;
+const split = n > COLUMN_ROWS ? Math.ceil(n / 2) : n;
+const groups = split < n ? [fight.rounds.slice(0, split), fight.rounds.slice(split)] : [fight.rounds];
+if (groups.length > 1) table.setAttribute('data-split', '');
+groups.forEach((group) => {
+const col = P.el('div', 'fround-col');
+const hr = P.el('div', 'fround fround-head');
+['round', 'punches', 'taken', 'down'].forEach((k) => {
+const c = P.el('span', 'fround-' + k, TEXT.head[k]);
+c.setAttribute('data-nowrap', '');
+hr.appendChild(c);
+});
+col.appendChild(hr);
+group.forEach((row) => {
+const line = P.el('div', 'fround');
+line.setAttribute('data-round', String(row.round));
+const own = row.own || {};
+const opp = row.opponent || {};
+const cells = [TEXT.roundsOf(row.round), String(own.punches), String(opp.landed)];
+['round', 'punches', 'taken'].forEach((k, i) => {
+const c = P.el('span', 'fround-' + k, cells[i]);
+c.setAttribute(k === 'round' ? 'data-round-no' : 'data-' + k, '');
+c.setAttribute('data-nowrap', '');
+line.appendChild(c);
+});
+const d = P.el('span', 'fround-down');
+d.setAttribute('data-nowrap', '');
+if (own.down) {
+line.setAttribute('data-down', 'own');
+d.appendChild(P.el('span', 'fdown fdown-own', TEXT.down.own));
+} else if (opp.down) {
+line.setAttribute('data-down', 'opponent');
+d.appendChild(P.el('span', 'fdown fdown-opp', TEXT.down.opponent));
+}
+line.appendChild(d);
+col.appendChild(line);
+});
+table.appendChild(col);
+});
+page.appendChild(table);
+}
+
+
+const res = P.el('section', 'fight-result');
+const main = P.el('div', 'fight-result-main');
+if (!fight.amateur) {
+const fr = P.el('span', 'fight-finish', TEXT.finish(r.rounds));
+fr.setAttribute('data-finish-round', String(r.rounds));
+fr.setAttribute('data-nowrap', '');
+main.appendChild(fr);
+}
+const rl = P.el('span', 'fight-result-label', r.label);
+rl.setAttribute('data-result', r.result);
+rl.setAttribute('data-nowrap', '');
+main.appendChild(rl);
+res.appendChild(main);
+
+
+let titleText = null;
+let titleKind = null;
+if (fight.won) { titleText = TEXT.titleWon; titleKind = 'won'; }
+else if (fight.defended) { titleText = TEXT.titleDefended(fight.defended.defenses); titleKind = 'defended'; }
+else if (fight.lost) { titleText = TEXT.titleLost; titleKind = 'lost'; }
+else if (fight.challenge) { titleText = TEXT.titleMissed; titleKind = 'missed'; }
+if (titleText) {
+const tl = P.el('div', 'fight-title-result is-' + titleKind, titleText);
+tl.setAttribute('data-title-result', titleKind);
+tl.setAttribute('data-label', '');
+tl.setAttribute('data-nowrap', '');
+res.appendChild(tl);
+}
+
+const facts = P.el('dl', 'fight-facts');
+function fact(key, name, value, attr) {
+const box = P.el('div', 'fight-fact');
+box.setAttribute('data-fact', key);
+const dt = P.el('dt', 'fight-fact-name', name);
+dt.setAttribute('data-label', '');
+dt.setAttribute('data-nowrap', '');
+box.appendChild(dt);
+const dd = P.el('dd', 'fight-fact-value', value);
+dd.setAttribute('data-nowrap', '');
+if (attr) dd.setAttribute(attr, '');
+box.appendChild(dd);
+facts.appendChild(box);
+return dd;
+}
+if (fight.amateur) {
+if (r.license) fact('license', TEXT.license, TEXT.licenses[r.license] || r.license, 'data-license');
+} else if (r.record) {
+const rec = r.record;
+fact('record', TEXT.record, BAND.record(rec) + (rec.w > 0 ? ' ' + TEXT.ko(rec.ko || 0) : ''), 'data-record');
+if (!s.titleAtStake && r.rankAfter > 0) {
+const dd = fact('ranking', TEXT.ranking, TEXT.rankPos(r.rankAfter) + '（' + TEXT.rankMove(r.rankDelta) + '）', 'data-ranking');
+dd.setAttribute('data-rank-delta', String(r.rankDelta || 0));
+if (r.rankDelta < 0) dd.classList.add('is-down');
+if (r.rankDelta > 0) dd.classList.add('is-up');
+}
+}
+fact('growth', TEXT.growth, growthLine(r.growth), 'data-growth');
+res.appendChild(facts);
+page.appendChild(res);
+
+page.appendChild(P.el('div', 'screen-fill'));
+
+
+let timer = null;
+let done = false;
+const leave = () => {
+if (done) return;
+done = true;
+if (timer !== null) global.clearTimeout(timer);
+timer = null;
+game.fightShowing = null;
+game.go();
+};
+const go = P.button('btn-primary fight-next', TEXT.next, leave);
+go.setAttribute('data-primary', '');
+go.setAttribute('data-action', 'next');
+go.setAttribute('data-label', '');
+page.appendChild(go);
+
+root.appendChild(page);
+
+
+if (live && !fight.challenge) {
+const ms = ui.timing ? ui.timing.ms('fightShow') : null;
+if (ms !== null) {
+page.setAttribute('data-auto-ms', String(ms));
+page.style.setProperty('--fight-auto', ms + 'ms');
+const bar = P.el('div', 'fight-timer');
+bar.setAttribute('aria-hidden', 'true');
+bar.appendChild(P.el('span', 'fight-timer-fill'));
+page.appendChild(bar);
+const at = game.state;
+timer = global.setTimeout(() => {
+timer = null;
+if (!page.isConnected || game.state !== at || game.fightShowing !== at) return;
+leave();
+}, ms);
+}
+}
+}
+
+ui.registerScreen('fight', { render, presets: ui.presets ? ui.presets.names('fight') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-fight.js
 </script>
 </body>
 </html>
