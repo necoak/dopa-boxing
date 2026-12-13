@@ -72,6 +72,11 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'practice:detail-unknown',
     'practice:nofight',
     'practice:lottery',
+    'fight',
+    'fight:amateur',
+    'fight:ko-loss',
+    'fight:title-win',
+    'fight:defense',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -85,6 +90,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('gym')), ['special', 'confirm', 'town-confirm']);
   assert.deepEqual(plain(P.names('gymrank')), ['second', 'buried']);
   assert.deepEqual(plain(P.names('practice')), ['stopped', 'ranker', 'champion', 'undefeated', 'decline', 'hurt', 'buried', 'zone', 'detail', 'detail-unknown', 'nofight', 'lottery']);
+  assert.deepEqual(plain(P.names('fight')), ['amateur', 'ko-loss', 'title-win', 'defense']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);

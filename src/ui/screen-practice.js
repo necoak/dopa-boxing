@@ -39,7 +39,8 @@
 //   見せている間（game.showing が送ったあとの state）は .screen[data-stage="stopped"][data-busy] で、主ボタンも
 //   「自分でやめる」も押しても何もしない（二重に進まない）。src/ui/timing.js の practiceStop の時間が経ったら、タップなしで
 //   game.go()：次の期の練習（か止まる画面）へ。次の期の練習でも、前の期の結果がリールに残る（game.events がそのまま）。
-//   スピンが返したイベントに試合（fightStarted など）があっても、試合の画面はまだ出さない（T-211 でつなぐ）。
+//   スピンが返したイベントに試合（fightStarted）があれば、game.go() の代わりに game.fightShowing を立てて試合の画面へ移る
+//   （T-211。src/ui/screen-fight.js。試合の画面が見せ終えてから game.go()）。
 //   ?screen= で開いたとき（ctx.boot）は自動で進まない（K3）。見本 practice:stopped はスピンの直後の state とイベントで描く
 // - 数は view・イベント・config から取る（K5）。伸びと倍率は表示のためだけに丸める（小数1桁・2桁）
 
@@ -447,6 +448,13 @@
       const leave = () => {
         if (!page.isConnected || game.state !== at || game.showing !== at) return;
         game.showing = null;
+        // そのスピンに試合があれば試合の画面へ（T-211。試合のない期は fightStarted がないので出さない）。
+        // 試合の画面が、見せ終えたら（王座に挑む試合は「次へ」で）game.go() で次の期の練習か止まる画面へ移る
+        if (ui.fightText && ui.hasScreen('fight') && ui.fightText.read(game.events)) {
+          game.fightShowing = at;
+          ui.show('fight');
+          return;
+        }
         game.go();
       };
       page.setAttribute('data-auto-ms', String(ms === null ? 0 : ms));

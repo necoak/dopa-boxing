@@ -311,6 +311,32 @@
   // practice:detail の「内訳の行がいちばん多い」の数（見本の言い方。ゲームの数値ではない）
   const DETAIL_ROWS = 7;
 
+  // 試合の見本（T-211）：町ジム、advance() でキャリアを進め、スピンが返したイベントが until に当てはまった最初の期で止める。
+  // 画面はスピンのあとの state と、そのスピンのイベント（game.events）で描く。phase はスピンのあとの局面
+  // （ふつうの試合は term、王座を獲った期は titleChoice など）
+  function fightRecipe(preset, seed, phase, until) {
+    return {
+      screen: 'fight',
+      preset,
+      seed,
+      mode: 'normal',
+      steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance(), until: (view, state, events) => view.phase === phase && until(view, events), max: 200 }]),
+      stop: { phase },
+      expect: (view, events) => until(view, events) || '狙った状態でない',
+    };
+  }
+
+  // 試合のイベント（fightStarted・fightResult・ラウンドの数）
+  function fightOf(events) {
+    const started = eventOf(events, 'fightStarted');
+    const result = eventOf(events, 'fightResult');
+    if (!started || !result) return null;
+    return { started, result, rounds: (events || []).filter((e) => e && e.type === 'fightRound').length };
+  }
+
+  // fight:defense の「行がいちばん多い」（12R の試合。見本の言い方。ゲームの数値ではない）
+  const DEFENSE_ROUNDS = 12;
+
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
   const RECIPES = [
     {
@@ -739,6 +765,34 @@
       const lottery = eventOf(events, 'gymLottery');
       return !!lottery && lottery.key === 'jackpot' && hasStopped(events);
     }, { gym: 'nomad' }),
+    // ---- 試合（T-211） ----
+    fightRecipe(null, 82, 'term', (view, events) => {
+      // プロのふつうの試合（6回戦）に判定で勝った期（シード82：ランキングの外）
+      const f = fightOf(events);
+      return !!f && f.started.kind === 'b6' && f.result.result === 'decisionWin';
+    }),
+    fightRecipe('amateur', 2, 'term', (view, events) => {
+      // アマの大会で、ライセンスの知らせがある期（シード2：全国ベスト8でプロテスト免除）
+      const f = fightOf(events);
+      return !!f && f.started.kind === 'amateur' && !!f.result.license;
+    }),
+    fightRecipe('ko-loss', 84, 'term', (view, events) => {
+      // ランカーが王座の懸からない試合で KO負けか TKO負けし、ランキングが下がった期（シード84：ランキング戦の7R TKO負け）
+      const f = fightOf(events);
+      return !!f && !f.started.titleAtStake && (f.result.result === 'koLoss' || f.result.result === 'tkoLoss') &&
+        f.result.rankDelta < 0 && f.result.rankAfter > 0;
+    }),
+    fightRecipe('title-win', 1, 'titleChoice', (view, events) => {
+      // 王座戦に勝った期（シード1：国内王座戦の判定勝ち。このあと王座を獲ったあとの選択で止まる）
+      const f = fightOf(events);
+      return !!f && f.started.kind !== 'defense' && !!eventOf(events, 'titleWon');
+    }),
+    fightRecipe('defense', 1, 'term', (view, events) => {
+      // 防衛戦に 12R の判定で勝った期（シード1：4度目の防衛。このあと練習へ流れる）
+      const f = fightOf(events);
+      return !!f && f.started.kind === 'defense' && f.result.result === 'decisionWin' && f.rounds === DEFENSE_ROUNDS &&
+        !!eventOf(events, 'titleDefended');
+    }),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -843,6 +897,7 @@
     game.seniorPicks = out.picks ? out.picks.slice() : null;
     game.gymArmed = out.armed;
     game.showing = null;
+    game.fightShowing = null;
     game.practiceDetail = out.detail;
     return true;
   }

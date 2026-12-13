@@ -32,6 +32,10 @@
 //                           見本（gym:confirm）が入れ、画面が押すたびに書く。捨てるときは seniorPicks と同じ
 //   game.showing           練習の画面で、スピンのあと止まったリールを見せている state（エンジンの外の、画面だけの状態。T-208）。
 //                           見せ終えたら null に戻して game.go() で次の期（か止まる画面）へ移る。send・新しい state・タイトルへ戻るときに捨てる
+//   game.fightShowing      試合の画面を、練習のスピンの流れの中で見せている state（エンジンの外の、画面だけの状態。T-211）。
+//                           練習の画面が止まったリールを見せ終えたとき、最後のスピンのイベントに試合（fightStarted）があれば
+//                           これを立てて試合の画面へ移る。試合の画面は、これが立っているときだけ時間で次へ進む（王座に挑む試合は
+//                           止まる）。見せ終えたら null に戻して game.go()。捨てるときは showing と同じ
 //   game.practiceDetail    練習の画面で、「伸び×」の内訳を開いているか（エンジンの外の、画面だけの状態。T-210）。見本（practice:detail）が
 //                           入れ、画面が開け閉めするたびに書く。捨てるときは showing と同じ（スピンで閉じる）
 //   game.peek(action)       action を試しにかけた state の view を返す（state は変えない。apply は渡した state を書き換えない）。
@@ -119,6 +123,7 @@
     seniorPicks: null,
     gymArmed: null,
     showing: null,
+    fightShowing: null,
     practiceDetail: false,
 
     // 新しい state を作る（シードは ?seed= か、作るたびに新しく）
@@ -131,6 +136,7 @@
       game.seniorPicks = null;
       game.gymArmed = null;
       game.showing = null;
+      game.fightShowing = null;
       game.practiceDetail = false;
       return game.state;
     },
@@ -173,6 +179,7 @@
       game.seniorPicks = null;
       game.gymArmed = null;
       game.showing = null;
+      game.fightShowing = null;
       game.practiceDetail = false;
       if (!(opts && opts.stay)) game.go();
       return { ok: true, events };
@@ -199,6 +206,7 @@
       game.seniorPicks = null;
       game.gymArmed = null;
       game.showing = null;
+      game.fightShowing = null;
       game.practiceDetail = false;
       ui.show('title');
     },

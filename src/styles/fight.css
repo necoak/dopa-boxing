@@ -1,0 +1,297 @@
+/* 試合の画面（T-211）。プレイ中の画面（360×560 にも1画面で収める。12R の行が並ぶ防衛戦・王座戦でも）。
+   上の帯（src/styles/band.css）、試合の種類と相手、ラウンドごとの行、結果、いちばん下に「次へ」（主ボタン）。
+   勝ちは緑、負けは赤茶、分けは灰。王座が懸かる試合は金。ラウンドが進む動き・光・振動は M4 */
+
+.screen.fight {
+  padding: 6px 6px 10px;
+  gap: 4px;
+}
+
+/* ---- 試合の種類と相手 ---- */
+.fight-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+/* 長い王座名（「ウェルター級 環太平洋王座」）や長いスタイル名が幅320で収まらないときは、項目の切れ目で次の行へ送る */
+.fight-kind-row,
+.fight-opponent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 0;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.fight-kind {
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.fight-kind.is-title {
+  background: linear-gradient(#ffe7a0, #e9bf4f);
+  color: #3d2a00;
+}
+
+.fight-kind-ama {
+  background: var(--blue);
+}
+
+.fight-tour {
+  font-size: 18px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.fight-rounds-total {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.fight-title-name {
+  min-width: 0;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.fight-opp-head {
+  padding: 0 6px;
+  border: 1px solid var(--blue);
+  border-radius: 4px;
+  color: var(--blue);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fight-opp-name {
+  font-size: var(--fs-body);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.fight-opp-style {
+  min-width: 0;
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.fight-strength {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #e8eef5;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ---- ラウンドごとの行 ---- */
+.fight-rounds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.fight-rounds[data-split] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.fround-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fround {
+  display: grid;
+  grid-template-columns: 2.6em 1fr 1fr 3.4em;
+  align-items: center;
+  font-size: var(--fs-min);
+  line-height: 1.4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.fround + .fround {
+  border-top: 1px solid #edf0f4;
+}
+
+.fround-head {
+  color: var(--ink-weak);
+  font-weight: 800;
+}
+
+.fround-round {
+  font-weight: 800;
+  text-align: left;
+}
+
+.fround[data-down="own"] {
+  background: #fbeeee;
+}
+
+.fround[data-down="opponent"] {
+  background: #eaf5ee;
+}
+
+.fdown {
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.fdown-own { background: var(--lose); }
+.fdown-opp { background: var(--win); }
+
+/* ---- 結果 ---- */
+.fight-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px 6px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.fight[data-outcome="win"] .fight-result { border-color: var(--win); }
+.fight[data-outcome="loss"] .fight-result { border-color: var(--lose); }
+.fight[data-outcome="amateur"] .fight-result { border-color: var(--blue); }
+.fight[data-challenge][data-outcome="win"] .fight-result {
+  border-color: #e0b33a;
+  background: #fff8e4;
+}
+
+.fight-result-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.fight-finish {
+  font-size: var(--fs-body);
+  font-weight: 900;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.fight-result-label {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.fight[data-outcome="win"] .fight-result-label { color: var(--win); }
+.fight[data-outcome="loss"] .fight-result-label { color: var(--lose); }
+.fight[data-outcome="draw"] .fight-result-label { color: var(--ink-weak); }
+.fight[data-outcome="amateur"] .fight-result-label { color: var(--blue); }
+
+.fight-title-result {
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.fight-title-result.is-won,
+.fight-title-result.is-defended {
+  background: linear-gradient(#ffe7a0, #e9bf4f);
+  color: #3d2a00;
+}
+
+.fight-title-result.is-lost,
+.fight-title-result.is-missed {
+  background: #f1e4e4;
+  color: var(--lose);
+}
+
+.fight-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 12px;
+  row-gap: 0;
+  margin: 0;
+}
+
+.fight-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: var(--fs-label);
+  line-height: 1.4;
+}
+
+.fight-fact-name {
+  color: var(--ink-weak);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fight-fact-value {
+  margin: 0;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fight-fact-value.is-down { color: var(--lose); }
+.fight-fact-value.is-up { color: var(--win); }
+
+/* アマの大会：相手とラウンドの行がないので、結果を大きめに */
+.fight[data-outcome="amateur"] .fight-result {
+  padding: 14px 8px;
+  gap: 6px;
+}
+
+.fight[data-outcome="amateur"] .fight-result-label {
+  font-size: 30px;
+}
+
+/* 残り時間の帯（練習の流れから来て、自動で進むときだけ出す。?screen= では出さない） */
+.fight-timer {
+  height: 4px;
+  margin: 4px 0 0;
+  border-radius: 2px;
+  background: #e3e8ee;
+  overflow: hidden;
+}
+
+.fight-timer-fill {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  transform-origin: left center;
+  animation: fight-timer var(--fight-auto) linear forwards;
+}
+
+@keyframes fight-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}

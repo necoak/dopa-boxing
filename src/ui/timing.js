@@ -10,6 +10,8 @@
 //   gymrankAuto   序列の発表がタップなしで次へ進むまで（T-207。もとは src/styles/gymrank.css の --gymrank-auto。T-208 でここへ移した。
 //                 値は変えていない）
 //   practiceStop  練習で、止まったリールを見せてから次の期（か止まる画面）へ進むまで（T-208）
+//   fightShow     試合の画面（練習のスピンの流れから来たとき）で、結果を見せてから次の期（か止まる画面）へ進むまで（T-211）。
+//                 王座に挑む試合はこの時間では進まない（結果で止まり、「次へ」で進む）
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -18,6 +20,7 @@
   const TABLE = {
     gymrankAuto: { normal: 1800, reduced: 900 },
     practiceStop: { normal: 1200, reduced: 500 },
+    fightShow: { normal: 2400, reduced: 1200 },
   };
 
   function reduced() {
