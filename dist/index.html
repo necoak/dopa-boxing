@@ -311,9 +311,10 @@ rerollMax: 3,
 const growthTypes = [
 
 
-{ key: 'early', label: '早熟', rate: 0.30, byStage: { highschool: 1.7, cb: 1.4, a: 0.7, ranked: 0.35 } },
-{ key: 'normal', label: '普通', rate: 0.45, byStage: { highschool: 1.4, cb: 1.5, a: 1.0, ranked: 0.55 } },
-{ key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 1.0, cb: 1.0, a: 1.4, ranked: 1.1 } },
+
+{ key: 'early', label: '早熟', rate: 0.30, byStage: { highschool: 1.7, cb: 1.4, a: 0.7, ranked: 0.35 }, note: '高校で伸び、A級から伸びが落ちる型' },
+{ key: 'normal', label: '普通', rate: 0.45, byStage: { highschool: 1.4, cb: 1.5, a: 1.0, ranked: 0.55 }, note: 'C級・B級でいちばん伸びる型' },
+{ key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 1.0, cb: 1.0, a: 1.4, ranked: 1.1 }, note: 'A級とランカーで巻き返す型' },
 ];
 
 
@@ -393,9 +394,10 @@ nameSuffixes: ['ボクシングクラブ', '拳闘倶楽部'],
 hasRank: false,
 
 lottery: [
-{ key: 'jackpot', label: '名トレーナーが出稽古に来た', rate: 0.15, training: 1.8, enterZone: true },
-{ key: 'normal', label: 'ふつうの期', rate: 0.45, training: 1.0 },
-{ key: 'miss', label: '会長が興行で大損した', rate: 0.40, training: 0.5 },
+
+{ key: 'jackpot', label: '名トレーナーが出稽古に来た', short: '大当たり', rate: 0.15, training: 1.8, enterZone: true },
+{ key: 'normal', label: 'ふつうの期', short: 'ふつう', rate: 0.45, training: 1.0 },
+{ key: 'miss', label: '会長が興行で大損した', short: '外れ', rate: 0.40, training: 0.5 },
 ],
 insight: 2.0,
 matchmaking: 0.7,
@@ -429,9 +431,10 @@ spreadToScale: 0.25,
 logisticScale: 4.5,
 aceKeepsUntilClassUp: true,
 
-buried: { opponentBonus: 2, noFightRate: 0.25, matchmaking: 0.45 },
-second: { opponentBonus: 0, matchmaking: 0.95 },
-ace: { opponentBonus: -2, matchmaking: 1.0 },
+
+buried: { label: '埋もれ', opponentBonus: 2, noFightRate: 0.25, matchmaking: 0.45 },
+second: { label: '二番手', opponentBonus: 0, matchmaking: 0.95 },
+ace: { label: 'エース', opponentBonus: -2, matchmaking: 1.0 },
 };
 
 
@@ -694,6 +697,9 @@ titles: [
 ],
 
 
+bestTitleLabels: { none: 'ランカーに届かず', ranked: '国内ランカー' },
+
+
 titleChoiceEvery: 2,
 
 honorableRetire: { minAge: 28, minDefenses: 3 },
@@ -701,12 +707,14 @@ honorableRetire: { minAge: 28, minDefenses: 3 },
 advice: {
 maxRefusals: 3,
 conditions: [
-{ key: 'losingStreak', note: '2連敗以上で、評価がその級の基準を下回る', streak: 2 },
 
 
-{ key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', age: 25, terms: 2 },
-{ key: 'oldNoTitle', note: '26歳以上で、王座を保持していない', age: 26 },
-{ key: 'declined', note: '劣化で総合がピーク時より15以上下がった', dropFromPeak: 15 },
+{ key: 'losingStreak', note: '2連敗以上で、評価がその級の基準を下回る', text: '負けが込み、級の中で遅れを取っている', streak: 2 },
+
+
+{ key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', text: '勝ちから遠ざかっている', age: 25, terms: 2 },
+{ key: 'oldNoTitle', note: '26歳以上で、王座を保持していない', text: '王座に届かないまま、年齢を重ねた', age: 26 },
+{ key: 'declined', note: '劣化で総合がピーク時より15以上下がった', text: '体の衰えで、力が落ちてきた', dropFromPeak: 15 },
 ],
 hopelessRate: 0.05,
 hopelessTerms: 2,
@@ -865,6 +873,69 @@ titles: [
 };
 
 
+
+
+
+
+const labels = {
+
+condition: { hand: '拳の不調', retake: '受け直し', classChange: '階級変更', transfer: '移籍' },
+
+growthParts: {
+growthType: '成長型',
+gym: 'ジムと序列',
+seniors: '先輩',
+mode: 'モード',
+injury: '怪我',
+classChange: '階級変更',
+transfer: '移籍',
+age: '年齢',
+trust: '信頼',
+},
+growthPartOrder: ['growthType', 'gym', 'seniors', 'mode', 'injury', 'classChange', 'transfer', 'age', 'trust'],
+
+noFightReason: { buried: '埋もれで組まれず', injury: '怪我で休養', hand: '拳の不調で休養', retake: 'プロテストの受け直し' },
+
+licenses: { testExempt: 'プロテスト免除', classB: 'B級から始められる', classA: 'A級から始められる' },
+
+defenseOpponent: '指名挑戦者',
+
+milestones: {
+highschoolEnd: '高校卒業',
+proTestPass: 'プロテスト合格',
+classB: 'B級昇格',
+classA: 'A級昇格',
+ranked: 'ランカー入り',
+titleWin: '王座獲得',
+},
+
+growthStages: [
+{ key: 'highschool', label: '高校' },
+{ key: 'cb', label: 'C級・B級' },
+{ key: 'a', label: 'A級' },
+{ key: 'ranked', label: 'ランカー' },
+],
+
+twoNationalWins: '全国優勝2回',
+
+transferAt: { proDebut: 'プロ転向', classA: 'A級昇格' },
+
+injury: {
+lead: '次の期に響く怪我をしました',
+recovery: '回復力を上げるほど、怪我をしにくくなります',
+stopNote: '選手の体を守るための判断です',
+},
+
+advice: {
+hopeless: 'もう挑戦の声はかからない',
+championStays: 'ジムは離れない',
+leavesNext: '次に断ると、ジムを離れて引退になります',
+},
+
+unranked: '圏外',
+};
+
+
 Dopa.config = {
 version,
 storage,
@@ -899,6 +970,7 @@ career,
 aging,
 modes,
 result,
+labels,
 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/engine/config.js
@@ -1474,7 +1546,8 @@ gym.drawLottery = function (rng, key) {
 const def = gym.get(key);
 if (!def.lottery) return null;
 const row = rng.weighted(def.lottery);
-return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone };
+
+return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone, short: row.short };
 };
 
 
@@ -2348,13 +2421,18 @@ return term % Dopa.config.career.termsPerYear === 0;
 
 
 career.termLabel = function (st) {
+return career.termLabelAt(st.term, st.career.classKey === 'highschool');
+};
+
+
+career.termLabelAt = function (term, highschool) {
 const cfg = Dopa.config.career;
-const season = career.isSpring(st.term) ? '春' : '秋';
-if (st.career.classKey === 'highschool') {
-const year = Math.floor(st.term / cfg.termsPerYear) + 1;
+const season = career.isSpring(term) ? '春' : '秋';
+if (highschool) {
+const year = Math.floor(term / cfg.termsPerYear) + 1;
 return '高' + year + season;
 }
-return career.ageOf(st.term) + '歳 ' + season;
+return career.ageOf(term) + '歳 ' + season;
 };
 
 
@@ -2375,6 +2453,14 @@ return 'a';
 
 career.classDef = function (classKey) {
 return Dopa.util.find(Dopa.config.career.classes, classKey);
+};
+
+
+career.bestTitleLabel = function (key) {
+const def = career.titleDef(key);
+if (def) return def.label;
+const labels = Dopa.config.career.bestTitleLabels;
+return key === 'ranked' ? labels.ranked : labels.none;
 };
 
 career.titleDef = function (key) {
@@ -2466,7 +2552,7 @@ let nextGoal = null;
 if (c.title) nextGoal = career.titleDef(c.title).next ? career.titleDef(career.titleDef(c.title).next).label : '防衛';
 else if (c.ranked) nextGoal = career.titleDef(c.targetTitle).label;
 else if (c.classKey === 'highschool') nextGoal = 'プロテスト';
-else if (c.classKey === 'a') nextGoal = '国内ランカー';
+else if (c.classKey === 'a') nextGoal = Dopa.config.career.bestTitleLabels.ranked;
 else nextGoal = career.classDef(c.classKey) ? '昇格' : null;
 return { stage, nextGoal, chance: Dopa.util.round(career.challengeChance(st), 3) };
 };
@@ -2652,14 +2738,11 @@ genius: st.boxer.genius,
 record: Object.assign({}, st.career.record),
 bestStreak: st.career.bestStreak,
 bestTitle: st.career.bestTitle,
-bestTitleLabel: Dopa.career.titleDef(st.career.bestTitle)
-? Dopa.career.titleDef(st.career.bestTitle).label
-: st.career.bestTitle === 'ranked'
-? '国内ランカー'
-: 'ランカーに届かず',
+bestTitleLabel: Dopa.career.bestTitleLabel(st.career.bestTitle),
 defenses: st.career.defenses,
 titleClasses: st.career.titleClasses.slice(),
-rankHistory: st.career.rankHistory.slice(),
+
+rankHistory: st.career.rankHistory.map((h) => Object.assign({}, h, { label: record.rankTermLabel(h.term) })),
 fights: st.history.fights.slice(),
 injuries: st.history.injuries.slice(),
 refusals: st.career.refusals,
@@ -2671,7 +2754,37 @@ seniorRank,
 seniorsUsed: st.seniors.map((s) => ({ id: s.id, name: s.name })),
 inheritedPerks: st.history.inherited.slice(),
 titles: record.titles(st, records),
+
+proTest: record.proTestOf(st),
+bestTitleWeightClass: record.bestTitleWeightClassOf(st),
+bestTitleWeightClassLabel: weightClassLabel(record.bestTitleWeightClassOf(st)),
 };
+};
+
+function weightClassLabel(key) {
+const wc = key ? Dopa.weight.get(key) : null;
+return wc ? wc.label : null;
+}
+record.weightClassLabel = weightClassLabel;
+
+
+
+record.rankTermLabel = function (term) {
+return Dopa.career.termLabelAt(term, term < Dopa.config.career.highschoolTerms);
+};
+
+
+
+record.proTestOf = function (st) {
+const p = st.career && st.career.proTest;
+return p ? Object.assign({}, p) : null;
+};
+
+
+record.bestTitleWeightClassOf = function (st) {
+const c = st.career;
+if (!c || !Dopa.career.titleDef(c.bestTitle)) return null;
+return c.bestTitleWeightClass || null;
 };
 
 Dopa.record = record;
@@ -2728,6 +2841,9 @@ refusals: state.career.refusals,
 titles: Dopa.record.titles(state, state.records).map((t) => t.key),
 seniors: state.seniors.map((s) => s.id),
 inherited: state.history.inherited.slice(),
+
+bestTitleWeightClass: Dopa.record.bestTitleWeightClassOf(state),
+proTest: Dopa.record.proTestOf(state),
 };
 
 base.rank = Dopa.senior.rankOf(base);
@@ -3010,6 +3126,11 @@ refusals: 0,
 hopelessTerms: 0,
 winAfterRefusal: false,
 classChanges: 0,
+
+
+proTest: null,
+
+bestTitleWeightClass: null,
 };
 }
 
@@ -3029,9 +3150,16 @@ function reject(events, reason) {
 events.push({ type: 'rejected', reason });
 }
 
+
+
 function snapshot(st) {
+const history = st.setupHistory;
+const savedList = st.savedList;
+st.setupHistory = [];
+st.savedList = null;
 const copy = u().clone(st);
-copy.setupHistory = [];
+st.setupHistory = history;
+st.savedList = savedList;
 return copy;
 }
 
@@ -3048,9 +3176,11 @@ return;
 const history = st.setupHistory;
 
 const reroll = st.reroll;
+const savedList = st.savedList;
 for (const key of Object.keys(st)) delete st[key];
 Object.assign(st, u().clone(prev));
 st.setupHistory = history;
+st.savedList = savedList;
 if (reroll) st.reroll = reroll;
 }
 
@@ -3441,6 +3571,9 @@ history: [{ key: found.key, name: found.name, term: 0 }],
 };
 st.career = newCareer();
 st.setupHistory = [];
+
+
+st.savedList = [];
 st.queue = [];
 judgeGymRank(st, events, rng, true);
 advance(st);
@@ -3548,7 +3681,7 @@ let lottery = null;
 if (gymDef.lottery) {
 lottery = Dopa.gym.drawLottery(rng, st.gym.key);
 st.gym.lottery = lottery;
-events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training });
+events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training, short: lottery.short });
 } else {
 st.gym.lottery = null;
 }
@@ -3616,7 +3749,12 @@ runAmateur(st, events, rng, mode);
 fightResultKey = runProFight(st, events, rng, mode);
 } else {
 st.career.noWinTerms += 1;
-events.push({ type: 'fightResult', result: 'noFight', reason: noFightReason });
+events.push({
+type: 'fightResult',
+result: 'noFight',
+reason: noFightReason,
+reasonLabel: config.labels.noFightReason[noFightReason],
+});
 }
 
 
@@ -3873,7 +4011,10 @@ c.nextFight = null;
 const titleKey = titleAtStake;
 if (outcome.won) {
 c.title = titleKey;
+const bestBefore = c.bestTitle;
 c.bestTitle = betterTitle(c.bestTitle, titleKey);
+
+if (c.bestTitle !== bestBefore) c.bestTitleWeightClass = st.boxer.weightClass;
 c.titleWins += 1;
 c.defendChosen = false;
 c.titleChoiceMark = null;
@@ -3915,6 +4056,7 @@ title: lost,
 titleLabel: Dopa.career.titleDef(lost).label,
 weightClass: st.boxer.weightClass,
 defenses: c.defenses,
+rankAfter: c.rankPos,
 });
 }
 }
@@ -3960,7 +4102,8 @@ cfg().career.ranking.entryPosition
 }
 nextPending.injuryLabel = hurt.label;
 
-if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
+
+if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note, at });
 return false;
 }
 
@@ -4102,13 +4245,17 @@ function doProTest(st, events, rng, mode) {
 const config = cfg();
 const c = st.career;
 c.retake = false;
+
+const taken = c.proTest ? c.proTest.taken : 0;
 if (c.license) {
+c.proTest = { taken, passed: true, exempt: true, total: null, need: mode.proTestTotal };
 const startClass = licenseToClass(c.license);
 enqueue(st, 'proTest', { passed: true, exempt: true, license: c.license, startClass });
 events.push({ type: 'proTestResult', passed: true, exempt: true, license: c.license, startClass });
 return;
 }
 const total = u().total(st.abilities);
+c.proTest = { taken: taken + 1, passed: total >= mode.proTestTotal, exempt: false, total: u().show(total), need: mode.proTestTotal };
 if (total >= mode.proTestTotal) {
 enqueue(st, 'proTest', { passed: true, exempt: false, license: null, startClass: 'c', total: u().show(total) });
 events.push({ type: 'proTestResult', passed: true, exempt: false, startClass: 'c', total: u().show(total) });
@@ -4564,10 +4711,14 @@ trainingRate: p.trainingRate,
 noFight: !amateur && !!p.noFight,
 });
 }
-if (p.handInjury && !amateur) out.push({ key: 'hand', noFight: true });
-if (st.career.retake) out.push({ key: 'retake', noFight: true });
-if (p.classChangeTerm) out.push({ key: 'classChange', trainingRate: config.classShift.changeTrainingRate });
-if (p.transferTerm) out.push({ key: 'transfer', trainingRate: config.gymTransfer.trainingRate });
+
+const said = config.labels.condition;
+if (p.handInjury && !amateur) out.push({ key: 'hand', noFight: true, label: said.hand });
+if (st.career.retake) out.push({ key: 'retake', noFight: true, label: said.retake });
+if (p.classChangeTerm) {
+out.push({ key: 'classChange', trainingRate: config.classShift.changeTrainingRate, label: said.classChange });
+}
+if (p.transferTerm) out.push({ key: 'transfer', trainingRate: config.gymTransfer.trainingRate, label: said.transfer });
 return out;
 }
 
@@ -4626,6 +4777,21 @@ const seed = state && state.seed !== undefined ? state.seed : 1;
 return Dopa.boxer.nameAt(seed, n);
 };
 
+
+
+function seniorExtras(s) {
+const rec = s.record || {};
+const wc = typeof s.bestTitleWeightClass === 'string' && Dopa.weight.get(s.bestTitleWeightClass) ? s.bestTitleWeightClass : null;
+return {
+record: { w: rec.w || 0, l: rec.l || 0, d: rec.d || 0, ko: rec.ko || 0 },
+createdAt: typeof s.createdAt === 'string' ? s.createdAt : null,
+bestTitleLabel: Dopa.career.bestTitleLabel(s.bestTitle),
+bestTitleWeightClass: wc,
+bestTitleWeightClassLabel: Dopa.record.weightClassLabel(wc),
+perksDetail: perkViews(s.perks || []),
+};
+}
+
 function buildChoices(st) {
 const config = cfg();
 switch (st.phase) {
@@ -4662,7 +4828,7 @@ penalty: shift,
 };
 });
 case 'seniors':
-return st.savedList.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
+return st.savedList.map((s) => Object.assign(Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s), seniorExtras(s)));
 case 'gym':
 return st.gymCandidates.map((c) => {
 const def = Dopa.gym.get(c.key);

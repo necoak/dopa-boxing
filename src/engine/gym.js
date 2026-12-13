@@ -129,7 +129,8 @@
     const def = gym.get(key);
     if (!def.lottery) return null;
     const row = rng.weighted(def.lottery);
-    return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone };
+    // short は当たり年の短い名前（docs/api.md 7節 L5。T-221）
+    return { key: row.key, label: row.label, training: row.training, enterZone: !!row.enterZone, short: row.short };
   };
 
   // 根性ジムの練習倍率（企画書「根性ジムの練習倍率」）

@@ -221,9 +221,10 @@
   const growthTypes = [
     // byStage は T-117 で入れ替えた。高校とC級・B級を厚く、ランカー以降を薄くしないと、
     // 王座に届くのが28歳より後になり、I12（スピン数）と I15（防衛回数）が外れる
-    { key: 'early', label: '早熟', rate: 0.30, byStage: { highschool: 1.7, cb: 1.4, a: 0.7, ranked: 0.35 } },
-    { key: 'normal', label: '普通', rate: 0.45, byStage: { highschool: 1.4, cb: 1.5, a: 1.0, ranked: 0.55 } },
-    { key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 1.0, cb: 1.0, a: 1.4, ranked: 1.1 } },
+    // note は画面に出す1行（docs/api.md 7節 L10。T-221）
+    { key: 'early', label: '早熟', rate: 0.30, byStage: { highschool: 1.7, cb: 1.4, a: 0.7, ranked: 0.35 }, note: '高校で伸び、A級から伸びが落ちる型' },
+    { key: 'normal', label: '普通', rate: 0.45, byStage: { highschool: 1.4, cb: 1.5, a: 1.0, ranked: 0.55 }, note: 'C級・B級でいちばん伸びる型' },
+    { key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 1.0, cb: 1.0, a: 1.4, ranked: 1.1 }, note: 'A級とランカーで巻き返す型' },
   ];
 
   // =========================================================================
@@ -303,9 +304,10 @@
       hasRank: false,
       // 毎期の当たり年の抽選（企画書「出稽古ジムの当たり年」）
       lottery: [
-        { key: 'jackpot', label: '名トレーナーが出稽古に来た', rate: 0.15, training: 1.8, enterZone: true },
-        { key: 'normal', label: 'ふつうの期', rate: 0.45, training: 1.0 },
-        { key: 'miss', label: '会長が興行で大損した', rate: 0.40, training: 0.5 },
+        // short は当たり年の短い名前（docs/api.md 7節 L5。T-221）
+        { key: 'jackpot', label: '名トレーナーが出稽古に来た', short: '大当たり', rate: 0.15, training: 1.8, enterZone: true },
+        { key: 'normal', label: 'ふつうの期', short: 'ふつう', rate: 0.45, training: 1.0 },
+        { key: 'miss', label: '会長が興行で大損した', short: '外れ', rate: 0.40, training: 0.5 },
       ],
       insight: 2.0,
       matchmaking: 0.7,
@@ -339,9 +341,10 @@
     logisticScale: 4.5,
     aceKeepsUntilClassUp: true, // エースは一度取れば級が上がるまで外れない
     // 埋もれ：良い興行と良い相手が先に上位へ回る（練習の崖ではなくマッチメイクの後回し。D-039）
-    buried: { opponentBonus: 2, noFightRate: 0.25, matchmaking: 0.45 },
-    second: { opponentBonus: 0, matchmaking: 0.95 },
-    ace: { opponentBonus: -2, matchmaking: 1.0 }, // エース：相手を選べる
+    // label は序列の立場の表示名（docs/api.md 7節 L2。T-221）
+    buried: { label: '埋もれ', opponentBonus: 2, noFightRate: 0.25, matchmaking: 0.45 },
+    second: { label: '二番手', opponentBonus: 0, matchmaking: 0.95 },
+    ace: { label: 'エース', opponentBonus: -2, matchmaking: 1.0 }, // エース：相手を選べる
   };
 
   // ジムの移籍（企画書「ジムの移籍」）
@@ -602,6 +605,9 @@
       { key: 'pacific', label: '環太平洋王座', fight: 'titlePacific', wall: 'pacificWall', next: 'world' },
       { key: 'world', label: '世界王座', fight: 'titleWorld', wall: 'worldWall', next: null },
     ],
+    // 王座に届かなかった最高位の表示名（docs/api.md 7節 L1。T-221）。王座は titles の label。
+    // 結果カードと先輩選択の bestTitleLabel、A級の次の目標（progress.nextGoal）がここから作る
+    bestTitleLabels: { none: 'ランカーに届かず', ranked: '国内ランカー' },
     // 王座を保持している間、何回の防衛ごとに選択（防衛／返上して上へ／階級／勇退）を出し直すか。
     // 0 なら出し直さない。毎期は聞かない（企画書 V2）が、0 にすると道が閉じる
     titleChoiceEvery: 2,
@@ -611,12 +617,14 @@
     advice: {
       maxRefusals: 3, // 3回断るとジムを離れて引退
       conditions: [
-        { key: 'losingStreak', note: '2連敗以上で、評価がその級の基準を下回る', streak: 2 },
+        // text は画面に出せる言い方（docs/api.md 7節 L14。T-221。「評価」の語とモードでずれる年齢の数を入れない）。
+        // note は内部の説明
+        { key: 'losingStreak', note: '2連敗以上で、評価がその級の基準を下回る', text: '負けが込み、級の中で遅れを取っている', streak: 2 },
         // 年齢は T-117 で 28→26、30→28 に下げた。28歳・30歳では1プレイが25スピンを超え、
         // I12（中央値16〜22）と I13（引退年齢の中央値26〜30）を外れる
-        { key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', age: 25, terms: 2 },
-        { key: 'oldNoTitle', note: '26歳以上で、王座を保持していない', age: 26 },
-        { key: 'declined', note: '劣化で総合がピーク時より15以上下がった', dropFromPeak: 15 },
+        { key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', text: '勝ちから遠ざかっている', age: 25, terms: 2 },
+        { key: 'oldNoTitle', note: '26歳以上で、王座を保持していない', text: '王座に届かないまま、年齢を重ねた', age: 26 },
+        { key: 'declined', note: '劣化で総合がピーク時より15以上下がった', text: '体の衰えで、力が落ちてきた', dropFromPeak: 15 },
       ],
       hopelessRate: 0.05, // 2期続けてこの見込み未満なら「もう声はかからない」と言い切る
       hopelessTerms: 2, // 上の「2期続けて」（T-202 の E2。view.current.hopeless だけが読む）
@@ -775,6 +783,69 @@
   };
 
   // =========================================================================
+  // 画面に出す言い方（docs/api.md 7節 L3〜L16。T-221、D-088）
+  // =========================================================================
+  // 表示名だけの入れ物。ゲームの計算には使わない。値は T-221 の時点で画面（src/ui/）が持っていた
+  // 言い方と1文字も違えない（T-222 で差し替えても見た目が変わらないように）
+  const labels = {
+    // L3：view.condition の言い方（injury は injury.severity の label のまま）
+    condition: { hand: '拳の不調', retake: '受け直し', classChange: '階級変更', transfer: '移籍' },
+    // L4：伸びの内訳（growthDetail の parts）の行の名前と並び
+    growthParts: {
+      growthType: '成長型',
+      gym: 'ジムと序列',
+      seniors: '先輩',
+      mode: 'モード',
+      injury: '怪我',
+      classChange: '階級変更',
+      transfer: '移籍',
+      age: '年齢',
+      trust: '信頼',
+    },
+    growthPartOrder: ['growthType', 'gym', 'seniors', 'mode', 'injury', 'classChange', 'transfer', 'age', 'trust'],
+    // L6：試合のない期の理由（fightResult の reasonLabel）
+    noFightReason: { buried: '埋もれで組まれず', injury: '怪我で休養', hand: '拳の不調で休養', retake: 'プロテストの受け直し' },
+    // L7：ライセンス
+    licenses: { testExempt: 'プロテスト免除', classB: 'B級から始められる', classA: 'A級から始められる' },
+    // L8：防衛戦の相手の呼び方
+    defenseOpponent: '指名挑戦者',
+    // L9：節目の名前（perks.milestones の key）
+    milestones: {
+      highschoolEnd: '高校卒業',
+      proTestPass: 'プロテスト合格',
+      classB: 'B級昇格',
+      classA: 'A級昇格',
+      ranked: 'ランカー入り',
+      titleWin: '王座獲得',
+    },
+    // L10：成長型の時期（growthTypes の byStage の key）の並びと名前
+    growthStages: [
+      { key: 'highschool', label: '高校' },
+      { key: 'cb', label: 'C級・B級' },
+      { key: 'a', label: 'A級' },
+      { key: 'ranked', label: 'ランカー' },
+    ],
+    // L11：A級ライセンスの理由
+    twoNationalWins: '全国優勝2回',
+    // L12：移籍の話のきっかけ（局面 transfer の view.current.at）
+    transferAt: { proDebut: 'プロ転向', classA: 'A級昇格' },
+    // L13：怪我の知らせの決まった1行
+    injury: {
+      lead: '次の期に響く怪我をしました',
+      recovery: '回復力を上げるほど、怪我をしにくくなります',
+      stopNote: '選手の体を守るための判断です',
+    },
+    // L14：引退勧告の決まった言い方（勧告の理由は career.advice.conditions の text）
+    advice: {
+      hopeless: 'もう挑戦の声はかからない',
+      championStays: 'ジムは離れない',
+      leavesNext: '次に断ると、ジムを離れて引退になります',
+    },
+    // L16：順位のない期の言い方（view.result.rankHistory）
+    unranked: '圏外',
+  };
+
+  // =========================================================================
   Dopa.config = {
     version,
     storage,
@@ -809,5 +880,6 @@
     aging,
     modes,
     result,
+    labels,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

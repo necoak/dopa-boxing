@@ -379,10 +379,11 @@ test('T-202 E4: キャリアの前は []。要素は表の順で、key ごとに
   }
   const keysOf = {
     injury: ['key', 'severity', 'label', 'trainingRate', 'noFight'],
-    hand: ['key', 'noFight'],
-    retake: ['key', 'noFight'],
-    classChange: ['key', 'trainingRate'],
-    transfer: ['key', 'trainingRate'],
+    // label は T-221 で足した（docs/api.md 7節 L15。L3 の言い方）
+    hand: ['key', 'noFight', 'label'],
+    retake: ['key', 'noFight', 'label'],
+    classChange: ['key', 'trainingRate', 'label'],
+    transfer: ['key', 'trainingRate', 'label'],
   };
   for (const s of termSpins()) {
     const cond = Dopa.engine.view(s.before).condition;

@@ -102,14 +102,11 @@
       record: Object.assign({}, st.career.record),
       bestStreak: st.career.bestStreak,
       bestTitle: st.career.bestTitle,
-      bestTitleLabel: Dopa.career.titleDef(st.career.bestTitle)
-        ? Dopa.career.titleDef(st.career.bestTitle).label
-        : st.career.bestTitle === 'ranked'
-          ? '国内ランカー'
-          : 'ランカーに届かず',
+      bestTitleLabel: Dopa.career.bestTitleLabel(st.career.bestTitle),
       defenses: st.career.defenses,
       titleClasses: st.career.titleClasses.slice(),
-      rankHistory: st.career.rankHistory.slice(),
+      // 各期に呼び方 label を足す（docs/api.md 7節 L16。T-221。view.boxer.label と同じ言い方）
+      rankHistory: st.career.rankHistory.map((h) => Object.assign({}, h, { label: record.rankTermLabel(h.term) })),
       fights: st.history.fights.slice(),
       injuries: st.history.injuries.slice(),
       refusals: st.career.refusals,
@@ -121,7 +118,37 @@
       seniorsUsed: st.seniors.map((s) => ({ id: s.id, name: s.name })),
       inheritedPerks: st.history.inherited.slice(),
       titles: record.titles(st, records),
+      // M2 の宿題で足したもの（docs/api.md 7節 L16・L17。T-221）
+      proTest: record.proTestOf(st),
+      bestTitleWeightClass: record.bestTitleWeightClassOf(st),
+      bestTitleWeightClassLabel: weightClassLabel(record.bestTitleWeightClassOf(st)),
     };
+  };
+
+  function weightClassLabel(key) {
+    const wc = key ? Dopa.weight.get(key) : null;
+    return wc ? wc.label : null;
+  }
+  record.weightClassLabel = weightClassLabel;
+
+  // rankHistory の期の呼び方。ランキングの推移の最初の1件だけが高校の期（期 0。高校の期は順位が動かないので、
+  // それより後の高校の期は入らない）。高校の期かどうかは期の数で決める（T-221 の L16）
+  record.rankTermLabel = function (term) {
+    return Dopa.career.termLabelAt(term, term < Dopa.config.career.highschoolTerms);
+  };
+
+  // プロテストの記録（{ taken, passed, exempt, total, need } か null。docs/api.md 7節 L16）。
+  // 高校のうちに引退してプロテストに届かなかった選手は null
+  record.proTestOf = function (st) {
+    const p = st.career && st.career.proTest;
+    return p ? Object.assign({}, p) : null;
+  };
+
+  // 最高位の王座を獲った階級（最高位が王座でなければ null。docs/api.md 7節 L17）
+  record.bestTitleWeightClassOf = function (st) {
+    const c = st.career;
+    if (!c || !Dopa.career.titleDef(c.bestTitle)) return null;
+    return c.bestTitleWeightClass || null;
   };
 
   Dopa.record = record;

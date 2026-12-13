@@ -20,13 +20,18 @@
 
   // 期の呼び方（画面に出す短い名前）
   career.termLabel = function (st) {
+    return career.termLabelAt(st.term, st.career.classKey === 'highschool');
+  };
+
+  // 期と「高校の期か」から呼び方を作る（termLabel と同じ言い方。結果カードの rankHistory の label。T-221 の L16）
+  career.termLabelAt = function (term, highschool) {
     const cfg = Dopa.config.career;
-    const season = career.isSpring(st.term) ? '春' : '秋';
-    if (st.career.classKey === 'highschool') {
-      const year = Math.floor(st.term / cfg.termsPerYear) + 1;
+    const season = career.isSpring(term) ? '春' : '秋';
+    if (highschool) {
+      const year = Math.floor(term / cfg.termsPerYear) + 1;
       return '高' + year + season;
     }
-    return career.ageOf(st.term) + '歳 ' + season;
+    return career.ageOf(term) + '歳 ' + season;
   };
 
   // 段階（成長型・序列の基準・引退勧告の基準に使う）
@@ -47,6 +52,14 @@
 
   career.classDef = function (classKey) {
     return Dopa.util.find(Dopa.config.career.classes, classKey);
+  };
+
+  // 最高位の表示名（docs/api.md 7節 L1。T-221）。王座は titles の label、届かなかったら bestTitleLabels
+  career.bestTitleLabel = function (key) {
+    const def = career.titleDef(key);
+    if (def) return def.label;
+    const labels = Dopa.config.career.bestTitleLabels;
+    return key === 'ranked' ? labels.ranked : labels.none;
   };
 
   career.titleDef = function (key) {
@@ -138,7 +151,7 @@
     if (c.title) nextGoal = career.titleDef(c.title).next ? career.titleDef(career.titleDef(c.title).next).label : '防衛';
     else if (c.ranked) nextGoal = career.titleDef(c.targetTitle).label;
     else if (c.classKey === 'highschool') nextGoal = 'プロテスト';
-    else if (c.classKey === 'a') nextGoal = '国内ランカー';
+    else if (c.classKey === 'a') nextGoal = Dopa.config.career.bestTitleLabels.ranked;
     else nextGoal = career.classDef(c.classKey) ? '昇格' : null;
     return { stage, nextGoal, chance: Dopa.util.round(career.challengeChance(st), 3) };
   };

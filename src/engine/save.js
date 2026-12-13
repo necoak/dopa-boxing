@@ -46,6 +46,9 @@
       titles: Dopa.record.titles(state, state.records).map((t) => t.key),
       seniors: state.seniors.map((s) => s.id),
       inherited: state.history.inherited.slice(),
+      // M2 の宿題で足したもの（docs/api.md 8節、7節 L16・L17。T-221）。ない古い記録も isValid は通す（null として読む）
+      bestTitleWeightClass: Dopa.record.bestTitleWeightClassOf(state),
+      proTest: Dopa.record.proTestOf(state),
     };
     // 先輩としての評価ランク（企画書「成長ボーナス」）
     base.rank = Dopa.senior.rankOf(base);

@@ -139,6 +139,11 @@
       hopelessTerms: 0,
       winAfterRefusal: false,
       classChanges: 0,
+      // M2 の宿題で足したもの（T-221。結果カードと保存の記録が読む。ほかの規則には効かない）
+      // proTest：プロテストの記録 { taken, passed, exempt, total, need }（docs/api.md 7節 L16）。受けるまで null
+      proTest: null,
+      // bestTitleWeightClass：最高位の王座を獲った階級（docs/api.md 7節 L17）。最高位が上がったときに書く
+      bestTitleWeightClass: null,
     };
   }
 
@@ -158,9 +163,16 @@
     events.push({ type: 'rejected', reason });
   }
 
+  // 写しには、保存した選手の配列（savedList）を持たない（docs/api.md 7節 L19。T-221）。
+  // 始めるまでのあいだ savedList は変わらないので、goBack はいまの savedList をそのまま残す
   function snapshot(st) {
+    const history = st.setupHistory;
+    const savedList = st.savedList;
+    st.setupHistory = [];
+    st.savedList = null;
     const copy = u().clone(st);
-    copy.setupHistory = [];
+    st.setupHistory = history;
+    st.savedList = savedList;
     return copy;
   }
 
@@ -177,9 +189,11 @@
     const history = st.setupHistory;
     // 引き直しの回数と最後に引いた結果は、戻っても戻さない（企画書3節「前の結果には戻れない」、D-061・D-065）
     const reroll = st.reroll;
+    const savedList = st.savedList;
     for (const key of Object.keys(st)) delete st[key];
     Object.assign(st, u().clone(prev));
     st.setupHistory = history;
+    st.savedList = savedList;
     if (reroll) st.reroll = reroll;
   }
 
@@ -570,6 +584,9 @@
     };
     st.career = newCareer();
     st.setupHistory = [];
+    // 1期目が始まると戻れない。保存した選手の配列はもう読まない（先輩は st.seniors に写してある）ので空にする
+    // （docs/api.md 7節 L19。T-221。読むのは onChooseSeniors と局面 seniors の view.choices だけ）
+    st.savedList = [];
     st.queue = [];
     judgeGymRank(st, events, rng, true);
     advance(st);
@@ -677,7 +694,7 @@
     if (gymDef.lottery) {
       lottery = Dopa.gym.drawLottery(rng, st.gym.key);
       st.gym.lottery = lottery;
-      events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training });
+      events.push({ type: 'gymLottery', key: lottery.key, label: lottery.label, training: lottery.training, short: lottery.short });
     } else {
       st.gym.lottery = null;
     }
@@ -745,7 +762,12 @@
       fightResultKey = runProFight(st, events, rng, mode);
     } else {
       st.career.noWinTerms += 1;
-      events.push({ type: 'fightResult', result: 'noFight', reason: noFightReason });
+      events.push({
+        type: 'fightResult',
+        result: 'noFight',
+        reason: noFightReason,
+        reasonLabel: config.labels.noFightReason[noFightReason], // L6（T-221）
+      });
     }
 
     // ピークの総合（引退勧告の条件4に使う）
@@ -1002,7 +1024,10 @@
       const titleKey = titleAtStake;
       if (outcome.won) {
         c.title = titleKey;
+        const bestBefore = c.bestTitle;
         c.bestTitle = betterTitle(c.bestTitle, titleKey);
+        // 最高位が上がったときの階級を残す（L17。T-221）。同じ格の王座を別の階級で獲っても、最初の階級のまま
+        if (c.bestTitle !== bestBefore) c.bestTitleWeightClass = st.boxer.weightClass;
         c.titleWins += 1;
         c.defendChosen = false;
         c.titleChoiceMark = null;
@@ -1044,6 +1069,7 @@
           titleLabel: Dopa.career.titleDef(lost).label,
           weightClass: st.boxer.weightClass,
           defenses: c.defenses,
+          rankAfter: c.rankPos, // 王座を失ったあとの順位（L19。T-221）
         });
       }
     }
@@ -1089,7 +1115,8 @@
     }
     nextPending.injuryLabel = hurt.label;
     // 中傷・重傷は1画面出す（企画書「怪我の知らせ」。軽傷は帯だけ）
-    if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
+    // at（試合のあとか練習のあとか）は局面 injury の view.current.at になる（L15。T-221）
+    if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note, at });
     return false;
   }
 
@@ -1231,13 +1258,17 @@
     const config = cfg();
     const c = st.career;
     c.retake = false;
+    // プロテストの記録（L16。T-221）。taken は受けた回数（合格した回を含む。免除は 0）
+    const taken = c.proTest ? c.proTest.taken : 0;
     if (c.license) {
+      c.proTest = { taken, passed: true, exempt: true, total: null, need: mode.proTestTotal };
       const startClass = licenseToClass(c.license);
       enqueue(st, 'proTest', { passed: true, exempt: true, license: c.license, startClass });
       events.push({ type: 'proTestResult', passed: true, exempt: true, license: c.license, startClass });
       return;
     }
     const total = u().total(st.abilities);
+    c.proTest = { taken: taken + 1, passed: total >= mode.proTestTotal, exempt: false, total: u().show(total), need: mode.proTestTotal };
     if (total >= mode.proTestTotal) {
       enqueue(st, 'proTest', { passed: true, exempt: false, license: null, startClass: 'c', total: u().show(total) });
       events.push({ type: 'proTestResult', passed: true, exempt: false, startClass: 'c', total: u().show(total) });
@@ -1693,10 +1724,14 @@
         noFight: !amateur && !!p.noFight,
       });
     }
-    if (p.handInjury && !amateur) out.push({ key: 'hand', noFight: true });
-    if (st.career.retake) out.push({ key: 'retake', noFight: true });
-    if (p.classChangeTerm) out.push({ key: 'classChange', trainingRate: config.classShift.changeTrainingRate });
-    if (p.transferTerm) out.push({ key: 'transfer', trainingRate: config.gymTransfer.trainingRate });
+    // label は L3 の言い方（L15。T-221）
+    const said = config.labels.condition;
+    if (p.handInjury && !amateur) out.push({ key: 'hand', noFight: true, label: said.hand });
+    if (st.career.retake) out.push({ key: 'retake', noFight: true, label: said.retake });
+    if (p.classChangeTerm) {
+      out.push({ key: 'classChange', trainingRate: config.classShift.changeTrainingRate, label: said.classChange });
+    }
+    if (p.transferTerm) out.push({ key: 'transfer', trainingRate: config.gymTransfer.trainingRate, label: said.transfer });
     return out;
   }
 
@@ -1755,6 +1790,21 @@
     return Dopa.boxer.nameAt(seed, n);
   };
 
+  // 局面 seniors の view.choices に足すもの（docs/api.md 7節 L18。T-221）。記録から作るだけで、state も乱数も変えない。
+  // st.seniors（連れていく先輩の写し）には入れない
+  function seniorExtras(s) {
+    const rec = s.record || {};
+    const wc = typeof s.bestTitleWeightClass === 'string' && Dopa.weight.get(s.bestTitleWeightClass) ? s.bestTitleWeightClass : null;
+    return {
+      record: { w: rec.w || 0, l: rec.l || 0, d: rec.d || 0, ko: rec.ko || 0 },
+      createdAt: typeof s.createdAt === 'string' ? s.createdAt : null,
+      bestTitleLabel: Dopa.career.bestTitleLabel(s.bestTitle),
+      bestTitleWeightClass: wc,
+      bestTitleWeightClassLabel: Dopa.record.weightClassLabel(wc),
+      perksDetail: perkViews(s.perks || []),
+    };
+  }
+
   function buildChoices(st) {
     const config = cfg();
     switch (st.phase) {
@@ -1791,7 +1841,7 @@
           };
         });
       case 'seniors':
-        return st.savedList.map((s) => Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s));
+        return st.savedList.map((s) => Object.assign(Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s), seniorExtras(s)));
       case 'gym':
         return st.gymCandidates.map((c) => {
           const def = Dopa.gym.get(c.key);
