@@ -1,0 +1,156 @@
+/* 序列の発表の画面（T-207）。プレイ中の画面（360×560 にも収める）。
+   立場の札（エースは金、二番手は青、埋もれは灰）、練習と試合への効き方、いちばん下に「次へ」（主ボタン）。
+   画面を移ってきたときだけ、--gymrank-auto の時間でタップなしに次へ進む（screen-gymrank.js）。そのときだけ残り時間の帯を出す。 */
+
+:root {
+  /* タップなしで次へ進むまでの時間（T-207。config に画面の時間がないので、見た目の値としてここに置く） */
+  --gymrank-auto: 1800ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --gymrank-auto: 900ms; }
+}
+
+.gymrank-gym {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.gymrank-gym-name {
+  white-space: nowrap;
+}
+
+.gymrank-gym-kind {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.gymrank-lead {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: var(--fs-label);
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+/* 立場の札 */
+.gymrank-badge {
+  align-self: center;
+  margin: 6px 0 0;
+  padding: 4px 28px;
+  border: 3px solid var(--ink-weak);
+  border-radius: 12px;
+  color: var(--ink-weak);
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.rank-ace .gymrank-badge {
+  border-color: var(--gold);
+  background: #fbf3e2;
+  color: var(--gold);
+}
+
+.rank-second .gymrank-badge {
+  border-color: var(--blue);
+  background: #eef3fa;
+  color: var(--blue);
+}
+
+.rank-buried .gymrank-badge {
+  border-color: #8792a0;
+  background: #eef0f3;
+  color: var(--ink-weak);
+}
+
+.gymrank-say {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 練習と試合への効き方 */
+.gymrank-effects {
+  margin: 12px 0 0;
+  padding: 6px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+}
+
+.gymrank-effect {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.gymrank-effect + .gymrank-effect {
+  border-top: 1px solid #e3e8ee;
+}
+
+.gymrank-effect dt {
+  flex: none;
+  width: 5.2em;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.gymrank-effect dd {
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.gymrank-effect[data-effect="training"] dd {
+  font-size: 17px;
+}
+
+.gymrank-keep {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+/* 残り時間の帯（自動で進むときだけ出す。?screen= では出さない） */
+.gymrank-timer {
+  height: 4px;
+  margin: 6px 0 0;
+  border-radius: 2px;
+  background: #e3e8ee;
+  overflow: hidden;
+}
+
+.gymrank-timer-fill {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  transform-origin: left center;
+  animation: gymrank-timer var(--gymrank-auto) linear forwards;
+}
+
+@keyframes gymrank-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}

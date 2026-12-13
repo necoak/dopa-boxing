@@ -52,6 +52,13 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'seniors',
     'seniors:three',
     'seniors:full',
+    'gym',
+    'gym:special',
+    'gym:confirm',
+    'gym:town-confirm',
+    'gymrank',
+    'gymrank:second',
+    'gymrank:buried',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -62,6 +69,8 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('weight')), ['single']);
   assert.deepEqual(plain(P.names('classchange')), ['promote', 'vacate']);
   assert.deepEqual(plain(P.names('seniors')), ['three', 'full']);
+  assert.deepEqual(plain(P.names('gym')), ['special', 'confirm', 'town-confirm']);
+  assert.deepEqual(plain(P.names('gymrank')), ['second', 'buried']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -260,4 +269,47 @@ test('画面のファイルが見本の一覧から見本名を登録してい�
     assert.ok(code.includes(`ui.presets.names('${screen}')`), `${file} が ui.presets.names('${screen}') で見本を登録していない`);
     assert.ok(order.indexOf(file) > at, `${file} が order.json で presets.js より前にある`);
   }
+});
+
+test('ジム選択と序列の発表の見本（T-207）', () => {
+  const run = (screen, preset) => P.run(P.find(screen, preset));
+  const keys = (v) => plain(v.choices.map((c) => c.key));
+  const byKey = (v, k) => v.choices.find((c) => c.key === k);
+
+  const base = run('gym', null);
+  assert.equal(base.view.phase, 'gym');
+  assert.deepEqual(keys(base.view), ['town', 'rich', 'science'], 'gym は町ジム・金満ジム・科学ジム');
+  assert.equal(byKey(base.view, 'town').needsConfirm, false);
+  assert.equal(byKey(base.view, 'rich').needsConfirm, true);
+  assert.ok(typeof byKey(base.view, 'town').aceChance === 'number' && typeof byKey(base.view, 'rich').aceChance === 'number', '町ジムと金満ジムに目安がある');
+  assert.equal(byKey(base.view, 'science').aceChance, null, '科学ジムに目安はない');
+  assert.ok(Dopa.engine.actions(base.state).some((a) => a.type === 'back'), 'ジム選択から「戻る」で先輩選択へ戻れる');
+  assert.equal(base.armed, null);
+  const back = Dopa.engine.apply(base.state, { type: 'back' });
+  assert.equal(back.state.phase, 'seniors', '「戻る」の先が先輩選択');
+
+  const special = run('gym', 'special');
+  assert.deepEqual(keys(special.view), ['town', 'spirit', 'nomad'], 'gym:special は根性ジムと出稽古ジムが候補');
+  assert.equal(byKey(special.view, 'spirit').stars.training, null);
+  assert.equal(byKey(special.view, 'nomad').stars.training, null);
+  assert.equal(typeof byKey(special.view, 'spirit').trainingRate, 'number', '根性ジムに練習倍率がある');
+
+  const confirm = run('gym', 'confirm');
+  assert.equal(confirm.armed, 'rich', 'gym:confirm は金満ジムを1回押した');
+  assert.deepEqual(plain(confirm.state), plain(base.state), 'gym:confirm のエンジンの状態は gym と同じ');
+
+  const town = run('gym', 'town-confirm');
+  assert.equal(byKey(town.view, 'town').needsConfirm, true, 'gym:town-confirm は町ジムにも確認が要る');
+  assert.ok(town.view.choices.some((c) => !c.needsConfirm), 'gym:town-confirm に確認の要らないジムがある');
+
+  const ranks = [[null, 'ace'], ['second', 'second'], ['buried', 'buried']];
+  for (const [preset, rank] of ranks) {
+    const out = run('gymrank', preset);
+    assert.equal(out.view.phase, 'rankAnnounce');
+    assert.equal(out.view.current.rank, rank, `gymrank${preset ? ':' + preset : ''} の立場`);
+    assert.equal(out.view.gym.rank, rank);
+    assert.equal(typeof out.view.gym.trainingRate, 'number');
+    assert.deepEqual(plain(Dopa.engine.actions(out.state)), [{ type: 'next' }], '序列の発表は next だけ（「戻る」はない）');
+  }
+  assert.ok(Dopa.config.gymRank.buried.noFightRate > 0, '埋もれに試合が組まれない期がある');
 });

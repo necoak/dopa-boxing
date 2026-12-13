@@ -6,7 +6,7 @@
 // 画面の足し方（あとのタスクはこの形に合わせる）
 //   src/ui/screen-画面名.js で
 //     Dopa.ui.registerScreen('画面名', {
-//       render: function (root, ctx) { ... },   // root は #app。ctx は { screen, preset, params, config, game }
+//       render: function (root, ctx) { ... },   // root は #app。ctx は { screen, preset, params, config, game, boot }
 //       presets: ['見本名', ...],               // 名前のある見本（?screen=画面名&preset=見本名）。なければ省く
 //     });
 //   を呼ぶ。src/ui/order.json では、このファイルより後ろに置く（起動は DOMContentLoaded で行うので、
@@ -111,7 +111,9 @@
     // 見本が狙った局面に届かなければ例外にし、data-ready="error" を立てる
     const draw = def && function (node, ctx) {
       if (ui.presets && typeof ui.presets.load === 'function') ui.presets.load(screen, preset);
-      return def.render(node, ctx);
+      // ctx.boot：起動のとき（URL から開いた画面）だけ true。ui.show で移った先では立たない。
+      // 自動で先へ進む画面（序列の発表。T-207）は、これが立っていれば進まない（K3）
+      return def.render(node, Object.assign({}, ctx, { boot: true }));
     };
     const failure = paint(root, screen, known ? null : want, preset, draw);
     // 画面の描画で例外が出ても自己テストは走らせ、結果を DOM に残す（src/ui/selftest.js。検査用の1枚にだけ入る）

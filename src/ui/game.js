@@ -26,6 +26,8 @@
 //   game.seniorPicks        先輩選択の画面で選んでいる先輩の id の並び（エンジンの外の、画面だけの状態。T-206）。見本が入れ、
 //                           画面が選ぶたびに書く。操作が通ったとき（別の局面へ移る・戻る）、新しい state を作るとき、タイトルへ戻るときに捨てる
 //                           （企画書17節「戻った先は、最初に来たときと同じ状態」）
+//   game.gymArmed           ジム選択の画面で、1回押して確かめの見た目になっているジムの種類（エンジンの外の、画面だけの状態。T-207）。
+//                           見本（gym:confirm）が入れ、画面が押すたびに書く。捨てるときは seniorPicks と同じ
 //   game.peek(action)       action を試しにかけた state の view を返す（state は変えない。apply は渡した state を書き換えない）。
 //                           はじかれたら null。先輩選択の「合計 +N%」に使う（docs/api.md 7節 E3）
 //
@@ -109,6 +111,7 @@
     draft: null,
     saved: [],
     seniorPicks: null,
+    gymArmed: null,
 
     // 新しい state を作る（シードは ?seed= か、作るたびに新しく）
     newState() {
@@ -118,6 +121,7 @@
       game.events = [];
       game.draft = null;
       game.seniorPicks = null;
+      game.gymArmed = null;
       return game.state;
     },
 
@@ -157,6 +161,7 @@
       game.state = out.state;
       game.events = events;
       game.seniorPicks = null;
+      game.gymArmed = null;
       game.go();
       return { ok: true, events };
     },
@@ -180,6 +185,7 @@
       game.events = [];
       game.draft = null;
       game.seniorPicks = null;
+      game.gymArmed = null;
       ui.show('title');
     },
 

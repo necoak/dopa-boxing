@@ -21,6 +21,7 @@
 //
 // 操作の並び（steps）の1つは、次のどれか
 //   { type: 'next' } など         その操作を1回 apply する（docs/api.md 5節の形）
+//   関数 (view, actions, state)    その時点の view を見て操作を返す。返った操作を1回 apply する（T-207。適性階級を選ぶときなど）
 //   { type: 'createBoxer', style } 名前を省くと、おまかせの名前 Dopa.engine.suggestName(state, 0) を入れる
 //                                  （?name=long のときは LONG_NAME。名前が空でないので、名前のための乱数は引かない。api.md 3節）
 //   { repeat: 操作, times: N }      同じ操作を N 回
@@ -45,6 +46,9 @@
 //   saved: () => [...]          先輩に選べる選手を返す関数でもよい（一覧を作るときに200人を作らないため。run のときに呼ぶ）
 //   picks: (view) => [id, ...]  先輩選択の画面で、もう選んである先輩（エンジンの外の、画面だけの状態。seniors:three）。
 //                               run の戻り値の picks、load で進行の game.seniorPicks に入る
+//
+//   armed: 'rich'               ジム選択の画面で、1回押して確かめの見た目になっているジム（画面だけの状態。gym:confirm。T-207）。
+//                               run の戻り値の armed、load で進行の game.gymArmed に入る
 //
 // 保存した選手の見本（T-206。docs/backlog.md T-206 の完了条件1・8。D-072）
 //   本物のエンジンを決まったシード（1, 2, 3, …）で引退まで回し、Dopa.save.toRecord で作る（手で書かない）。
@@ -207,6 +211,32 @@
 
   // 先輩選択の手前まで（階級はライト級。seed 1・通常・ファイターの適性階級）
   const TO_SENIORS = TO_WEIGHT.concat([{ type: 'chooseWeightClass', weightClass: 'light' }]);
+
+  // ジム選択の手前まで（T-207）。階級は適性階級のうち軽いほう（view.choices の順で最初の適性）、先輩なし
+  const fitClass = (view) => ({ type: 'chooseWeightClass', weightClass: (view.choices || []).filter((c) => c.fit)[0].key });
+  const TO_GYM = TO_WEIGHT.concat([fitClass, { type: 'chooseSeniors', ids: [] }]);
+
+  // 局面 gym の候補のジムの種類の並び（view.choices の順）
+  function gymKeys(view) {
+    return (view.choices || []).map((c) => c.key);
+  }
+
+  // 序列の発表まで（T-207）。シードと入るジムを決めて、立場を確かめる
+  function rankRecipe(preset, seed, gym, rank) {
+    return {
+      screen: 'gymrank',
+      preset,
+      seed,
+      mode: 'normal',
+      steps: TO_GYM.concat([{ type: 'chooseGym', gym }]),
+      stop: { phase: 'rankAnnounce' },
+      expect: (view) => {
+        if (!view.gym || view.gym.key !== gym) return 'ジムが ' + gym + ' でない';
+        if (!view.current || view.current.rank !== rank) return '立場が ' + rank + ' でない: ' + (view.current && view.current.rank);
+        return true;
+      },
+    };
+  }
 
   // ボーナスの高い順（同じなら view.choices の後ろのほうが先。画面の最初の並びと同じ考え方）の id
   function byBonus(view) {
@@ -475,6 +505,66 @@
         return true;
       },
     },
+    // ---- ジム選択と、序列の発表（T-207） ----
+    {
+      // 町ジム（確認なし）・金満ジム（確認あり）・科学ジム。町ジムと金満ジムに目安の%
+      screen: 'gym',
+      preset: null,
+      seed: 4,
+      mode: 'normal',
+      steps: TO_GYM,
+      stop: { phase: 'gym' },
+      expect: (view) => {
+        if (gymKeys(view).join(',') !== 'town,rich,science') return '候補が町ジム・金満ジム・科学ジムでない: ' + gymKeys(view).join(',');
+        if (choice(view, 'town').needsConfirm) return '町ジムに確認が要る';
+        if (!choice(view, 'rich').needsConfirm) return '金満ジムに確認が要らない';
+        return true;
+      },
+    },
+    {
+      // 根性ジムと出稽古ジムが候補（練習の★がないジム）
+      screen: 'gym',
+      preset: 'special',
+      seed: 11,
+      mode: 'normal',
+      steps: TO_GYM,
+      stop: { phase: 'gym' },
+      expect: (view) => {
+        if (gymKeys(view).join(',') !== 'town,spirit,nomad') return '候補が町ジム・根性ジム・出稽古ジムでない: ' + gymKeys(view).join(',');
+        if (choice(view, 'spirit').stars.training !== null || choice(view, 'nomad').stars.training !== null) return '練習の★がある';
+        if (choice(view, 'town').needsConfirm) return '町ジムに確認が要る';
+        return true;
+      },
+    },
+    {
+      // gym と同じ選手で、確認の要る金満ジムを1回押した（armed：画面だけの状態。進行の game.gymArmed に入る）
+      screen: 'gym',
+      preset: 'confirm',
+      seed: 4,
+      mode: 'normal',
+      steps: TO_GYM,
+      stop: { phase: 'gym' },
+      armed: 'rich',
+      expect: (view) => ((choice(view, 'rich') || {}).needsConfirm === true) || '金満ジムに確認が要らない',
+    },
+    {
+      // 町ジムにも確認が要る選手（まれ。2000シードで20）。金満ジムにも要り、出稽古ジムには要らない
+      screen: 'gym',
+      preset: 'town-confirm',
+      seed: 13,
+      mode: 'normal',
+      steps: TO_GYM,
+      stop: { phase: 'gym' },
+      expect: (view) => {
+        if (gymKeys(view).join(',') !== 'town,rich,nomad') return '候補が町ジム・金満ジム・出稽古ジムでない: ' + gymKeys(view).join(',');
+        if (!choice(view, 'town').needsConfirm || !choice(view, 'rich').needsConfirm) return '町ジムと金満ジムに確認が要らない';
+        if (choice(view, 'nomad').needsConfirm) return '出稽古ジムに確認が要る';
+        return true;
+      },
+    },
+    rankRecipe(null, 8, 'town', 'ace'),
+    rankRecipe('second', 1, 'town', 'second'),
+    rankRecipe('buried', 3, 'rich', 'buried'),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -526,6 +616,10 @@
 
     if (recipe.mode && state.phase === 'mode') apply({ type: 'chooseMode', mode: recipe.mode });
     for (const step of recipe.steps || []) {
+      if (typeof step === 'function') {
+        apply(step(E.view(state), E.actions(state), state));
+        continue;
+      }
       if (!step.repeat) {
         apply(step);
         continue;
@@ -543,7 +637,7 @@
     }
     const view = E.view(state);
     const picks = typeof recipe.picks === 'function' ? recipe.picks(view, state) : null;
-    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks };
+    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: recipe.armed || null };
   }
 
   function check(recipe, out) {
@@ -573,6 +667,7 @@
     game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
     game.saved = out.saved;
     game.seniorPicks = out.picks ? out.picks.slice() : null;
+    game.gymArmed = out.armed;
     return true;
   }
 
