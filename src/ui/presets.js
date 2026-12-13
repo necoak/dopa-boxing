@@ -1012,4 +1012,108 @@
   // 30歳を過ぎた王者への勧告（受ければ勇退。断ってもジムを離れない）。国内王者で通算の防衛6回（シード1・ミドル級・科学ジム。30歳）
   const adviceChampion = adviceOf((c) => !!c.champion && !c.leavesIfRefused && !c.hopeless, '王者への勧告ではありません');
   define('advice', 'champion', toStop(1, 'middle', 'science', adviceChampion, 200));
+
+  // ---- 勇退 honor・結果カード result（T-215）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // どれも引退して局面 result に着いたところ（結果カードの中身は view.result）。M2 では保存しない（M3）。
+  // 引退の操作を最後にかけた見本は、その操作のイベント（retired）を持つ（honor は勇退の retired を見て出す）
+  const retiredOf = (events) => (events || []).filter((ev) => ev.type === 'retired')[0] || null;
+  const endedAs = (ending, test, why) => (view, events) => {
+    if (view.phase !== 'result' || !view.result) return '局面が ' + view.phase + '（狙いは result）';
+    if (view.result.ending !== ending) return '引退の形が ' + view.result.ending + '（狙いは ' + ending + '）';
+    const r = test ? test(view.result, view, events) : true;
+    return r === true ? true : r || why;
+  };
+  // 狙った局面に着くまで advance で進め（toStop と同じ道）、最後に引退の操作を1つかける
+  const toEnd = (seed, weightClass, gym, test, max, last, until) => ({
+    seed: seed,
+    mode: 'normal',
+    steps: toGym(weightClass).concat([{ type: 'chooseGym', gym: gym }, { repeat: advance, until: (view) => test(view) === true || view.phase === 'result', max: max }, last]),
+    until: until,
+    expect: until,
+  });
+  const champion = (key) => Dopa.config.career.titles.some((t) => t.key === key);
+
+  // 勇退：titlechoice と同じ選手（シード2・ミドル級・町ジム。28歳秋の国内王者、通算の防衛3回）が「勇退する」を選んだ
+  const honorShowcase = endedAs('honorable', (r, view, events) => {
+    const ev = retiredOf(events);
+    if (!ev || ev.ending !== 'honorable') return '最後の操作のイベントに勇退の retired がありません';
+    if (!champion(r.bestTitle) || !(r.defenses > 0) || !r.saved) return '王座経験者で防衛があり、名鑑に残る勇退ではありません';
+    return true;
+  });
+  define('honor', null, toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase));
+  // 結果カードの既定：honor と同じ状態（王座経験者が勇退した。称号は勇退・国内王者など。二つ名あり）
+  define('result', null, toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase));
+  // 王座に届かず、引退勧告を受けた（advice:hopeless と同じ選手。シード5・ミドル級・金満ジム。26歳、最高位は国内ランカー、防衛0回）
+  define(
+    'result',
+    'plain',
+    toEnd(5, 'middle', 'rich', adviceHopeless, 200, { type: 'answer', yes: true }, endedAs('advised', (r) =>
+      (!champion(r.bestTitle) && r.defenses === 0 && r.saved && !r.fights.some((f) => f.titleAtStake)) || '王座に届かない（王座戦も防衛もない）勧告の引退ではありません'))
+  );
+  // ドクターストップ（injury:stop と同じ状態。シード23・ミニマム級・町ジム。22歳春、KO負けの試合のあと）。称号「無念」、名鑑に残らない
+  define('result', 'stop', {
+    seed: 23,
+    mode: 'normal',
+    steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: (view, events) => view.phase === 'result' || stopShowcase(view, events), max: 60 }]),
+    until: stopShowcase,
+    expect: endedAs('doctorStop', (r) => (!r.saved && r.titles.some((t) => t.key === 'regret')) || '名鑑に残らず、称号「無念」のあるドクターストップではありません'),
+  });
+  // プロテストに通らなかった（protest:last と同じ選手。シード278・ボクサーファイター・バンタム級・根性ジム。3回目の不合格の「次へ」）。
+  // プロの戦績がない（アマの大会だけ）
+  define('result', 'protest', {
+    seed: 278,
+    mode: 'normal',
+    steps: [
+      { type: 'createBoxer', style: 'boxerFighter' },
+      { type: 'next' },
+      { type: 'chooseWeightClass', weightClass: 'bantam' },
+      { type: 'chooseSeniors', ids: [] },
+      { type: 'chooseGym', gym: 'spirit' },
+      { repeat: advance, until: (view) => lastProTest(view) === true || view.phase === 'result', max: 30 },
+      { type: 'next' },
+    ],
+    until: { phase: 'result' },
+    expect: endedAs('proTestFailed', (r) => (r.record.fights === 0 && r.saved && r.rankHistory.every((h) => !h.pos)) || 'プロの戦績のない、名鑑に残る不合格の引退ではありません'),
+  });
+  // いちばん文字が多い結果カード：8文字の名前、二つ名、称号3つ、特殊能力3つ以上、移籍の履歴、超接待で作った天才型（作成モードと天才型の印）。
+  // シード266・ボクサーファイター・ミドル級・町ジムの超接待。移籍の話は受け、王座を獲ったら勇退できるときに勇退する（できなければ防衛）。
+  // 引退勧告とプロテストの再受験は受け、階級の変更は「変えない」
+  function honorPolicy(view, actions) {
+    const pick = (test) => {
+      for (const a of actions) if (test(a)) return a;
+      return null;
+    };
+    return (
+      pick((a) => a.type === 'spin') ||
+      pick((a) => a.type === 'next') ||
+      pick((a) => a.type === 'titleAction' && a.choice === 'retire') ||
+      pick((a) => a.type === 'titleAction' && a.choice === 'defend') ||
+      pick((a) => a.type === 'cancel') ||
+      pick((a) => a.type === 'answer' && a.yes === true)
+    );
+  }
+  define('result', 'long', {
+    seed: 266,
+    mode: 'veryEasy',
+    longName: true,
+    steps: [
+      { type: 'createBoxer', style: 'boxerFighter' },
+      { type: 'next' },
+      { type: 'chooseWeightClass', weightClass: 'middle' },
+      { type: 'chooseSeniors', ids: [] },
+      { type: 'chooseGym', gym: 'town' },
+      { repeat: honorPolicy, until: (view) => view.phase === 'result', max: 200 },
+    ],
+    until: { phase: 'result' },
+    expect: endedAs('honorable', (r) => {
+      if (Array.from(r.name).length !== Dopa.config.create.nameMaxLength) return '名前が8文字ではありません（' + r.name + '）';
+      if (!r.nickname) return '二つ名がありません';
+      if (r.titles.length !== Dopa.config.result.maxTitles) return '称号が ' + r.titles.length + 'つ';
+      if (r.perks.length < 3) return '特殊能力が ' + r.perks.length + 'つ';
+      if (!(r.gymHistory.length > 1 || r.classHistory.length > 1)) return '移籍・階級の変更の履歴がありません';
+      if (!r.genius || r.mode !== 'veryEasy') return '超接待の天才型ではありません';
+      return true;
+    }),
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

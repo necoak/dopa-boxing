@@ -1156,3 +1156,78 @@ test('T-214 の見本：titlechoice・three・confirm は王座を獲ったあ�
     assert.equal(heavyInjuriesWhileChampion(Dopa, spec), 0, `${key} が王座を持っている間の重い怪我を通る`);
   }
 });
+
+test('T-215 の見本：honor と result は勇退、plain は王座に届かない勧告、stop はドクターストップ、protest はプロテスト、long はいちばん文字が多い（本物のエンジンで、シードと操作の並びから）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  const want = ['honor', 'result', 'result:plain', 'result:stop', 'result:protest', 'result:long'];
+  for (const k of want) assert.ok(keys.includes(k), `${k} の書き付けがない`);
+  const champion = (key) => C.career.titles.some((t) => t.key === key);
+  for (const longName of [false, true]) {
+    const get = (screen, preset) => {
+      const b = P.build(screen, preset, { seed: SEED, longName });
+      const v = Dopa.engine.view(b.state);
+      return { b, v, r: plain(v.result), events: plain(b.events) };
+    };
+    for (const [screen, preset] of want.map((k) => k.split(':'))) {
+      const x = get(screen, preset || null);
+      assert.equal(x.v.phase, 'result', `${screen}:${preset} は局面 result`);
+      assert.deepEqual(plain(Dopa.engine.actions(x.b.state)), [{ type: 'finish' }], '結果カードで出せる操作は finish だけ');
+      // 引退の形は config.career.endings にあり、label と saved は config のまま（画面はそのまま出す）
+      const ending = C.career.endings.find((e) => e.key === x.r.ending);
+      assert.ok(ending, `引退の形 ${x.r.ending} が config にない`);
+      assert.equal(x.r.endingLabel, ending.label);
+      assert.equal(x.r.saved, ending.saved);
+      assert.equal(x.r.bestTitleLabel, Dopa.save.bestTitleLabel(x.r.bestTitle), '最高位の表示名は Dopa.save.bestTitleLabel と同じ言い方');
+      assert.equal(x.r.abilities.length, C.abilityKeys.length);
+    }
+
+    // honor と result（既定）：同じ状態。titlechoice（シード2）から「勇退する」をかけた。最後の操作のイベントに勇退の retired
+    const honor = get('honor', null);
+    const result = get('result', null);
+    assert.deepEqual(plain(honor.b.state), plain(result.b.state), 'honor と result は同じ状態');
+    assert.equal(honor.r.ending, 'honorable');
+    assert.ok(honor.events.some((e) => e.type === 'retired' && e.ending === 'honorable'), '勇退の retired（進行が honor を出す手がかり）');
+    assert.equal(Dopa.ui.game.honorable(honor.b.events).ending, 'honorable', 'game.honorable が勇退のイベントを返す');
+    assert.ok(champion(honor.r.bestTitle) && honor.r.defenses >= 1, '王座経験者で防衛がある');
+    assert.ok(honor.r.titles.some((t) => t.key === 'honorable'), '称号「勇退」');
+    const from = P.build('titlechoice', null, { seed: SEED, longName });
+    const r = Dopa.engine.apply(from.state, { type: 'titleAction', choice: 'retire' });
+    assert.deepEqual(plain(r.state), plain(honor.b.state), 'titlechoice の状態に「勇退する」をかけたもの');
+
+    // result:plain：王座に届かず、引退勧告を受けた（王座戦も防衛もない）
+    const pl = get('result', 'plain');
+    assert.equal(pl.r.ending, 'advised');
+    assert.ok(!champion(pl.r.bestTitle), '王座に届かない');
+    assert.equal(pl.r.defenses, 0);
+    assert.equal(pl.r.fights.filter((f) => f.titleAtStake).length, 0, '王座戦と防衛戦がない');
+    assert.equal(Dopa.ui.game.honorable(pl.b.events), null, '勇退ではない（honor を出さない）');
+
+    // result:stop：ドクターストップ。称号「無念」、名鑑に残らない。injury:stop と同じ状態
+    const st = get('result', 'stop');
+    assert.equal(st.r.ending, 'doctorStop');
+    assert.equal(st.r.saved, false);
+    assert.ok(st.r.titles.some((t) => t.key === 'regret'), '称号「無念」');
+    assert.deepEqual(plain(st.b.state), plain(P.build('injury', 'stop', { seed: SEED, longName }).state), 'injury:stop と同じ状態');
+
+    // result:protest：プロテストに通らなかった。プロの戦績がない。protest:last に「次へ」をかけたもの
+    const pt = get('result', 'protest');
+    assert.equal(pt.r.ending, 'proTestFailed');
+    assert.equal(pt.r.record.fights, 0, 'プロの戦績がない');
+    assert.equal(pt.r.saved, true);
+    const last = P.build('protest', 'last', { seed: SEED, longName });
+    assert.deepEqual(plain(Dopa.engine.apply(last.state, { type: 'next' }).state), plain(pt.b.state), 'protest:last に「次へ」をかけたもの');
+
+    // result:long：8文字の名前、二つ名、称号3つ、特殊能力3つ以上、移籍の履歴、超接待の天才型
+    const lg = get('result', 'long');
+    assert.equal(Array.from(lg.r.name).length, C.create.nameMaxLength, '8文字の名前（書き付けで longName）');
+    assert.ok(lg.r.nickname, '二つ名がある');
+    assert.equal(lg.r.titles.length, C.result.maxTitles, '称号3つ');
+    assert.ok(lg.r.perks.length >= 3, '特殊能力3つ以上');
+    assert.ok(lg.r.gymHistory.length > 1 || lg.r.classHistory.length > 1, '移籍か階級の変更の履歴');
+    assert.equal(lg.r.mode, 'veryEasy');
+    assert.equal(lg.r.genius, true);
+  }
+});

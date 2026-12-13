@@ -20,12 +20,16 @@
 //                                   opts（省略可。T-208）：{ screen, draft }。screen があれば、返った局面の画面ではなくその画面に描く
 //                                   （練習の「止まったリール」：スピンのあと、局面が何であっても先に practice で結果を見せる）。
 //                                   draft があれば、描く data に data.draft として足す（practice は { stopped: true }）
-//   Dopa.ui.game.proceed(data)      data の状態とイベントのまま、その局面の画面へ移る（T-208。act の opts.screen で寄り道した
+//   Dopa.ui.game.proceed(data, opts) data の状態とイベントのまま、その局面の画面へ移る（T-208。act の opts.screen で寄り道した
 //                                   画面から、本来の局面の画面へ進む。エンジンの操作はかけない。新しい data は draft を持たない）
 //   Dopa.ui.game.find(data, test)   data.actions から test(action) に合う操作を1つ探す（なければ null）
 //   Dopa.ui.game.doctorStop(events) events の中のドクターストップ（injury のイベントで effect が 'retire'）を返す（なければ null）。
 //                                   T-213。ドクターストップは局面 injury に入らずに引退する（局面は result）ので、spin のあとに
 //                                   寄り道する画面（practice の止まったリール・fight）が、これを見て injury の画面（injury:stop の形）を挟む
+//   Dopa.ui.game.honorable(events) events の中の勇退（retired のイベントで ending が 'honorable'）を返す（なければ null）。T-215。
+//                                   局面 result に着いた操作のイベントにこれがあれば、進行は結果カードの前に勇退の画面 honor を出す
+//                                   （titlechoice の「勇退する」、王者への勧告を受けたとき）。honor の「次へ」は
+//                                   proceed(data, { screen: 'result' }) で結果カードへ
 //   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
 //   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）
 //   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
@@ -71,6 +75,10 @@
 
   // エンジンの外の画面（タイトル）
   const TITLE = 'title';
+  // 局面と1対1でない画面：勇退（docs/api.md 4節。retired の ending が honorable のとき、result の前に出す。T-215）
+  const HONOR = 'honor';
+  // 勇退の引退の形のキー（config.career.endings のキー。イベントにある事実を見るだけで、勇退かを判定し直さない）
+  const HONORABLE = 'honorable';
 
   // ?screen= で直接開いた画面の既定の状態に使うシード（?seed= がないとき）。ゲームの数値ではなく、見本を固定するための印
   const PRESET_SEED = 1;
@@ -143,7 +151,10 @@
     moved.add(data);
     const root = doc.getElementById('app');
     clearMarks(root);
-    const name = (opts && opts.screen) || screenFor(state.phase);
+    let name = (opts && opts.screen) || screenFor(state.phase);
+    // 勇退（T-215）：局面 result に着いた操作のイベントに勇退（retired の ending が honorable）があれば、結果カードの前に
+    // 勇退の画面 honor を出す（docs/api.md 4節）。honor の「次へ」は proceed(data, { screen: 'result' }) で結果カードへ
+    if (!(opts && opts.screen) && state.phase === 'result' && honorable(events) && ui.hasScreen(HONOR)) name = HONOR;
     if (name && ui.hasScreen(name)) {
       ui.show(name, data, null);
       return data;
@@ -204,6 +215,13 @@
     return null;
   }
 
+  // 勇退のイベント（T-215）。retired のイベントで ending が honorable のものを返す（なければ null）。
+  // イベントにある事実を見るだけ（勇退の条件を判定し直さない）
+  function honorable(events) {
+    for (const ev of events || []) if (ev && ev.type === 'retired' && ev.ending === HONORABLE) return ev;
+    return null;
+  }
+
   function preview(data, action) {
     const res = engine().apply(data.state, action);
     return rejectedOf(res.events) ? null : engine().view(res.state);
@@ -233,6 +251,7 @@
     proceed: proceed,
     find: find,
     doctorStop: doctorStop,
+    honorable: honorable,
     preview: preview,
     begin: begin,
     toTitle: toTitle,

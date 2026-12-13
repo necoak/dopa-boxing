@@ -1,0 +1,499 @@
+/* 結果カードの画面（T-215。src/ui/screen-result.js）。縦に動いてよい画面。
+   画面全体は表示領域の高さちょうど（100dvh）。上の行に見出し、その下のカード（.res-scroll.scroll）だけが中で縦に動き、
+   画面の下の「タイトルへ」（上の段）と「もう一度遊ぶ」（主ボタン）はいつも見えている（企画書 V1）。
+   カードの並び：名前と二つ名（評価の札・作成モード・天才型）→ 終わり方と名鑑 → 経歴 → 称号の小札 →（ここから下は動かして読む）
+   能力 → 特殊能力 → 素質 → ランキングの推移 → 王座戦と防衛戦。名鑑に残らない選手（ドクターストップ）は無彩色の静かな見た目。
+   動きはない（M4）。 */
+
+.res {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+  /* 白い文字を載せる金色（白い文字に対して 5.7:1。先輩選択と同じ） */
+  --gold-deep: #8a5e08;
+}
+
+.res-is-lost {
+  background: var(--bg);
+}
+
+/* カード：ここだけが縦に動く */
+.res-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 2px 4px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.res-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  background: var(--canvas);
+}
+
+.res-card-lost {
+  border-color: var(--line);
+}
+
+/* 1. 名前と二つ名 */
+.res-who {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.res-names {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.res-nickname {
+  color: #7a5306;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.res-who[data-no-nickname] .res-nickname { display: none; }
+
+.res-name {
+  overflow: hidden;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.res-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.res-mark {
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.res-mark-mode[data-mode="easy"] { border-color: var(--blue); background: #eef4fb; color: var(--blue); }
+.res-mark-mode[data-mode="veryEasy"] { border-color: var(--blue); background: var(--blue); color: #ffffff; }
+.res-mark-genius { border-color: var(--gold-deep); background: var(--gold-deep); color: #ffffff; }
+
+/* 評価のランクの札（先輩選択のカードと同じ色分け） */
+.res-rank {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.res-rank-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.res-rank-value {
+  display: inline-block;
+  min-width: 36px;
+  border-radius: 6px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.res-rank-S .res-rank-value { background: var(--gold-deep); }
+.res-rank-A .res-rank-value { background: var(--red); }
+.res-rank-B .res-rank-value { background: #b4532a; }
+.res-rank-C .res-rank-value { background: var(--win); }
+.res-rank-D .res-rank-value { background: var(--blue); }
+
+/* 2. 終わり方と名鑑 */
+.res-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff8e6;
+}
+
+.res-card-lost .res-end {
+  background: var(--bg);
+}
+
+.res-end-label {
+  color: var(--ink);
+  font-size: var(--fs-head);
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.res-saved {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.res-saved[data-saved="yes"] { color: var(--win); }
+
+/* 見出しつきの区切り */
+.res-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.res-sec-head {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* 項目と値の表 */
+.res-facts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.res-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.res-fact-name {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.res-fact-value {
+  min-width: 0;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 履歴（階級・ジム）は折れてよい。「→」の前後で折れるように語の途中では折らない */
+.res-fact-wrap {
+  white-space: normal;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+/* 4. 称号の小札 */
+.res-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.res-badge {
+  padding: 1px 10px;
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #6b4a05;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.res-badge-regret {
+  border-color: var(--ink-weak);
+  background: var(--canvas);
+  color: var(--ink-weak);
+}
+
+.res-none {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 5. 能力 */
+.res-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.res-total-name {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.res-total-rank,
+.res-ability-rank {
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.res-total-rank { font-size: var(--fs-head); }
+
+.res-total-value {
+  font-size: var(--fs-head);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.res-abilities {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  border-top: 1px solid var(--line);
+}
+
+.res-ability {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.res-ability-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.res-ability-rank { font-size: var(--fs-body); }
+
+.res-ability-value {
+  min-width: 2em;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.res-grade-S { color: #7a5306; }
+.res-grade-A { color: var(--red); }
+.res-grade-B { color: #b4532a; }
+
+/* 6. 特殊能力（先輩選択のカードと同じ色分け） */
+.res-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.res-perk {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.res-perk-rare { border-color: var(--gold); background: #fff8e6; color: #6b4a05; }
+.res-perk-minus { border-color: var(--lose); background: #fbf0f0; color: var(--lose); }
+
+/* 8. ランキングの推移（「→」でつなぐ札の列） */
+.res-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.res-step {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--canvas);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* 札と札のあいだの「→」（札の枠の外に置く） */
+.res-step + .res-step {
+  position: relative;
+  margin-left: 16px;
+}
+
+.res-step + .res-step::before {
+  content: "→";
+  position: absolute;
+  left: -15px;
+  color: var(--ink-weak);
+  font-weight: 700;
+}
+
+.res-step-title {
+  border-color: var(--gold);
+  background: #fffaf0;
+  color: #6b4a05;
+}
+
+.res-step-belt { font-weight: 900; }
+
+/* 9. 王座戦と防衛戦 */
+.res-fights {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.res-fight {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-label);
+}
+
+.res-fight-kind { font-weight: 800; white-space: nowrap; }
+.res-fight-result { font-weight: 900; white-space: nowrap; }
+.res-fight[data-tone="win"] .res-fight-result { color: var(--win); }
+.res-fight[data-tone="lose"] .res-fight-result { color: var(--lose); }
+.res-fight-opponent {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-weak);
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 画面の下：上の段の「タイトルへ」と、主ボタン「もう一度遊ぶ」 */
+.res-foot {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.res-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--tap-min);
+  height: 46px;
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.res-sub span { white-space: nowrap; }
+.res-sub:active { background: var(--bg); }
+.res-sub:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.res-again {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.res-again span { white-space: nowrap; }
+.res-again:active { background: #a32840; }
+.res-again:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 幅320前後：余白を詰める */
+@media (max-width: 340px) {
+  .res { padding-left: 10px; padding-right: 10px; }
+  .res-card { padding-left: 10px; padding-right: 10px; }
+  .res-abilities { gap: 0 8px; }
+  .res-ability { gap: 4px; }
+  .res-ability-value { min-width: 1.6em; }
+}

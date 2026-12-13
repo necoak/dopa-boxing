@@ -246,5 +246,29 @@
  {
   "screen": "advice",
   "preset": "champion"
+ },
+ {
+  "screen": "honor",
+  "preset": null
+ },
+ {
+  "screen": "result",
+  "preset": null
+ },
+ {
+  "screen": "result",
+  "preset": "plain"
+ },
+ {
+  "screen": "result",
+  "preset": "stop"
+ },
+ {
+  "screen": "result",
+  "preset": "protest"
+ },
+ {
+  "screen": "result",
+  "preset": "long"
  }
 ]
