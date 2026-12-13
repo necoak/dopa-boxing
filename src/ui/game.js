@@ -33,6 +33,8 @@
 //   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
 //   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）
 //   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
+//   Dopa.ui.game.openOutside(name)  エンジンの外の画面（選手名鑑 book。T-216）を既定の状態で開く（タイトルの「選手名鑑」）。
+//                                   toTitle と同じく、エンジンの状態を手放し、起動が立てた目印を外してから開く
 //   Dopa.ui.game.screenFor(phase)   局面に対応する画面名（docs/api.md 4節の表。画面がまだなくても名前は返す）
 //   Dopa.ui.game.current()          最後に frame で作った data（検査用）
 //   Dopa.ui.game.live(data)         進行が画面を移して描いた data か（act・begin で来た画面。T-207）。?screen= で直接開いた
@@ -244,6 +246,15 @@
     ui.open(TITLE);
   }
 
+  // エンジンの外の画面（選手名鑑 book。T-216）を既定の状態（def.data）で開く。タイトルの「選手名鑑」から来る。
+  // toTitle と同じく、エンジンの状態を手放し、起動が立てた目印（見本・知らない画面）を外してから開く
+  function openOutside(name) {
+    last = null;
+    memos = Object.create(null);
+    clearMarks(doc.getElementById('app'));
+    ui.open(name);
+  }
+
   ui.game = {
     frame: frame,
     fresh: fresh,
@@ -255,6 +266,7 @@
     preview: preview,
     begin: begin,
     toTitle: toTitle,
+    openOutside: openOutside,
     screenFor: screenFor,
     seedFor: seedFor,
     current: () => last,

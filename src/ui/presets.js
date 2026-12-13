@@ -1116,4 +1116,33 @@
       return true;
     }),
   });
+
+  // ---- 選手名鑑 book（T-216）----
+  // エンジンの局面のない画面（タイトルから開く）。画面の状態はエンジンの state ではなく、保存した選手の記録の配列
+  // （Dopa.save.toRecord の形と、UI が足す createdAt）。記録は上の seniorRecords（本物のエンジンを引退まで回して作ったもの。
+  // 手で書かない。作成日時は決まった日時）なので、上の define の表（エンジンの操作の並び）には入れず、ここで作る。
+  //   book        : 保存0人（M2 の本物の起動もこの形。保存の読み込みは M3 の T-302）
+  //   book:some   : 5人（seniorRecords(5)。先輩選択の seniors:three と同じ5人。王座経験者3人〔環太平洋1・国内2〕と王座なし2人）
+  //   book:full   : 20人（上限 config.storage.maxBoxers。8文字の名前の選手を含む）
+  //   book:delete : book:some の5人で、1人の「削除」を1回押して構えたところ（draft.armed は構えた選手の id）。
+  //                 構えるのは、名鑑の既定の並び（評価）で先頭に来る選手（BOOK_ARMED 番目。評価 S の3人のうち作成日がいちばん新しい）。
+  //                 先頭に来ることは、名鑑の画面の自己テストが確かめる
+  // data の形：{ records: [記録], draft: { armed } | なし }。tests/build/book.test.js が node で確かめる
+  const BOOK_PRESETS = ['some', 'full', 'delete'];
+  const BOOK_ARMED = 4;
+
+  function bookData(preset) {
+    const max = Dopa.config.storage.maxBoxers;
+    if (!preset) return { records: [] };
+    if (preset === 'some') return { records: seniorRecords(5) };
+    if (preset === 'full') return { records: seniorRecords(max) };
+    if (preset === 'delete') {
+      const records = seniorRecords(5);
+      return { records: records, draft: { armed: records[BOOK_ARMED].id } };
+    }
+    throw new Error('名鑑の見本がありません: ' + preset);
+  }
+
+  ui.presets.bookData = bookData;
+  ui.presets.BOOK_PRESETS = BOOK_PRESETS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

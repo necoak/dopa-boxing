@@ -43,7 +43,12 @@
 // 結果カードは中の箱だけが縦に動き、ボタン2つは下に見えたまま。「もう一度遊ぶ」→ 新しいゲームの mode、「タイトルへ」→ title。
 // honor の「次へ」と結果カードの2つのボタンは、続けて2回押しても1回だけ進む。主ボタンだけの通しの流れは結果カードに着き、
 // 「もう一度遊ぶ」で mode に戻る。
-// 基準画像は撮らない（見た目は screens.e2e.mjs が見る。flow result layout と flow t214 armed fit は証拠の画像を attempt の screenshots/ に撮る）
+// T-216：選手名鑑 book（エンジンの外の画面）。通算の記録は Dopa.save.summary の値、最高位は Dopa.save.bestTitleLabel の値、カードは保存の記録の値どおり。
+// 並べ替え4つ（評価・最高位・防衛回数・作成日）は押すと順が変わり、保存の記録の値の順に並ぶ（4通り）。「削除」は2回押しで、構えはほかの
+// カードの「削除」で移り、並べ替えで外れ、構えたボタンをもう一度押すとその選手が消える（通算の記録も出し直す。localStorage には触らない）。
+// title の「選手名鑑」→ book（M2 は0人）、「タイトルへ戻る」→ title（見本の目印・知らない画面の目印は外れる）。どちらも続けて2回押しても1回だけ移る。
+// 一覧だけが中で縦に動き、主ボタンと通算の記録は下・上に見えたまま。
+// 基準画像は撮らない（見た目は screens.e2e.mjs が見る。flow result layout・flow t214 armed fit・flow book layout は証拠の画像を attempt の screenshots/ に撮る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, SHORT_VIEWPORT, guard, waitReady } from './support.mjs';
@@ -5065,6 +5070,541 @@ test('flow result buttons', async ({ app, browser }) => {
     await pause(300);
     const g = await readGame(browser);
     expect.soft({ ...c, screen: g.screen }, `${d.open}：${d.selector} を続けて2回押す（game.${d.fn} は1回だけ）`).toEqual({ found: true, calls: 1, screen: d.to });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// ---- T-216 選手名鑑 book ----
+
+// 名鑑の目印と、画面が持つ保存の記録（Dopa.ui.book.current().records）を読む。
+// sumBad は、通算の記録の欄が Dopa.save.summary(records) の値（最高位の表示名は Dopa.save.bestTitleLabel）と食い違うものの一覧、
+// cardBad は、カードの中身が保存の記録の値（最高位の表示名は Dopa.save.bestTitleLabel、終わり方は config.career.endings）と食い違うものの一覧。
+// 書き方（N人・N回・N勝N敗N分 NKO・N連勝）は e2e の側で書く（画面の関数を使わない）
+const readBook = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const D = globalThis.Dopa;
+  const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : null);
+  const book = app.querySelector('.book');
+  const st = D.ui.book && D.ui.book.current();
+  const records = st && Array.isArray(st.records) ? st.records : null;
+  const recordText = (r) => `${r.w}勝${r.l}敗${r.d}分 ${r.ko}KO`;
+  const sumBad = [];
+  const sum = {};
+  for (const cell of app.querySelectorAll('[data-summary] [data-sum]')) sum[cell.getAttribute('data-sum')] = t(cell.querySelector('[data-sum-value]'));
+  let want = null;
+  if (records && records.length) {
+    const s = D.save.summary(records);
+    const honor = D.config.career.endings.find((e) => e.key === 'honorable');
+    want = {
+      titleHolders: `${s.titleHolders}人`,
+      bestTitle: D.save.bestTitleLabel(s.bestTitle),
+      defenses: `${s.defenses}回`,
+      record: recordText(s.record),
+      bestTotal: String(s.bestTotal),
+      bestStreak: `${s.bestStreak}連勝`,
+      honorable: `${s.honorable}人`,
+    };
+    if (JSON.stringify(Object.keys(sum)) !== JSON.stringify(Object.keys(want))) sumBad.push(`通算の記録の欄が ${Object.keys(sum).join(',')}（${Object.keys(want).join(',')} のはず）`);
+    for (const k of Object.keys(want)) if (sum[k] !== want[k]) sumBad.push(`通算の記録の ${k} が「${sum[k]}」（Dopa.save.summary からは「${want[k]}」）`);
+    const bestCell = app.querySelector('[data-sum="bestTitle"]');
+    if (!bestCell || bestCell.getAttribute('data-best') !== s.bestTitle) sumBad.push(`通算の最高位の目印が ${bestCell && bestCell.getAttribute('data-best')}（summary.bestTitle は ${s.bestTitle}）`);
+    if (!want.bestTitle) sumBad.push('Dopa.save.bestTitleLabel が空');
+    const hn = app.querySelector('[data-sum="honorable"] [data-label]');
+    if (!honor || !t(hn) || !t(hn).startsWith(honor.label)) sumBad.push(`勇退の数の項目名が「${t(hn)}」`);
+  } else if (Object.keys(sum).length) {
+    sumBad.push('保存0人なのに通算の記録がある');
+  }
+  const byId = {};
+  for (const r of records || []) byId[r.id] = r;
+  const cardBad = [];
+  const cards = Array.from(app.querySelectorAll('[data-boxer]')).map((c, i) => {
+    const id = c.getAttribute('data-boxer');
+    const r = byId[id];
+    const del = c.querySelector('[data-action="delete"]');
+    const box = c.getBoundingClientRect();
+    if (!r) cardBad.push(`${i + 1}枚目の id ${id} が保存の記録にない`);
+    else {
+      const who = `${i + 1}枚目（${r.name}）`;
+      const ending = D.config.career.endings.find((e) => e.key === r.ending);
+      const champion = D.config.career.titles.some((x) => x.key === r.bestTitle);
+      const got = {
+        name: t(c.querySelector('[data-name]')),
+        rank: c.querySelector('[data-rank]') && c.querySelector('[data-rank]').getAttribute('data-rank'),
+        rankText: t(c.querySelector('[data-rank]')),
+        best: c.querySelector('[data-best]') && c.querySelector('[data-best]').getAttribute('data-best'),
+        bestText: t(c.querySelector('[data-best]')),
+        defenses: c.querySelector('[data-defenses]') && c.querySelector('[data-defenses]').getAttribute('data-defenses'),
+        defensesText: t(c.querySelector('[data-defenses]')),
+        record: t(c.querySelector('[data-record]')),
+        ending: c.querySelector('[data-ending]') && c.querySelector('[data-ending]').getAttribute('data-ending'),
+        endingText: t(c.querySelector('[data-ending]')),
+        champion: c.hasAttribute('data-champion'),
+        mark: !!c.querySelector('[data-champion-mark]'),
+        del: del ? del.getAttribute('data-delete') : null,
+        confirm: !!del && del.hasAttribute('data-confirm'),
+        delPrimary: !!del && del.hasAttribute('data-primary'),
+      };
+      const exp = {
+        name: r.name, rank: r.rank, rankText: r.rank, best: r.bestTitle, bestText: D.save.bestTitleLabel(r.bestTitle),
+        defenses: String(r.defenses || 0), defensesText: `${r.defenses || 0}回`, record: recordText(r.record),
+        ending: r.ending, endingText: ending ? ending.label : '(config にない)', champion, mark: champion,
+        del: r.id, confirm: true, delPrimary: false,
+      };
+      for (const k of Object.keys(exp)) if (got[k] !== exp[k]) cardBad.push(`${who}の ${k} が「${got[k]}」（「${exp[k]}」のはず）`);
+    }
+    return {
+      id,
+      name: r ? r.name : null,
+      height: Math.round(box.height * 10) / 10,
+      armed: !!del && del.hasAttribute('data-armed'),
+      armedCard: c.hasAttribute('data-armed-card'),
+      armedText: !!c.querySelector('[data-armed-text]'),
+    };
+  });
+  const html = document.documentElement;
+  const list = app.querySelector('.bk-list');
+  const prim = Array.from(app.querySelectorAll('[data-primary]'));
+  return {
+    screen: app.getAttribute('data-screen'),
+    unknown: app.getAttribute('data-screen-unknown'),
+    preset: html.getAttribute('data-preset'),
+    boxers: book ? book.getAttribute('data-boxers') : null,
+    sorted: book ? book.getAttribute('data-sorted') : null,
+    count: app.querySelector('[data-count]') ? app.querySelector('[data-count]').getAttribute('data-count') : null,
+    empty: !!app.querySelector('[data-empty]') && !!t(app.querySelector('[data-empty]')),
+    full: !!app.querySelector('[data-full]'),
+    sorts: Array.from(app.querySelectorAll('[data-action="sort"]')).map((b) => ({ key: b.getAttribute('data-sort'), text: t(b), pressed: b.getAttribute('aria-pressed'), active: b.hasAttribute('data-sort-active') })),
+    primaries: prim.length,
+    primary: prim.length === 1 ? `${prim[0].getAttribute('data-action')}:${t(prim[0])}` : null,
+    armed: app.querySelectorAll('[data-armed]').length,
+    armedCards: app.querySelectorAll('[data-armed-card]').length,
+    armedTexts: app.querySelectorAll('[data-armed-text]').length,
+    stArmed: st ? st.armed : null,
+    listHeight: list ? list.scrollHeight : null,
+    cards,
+    ids: cards.map((c) => c.id),
+    sum,
+    want,
+    sumBad,
+    cardBad,
+    records: records ? JSON.parse(JSON.stringify(records)) : null,
+    game: !!D.ui.game.current(),
+    html: app.outerHTML,
+  };
+});
+
+// 並べ替えの順（e2e の側で、保存の記録の値と config の並びから書く。画面の比べ方 Dopa.ui.book.order は使わない）。
+// どれも高い・多い・新しい順で、同じなら作成日（createdAt）の新しい順、それも同じなら保存の順。
+// 評価は config.ranks の並び（上が高い）。最高位は「ランカーに届かず（none）＜国内ランカー（ranked）＜ config.career.titles の並び」
+const expectedOrder = (browser, records, key) => browser.evaluate(({ records, key }) => {
+  const C = globalThis.Dopa.config;
+  const best = ['none', 'ranked', ...C.career.titles.map((x) => x.key)];
+  const h = (k, r) => {
+    if (k === 'rank') return C.ranks.length - C.ranks.findIndex((x) => x.rank === r.rank);
+    if (k === 'best') return best.indexOf(r.bestTitle);
+    if (k === 'defenses') return r.defenses || 0;
+    return r.createdAt || 0;
+  };
+  return records.map((r, i) => ({ r, i }))
+    .sort((a, b) => (h(key, b.r) - h(key, a.r)) || (h('created', b.r) - h('created', a.r)) || (a.i - b.i))
+    .map((x) => x.r.id);
+}, { records, key });
+
+// localStorage の中身（M2 の名鑑の削除は画面の中だけ。保存には触らない）
+const storageOf = (browser) => browser.evaluate(() => {
+  try {
+    const out = {};
+    for (let i = 0; i < localStorage.length; i += 1) out[localStorage.key(i)] = localStorage.getItem(localStorage.key(i));
+    return JSON.stringify(out);
+  } catch (e) {
+    return `読めない: ${e.message}`;
+  }
+});
+
+// T-216 の完了条件1・5・6・見本の表（book・book:some・book:full・book:delete）：?screen= で開いた名鑑の中身。
+// 画面が持つ記録は見本の作り方（Dopa.ui.presets.seniorRecords。本物のエンジンで作ったもの）のまま。通算の記録は Dopa.save.summary の値、
+// 最高位（通算とカード）は Dopa.save.bestTitleLabel の値、カードは保存の記録の値どおり。既定の並びは評価で、その順に並ぶ。
+// 上限の知らせは full だけ。book:delete は既定の並びの先頭（紅林武）の「削除」を1回押したところ。待っても自動では進まない
+const BOOK_PRESETS = [
+  { preset: null, n: 0 },
+  { preset: 'some', n: 5 },
+  { preset: 'full', n: 20 },
+  { preset: 'delete', n: 5 },
+];
+test('flow book shown', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of BOOK_PRESETS) {
+    const where = `book${t.preset ? `:${t.preset}` : ''}`;
+    await app.open(`${PAGE}?screen=book${t.preset ? `&preset=${t.preset}` : ''}`);
+    await waitReady(browser);
+    const b = await readBook(browser);
+    const seed = await browser.evaluate((n) => JSON.stringify(globalThis.Dopa.ui.presets.seniorRecords(n)), t.n);
+    const max = await browser.evaluate(() => globalThis.Dopa.config.storage.maxBoxers);
+    expect.soft({
+      screen: b.screen, unknown: b.unknown, preset: b.preset, boxers: b.boxers, cards: b.cards.length, sorted: b.sorted,
+      empty: b.empty, full: b.full, count: b.count, primaries: b.primaries, primary: b.primary, game: b.game,
+      sameRecords: JSON.stringify(b.records) === seed,
+      sorts: b.sorts.map((s) => `${s.key}:${s.text}:${s.pressed}${s.active ? ':on' : ''}`).join(' '),
+    }, `${where}：開いた画面`).toEqual({
+      screen: 'book', unknown: null, preset: t.preset, boxers: String(t.n), cards: t.n, sorted: 'rank',
+      empty: t.n === 0, full: t.n >= max, count: t.n ? String(t.n) : null, primaries: 1, primary: 'title:タイトルへ戻る', game: false,
+      sameRecords: true,
+      sorts: t.n ? 'rank:評価:true:on best:最高位:false defenses:防衛回数:false created:作成日:false' : '',
+    });
+    expect.soft(b.sumBad, `${where}：通算の記録（Dopa.save.summary・Dopa.save.bestTitleLabel の値）`).toEqual([]);
+    expect.soft(b.cardBad, `${where}：カードの中身（保存の記録の値）`).toEqual([]);
+    if (t.n) expect.soft(b.ids, `${where}：既定の並び（評価）`).toEqual(await expectedOrder(browser, b.records, 'rank'));
+    if (t.preset === 'some' || t.preset === 'delete') {
+      // 見本の表：王座経験者と王座なしが混ざる（dev-ui の報告：王座経験者3人、王座なし2人）
+      const champions = await browser.evaluate(() => document.querySelectorAll('#app [data-boxer][data-champion]').length);
+      expect.soft(champions, `${where}：王座経験者の印のカード`).toBe(3);
+    }
+    if (t.preset === 'full') {
+      const longest = Math.max(...b.cards.map((c) => Array.from(c.name || '').length));
+      expect.soft(longest, `${where}：いちばん長い名前の文字数`).toBe(await browser.evaluate(() => globalThis.Dopa.config.create.nameMaxLength));
+    }
+    const armedName = b.cards.filter((c) => c.armed).map((c) => `${c.name}/${c.id}`);
+    expect.soft({ armed: b.armed, armedCards: b.armedCards, armedTexts: b.armedTexts, who: armedName, first: b.cards.length ? b.cards[0].armed : false, stArmed: b.stArmed }, `${where}：削除の構え`).toEqual(
+      t.preset === 'delete'
+        ? { armed: 1, armedCards: 1, armedTexts: 1, who: ['紅林武/b107-504864'], first: true, stArmed: 'b107-504864' }
+        : { armed: 0, armedCards: 0, armedTexts: 0, who: [], first: false, stArmed: null },
+    );
+    await expectStill(browser, readBook, 'book', where);
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-216 の完了条件2【動き】：並べ替えのボタンを押すと一覧の順が変わる。押したキーの順（保存の記録の値どおり。expectedOrder）に並び、
+// .book[data-sorted] がそのキー、押したボタンだけが aria-pressed="true"・data-sort-active。4つのキーで4通りの順（some も full も）。
+// 並べ替えても人数・通算の記録・カードの中身は変わらない。既定（評価）のボタンは、ほかのキーにしてから押し直す
+const SORT_KEYS = ['created', 'defenses', 'best', 'rank'];
+test('flow book sort', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const preset of ['some', 'full']) {
+    await app.open(`${PAGE}?screen=book&preset=${preset}`);
+    await waitReady(browser);
+    const first = await readBook(browser);
+    const orders = { rank: first.ids };
+    let prev = first.ids;
+    for (const key of SORT_KEYS) {
+      const where = `book:${preset} の「${key}」`;
+      await tap(browser, `#app [data-action="sort"][data-sort="${key}"]`, where);
+      const b = await readBook(browser);
+      const want = await expectedOrder(browser, first.records, key);
+      expect.soft(b.ids, `${where}を押したあとの順（保存の記録の値どおり）`).toEqual(want);
+      expect.soft(b.ids.join(',') !== prev.join(','), `${where}を押しても順が変わらない`).toBe(true);
+      expect.soft({
+        sorted: b.sorted,
+        pressed: b.sorts.filter((s) => s.pressed === 'true').map((s) => s.key),
+        active: b.sorts.filter((s) => s.active).map((s) => s.key),
+        boxers: b.boxers, sum: b.sum, sumBad: b.sumBad, cardBad: b.cardBad, armed: b.armed,
+      }, `${where}を押したあと`).toEqual({
+        sorted: key, pressed: [key], active: [key], boxers: first.boxers, sum: first.sum, sumBad: [], cardBad: [], armed: 0,
+      });
+      orders[key] = b.ids;
+      prev = b.ids;
+    }
+    expect.soft(new Set(Object.values(orders).map((o) => o.join(','))).size, `book:${preset}：4つのキーで違う順の数`).toBe(4);
+    expect.soft(orders.rank, `book:${preset}：評価に戻すと開いたときの順`).toEqual(first.ids);
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-216 の完了条件3【動き】・K7：「削除」はカードごとの2回押し。
+// - book:some で2枚目の「削除」を1回押す：構え（data-armed）は1つで2枚目のボタン、カードに data-armed-card、文字の印 data-armed-text が1つ。
+//   カードは5枚のまま、どのカードの高さも一覧の高さも変わらない
+// - 1枚目の「削除」を押すと構えが1枚目へ移る（2枚目の構えは外れる。まだ消えない）
+// - 構えた1枚目の「削除」をもう一度押すと、その選手が一覧から消える：.book[data-boxers="4"]・人数4、その id がない、残りの順は
+//   評価の順のまま、通算の記録が残った4人の Dopa.save.summary の値に変わる（通算戦績の値も変わる）。構えは残らない
+// - 構えてから並べ替えを押すと、構えが外れる（人数はそのまま）
+// - book:delete（紅林武を構えた見本）で構えたボタンを押すと、紅林武が消える
+// - 構えたボタンをページの中で続けて2回 click しても、消えるのは1人だけ
+// - どの操作のあとも localStorage は変わらない（M2 では画面の中だけ。保存は M3）
+test('flow book delete', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  await app.open(`${PAGE}?screen=book&preset=some`);
+  await waitReady(browser);
+  const store0 = await storageOf(browser);
+  const a = await readBook(browser);
+  const second = a.ids[1];
+  const firstId = a.ids[0];
+  await tap(browser, `#app [data-boxer="${second}"] [data-action="delete"]`, '2枚目の「削除」（1回目）');
+  const b = await readBook(browser);
+  expect.soft({
+    who: b.cards.filter((c) => c.armed).map((c) => c.id), cards: b.cards.filter((c) => c.armedCard).map((c) => c.id), texts: b.armedTexts,
+    boxers: b.boxers, ids: b.ids, heights: b.cards.map((c) => c.height), listHeight: b.listHeight, sum: b.sum, stArmed: b.stArmed,
+  }, '2枚目の「削除」を1回押したあと（構えるだけ）').toEqual({
+    who: [second], cards: [second], texts: 1, boxers: '5', ids: a.ids, heights: a.cards.map((c) => c.height), listHeight: a.listHeight, sum: a.sum, stArmed: second,
+  });
+  await tap(browser, `#app [data-boxer="${firstId}"] [data-action="delete"]`, '1枚目の「削除」（構えが移る）');
+  const c = await readBook(browser);
+  expect.soft({
+    who: c.cards.filter((x) => x.armed).map((x) => x.id), cards: c.cards.filter((x) => x.armedCard).map((x) => x.id), texts: c.armedTexts,
+    boxers: c.boxers, ids: c.ids, heights: c.cards.map((x) => x.height),
+  }, '1枚目の「削除」を押したあと（構えが移る）').toEqual({
+    who: [firstId], cards: [firstId], texts: 1, boxers: '5', ids: a.ids, heights: a.cards.map((x) => x.height),
+  });
+  await tap(browser, `#app [data-boxer="${firstId}"] [data-action="delete"]`, '構えた1枚目の「削除」（2回目）');
+  const d = await readBook(browser);
+  const left = a.records.filter((r) => r.id !== firstId);
+  expect.soft({
+    boxers: d.boxers, count: d.count, ids: d.ids, gone: d.ids.includes(firstId), armed: d.armed, armedCards: d.armedCards, stArmed: d.stArmed,
+    records: d.records.map((r) => r.id), sorted: d.sorted, recordChanged: d.sum.record !== a.sum.record,
+  }, '構えた「削除」をもう一度押したあと（消える）').toEqual({
+    boxers: '4', count: '4', ids: await expectedOrder(browser, left, 'rank'), gone: false, armed: 0, armedCards: 0, stArmed: null,
+    records: left.map((r) => r.id), sorted: 'rank', recordChanged: true,
+  });
+  expect.soft(d.sumBad, '消したあとの通算の記録（残った4人の Dopa.save.summary）').toEqual([]);
+  expect.soft(d.cardBad, '消したあとのカードの中身').toEqual([]);
+  // 構えてから並べ替え → 構えが外れる
+  await tap(browser, `#app [data-boxer="${d.ids[0]}"] [data-action="delete"]`, '残った先頭の「削除」（1回目）');
+  expect.soft((await readBook(browser)).armed, '構えた数').toBe(1);
+  await tap(browser, '#app [data-action="sort"][data-sort="defenses"]', '構えたあとの並べ替え「防衛回数」');
+  const e = await readBook(browser);
+  expect.soft({ armed: e.armed, armedCards: e.armedCards, armedTexts: e.armedTexts, stArmed: e.stArmed, boxers: e.boxers, sorted: e.sorted }, '構えてから並べ替えを押したあと（構えが外れる）').toEqual({
+    armed: 0, armedCards: 0, armedTexts: 0, stArmed: null, boxers: '4', sorted: 'defenses',
+  });
+  expect.soft(await storageOf(browser), 'book:some で消したあとの localStorage（変わらない）').toBe(store0);
+  problems.push(...(await look(browser)).problems);
+
+  // book:delete：構えたボタン（紅林武）を押すと消える
+  await app.open(`${PAGE}?screen=book&preset=delete`);
+  await waitReady(browser);
+  const store1 = await storageOf(browser);
+  const f = await readBook(browser);
+  const armedId = f.cards.filter((x) => x.armed).map((x) => x.id)[0];
+  expect.soft(armedId, 'book:delete の構えたカード').toBe('b107-504864');
+  await tap(browser, '#app [data-action="delete"][data-armed]', 'book:delete の構えた「削除」');
+  const g = await readBook(browser);
+  expect.soft({ boxers: g.boxers, gone: !g.ids.includes('b107-504864'), names: g.cards.some((x) => x.name === '紅林武'), armed: g.armed, sumBad: g.sumBad, cardBad: g.cardBad }, 'book:delete で構えた「削除」を押したあと').toEqual({
+    boxers: '4', gone: true, names: false, armed: 0, sumBad: [], cardBad: [],
+  });
+  expect.soft(await storageOf(browser), 'book:delete で消したあとの localStorage（変わらない）').toBe(store1);
+  problems.push(...(await look(browser)).problems);
+
+  // 二重押し：構えたボタンを続けて2回 click しても、消えるのは1人
+  await app.open(`${PAGE}?screen=book&preset=delete`);
+  await waitReady(browser);
+  const twice = await browser.evaluate(() => {
+    const btn = document.querySelector('#app [data-action="delete"][data-armed]');
+    if (!btn) return { found: false };
+    btn.click();
+    btn.click();
+    return { found: true };
+  });
+  await pause(300);
+  const h = await readBook(browser);
+  expect.soft({ ...twice, boxers: h.boxers, gone: !h.ids.includes('b107-504864'), sumBad: h.sumBad }, 'book:delete の構えた「削除」を続けて2回 click したあと（消えるのは1人）').toEqual({
+    found: true, boxers: '4', gone: true, sumBad: [],
+  });
+  problems.push(...(await look(browser)).problems);
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-216 の完了条件4・5【動き】：タイトルの「選手名鑑」→ book（M2 では保存がないので0人：選手がまだいないことの1行、人数0）。
+// 名鑑の主ボタン「タイトルへ戻る」→ title。行き来を2回繰り返せる。開き方ごとに：
+// - ?screen=title、?screen= なし（本物の起動）、?screen=title&preset=returning（見本の目印 <html data-preset> は名鑑へ移ると外れる）、
+//   知らない ?screen=zzz（title に立った data-screen-unknown は名鑑へ移ると外れる）
+// - book:some の「タイトルへ戻る」→ title（見本の目印は外れる）
+// 名鑑に移ってもエンジンのゲームは作らない（Dopa.ui.game.current() が null）。URL は変わらない
+const BOOK_ENTRIES = [
+  { open: 'screen=title', preset: null },
+  { open: '', preset: null },
+  { open: 'screen=title&preset=returning', preset: 'returning' },
+  { open: 'screen=zzz', preset: null, unknown: 'zzz' },
+];
+test('flow book title', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  const marksOf = () => browser.evaluate(() => ({
+    screen: document.getElementById('app').getAttribute('data-screen'),
+    unknown: document.getElementById('app').getAttribute('data-screen-unknown'),
+    preset: document.documentElement.getAttribute('data-preset'),
+    search: location.search,
+  }));
+  for (const e of BOOK_ENTRIES) {
+    const where = `?${e.open || '（なし）'}`;
+    await app.open(`${PAGE}${e.open ? `?${e.open}` : ''}`);
+    await waitReady(browser);
+    const m0 = await marksOf();
+    expect.soft({ screen: m0.screen, unknown: m0.unknown }, `${where}：開いた直後`).toEqual({ screen: 'title', unknown: e.unknown || null });
+    if (e.preset === 'returning') expect.soft(m0.preset, `${where}：開いた直後の見本の目印`).toBe('returning');
+    for (let round = 1; round <= 2; round += 1) {
+      await tap(browser, '#app [data-action="book"]', `${where}：title の「選手名鑑」（${round}回目）`);
+      const b = await readBook(browser);
+      const m = await marksOf();
+      expect.soft({
+        screen: b.screen, unknown: b.unknown, preset: b.preset, boxers: b.boxers, empty: b.empty, cards: b.cards.length, sum: Object.keys(b.sum).length,
+        sorts: b.sorts.length, primaries: b.primaries, primary: b.primary, game: b.game, search: m.search,
+      }, `${where}：「選手名鑑」を押したあと（${round}回目）`).toEqual({
+        screen: 'book', unknown: null, preset: null, boxers: '0', empty: true, cards: 0, sum: 0,
+        sorts: 0, primaries: 1, primary: 'title:タイトルへ戻る', game: false, search: m0.search,
+      });
+      if (round === 1) await expectStill(browser, readBook, 'book', `${where}：名鑑`);
+      await tap(browser, '#app [data-primary][data-action="title"]', `${where}：名鑑の「タイトルへ戻る」（${round}回目）`);
+      const t = await marksOf();
+      expect.soft({ screen: t.screen, unknown: t.unknown, preset: t.preset, search: t.search }, `${where}：「タイトルへ戻る」のあと（${round}回目）`).toEqual({
+        screen: 'title', unknown: null, preset: null, search: m0.search,
+      });
+    }
+    problems.push(...(await look(browser)).problems);
+  }
+  // 見本 book:some の「タイトルへ戻る」→ title
+  await app.open(`${PAGE}?screen=book&preset=some`);
+  await waitReady(browser);
+  await tap(browser, '#app [data-primary][data-action="title"]', 'book:some の「タイトルへ戻る」');
+  const s = await marksOf();
+  expect.soft({ screen: s.screen, unknown: s.unknown, preset: s.preset }, 'book:some の「タイトルへ戻る」のあと').toEqual({ screen: 'title', unknown: null, preset: null });
+  problems.push(...(await look(browser)).problems);
+
+  // 二重押し：title の「選手名鑑」を続けて2回 click しても game.openOutside は1回、名鑑の「タイトルへ戻る」を続けて2回 click しても game.toTitle は1回
+  const DOUBLE = [
+    { open: 'screen=title', selector: '#app [data-action="book"]', fn: 'openOutside', to: 'book' },
+    { open: 'screen=book', selector: '#app [data-primary][data-action="title"]', fn: 'toTitle', to: 'title' },
+    { open: 'screen=book&preset=some', selector: '#app [data-primary][data-action="title"]', fn: 'toTitle', to: 'title' },
+  ];
+  for (const d of DOUBLE) {
+    await app.open(`${PAGE}?${d.open}`);
+    await waitReady(browser);
+    const c = await clickCount(browser, d.selector, d.fn, 2);
+    await pause(300);
+    const m = await marksOf();
+    expect.soft({ ...c, screen: m.screen }, `${d.open}：${d.selector} を続けて2回押す（game.${d.fn} は1回だけ）`).toEqual({ found: true, calls: 1, screen: d.to });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-216 の完了条件4・見本の表・K6・K7・K8（book:full と book:some）：ページは縦にも横にも動かず、カードの一覧（.bk-list.scroll）だけが中で縦に動く。
+// 主ボタン「タイトルへ戻る」は一覧の外の下に見えていて、主ボタンより下に見えるものがない。通算の記録も見えている。
+// 一覧をいちばん下まで動かしても、主ボタンと通算の記録の位置は変わらず、いちばん下のカードの下端と「削除」が一覧の中に見える。
+// いちばん下のカードの「削除」も押せて構えられる（動かしたあとでも2回押しの1回目が効く）。
+// どのカードの名前（8文字を含む）も1行で、切れず、カードの中に収まる（対照つき）。証拠の画像（基準画像ではない）を attempt の screenshots/ に撮る
+test('flow book layout', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  const measure = () => browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const list = app.querySelector('.bk-list');
+    const primary = app.querySelector('[data-primary]');
+    const sum = app.querySelector('[data-summary]');
+    const cards = Array.from(app.querySelectorAll('[data-boxer]'));
+    const box = (n) => {
+      const r = n.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) };
+    };
+    const inView = (n) => {
+      const r = n.getBoundingClientRect();
+      return r.top >= -0.5 && r.left >= -0.5 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5;
+    };
+    const l = list.getBoundingClientRect();
+    const last = cards[cards.length - 1].getBoundingClientRect();
+    const lastDel = cards[cards.length - 1].querySelector('[data-action="delete"]').getBoundingClientRect();
+    const pb = primary.getBoundingClientRect();
+    const below = Array.from(app.querySelectorAll('*')).filter((n) => {
+      if (n === primary || primary.contains(n) || n.contains(primary) || list.contains(n)) return false;
+      const r = n.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= pb.bottom - 0.5;
+    }).length;
+    return {
+      viewport: `${innerWidth}x${innerHeight}`,
+      isScroll: list.classList.contains('scroll'),
+      overflowY: getComputedStyle(list).overflowY,
+      listScrolls: list.scrollHeight > list.clientHeight + 1,
+      scrollTop: list.scrollTop,
+      pageV: document.documentElement.scrollHeight > innerHeight || window.scrollY !== 0,
+      pageH: document.documentElement.scrollWidth > innerWidth,
+      primary: box(primary),
+      sum: box(sum),
+      primaryInView: inView(primary),
+      sumInView: inView(sum),
+      listAbovePrimary: l.bottom <= pb.top + 0.5,
+      primaryInList: list.contains(primary),
+      lastInList: last.top >= l.top - 0.5 && last.bottom <= l.bottom + 0.5,
+      // いちばん下まで動かしたか（scrollTop が端）、いちばん下のカードの下端と「削除」が一覧の枠の中に見えているか
+      atEnd: list.scrollTop >= list.scrollHeight - list.clientHeight - 1,
+      lastEndInList: last.bottom <= l.bottom + 0.5 && last.bottom > l.top,
+      lastDelInList: lastDel.top >= l.top - 0.5 && lastDel.bottom <= l.bottom + 0.5,
+      // 情報：一覧の見える高さと、いちばん高いカードの高さ（幅320・高さ568 の20人では、一覧の見える高さがカード1枚より低い）
+      listClient: list.clientHeight,
+      tallestCard: Math.round(Math.max(...cards.map((c) => c.getBoundingClientRect().height))),
+      below,
+    };
+  });
+  for (const preset of ['full', 'some']) {
+    await app.open(`${PAGE}?screen=book&preset=${preset}`);
+    await waitReady(browser);
+    const m0 = await measure();
+    const where = `book:${preset}（${m0.viewport}）`;
+    expect.soft({
+      isScroll: m0.isScroll, scrollable: m0.overflowY === 'auto' || m0.overflowY === 'scroll', scrollTop: m0.scrollTop,
+      pageV: m0.pageV, pageH: m0.pageH, primaryInView: m0.primaryInView, sumInView: m0.sumInView, listAbovePrimary: m0.listAbovePrimary,
+      primaryInList: m0.primaryInList, below: m0.below,
+    }, `${where}：一覧が中で縦に動く形で、ページは動かず、通算の記録と主ボタンが見えている`).toEqual({
+      isScroll: true, scrollable: true, scrollTop: 0, pageV: false, pageH: false, primaryInView: true, sumInView: true, listAbovePrimary: true,
+      primaryInList: false, below: 0,
+    });
+    if (preset === 'full') expect.soft({ listScrolls: m0.listScrolls, lastInList: m0.lastInList }, `${where}：20人は一覧に収まらず、中で動く`).toEqual({ listScrolls: true, lastInList: false });
+    if (m0.listScrolls) {
+      const at = await browser.evaluate(() => {
+        const r = document.querySelector('#app .bk-list').getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + Math.min(r.height / 2, 60)) };
+      });
+      await browser.mouse.move(at.x, at.y);
+      for (let i = 0; i < 60; i += 1) await browser.mouse.wheel(0, 400);
+      await pause(300);
+      const m1 = await measure();
+      expect.soft(m1.scrollTop > 0, `${where}：ホイールで一覧が動かない`).toBe(true);
+      // いちばん下のカードは、下端と「削除」が一覧の中に見える（カード全体が一度に見えるかは、一覧の見える高さとカードの高さで決まる。
+      // 幅320・高さ568 の book:full では一覧の見える高さがいちばん高いカードより低いので、全体は求めない。数は報告に書く）
+      expect.soft({ atEnd: m1.atEnd, lastEndInList: m1.lastEndInList, lastDelInList: m1.lastDelInList, pageV: m1.pageV, primary: m1.primary, sum: m1.sum, primaryInView: m1.primaryInView }, `${where}：いちばん下まで動かしたあと（一覧の見える高さ ${m1.listClient}px、いちばん高いカード ${m1.tallestCard}px）`).toEqual({
+        atEnd: true, lastEndInList: true, lastDelInList: true, pageV: false, primary: m0.primary, sum: m0.sum, primaryInView: true,
+      });
+      await app.screenshot(`book-${preset}-bottom-${m1.viewport}`);
+      const lastId = await browser.evaluate(() => { const c = document.querySelectorAll('#app [data-boxer]'); return c[c.length - 1].getAttribute('data-boxer'); });
+      await tap(browser, `#app [data-boxer="${lastId}"] [data-action="delete"]`, `${where}：いちばん下のカードの「削除」`);
+      const b = await readBook(browser);
+      expect.soft({ who: b.cards.filter((c) => c.armed).map((c) => c.id), boxers: b.boxers }, `${where}：いちばん下のカードの「削除」を1回押したあと`).toEqual({ who: [lastId], boxers: preset === 'full' ? '20' : '5' });
+      const m2 = await measure();
+      expect.soft({ atEnd: m2.atEnd, lastDelInList: m2.lastDelInList, primary: m2.primary }, `${where}：構えたあと（一覧の位置と主ボタンはそのまま）`).toEqual({ atEnd: true, lastDelInList: true, primary: m0.primary });
+      await app.screenshot(`book-${preset}-armed-last-${m2.viewport}`);
+    }
+    // 名前の収まり
+    const names = await browser.evaluate(() => {
+      const out = [];
+      for (const card of document.querySelectorAll('#app [data-boxer]')) {
+        const name = card.querySelector('[data-name]');
+        const n = name.getBoundingClientRect();
+        const b = card.getBoundingClientRect();
+        const cs = getComputedStyle(card);
+        const lh = parseFloat(getComputedStyle(name).lineHeight);
+        out.push({
+          text: name.textContent,
+          lines: Math.round(n.height / lh),
+          clipped: name.scrollWidth > name.clientWidth + 0.5,
+          inside: n.left >= b.left + parseFloat(cs.borderLeftWidth) - 0.5 && n.right <= b.right - parseFloat(cs.borderRightWidth) + 0.5,
+        });
+      }
+      // 対照：いちばん長い名前を3倍にすると、この測り方で「収まらない」と出ること。測ったあと元に戻す
+      const longest = Array.from(document.querySelectorAll('#app [data-boxer] [data-name]')).sort((a, b) => Array.from(b.textContent).length - Array.from(a.textContent).length)[0];
+      const t = longest.textContent;
+      longest.textContent = t + t + t;
+      const card = longest.closest('[data-boxer]');
+      const r = longest.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(longest).lineHeight);
+      const control = longest.scrollWidth > longest.clientWidth + 0.5 || Math.round(r.height / lh) > 1 || r.right > card.getBoundingClientRect().right + 0.5;
+      longest.textContent = t;
+      return { out, control, max: globalThis.Dopa.config.create.nameMaxLength };
+    });
+    expect.soft(names.control, `${where}：対照：3倍の長さの名前が「収まらない」と出ない（測り方が効いていない）`).toBe(true);
+    if (preset === 'full') expect.soft(names.out.some((n) => chars(n.text) === names.max), `${where}：${names.max} 文字の名前の選手がいない`).toBe(true);
+    expect.soft(names.out.filter((n) => n.lines !== 1 || n.clipped || !n.inside), `${where}：名前が1行で枠に収まらないカード`).toEqual([]);
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);

@@ -246,8 +246,18 @@
       var r = node.getBoundingClientRect();
       // 画面に出ていない（スクロールする箱の中で切れている）ボタンは、指が届く「いちばん下」ではない
       if (r.bottom > window.innerHeight + EPSILON_PX || r.top < -EPSILON_PX) continue;
-      list.push({ node: node, bottom: r.bottom });
-      if (lowest === null || r.bottom > lowest) lowest = r.bottom;
+      // 中だけが縦に動く箱（.scroll）の中のボタンは、箱の枠で切って見る（T-216）。箱の外にはみ出して隠れている部分は
+      // 指が届かない（箱の下の主ボタンの裏にある）。全部が箱の外なら見ない。一部が見えていれば、見えている部分の下端で比べる
+      var bottom = r.bottom;
+      var hidden = false;
+      for (var box = node.parentElement ? node.parentElement.closest('.scroll') : null; box; box = box.parentElement ? box.parentElement.closest('.scroll') : null) {
+        var b = box.getBoundingClientRect();
+        if (r.top >= b.bottom - EPSILON_PX || r.bottom <= b.top + EPSILON_PX) { hidden = true; break; }
+        if (b.bottom < bottom) bottom = b.bottom;
+      }
+      if (hidden) continue;
+      list.push({ node: node, bottom: bottom });
+      if (lowest === null || bottom > lowest) lowest = bottom;
     }
     if (lowest === null) return bad;
     list.forEach(function (x) {

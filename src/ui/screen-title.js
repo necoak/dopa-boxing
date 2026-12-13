@@ -2,7 +2,8 @@
 // タイトルの画面（企画書17節「画面一覧」のタイトル。T-201）。
 // ロゴ、選手名鑑、遊び方、（前回の設定があるときだけ）前回と同じ設定で、はじめる（主ボタン、いちばん下）、版の表示。
 // ボタンの行き先：「はじめる」→ モード選択（T-203。新しいゲームを作る。src/ui/game.js）。
-// 「選手名鑑」（T-216）、「遊び方」（T-217）、「前回と同じ設定で」（M3）はまだつながない（押しても何も起きない）。
+// 「選手名鑑」→ 選手名鑑（T-216。Dopa.ui.game.openOutside('book')。1回だけ）。
+// 「遊び方」（T-217）、「前回と同じ設定で」（M3）はまだつながない（押しても何も起きない）。
 // 版の表示は Dopa.config.version から出す。
 // 13px の目印（data-label。src/ui/parts.js）：ボタンの文字と版の表示。見た目は T-201 と同じ。
 //
@@ -54,19 +55,23 @@
       el('p', { class: 'title-sub', 'data-nowrap': '', text: 'ドーパミン・ボクシング' }),
     ]);
 
-    const menu = el('div', { class: 'title-menu' }, [
-      el('div', { class: 'title-row' }, [
-        button('選手名鑑', { 'data-action': 'book' }),
-        button('遊び方', { 'data-action': 'howto' }),
-      ]),
-    ]);
+    const book = button('選手名鑑', { 'data-action': 'book' });
+    const menu = el('div', { class: 'title-menu' }, [el('div', { class: 'title-row' }, [book, button('遊び方', { 'data-action': 'howto' })])]);
     if (data && data.hasLast) menu.appendChild(button('前回と同じ設定で', { 'data-action': 'last', class: 'title-btn title-btn-last' }));
     const start = button('はじめる', { 'data-action': 'start', 'data-primary': '', class: 'title-btn title-btn-primary' });
     start.addEventListener('click', () => ui.game.begin());
     menu.appendChild(start);
     menu.appendChild(el('p', { class: 'title-version', 'data-version': '', 'data-nowrap': '', 'data-label': '', text: 'ver ' + config.version }));
 
-    root.appendChild(el('div', { class: 'title' }, [hero, menu]));
+    const wrap = el('div', { class: 'title' }, [hero, menu]);
+    // 選手名鑑へ（1回だけ。画面がもう入れ替わっていたら何もしない）
+    let leaving = false;
+    book.addEventListener('click', () => {
+      if (leaving || !wrap.isConnected) return;
+      leaving = true;
+      ui.game.openOutside('book');
+    });
+    root.appendChild(wrap);
   }
 
   ui.addScreen('title', {

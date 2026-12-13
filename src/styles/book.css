@@ -1,0 +1,416 @@
+/* 選手名鑑の画面（T-216。src/ui/screen-book.js）。縦に動いてよい画面。
+   画面全体は表示領域の高さちょうど（100dvh）。上から見出し、通算の記録、（上限のときの知らせ）、並べ替え、選手のカードの一覧。
+   カードの一覧（.bk-list.scroll）だけが中で縦に動き、画面の下の主ボタン「タイトルへ戻る」はいつも見えている（企画書 V1）。
+   王座経験者のカードは金色の左の帯と「王座経験」の札。評価のランクの札の色は先輩選択のカードと同じ。
+   「削除」は2回押し：1回目でボタンが赤くなって文字が「もう一度で削除」に替わり、カードが赤い枠になる（ボタンの幅は2つの文字の
+   広いほうで取っておくので、構えても並びと高さは変わらない）。動きはない（M4）。 */
+
+.book {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: 8px 16px 16px;
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+  /* 白い文字を載せる金色（var(--gold) より濃い。白い文字に対して 5.7:1。先輩選択と同じ） */
+  --gold-deep: #8a5e08;
+}
+
+/* ---- 通算の記録 ---- */
+
+.bk-sum {
+  flex: 0 0 auto;
+  margin: 2px 0 8px;
+  padding: 6px 10px 8px;
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  background: #fffaf0;
+}
+
+.bk-sum-head {
+  margin: 0 0 4px;
+  color: #6b4a05;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.bk-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.bk-sum-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 通算戦績は横いっぱい（名前と値を1行に） */
+.bk-sum-record {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.bk-sum-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.bk-sum-value {
+  font-size: var(--fs-body);
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.bk-sum-bestTitle .bk-sum-value { color: #7a5306; }
+
+/* ---- 上限の知らせ ---- */
+
+.bk-full {
+  flex: 0 0 auto;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-left: 4px solid var(--red);
+  border-radius: 4px;
+  background: #fff4f5;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* ---- 並べ替え ---- */
+
+.bk-sort-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.bk-sort-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bk-count {
+  margin-left: auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bk-sorts {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.bk-sort {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 0 4px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bk-sort span { white-space: nowrap; }
+.bk-sort:active { background: var(--bg); }
+.bk-sort:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 選んでいる並べ替え：青コーナーの地 */
+.bk-sort[data-sort-active] {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}
+
+/* ---- カードの一覧：ここだけが縦に動く ---- */
+
+.bk-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 2px 4px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 保存0人のとき */
+.bk-empty {
+  margin: auto 0;
+  padding: 16px 12px;
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  color: var(--ink-weak);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* ---- カード ---- */
+
+.bk-card {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  font-size: var(--fs-label);
+  line-height: 1.35;
+}
+
+/* 王座経験者：金色の左の帯 */
+.bk-card-champion { border-left: 6px solid var(--gold); padding-left: 8px; }
+
+/* 「削除」を1回押して構えたカード：赤い太枠と淡い赤の地 */
+.bk-card[data-armed-card] {
+  border-color: var(--red);
+  background: #fff4f5;
+  box-shadow: 0 0 0 2px var(--red);
+}
+
+.bk-card-champion[data-armed-card] { border-left-color: var(--gold); }
+
+.bk-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bk-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.bk-belt {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--gold-deep);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.bk-rank {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.bk-rank-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bk-rank-value {
+  display: inline-block;
+  min-width: 24px;
+  border-radius: 4px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  line-height: 24px;
+  text-align: center;
+}
+
+.bk-rank-S .bk-rank-value { background: var(--gold-deep); }
+.bk-rank-A .bk-rank-value { background: var(--red); }
+.bk-rank-B .bk-rank-value { background: #b4532a; }
+.bk-rank-C .bk-rank-value { background: var(--win); }
+.bk-rank-D .bk-rank-value { background: var(--blue); }
+
+/* 終わり方の札とスタイル・階級。入りきらなければスタイル・階級が次の行へ */
+.bk-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.bk-ending {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.bk-ending-honorable { border-color: var(--gold); background: #fff8e6; color: #6b4a05; }
+
+.bk-style {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 2px;
+}
+
+.bk-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bk-fact-name {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bk-fact-value {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bk-card-champion [data-best] { color: #7a5306; }
+
+/* 戦績と「削除」 */
+.bk-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line);
+}
+
+/* 「削除」：2つの文字を同じ場所に重ね、広いほうの幅を取っておく（構えても幅が変わらない） */
+.bk-del {
+  display: inline-grid;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-items: center;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  margin: 0 0 0 auto;
+  padding: 0 10px;
+  border: 2px solid var(--lose);
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--lose);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bk-del > span { grid-area: 1 / 1; white-space: nowrap; }
+.bk-del .bk-del-armed { visibility: hidden; }
+.bk-del[data-armed] { border-color: var(--red); background: var(--red); color: #ffffff; }
+.bk-del[data-armed] .bk-del-plain { visibility: hidden; }
+.bk-del[data-armed] .bk-del-armed { visibility: visible; }
+.bk-del:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* ---- 画面の下：主ボタン ---- */
+
+.bk-foot {
+  flex: 0 0 auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.book-is-empty .bk-foot { border-top: 0; }
+
+/* 主ボタン：赤コーナーの色 */
+.bk-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bk-back span { white-space: nowrap; }
+.bk-back:active { background: #a32840; }
+.bk-back:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 幅320前後：余白を詰める */
+@media (max-width: 340px) {
+  .book { padding-left: 10px; padding-right: 10px; }
+  .bk-sum { padding-left: 8px; padding-right: 8px; }
+  .bk-sum-grid { column-gap: 6px; }
+  .bk-card { padding-left: 10px; padding-right: 8px; }
+  .bk-card-champion { padding-left: 6px; }
+}
