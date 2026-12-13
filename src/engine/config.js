@@ -23,6 +23,14 @@
     lastKey: 'dopaken.v1.last',
     backupKey: 'dopaken.v1.bak',
     maxBoxers: 20, // 超えたら古い順に削除を促す（超えても保存はする）
+    // 保存できなかったときの言い方（docs/api.md 7節 E30。T-307。D-086。PM が決めた新しい言葉。PO が変えてよい）。
+    // notSavedLabels のキーは結果カードの data.saveStatus（'seed'・'failed'）。結果カードの data-save-note が出す
+    notSavedLabels: {
+      seed: 'シード指定の遊びなので、名鑑に残さない',
+      failed: '保存できなかったため、名鑑に残らない',
+    },
+    // 名鑑で、ブラウザの保存が使えないときの1行（名鑑の data-no-storage）
+    unavailableLabel: 'ブラウザの保存が使えないため、選手を名鑑に残せない',
   };
 
   // =========================================================================
@@ -151,6 +159,22 @@
       { diff: 2, powerRate: 0.8, opponentBonus: 4 },
     ],
   };
+  // ずれのペナルティの項目の言い方（docs/api.md 7節 E30。T-307。D-059・D-083）。並びは画面に出す順。
+  // key は階級選択・階級の変更の view.choices[].penalty の項目名。withRate が真の項目は、値が 1 でないときに
+  // label のあとへ「×{値}」を付けて出し、偽の項目は値が 0 より大きいときに label だけを出す（見せ方は画面の側）。
+  // 能力名は abilities の label から作る。「怪我」は growthParts の injury と字面が同じで意味が違う
+  // （あちらは伸びの倍率の行の名前）ので、引かずに別に書く
+  classShift.penaltyLabels = (function () {
+    const label = (key) => abilities.find((a) => a.key === key).label;
+    return [
+      { key: 'staminaToughnessRate', label: '試合の' + label('stamina') + '・' + label('toughness'), withRate: true },
+      { key: 'injuryRate', label: '怪我', withRate: true },
+      { key: 'powerRate', label: '試合の' + label('power'), withRate: true },
+      { key: 'opponentBonus', label: '相手が手ごわくなる', withRate: false },
+    ];
+  })();
+  // 適性でない階級で、どの項目も効いていないときの言い方
+  classShift.noPenaltyLabel = 'ペナルティなし';
 
   // =========================================================================
   // スロットの役（企画書「スロットの役」）
@@ -399,6 +423,13 @@
     offerAt: ['proDebut', 'classA'], // 移籍の話が来る節目
     offerRate: 0.35,
     trainingRate: 0.8, // 移籍した期の練習の伸び
+    // 移籍の話の「話が来たわけ」（docs/api.md 7節 E30。T-307。D-059・D-083）。キーは phase transfer の
+    // view.current.at（offerAt のとる値）。at がないとき・知らない値のときは none
+    reasonLabels: {
+      proDebut: 'プロ転向を聞きつけて、誘いが来た',
+      classA: '昇格を聞きつけて、誘いが来た',
+      none: 'ほかのジムから誘いが来た',
+    },
   };
 
   // =========================================================================
@@ -551,6 +582,9 @@
     // 部位の言い方（injury のイベントの note）。内部に残し、画面には出さない（D-053・D-066）。
     // 具体的な傷病名は書かない（tools/check.mjs で検査する）
     labels: { light: 'カット・打撲', mid: '拳・肋骨の骨折', severe: '目・頭部の怪我' },
+    // 怪我の知らせの導入の文（docs/api.md 7節 E30。T-307。D-059・D-083）。キーは重い怪我の view.current.at、
+    // ドクターストップの injury のイベントの at（E25）。ないときは none
+    introLabels: { fight: '試合のあとの診断', training: '練習中の診断', none: '診断の結果' },
   };
 
   // =========================================================================
@@ -662,7 +696,8 @@
     proStartAge: 18,
     hardRetireAge: 36, // 年齢上限（最後の歯止め）
     // プロテスト
-    proTest: { passTotal: 40, maxAttempts: 3 },
+    // resultLabels：プロテストの結果の札（docs/api.md 7節 E30。T-307。D-059・D-083）。キーは protest の札の data-result
+    proTest: { passTotal: 40, maxAttempts: 3, resultLabels: { pass: '合格', exempt: '免除', fail: '不合格' } },
     // 級と昇格
     classes: [
       { key: 'c', label: 'C級（4回戦）', fight: 'c4', promote: { wins: 3, koWins: 2 } },
@@ -758,6 +793,10 @@
       { key: 'doctorStop', label: 'ドクターストップ', saved: false },
     ],
   };
+
+  // 圏外の言い方（docs/api.md 7節 E29。T-307）。結果カードのランキングの推移の pos 0。
+  // ranking.stages の先頭と同じ言葉なので、そこから作る（言葉を2か所に書かない）
+  career.ranking.unrankedLabel = career.ranking.stages[0];
 
   // アマの大会で得たプロのライセンスの言い方（docs/api.md 7節 E21。T-224）。キーは amateur.stages[].license と
   // amateur.twoNationalWinsLicense のとる値（fightResult.license）。classB・classA は career.classes の label に

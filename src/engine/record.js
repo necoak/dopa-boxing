@@ -69,6 +69,12 @@
     return key === 'ranked' ? below.ranked : below.none;
   };
 
+  // 履歴の行の写しに期の呼び方（termLabel）を足したもの（docs/api.md 7節 E28。T-307）。
+  // 行は写しにする（state の履歴の行には足さない）。並びは term・termLabel・ほかの項目
+  record.withTermLabels = function (rows) {
+    return (rows || []).map((row) => Object.assign({ term: row.term, termLabel: Dopa.career.termLabelOf(row.term) }, row));
+  };
+
   // 結果カードのための形（docs/api.md 7節の view.result）
   record.toResult = function (st, records) {
     const endingDef = Dopa.util.find(Dopa.config.career.endings, st.ending);
@@ -115,9 +121,10 @@
       bestTitleLabel: record.bestTitleLabel(st.career.bestTitle),
       defenses: st.career.defenses,
       titleClasses: st.career.titleClasses.slice(),
-      rankHistory: st.career.rankHistory.slice(),
-      fights: st.history.fights.slice(),
-      injuries: st.history.injuries.slice(),
+      // E28：行の写しに期の呼び方を足す（state の履歴の行はそのまま）
+      rankHistory: record.withTermLabels(st.career.rankHistory),
+      fights: record.withTermLabels(st.history.fights),
+      injuries: record.withTermLabels(st.history.injuries),
       refusals: st.career.refusals,
       ending: st.ending,
       endingLabel: endingDef ? endingDef.label : st.ending,

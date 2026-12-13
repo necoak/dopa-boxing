@@ -18,15 +18,29 @@
     return term % Dopa.config.career.termsPerYear === 0;
   };
 
-  // 期の呼び方（画面に出す短い名前）
-  career.termLabel = function (st) {
+  // 期の呼び方の組み立て（下の termLabel と termLabelOf が使う。言い方はここ1か所で作る）。
+  // highschool が真なら「高{年}{季}」、偽なら「{年齢}歳 {季}」
+  function buildTermLabel(term, highschool) {
     const cfg = Dopa.config.career;
-    const season = career.isSpring(st.term) ? '春' : '秋';
-    if (st.career.classKey === 'highschool') {
-      const year = Math.floor(st.term / cfg.termsPerYear) + 1;
+    const season = career.isSpring(term) ? '春' : '秋';
+    if (highschool) {
+      const year = Math.floor(term / cfg.termsPerYear) + 1;
       return '高' + year + season;
     }
-    return career.ageOf(st.term) + '歳 ' + season;
+    return career.ageOf(term) + '歳 ' + season;
+  }
+
+  // 期の呼び方（画面に出す短い名前。view.boxer.label）。高校かどうかは級で決める
+  career.termLabel = function (st) {
+    return buildTermLabel(st.term, st.career.classKey === 'highschool');
+  };
+
+  // 期の番号だけから作る期の呼び方（docs/api.md 7節 E28。T-307）。結果カードと保存の記録の
+  // 履歴の行（rankHistory・fights・injuries）の termLabel。高校かどうかは期の番号で決める
+  // （term < config.career.highschoolTerms）ので、局面 proTest の期（高校の最後の期のあと）は年齢の呼び方になる。
+  // プロの期では termLabel(st) と同じ文字。state も乱数も使わない
+  career.termLabelOf = function (term) {
+    return buildTermLabel(term, term < Dopa.config.career.highschoolTerms);
   };
 
   // 段階（成長型・序列の基準・引退勧告の基準に使う）

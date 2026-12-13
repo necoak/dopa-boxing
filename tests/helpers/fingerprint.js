@@ -35,6 +35,14 @@
 //      王座を持ったまま rankingBout に負けて順位が下がり、そのあと防衛戦に勝つプレイでは、足す前は順位が上がり、
 //      いまは上がらないので state も違うが、指紋のシードにはそのプレイがない（T-227 で HEAD の写しと1手ずつ比べた）
 
+//
+// T-307（docs/api.md 7節 E27・E28）でも指紋は取り直さず、測る前に下の toBeforeT307*（足す前の形に戻す）をかける。
+// イベント・乱数の位置・操作の数は E27〜E31 で変わらない（戻すものはない）：
+//   a. 結果（state.result・view.result）の rankHistory・fights・injuries の行に足した termLabel（E28）を除く
+//   b. 先輩に選べる保存の記録（state.savedList と setupHistory の控えの savedList）の rankHistory・fights・injuries（E27）を除く。
+//      エンジンは渡された記録をそのまま持つだけで、足したのは記録を作る toRecord の側（makeSaved が新しい形の記録を作る）。
+//      M2 までの形の記録を渡せば、state は足す前と1文字も違わない
+
 const MODES = ['normal', 'easy', 'veryEasy'];
 
 function fnv(text, h) {
@@ -111,6 +119,35 @@ function toBeforeT227Events(Dopa, events) {
     ev.rankDelta = ev.rankAfter - after;
     ev.rankAfter = after;
   }
+  return copy;
+}
+
+// E28 で足した termLabel を、結果（の写し）の履歴の行から除く
+function dropResultTermLabels(result) {
+  if (!result) return;
+  for (const name of ['rankHistory', 'fights', 'injuries']) for (const row of result[name] || []) delete row.termLabel;
+}
+
+// E27 で足した3つの項目を、保存の記録（の写し）の並びから除く
+function dropRecordHistories(list) {
+  for (const row of list || []) {
+    delete row.rankHistory;
+    delete row.fights;
+    delete row.injuries;
+  }
+}
+
+// state（の写し）を T-307 の前の形に戻す
+function toBeforeT307State(Dopa, copy) {
+  dropResultTermLabels(copy.result);
+  dropRecordHistories(copy.savedList);
+  for (const snap of copy.setupHistory || []) dropRecordHistories(snap.savedList);
+  return copy;
+}
+
+// view（の写し）を T-307 の前の形に戻す
+function toBeforeT307View(Dopa, copy) {
+  dropResultTermLabels(copy.result);
   return copy;
 }
 
@@ -222,12 +259,12 @@ function fingerprint(Dopa, seed, saved) {
   let hView = 2166136261;
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
-  const viewBefore = (st) => toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st))));
+  const viewBefore = (st) => toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st)))));
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
     hEvents = fnv(J(toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))) + '|' + out.state.rng, hEvents);
-    hState = fnv(J(toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state)))), hState);
+    hState = fnv(J(toBeforeT307State(Dopa, toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state))))), hState);
     hView = fnv(J(viewBefore(out.state)), hView);
   });
   return [hEvents.toString(16), hState.toString(16), hView.toString(16), steps].join('/');
@@ -249,4 +286,6 @@ module.exports = {
   toBeforeT224State,
   toBeforeT224View,
   toBeforeT227Events,
+  toBeforeT307State,
+  toBeforeT307View,
 };

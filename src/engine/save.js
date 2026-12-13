@@ -41,6 +41,12 @@
       bestTitle: state.career.bestTitle,
       defenses: state.career.defenses,
       titleClasses: state.career.titleClasses.slice(),
+      // 経歴（docs/api.md 7節 E27。T-307。D-085 (1)）：引退の時の view.result の同じ名前の項目と同じ中身
+      // （行の写しに E28 の termLabel を足したもの）。毎期の序列は入れない（エンジンが持っていない）。
+      // isValid・summary はこの3つを見ない（3つのない M2 までの形の記録も読める。FORMAT は 1 のまま）
+      rankHistory: Dopa.record.withTermLabels(state.career.rankHistory),
+      fights: Dopa.record.withTermLabels(state.history.fights),
+      injuries: Dopa.record.withTermLabels(state.history.injuries),
       ending: state.ending,
       refusals: state.career.refusals,
       titles: Dopa.record.titles(state, state.records).map((t) => t.key),

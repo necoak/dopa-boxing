@@ -177,8 +177,14 @@ test('T-227：王座を持ったまま rankingBout を戦わなかったプレ�
       assert.strictEqual(r.pos, top, where + ' ' + J(r));
       rows += 1;
     }
-    // 結果の rankHistory は state.career.rankHistory の写し
-    assert.deepStrictEqual(end.result.rankHistory, end.career.rankHistory, where);
+    // 結果の rankHistory は state.career.rankHistory の写し（T-307 の E28 で各行に termLabel が足された。
+    // termLabel を除けば同じ。termLabel の中身は tests/engine/history-record.test.js で確かめる）
+    const withoutLabel = end.result.rankHistory.map((r) => {
+      const copy = Object.assign({}, r);
+      delete copy.termLabel;
+      return copy;
+    });
+    assert.strictEqual(J(withoutLabel), J(end.career.rankHistory), where);
   }
   assert.ok(plays > 50 && rows > 50, J({ plays, rows }));
 });

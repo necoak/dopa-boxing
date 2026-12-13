@@ -206,6 +206,12 @@
     const defenses = titled.map((r) => r.defenses).sort((a, b) => a - b);
     const endings = {};
     for (const row of rows) endings[row.ending] = (endings[row.ending] || 0) + 1;
+    // 引退の形ごとの割合（docs/api.md 7節 E31。T-307）。config.career.endings の全部のキーを持つ（0件の形も 0）。
+    // 割合は endings[キー] / n（丸めない）。rows が空なら全部 0。?sim の画面が割り算せずに出すため
+    const endingRates = {};
+    for (const def of Dopa.config.career.endings) {
+      endingRates[def.key] = rows.length ? (endings[def.key] || 0) / rows.length : 0;
+    }
 
     return {
       n: rows.length,
@@ -230,6 +236,7 @@
       defenseMedian: sim.percentile(defenses, 0.5),
       defense10Rate: titled.length ? titled.filter((r) => r.defenses >= 10).length / titled.length : 0,
       savedRate: rows.filter((r) => r.saved).length / rows.length,
+      endingRates,
     };
   };
 

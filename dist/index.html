@@ -110,6 +110,14 @@ soundKey: 'dopaken.v1.sound',
 lastKey: 'dopaken.v1.last',
 backupKey: 'dopaken.v1.bak',
 maxBoxers: 20,
+
+
+notSavedLabels: {
+seed: 'シード指定の遊びなので、名鑑に残さない',
+failed: '保存できなかったため、名鑑に残らない',
+},
+
+unavailableLabel: 'ブラウザの保存が使えないため、選手を名鑑に残せない',
 };
 
 
@@ -238,6 +246,22 @@ up: [
 { diff: 2, powerRate: 0.8, opponentBonus: 4 },
 ],
 };
+
+
+
+
+
+classShift.penaltyLabels = (function () {
+const label = (key) => abilities.find((a) => a.key === key).label;
+return [
+{ key: 'staminaToughnessRate', label: '試合の' + label('stamina') + '・' + label('toughness'), withRate: true },
+{ key: 'injuryRate', label: '怪我', withRate: true },
+{ key: 'powerRate', label: '試合の' + label('power'), withRate: true },
+{ key: 'opponentBonus', label: '相手が手ごわくなる', withRate: false },
+];
+})();
+
+classShift.noPenaltyLabel = 'ペナルティなし';
 
 
 
@@ -486,6 +510,13 @@ const gymTransfer = {
 offerAt: ['proDebut', 'classA'],
 offerRate: 0.35,
 trainingRate: 0.8,
+
+
+reasonLabels: {
+proDebut: 'プロ転向を聞きつけて、誘いが来た',
+classA: '昇格を聞きつけて、誘いが来た',
+none: 'ほかのジムから誘いが来た',
+},
 };
 
 
@@ -638,6 +669,9 @@ severeAfterKoLossMultiplier: 2,
 
 
 labels: { light: 'カット・打撲', mid: '拳・肋骨の骨折', severe: '目・頭部の怪我' },
+
+
+introLabels: { fight: '試合のあとの診断', training: '練習中の診断', none: '診断の結果' },
 };
 
 
@@ -749,7 +783,8 @@ termsPerYear: 2,
 proStartAge: 18,
 hardRetireAge: 36,
 
-proTest: { passTotal: 40, maxAttempts: 3 },
+
+proTest: { passTotal: 40, maxAttempts: 3, resultLabels: { pass: '合格', exempt: '免除', fail: '不合格' } },
 
 classes: [
 { key: 'c', label: 'C級（4回戦）', fight: 'c4', promote: { wins: 3, koWins: 2 } },
@@ -845,6 +880,10 @@ endings: [
 { key: 'doctorStop', label: 'ドクターストップ', saved: false },
 ],
 };
+
+
+
+career.ranking.unrankedLabel = career.ranking.stages[0];
 
 
 
@@ -2436,14 +2475,28 @@ return term % Dopa.config.career.termsPerYear === 0;
 };
 
 
-career.termLabel = function (st) {
+
+function buildTermLabel(term, highschool) {
 const cfg = Dopa.config.career;
-const season = career.isSpring(st.term) ? '春' : '秋';
-if (st.career.classKey === 'highschool') {
-const year = Math.floor(st.term / cfg.termsPerYear) + 1;
+const season = career.isSpring(term) ? '春' : '秋';
+if (highschool) {
+const year = Math.floor(term / cfg.termsPerYear) + 1;
 return '高' + year + season;
 }
-return career.ageOf(st.term) + '歳 ' + season;
+return career.ageOf(term) + '歳 ' + season;
+}
+
+
+career.termLabel = function (st) {
+return buildTermLabel(st.term, st.career.classKey === 'highschool');
+};
+
+
+
+
+
+career.termLabelOf = function (term) {
+return buildTermLabel(term, term < Dopa.config.career.highschoolTerms);
 };
 
 
@@ -2709,6 +2762,12 @@ return key === 'ranked' ? below.ranked : below.none;
 };
 
 
+
+record.withTermLabels = function (rows) {
+return (rows || []).map((row) => Object.assign({ term: row.term, termLabel: Dopa.career.termLabelOf(row.term) }, row));
+};
+
+
 record.toResult = function (st, records) {
 const endingDef = Dopa.util.find(Dopa.config.career.endings, st.ending);
 const total = Dopa.util.total(st.abilities);
@@ -2754,9 +2813,10 @@ bestTitle: st.career.bestTitle,
 bestTitleLabel: record.bestTitleLabel(st.career.bestTitle),
 defenses: st.career.defenses,
 titleClasses: st.career.titleClasses.slice(),
-rankHistory: st.career.rankHistory.slice(),
-fights: st.history.fights.slice(),
-injuries: st.history.injuries.slice(),
+
+rankHistory: record.withTermLabels(st.career.rankHistory),
+fights: record.withTermLabels(st.history.fights),
+injuries: record.withTermLabels(st.history.injuries),
 refusals: st.career.refusals,
 ending: st.ending,
 endingLabel: endingDef ? endingDef.label : st.ending,
@@ -2818,6 +2878,12 @@ bestStreak: state.career.bestStreak,
 bestTitle: state.career.bestTitle,
 defenses: state.career.defenses,
 titleClasses: state.career.titleClasses.slice(),
+
+
+
+rankHistory: Dopa.record.withTermLabels(state.career.rankHistory),
+fights: Dopa.record.withTermLabels(state.history.fights),
+injuries: Dopa.record.withTermLabels(state.history.injuries),
 ending: state.ending,
 refusals: state.career.refusals,
 titles: Dopa.record.titles(state, state.records).map((t) => t.key),
@@ -4826,6 +4892,12 @@ const defenses = titled.map((r) => r.defenses).sort((a, b) => a - b);
 const endings = {};
 for (const row of rows) endings[row.ending] = (endings[row.ending] || 0) + 1;
 
+
+const endingRates = {};
+for (const def of Dopa.config.career.endings) {
+endingRates[def.key] = rows.length ? (endings[def.key] || 0) / rows.length : 0;
+}
+
 return {
 n: rows.length,
 titleRate: titled.length / rows.length,
@@ -4849,6 +4921,7 @@ honorableAmongTitled: titled.length ? titled.filter((r) => r.ending === 'honorab
 defenseMedian: sim.percentile(defenses, 0.5),
 defense10Rate: titled.length ? titled.filter((r) => r.defenses >= 10).length / titled.length : 0,
 savedRate: rows.filter((r) => r.saved).length / rows.length,
+endingRates,
 };
 };
 
