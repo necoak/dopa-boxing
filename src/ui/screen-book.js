@@ -41,7 +41,8 @@
     streak: (n) => n + '連勝',
     full: (max) => '名鑑がいっぱいです（' + max + '人）。上限のまま引退すると、名鑑の1人と入れ替えるかを選べます',
     empty: 'まだ選手がいません',
-    emptyNote: 'ドクターストップ以外で引退した選手が、ここに残ります',
+    // 説明の1行は、読点のあとでだけ折れる（幅320 で「残り／ます」と語の途中で折れないように。T-220 の回の宿題）
+    emptyNote: ['ドクターストップ以外で引退した選手が、', 'ここに残ります'],
     del: '削除',
     delArmed: ['もう一度', '押すと削除'],
     back: 'タイトルへ戻る',
@@ -125,7 +126,9 @@
     const line = P.el('p', 'bk-empty-text', TEXT.empty);
     line.setAttribute('data-label', '');
     empty.appendChild(line);
-    empty.appendChild(P.el('p', 'bk-empty-note', TEXT.emptyNote));
+    const note = P.el('p', 'bk-empty-note');
+    TEXT.emptyNote.forEach((t) => note.appendChild(P.el('span', 'bk-empty-chunk', t)));
+    empty.appendChild(note);
     page.appendChild(empty);
 
     // ---- 並べ替えと一覧 ----

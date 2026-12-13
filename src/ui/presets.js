@@ -42,6 +42,7 @@
 //                                         opts.titleChoice で王座を獲ったあとの選択を替える（classchange:vacate は 'changeClass'）
 //   ui.presets.lastLoadMs                 最後の load で見本を作るのにかかった時間（ms）
 //   ui.presets.savedBoxers(n)             保存した選手の見本 n 人（T-206。下の「保存した選手の見本」）。T-216・T-220 も使い回す
+//   ui.presets.savefullFresh()            保存がいっぱいの画面の、新しく引退した1人（T-220。名鑑のあとの最初の王座経験者）
 //
 // 見本の行に足せるもの（T-206）
 //   saved: () => [...]          先輩に選べる選手を返す関数でもよい（一覧を作るときに200人を作らないため。run のときに呼ぶ）
@@ -60,6 +61,12 @@
 //                               load で進行の game.bookArmed に入る
 //   book: { count, check }      選手名鑑の見本（T-216）。名鑑の中身（saved）が count() 人で、check(saved) が true か（check が見る）。
 //                               名鑑はエンジンの局面を使わないので、局面 mode のまま止める
+//
+//   savefull: { view, skip }    保存がいっぱいの見本（T-220）。名鑑の中身（saved）は上限の人数で、新しく引退した1人（fresh）は
+//                               保存した選手の見本の、名鑑のあとの最初の王座経験者（名鑑と名前が違う。本物のエンジンで作る）。view は
+//                               'entry'（入口）か 'list'（一覧）、skip は「保存しないで終える」を1回押した見た目。armed（上の関数の形）で
+//                               1回押したカードの id。load で進行の game.savefull（{ record, view, armed, skip }）に入る。
+//                               book と同じく、名鑑の人数と形は book: { count, check } で見る。局面 mode のまま止める
 //
 //   longName: true              名前をいつも LONG_NAME にする（?name=long がなくても。result:long。T-215）。
 //                               名前が空でなければ名前のための乱数は引かないので、シードの進み方は変わらない（docs/api.md 3節）
@@ -391,6 +398,56 @@
       expect: (view) => view.phase === 'mode' || '局面が mode でない',
       book: { count: n, check: check || null },
     };
+  }
+
+  // ---- 保存がいっぱいの見本（T-220） ----
+  // 名鑑は上限の人数（Dopa.config.storage.maxBoxers）。新しく引退した1人は savefullFresh（下。作成日は名鑑のどの選手よりも新しい）。
+  // opts.view は 'entry' か 'list'、
+  // opts.skip は「保存しないで終える」を1回押した見た目、opts.armed は1回押したカードの id を返す関数
+  function savefullRecipe(preset, opts) {
+    const o = opts || {};
+    const max = () => Dopa.config.storage.maxBoxers;
+    const recipe = {
+      screen: 'savefull',
+      preset,
+      seed: 1,
+      saved: () => savedBoxers(max()),
+      steps: [],
+      stop: { phase: 'mode' },
+      expect: (view) => view.phase === 'mode' || '局面が mode でない',
+      book: {
+        count: max,
+        check: (list) => {
+          const titles = (Dopa.config.career.titles || []).map((t) => t.key);
+          if (!Dopa.save.isFull(list)) return '名鑑が上限でない';
+          if (!list.some((r) => r.name === LONG_NAME)) return '8文字の名前の選手がいない';
+          if (!list.some((r) => titles.indexOf(r.bestTitle) >= 0)) return '王座経験者がいない';
+          if (!list.some((r) => titles.indexOf(r.bestTitle) < 0)) return '王座なしの選手がいない';
+          const fresh = savefullFresh();
+          if (!Dopa.save.isValid(fresh)) return '新しい選手の記録の形が正しくない';
+          if (!Dopa.save.replace(list, fresh, list[0].id).ok) return '新しい選手と入れ替えられない';
+          return true;
+        },
+      },
+      savefull: { view: o.view || 'entry', skip: !!o.skip },
+    };
+    if (o.armed) recipe.armed = o.armed;
+    return recipe;
+  }
+
+  // 保存がいっぱいの画面の、新しく引退した1人：名鑑（上限の人数）の次から順に見て、名鑑のだれとも名前が違う、最初の王座経験者
+  // （入れ替えに迷う選手。名前が名鑑と同じだと「〇〇が入ります」が紛らわしい）。保存した選手の見本を、見つかるまで足して作る
+  function savefullFresh() {
+    const max = Dopa.config.storage.maxBoxers;
+    const titles = (Dopa.config.career.titles || []).map((t) => t.key);
+    const names = {};
+    savedBoxers(max).forEach((r) => {
+      names[r.name] = true;
+    });
+    for (let i = max; ; i += 1) {
+      const r = savedBoxers(i + 1)[i];
+      if (!names[r.name] && titles.indexOf(r.bestTitle) >= 0) return r;
+    }
   }
 
   // 局面 titleChoice の選択肢の並び（T-214）
@@ -1027,6 +1084,14 @@
     }),
     // 「削除」を1回押した（作成日のいちばん新しい選手〔最初の並びの先頭〕）
     Object.assign(bookRecipe('delete', BOOK_SOME), { armed: (view, state, saved) => newest(saved) }),
+    // ---- 保存がいっぱい（T-220） ----
+    // 名鑑は上限の200人（book:full と同じ選手）。新しく引退した1人は、そのあとの最初の王座経験者。M2 では見本から開くだけ（結果カードからつなぐのは T-302）
+    savefullRecipe(null),
+    savefullRecipe('list', { view: 'list' }),
+    // 一覧で、作成日のいちばん新しい選手（最初の並びの先頭）を1回押した
+    savefullRecipe('confirm', { view: 'list', armed: (view, state, saved) => newest(saved) }),
+    // 入口で「保存しないで終える」を1回押した
+    savefullRecipe('skip', { skip: true }),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -1100,7 +1165,7 @@
     }
     const view = E.view(state);
     const picks = typeof recipe.picks === 'function' ? recipe.picks(view, state) : null;
-    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: typeof recipe.armed === 'function' ? recipe.armed(view, state, saved || []) : recipe.armed || null, detail: !!recipe.detail };
+    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: typeof recipe.armed === 'function' ? recipe.armed(view, state, saved || []) : recipe.armed || null, detail: !!recipe.detail, fresh: recipe.savefull ? savefullFresh() : null };
   }
 
   function check(recipe, out) {
@@ -1137,7 +1202,8 @@
     game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
     game.saved = out.saved;
     game.seniorPicks = out.picks ? out.picks.slice() : null;
-    game.gymArmed = recipe.screen === 'titlechoice' || recipe.screen === 'book' ? null : out.armed;
+    game.gymArmed = recipe.screen === 'titlechoice' || recipe.screen === 'book' || recipe.screen === 'savefull' ? null : out.armed;
+    game.savefull = recipe.savefull ? { record: out.fresh, view: recipe.savefull.view, armed: out.armed, skip: recipe.savefull.skip } : null;
     game.bookArmed = recipe.screen === 'book' ? out.armed : null;
     game.titleArmed = recipe.screen === 'titlechoice' ? out.armed : null;
     game.showing = null;
@@ -1152,6 +1218,7 @@
     LONG_NAME,
     advance,
     savedBoxers,
+    savefullFresh,
     list: () => RECIPES.slice(),
     names,
     find,

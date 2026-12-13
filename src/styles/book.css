@@ -173,6 +173,11 @@
   color: var(--ink-weak);
 }
 
+/* 説明の1行の切れ目（読点のあと）でだけ折れる */
+.bk-empty-chunk {
+  display: inline-block;
+}
+
 .bk-back {
   flex: none;
 }

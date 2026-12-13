@@ -32,6 +32,10 @@
 //                           見本（gym:confirm）が入れ、画面が押すたびに書く。捨てるときは seniorPicks と同じ
 //   game.bookArmed         選手名鑑の画面で、「削除」を1回押して確かめの見た目になっているカードの id（エンジンの外の、画面だけの状態。
 //                           T-216）。見本（book:delete）が入れ、画面が押すたびに書く。捨てるときは gymArmed と同じ
+//   game.savefull           保存がいっぱいの画面の状態（エンジンの外の、画面だけの状態。T-220）：{ record（新しく引退した選手の記録）,
+//                           view（'entry' 入口 / 'list' 一覧）, armed（一覧で1回押したカードの id か null）, skip（「保存しないで終える」を
+//                           1回押したか） }。M2 では見本（savefull:*）だけが入れる（結果カードからつなぐのは M3 の T-302）。
+//                           画面が押すたびに書く。捨てるときは gymArmed と同じ
 //   game.titleArmed         王座を獲ったあとの選択の画面で、1回押して確かめの見た目になっている選択肢の key（'moveUp' / 'retire'。
 //                           エンジンの外の、画面だけの状態。T-214）。見本（titlechoice:confirm）だけが入れる。捨てるときは gymArmed と同じ
 //   game.showing           練習の画面で、スピンのあと止まったリールを見せている state（エンジンの外の、画面だけの状態。T-208）。
@@ -134,6 +138,7 @@
     seniorPicks: null,
     gymArmed: null,
     bookArmed: null,
+    savefull: null,
     titleArmed: null,
     showing: null,
     fightShowing: null,
@@ -151,6 +156,7 @@
       game.seniorPicks = null;
       game.gymArmed = null;
       game.bookArmed = null;
+      game.savefull = null;
       game.titleArmed = null;
       game.showing = null;
       game.fightShowing = null;
@@ -198,6 +204,7 @@
       game.seniorPicks = null;
       game.gymArmed = null;
       game.bookArmed = null;
+      game.savefull = null;
       game.titleArmed = null;
       game.showing = null;
       game.fightShowing = null;
@@ -229,6 +236,7 @@
       game.seniorPicks = null;
       game.gymArmed = null;
       game.bookArmed = null;
+      game.savefull = null;
       game.titleArmed = null;
       game.showing = null;
       game.fightShowing = null;

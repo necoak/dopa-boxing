@@ -105,6 +105,10 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'book:some',
     'book:full',
     'book:delete',
+    'savefull',
+    'savefull:list',
+    'savefull:confirm',
+    'savefull:skip',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -129,6 +133,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('honor')), []);
   assert.deepEqual(plain(P.names('result')), ['plain', 'stop', 'protest', 'long']);
   assert.deepEqual(plain(P.names('book')), ['some', 'full', 'delete']);
+  assert.deepEqual(plain(P.names('savefull')), ['list', 'confirm', 'skip']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -821,4 +826,38 @@ test('選手名鑑の見本（T-216）：0人・5人（王座経験者と王座�
   // 名鑑の見本の人数が違えば check が落とす
   const recipe = Object.assign({}, P.find('book', 'some'), { saved: () => P.savedBoxers(4) });
   assert.match(String(P.check(recipe, P.run(recipe))), /4人/);
+});
+
+test('保存がいっぱいの見本（T-220）：上限の200人と、名鑑にいない新しい王座経験者。入口・一覧・1回押した確かめ・終える確かめ', () => {
+  const run = (preset) => P.run(P.find('savefull', preset));
+  const max = Dopa.config.storage.maxBoxers;
+  const titles = Dopa.config.career.titles.map((t) => t.key);
+  const book = P.run(P.find('book', 'full'));
+
+  const entry = run(null);
+  assert.equal(entry.saved.length, max, 'savefull は上限の人数');
+  assert.ok(Dopa.save.isFull(entry.saved));
+  assert.deepEqual(plain(entry.saved.map((r) => r.id)), plain(book.saved.map((r) => r.id)), 'book:full と同じ200人');
+  assert.ok(entry.saved.some((r) => r.name === P.LONG_NAME), '8文字の名前の選手がいない');
+  assert.ok(entry.saved.some((r) => titles.includes(r.bestTitle)) && entry.saved.some((r) => !titles.includes(r.bestTitle)), '王座経験者と王座なしが混ざっていない');
+  const fresh = entry.fresh;
+  assert.ok(fresh && Dopa.save.isValid(fresh), '新しい選手の記録がない');
+  assert.ok(titles.includes(fresh.bestTitle), '新しい選手が王座経験者でない');
+  assert.ok(!entry.saved.some((r) => r.id === fresh.id || r.name === fresh.name), '新しい選手が名鑑の選手と id か名前で重なる');
+  assert.ok(entry.saved.every((r) => r.createdAt < fresh.createdAt), '新しい選手の作成日が名鑑のどの選手よりも新しくない');
+  assert.equal(entry.armed, null);
+
+  const list = run('list');
+  assert.equal(list.fresh.id, fresh.id, '何度作っても同じ新しい選手');
+  assert.equal(list.armed, null);
+
+  const confirm = run('confirm');
+  const newest = confirm.saved.slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+  assert.equal(confirm.armed, newest.id, 'savefull:confirm は作成日のいちばん新しい選手（最初の並びの先頭）を1回押している');
+  const out = Dopa.save.replace(confirm.saved, confirm.fresh, confirm.armed);
+  assert.ok(out.ok && out.records.length === max && !out.records.some((r) => r.id === confirm.armed) && out.records.some((r) => r.id === fresh.id), 'replace で入れ替えられない');
+
+  for (const [preset, view, skip] of [[null, 'entry', false], ['list', 'list', false], ['confirm', 'list', false], ['skip', 'entry', true]]) {
+    assert.deepEqual(plain(P.find('savefull', preset).savefull), { view, skip }, `savefull:${preset} の画面の状態`);
+  }
 });
