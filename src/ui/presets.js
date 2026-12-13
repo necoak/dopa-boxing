@@ -25,7 +25,8 @@
 //   { type: 'createBoxer', style } 名前を省くと、おまかせの名前 Dopa.engine.suggestName(state, 0) を入れる
 //                                  （?name=long のときは LONG_NAME。名前が空でないので、名前のための乱数は引かない。api.md 3節）
 //   { repeat: 操作, times: N }      同じ操作を N 回
-//   { repeat: 操作か関数, until(view, state), max: N }  until が true になるまで繰り返す（N 回で届かなければ例外）。
+//   { repeat: 操作か関数, until(view, state, events), max: N }  until が true になるまで繰り返す（N 回で届かなければ例外）。
+//                                  events は最後の操作が返したイベント（T-208。スピンの直後で止める見本が読む）。
 //                                  関数なら (view, actions, state) を受け取り、操作を返す（あとのタスクが、練習を進めるときなどに使う）
 //   どの操作も、はじかれたら（rejected）例外にする（狙った局面に届かない見本を作らない）
 //
@@ -244,6 +245,17 @@
       .map((c, i) => ({ c, i }))
       .sort((a, b) => b.c.bonus - a.c.bonus || b.i - a.i)
       .map((x) => x.c.id);
+  }
+
+  // 練習の見本（T-208）：プロの選手のスピンの直後で、7本とも計測が出ていて、大以上の役を1本以上含み、ドパゾーンの外
+  function stoppedPro(view, events) {
+    const reels = (events || []).filter((e) => e && e.type === 'reelStopped');
+    const tiers = ((Dopa.config.reel || {}).tiers || []).map((t) => t.key);
+    const big = tiers.indexOf((Dopa.config.reel || {}).bigTierFrom);
+    if (view.phase !== 'term' || view.career.classKey === 'highschool' || view.zone.active) return false;
+    if (reels.length !== (Dopa.config.abilityKeys || []).length) return false;
+    if (!reels.every((r) => r.metric && r.metric.text)) return false;
+    return big >= 0 && reels.some((r) => tiers.indexOf(r.tier) >= big);
   }
 
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
@@ -565,6 +577,36 @@
     rankRecipe(null, 8, 'town', 'ace'),
     rankRecipe('second', 1, 'town', 'second'),
     rankRecipe('buried', 3, 'rich', 'buried'),
+    // ---- 練習（T-208） ----
+    {
+      // 高1春、スピンの前（gymrank と同じ選手。町ジムのエース。序列の発表を「次へ」で閉じたところ）
+      screen: 'practice',
+      preset: null,
+      seed: 8,
+      mode: 'normal',
+      steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { type: 'next' }]),
+      stop: { phase: 'term' },
+      expect: (view) => {
+        if (view.boxer.term !== 0) return '1期目でない: ' + view.boxer.term;
+        if (view.career.classKey !== 'highschool') return '高校でない';
+        if (!view.gym || view.gym.rank !== 'ace') return '序列がエースでない';
+        return true;
+      },
+    },
+    {
+      // プロの選手のスピンの直後（計測が出る期。大以上の役を1本以上含む）。町ジム、ドパゾーンの外。
+      // 最初に当てはまったスピンで止める（シード14：超特大・大・中・小が出る）
+      screen: 'practice',
+      preset: 'stopped',
+      seed: 14,
+      mode: 'normal',
+      steps: TO_GYM.concat([
+        { type: 'chooseGym', gym: 'town' },
+        { repeat: advance(), until: (view, state, events) => stoppedPro(view, events), max: 200 },
+      ]),
+      stop: { phase: 'term' },
+      expect: (view, events) => stoppedPro(view, events) || 'プロのスピンの直後で大以上の役を含む期でない',
+    },
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -629,7 +671,7 @@
         continue;
       }
       let i = 0;
-      while (!step.until(E.view(state), state)) {
+      while (!step.until(E.view(state), state, events)) {
         if (i >= step.max) throw new Error('見本 ' + key(recipe.screen, recipe.preset) + ' が ' + step.max + '回の操作で止める条件に届かない');
         apply(typeof step.repeat === 'function' ? step.repeat(E.view(state), E.actions(state), state) : step.repeat);
         i += 1;
@@ -668,6 +710,7 @@
     game.saved = out.saved;
     game.seniorPicks = out.picks ? out.picks.slice() : null;
     game.gymArmed = out.armed;
+    game.showing = null;
     return true;
   }
 

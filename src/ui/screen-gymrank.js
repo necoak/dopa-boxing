@@ -8,10 +8,11 @@
 //   試合：config.gymRank[立場].opponentBonus の向きで言葉を選ぶ（相手を選べる／ふつう／不利な相手。点数は出さない。U9）。
 //   試合が組まれない期の目安：config.gymRank[立場].noFightRate があれば%で出す（埋もれ）。
 //   立場の続き方：エースで config.gymRank.aceKeepsUntilClassUp なら「級が上がるまで外れない」、ほかは「毎期決め直す」
-// - 自動で進む（完了条件6）：画面を移ってきたとき（ctx.boot が立っていないとき）だけ、CSS の --gymrank-auto の時間が経つと
+// - 自動で進む（完了条件6）：画面を移ってきたとき（ctx.boot が立っていないとき）だけ、待ち時間（下）が経つと
 //   タップなしで next を送る。「次へ」（主ボタン）を押せばすぐ進む。?screen= で開いたとき（ctx.boot）は進まない（K3）。
-//   時間は src/styles/gymrank.css の --gymrank-auto（動きを減らす設定では短い値）。自動で進むときは
-//   .screen[data-auto-ms] に時間を立て、主ボタンの下に残り時間の細い帯を出す（?screen= では出さない）
+//   時間は src/ui/timing.js の gymrankAuto（動きを減らす設定では短い値。T-208 で CSS の --gymrank-auto から移した）。
+//   自動で進むときは .screen[data-auto-ms] に時間を立て、主ボタンの下に残り時間の細い帯を出す（?screen= では出さない）。
+//   帯の動きの長さは、同じ時間を .screen の style の --gymrank-auto に入れて CSS に渡す
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -66,16 +67,9 @@
     return rank === 'ace' && (config.gymRank || {}).aceKeepsUntilClassUp ? TEXT.keepAce : TEXT.keepOther;
   }
 
-  // CSS の --gymrank-auto（"1800ms" か "1.8s"）を ms に。読めなければ null（自動では進まない）
-  function autoMs(node) {
-    try {
-      const raw = global.getComputedStyle(node).getPropertyValue('--gymrank-auto').trim();
-      const n = parseFloat(raw);
-      if (!isFinite(n) || n <= 0) return null;
-      return /ms$/.test(raw) ? n : /s$/.test(raw) ? n * 1000 : null;
-    } catch (e) {
-      return null;
-    }
+  // 自動で進むまでの時間（ms）。読めなければ null（自動では進まない）
+  function autoMs() {
+    return ui.timing ? ui.timing.ms('gymrankAuto') : null;
   }
 
   ui.gymrankText = { TEXT, rate, pct, opponentKind, noFightRate, keepText };
@@ -165,9 +159,10 @@
 
     // 自動で進む（画面を移ってきたときだけ。?screen= で開いたときは進まない。K3）
     if (!ctx.boot) {
-      const ms = autoMs(page);
+      const ms = autoMs();
       if (ms !== null) {
         page.setAttribute('data-auto-ms', String(ms));
+        page.style.setProperty('--gymrank-auto', ms + 'ms');
         const bar = P.el('div', 'gymrank-timer');
         bar.setAttribute('aria-hidden', 'true');
         bar.appendChild(P.el('span', 'gymrank-timer-fill'));

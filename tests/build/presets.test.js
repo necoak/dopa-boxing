@@ -59,6 +59,8 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'gymrank',
     'gymrank:second',
     'gymrank:buried',
+    'practice',
+    'practice:stopped',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -71,6 +73,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('seniors')), ['three', 'full']);
   assert.deepEqual(plain(P.names('gym')), ['special', 'confirm', 'town-confirm']);
   assert.deepEqual(plain(P.names('gymrank')), ['second', 'buried']);
+  assert.deepEqual(plain(P.names('practice')), ['stopped']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -312,4 +315,33 @@ test('ジム選択と序列の発表の見本（T-207）', () => {
     assert.deepEqual(plain(Dopa.engine.actions(out.state)), [{ type: 'next' }], '序列の発表は next だけ（「戻る」はない）');
   }
   assert.ok(Dopa.config.gymRank.buried.noFightRate > 0, '埋もれに試合が組まれない期がある');
+});
+
+test('練習の見本（T-208）：高1春のスピンの前と、プロのスピンの直後', () => {
+  const run = (preset) => P.run(P.find('practice', preset));
+  const tiers = Dopa.config.reel.tiers.map((t) => t.key);
+  const big = tiers.indexOf(Dopa.config.reel.bigTierFrom);
+
+  const base = run(null);
+  assert.equal(base.view.phase, 'term');
+  assert.equal(base.view.boxer.term, 0, 'practice は1期目');
+  assert.equal(base.view.boxer.label, '高1春');
+  assert.equal(base.view.boxer.age, 16);
+  assert.equal(base.view.career.classLabel, '高校');
+  assert.deepEqual(plain(base.view.career.record), { w: 0, l: 0, d: 0, ko: 0, fights: 0 });
+  assert.equal(base.view.progress.stage, '圏外');
+  assert.equal(base.view.progress.nextGoal, 'プロテスト');
+  assert.equal(base.events.filter((e) => e.type === 'reelStopped').length, 0, 'practice はスピンの前（止まったリールがない）');
+  assert.ok(Dopa.engine.actions(base.state).some((a) => a.type === 'spin'));
+
+  const stopped = run('stopped');
+  const reels = stopped.events.filter((e) => e.type === 'reelStopped');
+  assert.equal(stopped.view.phase, 'term');
+  assert.notEqual(stopped.view.career.classKey, 'highschool', 'practice:stopped はプロ');
+  assert.equal(reels.length, Dopa.config.abilityKeys.length, 'リール7本ぶんの reelStopped');
+  assert.ok(reels.every((r) => typeof r.metric.text === 'string' && r.metric.text), '7本とも計測の数字がある');
+  assert.ok(reels.some((r) => tiers.indexOf(r.tier) >= big && r.metric.mark), '大以上の役（印つき）を1本以上含む');
+  assert.ok(stopped.events.some((e) => e.type === 'growthDetail' && typeof e.parts.total === 'number'), '伸びの倍率の合計がある');
+  assert.ok(stopped.view.abilities.some((a) => a.delta > 0), '能力一覧に前の期からの差がある');
+  assert.equal(stopped.view.zone.active, false, 'ドパゾーンの外（ゾーンの印は T-210）');
 });

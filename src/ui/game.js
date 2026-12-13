@@ -12,6 +12,8 @@
 //   game.send(action)       Dopa.engine.apply に渡す。rejected が返ったら state も画面も変えず、例外も console.error も出さずに
 //                           { ok: false, reason, events } を返す。通ったら state を替えて、新しい phase の画面へ移り、
 //                           { ok: true, events } を返す（events は game.events にも残す。あとの画面が演出に使う）
+//   game.send(action, { stay: true })  通ったときも画面を移らない（T-208。練習で、止まったリールを見せてから移るため。
+//                           移るのは、画面が game.go() を呼んだとき）
 //   game.back()             「戻る」。actions に back があればエンジンに渡す。なければ（モード選択 = 始めるまでの最初の画面）
 //                           state を捨ててタイトルへ（企画書17節「始めるまでの『戻る』」：タイトル → モード選択 → …）
 //   game.toTitle()          state を捨ててタイトルへ。次に「はじめる」を押すと新しい state（引き直しの回数も 0 に戻る。docs/api.md 5節）
@@ -28,6 +30,8 @@
 //                           （企画書17節「戻った先は、最初に来たときと同じ状態」）
 //   game.gymArmed           ジム選択の画面で、1回押して確かめの見た目になっているジムの種類（エンジンの外の、画面だけの状態。T-207）。
 //                           見本（gym:confirm）が入れ、画面が押すたびに書く。捨てるときは seniorPicks と同じ
+//   game.showing           練習の画面で、スピンのあと止まったリールを見せている state（エンジンの外の、画面だけの状態。T-208）。
+//                           見せ終えたら null に戻して game.go() で次の期（か止まる画面）へ移る。send・新しい state・タイトルへ戻るときに捨てる
 //   game.peek(action)       action を試しにかけた state の view を返す（state は変えない。apply は渡した state を書き換えない）。
 //                           はじかれたら null。先輩選択の「合計 +N%」に使う（docs/api.md 7節 E3）
 //
@@ -112,6 +116,7 @@
     saved: [],
     seniorPicks: null,
     gymArmed: null,
+    showing: null,
 
     // 新しい state を作る（シードは ?seed= か、作るたびに新しく）
     newState() {
@@ -122,6 +127,7 @@
       game.draft = null;
       game.seniorPicks = null;
       game.gymArmed = null;
+      game.showing = null;
       return game.state;
     },
 
@@ -153,7 +159,7 @@
       return null;
     },
 
-    send(action) {
+    send(action, opts) {
       const out = engine().apply(game.ensure(), action);
       const events = (out && out.events) || [];
       const rejected = events.find((e) => e && e.type === 'rejected');
@@ -162,7 +168,8 @@
       game.events = events;
       game.seniorPicks = null;
       game.gymArmed = null;
-      game.go();
+      game.showing = null;
+      if (!(opts && opts.stay)) game.go();
       return { ok: true, events };
     },
 
@@ -186,6 +193,7 @@
       game.draft = null;
       game.seniorPicks = null;
       game.gymArmed = null;
+      game.showing = null;
       ui.show('title');
     },
 

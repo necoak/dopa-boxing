@@ -1,15 +1,7 @@
 /* 序列の発表の画面（T-207）。プレイ中の画面（360×560 にも収める）。
    立場の札（エースは金、二番手は青、埋もれは灰）、練習と試合への効き方、いちばん下に「次へ」（主ボタン）。
-   画面を移ってきたときだけ、--gymrank-auto の時間でタップなしに次へ進む（screen-gymrank.js）。そのときだけ残り時間の帯を出す。 */
-
-:root {
-  /* タップなしで次へ進むまでの時間（T-207。config に画面の時間がないので、見た目の値としてここに置く） */
-  --gymrank-auto: 1800ms;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root { --gymrank-auto: 900ms; }
-}
+   画面を移ってきたときだけ、src/ui/timing.js の gymrankAuto の時間でタップなしに次へ進む（screen-gymrank.js）。
+   そのときだけ残り時間の帯を出す。帯の長さ --gymrank-auto は、screen-gymrank.js が .screen の style に入れる（T-208 で移した） */
 
 .gymrank-gym {
   display: flex;
