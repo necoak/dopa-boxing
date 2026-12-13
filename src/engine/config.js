@@ -230,6 +230,15 @@
     { key: 'late', label: '晩成', rate: 0.25, byStage: { highschool: 1.0, cb: 1.0, a: 1.4, ranked: 1.1 } },
   ];
 
+  // 成長型の時期の名前と並び（企画書3節「成長型」の表の列。docs/api.md 7節 E23。T-224）。
+  // key と並びは growthTypes の byStage のキーと同じ。狭い幅での折れ方は画面が決める（見せ方の印は入れない）
+  const growthStages = [
+    { key: 'highschool', label: '高校' },
+    { key: 'cb', label: 'C級・B級' },
+    { key: 'a', label: 'A級' },
+    { key: 'ranked', label: 'ランカー以降' },
+  ];
+
   // =========================================================================
   // ジム（企画書「ジム」）
   // =========================================================================
@@ -439,20 +448,24 @@
     staminaWeightByRounds: { 3: 0.5, 4: 0.5, 6: 0.9, 8: 1.2, 10: 1.3, 12: 1.5 },
     // 決着の形：KO の確率は「勝った側のパンチ力 − 負けた側のタフネス」と階級の koRate で決まる
     ko: { base: 0.25, perDiff: 0.01, min: 0.03, max: 0.85, tkoShare: 0.5 },
-    // 試合の種類。opponent: 相手の試合力の基準。growth: その年の伸びの倍率
+    // 試合の種類。opponent: 相手の試合力の基準。growth: その年の伸びの倍率。
+    // opponentLabel: 試合の画面で相手を呼ぶ言い方（docs/api.md 7節 E20。T-224。D-071 (1)）。プロの全種類に置き、
+    // 防衛戦だけ「指名挑戦者」。アマの大会は相手を出さないので null。上の帯の距離の段階の「指名挑戦者」
+    // （career.ranking.stages。自分が次の挑戦者だという意味）とは字面が同じで意味が違うので、元の値から引かずに別に書く
     kinds: [
-      { key: 'amaLocal', label: '地区予選', opponent: 20, rounds: 3, growth: 0.8 },
-      { key: 'amaNational', label: '全国大会', opponent: [30, 45], rounds: 3, growth: 1.0 },
-      { key: 'c4', label: '4回戦', opponent: 40, rounds: 4, growth: 1.0 },
-      { key: 'b6', label: '6回戦', opponent: 50, rounds: 6, growth: 1.2 },
-      { key: 'a10', label: '10回戦', opponent: 58, rounds: 10, growth: 1.5 },
-      { key: 'rankingBout', label: 'ランキング戦', opponent: 65, rounds: 10, growth: 1.6, big: true },
+      { key: 'amaLocal', label: '地区予選', opponent: 20, rounds: 3, growth: 0.8, opponentLabel: null },
+      { key: 'amaNational', label: '全国大会', opponent: [30, 45], rounds: 3, growth: 1.0, opponentLabel: null },
+      { key: 'c4', label: '4回戦', opponent: 40, rounds: 4, growth: 1.0, opponentLabel: '相手' },
+      { key: 'b6', label: '6回戦', opponent: 50, rounds: 6, growth: 1.2, opponentLabel: '相手' },
+      { key: 'a10', label: '10回戦', opponent: 58, rounds: 10, growth: 1.5, opponentLabel: '相手' },
+      { key: 'rankingBout', label: 'ランキング戦', opponent: 65, rounds: 10, growth: 1.6, big: true, opponentLabel: '相手' },
       // opponent は T-117 で上げた。国内は I1（25〜35%）、環太平洋と世界は I10
       // （世界王座が10万人で5〜200人）に合わせるため
-      { key: 'titleDomestic', label: '国内王座戦', opponent: 73, rounds: 12, growth: 2.0, big: true },
-      { key: 'titlePacific', label: '環太平洋王座戦', opponent: 92, rounds: 12, growth: 2.0, big: true },
-      { key: 'titleWorld', label: '世界王座戦', opponent: 114, rounds: 12, growth: 2.0, big: true },
-      { key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true }, // 基準はその王座の値
+      { key: 'titleDomestic', label: '国内王座戦', opponent: 73, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+      { key: 'titlePacific', label: '環太平洋王座戦', opponent: 92, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+      { key: 'titleWorld', label: '世界王座戦', opponent: 114, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+      // 基準はその王座の値
+      { key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true, opponentLabel: '指名挑戦者' },
     ],
     defenseOpponentPerCount: 1.5, // 防衛戦：相手の試合力に「通算の防衛回数 × 1.5」
     // 相手の強さの見た目（企画書「ファイトスタイル」：相手は試合の前に出す）。
@@ -477,18 +490,20 @@
       downRatePerDiff: 0.012, // 相手が倒れ気味のとき、ラウンドごとにダウンが出る確率
       downRateMax: 0.25,
     },
-    // 結果ごとの伸び（試合の growth を掛ける前）、ランキングの動き、怪我の倍率
+    // 結果ごとの伸び（試合の growth を掛ける前）、ランキングの動き、怪我の倍率。
+    // outcome は勝ち負けの印 win・loss・draw（docs/api.md 7節 E22。T-224。画面が結果の色を決めるのに引く。
+    // fightResult のイベントには入れない）
     // growth は T-117 で下げた（企画書の +4/+2/+1 では、毎期1戦 × 20期で総合が上限に届く）。
     // rankDelta は T-117 で上げた（10位から3位以内まで上がるのに時間がかかりすぎ、
     // 王座戦が28歳より後になって I12・I15 が外れた）
     results: [
-      { key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5 },
-      { key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5 },
-      { key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8 },
-      { key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0 },
-      { key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2 },
-      { key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0 },
-      { key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0 },
+      { key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win' },
+      { key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win' },
+      { key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8, outcome: 'win' },
+      { key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0, outcome: 'draw' },
+      { key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2, outcome: 'loss' },
+      { key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0, outcome: 'loss' },
+      { key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0, outcome: 'loss' },
     ],
   };
 
@@ -503,13 +518,14 @@
     // 企画書「アマの段ごとの確率は、相手の試合力との差から出す」
     roundOpponents: [20, 28, 36, 45],
     logisticScale: 4, // 1回戦ごとの勝率（差0で50%、+4で約73%）
-    // 段（下から）。growth は全能力の伸び、evaluation は評価、license はプロのライセンス
+    // 段（下から）。growth は全能力の伸び、evaluation は評価、license はプロのライセンス。
+    // outcome は勝ち負けの印（docs/api.md 7節 E22。T-224）。1つでも勝ち上がった段は win、県大会で敗退だけ loss
     stages: [
-      { key: 'prefLose', label: '県大会で敗退', growth: 0, evaluation: 0, license: null },
-      { key: 'prefBest4', label: '県ベスト4', growth: 1, evaluation: 1, license: null },
-      { key: 'prefWin', label: '県優勝（全国出場）', growth: 2, evaluation: 2, license: null },
-      { key: 'nationalBest8', label: '全国ベスト8', growth: 4, evaluation: 3, license: 'testExempt' },
-      { key: 'nationalWin', label: '全国優勝', growth: 7, evaluation: 5, license: 'classB' },
+      { key: 'prefLose', label: '県大会で敗退', growth: 0, evaluation: 0, license: null, outcome: 'loss' },
+      { key: 'prefBest4', label: '県ベスト4', growth: 1, evaluation: 1, license: null, outcome: 'win' },
+      { key: 'prefWin', label: '県優勝（全国出場）', growth: 2, evaluation: 2, license: null, outcome: 'win' },
+      { key: 'nationalBest8', label: '全国ベスト8', growth: 4, evaluation: 3, license: 'testExempt', outcome: 'win' },
+      { key: 'nationalWin', label: '全国優勝', growth: 7, evaluation: 5, license: 'classB', outcome: 'win' },
     ],
     twoNationalWinsLicense: 'classA', // 全国優勝2回で A級から始められる
   };
@@ -555,18 +571,18 @@
     ],
     rare: [
       { key: 'trainingDemon', label: '練習の鬼', evaluation: 1, effect: { noneTierRate: 0.5 }, note: '伸びなしの確率が半分' },
-      { key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で試合力+4' },
+      { key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で、実力以上の力が出る' },
       { key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: 'KO負けとTKO負けの確率が半分' },
       { key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: 'KO勝ちの確率が1.5倍' },
       { key: 'zoneBody', label: 'ゾーン体質', evaluation: 1, effect: { zoneRate: 2 }, note: 'ドパゾーンに入る確率が2倍' },
       { key: 'noCeiling', label: '伸びしろ無限', evaluation: 1, effect: { ignoreHalfGrowth: true }, note: '能力80以上でも伸びが半分にならない' },
       { key: 'weightMaster', label: '減量の達人', evaluation: 0.5, effect: { noDownPenalty: true }, note: '階級を下げるペナルティがなくなる' },
-      { key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 }, note: 'マッチメイクが1.4倍。評価がさらに+2' },
+      { key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 } }, // note は下で effect.matchmaking から作る（E24）
       { key: 'gymFace', label: 'ジムの看板', evaluation: 1, effect: { seniorBonus: 0.02 }, note: '先輩になったとき、成長ボーナスが+2%' },
     ],
     minus: [
       { key: 'glassHands', label: 'ガラスの拳', evaluation: -1, effect: { handInjuryRate: 0.08 }, note: '毎期8%で手を痛め、次の期の試合がなくなる' },
-      { key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で試合力−4' },
+      { key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で、実力を出し切れない' },
       { key: 'wildSwing', label: '大振り', evaluation: -1, effect: { koWinRate: 1.3, koLossRate: 1.5 }, note: 'KO勝ちが1.3倍、KO負けが1.5倍' },
       { key: 'fragile', label: '傷つきやすい', evaluation: -1, effect: { injuryRate: 1.5 }, note: '怪我の抽選が1.5倍' },
       { key: 'weightTrouble', label: '減量苦', evaluation: -1, effect: { downPenaltyMultiplier: 2 }, note: '階級を下げるペナルティが2倍' },
@@ -579,6 +595,14 @@
     // 特殊能力の種類の表示名（キーは view.perks[].kind。docs/api.md 7節 E6。T-220）
     kindLabels: { talent: '特殊能力', rare: 'レア', minus: 'マイナス' },
   };
+
+  // 特殊能力の説明のうち、内部の点数（試合力・評価）の言葉を使わない言い方にしたもの（docs/api.md 7節 E24。T-224。
+  // D-068 (1)。企画書 U9）。大舞台の男・本番に弱いは上の表に直に書いた（+4・−4 は試合力の点数そのものなので数を出さない）。
+  // 興行の目玉の倍率は effect.matchmaking から作り、数を2か所に書かない
+  (function () {
+    const headliner = perks.rare.find((p) => p.key === 'headliner');
+    headliner.note = 'マッチメイクが' + headliner.effect.matchmaking + '倍。昇格とランカー入りでも目に留まりやすい';
+  })();
 
   // 〇〇の才の説明（docs/api.md 7節 E6。T-220）。「{能力名}の{大の役名}以上の確率が{倍率}倍」。
   // 能力名は abilities、大の役名は reel.tiers の reel.bigTierFrom、倍率は perks.talentBigMultiplier から作り、
@@ -703,7 +727,8 @@
     advice: {
       maxRefusals: 3, // 3回断るとジムを離れて引退
       conditions: [
-        { key: 'losingStreak', note: '2連敗以上で、評価がその級の基準を下回る', streak: 2 },
+        // losingStreak の note は T-224 で、内部の点数（評価）の言葉を使わない言い方にした（docs/api.md 7節 E24。D-068 (1)）
+        { key: 'losingStreak', note: '2連敗以上で、その級で通用する力が見えない', streak: 2 },
         // 年齢は T-117 で 28→26、30→28 に下げた。28歳・30歳では1プレイが25スピンを超え、
         // I12（中央値16〜22）と I13（引退年齢の中央値26〜30）を外れる
         { key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', age: 25, terms: 2 },
@@ -732,6 +757,15 @@
       { key: 'ageLimit', label: '年齢上限', saved: true },
       { key: 'doctorStop', label: 'ドクターストップ', saved: false },
     ],
+  };
+
+  // アマの大会で得たプロのライセンスの言い方（docs/api.md 7節 E21。T-224）。キーは amateur.stages[].license と
+  // amateur.twoNationalWinsLicense のとる値（fightResult.license）。classB・classA は career.classes の label に
+  // 「から」を付けて作り、級の名前を2か所に書かない（career は amateur より後で決まるので、ここで足す）
+  amateur.licenseLabels = {
+    testExempt: 'プロテスト免除',
+    classB: career.classes.find((c) => c.key === 'b').label + 'から',
+    classA: career.classes.find((c) => c.key === 'a').label + 'から',
   };
 
   // 年齢と劣化（企画書「年齢と劣化」）
@@ -870,6 +904,7 @@
     zone,
     create,
     growthTypes,
+    growthStages,
     gyms,
     gymSelect,
     gymStars,

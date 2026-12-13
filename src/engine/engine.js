@@ -924,6 +924,7 @@
     }
     if (hurt.nextTrainingRate) nextPending.trainingRate = hurt.nextTrainingRate;
     if (hurt.noFight) nextPending.noFight = true;
+    const rankBefore = st.career.rankPos;
     if (hurt.rankDelta && st.career.ranked && st.career.rankPos > 0) {
       st.career.rankPos = u().clamp(
         st.career.rankPos - hurt.rankDelta,
@@ -934,7 +935,21 @@
     nextPending.injuryLabel = hurt.label;
     nextPending.injurySeverity = hurt.severity;
     // 重い怪我（mid）は1画面出す（企画書「怪我の知らせ」。軽い怪我は帯だけ。ドクターストップは上で引退になる）
-    if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
+    if (hurt.severity !== 'light') {
+      // at・rankDelta・rankAfter は T-224 で足した（docs/api.md 7節 E25。D-069 (2)）。injury のイベントには足さない。
+      // rankDelta は実際に動いた順位の差（上がると正。fightResult.rankDelta と同じ向き）。10位で下がれないとき、
+      // ランカーでないときは 0。王者は順位を出さないので 0（内部の rankPos は上で動くが、王座を持つ間は使わない）。
+      // rankAfter は動いたあとの順位（view.career.ranking と同じ。ランカーでなければ null）
+      const c = st.career;
+      enqueue(st, 'injury', {
+        severity: hurt.severity,
+        label: hurt.label,
+        note: hurt.note,
+        at,
+        rankDelta: c.ranked && !c.title ? rankBefore - c.rankPos : 0,
+        rankAfter: c.ranked ? c.rankPos : null,
+      });
+    }
     return false;
   }
 
@@ -1083,6 +1098,9 @@
       return;
     }
     c.proTestAttempts += 1;
+    // 3回目（maxAttempts）の不合格は聞かずに引退するが、引退は protest の画面の「次へ」まで遅らせる
+    // （docs/api.md 7節 E26。T-224。D-072）。ここでは ask: false の不合格を積むだけで、期の終わりのまとめは
+    // 2回目の不合格の期と同じに進む（期が進み、序列を比べ直す）。retired は onProTest の next で出す
     const canRetry = c.proTestAttempts < config.career.proTest.maxAttempts;
     enqueue(st, 'proTest', {
       passed: false,
@@ -1099,7 +1117,6 @@
       total: u().show(total),
       need: mode.proTestTotal,
     });
-    if (!canRetry) retire(st, events, 'proTestFailed');
   }
 
   function onProTest(st, action, events, rng) {
@@ -1129,6 +1146,11 @@
     }
     if (data.passed) {
       enterPro(st, events, rng, data.startClass);
+    } else {
+      // 3回目の不合格（聞かれていない不合格。E26）：ここで引退する。retire が結果を作り、待ち行列を空にして
+      // 局面を result にする（2回目の不合格で「あきらめる」を選んだときと同じ作り方）
+      retire(st, events, 'proTestFailed');
+      return;
     }
     popQueue(st);
   }

@@ -301,6 +301,15 @@ const growthTypes = [
 
 
 
+const growthStages = [
+{ key: 'highschool', label: '高校' },
+{ key: 'cb', label: 'C級・B級' },
+{ key: 'a', label: 'A級' },
+{ key: 'ranked', label: 'ランカー以降' },
+];
+
+
+
 
 
 
@@ -509,19 +518,23 @@ staminaWeightByRounds: { 3: 0.5, 4: 0.5, 6: 0.9, 8: 1.2, 10: 1.3, 12: 1.5 },
 
 ko: { base: 0.25, perDiff: 0.01, min: 0.03, max: 0.85, tkoShare: 0.5 },
 
+
+
+
 kinds: [
-{ key: 'amaLocal', label: '地区予選', opponent: 20, rounds: 3, growth: 0.8 },
-{ key: 'amaNational', label: '全国大会', opponent: [30, 45], rounds: 3, growth: 1.0 },
-{ key: 'c4', label: '4回戦', opponent: 40, rounds: 4, growth: 1.0 },
-{ key: 'b6', label: '6回戦', opponent: 50, rounds: 6, growth: 1.2 },
-{ key: 'a10', label: '10回戦', opponent: 58, rounds: 10, growth: 1.5 },
-{ key: 'rankingBout', label: 'ランキング戦', opponent: 65, rounds: 10, growth: 1.6, big: true },
+{ key: 'amaLocal', label: '地区予選', opponent: 20, rounds: 3, growth: 0.8, opponentLabel: null },
+{ key: 'amaNational', label: '全国大会', opponent: [30, 45], rounds: 3, growth: 1.0, opponentLabel: null },
+{ key: 'c4', label: '4回戦', opponent: 40, rounds: 4, growth: 1.0, opponentLabel: '相手' },
+{ key: 'b6', label: '6回戦', opponent: 50, rounds: 6, growth: 1.2, opponentLabel: '相手' },
+{ key: 'a10', label: '10回戦', opponent: 58, rounds: 10, growth: 1.5, opponentLabel: '相手' },
+{ key: 'rankingBout', label: 'ランキング戦', opponent: 65, rounds: 10, growth: 1.6, big: true, opponentLabel: '相手' },
 
 
-{ key: 'titleDomestic', label: '国内王座戦', opponent: 73, rounds: 12, growth: 2.0, big: true },
-{ key: 'titlePacific', label: '環太平洋王座戦', opponent: 92, rounds: 12, growth: 2.0, big: true },
-{ key: 'titleWorld', label: '世界王座戦', opponent: 114, rounds: 12, growth: 2.0, big: true },
-{ key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true },
+{ key: 'titleDomestic', label: '国内王座戦', opponent: 73, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+{ key: 'titlePacific', label: '環太平洋王座戦', opponent: 92, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+{ key: 'titleWorld', label: '世界王座戦', opponent: 114, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+
+{ key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true, opponentLabel: '指名挑戦者' },
 ],
 defenseOpponentPerCount: 1.5,
 
@@ -550,14 +563,16 @@ downRateMax: 0.25,
 
 
 
+
+
 results: [
-{ key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5 },
-{ key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5 },
-{ key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8 },
-{ key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0 },
-{ key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2 },
-{ key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0 },
-{ key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0 },
+{ key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win' },
+{ key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win' },
+{ key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8, outcome: 'win' },
+{ key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0, outcome: 'draw' },
+{ key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2, outcome: 'loss' },
+{ key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0, outcome: 'loss' },
+{ key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0, outcome: 'loss' },
 ],
 };
 
@@ -573,12 +588,13 @@ tournaments: [
 roundOpponents: [20, 28, 36, 45],
 logisticScale: 4,
 
+
 stages: [
-{ key: 'prefLose', label: '県大会で敗退', growth: 0, evaluation: 0, license: null },
-{ key: 'prefBest4', label: '県ベスト4', growth: 1, evaluation: 1, license: null },
-{ key: 'prefWin', label: '県優勝（全国出場）', growth: 2, evaluation: 2, license: null },
-{ key: 'nationalBest8', label: '全国ベスト8', growth: 4, evaluation: 3, license: 'testExempt' },
-{ key: 'nationalWin', label: '全国優勝', growth: 7, evaluation: 5, license: 'classB' },
+{ key: 'prefLose', label: '県大会で敗退', growth: 0, evaluation: 0, license: null, outcome: 'loss' },
+{ key: 'prefBest4', label: '県ベスト4', growth: 1, evaluation: 1, license: null, outcome: 'win' },
+{ key: 'prefWin', label: '県優勝（全国出場）', growth: 2, evaluation: 2, license: null, outcome: 'win' },
+{ key: 'nationalBest8', label: '全国ベスト8', growth: 4, evaluation: 3, license: 'testExempt', outcome: 'win' },
+{ key: 'nationalWin', label: '全国優勝', growth: 7, evaluation: 5, license: 'classB', outcome: 'win' },
 ],
 twoNationalWinsLicense: 'classA',
 };
@@ -624,18 +640,18 @@ talents: [
 ],
 rare: [
 { key: 'trainingDemon', label: '練習の鬼', evaluation: 1, effect: { noneTierRate: 0.5 }, note: '伸びなしの確率が半分' },
-{ key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で試合力+4' },
+{ key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で、実力以上の力が出る' },
 { key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: 'KO負けとTKO負けの確率が半分' },
 { key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: 'KO勝ちの確率が1.5倍' },
 { key: 'zoneBody', label: 'ゾーン体質', evaluation: 1, effect: { zoneRate: 2 }, note: 'ドパゾーンに入る確率が2倍' },
 { key: 'noCeiling', label: '伸びしろ無限', evaluation: 1, effect: { ignoreHalfGrowth: true }, note: '能力80以上でも伸びが半分にならない' },
 { key: 'weightMaster', label: '減量の達人', evaluation: 0.5, effect: { noDownPenalty: true }, note: '階級を下げるペナルティがなくなる' },
-{ key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 }, note: 'マッチメイクが1.4倍。評価がさらに+2' },
+{ key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 } },
 { key: 'gymFace', label: 'ジムの看板', evaluation: 1, effect: { seniorBonus: 0.02 }, note: '先輩になったとき、成長ボーナスが+2%' },
 ],
 minus: [
 { key: 'glassHands', label: 'ガラスの拳', evaluation: -1, effect: { handInjuryRate: 0.08 }, note: '毎期8%で手を痛め、次の期の試合がなくなる' },
-{ key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で試合力−4' },
+{ key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で、実力を出し切れない' },
 { key: 'wildSwing', label: '大振り', evaluation: -1, effect: { koWinRate: 1.3, koLossRate: 1.5 }, note: 'KO勝ちが1.3倍、KO負けが1.5倍' },
 { key: 'fragile', label: '傷つきやすい', evaluation: -1, effect: { injuryRate: 1.5 }, note: '怪我の抽選が1.5倍' },
 { key: 'weightTrouble', label: '減量苦', evaluation: -1, effect: { downPenaltyMultiplier: 2 }, note: '階級を下げるペナルティが2倍' },
@@ -648,6 +664,14 @@ milestones: ['highschoolEnd', 'proTestPass', 'classB', 'classA', 'ranked', 'titl
 
 kindLabels: { talent: '特殊能力', rare: 'レア', minus: 'マイナス' },
 };
+
+
+
+
+(function () {
+const headliner = perks.rare.find((p) => p.key === 'headliner');
+headliner.note = 'マッチメイクが' + headliner.effect.matchmaking + '倍。昇格とランカー入りでも目に留まりやすい';
+})();
 
 
 
@@ -772,7 +796,8 @@ honorableRetire: { minAge: 28, minDefenses: 3 },
 advice: {
 maxRefusals: 3,
 conditions: [
-{ key: 'losingStreak', note: '2連敗以上で、評価がその級の基準を下回る', streak: 2 },
+
+{ key: 'losingStreak', note: '2連敗以上で、その級で通用する力が見えない', streak: 2 },
 
 
 { key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', age: 25, terms: 2 },
@@ -801,6 +826,15 @@ endings: [
 { key: 'ageLimit', label: '年齢上限', saved: true },
 { key: 'doctorStop', label: 'ドクターストップ', saved: false },
 ],
+};
+
+
+
+
+amateur.licenseLabels = {
+testExempt: 'プロテスト免除',
+classB: career.classes.find((c) => c.key === 'b').label + 'から',
+classA: career.classes.find((c) => c.key === 'a').label + 'から',
 };
 
 
@@ -939,6 +973,7 @@ reelMetrics,
 zone,
 create,
 growthTypes,
+growthStages,
 gyms,
 gymSelect,
 gymStars,
@@ -3790,6 +3825,7 @@ return true;
 }
 if (hurt.nextTrainingRate) nextPending.trainingRate = hurt.nextTrainingRate;
 if (hurt.noFight) nextPending.noFight = true;
+const rankBefore = st.career.rankPos;
 if (hurt.rankDelta && st.career.ranked && st.career.rankPos > 0) {
 st.career.rankPos = u().clamp(
 st.career.rankPos - hurt.rankDelta,
@@ -3800,7 +3836,21 @@ cfg().career.ranking.entryPosition
 nextPending.injuryLabel = hurt.label;
 nextPending.injurySeverity = hurt.severity;
 
-if (hurt.severity !== 'light') enqueue(st, 'injury', { severity: hurt.severity, label: hurt.label, note: hurt.note });
+if (hurt.severity !== 'light') {
+
+
+
+
+const c = st.career;
+enqueue(st, 'injury', {
+severity: hurt.severity,
+label: hurt.label,
+note: hurt.note,
+at,
+rankDelta: c.ranked && !c.title ? rankBefore - c.rankPos : 0,
+rankAfter: c.ranked ? c.rankPos : null,
+});
+}
 return false;
 }
 
@@ -3949,6 +3999,9 @@ events.push({ type: 'proTestResult', passed: true, exempt: false, startClass: 'c
 return;
 }
 c.proTestAttempts += 1;
+
+
+
 const canRetry = c.proTestAttempts < config.career.proTest.maxAttempts;
 enqueue(st, 'proTest', {
 passed: false,
@@ -3965,7 +4018,6 @@ attempts: c.proTestAttempts,
 total: u().show(total),
 need: mode.proTestTotal,
 });
-if (!canRetry) retire(st, events, 'proTestFailed');
 }
 
 function onProTest(st, action, events, rng) {
@@ -3995,6 +4047,11 @@ return;
 }
 if (data.passed) {
 enterPro(st, events, rng, data.startClass);
+} else {
+
+
+retire(st, events, 'proTestFailed');
+return;
 }
 popQueue(st);
 }

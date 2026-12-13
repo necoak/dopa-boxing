@@ -13,6 +13,15 @@
 //      state.pending.injuryLabel、view.condition.injury.label）を、新しい言葉から古い言葉
 //      （軽い怪我→軽傷、重い怪我→中傷、ドクターストップ→重傷）に戻す。重さ（severity）ごとに、
 //      いまの config の label と同じときだけ戻す（違う文字ならそのまま残り、指紋が食い違う）
+//
+// T-224（docs/api.md 7節 E20〜E26）でも指紋は取り直さず、測る前に下の toBeforeT224*（足す前の形に戻す）をかける。
+// イベントは E20〜E25 で変わらない（E20〜E23 は config だけ、E25 は局面の中身だけに足した）ので戻すものはない：
+//   a. 重い怪我の局面の待ち行列のデータと view.current に足した at・rankDelta・rankAfter（E25）を除く
+//   b. 特殊能力の説明（view.perks[].note）の bigStage・chokeUp・headliner を、新しい言葉から古い言葉に戻す（E24）。
+//      いまの config の note と同じときだけ戻す（違う文字ならそのまま残り、指紋が食い違う）。
+//      勧告の理由の losingStreak の note は state・view・イベントのどこにも写されていないので、戻すものはない
+//   c. 3回目のプロテスト不合格（E26。イベントの並びが変わる）は戻さない。指紋のシード（T-202 の24・T-220 の24）には
+//      3回目に落ちるプレイがない（T-224 で HEAD のエンジンにかけて確かめた）。入ってきたら指紋が食い違って気づく
 
 const MODES = ['normal', 'easy', 'veryEasy'];
 
@@ -64,6 +73,43 @@ function toBeforeT222View(Dopa, copy) {
   if (copy.phase === 'injury' && copy.current) copy.current.label = oldInjuryLabel(Dopa, copy.current.severity, copy.current.label);
   const hurt = copy.condition && copy.condition.injury;
   if (hurt) hurt.label = oldInjuryLabel(Dopa, hurt.severity, hurt.label);
+  return copy;
+}
+
+// T-224 の前の、特殊能力の説明（config.perks の note。E24 で言い換えた3つ）
+const PERK_NOTES_BEFORE_T224 = {
+  bigStage: 'ランキング戦と王座戦で試合力+4',
+  chokeUp: 'ランキング戦と王座戦で試合力−4',
+  headliner: 'マッチメイクが1.4倍。評価がさらに+2',
+};
+
+// E25 で足した項目を、重い怪我の局面のデータ（の写し）から除く
+function dropInjuryAdditions(data) {
+  if (!data) return;
+  delete data.at;
+  delete data.rankDelta;
+  delete data.rankAfter;
+}
+
+// view.perks[].note がいまの config の note なら、T-224 の前の言葉に戻す
+function oldPerkNote(Dopa, key, note) {
+  if (!(key in PERK_NOTES_BEFORE_T224)) return note;
+  const all = [].concat(Dopa.config.perks.talents, Dopa.config.perks.rare, Dopa.config.perks.minus);
+  const def = all.find((p) => p.key === key);
+  if (def && note === def.note) return PERK_NOTES_BEFORE_T224[key];
+  return note;
+}
+
+// state（の写し）を T-224 の前の形に戻す
+function toBeforeT224State(Dopa, copy) {
+  for (const item of copy.queue || []) if (item.phase === 'injury') dropInjuryAdditions(item.data);
+  return copy;
+}
+
+// view（の写し）を T-224 の前の形に戻す
+function toBeforeT224View(Dopa, copy) {
+  if (copy.phase === 'injury') dropInjuryAdditions(copy.current);
+  for (const p of copy.perks || []) p.note = oldPerkNote(Dopa, p.key, p.note);
   return copy;
 }
 
@@ -145,12 +191,13 @@ function fingerprint(Dopa, seed, saved) {
   let hView = 2166136261;
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
-  hView = fnv(J(toBeforeT222View(Dopa, stripView(Dopa.engine.view(first)))), hView);
+  const viewBefore = (st) => toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st))));
+  hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
     hEvents = fnv(J(toBeforeT222Events(Dopa, out.events)) + '|' + out.state.rng, hEvents);
-    hState = fnv(J(toBeforeT222State(Dopa, stripState(out.state))), hState);
-    hView = fnv(J(toBeforeT222View(Dopa, stripView(Dopa.engine.view(out.state)))), hView);
+    hState = fnv(J(toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state)))), hState);
+    hView = fnv(J(viewBefore(out.state)), hView);
   });
   return [hEvents.toString(16), hState.toString(16), hView.toString(16), steps].join('/');
 }
@@ -167,4 +214,7 @@ module.exports = {
   toBeforeT222Events,
   toBeforeT222State,
   toBeforeT222View,
+  PERK_NOTES_BEFORE_T224,
+  toBeforeT224State,
+  toBeforeT224View,
 };
