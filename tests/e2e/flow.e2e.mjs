@@ -20,11 +20,16 @@ const SEED = 1;
 // practice（練習）は「スピン」を1回押すと、同じ画面のまま止まったリールを見せ（.screen[data-busy]）、タップなしで次の期へ進む
 // （T-208 の完了条件6）。見せている間は押さずに描き直されるのを待つ（押すと、自動で移った先の主ボタンを押してしまうことがある）。
 // 練習の期は何度も続くので、比べるときは squash で1つにまとめる。シード1では、練習の途中で序列の発表（局面 rankAnnounce）が
-// もう一度入り、止まる画面（いまは「準備中」の milestone）に着く。
+// もう一度入る。
 // fight（試合）は、練習の止まったリールを見せ終えたあと、そのスピンに試合があれば出る（T-211）。タップなしで次へ進む試合
 // （.screen[data-auto-ms]）は押さずに待つ。王座に挑む試合は止まるので、主ボタン「次へ」を押す。シード1の高校の期は毎期アマの大会がある
+// 知らせの3画面（T-212）：高校を終えると milestone（節目のまとめ）→ protest（プロテスト。シード1は合格）→ milestone →
+// classchange（階級の変更）→ プロの練習と試合 → promote（昇格）→ milestone → 練習と試合が続き、「準備中」の advice（引退勧告）に着く。
+// 知らせの3画面は主ボタン「次へ」で次の画面へ進む（T-212 の完了条件2。'T-212 notice next' でも1画面ずつ見る）
 const WALK = ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym', 'gymrank', 'practice', 'fight', 'gymrank',
-  'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'pending:milestone'];
+  'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'practice', 'fight',
+  'milestone', 'protest', 'milestone', 'classchange', 'practice', 'fight', 'promote', 'milestone',
+  ...Array(14).fill(['practice', 'fight']).flat(), 'pending:advice'];
 const WAIT_SCREENS = ['gymrank'];
 
 // 押してから次の画面が描かれるまで待つ長さと、歩く歩数の上限（終わらない流れで止まらないように）
@@ -164,7 +169,7 @@ test('flow walk', async ({ app, browser }) => {
   }
   expect.soft(notes).toEqual([]);
   expect.soft(squash(path)).toEqual(WALK);
-  // シード1の道の試合（高校のアマの大会）は、どれもタップなしで進んだ（T-211 の完了条件3）
+  // シード1の道の試合（高校のアマの大会と、プロのふつうの試合）は、どれもタップなしで進んだ（T-211 の完了条件3）
   expect.soft(autoFights, 'タップなしで進んだ試合の数').toBe(WALK.filter((x) => x === 'fight').length);
   // 着いた「準備中」の印（T-203 の完了条件4）
   const end = await where(browser);
@@ -2377,6 +2382,129 @@ test('T-211 fight one tap', async ({ app, browser }) => {
     expect.soft(next && next.at, `${label}:「次へ」のあと`).toBe(then);
     expect.soft(await sameState(browser), `${label}:「次へ」は操作を送らずに移るだけ`).toBe(true);
   }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// ---- T-212：知らせ（1）。プロテスト、昇格・ランキング、節目のまとめ ----
+
+// 知らせの画面のボタン（画面の順）と、いまの進行
+async function noticeNow(browser) {
+  return browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const page = app.firstElementChild;
+    const g = globalThis.Dopa.ui.game;
+    const buttons = page ? [...page.querySelectorAll('button')] : [];
+    const rect = (n) => (n ? n.getBoundingClientRect() : null);
+    const giveup = app.querySelector('[data-action="giveup"]');
+    const primary = app.querySelector('[data-primary]');
+    return {
+      at: app.getAttribute('data-screen'),
+      unknown: app.hasAttribute('data-screen-unknown') ? app.getAttribute('data-screen-unknown') : null,
+      phase: g.state ? g.state.phase : null,
+      ending: g.state && g.state.result ? g.state.result.ending || null : null,
+      verdict: page ? page.getAttribute('data-verdict') : null,
+      buttons: buttons.map((b) => b.getAttribute('data-action')),
+      primaries: app.querySelectorAll('[data-primary]').length,
+      primaryAction: primary ? primary.getAttribute('data-action') : null,
+      lastIsPrimary: buttons.length > 0 && buttons[buttons.length - 1].hasAttribute('data-primary'),
+      giveup: giveup ? {
+        confirm: giveup.hasAttribute('data-confirm'),
+        armed: giveup.hasAttribute('data-armed'),
+        text: giveup.textContent,
+        above: rect(giveup).bottom <= rect(primary).top,
+        tapSize: Math.min(rect(giveup).width, rect(giveup).height),
+      } : null,
+      answers: g.actions().filter((a) => a.type === 'answer').map((a) => a.yes),
+      canNext: g.actions().some((a) => a.type === 'next'),
+    };
+  });
+}
+
+// 見本ごとに「次へ」を押して着く所（画面/局面。見本のシードで決まる）。プロテストに合格すると成長型の判明の milestone、
+// 級の昇格のあとも milestone。ランカー入り・王座挑戦の声のあとは次の期の練習。成長型の判明（プロテスト合格）のあとは
+// 階級の変更、高校の終わりの節目（milestone:many）のあとはプロテスト
+const NOTICE_NEXT = {
+  'protest:null': 'milestone/milestone', 'protest:exempt': 'milestone/milestone',
+  'promote:null': 'milestone/milestone', 'promote:ranked': 'practice/term', 'promote:challenge': 'practice/term',
+  'milestone:null': 'classchange/classChange', 'milestone:many': 'protest/proTest',
+};
+
+// T-212 の完了条件1・2【動き】：知らせの3画面は、いちばん下に主ボタン「次へ」が1つ。押すと next を1回送り、
+// 次の局面の画面へ進む（同じ画面のまま止まらない。描き直され、着いた画面は局面に合う本物の画面か「準備中」）
+test('T-212 notice next', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const landed = {};
+  for (const label of Object.keys(NOTICE_NEXT)) {
+    const [screen, p] = label.split(':');
+    const preset = p === 'null' ? null : p;
+    await openPreset(app, browser, screen, preset);
+    const n = await noticeNow(browser);
+    expect.soft(n.primaries, `${label}: 主ボタンの数`).toBe(1);
+    expect.soft(n.primaryAction, `${label}: 主ボタンは「次へ」`).toBe('next');
+    expect.soft(n.lastIsPrimary, `${label}: いちばん下が主ボタン`).toBe(true);
+    expect.soft(n.buttons, `${label}: ボタン`).toEqual(['next']);
+    expect.soft(n.canNext, `${label}: actions に next`).toBe(true);
+    await keepState(browser);
+    const next = await press(browser, '#app [data-primary]');
+    expect.soft(next, `${label}:「次へ」で描き直された`).not.toBe(null);
+    expect.soft(next && next.ready, `${label}: 着いた画面が描けた`).toBe('1');
+    expect.soft(await sameAsEngine(browser, { type: 'next' }), `${label}:「次へ」で next を1回`).toBe(true);
+    const after = await noticeNow(browser);
+    landed[label] = `${next && next.at}/${after.phase}`;
+  }
+  expect.soft(landed, '「次へ」で着いた所（画面/局面）').toEqual(NOTICE_NEXT);
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-212 の完了条件3【動き】：protest:fail は「あきらめる」（上の段、2回押し）と「もう一度受ける」（主ボタン、いちばん下）。
+// 「もう一度受ける」→ answer yes を1回送り、もう1期（練習の画面、局面 term）。
+// 「あきらめる」→ 1回目は確かめの見た目だけ（描き直さず、state も変わらない）。2回目で answer no を1回送り、
+// 結果カード（T-215 までは「準備中」の data-screen-unknown="result"）へ
+test('T-212 protest fail', async ({ app, browser }) => {
+  const net = await guard(browser);
+
+  await openPreset(app, browser, 'protest', 'fail');
+  let n = await noticeNow(browser);
+  expect.soft(n.verdict, '不合格').toBe('fail');
+  expect.soft(n.answers.sort(), 'actions の answer').toEqual([false, true]);
+  expect.soft(n.buttons, 'ボタンの並び').toEqual(['giveup', 'retake']);
+  expect.soft(n.primaries).toBe(1);
+  expect.soft(n.primaryAction, '主ボタンは「もう一度受ける」').toBe('retake');
+  expect.soft(n.lastIsPrimary, 'いちばん下が主ボタン').toBe(true);
+  expect.soft(n.giveup && n.giveup.confirm, '「あきらめる」は2回押し').toBe(true);
+  expect.soft(n.giveup && n.giveup.armed, '開いた時点では確かめの見た目でない').toBe(false);
+  expect.soft(n.giveup && n.giveup.above, '「あきらめる」は主ボタンより上の段').toBe(true);
+  expect.soft(n.giveup && n.giveup.tapSize >= 44, `押す所が44px以上（${n.giveup && n.giveup.tapSize}）`).toBe(true);
+
+  // 「もう一度受ける」→ もう1期
+  await keepState(browser);
+  const again = await press(browser, '#app [data-primary]');
+  expect.soft(again && again.at, '「もう一度受ける」のあと').toBe('practice');
+  expect.soft((await noticeNow(browser)).phase, '「もう一度受ける」のあとの局面').toBe('term');
+  expect.soft(await sameAsEngine(browser, { type: 'answer', yes: true }), '「もう一度受ける」で answer yes を1回').toBe(true);
+
+  // 「あきらめる」1回目：確かめの見た目だけ
+  await openPreset(app, browser, 'protest', 'fail');
+  await keepState(browser);
+  await markPainted(browser);
+  await browser.locator('#app [data-action="giveup"]').tap();
+  expect.soft(await waitPainted(browser, 300), '1回目で画面ごと描き直した').toBe(null);
+  expect.soft(await sameState(browser), '1回目で state が変わった').toBe(true);
+  n = await noticeNow(browser);
+  expect.soft(n.giveup && n.giveup.armed, '1回目で確かめの見た目').toBe(true);
+  expect.soft(n.giveup && n.giveup.text, '1回目の文字').toBe('もう一度押すと引退');
+  expect.soft(n.at).toBe('protest');
+
+  // 2回目：answer no を1回送って、結果カード（いまは「準備中」）へ
+  const end = await press(browser, '#app [data-action="giveup"]');
+  expect.soft(end && end.at, '2回目のあと').toBe('pending:result');
+  n = await noticeNow(browser);
+  expect.soft(n.unknown, '結果カードの「準備中」').toBe('result');
+  expect.soft(n.phase).toBe('result');
+  expect.soft(await sameAsEngine(browser, { type: 'answer', yes: false }), '2回目で answer no を1回').toBe(true);
 
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
