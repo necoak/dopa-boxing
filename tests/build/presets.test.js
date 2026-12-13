@@ -66,6 +66,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'practice:undefeated',
     'practice:decline',
     'practice:hurt',
+    'practice:stacked',
     'practice:buried',
     'practice:zone',
     'practice:detail',
@@ -121,7 +122,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('seniors')), ['three', 'full']);
   assert.deepEqual(plain(P.names('gym')), ['special', 'confirm', 'town-confirm']);
   assert.deepEqual(plain(P.names('gymrank')), ['second', 'buried']);
-  assert.deepEqual(plain(P.names('practice')), ['stopped', 'ranker', 'champion', 'undefeated', 'decline', 'hurt', 'buried', 'zone', 'detail', 'detail-unknown', 'nofight', 'lottery']);
+  assert.deepEqual(plain(P.names('practice')), ['stopped', 'ranker', 'champion', 'undefeated', 'decline', 'hurt', 'stacked', 'buried', 'zone', 'detail', 'detail-unknown', 'nofight', 'lottery']);
   assert.deepEqual(plain(P.names('fight')), ['amateur', 'ko-loss', 'title-win', 'defense']);
   assert.deepEqual(plain(P.names('protest')), ['exempt', 'fail']);
   assert.deepEqual(plain(P.names('promote')), ['ranked', 'challenge']);
@@ -446,6 +447,12 @@ test('練習の見本（T-209）：ランカー・王者・無敗・劣化・軽
   assert.equal(hurt.view.condition[0].severity, 'light', 'practice:hurt は軽傷の次の期');
   assert.ok(hurt.view.condition[0].trainingRate < 1, '今期の練習が下がる');
   assert.equal(hurt.view.condition[0].note, undefined, '怪我の具体的な言い方は view にない');
+
+  // T-218 で見つかった帯のはみ出しの見本：状態が2つ重なり、札と補足がいちばん長い期（中傷と受け直し）
+  const stacked = run('stacked');
+  assert.equal(stacked.view.condition.map((c) => c.key).join(','), 'injury,retake', 'practice:stacked は怪我と受け直しが重なる');
+  assert.equal(stacked.view.condition[0].severity, 'mid', 'practice:stacked の怪我は中傷');
+  assert.equal(stacked.view.condition[0].noFight, true, '中傷は今期の試合なし');
 });
 
 // 練習の画面のファイル（DOM に触らない部分 ui.practiceText）を読む。帯の言い方（band.js）を先に読む

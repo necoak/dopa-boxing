@@ -114,10 +114,27 @@
   color: #3a3f46;
 }
 
+/* 状態の行だけは折り返す（状態が重なる期・補足が長い期に、幅320〜390で横にはみ出さないように）。
+   札（名前）と補足のそれぞれは1行のまま（data-nowrap）で、札と補足のあいだ・補足どうしのあいだで次の行へ送る */
+.band-row-status {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+
 .band-condition {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 札と補足のあいだだけを空ける（補足どうしは「、」でつなぐので空けない） */
+.band-condition-name {
+  margin-right: 4px;
+}
+
+.band-condition-note {
   white-space: nowrap;
 }
 

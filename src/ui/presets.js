@@ -884,6 +884,12 @@
       return view.career.classKey !== 'highschool' && view.condition.length === 1 &&
         view.condition[0].key === 'injury' && view.condition[0].severity === 'light';
     }),
+    termRecipe('stacked', 21, (view) => {
+      // 次の期に効くことが2つ重なり、札と補足がいちばん長い期（中傷の「今期の練習×0.5、今期は試合なし」と、
+      // プロテストの「受け直し」「今期は試合なし」）。上の帯の状態の行が幅320〜390で折り返す（T-218 で見つかった不具合の見本）
+      const c = view.condition;
+      return c.length === 2 && c[0].key === 'injury' && c[0].severity === 'mid' && c[1].key === 'retake';
+    }),
     // ---- 練習（3）：リールまわりの状態（T-210） ----
     // どれも advance() でキャリアを進め、条件に当てはまった最初のスピンの直後（局面 term）で止める
     termRecipe('buried', 3, (view, state, events) => {

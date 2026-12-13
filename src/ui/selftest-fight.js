@@ -15,6 +15,12 @@
     return n ? text(n) : null;
   }
 
+  // 上の帯の状態の行が、状態がいちばん重なった期でも横にはみ出さない（T-218。測り方は selftest-practice.js の ui.bandStressProblems）
+  ui.registerSelfTest('試合：状態がいちばん重なった帯も横にはみ出さない', function (ctx) {
+    var bad = ui.bandStressProblems(ctx.root);
+    return bad.length ? bad.join(' / ') : { ok: true, detail: '幅 ' + window.innerWidth };
+  }, SCREEN);
+
   // 完了条件1・2：種類、相手（名前・スタイル・強さの言い方）、ラウンドの行、結果、通算の戦績、伸び。アマは大会名と結果の段だけ
   ui.registerSelfTest('試合：イベントどおりの中身', function (ctx) {
     var F = ui.fightText;

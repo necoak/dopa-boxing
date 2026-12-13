@@ -114,6 +114,72 @@
     return bad.length ? bad.join(' / ') : { ok: true, detail: all.slice(0, 60) };
   }, SCREEN);
 
+  // 上の帯の状態の行が、状態がいちばん重なった期でも横にはみ出さない（T-218 で見つかった不具合。幅320〜390）。
+  // いまの view に、view.condition の全部の種類（怪我は補足がいちばん長い severity）と、年齢の印を足した帯を、
+  // いまの帯のすぐ後ろに同じ幅で置いて測り、すぐ外す。言い方と倍率は config から取る（ここに書かない）。
+  // 試合の画面（selftest-fight.js）も同じ帯を使うので、この関数を呼ぶ
+  // 年齢の印の言い方はエンジンの中にあり、画面からは view でしか読めないので、印の出ている見本（practice:champion。
+  // 「ピークを過ぎた」）の view から取る（1枚のページで1回だけ）
+  var agingCache;
+  function longAgingLabel() {
+    if (agingCache === undefined) {
+      try {
+        agingCache = ui.presets.run(ui.presets.find('practice', 'champion')).view.boxer.agingLabel || null;
+      } catch (e) {
+        agingCache = null;
+      }
+    }
+    return agingCache;
+  }
+
+  ui.bandStressProblems = function (root) {
+    var band = root.querySelector('.practice-band');
+    if (!band) return ['帯がない'];
+    var cfg = Dopa.config;
+    var said = cfg.labels.condition;
+    var conds = [];
+    var inj = cfg.injury.severity.filter(function (s) { return typeof s.trainingRate === 'number' && s.noFight; })[0] ||
+      cfg.injury.severity.filter(function (s) { return !s.retire; })[0];
+    if (inj) conds.push({ key: 'injury', severity: inj.key, label: inj.label, trainingRate: inj.trainingRate || inj.nextTrainingRate, noFight: !!inj.noFight });
+    conds.push({ key: 'hand', noFight: true, label: said.hand });
+    conds.push({ key: 'retake', noFight: true, label: said.retake });
+    conds.push({ key: 'classChange', trainingRate: cfg.classShift.changeTrainingRate, label: said.classChange });
+    conds.push({ key: 'transfer', trainingRate: cfg.gymTransfer.trainingRate, label: said.transfer });
+    var v = ui.game.view();
+    var aging = v.boxer.agingLabel || longAgingLabel();
+    var fake = Object.assign({}, v, { boxer: Object.assign({}, v.boxer, { agingLabel: aging }), condition: conds });
+    var node = ui.band.render(fake);
+    band.parentNode.insertBefore(node, band.nextSibling);
+    var bad = [];
+    try {
+      var box = node.getBoundingClientRect();
+      var parts = node.querySelectorAll('*');
+      for (var i = 0; i < parts.length; i++) {
+        var r = parts[i].getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.left < box.left - 0.5 || r.right > box.right + 0.5) bad.push((parts[i].className || parts[i].tagName) + ' が帯の外（' + Math.round(r.left) + '〜' + Math.round(r.right) + '、帯は ' + Math.round(box.left) + '〜' + Math.round(box.right) + '）');
+      }
+      if (node.scrollWidth > node.clientWidth + 0.5) bad.push('帯の中身の幅 ' + node.scrollWidth + ' > ' + node.clientWidth);
+      var sw = document.documentElement.scrollWidth;
+      if (sw > window.innerWidth) bad.push('横スクロール（' + sw + ' > ' + window.innerWidth + '）');
+      ui.nowrapProblems(node).forEach(function (p) { bad.push('折れた: ' + p); });
+      if (node.querySelectorAll('[data-condition]').length !== conds.length) bad.push('状態が ' + node.querySelectorAll('[data-condition]').length + '個（足したのは ' + conds.length + '個）');
+    } finally {
+      node.remove();
+    }
+    return bad;
+  };
+
+  ui.registerSelfTest('練習：状態がいちばん重なった帯も横にはみ出さない', function (ctx) {
+    var bad = ui.bandStressProblems(ctx.root);
+    // practice:stacked（状態が2つ重なり、札と補足がいちばん長い期）は、本物の帯の状態の行が折り返している
+    if (ctx.params.preset === 'stacked') {
+      var v = ui.game.view();
+      if ((v.condition || []).length < 2) bad.push('practice:stacked の状態が ' + (v.condition || []).length + '個');
+    }
+    return bad.length ? bad.join(' / ') : { ok: true, detail: '状態5つと年齢の印、幅 ' + window.innerWidth };
+  }, SCREEN);
+
   // DOWN の印（T-209 の完了条件3）：delta が負の能力にだけ出る
   ui.registerSelfTest('練習：下がった能力に DOWN の印', function (ctx) {
     var T = ui.practiceText.TEXT;

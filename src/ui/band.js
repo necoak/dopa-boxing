@@ -18,6 +18,7 @@
 //   5. ランキング（ランカーで王座がないとき「N位」）、王座までの距離の段階と次の目標（view.progress の stage・nextGoal）
 //   6. 状態（あるときだけ）：年齢の印（boxer.agingLabel）、次の期に効いていること（view.condition。T-202 の E4）。
 //      怪我は label（軽傷・中傷）だけを出す。具体的な言い方は出さない（CLAUDE.md、D-073）
+//      この行だけは、状態が重なる期や補足が長い期に折り返す（札と補足のそれぞれは1行のまま。幅320で横にはみ出さない）
 // 1戦以上して負けのない選手（record の l が 0）は、帯に data-undefeated を立てて色を変える（企画書8節）
 
 (function (global) {
@@ -70,7 +71,7 @@
       const notes = [];
       if (typeof c.trainingRate === 'number' && c.trainingRate !== 1) notes.push(TEXT.trainingRate(c.trainingRate));
       if (c.noFight) notes.push(TEXT.noFight);
-      return { key: c.key, severity: c.severity || null, name, note: notes.join('、') };
+      return { key: c.key, severity: c.severity || null, name, note: notes.join('、'), notes };
     });
     return {
       label,
@@ -183,13 +184,19 @@
       const r6 = P.el('div', 'band-row band-row-status');
       if (b.aging) item(r6, 'band-chip band-aging', b.aging, 'data-aging', true);
       b.conditions.forEach((c) => {
+        // 札（名前）と補足は、それぞれ1行で見せる（data-nowrap）。札と補足のあいだ、補足どうしのあいだでは折り返してよい
+        // （状態が重なる期や補足が長い期に、幅320〜390で横にはみ出さないように。T-218 で見つかった不具合）
         const box = P.el('span', 'band-condition');
         box.setAttribute('data-condition', c.key);
-        box.setAttribute('data-nowrap', '');
         const name = P.el('span', 'band-chip band-condition-name' + (c.key === 'injury' ? ' is-injury' : ''), c.name);
         name.setAttribute('data-label', '');
+        name.setAttribute('data-nowrap', '');
         box.appendChild(name);
-        if (c.note) box.appendChild(P.el('span', 'band-condition-note', c.note));
+        c.notes.forEach((t, i) => {
+          const n = P.el('span', 'band-condition-note', i < c.notes.length - 1 ? t + '、' : t);
+          n.setAttribute('data-nowrap', '');
+          box.appendChild(n);
+        });
         r6.appendChild(box);
       });
       band.appendChild(r6);
