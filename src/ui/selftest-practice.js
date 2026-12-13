@@ -151,6 +151,21 @@
       // 元の見た目に戻す（描き直さずに、2回目を押さない）
       btn.removeAttribute('data-armed');
       btn.textContent = ui.practiceText.TEXT.quit;
+      // 止まったリールを見せている間（data-busy。ボタンは aria-disabled）は、1回押しても確かめの見た目にならない。
+      // ?screen= で開くと見せている間にならないので、見せている間と同じ印をボタンに付けて押し、元に戻す
+      var page = ctx.root.querySelector('.screen.practice');
+      if (page && page.hasAttribute('data-busy') && btn.getAttribute('aria-disabled') !== 'true') bad.push('見せている間なのに「自分でやめる」が aria-disabled でない');
+      var hadDisabled = btn.getAttribute('aria-disabled');
+      btn.setAttribute('aria-disabled', 'true');
+      var stateBusy = ui.game.state;
+      btn.click();
+      if (ui.game.state !== stateBusy) bad.push('見せている間に押して state が変わった');
+      if (btn.hasAttribute('data-armed')) bad.push('見せている間の1回目で確かめの見た目になった');
+      if (btn.textContent !== ui.practiceText.TEXT.quit) bad.push('見せている間の1回目で文字が替わった');
+      btn.removeAttribute('data-armed');
+      btn.textContent = ui.practiceText.TEXT.quit;
+      if (hadDisabled === null) btn.removeAttribute('aria-disabled');
+      else btn.setAttribute('aria-disabled', hadDisabled);
     }
     if (ctx.params.preset === 'ranker' && !btn) bad.push('practice:ranker に「自分でやめる」がない');
     if (!ctx.params.preset && btn) bad.push('practice（高1春）に「自分でやめる」がある');

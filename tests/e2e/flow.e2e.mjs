@@ -1764,3 +1764,152 @@ test('T-208 practice spin', async ({ app, browser }) => {
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
 });
+
+// ---- T-209 練習（2） ----
+
+const PRACTICE_PRESETS = [null, 'stopped', 'ranker', 'champion', 'undefeated', 'decline', 'hurt'];
+
+// 上の帯と「自分でやめる」の様子（画面と state と view から）
+const bandNow = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const page = app.querySelector(':scope > .screen');
+  const band = page ? page.querySelector('header') : null;
+  const g = globalThis.Dopa.ui.game;
+  const v = g.view();
+  const rec = v.career && v.career.record ? v.career.record : null;
+  const quit = app.querySelectorAll('[data-action="quit"]');
+  const q = quit[0] || null;
+  const qb = q ? q.getBoundingClientRect() : null;
+  const firstReel = app.querySelector('.preel');
+  const spin = app.querySelector('[data-primary]');
+  const buttons = page ? [...page.querySelectorAll('button')] : [];
+  return {
+    at: app.getAttribute('data-screen'),
+    unknown: app.hasAttribute('data-screen-unknown') ? app.getAttribute('data-screen-unknown') : null,
+    phase: g.state ? g.state.phase : null,
+    ending: g.state ? g.state.ending || null : null,
+    canQuit: !!g.find({ type: 'quit' }),
+    quits: quit.length,
+    confirm: !!q && q.hasAttribute('data-confirm'),
+    armed: !!q && q.hasAttribute('data-armed'),
+    text: q ? q.textContent : null,
+    inBand: !!q && !!band && band.contains(q),
+    aboveReels: !!qb && !!firstReel && qb.bottom <= firstReel.getBoundingClientRect().top + 0.5,
+    aboveSpin: !!qb && !!spin && qb.bottom <= spin.getBoundingClientRect().top,
+    lastIsSpin: buttons.length > 0 && buttons[buttons.length - 1] === spin,
+    tapSize: qb ? Math.min(qb.width, qb.height) : null,
+    busy: !!page && page.hasAttribute('data-busy'),
+    stage: page ? page.getAttribute('data-stage') : null,
+    undefeated: !!band && band.hasAttribute('data-undefeated'),
+    bandBg: band ? getComputedStyle(band).backgroundColor + ' ' + getComputedStyle(band).backgroundImage : null,
+    fights: rec ? rec.w + rec.l + rec.d : null,
+    losses: rec ? rec.l : null,
+  };
+});
+
+// T-209 の完了条件2：1戦以上して負けのない選手だけ、帯に data-undefeated が立ち、帯の色が practice:ranker と違う
+test('T-209 band undefeated', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const seen = {};
+  for (const preset of PRACTICE_PRESETS) {
+    await openPreset(app, browser, 'practice', preset);
+    const b = await bandNow(browser);
+    seen[preset] = b;
+    const expectUndefeated = b.fights >= 1 && b.losses === 0;
+    expect.soft(b.undefeated, `practice:${preset} の data-undefeated（${b.fights}戦 ${b.losses}敗）`).toBe(expectUndefeated);
+  }
+  expect.soft(seen.undefeated.undefeated, 'practice:undefeated は無敗の帯').toBe(true);
+  expect.soft(seen.undefeated.fights >= 5, 'practice:undefeated は5戦以上').toBe(true);
+  expect.soft(seen.ranker.undefeated, 'practice:ranker は負けがある').toBe(false);
+  expect.soft(seen.undefeated.bandBg, '無敗の帯の色が practice:ranker と違う').not.toBe(seen.ranker.bandBg);
+  expect.soft(seen[null].undefeated, 'practice（0戦）は無敗の帯にしない').toBe(false);
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-209 の完了条件5【動き】：「自分でやめる」は actions に quit があるときだけ出る。上の段（帯の中、リールとスピンより上）。
+// 2回押し：1回目は「本当に／やめる」に替わるだけ（画面は描き直さず、state も変わらない）。2回目で quit を1回送り、
+// 結果カード（T-215 までは「準備中」の data-screen-unknown="result"。ending が quit）へ。
+// 止まったリールを見せている間は、押しても何もしない（確かめの見た目にもならず、state も変わらない）
+test('T-209 quit', async ({ app, browser }) => {
+  const net = await guard(browser);
+
+  // 出る・出ないは actions の quit と同じ。出るときは上の段で2回押し
+  let withQuit = 0;
+  for (const preset of PRACTICE_PRESETS) {
+    await openPreset(app, browser, 'practice', preset);
+    const b = await bandNow(browser);
+    expect.soft(b.quits, `practice:${preset} の「自分でやめる」の数（quit ${b.canQuit}）`).toBe(b.canQuit ? 1 : 0);
+    if (b.quits === 1) {
+      withQuit++;
+      expect.soft(b.confirm, `practice:${preset}: 2回押し（data-confirm）`).toBe(true);
+      expect.soft(b.armed, `practice:${preset}: 開いた時点では確かめの見た目でない`).toBe(false);
+      expect.soft(b.inBand, `practice:${preset}: 上の帯の中`).toBe(true);
+      expect.soft(b.aboveReels, `practice:${preset}: リールより上`).toBe(true);
+      expect.soft(b.aboveSpin, `practice:${preset}: スピンより上`).toBe(true);
+      expect.soft(b.lastIsSpin, `practice:${preset}: いちばん下はスピン`).toBe(true);
+      expect.soft(b.tapSize >= 44, `practice:${preset}: 押す所が44px以上（${b.tapSize}）`).toBe(true);
+    }
+  }
+  expect.soft(withQuit >= 1, '「自分でやめる」が出る見本がある').toBe(true);
+  // 高校（practice）では quit がなく、出ない
+  await openPreset(app, browser, 'practice');
+  expect.soft((await bandNow(browser)).quits, '高校の期は「自分でやめる」が出ない').toBe(0);
+
+  // practice:ranker：1回目は確かめの見た目だけ
+  await openPreset(app, browser, 'practice', 'ranker');
+  let b = await bandNow(browser);
+  expect.soft(b.canQuit, 'practice:ranker は quit がある').toBe(true);
+  await keepState(browser);
+  await markPainted(browser);
+  await browser.locator('#app [data-action="quit"]').tap();
+  expect.soft(await waitPainted(browser, 300), '1回目で画面ごと描き直した').toBe(null);
+  expect.soft(await sameState(browser), '1回目で state が変わった').toBe(true);
+  b = await bandNow(browser);
+  expect.soft(b.armed, '1回目で確かめの見た目').toBe(true);
+  expect.soft(b.text, '1回目の文字').toBe('本当に\nやめる');
+  expect.soft(b.at).toBe('practice');
+
+  // 2回目：quit を1回送って、結果カード（いまは「準備中」）へ
+  const next = await press(browser, '#app [data-action="quit"]');
+  expect.soft(next && next.at, '2回目のあと').toBe('pending:result');
+  b = await bandNow(browser);
+  expect.soft(b.unknown, '結果カードの「準備中」').toBe('result');
+  expect.soft(b.phase).toBe('result');
+  expect.soft(b.ending, 'ending が quit').toBe('quit');
+  expect.soft(await sameAsEngine(browser, { type: 'quit' }), '2回目で quit を1回').toBe(true);
+
+  // 見せている間（止まったリール）は押しても何もしない。ふだんの設定（待ち時間 1200ms）で、見せている間のうちに押す
+  await browser.emulateMedia({ reducedMotion: 'no-preference' });
+  await openPreset(app, browser, 'practice', 'ranker');
+  await keepState(browser);
+  const shown = await press(browser, '#app [data-primary]');
+  expect.soft(shown && shown.at).toBe('practice');
+  b = await bandNow(browser);
+  expect.soft(b.busy, 'スピンのあとは見せている間').toBe(true);
+  const quitWhileBusy = b.busy && b.quits === 1;
+  expect.soft(b.quits, '見せている間も「自分でやめる」はそこにある（押せない見た目）').toBe(1);
+  if (quitWhileBusy) {
+    await tapAtCenter(browser, '#app [data-action="quit"]');
+    const once = await bandNow(browser);
+    await tapAtCenter(browser, '#app [data-action="quit"]');
+    const twice = await bandNow(browser);
+    expect.soft(once.busy && twice.busy, '2回とも見せている間のうちに押せた').toBe(true);
+    if (once.busy) expect.soft(once.armed, '見せている間の1回目で確かめの見た目になった').toBe(false);
+    expect.soft(twice.at, '見せている間に2回押して画面が移った').toBe('practice');
+    expect.soft(twice.phase, '見せている間に2回押して局面が変わった').toBe('term');
+    expect.soft(twice.ending, '見せている間に2回押してやめた').toBe(null);
+    expect.soft(await sameAsEngine(browser, { type: 'spin' }), '見せている間に押して state が変わった').toBe(true);
+  }
+  // 見せ終えたら次の期の練習（押したことは持ち越さない）
+  const after = await waitNotBusy(browser, 5000);
+  expect.soft(after && after.at, '見せ終えたあと').toBe('practice');
+  b = await bandNow(browser);
+  expect.soft(b.ending, '見せ終えたあともやめていない').toBe(null);
+  expect.soft(b.quits).toBe(b.canQuit ? 1 : 0);
+  if (b.quits === 1) expect.soft(b.armed, '次の期は確かめの見た目でない').toBe(false);
+  await browser.emulateMedia({ reducedMotion: 'reduce' });
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});

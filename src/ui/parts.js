@@ -5,7 +5,8 @@
 //   ui.parts.confirmButton(cls, text, armedText, onConfirm)
 //       2回押しのボタン（取り返せない選択。企画書 V1、K7）。data-confirm を付ける。1回目で data-armed を立てて文字を
 //       armedText に替え、2回目で onConfirm を呼ぶ。時間で元に戻すことはしない（見本を動かさない。K3）。
-//       画面が描き直されれば元に戻る（描き直しで新しいボタンになる）
+//       画面が描き直されれば元に戻る（描き直しで新しいボタンになる）。aria-disabled="true" の間は、1回目も2回目も
+//       何もしない（確かめの見た目にもならない。練習の画面の、止まったリールを見せている間。T-209 の差し戻し）
 //   ui.parts.topRow(head, onBack)                上の行（左に「戻る」、まん中に見出し。onBack がなければ「戻る」を出さない）
 
 (function (global) {
@@ -31,6 +32,7 @@
     const b = button(cls, text);
     b.setAttribute('data-confirm', '');
     b.addEventListener('click', () => {
+      if (b.getAttribute('aria-disabled') === 'true') return;
       if (!b.hasAttribute('data-armed')) {
         b.setAttribute('data-armed', '');
         b.textContent = armedText;
