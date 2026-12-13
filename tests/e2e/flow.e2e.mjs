@@ -32,7 +32,7 @@
 // 試合の相手の呼び方・アマのライセンスの言い方・結果の色は config から出る（fight:defense は「指名挑戦者」、fight:amateur は「プロテスト免除」）。
 // 節目のまとめの時期の名前と並びは config.growthStages で、折れるなら区切りの所（「ランカー／以降」）だけ。
 // T-214：王座を獲ったあとの選択 titlechoice の「防衛戦に出る」（主ボタン）→ 次の期の practice（次の期は防衛戦）、「返上して上の王座へ」は
-// 2回押しで次の期の practice（次の期は上の王座戦）、「階級を変える」は1回押しで classchange、「勇退する」は2回押しで結果カード（勇退。T-215 までは
+// 2回押しで次の期の practice（次の期は上の王座戦）、「階級を変える」は1回押しで classchange（返上を伴う形。そこで「変えない」なら王座を持ったまま次の期へ）、「勇退する」は2回押しで結果カード（勇退。T-215 までは
 // 「準備中」の result）。引退勧告 advice の「断って続ける」（主ボタン）→ 次の画面（断った回数が1つ増える。断ると離れる回は結果カード：ジムを離れた）、
 // 「引退する」は2回押しで結果カード（引退勧告を受けた。王者への勧告では勇退）。どれも1回押したら画面が替わるまで操作をかけない
 // （rejected のときは止めを外す）。中身（目安・相手の強さ・理由・断った回数・断ったときの練習）は view と config の値どおりで、
@@ -4213,11 +4213,19 @@ const read214 = (browser) => browser.evaluate(() => {
       if (q('[data-accept-ending]')) bad.push('王者でない勧告に「受けたら」が出ている');
     }
     same('断った回数（data-refusals・data-max-refusals）', [attr('[data-refusals]', 'data-refusals'), attr('[data-max-refusals]', 'data-max-refusals')], [String(c.refusals), champion ? '' : String(cfg.career.advice.maxRefusals)]);
+    // 文字も値どおり（「N回」で始まり、王者でなければ「M回まで」を含む。流れの中では断ったあとの2回目・3回目の勧告も通る）
+    const refText = text('[data-refusals]') || '';
+    if (!refText.startsWith(`${c.refusals}回`) || (!champion && !refText.includes(`${cfg.career.advice.maxRefusals}回まで`))) bad.push(`断った回数の文字が「${refText}」`);
     if (c.leavesIfRefused) {
       same('次に断ると（data-leaves）', [attr('[data-leaves]', 'data-leaves'), text('[data-leaves]')], ['yes', 'ジムを離れて引退']);
       if (q('[data-trust-rate]')) bad.push('今回断ると離れるのに、断ったときの練習が出ている');
     } else {
       same('断ったときの練習（data-trust-rate・data-trust-now）', [attr('[data-trust-rate]', 'data-trust-rate'), attr('[data-trust-now]', 'data-trust-now')], [String(c.trustRateIfRefused), String(typeof c.trustRate === 'number' ? c.trustRate : 1)]);
+      // 文字も値どおり（断ったあとの倍率。いまの倍率が1でなければ、それも並ぶ。小数4桁まで〔view の桁〕）
+      const times = (r) => `×${Number(Number(r).toFixed(4))}`;
+      const trustText = text('[data-trust-rate]') || '';
+      const now = typeof c.trustRate === 'number' ? c.trustRate : 1;
+      if (!trustText.includes(times(c.trustRateIfRefused)) || (now < 1 && !trustText.includes(times(now)))) bad.push(`断ったときの練習の文字が「${trustText}」（${now < 1 ? `${times(now)} と ` : ''}${times(c.trustRateIfRefused)} を含むはず）`);
     }
     same('主ボタンの言い方', out.primaryText, c.leavesIfRefused ? '断ってジムを離れる' : '断って続ける');
     same('引退する（2回押し）', subs.map((b) => ({ action: b.action, confirm: b.confirm, text: b.text })), [{ action: 'retire', confirm: true, text: '引退する' }]);
@@ -4345,7 +4353,7 @@ test('flow titlechoice shown', async ({ app, browser }) => {
 //   defend      「防衛戦に出る」（主ボタン）1回 → 次の期の practice（スピンの前）、王座はそのまま。スピンすると次の期の試合は防衛戦（defense）
 //   moveUp      「返上して上の王座へ」1回目は構えるだけ（進行は同じ・注意の文が替わる・主ボタンの位置と注意の文の高さは同じ）、
 //               2回目 → 次の期の practice（王座は返上して空）。スピンすると次の期の試合は上の王座の王座戦（config.career.titles の fight）
-//   changeClass 「階級を変える」1回 → classchange（局面 classChange）
+//   changeClass 「階級を変える」1回 → classchange（局面 classChange。返上を伴う形 titleVacate で、王座はまだ持ったまま）。そこで「変えない」→ 王座を持ったまま次の期の practice（その期は防衛戦）
 //   retire      「勇退する」1回目は構えるだけ、2回目 → 結果カード（勇退。T-215 までは「準備中」の result、ending が honorable）
 //   confirm     見本 titlechoice:confirm（勇退を構えた）で「勇退する」を1回 → 結果カード（honorable）
 test('flow titlechoice actions', async ({ app, browser }) => {
@@ -4394,11 +4402,21 @@ test('flow titlechoice actions', async ({ app, browser }) => {
   expect.soft(await fightAfter('返上'), `返上のあとの期の試合（${upTitle.title} の王座戦）`).toBe(upTitle.fight);
   problems.push(...(await look(browser)).problems);
   // changeClass
-  await open214(app, browser, 'titlechoice', null, 'changeClass');
+  k0 = await open214(app, browser, 'titlechoice', null, 'changeClass');
   await mark(browser);
   await tap(browser, '#app [data-action="change-class"]', '「階級を変える」');
   n = await look(browser);
-  expect.soft({ screen: n.screen, phase: n.state && n.state.phase, ending: n.ending }, '「階級を変える」（1回）のあと').toEqual({ screen: 'classchange', phase: 'classChange', ending: null });
+  // 着いた classchange は王座の返上を伴う形（at が titleVacate）で、まだ王座は持ったまま（1回押しでよい理由：次の画面でやめられる）
+  const at = await browser.evaluate(() => { const c = globalThis.Dopa.ui.game.current(); return c.view.current ? c.view.current.at || null : null; });
+  expect.soft({ screen: n.screen, phase: n.state && n.state.phase, ending: n.ending, at, title: n.title }, '「階級を変える」（1回）のあと').toEqual({ screen: 'classchange', phase: 'classChange', ending: null, at: 'titleVacate', title: k0.title });
+  // classchange の「変えない」（主ボタン）でやめると、王座を持ったまま次の期の practice（スピンの前）へ進む
+  await tap(browser, '#app [data-primary][data-action="cancel"]', 'classchange の「変えない」');
+  n = await look(browser);
+  expect.soft({ screen: n.screen, step: n.practice && n.practice.step, phase: n.state && n.state.phase, title: n.title, ending: n.ending }, '「階級を変える」のあと「変えない」').toEqual({
+    screen: 'practice', step: 'ready', phase: 'term', title: k0.title, ending: null,
+  });
+  // やめたら、その期は防衛戦のまま進む（エンジンの onClassChangeCancel。防衛を選んだのと同じ）
+  expect.soft(await fightAfter('「変えない」'), '「階級を変える」→「変えない」のあとの期の試合').toBe('defense');
   problems.push(...(await look(browser)).problems);
   // retire
   k0 = await open214(app, browser, 'titlechoice', null, 'retire');
