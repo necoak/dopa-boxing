@@ -17,7 +17,11 @@ const SEED = 1;
 
 // 主ボタンを押し続けて通る画面（あとの回はここを伸ばす）
 // gymrank（序列の発表）は押さずに待つ：タップなしで次へ進む（T-207 の完了条件6）。主ボタンを押すと、自動で進むのと競る
-const WALK = ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym', 'gymrank', 'pending:term'];
+// practice（練習）は「スピン」を1回押すと、同じ画面のまま止まったリールを見せ（.screen[data-busy]）、タップなしで次の期へ進む
+// （T-208 の完了条件6）。見せている間は押さずに描き直されるのを待つ（押すと、自動で移った先の主ボタンを押してしまうことがある）。
+// 練習の期は何度も続くので、比べるときは squash で1つにまとめる。シード1では、練習の途中で序列の発表（局面 rankAnnounce）が
+// もう一度入り、止まる画面（いまは「準備中」の milestone）に着く
+const WALK = ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym', 'gymrank', 'practice', 'gymrank', 'practice', 'pending:milestone'];
 const WAIT_SCREENS = ['gymrank'];
 
 // 押してから次の画面が描かれるまで待つ長さと、歩く歩数の上限（終わらない流れで止まらないように）
@@ -38,6 +42,7 @@ async function where(browser) {
       error: html.getAttribute('data-error'),
       preset: html.hasAttribute('data-preset') ? html.getAttribute('data-preset') : null,
       primaries: document.querySelectorAll('#app [data-primary]').length,
+      busy: !!document.querySelector('#app > .screen[data-busy]'),
     };
   });
 }
@@ -60,6 +65,19 @@ async function waitPainted(browser, timeoutMs = MOVE_MS) {
     });
     if (painted) return where(browser);
     await new Promise((r) => setTimeout(r, 50));
+  }
+  return null;
+}
+
+// 見せている間の中身（#app > .screen[data-busy]）がなくなるまで、押さずに待って、いまの画面を返す。なくならなければ null。
+// 「印を付けてから待つ」と、印を付ける前に移ってしまったときに取りこぼすので、見せている間の印が消えたことで見る
+async function waitNotBusy(browser, timeoutMs = MOVE_MS) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const done = await browser.evaluate(() => !document.querySelector('#app > .screen[data-busy]')
+      && document.documentElement.getAttribute('data-ready') !== null);
+    if (done) return where(browser);
+    await new Promise((r) => setTimeout(r, 25));
   }
   return null;
 }
@@ -98,6 +116,16 @@ test('flow walk', async ({ app, browser }) => {
     if (here.primaries !== 1) {
       notes.push(`${here.at}: 主ボタンが ${here.primaries} 個`);
       break;
+    }
+    if (here.busy) {
+      // 見せている間（練習の止まったリール）：押さずに、描き直されるのを待つ
+      const next = await waitNotBusy(browser, MOVE_MS);
+      if (!next) {
+        notes.push(`${here.at}: 見せている間のまま ${MOVE_MS / 1000} 秒待っても進まない`);
+        break;
+      }
+      path.push(next.at);
+      continue;
     }
     if (WAIT_SCREENS.includes(here.at)) {
       const left = await waitLeave(browser, here.at, MOVE_MS);
@@ -1588,6 +1616,150 @@ test('T-207 gymrank auto', async ({ app, browser }) => {
   next = await press(browser, '#app [data-primary]');
   expect.soft(next && next.at).not.toBe('gymrank');
   expect.soft(await sameAsEngine(browser, { type: 'next' })).toBe(true);
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// ---- T-208 練習（1） ----
+
+// いまの練習の画面（画面と state と view から）
+const practiceNow = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const page = app.querySelector(':scope > .screen');
+  const g = globalThis.Dopa.ui.game;
+  const spin = app.querySelector('[data-primary]');
+  return {
+    at: app.getAttribute('data-screen'),
+    phase: g.state ? g.state.phase : null,
+    term: g.view().boxer ? g.view().boxer.term : null,
+    pageTerm: page ? page.getAttribute('data-term') : null,
+    stage: page ? page.getAttribute('data-stage') : null,
+    busy: !!page && page.hasAttribute('data-busy'),
+    autoMs: page && page.hasAttribute('data-auto-ms') ? Number(page.getAttribute('data-auto-ms')) : null,
+    disabled: spin ? spin.getAttribute('aria-disabled') : null,
+    primaries: app.querySelectorAll('[data-primary]').length,
+    reels: app.querySelectorAll('.preel').length,
+    tiers: app.querySelectorAll('.preel[data-tier]').length,
+    rate: !!app.querySelector('[data-growth-total]'),
+  };
+});
+
+// ページの中で、#app の中身が替わった時刻を記録する（見せていた長さを測る）
+const logPaints = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  window.__t208log = [];
+  new MutationObserver(() => {
+    const page = app.querySelector(':scope > .screen');
+    window.__t208log.push({ at: app.getAttribute('data-screen'), busy: !!page && page.hasAttribute('data-busy'), t: performance.now() });
+  }).observe(app, { childList: true });
+  return true;
+});
+
+// 止まったリールを見せはじめてから、見せ終えて次の中身に替わるまでの長さ（ms）
+const shownMs = (browser) => browser.evaluate(() => {
+  const log = window.__t208log;
+  const i = log.findIndex((x) => x.busy);
+  const j = log.findIndex((x, k) => k > i && !x.busy);
+  return i >= 0 && j > i ? Math.round(log[j].t - log[i].t) : null;
+});
+
+// 見本 practice（高1春）を開いて「スピン」を1回押し、止まったリールを見せてから、タップなしで次の期へ進むまでを確かめる。
+// 見せている間に押しても二重に進まない。返すのは見せた長さ（ms）と data-auto-ms
+async function spinOnce(app, browser, label) {
+  await openPreset(app, browser, 'practice');
+  let r = await practiceNow(browser);
+  const term0 = r.term;
+  expect.soft(r.phase, `${label}: 局面`).toBe('term');
+  expect.soft(r.stage, `${label}: スピンの前`).toBe('ready');
+  expect.soft(r.busy, `${label}: スピンの前は見せている間ではない`).toBe(false);
+  expect.soft(r.disabled, `${label}: スピンの前は押せる`).toBe(null);
+  expect.soft(r.tiers, `${label}: スピンの前は止まったリールがない`).toBe(0);
+  await keepState(browser);
+  await logPaints(browser);
+
+  // 1回押す → 同じ画面のまま、止まったリールを見せる（画面はまだ移らない）
+  const next = await press(browser, '#app [data-primary]');
+  expect.soft(next && next.at, `${label}: 押した直後`).toBe('practice');
+  r = await practiceNow(browser);
+  const autoMs = r.autoMs;
+  expect.soft(r.stage, `${label}: 押した直後は止まったリール`).toBe('stopped');
+  expect.soft(r.busy, `${label}: 見せている間の印`).toBe(true);
+  expect.soft(r.disabled, `${label}: 見せている間の主ボタン`).toBe('true');
+  expect.soft(r.primaries, `${label}: 主ボタンの数`).toBe(1);
+  expect.soft(r.reels, `${label}: リールの数`).toBe(7);
+  expect.soft(r.tiers, `${label}: 7本とも止まる`).toBe(7);
+  expect.soft(r.rate, `${label}: 伸び×`).toBe(true);
+  expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}: 押すと spin を1回`).toBe(true);
+
+  // 見せている間に何度押しても、二重に進まない（state は spin 1回のまま、画面も替わらない）
+  for (let i = 0; i < 3; i++) await tapAtCenter(browser, '#app [data-primary]');
+  r = await practiceNow(browser);
+  const tappedBusy = r.busy;
+  if (r.busy) {
+    expect.soft(r.stage, `${label}: 見せている間に押した`).toBe('stopped');
+    expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}: 見せている間に押して state が変わった`).toBe(true);
+  }
+
+  // タップなしで次の期へ（view.boxer.term が1つ進む）。移っても state は spin 1回のまま（移るだけで操作は送らない）
+  const after = await waitNotBusy(browser, 5000);
+  expect.soft(after, `${label}: タップなしで5秒以内に進む`).not.toBe(null);
+  r = await practiceNow(browser);
+  expect.soft(r.at, `${label}: 次の期の練習`).toBe('practice');
+  expect.soft(r.stage, `${label}: 次の期はスピンの前`).toBe('ready');
+  expect.soft(r.busy).toBe(false);
+  expect.soft(r.disabled).toBe(null);
+  expect.soft(r.term, `${label}: view.boxer.term が1つ進む`).toBe(term0 + 1);
+  expect.soft(r.pageTerm, `${label}: 画面の data-term`).toBe(String(term0 + 1));
+  expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}: 移るときに操作を送った`).toBe(true);
+  const ms = await shownMs(browser);
+
+  // そのまま待っても、もう進まない
+  await markPainted(browser);
+  expect.soft(await waitPainted(browser, 2000), `${label}: 待っていたら、また進んだ`).toBe(null);
+  expect.soft(await sameAsEngine(browser, { type: 'spin' }), `${label}: 待っていたら state が変わった`).toBe(true);
+  return { ms, autoMs, tappedBusy };
+}
+
+// T-208 の完了条件6【動き】・7：「スピン」1回で止まったリールが出て、追加のタップなしで次の期へ。表示の途中で押しても二重に進まない。
+// 待ち時間は src/ui/timing.js の practiceStop（ふだん 1200ms、動きを減らす設定で 500ms）。?screen= で開いたときは自動で進まない（K3）
+test('T-208 practice spin', async ({ app, browser }) => {
+  const net = await guard(browser);
+
+  // 動きを減らす設定（e2e.config.mjs の reducedMotion: 'reduce'）
+  let r = await spinOnce(app, browser, '動きを減らす設定');
+  console.log(`T-208 practice（動きを減らす設定）: 止まったリールを見せた長さ ${r.ms} ms（data-auto-ms ${r.autoMs}）`);
+  expect.soft(r.autoMs, '動きを減らす設定の待ち時間').toBe(500);
+  // 印の時刻は描いた処理の終わりなので、タイマーを掛けた時刻より数 ms 遅れうる。その分の 50ms だけ見込む。遅れは待ち時間 + 1秒まで
+  expect.soft(r.ms !== null && r.ms >= r.autoMs - 50, `早すぎる（${r.ms} ms）`).toBe(true);
+  expect.soft(r.ms !== null && r.ms <= r.autoMs + 1000, `遅すぎる（${r.ms} ms）`).toBe(true);
+  const reduced = r.ms;
+
+  // ふだんの設定
+  await browser.emulateMedia({ reducedMotion: 'no-preference' });
+  r = await spinOnce(app, browser, 'ふだんの設定');
+  console.log(`T-208 practice（ふだんの設定）: 止まったリールを見せた長さ ${r.ms} ms（data-auto-ms ${r.autoMs}）`);
+  expect.soft(r.autoMs, 'ふだんの待ち時間').toBe(1200);
+  expect.soft(r.tappedBusy, 'ふだんの設定では、見せている間のうちに3回押せた（二重に進まないことを確かめられた）').toBe(true);
+  expect.soft(r.ms !== null && r.ms >= r.autoMs - 50, `早すぎる（${r.ms} ms）`).toBe(true);
+  expect.soft(r.ms !== null && r.ms <= r.autoMs + 1000, `遅すぎる（${r.ms} ms）`).toBe(true);
+  expect.soft(reduced !== null && r.ms !== null && reduced < r.ms, '動きを減らす設定のほうが短い').toBe(true);
+  await browser.emulateMedia({ reducedMotion: 'reduce' });
+
+  // ?screen= で開いたとき：止まったリールの見本でも、見せている間にならず、自動で進まない
+  for (const preset of [null, 'stopped']) {
+    await openPreset(app, browser, 'practice', preset);
+    r = await practiceNow(browser);
+    expect.soft(r.stage, `practice:${preset} の data-stage`).toBe('ready');
+    expect.soft(r.busy, `practice:${preset} が見せている間になった`).toBe(false);
+    expect.soft(r.autoMs, `practice:${preset} で data-auto-ms`).toBe(null);
+    expect.soft(r.disabled, `practice:${preset} の主ボタン`).toBe(null);
+    if (preset === 'stopped') expect.soft(r.tiers, 'practice:stopped は7本とも止まって見える').toBe(7);
+    await keepState(browser);
+    await markPainted(browser);
+    expect.soft(await waitPainted(browser, 2000), `practice:${preset} が進んだ`).toBe(null);
+    expect.soft(await sameState(browser), `practice:${preset} の state が変わった`).toBe(true);
+  }
 
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);

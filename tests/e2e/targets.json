@@ -106,5 +106,13 @@
  {
   "screen": "gymrank",
   "preset": "buried"
+ },
+ {
+  "screen": "practice",
+  "preset": null
+ },
+ {
+  "screen": "practice",
+  "preset": "stopped"
  }
 ]

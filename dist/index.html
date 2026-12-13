@@ -41,7 +41,10 @@
 .gym-lead{margin:2px 0 0;text-align:center;font-size:var(--fs-min);color:var(--ink-weak);white-space:nowrap}.gym-list{display:flex;flex-direction:column;gap:6px;margin:6px 0 0}.gym-card{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:6px 10px 7px;text-align:left;white-space:normal;font-weight:700}.gym-top{display:flex;align-items:baseline;gap:8px}.gym-name{font-size:17px;font-weight:800;line-height:1.25;white-space:nowrap}.gym-top-fill{flex:1}.gym-kind{align-self:center;padding:0 6px;border-radius:4px;background:var(--ink);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.5;white-space:nowrap}.gym-note{font-size:var(--fs-min);font-weight:500;line-height:1.35;color:var(--ink-weak)}.gym-stars{display:grid;grid-template-columns:5.4em 3.9em 6.6em 3.9em;justify-content:space-between;max-width:22em;font-size:var(--fs-label);margin:1px 0 0}.gym-star{display:flex;flex-direction:column;min-width:0}.gym-star-head{font-size:var(--fs-label);font-weight:700;line-height:1.3;color:var(--ink-weak);white-space:nowrap}.gym-star-val{font-size:15px;line-height:1.25;letter-spacing:0.02em;white-space:nowrap}.gym-s{color:#d3d9e0}.gym-s.on{color:var(--gold)}.gym-star-word{font-size:var(--fs-label);font-weight:800;line-height:1.45;color:var(--blue);white-space:nowrap}.gym-chance{font-size:var(--fs-label);font-weight:800;line-height:1.35;color:var(--ink);white-space:nowrap}.gym-chance.is-low{color:var(--lose)}.gym-chance.gym-rate{color:var(--blue)}.gym-card.is-primary{border-color:var(--red);box-shadow:0 3px 0 #8e2236}.gym-card.is-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #8e2236}.gym-card[data-armed]{border-color:var(--red);background:#fdf0f2}.gym-card[data-armed] .gym-note{font-size:var(--fs-label);font-weight:800;color:var(--red)}
 
 /* ---- src/styles/gymrank.css ---- */
-:root{--gymrank-auto:1800ms}@media (prefers-reduced-motion:reduce){:root{--gymrank-auto:900ms}}.gymrank-gym{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0 0;font-size:var(--fs-body);font-weight:800;line-height:1.35}.gymrank-gym-name{white-space:nowrap}.gymrank-gym-kind{padding:0 6px;border-radius:4px;background:var(--ink);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.5;white-space:nowrap}.gymrank-lead{margin:10px 0 0;text-align:center;font-size:var(--fs-label);color:var(--ink-weak);white-space:nowrap}.gymrank-badge{align-self:center;margin:6px 0 0;padding:4px 28px;border:3px solid var(--ink-weak);border-radius:12px;color:var(--ink-weak);font-size:34px;font-weight:900;letter-spacing:0.12em;line-height:1.3;white-space:nowrap}.rank-ace .gymrank-badge{border-color:var(--gold);background:#fbf3e2;color:var(--gold)}.rank-second .gymrank-badge{border-color:var(--blue);background:#eef3fa;color:var(--blue)}.rank-buried .gymrank-badge{border-color:#8792a0;background:#eef0f3;color:var(--ink-weak)}.gymrank-say{margin:8px 0 0;text-align:center;font-size:var(--fs-label);font-weight:700;white-space:nowrap}.gymrank-effects{margin:12px 0 0;padding:6px 10px;border:2px solid var(--line);border-radius:10px}.gymrank-effect{display:flex;align-items:baseline;gap:10px;padding:3px 0}.gymrank-effect + .gymrank-effect{border-top:1px solid #e3e8ee}.gymrank-effect dt{flex:none;width:5.2em;font-size:var(--fs-label);font-weight:700;color:var(--ink-weak);white-space:nowrap}.gymrank-effect dd{margin:0;font-size:var(--fs-label);font-weight:800;white-space:nowrap}.gymrank-effect[data-effect="training"] dd{font-size:17px}.gymrank-keep{margin:8px 0 0;text-align:center;font-size:var(--fs-min);color:var(--ink-weak);white-space:nowrap}.gymrank-timer{height:4px;margin:6px 0 0;border-radius:2px;background:#e3e8ee;overflow:hidden}.gymrank-timer-fill{display:block;height:100%;background:var(--red);transform-origin:left center;animation:gymrank-timer var(--gymrank-auto) linear forwards}@keyframes gymrank-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.gymrank-gym{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0 0;font-size:var(--fs-body);font-weight:800;line-height:1.35}.gymrank-gym-name{white-space:nowrap}.gymrank-gym-kind{padding:0 6px;border-radius:4px;background:var(--ink);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.5;white-space:nowrap}.gymrank-lead{margin:10px 0 0;text-align:center;font-size:var(--fs-label);color:var(--ink-weak);white-space:nowrap}.gymrank-badge{align-self:center;margin:6px 0 0;padding:4px 28px;border:3px solid var(--ink-weak);border-radius:12px;color:var(--ink-weak);font-size:34px;font-weight:900;letter-spacing:0.12em;line-height:1.3;white-space:nowrap}.rank-ace .gymrank-badge{border-color:var(--gold);background:#fbf3e2;color:var(--gold)}.rank-second .gymrank-badge{border-color:var(--blue);background:#eef3fa;color:var(--blue)}.rank-buried .gymrank-badge{border-color:#8792a0;background:#eef0f3;color:var(--ink-weak)}.gymrank-say{margin:8px 0 0;text-align:center;font-size:var(--fs-label);font-weight:700;white-space:nowrap}.gymrank-effects{margin:12px 0 0;padding:6px 10px;border:2px solid var(--line);border-radius:10px}.gymrank-effect{display:flex;align-items:baseline;gap:10px;padding:3px 0}.gymrank-effect + .gymrank-effect{border-top:1px solid #e3e8ee}.gymrank-effect dt{flex:none;width:5.2em;font-size:var(--fs-label);font-weight:700;color:var(--ink-weak);white-space:nowrap}.gymrank-effect dd{margin:0;font-size:var(--fs-label);font-weight:800;white-space:nowrap}.gymrank-effect[data-effect="training"] dd{font-size:17px}.gymrank-keep{margin:8px 0 0;text-align:center;font-size:var(--fs-min);color:var(--ink-weak);white-space:nowrap}.gymrank-timer{height:4px;margin:6px 0 0;border-radius:2px;background:#e3e8ee;overflow:hidden}.gymrank-timer-fill{display:block;height:100%;background:var(--red);transform-origin:left center;animation:gymrank-timer var(--gymrank-auto) linear forwards}@keyframes gymrank-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* ---- src/styles/practice.css ---- */
+.screen.practice{padding:6px 6px 10px;gap:6px}.practice-band{display:flex;flex-direction:column;gap:3px;padding:6px 8px;border-radius:10px;background:#1f2c3b;color:#ffffff}.band-row{display:flex;align-items:center;gap:6px;min-width:0;font-size:var(--fs-label);line-height:1.4}.band-term{font-size:18px;font-weight:900;white-space:nowrap}.band-item{font-weight:700;white-space:nowrap}.band-gym-name{min-width:0}.band-chip{padding:0 6px;border-radius:4px;background:#ffffff;color:var(--ink);font-size:var(--fs-label);font-weight:800;line-height:1.5;white-space:nowrap}.band-rank.rank-ace{background:#f4d27a}.band-rank.rank-second{background:#bcd3ef}.band-rank.rank-buried{background:#c9d0d8}.band-record{margin-right:2px}.band-progress{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.band-head{font-size:var(--fs-min);color:#c7d2de}.band-goal{font-weight:800}.practice-reels{display:flex;flex-direction:column;gap:4px}.preel-row{display:grid;grid-template-columns:repeat(var(--reel-cols,4),minmax(0,1fr));gap:3px}.preel-row:nth-child(2){grid-template-columns:repeat(var(--reel-cols,3),calc((100% - 9px) / 4));justify-content:center}.preel{display:flex;flex-direction:column;align-items:center;min-width:0;padding:3px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);text-align:center}.preel-name{font-size:var(--fs-label);font-weight:800;line-height:1.3;white-space:nowrap}.preel-metric-label{display:block;width:100%;min-height:calc(var(--fs-min) * 1.2 * 2);padding:0 2px;font-size:var(--fs-min);line-height:1.2;color:var(--ink-weak);overflow-wrap:anywhere}.preel-metric{font-size:18px;font-weight:900;line-height:1.25;white-space:nowrap}.preel-unknown{color:#9aa6b2}.preel-growth{min-height:calc(var(--fs-label) * 1.3);font-size:var(--fs-label);font-weight:800;line-height:1.3;white-space:nowrap}.preel-mark{margin-left:1px;color:var(--red)}.practice-reels[data-stopped="0"] .preel{border-style:dashed;background:#f6f8fa}.preel[data-tier="none"]{background:#eef0f3}.preel[data-tier="none"] .preel-metric,.preel[data-tier="none"] .preel-growth{color:var(--ink-weak)}.preel[data-tier="small"]{background:var(--canvas)}.preel[data-tier="mid"]{border-color:#8fb0d8;background:#eef3fa}.preel[data-tier="big"]{border:2px solid var(--gold);padding:2px 0 3px;background:#fbf1d8}.preel[data-tier="big"] .preel-growth{color:#7a5306}.preel[data-tier="huge"]{border:2px solid #c85a1e;padding:2px 0 3px;background:#fde3cf}.preel[data-tier="huge"] .preel-growth{color:#9a3f0f}.preel[data-tier="superHuge"]{border:2px solid #8e2236;padding:2px 0 3px;background:var(--red);color:#ffffff}.preel[data-tier="superHuge"] .preel-metric-label{color:#fbe3e8}.preel[data-tier="superHuge"] .preel-mark{color:#ffe08a}.preel[data-tier="dopa"]{border:2px solid #e0b33a;padding:2px 0 3px;background:#1b2430;color:#ffd75e}.preel[data-tier="dopa"] .preel-name{color:#ffffff}.preel[data-tier="dopa"] .preel-metric-label{color:#e6d6a6}.preel[data-tier="dopa"] .preel-mark{color:#ffd75e}.practice-rate-row{display:flex;justify-content:flex-end;min-height:22px}.practice-rate{padding:0 8px;border-radius:11px;background:#e8edf3;font-size:var(--fs-label);font-weight:800;line-height:22px;white-space:nowrap}.practice-abilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px;padding:4px 6px;border:1px solid var(--line);border-radius:8px}.pab{display:grid;grid-template-columns:minmax(0,1fr) 2.1em 1.3em 2.3em;align-items:baseline;gap:3px;font-size:var(--fs-label);line-height:1.45}.pab-name{font-weight:700;white-space:nowrap}.pab-value{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.pab-rank{text-align:center;font-weight:900}.pab-rank.rank-S{color:var(--gold)}.pab-rank.rank-A{color:var(--red)}.pab-delta{font-size:var(--fs-min);font-weight:800;color:var(--win);white-space:nowrap}.pab-delta.is-down{color:var(--lose)}.practice[data-busy] .practice-spin{opacity:0.6;cursor:default}@media (max-width:349px){.preel-name,.pab-name{letter-spacing:-0.08em}.practice-abilities{gap:2px 6px;padding:4px 4px}.pab{grid-template-columns:minmax(0,1fr) 1.9em 1.1em 1.9em;gap:2px}}
 </style>
 </head>
 <body>
@@ -5163,6 +5166,10 @@ else global.setTimeout(render, 0);
 
 
 
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5234,6 +5241,7 @@ draft: null,
 saved: [],
 seniorPicks: null,
 gymArmed: null,
+showing: null,
 
 
 newState() {
@@ -5244,6 +5252,7 @@ game.events = [];
 game.draft = null;
 game.seniorPicks = null;
 game.gymArmed = null;
+game.showing = null;
 return game.state;
 },
 
@@ -5275,7 +5284,7 @@ for (const a of list) if (matches(a, match)) return a;
 return null;
 },
 
-send(action) {
+send(action, opts) {
 const out = engine().apply(game.ensure(), action);
 const events = (out && out.events) || [];
 const rejected = events.find((e) => e && e.type === 'rejected');
@@ -5284,7 +5293,8 @@ game.state = out.state;
 game.events = events;
 game.seniorPicks = null;
 game.gymArmed = null;
-game.go();
+game.showing = null;
+if (!(opts && opts.stay)) game.go();
 return { ok: true, events };
 },
 
@@ -5308,6 +5318,7 @@ game.events = [];
 game.draft = null;
 game.seniorPicks = null;
 game.gymArmed = null;
+game.showing = null;
 ui.show('title');
 },
 
@@ -5378,6 +5389,7 @@ root.appendChild(page);
 <script>
 /* ---- src/ui/presets.js ---- */
 'use strict';
+
 
 
 
@@ -5623,6 +5635,17 @@ return (view.choices || [])
 .map((c, i) => ({ c, i }))
 .sort((a, b) => b.c.bonus - a.c.bonus || b.i - a.i)
 .map((x) => x.c.id);
+}
+
+
+function stoppedPro(view, events) {
+const reels = (events || []).filter((e) => e && e.type === 'reelStopped');
+const tiers = ((Dopa.config.reel || {}).tiers || []).map((t) => t.key);
+const big = tiers.indexOf((Dopa.config.reel || {}).bigTierFrom);
+if (view.phase !== 'term' || view.career.classKey === 'highschool' || view.zone.active) return false;
+if (reels.length !== (Dopa.config.abilityKeys || []).length) return false;
+if (!reels.every((r) => r.metric && r.metric.text)) return false;
+return big >= 0 && reels.some((r) => tiers.indexOf(r.tier) >= big);
 }
 
 
@@ -5944,6 +5967,36 @@ return true;
 rankRecipe(null, 8, 'town', 'ace'),
 rankRecipe('second', 1, 'town', 'second'),
 rankRecipe('buried', 3, 'rich', 'buried'),
+
+{
+
+screen: 'practice',
+preset: null,
+seed: 8,
+mode: 'normal',
+steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { type: 'next' }]),
+stop: { phase: 'term' },
+expect: (view) => {
+if (view.boxer.term !== 0) return '1期目でない: ' + view.boxer.term;
+if (view.career.classKey !== 'highschool') return '高校でない';
+if (!view.gym || view.gym.rank !== 'ace') return '序列がエースでない';
+return true;
+},
+},
+{
+
+
+screen: 'practice',
+preset: 'stopped',
+seed: 14,
+mode: 'normal',
+steps: TO_GYM.concat([
+{ type: 'chooseGym', gym: 'town' },
+{ repeat: advance(), until: (view, state, events) => stoppedPro(view, events), max: 200 },
+]),
+stop: { phase: 'term' },
+expect: (view, events) => stoppedPro(view, events) || 'プロのスピンの直後で大以上の役を含む期でない',
+},
 ];
 
 
@@ -6008,7 +6061,7 @@ for (let i = 0; i < step.times; i += 1) apply(step.repeat);
 continue;
 }
 let i = 0;
-while (!step.until(E.view(state), state)) {
+while (!step.until(E.view(state), state, events)) {
 if (i >= step.max) throw new Error('見本 ' + key(recipe.screen, recipe.preset) + ' が ' + step.max + '回の操作で止める条件に届かない');
 apply(typeof step.repeat === 'function' ? step.repeat(E.view(state), E.actions(state), state) : step.repeat);
 i += 1;
@@ -6047,6 +6100,7 @@ game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
 game.saved = out.saved;
 game.seniorPicks = out.picks ? out.picks.slice() : null;
 game.gymArmed = out.armed;
+game.showing = null;
 return true;
 }
 
@@ -6129,6 +6183,47 @@ return top;
 ui.parts = { el, button, confirmButton, topRow };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/parts.js
+</script>
+<script>
+/* ---- src/ui/timing.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TABLE = {
+gymrankAuto: { normal: 1800, reduced: 900 },
+practiceStop: { normal: 1200, reduced: 500 },
+};
+
+function reduced() {
+try {
+return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+} catch (e) {
+return false;
+}
+}
+
+function ms(name) {
+if (!Object.prototype.hasOwnProperty.call(TABLE, name)) return null;
+return reduced() ? TABLE[name].reduced : TABLE[name].normal;
+}
+
+ui.timing = { TABLE, ms, reduced };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/timing.js
 </script>
 <script>
 /* ---- src/ui/sortbar.js ---- */
@@ -7878,6 +7973,7 @@ ui.registerScreen('gym', { render, presets: ui.presets ? ui.presets.names('gym')
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -7932,15 +8028,8 @@ return rank === 'ace' && (config.gymRank || {}).aceKeepsUntilClassUp ? TEXT.keep
 }
 
 
-function autoMs(node) {
-try {
-const raw = global.getComputedStyle(node).getPropertyValue('--gymrank-auto').trim();
-const n = parseFloat(raw);
-if (!isFinite(n) || n <= 0) return null;
-return /ms$/.test(raw) ? n : /s$/.test(raw) ? n * 1000 : null;
-} catch (e) {
-return null;
-}
+function autoMs() {
+return ui.timing ? ui.timing.ms('gymrankAuto') : null;
 }
 
 ui.gymrankText = { TEXT, rate, pct, opponentKind, noFightRate, keepText };
@@ -8030,9 +8119,10 @@ root.appendChild(page);
 
 
 if (!ctx.boot) {
-const ms = autoMs(page);
+const ms = autoMs();
 if (ms !== null) {
 page.setAttribute('data-auto-ms', String(ms));
+page.style.setProperty('--gymrank-auto', ms + 'ms');
 const bar = P.el('div', 'gymrank-timer');
 bar.setAttribute('aria-hidden', 'true');
 bar.appendChild(P.el('span', 'gymrank-timer-fill'));
@@ -8050,6 +8140,279 @@ game.send({ type: 'next' });
 ui.registerScreen('gymrank', { render, presets: ui.presets ? ui.presets.names('gymrank') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-gymrank.js
+</script>
+<script>
+/* ---- src/ui/screen-practice.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+age: (n) => n + '歳',
+record: (r) => r.w + '勝' + r.l + '敗' + r.d + '分',
+rank: { ace: 'エース', second: '二番手', buried: '埋もれ' },
+stageHead: '距離',
+goalHead: '次の目標',
+unknown: '？',
+rate: '伸び×',
+spin: 'スピン',
+};
+
+
+function growthText(v) {
+return '+' + String(Number(Number(v || 0).toFixed(1)));
+}
+
+
+function rateText(v) {
+const s = String(Number(Number(v).toFixed(2)));
+return s.indexOf('.') < 0 ? s + '.0' : s;
+}
+
+function deltaText(d) {
+if (!d) return '';
+return d > 0 ? '+' + d : '−' + Math.abs(d);
+}
+
+
+function spinResult(events) {
+const reels = {};
+let detail = null;
+(events || []).forEach((e) => {
+if (!e) return;
+if (e.type === 'reelStopped') reels[e.ability] = e;
+if (e.type === 'growthDetail') detail = e;
+});
+return { reels, detail, stopped: Object.keys(reels).length > 0 };
+}
+
+ui.practiceText = { TEXT, growthText, rateText, deltaText, spinResult };
+
+function render(root, ctx) {
+const P = ui.parts;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+
+const showing = !ctx.boot && game.showing !== null && game.showing === game.state;
+if (!showing && view.phase !== 'term') throw new Error('練習の局面ではありません: ' + view.phase);
+
+const boxer = view.boxer || {};
+const career = view.career || {};
+const gym = view.gym || {};
+const progress = view.progress || {};
+const result = spinResult(game.events);
+
+const page = P.el('div', 'screen practice');
+page.setAttribute('data-term', String(boxer.term));
+page.setAttribute('data-stage', showing ? 'stopped' : 'ready');
+
+
+const band = P.el('header', 'practice-band');
+const r1 = P.el('div', 'band-row');
+const label = P.el('span', 'band-term', boxer.label);
+label.setAttribute('data-term-label', '');
+label.setAttribute('data-label', '');
+label.setAttribute('data-nowrap', '');
+r1.appendChild(label);
+const age = P.el('span', 'band-item', TEXT.age(boxer.age));
+age.setAttribute('data-age', '');
+age.setAttribute('data-nowrap', '');
+r1.appendChild(age);
+const cls = P.el('span', 'band-item', career.classLabel);
+cls.setAttribute('data-class', '');
+cls.setAttribute('data-nowrap', '');
+r1.appendChild(cls);
+band.appendChild(r1);
+
+const r2 = P.el('div', 'band-row');
+const kind = P.el('span', 'band-chip band-gym-kind', gym.label);
+kind.setAttribute('data-gym-kind', '');
+kind.setAttribute('data-label', '');
+kind.setAttribute('data-nowrap', '');
+r2.appendChild(kind);
+const gname = P.el('span', 'band-item band-gym-name', gym.name);
+gname.setAttribute('data-gym-name', '');
+gname.setAttribute('data-nowrap', '');
+r2.appendChild(gname);
+if (gym.rank && TEXT.rank[gym.rank]) {
+const rk = P.el('span', 'band-chip band-rank rank-' + gym.rank, TEXT.rank[gym.rank]);
+rk.setAttribute('data-gym-rank', gym.rank);
+rk.setAttribute('data-label', '');
+rk.setAttribute('data-nowrap', '');
+r2.appendChild(rk);
+}
+band.appendChild(r2);
+
+const r3 = P.el('div', 'band-row');
+const rec = P.el('span', 'band-item band-record', TEXT.record(career.record || { w: 0, l: 0, d: 0 }));
+rec.setAttribute('data-record', '');
+rec.setAttribute('data-nowrap', '');
+r3.appendChild(rec);
+const stage = P.el('span', 'band-progress');
+stage.appendChild(P.el('span', 'band-head', TEXT.stageHead));
+const st = P.el('span', 'band-chip band-stage', progress.stage);
+st.setAttribute('data-stage-label', '');
+st.setAttribute('data-label', '');
+stage.appendChild(st);
+stage.setAttribute('data-nowrap', '');
+r3.appendChild(stage);
+const goal = P.el('span', 'band-progress');
+goal.appendChild(P.el('span', 'band-head', TEXT.goalHead));
+const gl = P.el('span', 'band-goal', progress.nextGoal);
+gl.setAttribute('data-next-goal', '');
+gl.setAttribute('data-label', '');
+goal.appendChild(gl);
+goal.setAttribute('data-nowrap', '');
+r3.appendChild(goal);
+band.appendChild(r3);
+page.appendChild(band);
+
+
+const labels = {};
+(view.abilities || []).forEach((a) => { labels[a.key] = a.label; });
+const reels = P.el('div', 'practice-reels');
+reels.setAttribute('data-stopped', result.stopped ? '1' : '0');
+(config.reelRows || []).forEach((row) => {
+const line = P.el('div', 'preel-row');
+line.style.setProperty('--reel-cols', String(row.length));
+row.forEach((key) => {
+const ev = result.reels[key] || null;
+const reel = P.el('div', 'preel');
+reel.setAttribute('data-ability', key);
+if (ev) reel.setAttribute('data-tier', ev.tier);
+const name = P.el('span', 'preel-name', labels[key]);
+name.setAttribute('data-label', '');
+name.setAttribute('data-nowrap', '');
+reel.appendChild(name);
+if (ev && ev.metric) {
+reel.appendChild(P.el('span', 'preel-metric-label', ev.metric.label));
+const num = P.el('span', 'preel-metric', ev.metric.text);
+num.setAttribute('data-metric', '');
+num.setAttribute('data-nowrap', '');
+reel.appendChild(num);
+const gr = P.el('span', 'preel-growth');
+gr.setAttribute('data-growth', '');
+gr.setAttribute('data-nowrap', '');
+gr.appendChild(P.el('span', 'preel-growth-num', growthText(ev.growth)));
+if (ev.metric.mark) {
+const mark = P.el('span', 'preel-mark', ev.metric.mark);
+mark.setAttribute('data-mark', '');
+gr.appendChild(mark);
+}
+reel.appendChild(gr);
+reel.title = ev.metric.tierLabel || '';
+} else {
+reel.appendChild(P.el('span', 'preel-metric-label', ''));
+const q = P.el('span', 'preel-metric preel-unknown', TEXT.unknown);
+q.setAttribute('data-nowrap', '');
+reel.appendChild(q);
+reel.appendChild(P.el('span', 'preel-growth', ''));
+}
+line.appendChild(reel);
+});
+reels.appendChild(line);
+});
+page.appendChild(reels);
+
+
+const rateRow = P.el('div', 'practice-rate-row');
+if (result.detail && result.detail.parts && typeof result.detail.parts.total === 'number') {
+const rate = P.el('span', 'practice-rate', TEXT.rate + rateText(result.detail.parts.total));
+rate.setAttribute('data-growth-total', String(result.detail.parts.total));
+rate.setAttribute('data-label', '');
+rate.setAttribute('data-nowrap', '');
+rateRow.appendChild(rate);
+}
+page.appendChild(rateRow);
+
+
+const list = P.el('div', 'practice-abilities');
+(view.abilities || []).forEach((a) => {
+const item = P.el('div', 'pab');
+item.setAttribute('data-ability', a.key);
+const n = P.el('span', 'pab-name', a.label);
+n.setAttribute('data-label', '');
+n.setAttribute('data-nowrap', '');
+item.appendChild(n);
+const v = P.el('span', 'pab-value', String(a.value));
+v.setAttribute('data-value', '');
+item.appendChild(v);
+const rk = P.el('span', 'pab-rank rank-' + a.rank, a.rank);
+rk.setAttribute('data-rank', '');
+rk.setAttribute('data-label', '');
+item.appendChild(rk);
+const d = P.el('span', 'pab-delta' + (a.delta < 0 ? ' is-down' : ''), deltaText(a.delta));
+d.setAttribute('data-delta', String(a.delta || 0));
+item.appendChild(d);
+list.appendChild(item);
+});
+page.appendChild(list);
+
+page.appendChild(P.el('div', 'screen-fill'));
+
+
+let sent = false;
+const spin = P.button('btn-primary practice-spin', TEXT.spin, () => {
+if (sent || page.hasAttribute('data-busy')) return;
+if (!game.find({ type: 'spin' })) return;
+sent = true;
+const out = game.send({ type: 'spin' }, { stay: true });
+if (!out.ok) {
+sent = false;
+return;
+}
+game.showing = game.state;
+ui.show('practice');
+});
+spin.setAttribute('data-primary', '');
+spin.setAttribute('data-action', 'spin');
+spin.setAttribute('data-label', '');
+page.appendChild(spin);
+
+root.appendChild(page);
+
+
+if (showing) {
+page.setAttribute('data-busy', '');
+spin.setAttribute('aria-disabled', 'true');
+const ms = ui.timing ? ui.timing.ms('practiceStop') : null;
+const at = game.state;
+const leave = () => {
+if (!page.isConnected || game.state !== at || game.showing !== at) return;
+game.showing = null;
+game.go();
+};
+page.setAttribute('data-auto-ms', String(ms === null ? 0 : ms));
+global.setTimeout(leave, ms === null ? 0 : ms);
+}
+}
+
+ui.registerScreen('practice', { render, presets: ui.presets ? ui.presets.names('practice') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-practice.js
 </script>
 </body>
 </html>
