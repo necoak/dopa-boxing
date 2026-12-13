@@ -286,5 +286,9 @@
  {
   "screen": "book",
   "preset": "delete"
+ },
+ {
+  "screen": "howto",
+  "preset": null
  }
 ]

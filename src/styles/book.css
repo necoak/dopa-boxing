@@ -185,6 +185,9 @@
   text-wrap: pretty;
 }
 
+/* 0人の文は2つの文を別の行に（T-217）。行の中は、収まらなければ読点のあとで折る */
+.bk-empty-line { display: block; }
+
 /* ---- カード ---- */
 
 .bk-card {

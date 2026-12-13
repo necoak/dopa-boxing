@@ -256,7 +256,13 @@
         if (st.armed && byId[st.armed]) group.arm(byId[st.armed]);
         else st.armed = null;
       } else {
-        body.push(el('p', { class: 'bk-empty', 'data-empty': '', text: 'まだ選手がいません。引退した選手が、ここに残ります' }));
+        // 2つの文を別の行に（T-217。word-break: auto-phrase の効かない WebKit で「が」が行頭に来ないように。文字はつないだまま）
+        body.push(
+          el('p', { class: 'bk-empty', 'data-empty': '' }, [
+            el('span', { class: 'bk-empty-line', text: 'まだ選手がいません。' }),
+            el('span', { class: 'bk-empty-line', text: '引退した選手が、ここに残ります' }),
+          ])
+        );
       }
 
       const back = el('button', { type: 'button', class: 'bk-back', 'data-primary': '', 'data-action': 'title' }, [el('span', { 'data-nowrap': '', text: 'タイトルへ戻る' })]);

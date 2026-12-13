@@ -11,7 +11,7 @@
 :root{--bg:#f2f4f7;--canvas:#ffffff;--ink:#1b2430;--ink-weak:#4d5a68;--line:#c9d2dc;--red:#c0304a;--blue:#1f5fa8;--gold:#a8730a;--win:#1d7a4b;--lose:#8a3b3b;--fs-min:12px;--fs-label:13px;--fs-body:15px;--fs-head:20px;--tap-min:44px;--app-max:430px}*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:var(--fs-body);line-height:1.5;-webkit-text-size-adjust:100%}body{overflow-x:hidden}#app{max-width:var(--app-max);margin:0 auto;min-height:100vh;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.noscript{margin:24px 16px;font-size:var(--fs-body)}@media (prefers-reduced-motion:reduce){*{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important}}
 
 /* ---- src/styles/parts.css ---- */
-.parts-head{display:flex;align-items:center;gap:8px;min-height:var(--tap-min)}.parts-back{display:inline-flex;flex:0 0 auto;align-items:center;gap:2px;min-width:var(--tap-min);min-height:var(--tap-min);margin:0 0 0 -8px;padding:0 10px 0 6px;border:0;border-radius:10px;background:transparent;color:var(--blue);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.parts-back span{white-space:nowrap}.parts-back-arrow{font-size:24px;line-height:1}.parts-back:active{background:var(--bg)}.parts-back:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.parts-head-title{flex:1 1 auto;min-width:0;margin:0;font-size:var(--fs-head);font-weight:800;line-height:1.3;white-space:nowrap}.nt{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:8px 16px 16px}.nt-lead{display:flex;align-items:baseline;gap:8px;min-width:0;margin:0}.nt-who{min-width:0;overflow:hidden;font-size:var(--fs-body);font-weight:800;white-space:nowrap;text-overflow:ellipsis}.nt-where{flex:0 0 auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.nt-body{display:flex;flex-direction:column;gap:10px;margin:auto 0;padding:10px 0}.nt-facts{display:flex;flex-direction:column;border-top:1px solid var(--line)}.nt-fact{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 2px;border-bottom:1px solid var(--line)}.nt-fact-name{flex:0 0 auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.nt-fact-value{min-width:0;font-size:var(--fs-body);font-weight:900;text-align:right;white-space:nowrap}.nt-upper{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}.nt-sub{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--tap-min);height:46px;margin:0;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.nt-sub span{white-space:nowrap}.nt-sub:active{background:var(--bg)}.nt-sub:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.nt-sub[data-armed]{border-color:var(--lose);background:#fbefef;color:var(--lose)}.nt-next{display:flex;flex:0 0 auto;align-items:center;justify-content:center;width:100%;height:52px;min-height:var(--tap-min);margin:0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.1em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.nt-next span{white-space:nowrap}.nt-next:active{background:#a32840}.nt-next:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media (max-width:340px){.nt{padding-left:10px;padding-right:10px}}.pending{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:24px 20px 12px;text-align:center}.pending-title{margin:auto 0 8px;font-size:var(--fs-head);font-weight:800;white-space:nowrap}.pending-text{margin:0;color:var(--ink-weak)}.pending-phase{margin:4px 0 auto;color:var(--ink-weak);font-size:var(--fs-label);white-space:nowrap}.pending-menu{display:flex;flex-direction:column;gap:10px}.pending-btn{display:flex;align-items:center;justify-content:center;min-height:var(--tap-min);height:48px;margin:0;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;cursor:pointer}
+.parts-head{display:flex;align-items:center;gap:8px;min-height:var(--tap-min)}.parts-back{display:inline-flex;flex:0 0 auto;align-items:center;gap:2px;min-width:var(--tap-min);min-height:var(--tap-min);margin:0 0 0 -8px;padding:0 10px 0 6px;border:0;border-radius:10px;background:transparent;color:var(--blue);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.parts-back span{white-space:nowrap}.parts-back-arrow{font-size:24px;line-height:1}.parts-back:active{background:var(--bg)}.parts-back:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.parts-head-title{flex:1 1 auto;min-width:0;margin:0;font-size:var(--fs-head);font-weight:800;line-height:1.3;white-space:nowrap}.nt{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:8px 16px 16px}.nt-lead{display:flex;align-items:baseline;gap:8px;min-width:0;margin:0}.nt-who{min-width:0;overflow:hidden;font-size:var(--fs-body);font-weight:800;white-space:nowrap;text-overflow:ellipsis}.nt-where{flex:0 0 auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.nt-body{display:flex;flex-direction:column;gap:10px;margin:auto 0;padding:10px 0}.nt-facts{display:flex;flex-direction:column;border-top:1px solid var(--line)}.nt-fact{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 2px;border-bottom:1px solid var(--line)}.nt-fact-name{flex:0 0 auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.nt-fact-value{min-width:0;font-size:var(--fs-body);font-weight:900;text-align:right;white-space:nowrap}.nt-upper{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}.nt-sub{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--tap-min);height:46px;margin:0;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.nt-sub span{white-space:nowrap}.nt-sub:active{background:var(--bg)}.nt-sub:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.nt-sub[data-armed]{border-color:var(--lose);background:#fbefef;color:var(--lose)}.nt-next{display:flex;flex:0 0 auto;align-items:center;justify-content:center;width:100%;height:52px;min-height:var(--tap-min);margin:0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.1em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.nt-next span{white-space:nowrap}.nt-next:active{background:#a32840}.nt-next:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media (max-width:340px){.nt{padding-left:10px;padding-right:10px}}
 
 /* ---- src/styles/title.css ---- */
 .title{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:16px 20px 12px;background:radial-gradient(ellipse 80% 48% at 50% 0%,#fffbea 0%,var(--canvas) 70%)}.title-hero{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0 16px;text-align:center}.title-ring{display:block;width:60%;max-width:220px;height:auto;margin-bottom:8px}.title-ring-floor{fill:var(--canvas);stroke:var(--line);stroke-width:1.5}.title-ring-apron{fill:var(--blue)}.title-ring-rope{stroke:var(--ink-weak);stroke-width:1.5;stroke-linecap:round}.title-ring-post{stroke:var(--line);stroke-width:5;stroke-linecap:round}.title-ring-red{stroke:var(--red)}.title-ring-blue{stroke:var(--blue)}.title-logo{margin:0;font-size:56px;font-weight:900;line-height:1.15;letter-spacing:0.06em;white-space:nowrap}.title-logo-a{color:var(--ink)}.title-logo-b{color:var(--red)}.title-sub{margin:4px 0 0;color:var(--ink-weak);font-size:var(--fs-body);font-weight:700;letter-spacing:0.12em;white-space:nowrap}.title-menu{display:flex;flex-direction:column;gap:10px}.title-row{display:flex;gap:10px}.title-row .title-btn{flex:1 1 0;min-width:0}.title-btn{display:flex;align-items:center;justify-content:center;min-height:var(--tap-min);height:48px;margin:0;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.title-btn span{white-space:nowrap}.title-btn:active{background:var(--bg)}.title-btn-last{height:52px;border-color:var(--blue);color:var(--blue)}.title-btn-primary{height:60px;border-color:var(--red);background:var(--red);color:#ffffff;font-size:var(--fs-head);letter-spacing:0.1em}.title-btn-primary:active{background:#a32840}.title-btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.title-version{margin:2px 0 0;color:var(--ink-weak);font-size:var(--fs-label);text-align:center;white-space:nowrap}
@@ -71,10 +71,13 @@
 .nt-honor{background:radial-gradient(ellipse 90% 45% at 50% 0%,#fff3cf 0%,#fffaf0 45%,var(--canvas) 80%)}.nt-honor .nt-body{gap:14px}.hn-badge{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 12px 14px;border:3px double var(--gold);border-radius:14px;background:#fffaf0;text-align:center}.hn-farewell{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;line-height:1.45;word-break:auto-phrase;text-wrap:balance}.hn-ending{color:#7a5306;font-size:40px;font-weight:900;line-height:1.2;letter-spacing:0.2em;padding-left:0.2em;white-space:nowrap}
 
 /* ---- src/styles/result.css ---- */
-.res{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:8px 16px 16px;background:radial-gradient(ellipse 80% 40% at 50% 0%,#fffbea 0%,var(--canvas) 70%);--gold-deep:#8a5e08}.res-is-lost{background:var(--bg)}.res-scroll{flex:1 1 auto;min-height:0;margin:0 -4px;padding:2px 4px 8px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.res-card{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;border:2px solid var(--gold);border-radius:14px;background:var(--canvas)}.res-card-lost{border-color:var(--line)}.res-who{display:flex;align-items:flex-start;gap:8px}.res-names{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0}.res-nickname{color:#7a5306;font-size:var(--fs-body);font-weight:900;line-height:1.3;white-space:nowrap}.res-who[data-no-nickname] .res-nickname{display:none}.res-name{overflow:hidden;font-size:24px;font-weight:900;line-height:1.25;white-space:nowrap;text-overflow:ellipsis}.res-marks{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.res-mark{padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font-size:var(--fs-label);font-weight:800;line-height:1.6;white-space:nowrap}.res-mark-mode[data-mode="easy"]{border-color:var(--blue);background:#eef4fb;color:var(--blue)}.res-mark-mode[data-mode="veryEasy"]{border-color:var(--blue);background:var(--blue);color:#ffffff}.res-mark-genius{border-color:var(--gold-deep);background:var(--gold-deep);color:#ffffff}.res-rank{display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:0}.res-rank-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-rank-value{display:inline-block;min-width:36px;border-radius:6px;background:var(--ink-weak);color:#ffffff;font-size:22px;font-weight:900;line-height:1.4;text-align:center;white-space:nowrap}.res-rank-S .res-rank-value{background:var(--gold-deep)}.res-rank-A .res-rank-value{background:var(--red)}.res-rank-B .res-rank-value{background:#b4532a}.res-rank-C .res-rank-value{background:var(--win)}.res-rank-D .res-rank-value{background:var(--blue)}.res-end{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:8px 10px;border-radius:10px;background:#fff8e6}.res-card-lost .res-end{background:var(--bg)}.res-end-label{color:var(--ink);font-size:var(--fs-head);font-weight:900;line-height:1.3;white-space:nowrap}.res-saved{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-saved[data-saved="yes"]{color:var(--win)}.res-sec{display:flex;flex-direction:column;gap:4px}.res-sec-head{margin:0;color:var(--ink-weak);font-size:var(--fs-label);font-weight:800;letter-spacing:0.05em;line-height:1.4;white-space:nowrap}.res-facts{display:flex;flex-direction:column;border-top:1px solid var(--line)}.res-fact{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:5px 2px;border-bottom:1px solid var(--line)}.res-fact-name{flex:0 0 auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-fact-value{min-width:0;font-size:var(--fs-body);font-weight:800;line-height:1.35;text-align:right;white-space:nowrap}.res-fact-wrap{white-space:normal;word-break:auto-phrase;overflow-wrap:anywhere;text-wrap:pretty}.res-badges{display:flex;flex-wrap:wrap;gap:6px}.res-badge{padding:1px 10px;border:2px solid var(--gold);border-radius:6px;background:#fffaf0;color:#6b4a05;font-size:var(--fs-label);font-weight:900;line-height:1.5;white-space:nowrap}.res-badge-regret{border-color:var(--ink-weak);background:var(--canvas);color:var(--ink-weak)}.res-none{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-total{display:flex;align-items:baseline;gap:8px}.res-total-name{font-size:var(--fs-body);font-weight:800;white-space:nowrap}.res-total-rank,.res-ability-rank{font-weight:900;white-space:nowrap}.res-total-rank{font-size:var(--fs-head)}.res-total-value{font-size:var(--fs-head);font-weight:900;white-space:nowrap}.res-abilities{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;border-top:1px solid var(--line)}.res-ability{display:flex;align-items:baseline;gap:6px;min-width:0;padding:4px 2px;border-bottom:1px solid var(--line)}.res-ability-name{flex:1 1 auto;min-width:0;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-ability-rank{font-size:var(--fs-body)}.res-ability-value{min-width:2em;font-size:var(--fs-body);font-weight:800;text-align:right;white-space:nowrap}.res-grade-S{color:#7a5306}.res-grade-A{color:var(--red)}.res-grade-B{color:#b4532a}.res-perks{display:flex;flex-wrap:wrap;gap:4px}.res-perk{padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-size:var(--fs-label);font-weight:700;line-height:1.6;white-space:nowrap}.res-perk-rare{border-color:var(--gold);background:#fff8e6;color:#6b4a05}.res-perk-minus{border-color:var(--lose);background:#fbf0f0;color:var(--lose)}.res-steps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin:0;padding:0;list-style:none}.res-step{display:flex;align-items:baseline;gap:4px;padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);font-size:var(--fs-label);font-weight:800;line-height:1.6;white-space:nowrap}.res-step + .res-step{position:relative;margin-left:16px}.res-step + .res-step::before{content:"→";position:absolute;left:-15px;color:var(--ink-weak);font-weight:700}.res-step-title{border-color:var(--gold);background:#fffaf0;color:#6b4a05}.res-step-belt{font-weight:900}.res-fights{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}.res-fight{display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;gap:8px;padding:4px 2px;border-bottom:1px solid var(--line);font-size:var(--fs-label)}.res-fight-kind{font-weight:800;white-space:nowrap}.res-fight-result{font-weight:900;white-space:nowrap}.res-fight[data-tone="win"] .res-fight-result{color:var(--win)}.res-fight[data-tone="lose"] .res-fight-result{color:var(--lose)}.res-fight-opponent{min-width:0;overflow:hidden;color:var(--ink-weak);text-align:right;white-space:nowrap;text-overflow:ellipsis}.res-foot{display:flex;flex:0 0 auto;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--line)}.res-sub{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--tap-min);height:46px;margin:0;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.res-sub span{white-space:nowrap}.res-sub:active{background:var(--bg)}.res-sub:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.res-again{display:flex;align-items:center;justify-content:center;width:100%;height:52px;min-height:var(--tap-min);margin:0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.1em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.res-again span{white-space:nowrap}.res-again:active{background:#a32840}.res-again:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media (max-width:340px){.res{padding-left:10px;padding-right:10px}.res-card{padding-left:10px;padding-right:10px}.res-abilities{gap:0 8px}.res-ability{gap:4px}.res-ability-value{min-width:1.6em}}
+.res{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:8px 16px 16px;background:radial-gradient(ellipse 80% 40% at 50% 0%,#fffbea 0%,var(--canvas) 70%);--gold-deep:#8a5e08}.res-is-lost{background:var(--bg)}.res-scroll{flex:1 1 auto;min-height:0;margin:0 -4px;padding:2px 4px 8px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.res-card{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;border:2px solid var(--gold);border-radius:14px;background:var(--canvas)}.res-card-lost{border-color:var(--line)}.res-who{display:flex;align-items:flex-start;gap:8px}.res-names{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0}.res-nickname{color:#7a5306;font-size:var(--fs-body);font-weight:900;line-height:1.3;white-space:nowrap}.res-who[data-no-nickname] .res-nickname{display:none}.res-name{overflow:hidden;font-size:24px;font-weight:900;line-height:1.25;white-space:nowrap;text-overflow:ellipsis}.res-marks{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.res-mark{padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font-size:var(--fs-label);font-weight:800;line-height:1.6;white-space:nowrap}.res-mark-mode[data-mode="easy"]{border-color:var(--blue);background:#eef4fb;color:var(--blue)}.res-mark-mode[data-mode="veryEasy"]{border-color:var(--blue);background:var(--blue);color:#ffffff}.res-mark-genius{border-color:var(--gold-deep);background:var(--gold-deep);color:#ffffff}.res-rank{display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:0}.res-rank-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-rank-value{display:inline-block;min-width:36px;border-radius:6px;background:var(--ink-weak);color:#ffffff;font-size:22px;font-weight:900;line-height:1.4;text-align:center;white-space:nowrap}.res-rank-S .res-rank-value{background:var(--gold-deep)}.res-rank-A .res-rank-value{background:var(--red)}.res-rank-B .res-rank-value{background:#b4532a}.res-rank-C .res-rank-value{background:var(--win)}.res-rank-D .res-rank-value{background:var(--blue)}.res-end{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:8px 10px;border-radius:10px;background:#fff8e6}.res-card-lost .res-end{background:var(--bg)}.res-end-label{color:var(--ink);font-size:var(--fs-head);font-weight:900;line-height:1.3;white-space:nowrap}.res-saved{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-saved[data-saved="yes"]{color:var(--win)}.res-sec{display:flex;flex-direction:column;gap:4px}.res-sec-head{margin:0;color:var(--ink-weak);font-size:var(--fs-label);font-weight:800;letter-spacing:0.05em;line-height:1.4;white-space:nowrap}.res-facts{display:flex;flex-direction:column;border-top:1px solid var(--line)}.res-fact{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:5px 2px;border-bottom:1px solid var(--line)}.res-fact-name{flex:0 0 auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-fact-value{min-width:0;font-size:var(--fs-body);font-weight:800;line-height:1.35;text-align:right;white-space:nowrap}.res-fact-wrap{white-space:normal;word-break:auto-phrase;overflow-wrap:anywhere;text-wrap:pretty}.res-chip{display:inline-block}.res-badges{display:flex;flex-wrap:wrap;gap:6px}.res-badge{padding:1px 10px;border:2px solid var(--gold);border-radius:6px;background:#fffaf0;color:#6b4a05;font-size:var(--fs-label);font-weight:900;line-height:1.5;white-space:nowrap}.res-badge-regret{border-color:var(--ink-weak);background:var(--canvas);color:var(--ink-weak)}.res-none{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-total{display:flex;align-items:baseline;gap:8px}.res-total-name{font-size:var(--fs-body);font-weight:800;white-space:nowrap}.res-total-rank,.res-ability-rank{font-weight:900;white-space:nowrap}.res-total-rank{font-size:var(--fs-head)}.res-total-value{font-size:var(--fs-head);font-weight:900;white-space:nowrap}.res-abilities{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;border-top:1px solid var(--line)}.res-ability{display:flex;align-items:baseline;gap:6px;min-width:0;padding:4px 2px;border-bottom:1px solid var(--line)}.res-ability-name{flex:1 1 auto;min-width:0;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.res-ability-rank{font-size:var(--fs-body)}.res-ability-value{min-width:2em;font-size:var(--fs-body);font-weight:800;text-align:right;white-space:nowrap}.res-grade-S{color:#7a5306}.res-grade-A{color:var(--red)}.res-grade-B{color:#b4532a}.res-perks{display:flex;flex-wrap:wrap;gap:4px}.res-perk{padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-size:var(--fs-label);font-weight:700;line-height:1.6;white-space:nowrap}.res-perk-rare{border-color:var(--gold);background:#fff8e6;color:#6b4a05}.res-perk-minus{border-color:var(--lose);background:#fbf0f0;color:var(--lose)}.res-steps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin:0;padding:0;list-style:none}.res-step{display:flex;align-items:baseline;gap:4px;padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);font-size:var(--fs-label);font-weight:800;line-height:1.6;white-space:nowrap}.res-step + .res-step{position:relative;margin-left:16px}.res-step + .res-step::before{content:"→";position:absolute;left:-15px;color:var(--ink-weak);font-weight:700}.res-step-title{border-color:var(--gold);background:#fffaf0;color:#6b4a05}.res-step-belt{font-weight:900}.res-fights{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}.res-fight{display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;gap:8px;padding:4px 2px;border-bottom:1px solid var(--line);font-size:var(--fs-label)}.res-fight-kind{font-weight:800;white-space:nowrap}.res-fight-result{font-weight:900;white-space:nowrap}.res-fight[data-tone="win"] .res-fight-result{color:var(--win)}.res-fight[data-tone="lose"] .res-fight-result{color:var(--lose)}.res-fight-opponent{min-width:0;overflow:hidden;color:var(--ink-weak);text-align:right;white-space:nowrap;text-overflow:ellipsis}.res-foot{display:flex;flex:0 0 auto;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--line)}.res-sub{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--tap-min);height:46px;margin:0;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.res-sub span{white-space:nowrap}.res-sub:active{background:var(--bg)}.res-sub:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.res-again{display:flex;align-items:center;justify-content:center;width:100%;height:52px;min-height:var(--tap-min);margin:0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.1em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.res-again span{white-space:nowrap}.res-again:active{background:#a32840}.res-again:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media (max-width:340px){.res{padding-left:10px;padding-right:10px}.res-card{padding-left:10px;padding-right:10px}.res-abilities{gap:0 8px}.res-ability{gap:4px}.res-ability-value{min-width:1.6em}}
 
 /* ---- src/styles/book.css ---- */
-.book{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:8px 16px 16px;background:radial-gradient(ellipse 80% 40% at 50% 0%,#fffbea 0%,var(--canvas) 70%);--gold-deep:#8a5e08}.bk-sum{flex:0 0 auto;margin:2px 0 8px;padding:6px 10px 8px;border:2px solid var(--gold);border-radius:12px;background:#fffaf0}.bk-sum-head{margin:0 0 4px;color:#6b4a05;font-size:var(--fs-label);font-weight:800;line-height:1.3;white-space:nowrap}.bk-sum-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px}.bk-sum-cell{display:flex;flex-direction:column;min-width:0}.bk-sum-record{grid-column:1 / -1;flex-direction:row;align-items:baseline;gap:8px}.bk-sum-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;line-height:1.3;white-space:nowrap}.bk-sum-value{font-size:var(--fs-body);font-weight:900;line-height:1.3;white-space:nowrap}.bk-sum-bestTitle .bk-sum-value{color:#7a5306}.bk-full{flex:0 0 auto;margin:0 0 8px;padding:6px 10px;border-left:4px solid var(--red);border-radius:4px;background:#fff4f5;color:var(--ink);font-size:var(--fs-label);font-weight:700;line-height:1.45;word-break:auto-phrase;text-wrap:pretty}.bk-sort-head{display:flex;flex:0 0 auto;align-items:baseline;gap:8px;margin:0 0 4px}.bk-sort-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-count{margin-left:auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-sorts{display:grid;flex:0 0 auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 8px}.bk-sort{display:flex;align-items:center;justify-content:center;min-width:0;min-height:var(--tap-min);margin:0;padding:0 4px;border:2px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-label);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.bk-sort span{white-space:nowrap}.bk-sort:active{background:var(--bg)}.bk-sort:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.bk-sort[data-sort-active]{border-color:var(--blue);background:var(--blue);color:#ffffff}.bk-list{display:flex;flex:1 1 auto;flex-direction:column;gap:8px;min-height:0;margin:0 -4px;padding:2px 4px 8px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.bk-empty{margin:auto 0;padding:16px 12px;border:2px dashed var(--line);border-radius:12px;color:var(--ink-weak);font-size:var(--fs-body);font-weight:700;line-height:1.5;text-align:center;word-break:auto-phrase;text-wrap:pretty}.bk-card{display:flex;flex:0 0 auto;flex-direction:column;gap:3px;padding:8px 10px 8px 12px;border:2px solid var(--line);border-radius:12px;background:var(--canvas);font-size:var(--fs-label);line-height:1.35}.bk-card-champion{border-left:6px solid var(--gold);padding-left:8px}.bk-card[data-armed-card]{border-color:var(--red);background:#fff4f5;box-shadow:0 0 0 2px var(--red)}.bk-card-champion[data-armed-card]{border-left-color:var(--gold)}.bk-top{display:flex;align-items:center;gap:6px;min-width:0}.bk-name{flex:0 1 auto;min-width:0;font-size:17px;font-weight:900;line-height:1.3;white-space:nowrap}.bk-belt{flex:0 0 auto;padding:0 6px;border-radius:4px;background:var(--gold-deep);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:20px;white-space:nowrap}.bk-rank{display:flex;flex:0 0 auto;align-items:center;gap:4px;margin-left:auto}.bk-rank-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-rank-value{display:inline-block;min-width:24px;border-radius:4px;background:var(--ink-weak);color:#ffffff;font-size:var(--fs-body);font-weight:900;line-height:24px;text-align:center}.bk-rank-S .bk-rank-value{background:var(--gold-deep)}.bk-rank-A .bk-rank-value{background:var(--red)}.bk-rank-B .bk-rank-value{background:#b4532a}.bk-rank-C .bk-rank-value{background:var(--win)}.bk-rank-D .bk-rank-value{background:var(--blue)}.bk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.bk-ending{padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-size:var(--fs-label);font-weight:700;line-height:20px;white-space:nowrap}.bk-ending-honorable{border-color:var(--gold);background:#fff8e6;color:#6b4a05}.bk-style{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-facts{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:2px}.bk-fact{display:flex;align-items:baseline;gap:6px;min-width:0}.bk-fact-name{flex:0 0 auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-fact-value{font-size:var(--fs-label);font-weight:800;white-space:nowrap}.bk-card-champion [data-best]{color:#7a5306}.bk-bottom{display:flex;align-items:center;gap:8px;padding-top:4px;border-top:1px dashed var(--line)}.bk-del{display:inline-grid;flex:0 0 auto;align-items:center;justify-items:center;min-width:var(--tap-min);min-height:var(--tap-min);margin:0 0 0 auto;padding:0 10px;border:2px solid var(--lose);border-radius:8px;background:var(--canvas);color:var(--lose);font:inherit;font-size:var(--fs-label);font-weight:800;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.bk-del > span{grid-area:1 / 1;white-space:nowrap}.bk-del .bk-del-armed{visibility:hidden}.bk-del[data-armed]{border-color:var(--red);background:var(--red);color:#ffffff}.bk-del[data-armed] .bk-del-plain{visibility:hidden}.bk-del[data-armed] .bk-del-armed{visibility:visible}.bk-del:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.bk-foot{flex:0 0 auto;padding-top:8px;border-top:1px solid var(--line)}.book-is-empty .bk-foot{border-top:0}.bk-back{display:flex;align-items:center;justify-content:center;width:100%;height:52px;min-height:var(--tap-min);margin:0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.06em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.bk-back span{white-space:nowrap}.bk-back:active{background:#a32840}.bk-back:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media (max-width:340px){.book{padding-left:10px;padding-right:10px}.bk-sum{padding-left:8px;padding-right:8px}.bk-sum-grid{column-gap:6px}.bk-card{padding-left:10px;padding-right:8px}.bk-card-champion{padding-left:6px}}
+.book{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:8px 16px 16px;background:radial-gradient(ellipse 80% 40% at 50% 0%,#fffbea 0%,var(--canvas) 70%);--gold-deep:#8a5e08}.bk-sum{flex:0 0 auto;margin:2px 0 8px;padding:6px 10px 8px;border:2px solid var(--gold);border-radius:12px;background:#fffaf0}.bk-sum-head{margin:0 0 4px;color:#6b4a05;font-size:var(--fs-label);font-weight:800;line-height:1.3;white-space:nowrap}.bk-sum-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px}.bk-sum-cell{display:flex;flex-direction:column;min-width:0}.bk-sum-record{grid-column:1 / -1;flex-direction:row;align-items:baseline;gap:8px}.bk-sum-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;line-height:1.3;white-space:nowrap}.bk-sum-value{font-size:var(--fs-body);font-weight:900;line-height:1.3;white-space:nowrap}.bk-sum-bestTitle .bk-sum-value{color:#7a5306}.bk-full{flex:0 0 auto;margin:0 0 8px;padding:6px 10px;border-left:4px solid var(--red);border-radius:4px;background:#fff4f5;color:var(--ink);font-size:var(--fs-label);font-weight:700;line-height:1.45;word-break:auto-phrase;text-wrap:pretty}.bk-sort-head{display:flex;flex:0 0 auto;align-items:baseline;gap:8px;margin:0 0 4px}.bk-sort-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-count{margin-left:auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-sorts{display:grid;flex:0 0 auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 8px}.bk-sort{display:flex;align-items:center;justify-content:center;min-width:0;min-height:var(--tap-min);margin:0;padding:0 4px;border:2px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-label);font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.bk-sort span{white-space:nowrap}.bk-sort:active{background:var(--bg)}.bk-sort:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.bk-sort[data-sort-active]{border-color:var(--blue);background:var(--blue);color:#ffffff}.bk-list{display:flex;flex:1 1 auto;flex-direction:column;gap:8px;min-height:0;margin:0 -4px;padding:2px 4px 8px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.bk-empty{margin:auto 0;padding:16px 12px;border:2px dashed var(--line);border-radius:12px;color:var(--ink-weak);font-size:var(--fs-body);font-weight:700;line-height:1.5;text-align:center;word-break:auto-phrase;text-wrap:pretty}.bk-empty-line{display:block}.bk-card{display:flex;flex:0 0 auto;flex-direction:column;gap:3px;padding:8px 10px 8px 12px;border:2px solid var(--line);border-radius:12px;background:var(--canvas);font-size:var(--fs-label);line-height:1.35}.bk-card-champion{border-left:6px solid var(--gold);padding-left:8px}.bk-card[data-armed-card]{border-color:var(--red);background:#fff4f5;box-shadow:0 0 0 2px var(--red)}.bk-card-champion[data-armed-card]{border-left-color:var(--gold)}.bk-top{display:flex;align-items:center;gap:6px;min-width:0}.bk-name{flex:0 1 auto;min-width:0;font-size:17px;font-weight:900;line-height:1.3;white-space:nowrap}.bk-belt{flex:0 0 auto;padding:0 6px;border-radius:4px;background:var(--gold-deep);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:20px;white-space:nowrap}.bk-rank{display:flex;flex:0 0 auto;align-items:center;gap:4px;margin-left:auto}.bk-rank-name{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-rank-value{display:inline-block;min-width:24px;border-radius:4px;background:var(--ink-weak);color:#ffffff;font-size:var(--fs-body);font-weight:900;line-height:24px;text-align:center}.bk-rank-S .bk-rank-value{background:var(--gold-deep)}.bk-rank-A .bk-rank-value{background:var(--red)}.bk-rank-B .bk-rank-value{background:#b4532a}.bk-rank-C .bk-rank-value{background:var(--win)}.bk-rank-D .bk-rank-value{background:var(--blue)}.bk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.bk-ending{padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-size:var(--fs-label);font-weight:700;line-height:20px;white-space:nowrap}.bk-ending-honorable{border-color:var(--gold);background:#fff8e6;color:#6b4a05}.bk-style{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-facts{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:2px}.bk-fact{display:flex;align-items:baseline;gap:6px;min-width:0}.bk-fact-name{flex:0 0 auto;color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;white-space:nowrap}.bk-fact-value{font-size:var(--fs-label);font-weight:800;white-space:nowrap}.bk-card-champion [data-best]{color:#7a5306}.bk-bottom{display:flex;align-items:center;gap:8px;padding-top:4px;border-top:1px dashed var(--line)}.bk-del{display:inline-grid;flex:0 0 auto;align-items:center;justify-items:center;min-width:var(--tap-min);min-height:var(--tap-min);margin:0 0 0 auto;padding:0 10px;border:2px solid var(--lose);border-radius:8px;background:var(--canvas);color:var(--lose);font:inherit;font-size:var(--fs-label);font-weight:800;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.bk-del > span{grid-area:1 / 1;white-space:nowrap}.bk-del .bk-del-armed{visibility:hidden}.bk-del[data-armed]{border-color:var(--red);background:var(--red);color:#ffffff}.bk-del[data-armed] .bk-del-plain{visibility:hidden}.bk-del[data-armed] .bk-del-armed{visibility:visible}.bk-del:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.bk-foot{flex:0 0 auto;padding-top:8px;border-top:1px solid var(--line)}.book-is-empty .bk-foot{border-top:0}.bk-back{display:flex;align-items:center;justify-content:center;width:100%;height:52px;min-height:var(--tap-min);margin:0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.06em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.bk-back span{white-space:nowrap}.bk-back:active{background:#a32840}.bk-back:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media (max-width:340px){.book{padding-left:10px;padding-right:10px}.bk-sum{padding-left:8px;padding-right:8px}.bk-sum-grid{column-gap:6px}.bk-card{padding-left:10px;padding-right:8px}.bk-card-champion{padding-left:6px}}
+
+/* ---- src/styles/howto.css ---- */
+.howto{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:8px 16px 16px;background:radial-gradient(ellipse 80% 40% at 50% 0%,#fffbea 0%,var(--canvas) 70%)}.hw-list{display:flex;flex:1 1 auto;flex-direction:column;gap:10px;min-height:0;margin:0 -4px;padding:2px 4px 10px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.hw-sec{display:flex;flex:0 0 auto;flex-direction:column;gap:6px;padding:8px 12px 10px;border:2px solid var(--line);border-radius:12px;background:var(--canvas)}.hw-head{display:flex;align-items:center;gap:8px;margin:0;font-size:17px;font-weight:900;line-height:1.3;white-space:nowrap}.hw-num{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--red);color:#ffffff;font-size:var(--fs-label);font-weight:900;line-height:1}.hw-text{margin:0;color:var(--ink);font-size:var(--fs-label);line-height:1.55;word-break:auto-phrase;text-wrap:pretty}.hw-text-key{padding:6px 10px;border-left:4px solid var(--gold);border-radius:4px;background:#fffaf0;font-weight:700}.hw-table{display:grid;grid-template-columns:var(--hw-cols);column-gap:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.hw-tr{display:grid;grid-column:1 / -1;grid-template-columns:var(--hw-cols);align-items:baseline;column-gap:inherit;padding:4px 10px;border-top:1px solid var(--line)}.hw-tr:nth-child(even){background:#f8f9fb}@supports (grid-template-columns:subgrid){.hw-tr{grid-template-columns:subgrid}}.hw-thead{border-top:0;background:var(--bg)}.hw-th{color:var(--ink-weak);font-size:var(--fs-label);font-weight:700;line-height:1.4;white-space:nowrap}.hw-td{min-width:0;font-size:var(--fs-label);line-height:1.45}.hw-td-0{font-weight:800;white-space:nowrap}.hw-table-roles{--hw-cols:minmax(0,1fr) 72px 92px}.hw-table-roles .hw-td{font-size:var(--fs-body);white-space:nowrap}.hw-table-roles .hw-td-1,.hw-table-roles .hw-td-2,.hw-table-roles .hw-th:nth-child(2),.hw-table-roles .hw-th:nth-child(3){text-align:right}.hw-table-roles .hw-td-1{font-weight:800;color:var(--win)}.hw-table-roles [data-row="huge"] .hw-td-0,.hw-table-roles [data-row="superHuge"] .hw-td-0{color:var(--red)}.hw-table-roles [data-row="dopa"] .hw-td-0{color:var(--gold)}.hw-table-rates{--hw-cols:max-content minmax(0,1fr)}.hw-table-rates .hw-td-1{word-break:auto-phrase;overflow-wrap:anywhere;text-wrap:pretty}.hw-table-injury{--hw-cols:max-content minmax(0,1fr)}.hw-table-injury .hw-td-1{white-space:nowrap;font-weight:700}.hw-table-injury .hw-td-2{grid-column:1 / -1;color:var(--ink);word-break:auto-phrase;overflow-wrap:anywhere;text-wrap:pretty}.hw-table-injury [data-row="severe"] .hw-td-0{color:var(--red)}.hw-perks{display:flex;flex-direction:column;gap:8px}.hw-perk-group{display:flex;flex-direction:column;gap:4px}.hw-perk-head{margin:0;color:var(--ink-weak);font-size:var(--fs-label);font-weight:800;line-height:1.4;white-space:nowrap}.hw-perk-list{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}.hw-perk{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;column-gap:8px}.hw-perk-name{padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-size:var(--fs-label);font-weight:700;line-height:20px;white-space:nowrap}.hw-perk-rare{border-color:var(--gold);background:#fff8e6;color:#6b4a05}.hw-perk-minus{border-color:var(--lose);background:#fbf0f0;color:var(--lose)}.hw-perk-note{min-width:0;font-size:var(--fs-label);line-height:1.45;word-break:auto-phrase;overflow-wrap:anywhere;text-wrap:pretty}.hw-weights{--wc-col:54px}.hw-weights .wc-columns{padding:0 8px}.hw-weight{min-height:0;padding:4px 8px;border-width:1px;border-radius:8px}.gy-stars.hw-gym-stars{column-gap:10px}.hw-gyms{display:flex;flex-direction:column;gap:6px}.hw-gym{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:1px solid var(--line);border-radius:8px}.hw-gym-name{font-size:var(--fs-body);font-weight:900;line-height:1.3;white-space:nowrap}.hw-gym-note{margin:0;color:var(--ink-weak);font-size:var(--fs-label);line-height:1.45;word-break:auto-phrase;text-wrap:pretty}.hw-foot{flex:0 0 auto;padding-top:8px;border-top:1px solid var(--line)}.hw-back{display:flex;align-items:center;justify-content:center;width:100%;height:52px;min-height:var(--tap-min);margin:0;padding:0 12px;border:2px solid var(--red);border-radius:10px;background:var(--red);color:#ffffff;font:inherit;font-size:var(--fs-head);font-weight:800;letter-spacing:0.06em;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}.hw-back span{white-space:nowrap}.hw-back:active{background:#a32840}.hw-back:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media (max-width:340px){.howto{padding-left:10px;padding-right:10px}.hw-sec{padding-left:8px;padding-right:8px}.hw-table{column-gap:6px}.hw-tr{padding-left:6px;padding-right:6px}.hw-table-roles{--hw-cols:minmax(0,1fr) 58px 92px}.hw-weights{--wc-col:52px;--wc-gap:4px}.hw-weight{padding-left:6px;padding-right:6px}.hw-weights .wc-columns{padding-left:6px;padding-right:6px}.hw-gym{padding-left:8px;padding-right:8px}.gy-stars.hw-gym-stars{grid-template-columns:repeat(2,max-content);column-gap:16px;row-gap:2px}}
 </style>
 </head>
 <body>
@@ -5296,7 +5299,6 @@ reduced: reduced,
 
 
 
-
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5399,44 +5401,15 @@ const data = frame(state, events);
 if (saved) data.saved = saved;
 if (opts && opts.draft) data.draft = opts.draft;
 moved.add(data);
-const root = doc.getElementById('app');
-clearMarks(root);
 let name = (opts && opts.screen) || screenFor(state.phase);
 
 
 if (!(opts && opts.screen) && state.phase === 'result' && honorable(events) && ui.hasScreen(HONOR)) name = HONOR;
-if (name && ui.hasScreen(name)) {
+
+if (!name || !ui.hasScreen(name)) throw new Error('局面に画面がありません: ' + state.phase);
+clearMarks(doc.getElementById('app'));
 ui.show(name, data, null);
 return data;
-}
-pending(root, data);
-return data;
-}
-
-
-function pending(root, data) {
-const el = ui.parts.el;
-const phase = data.view.phase;
-root.textContent = '';
-root.removeAttribute('data-screen');
-root.setAttribute('data-screen-unknown', phase);
-const box = el('div', { class: 'pending' }, [
-el('h1', { class: 'pending-title', 'data-label': '', 'data-nowrap': '', text: '準備中' }),
-el('p', { class: 'pending-text', text: 'この画面はまだできていません' }),
-el('p', { class: 'pending-phase', 'data-nowrap': '', text: phase }),
-]);
-const menu = el('div', { class: 'pending-menu' });
-const back = find(data, (a) => a.type === 'back');
-if (back) {
-const b = el('button', { type: 'button', class: 'pending-btn', 'data-action': 'back' }, [el('span', { 'data-nowrap': '', text: '戻る' })]);
-b.addEventListener('click', () => act(data, back));
-menu.appendChild(b);
-}
-const t = el('button', { type: 'button', class: 'pending-btn', 'data-action': 'title' }, [el('span', { 'data-nowrap': '', text: 'タイトルへ' })]);
-t.addEventListener('click', toTitle);
-menu.appendChild(t);
-box.appendChild(menu);
-root.appendChild(box);
 }
 
 function find(data, test) {
@@ -6691,6 +6664,7 @@ ui.presets.BOOK_PRESETS = BOOK_PRESETS;
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -6736,7 +6710,8 @@ el('p', { class: 'title-sub', 'data-nowrap': '', text: 'ドーパミン・ボク
 ]);
 
 const book = button('選手名鑑', { 'data-action': 'book' });
-const menu = el('div', { class: 'title-menu' }, [el('div', { class: 'title-row' }, [book, button('遊び方', { 'data-action': 'howto' })])]);
+const howto = button('遊び方', { 'data-action': 'howto' });
+const menu = el('div', { class: 'title-menu' }, [el('div', { class: 'title-row' }, [book, howto])]);
 if (data && data.hasLast) menu.appendChild(button('前回と同じ設定で', { 'data-action': 'last', class: 'title-btn title-btn-last' }));
 const start = button('はじめる', { 'data-action': 'start', 'data-primary': '', class: 'title-btn title-btn-primary' });
 start.addEventListener('click', () => ui.game.begin());
@@ -6746,11 +6721,13 @@ menu.appendChild(el('p', { class: 'title-version', 'data-version': '', 'data-now
 const wrap = el('div', { class: 'title' }, [hero, menu]);
 
 let leaving = false;
-book.addEventListener('click', () => {
+const leave = (name) => {
 if (leaving || !wrap.isConnected) return;
 leaving = true;
-ui.game.openOutside('book');
-});
+ui.game.openOutside(name);
+};
+book.addEventListener('click', () => leave('book'));
+howto.addEventListener('click', () => leave('howto'));
 root.appendChild(wrap);
 }
 
@@ -9617,7 +9594,11 @@ const moveUpAction = moveUp && actionOf('moveUp');
 const changeAction = change && actionOf('changeClass');
 const retireAction = retire && actionOf('retire');
 const anyConfirm = !!(moveUpAction || retireAction);
-const plainNote = anyConfirm ? '返上と勇退は、2回押して決める' : '';
+
+const confirmNames = [];
+if (moveUpAction) confirmNames.push('返上');
+if (retireAction) confirmNames.push('勇退');
+const plainNote = anyConfirm ? confirmNames.join('と') + 'は、2回押して決める' : '';
 const note = el('p', { class: 'tc-note', 'data-confirm-note': '', text: plainNote });
 
 const armedText = (key) => {
@@ -9757,6 +9738,7 @@ return '×' + String(Number(Number(rate).toFixed(4)));
 }
 
 
+
 function phrases(sentence) {
 return sentence.split(/(?<=[。、])/).map((part) => ui.parts.el('span', { class: 'ad-phrase', text: part }));
 }
@@ -9791,7 +9773,7 @@ const bubble = el('div', { class: 'ad-bubble' + (champion ? ' ad-bubble-champion
 
 const reasons = el('div', { class: 'ad-reasons', 'data-reasons': '' });
 const reasonRow = (key, text) =>
-el('div', { class: 'ad-reason', 'data-reason': key }, [label('理由', { class: 'ad-reason-tag', 'data-nowrap': '' }), el('span', { class: 'ad-reason-text', 'data-reason-text': '', text: text })]);
+el('div', { class: 'ad-reason', 'data-reason': key }, [label('理由', { class: 'ad-reason-tag', 'data-nowrap': '' }), el('span', { class: 'ad-reason-text', 'data-reason-text': '' }, phrases(text))]);
 if (champion) {
 reasons.appendChild(reasonRow((c.reasons && c.reasons[0]) || 'champion', c.note || ''));
 } else {
@@ -10029,11 +10011,23 @@ const card = ui.seniorCard;
 
 const section = (name, attrs, children) =>
 el('section', Object.assign({ class: 'res-sec' }, attrs || {}), [el('h2', { class: 'res-sec-head', 'data-label': '', 'data-nowrap': '', text: name })].concat(children));
-const fact = (key, name, value, wrap) =>
-el('div', { class: 'res-fact', 'data-fact': key }, [
-label(name, { class: 'res-fact-name', 'data-nowrap': '' }),
-el('span', Object.assign({ class: 'res-fact-value' + (wrap ? ' res-fact-wrap' : ''), 'data-fact-value': '' }, wrap ? {} : { 'data-nowrap': '' }, { text: value })),
-]);
+
+const fact = (key, name, value, wrap) => {
+const attrs = Object.assign({ class: 'res-fact-value' + (wrap ? ' res-fact-wrap' : ''), 'data-fact-value': '' }, wrap ? {} : { 'data-nowrap': '' });
+const node = Array.isArray(value) ? el('span', attrs, value) : el('span', Object.assign(attrs, { text: value }));
+return el('div', { class: 'res-fact', 'data-fact': key }, [label(name, { class: 'res-fact-name', 'data-nowrap': '' }), node]);
+};
+
+
+
+const chips = (pieces, history) => {
+const out = [];
+pieces.forEach((p, i) => {
+if (history && i) out.push(global.document.createTextNode(' '));
+out.push(el('span', { class: 'res-chip', text: (history && i ? ARROW.trim() + ' ' : '') + p }));
+});
+return out;
+};
 
 
 const mode = findKey(config.modes, r.mode);
@@ -10068,8 +10062,8 @@ const gym = r.gym || {};
 const career = section('経歴', { class: 'res-sec res-career', 'data-career': '' }, [
 el('div', { class: 'res-facts' }, [
 fact('style', 'スタイル', r.styleLabel || ''),
-fact('weight', '階級', classes.join(ARROW), classes.length > 1),
-fact('gym', 'ジム', gyms ? gyms.join(ARROW) : (gym.name || '') + '（' + (gym.label || '') + '）', true),
+fact('weight', '階級', classes.length > 1 ? chips(classes, true) : classes.join(ARROW), classes.length > 1),
+fact('gym', 'ジム', gyms ? chips(gyms, true) : chips([gym.name || '', '（' + (gym.label || '') + '）'], false), true),
 fact('age', '引退時の年齢', r.age + '歳'),
 fact('record', '通算戦績', card.recordText(r.record)),
 fact('best', '最高位', r.bestTitleLabel || ''),
@@ -10109,12 +10103,13 @@ const perks = r.perks || [];
 const perkList = el('div', { class: 'res-perks' });
 for (const p of perks) perkList.appendChild(el('span', { class: 'res-perk res-perk-' + p.kind, 'data-perk': p.key, 'data-kind': p.kind, 'data-nowrap': '', text: p.label }));
 if (!perks.length) perkList.appendChild(el('span', { class: 'res-none', 'data-perk-none': '', 'data-nowrap': '', text: 'なし' }));
-const perkSec = section('特殊能力（' + perks.length + '）', { class: 'res-sec res-perk-sec', 'data-perks': String(perks.length) }, [perkList]);
+
+const perkSec = section('特殊能力', { class: 'res-sec res-perk-sec', 'data-perks': String(perks.length) }, [perkList]);
 
 
 const nature = section('素質', { class: 'res-sec res-nature', 'data-nature': '' }, [
 el('div', { class: 'res-facts' }, [
-fact('growth', '成長の型', r.growthTypeLabel || ''),
+fact('growth', '成長型', r.growthTypeLabel || ''),
 fact('genius', '天才型', r.genius ? 'あり' : 'なし'),
 ]),
 ]);
@@ -10439,7 +10434,13 @@ body.push(list);
 if (st.armed && byId[st.armed]) group.arm(byId[st.armed]);
 else st.armed = null;
 } else {
-body.push(el('p', { class: 'bk-empty', 'data-empty': '', text: 'まだ選手がいません。引退した選手が、ここに残ります' }));
+
+body.push(
+el('p', { class: 'bk-empty', 'data-empty': '' }, [
+el('span', { class: 'bk-empty-line', text: 'まだ選手がいません。' }),
+el('span', { class: 'bk-empty-line', text: '引退した選手が、ここに残ります' }),
+])
+);
 }
 
 const back = el('button', { type: 'button', class: 'bk-back', 'data-primary': '', 'data-action': 'title' }, [el('span', { 'data-nowrap': '', text: 'タイトルへ戻る' })]);
@@ -10470,6 +10471,423 @@ render: render,
 });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-book.js
+</script>
+<script>
+/* ---- src/ui/screen-howto.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+function findKey(list, key) {
+for (const x of list || []) if (x.key === key) return x;
+return null;
+}
+
+
+
+function pct(rate) {
+return String(Number((rate * 100).toFixed(1))) + '%';
+}
+
+function times(rate) {
+return '×' + String(Number(rate.toFixed(2)));
+}
+
+function growthText(g) {
+return g[0] === g[1] ? '+' + g[0] : '+' + g[0] + '〜' + g[1];
+}
+
+function quote(s) {
+return '「' + s + '」';
+}
+
+
+
+function partNote(c, key) {
+const modes = c.modes;
+const sev = c.injury.severity;
+const light = sev.find((s) => s.nextTrainingRate !== undefined);
+const mid = sev.find((s) => s.noFight);
+const rank = c.gymRank;
+switch (key) {
+case 'growthType':
+return c.growthTypes.map((g) => g.label).join('・') + '。時期（' + c.growthStages.map((s) => s.label).join('・') + '）ごとに倍率が変わる';
+case 'gym':
+return 'ジムの種類と、ジムでの立場（' + [rank.ace, rank.second, rank.buried].map((r) => r.label).join('・') + '）で変わる';
+case 'seniors':
+return '選んだ先輩の成長ボーナス。' + c.seniors.max + '人の合計で最大+' + pct(c.seniors.totalCap);
+case 'mode':
+return modes.map((m) => m.label + times(m.growthRate)).join('・');
+case 'injury':
+return (light ? light.label + 'の次の期' + times(light.nextTrainingRate) : '') + (light && mid ? '、' : '') + (mid ? mid.label + 'の期' + times(mid.trainingRate) : '');
+case 'classChange':
+return '階級を変えた期' + times(c.classShift.changeTrainingRate);
+case 'transfer':
+return 'ジムを移った期' + times(c.gymTransfer.trainingRate);
+case 'age':
+return modes.map((m) => m.label + m.declineStartAge + '歳').join('・') + 'から、年齢とともに下がる';
+case 'trust':
+return '引退勧告を断るたびに' + times(c.training.distrustRate);
+default:
+return '';
+}
+}
+
+
+function extraNote(c, key) {
+const noCeiling = findKey(c.perks.rare, 'noCeiling');
+if (key === 'zone') return 'ゾーンに入る確率：' + c.modes.map((m) => m.label + pct(m.zoneRate)).join('・');
+if (key === 'halved') return noCeiling ? quote(noCeiling.label) + 'があれば半分にならない' : '';
+return '';
+}
+
+
+function severityNote(c, s) {
+if (s.retire) {
+const ending = findKey(c.career.endings, s.retire);
+return 'その場で引退。' + (ending && !ending.saved ? 'この引退は名鑑に残らない' : '');
+}
+const parts = [];
+if (s.noFight) parts.push('次の期は試合がない');
+if (s.nextTrainingRate !== undefined) parts.push('次の期の練習の伸び' + times(s.nextTrainingRate));
+if (s.trainingRate !== undefined) parts.push('練習の伸び' + times(s.trainingRate));
+if (s.rankDelta < 0) parts.push('ランキングが' + -s.rankDelta + 'つ下がる');
+return parts.join('。');
+}
+
+
+
+
+
+
+
+function model(c) {
+const tiers = c.reel.tiers;
+const tierOf = (key) => findKey(tiers, key) || { label: key };
+const normal = c.modes[0];
+const easy = c.modes.filter((m) => m !== normal);
+const sev = c.injury.severity;
+const stop = sev.find((s) => s.retire) || { label: '' };
+const kinds = c.perks.kindLabels;
+const weightMaster = findKey(c.perks.rare, 'weightMaster');
+const weightTrouble = findKey(c.perks.minus, 'weightTrouble');
+const recovery = findKey(c.abilities, 'recovery') || { label: '' };
+const trait = (key) => (findKey(c.weightClassTraits, key) || { label: key }).label;
+const always = c.gyms.filter((g) => g.always);
+const ranked = c.gyms.filter((g) => g.hasRank);
+const unsaved = c.career.endings.filter((e) => !e.saved);
+
+const roles = {
+key: 'roles',
+title: '役の表',
+blocks: [
+{ type: 'text', text: 'リールは' + c.abilities.length + '本（能力1つに1本）。止まった役のぶん、その能力が伸びる' },
+{
+type: 'table',
+key: 'roles',
+head: ['役', '伸び', '確率（' + normal.label + '）'],
+rows: tiers.map((t) => ({ key: t.key, cells: [t.label, growthText(t.growth), pct(t.prob)] })),
+},
+{ type: 'text', text: tierOf(c.reel.hugeTierFrom).label + '以上の確率は、' + easy.map((m) => m.label + times(m.hugeMultiplier)).join('・') },
+{
+type: 'text',
+text: tierOf(c.reel.superFrom).label + '以上が出たリールは、' + pct(c.reel.talentFromReelRate) + 'でその能力の才（' + quote(c.perks.talents[0].label) + 'など）を得る',
+},
+{ type: 'text', text: '能力が' + c.halfGrowthAt + '以上のリールは、伸びに' + times(c.halfGrowthRate) + 'がかかる' },
+],
+};
+
+const rates = {
+key: 'rates',
+title: '倍率の説明',
+blocks: [
+{ type: 'text', text: '役の伸びに、次の倍率がかかる。練習の画面の「伸び×」を押すと、その期の内訳が見られる' },
+{
+type: 'table',
+key: 'rates',
+head: ['倍率', '中身'],
+rows: c.growthParts
+.map((p) => ({ key: p.key, cells: [p.label, partNote(c, p.key)] }))
+.concat(c.growthExtras.map((x) => ({ key: x.key, cells: [x.label, x.effect + '。' + extraNote(c, x.key)] }))),
+},
+{
+type: 'text',
+tone: 'key',
+text: easy.map((m) => m.label).join('・') + 'は王座を獲りやすい代わりに、育つ選手は小粒になる（能力の上限：' + c.modes.map((m) => m.label + m.abilityCap).join('・') + '）',
+},
+],
+};
+
+const perks = {
+key: 'perks',
+title: '特殊能力の一覧',
+blocks: [
+{
+type: 'text',
+text:
+'持てるのは1人' + c.perks.max + 'つまで。選手作成の抽選、' + tierOf(c.reel.superFrom).label + '以上の当たり、節目の開眼、先輩からの継承で手に入る。' +
+kinds.minus + 'は節目ごとに' + pct(c.perks.overcomeRate) + 'で克服して消える',
+},
+{
+type: 'perks',
+groups: [
+{ kind: 'talent', label: kinds.talent, items: c.perks.talents },
+{ kind: 'rare', label: kinds.rare, items: c.perks.rare },
+{ kind: 'minus', label: kinds.minus, items: c.perks.minus },
+].map((g) => ({ kind: g.kind, label: g.label, items: g.items.map((p) => ({ key: p.key, label: p.label, note: p.note || '' })) })),
+},
+],
+};
+
+const weight = {
+key: 'weight',
+title: '階級の選び方',
+blocks: [
+{
+type: 'text',
+text: '軽い階級は' + trait('depth') + 'が厚く、' + trait('worldWall') + 'が低い。重い階級は' + trait('depth') + 'が薄く、' + trait('worldWall') + 'が高い。狙う王座で選ぶ階級が変わる',
+},
+{
+type: 'weights',
+columns: c.weightClassTraits.map((m) => ({ key: m.key, label: m.label })),
+rows: c.weightClasses.map((w) => {
+const values = {};
+for (const m of c.weightClassTraits) values[m.key] = w[m.key];
+return { key: w.key, label: w.label, limitKg: w.limitKg, values: values };
+}),
+},
+{ type: 'text', text: 'バーが長いほど、' + trait('depth') + 'が厚く、' + trait('worldWall') + 'が高く、' + trait('koRate') + 'が出やすい' },
+{
+type: 'text',
+text:
+'選べるのは、体格で決まる適性の階級と、その±' + c.classShift.selectableRange + '階級。適性から外れると、試合と怪我に響く' +
+(weightMaster && weightTrouble ? '（' + quote(weightMaster.label) + 'で減量の響きがなくなり、' + quote(weightTrouble.label) + 'で' + weightTrouble.effect.downPenaltyMultiplier + '倍になる）' : ''),
+},
+{ type: 'text', text: '階級を変えられるのは、プロ転向・昇格・王座を返上して上に挑むとき。1プレイで' + c.classShift.maxChanges + '回まで' },
+],
+};
+
+let starMax = 0;
+for (const g of c.gyms) for (const k of Object.keys(g.stars || {})) if (g.stars[k] > starMax) starMax = g.stars[k];
+const gyms = {
+key: 'gyms',
+title: 'ジムの違い',
+blocks: [
+{
+type: 'text',
+text: '入門のときに、' + c.gymSelect.candidates + 'つの候補から1つ選ぶ' + (always.length ? '（' + always.map((g) => g.label).join('・') + 'は必ず候補に出る）' : ''),
+},
+{
+type: 'gyms',
+stars: c.gymStars.map((s) => ({ key: s.key, label: s.label })),
+max: starMax,
+rows: c.gyms.map((g) => ({ key: g.key, label: g.label, stars: g.stars || {}, trainingNote: g.trainingNote || '', note: g.note || '' })),
+},
+{
+type: 'text',
+text:
+'ジムでの立場（' + [c.gymRank.ace, c.gymRank.second, c.gymRank.buried].map((r) => r.label).join('・') + '）があるのは' + ranked.map((g) => g.label).join('・') +
+'。ほかのジムは全員が' + c.gymRank.ace.label + 'の扱い',
+},
+],
+};
+
+const injury = {
+key: 'injury',
+title: '怪我と' + stop.label,
+blocks: [
+{
+type: 'text',
+text: '試合のあと（' + pct(c.injury.base.fight) + '）と練習のあと（' + pct(c.injury.base.training) + '）に、怪我の抽選がある（基本の確率）。' + recovery.label + 'が高いほど怪我しにくい',
+},
+{
+type: 'table',
+key: 'injury',
+head: ['重さ', '怪我したときの内訳'],
+rows: sev.map((s) => ({ key: s.key, cells: [s.label, pct(s.rate), severityNote(c, s)] })),
+},
+{ type: 'text', text: 'KO負けのあとは' + stop.label + 'が出やすい（' + times(c.injury.severeAfterKoLossMultiplier) + '）' },
+{ type: 'text', text: c.modes.filter((m) => !m.severeInjury).map((m) => m.label).join('・') + 'では、' + stop.label + 'が出ない' },
+],
+};
+
+const save = {
+key: 'save',
+title: '保存の注意',
+blocks: [
+{ type: 'text', text: '引退した選手は、この端末のブラウザに保存されて名鑑に残る。名鑑に残せるのは' + c.storage.maxBoxers + '人まで。いっぱいになったら、名鑑の「削除」でいらない選手を消す' },
+{ type: 'text', text: unsaved.map((e) => e.label).join('・') + 'で引退した選手は、名鑑に残らない' },
+{ type: 'text', text: 'ブラウザのデータを消したり、プライベートブラウズで遊んだりすると、保存は残らない' },
+{ type: 'text', text: '保存はこの端末のこのブラウザだけ。ほかの端末やブラウザとは共有されない' },
+],
+};
+
+return [roles, rates, perks, weight, gyms, injury, save];
+}
+
+ui.howto = { model: model };
+
+function render(root, data, ctx) {
+const el = ui.parts.el;
+const label = ui.parts.label;
+const config = ctx.config;
+const sections = model(config);
+
+function textBlock(b) {
+return el('p', { class: 'hw-text' + (b.tone ? ' hw-text-' + b.tone : ''), 'data-text': b.tone || '', text: b.text });
+}
+
+function tableBlock(b) {
+const grid = el('div', { class: 'hw-table hw-table-' + b.key, 'data-table': b.key, role: 'table' });
+const head = el('div', { class: 'hw-tr hw-thead', role: 'row' });
+for (const h of b.head) head.appendChild(label(h, { class: 'hw-th', role: 'columnheader', 'data-nowrap': '' }));
+grid.appendChild(head);
+for (const r of b.rows) {
+const row = el('div', { class: 'hw-tr', role: 'row', 'data-row': r.key });
+r.cells.forEach((cell, i) => {
+const attrs = { class: 'hw-td hw-td-' + i, role: 'cell', 'data-cell': String(i), text: cell };
+
+if (i === 0 || (b.key === 'roles') || (b.key === 'injury' && i === 1)) attrs['data-nowrap'] = '';
+row.appendChild(el('span', attrs));
+});
+grid.appendChild(row);
+}
+return grid;
+}
+
+function perksBlock(b) {
+const box = el('div', { class: 'hw-perks', 'data-perk-groups': String(b.groups.length) });
+for (const g of b.groups) {
+const list = el('ul', { class: 'hw-perk-list' });
+for (const p of g.items) {
+list.appendChild(
+el('li', { class: 'hw-perk', 'data-perk': p.key, 'data-kind': g.kind }, [
+el('span', { class: 'hw-perk-name hw-perk-' + g.kind, 'data-perk-name': '', 'data-nowrap': '', text: p.label }),
+el('span', { class: 'hw-perk-note', 'data-perk-note': '', text: p.note }),
+])
+);
+}
+box.appendChild(
+el('div', { class: 'hw-perk-group', 'data-perk-group': g.kind }, [
+el('h3', { class: 'hw-perk-head hw-perk-head-' + g.kind, 'data-label': '', 'data-nowrap': '', text: g.label + '（' + g.items.length + '）' }),
+list,
+])
+);
+}
+return box;
+}
+
+
+function weightsBlock(b) {
+const wc = ui.weightCard;
+const list = el('div', { class: 'wc-list hw-weights', 'data-weights': String(b.rows.length) }, [wc.columns(config)]);
+for (const r of b.rows) {
+const nodes = [
+el('span', { class: 'wc-name' }, [
+label(r.label, { class: 'wc-label', 'data-nowrap': '' }),
+el('span', { class: 'wc-sub' }, [el('span', { class: 'wc-kg', 'data-kg': '', 'data-nowrap': '', text: r.limitKg + 'kg' })]),
+]),
+];
+for (const m of b.columns) {
+const value = r.values[m.key];
+const meter = el('span', { class: 'wc-meter', 'data-meter': m.key, 'data-value': String(value), style: '--f:' + wc.position(config, m.key, value) }, [
+el('span', { class: 'wc-bar' }, [el('span', { class: 'wc-fill' })]),
+]);
+if (m.key === 'koRate') meter.appendChild(el('span', { class: 'wc-meter-value', 'data-nowrap': '', text: wc.koText(value) }));
+nodes.push(meter);
+}
+list.appendChild(el('div', { class: 'wc-card hw-weight', 'data-weight': r.key }, nodes));
+}
+return list;
+}
+
+
+function gymsBlock(b) {
+const box = el('div', { class: 'hw-gyms', 'data-gyms': String(b.rows.length) });
+for (const g of b.rows) {
+const stars = el('span', { class: 'gy-stars hw-gym-stars', 'data-stars': '' });
+for (const s of b.stars) {
+if (!(s.key in g.stars)) continue;
+const n = g.stars[s.key];
+const value =
+n === null
+? el('span', { class: 'gy-star-word', 'data-star-word': '', 'data-nowrap': '', text: g.trainingNote || '—' })
+: el('span', { class: 'gy-star-value', 'data-star-count': String(n), 'data-nowrap': '', 'aria-label': n + '/' + b.max }, [
+el('span', { class: 'gy-star-on', text: '★'.repeat(n) }),
+el('span', { class: 'gy-star-off', text: '★'.repeat(Math.max(0, b.max - n)) }),
+]);
+stars.appendChild(el('span', { class: 'gy-star', 'data-star': s.key }, [label(s.label, { class: 'gy-star-name', 'data-nowrap': '' }), value]));
+}
+box.appendChild(
+el('div', { class: 'hw-gym', 'data-gym': g.key }, [
+label(g.label, { class: 'hw-gym-name', 'data-nowrap': '' }),
+stars,
+el('p', { class: 'hw-gym-note', 'data-gym-note': '', text: g.note }),
+])
+);
+}
+return box;
+}
+
+const draw = { text: textBlock, table: tableBlock, perks: perksBlock, weights: weightsBlock, gyms: gymsBlock };
+
+const list = el('div', { class: 'hw-list scroll', 'data-list': '' });
+sections.forEach((s, i) => {
+const sec = el('section', { class: 'hw-sec hw-sec-' + s.key, 'data-section': s.key }, [
+el('h2', { class: 'hw-head', 'data-label': '', 'data-nowrap': '', 'data-heading': '' }, [
+el('span', { class: 'hw-num', 'aria-hidden': 'true', text: String(i + 1) }),
+el('span', { class: 'hw-head-text', 'data-heading-text': '', text: s.title }),
+]),
+]);
+for (const b of s.blocks) sec.appendChild(draw[b.type](b));
+list.appendChild(sec);
+});
+
+const wrap = el('div', { class: 'howto', 'data-sections': String(sections.length) });
+let done = false;
+const back = el('button', { type: 'button', class: 'hw-back', 'data-primary': '', 'data-action': 'title' }, [el('span', { 'data-nowrap': '', text: '戻る' })]);
+back.addEventListener('click', () => {
+if (done || !wrap.isConnected) return;
+done = true;
+ui.game.toTitle();
+});
+wrap.appendChild(ui.parts.header('遊び方', null));
+wrap.appendChild(list);
+wrap.appendChild(el('div', { class: 'hw-foot' }, [back]));
+root.appendChild(wrap);
+}
+
+ui.addScreen('howto', {
+data: function () {
+return null;
+},
+render: render,
+});
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-howto.js
 </script>
 </body>
 </html>

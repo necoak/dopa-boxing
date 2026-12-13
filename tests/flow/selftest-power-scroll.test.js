@@ -9,7 +9,10 @@
 // - 違反なし：全項目に合格する（変更が、隠れた「削除」を誤って数えないこと）
 // - 主ボタンを隠す（一覧の中の「削除」が、見える中でいちばん下になる）→ V1 が不合格（箱の中でも、見えているボタンは数える）
 // - 箱の外のいちばん下に2回押しのボタンを足す → V1 が不合格
-// 既知の抜け（直すかは dev-ui と PO が決める）：.scroll の中の position:fixed の2回押しのボタンは、箱の外にあるとして数えない。
+// T-217 で2つの抜けをふさいだ（D-077）。抜けがふさがったままであることを、次の2つで確かめる：
+// - .scroll の中の position:fixed の2回押しのボタンは、箱に切られない（表示領域の下に見えている）ので数える
+// - overflow が効いていない .scroll（overflow が visible。.scroll は目印のクラスで、overflow は各画面の CSS が持つ。overflow-x が visible でないと overflow-y の visible は auto になるので、両方 visible にする）は
+//   中身を切らないので、箱の外にはみ出したボタンも、表示領域に見えていれば数える
 // ブラウザは tools/shot.mjs を通して起動する。Chrome がないときは skip（合格ではない）。
 
 const test = require('node:test');
@@ -29,6 +32,8 @@ const ITEM = 'いちばん下のボタンが主ボタン（V1）';
 
 const CASES = [
   { key: 'hide', what: '主ボタンを隠す（一覧の「削除」がいちばん下になる）', js: "var p = app.querySelector('[data-primary]'); p.removeAttribute('data-primary'); p.style.display = 'none'", expect: /いちばん下が2回押しのボタン: button\.bk-del/ },
+  { key: 'fixed-in-scroll', what: '一覧（.scroll）の中の position:fixed の2回押しのボタンを足す（箱に切られず、画面のいちばん下に見える）', js: "var box = app.querySelector('.scroll'); var b = document.createElement('button'); b.style.cssText = 'position:fixed;left:0;bottom:0;width:100px;height:48px;opacity:0;border:0;padding:0'; b.setAttribute('data-confirm', ''); box.appendChild(b)", expect: /いちばん下が2回押しのボタン: button/ },
+  { key: 'visible-scroll', what: '一覧（.scroll）の overflow を効かなくして（overflow: visible・高さを小さく）主ボタンを隠す（箱の外にはみ出した「削除」が画面に見える）', js: "var box = app.querySelector('.scroll'); box.style.overflow = 'visible'; box.style.maxHeight = '60px'; var p = app.querySelector('[data-primary]'); p.removeAttribute('data-primary'); p.style.display = 'none'", expect: /いちばん下が2回押しのボタン: button\.bk-del/ },
   { key: 'outside', what: '箱の外のいちばん下に2回押しのボタンを足す', js: "add('button', 'position:fixed;left:0;bottom:0;width:100px;height:48px;opacity:0;border:0;padding:0', { 'data-confirm': '' })", expect: /いちばん下が2回押しのボタン: button/ },
 ];
 

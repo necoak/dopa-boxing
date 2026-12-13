@@ -39,7 +39,7 @@
 //   - 「スピン」を押すと、game.act(data, spin, { screen: 'practice', draft: { stopped: true } }) で、スピンのあとの状態を
 //     （局面が何であっても）まず practice の「止まったリール」（data-step="stopped"）で描く
 //   - 止まったリールを見せたら、タップなしで game.proceed(data) で本来の局面の画面へ進む（局面 term なら次の期の practice。
-//     止まる局面ならその画面、画面がまだなければ「準備中」）。待ち時間は Dopa.ui.timing の 'practice'（src/ui/timing.js。
+//     止まる局面ならその画面）。待ち時間は Dopa.ui.timing の 'practice'（src/ui/timing.js。
 //     動きを減らす設定のときは短い）。見せている途中に「スピン」を押すと、待たずにすぐ進む（スピンはかけない。二重に進まない）
 //   - 自動で進むのは、進行が画面を移して描いたとき（Dopa.ui.game.live(data)）だけ。?screen= で直接開いた見本は止まったまま（K3）
 //   - 試合のある期（その期のイベントに fightStarted がある。T-211）は、止まったリールのあと、本来の局面の画面の前に

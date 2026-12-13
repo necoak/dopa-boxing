@@ -80,7 +80,8 @@
     return '×' + String(Number(Number(rate).toFixed(4)));
   }
 
-  // せりふを読点・句点のあとで区切り、区切りの中では折らない（狭い幅で「潮｜時」のように言葉の途中で折れないように。見せ方だけ）
+  // せりふと理由の文を読点・句点のあとで区切り、区切りの中では折らない（狭い幅で「潮｜時」「ト｜レーナー」のように言葉の途中で
+  // 折れないように。word-break: auto-phrase の効かない WebKit でも同じに折れる。理由の文は T-217 から。見せ方だけ）
   function phrases(sentence) {
     return sentence.split(/(?<=[。、])/).map((part) => ui.parts.el('span', { class: 'ad-phrase', text: part }));
   }
@@ -115,7 +116,7 @@
     // 勧める理由（config.career.advice.conditions の note。王者への勧告は view.current.note）
     const reasons = el('div', { class: 'ad-reasons', 'data-reasons': '' });
     const reasonRow = (key, text) =>
-      el('div', { class: 'ad-reason', 'data-reason': key }, [label('理由', { class: 'ad-reason-tag', 'data-nowrap': '' }), el('span', { class: 'ad-reason-text', 'data-reason-text': '', text: text })]);
+      el('div', { class: 'ad-reason', 'data-reason': key }, [label('理由', { class: 'ad-reason-tag', 'data-nowrap': '' }), el('span', { class: 'ad-reason-text', 'data-reason-text': '' }, phrases(text))]);
     if (champion) {
       reasons.appendChild(reasonRow((c.reasons && c.reasons[0]) || 'champion', c.note || ''));
     } else {

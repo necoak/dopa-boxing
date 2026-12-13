@@ -120,7 +120,12 @@
     if (!want) {
       if (armed.length) return '構えていないのに data-armed があります';
       if (note && note.hasAttribute('data-armed-text')) return '構えていないのに注意の文が替わっています';
-      return { ok: true, detail: '構えなし' };
+      // 構える前の注意の文は、ある2回押しのボタンだけを言う（T-217。勇退する がないのに「勇退」と言わない）
+      if (note) {
+        const has = { 返上: !!ctx.root.querySelector('[data-choice="moveUp"]'), 勇退: !!ctx.root.querySelector('[data-choice="retire"]') };
+        for (const w of Object.keys(has)) if ((text(note).indexOf(w) >= 0) !== has[w]) return '注意の文「' + text(note) + '」と2回押しのボタン（' + w + '）が合っていません';
+      }
+      return { ok: true, detail: '構えなし：' + text(note) };
     }
     if (armed.length !== 1 || armed[0].getAttribute('data-choice') !== want) return '構えたボタンが ' + want + ' ではありません';
     if (!note || !note.hasAttribute('data-armed-text') || text(note).indexOf('もう一度押すと') !== 0) return '注意の文が構えた形に替わっていません';

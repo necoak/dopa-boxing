@@ -1,7 +1,8 @@
 // 入口の動き（T-201 の完了条件2・5。持ち主：e2e）
 // - ?screen= なしで開くと title が出る。知らない ?screen=zzz は title を出して #app[data-screen-unknown="zzz"] を立てる
 // - タイトルのボタン：「はじめる」はモード選択（mode）へ移る（T-203）。「選手名鑑」は選手名鑑（book）へ移る（T-216。名鑑の中の動きは
-//   flow.e2e.mjs の flow book が見る）。ほかのボタンはまだ行き先がなく、押しても画面は変わらない（遊び方は T-217、前回と同じ設定では M3）。
+//   flow.e2e.mjs の flow book が見る）。「遊び方」は遊び方（howto）へ移る（T-217。中の動きは flow.e2e.mjs の flow howto が見る）。
+//   ほかのボタンはまだ行き先がなく、押しても画面は変わらない（前回と同じ設定では M3）。
 //   どれも例外も console.error も出ない
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
@@ -55,9 +56,9 @@ test('entry unknown screen', async ({ app, browser }) => {
   expect([...r.problems, ...net]).toEqual([]);
 });
 
-// 「はじめる」は mode へ、「選手名鑑」は book へ移り（T-216）、ほかのボタンは押しても何も起きない。見本 returning で「前回と同じ設定で」も押す。
+// 「はじめる」は mode へ、「選手名鑑」は book へ（T-216）、「遊び方」は howto へ移り（T-217）、ほかのボタンは押しても何も起きない。見本 returning で「前回と同じ設定で」も押す。
 // ボタンごとに開き直す（押す順に左右されない）。「はじめる」の先の流れは flow.e2e.mjs が見る
-const MOVES = { はじめる: 'mode', 選手名鑑: 'book' };
+const MOVES = { はじめる: 'mode', 選手名鑑: 'book', 遊び方: 'howto' };
 for (const t of [{ name: 'entry title buttons', query: 'screen=title' }, { name: 'entry title-returning buttons', query: 'screen=title&preset=returning' }]) {
   test(t.name, async ({ app, browser, screen }) => {
     const net = await guard(browser);

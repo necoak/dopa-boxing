@@ -234,6 +234,29 @@
   // ただし、その画面の主ボタン（[data-primary]）自身の確かめは数えない。
   // 2回押しのボタンには必ず [data-confirm] を付ける
   var BTN_SELECTOR = 'button, [role="button"]';
+
+  // 箱（box。node の祖先）が node を切るか（T-217）。箱の overflow-y が visible なら切らない。
+  // node から箱まで祖先をたどり、position:fixed があれば切られない（表示領域が基準）。position:absolute なら、基準の祖先
+  // （position が static でないいちばん近い祖先）が箱そのものか箱の中にあるときだけ切られ（box.contains は箱そのものも真）、
+  // その祖先からたどり直す
+  function clippedBy(node, box) {
+    if (getComputedStyle(box).overflowY === 'visible') return false;
+    var cur = node;
+    while (cur && cur !== box) {
+      var pos = getComputedStyle(cur).position;
+      if (pos === 'fixed') return false;
+      if (pos === 'absolute') {
+        var base = cur.parentElement;
+        while (base && getComputedStyle(base).position === 'static') base = base.parentElement;
+        if (!base || !box.contains(base)) return false;
+        cur = base;
+        continue;
+      }
+      cur = cur.parentElement;
+    }
+    return cur === box;
+  }
+
   ui.bottomActionProblems = function (root) {
     var bad = [];
     if (!root) return bad;
@@ -247,10 +270,14 @@
       // 画面に出ていない（スクロールする箱の中で切れている）ボタンは、指が届く「いちばん下」ではない
       if (r.bottom > window.innerHeight + EPSILON_PX || r.top < -EPSILON_PX) continue;
       // 中だけが縦に動く箱（.scroll）の中のボタンは、箱の枠で切って見る（T-216）。箱の外にはみ出して隠れている部分は
-      // 指が届かない（箱の下の主ボタンの裏にある）。全部が箱の外なら見ない。一部が見えていれば、見えている部分の下端で比べる
+      // 指が届かない（箱の下の主ボタンの裏にある）。全部が箱の外なら見ない。一部が見えていれば、見えている部分の下端で比べる。
+      // 切るのは、箱が本当に中身を切っているときだけ（T-217）：箱の計算された overflow-y が visible でなく（.scroll は目印のクラスで、
+      // overflow は各画面の CSS が持つ）、ボタンが箱の切る範囲に入っている（position:fixed のもの、箱の外の祖先を基準にした
+      // position:absolute のものは、箱に切られない。clippedBy）
       var bottom = r.bottom;
       var hidden = false;
       for (var box = node.parentElement ? node.parentElement.closest('.scroll') : null; box; box = box.parentElement ? box.parentElement.closest('.scroll') : null) {
+        if (!clippedBy(node, box)) continue;
         var b = box.getBoundingClientRect();
         if (r.top >= b.bottom - EPSILON_PX || r.bottom <= b.top + EPSILON_PX) { hidden = true; break; }
         if (b.bottom < bottom) bottom = b.bottom;

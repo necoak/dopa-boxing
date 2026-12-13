@@ -85,6 +85,8 @@ const ALLOW = [
   ['screen-seniors.js', 'KO', '戦績「N勝N敗N分 NKO」の単位'],
   ['selftest-seniors.js', 'KO', '戦績の単位（画面の文と突き合わせる期待値の一部）'],
   ['screen-seniors.js', '特殊能力', '先輩のカードの「特殊能力」欄の見出し（種類の名前ではない）'],
+  ['screen-result.js', '特殊能力', '結果カードの項目名（企画書の言い方。種類の名前を引く表ではない。D-078 (1)）'],
+  ['screen-result.js', '成長型', '結果カードの項目名（企画書の言い方。成長型の内訳の行の名前ではない。D-078 (1)）'],
   ['screen-seniors.js', '先輩', '「先輩N人と進む」の文の部品（内訳の行の名前 growthParts の seniors とは別の文）'],
   ['selftest-seniors.js', '先輩', '上と同じ文の期待値の部品'],
   ['screen-fight.js', '相手', 'ラウンドの行の「相手がダウンした」印の主語（試合の相手の呼び方 opponentLabel を引く場所ではない。呼び方は config.fight.kinds から引く）'],

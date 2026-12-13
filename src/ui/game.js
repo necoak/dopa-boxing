@@ -33,7 +33,7 @@
 //   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
 //   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）
 //   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
-//   Dopa.ui.game.openOutside(name)  エンジンの外の画面（選手名鑑 book。T-216）を既定の状態で開く（タイトルの「選手名鑑」）。
+//   Dopa.ui.game.openOutside(name)  エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を既定の状態で開く（タイトルの「選手名鑑」「遊び方」）。
 //                                   toTitle と同じく、エンジンの状態を手放し、起動が立てた目印を外してから開く
 //   Dopa.ui.game.screenFor(phase)   局面に対応する画面名（docs/api.md 4節の表。画面がまだなくても名前は返す）
 //   Dopa.ui.game.current()          最後に frame で作った data（検査用）
@@ -46,8 +46,7 @@
 // シード（docs/api.md 3節「create の options」）：?seed=N（整数）があればそれ、なければ起動のたびに作る。
 // ?screen= で直接開いた画面の既定の状態は、開くたびに同じ見た目にするため、?seed= がなければ PRESET_SEED を使う。
 //
-// まだ画面のない局面に進んだら「準備中」の受け皿を出す（#app[data-screen-unknown="局面の名前"] を立て、
-// data-screen は外す。listScreens() には登録しない。T-217 で消す）。
+// どの局面にも画面がある（T-217 で「準備中」の受け皿を消した）。画面のない局面に進んだら、それは作りの誤りなので例外にする。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -144,51 +143,22 @@
     doc.documentElement.removeAttribute('data-preset');
   }
 
-  // 状態の局面の画面を描く。画面がまだなければ「準備中」。saved は前の data から持ち越す保存した選手（あれば）。
+  // 状態の局面の画面を描く。saved は前の data から持ち越す保存した選手（あれば）。
   // opts（act から。T-208）：screen があれば局面の画面の代わりにその画面へ、draft があれば data.draft に足す
   function go(state, events, saved, opts) {
     const data = frame(state, events);
     if (saved) data.saved = saved;
     if (opts && opts.draft) data.draft = opts.draft;
     moved.add(data);
-    const root = doc.getElementById('app');
-    clearMarks(root);
     let name = (opts && opts.screen) || screenFor(state.phase);
     // 勇退（T-215）：局面 result に着いた操作のイベントに勇退（retired の ending が honorable）があれば、結果カードの前に
     // 勇退の画面 honor を出す（docs/api.md 4節）。honor の「次へ」は proceed(data, { screen: 'result' }) で結果カードへ
     if (!(opts && opts.screen) && state.phase === 'result' && honorable(events) && ui.hasScreen(HONOR)) name = HONOR;
-    if (name && ui.hasScreen(name)) {
-      ui.show(name, data, null);
-      return data;
-    }
-    pending(root, data);
+    // どの局面にも画面がある（T-217）。ないのは作りの誤り（局面の表と画面の登録が食い違っている）
+    if (!name || !ui.hasScreen(name)) throw new Error('局面に画面がありません: ' + state.phase);
+    clearMarks(doc.getElementById('app'));
+    ui.show(name, data, null);
     return data;
-  }
-
-  // 「準備中」の受け皿（T-217 で消す）。主ボタンは置かない（流れのテストは data-screen-unknown で止まる）
-  function pending(root, data) {
-    const el = ui.parts.el;
-    const phase = data.view.phase;
-    root.textContent = '';
-    root.removeAttribute('data-screen');
-    root.setAttribute('data-screen-unknown', phase);
-    const box = el('div', { class: 'pending' }, [
-      el('h1', { class: 'pending-title', 'data-label': '', 'data-nowrap': '', text: '準備中' }),
-      el('p', { class: 'pending-text', text: 'この画面はまだできていません' }),
-      el('p', { class: 'pending-phase', 'data-nowrap': '', text: phase }),
-    ]);
-    const menu = el('div', { class: 'pending-menu' });
-    const back = find(data, (a) => a.type === 'back');
-    if (back) {
-      const b = el('button', { type: 'button', class: 'pending-btn', 'data-action': 'back' }, [el('span', { 'data-nowrap': '', text: '戻る' })]);
-      b.addEventListener('click', () => act(data, back));
-      menu.appendChild(b);
-    }
-    const t = el('button', { type: 'button', class: 'pending-btn', 'data-action': 'title' }, [el('span', { 'data-nowrap': '', text: 'タイトルへ' })]);
-    t.addEventListener('click', toTitle);
-    menu.appendChild(t);
-    box.appendChild(menu);
-    root.appendChild(box);
   }
 
   function find(data, test) {
@@ -246,7 +216,7 @@
     ui.open(TITLE);
   }
 
-  // エンジンの外の画面（選手名鑑 book。T-216）を既定の状態（def.data）で開く。タイトルの「選手名鑑」から来る。
+  // エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を既定の状態（def.data）で開く。タイトルの「選手名鑑」「遊び方」から来る。
   // toTitle と同じく、エンジンの状態を手放し、起動が立てた目印（見本・知らない画面）を外してから開く
   function openOutside(name) {
     last = null;

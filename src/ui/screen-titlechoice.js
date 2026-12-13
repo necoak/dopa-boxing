@@ -126,7 +126,11 @@
     const changeAction = change && actionOf('changeClass');
     const retireAction = retire && actionOf('retire');
     const anyConfirm = !!(moveUpAction || retireAction);
-    const plainNote = anyConfirm ? '返上と勇退は、2回押して決める' : '';
+    // 2回押しのボタンのあるものだけを言う（T-217。勇退する がない titlechoice:three では「返上は、…」）
+    const confirmNames = [];
+    if (moveUpAction) confirmNames.push('返上');
+    if (retireAction) confirmNames.push('勇退');
+    const plainNote = anyConfirm ? confirmNames.join('と') + 'は、2回押して決める' : '';
     const note = el('p', { class: 'tc-note', 'data-confirm-note': '', text: plainNote });
     // 構えたボタンごとの注意の文（勇退の先の引退の形は、試しにかけた先の view.ending）
     const armedText = (key) => {

@@ -1,4 +1,4 @@
-/* 画面に共通の部品（T-203。src/ui/parts.js）と、「準備中」の受け皿（src/ui/game.js。T-217 で消す）。 */
+/* 画面に共通の部品（T-203。src/ui/parts.js）。「準備中」の受け皿は T-217 で消した。 */
 
 /* 画面の上の行：「戻る」と見出し */
 .parts-head {
@@ -183,54 +183,4 @@
 
 @media (max-width: 340px) {
   .nt { padding-left: 10px; padding-right: 10px; }
-}
-
-/* 「準備中」の受け皿（画面がまだない局面。T-217 で消す） */
-.pending {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: 24px 20px 12px;
-  text-align: center;
-}
-
-.pending-title {
-  margin: auto 0 8px;
-  font-size: var(--fs-head);
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.pending-text { margin: 0; color: var(--ink-weak); }
-
-.pending-phase {
-  margin: 4px 0 auto;
-  color: var(--ink-weak);
-  font-size: var(--fs-label);
-  white-space: nowrap;
-}
-
-.pending-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pending-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--tap-min);
-  height: 48px;
-  margin: 0;
-  padding: 0 12px;
-  border: 2px solid var(--line);
-  border-radius: 10px;
-  background: var(--canvas);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  cursor: pointer;
 }

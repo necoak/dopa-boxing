@@ -48,7 +48,11 @@
 // カードの「削除」で移り、並べ替えで外れ、構えたボタンをもう一度押すとその選手が消える（通算の記録も出し直す。localStorage には触らない）。
 // title の「選手名鑑」→ book（M2 は0人）、「タイトルへ戻る」→ title（見本の目印・知らない画面の目印は外れる）。どちらも続けて2回押しても1回だけ移る。
 // 一覧だけが中で縦に動き、主ボタンと通算の記録は下・上に見えたまま。
-// 基準画像は撮らない（見た目は screens.e2e.mjs が見る。flow result layout・flow t214 armed fit・flow book layout は証拠の画像を attempt の screenshots/ に撮る）
+// T-217：遊び方 howto（エンジンの外の画面）。7つの見出しが企画書17節の順で全部あり、表の値（役・倍率・特殊能力・階級・ジム・怪我・保存の上限）は
+// config のまま（期待値は e2e の側で config から書く）、傷病の言い方と内部の点数の言葉がない。title の「遊び方」→ howto、「戻る」→ title
+// （開き方4通り。見本の目印・知らない画面の目印は外れる）。二重押しは1回だけ（名鑑と合わせても1回）。一覧だけが中で縦に動き、「戻る」は下に見えたまま。
+// 「準備中」の受け皿はもうない（listScreens() が「画面の名前」の表の22個、どの局面にも画面がある）。
+// 基準画像は撮らない（見た目は screens.e2e.mjs が見る。flow result layout・flow t214 armed fit・flow book layout・flow howto layout は証拠の画像を attempt の screenshots/ に撮る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, SHORT_VIEWPORT, guard, waitReady } from './support.mjs';
@@ -5608,4 +5612,392 @@ test('flow book layout', async ({ app, browser }) => {
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// ---- T-217 遊び方 howto と、「準備中」の受け皿を消したこと ----
+
+// 遊び方の7つの節（企画書17節「画面一覧」の遊び方の順）と見出しの文。怪我の節の見出しは D-078 (2) で認めた「怪我とドクターストップ」
+const HOWTO_SECTIONS = [
+  ['roles', '役の表'],
+  ['rates', '倍率の説明'],
+  ['perks', '特殊能力の一覧'],
+  ['weight', '階級の選び方'],
+  ['gyms', 'ジムの違い'],
+  ['injury', '怪我とドクターストップ'],
+  ['save', '保存の注意'],
+];
+// 企画書14節の文（T-217 の完了条件1）
+const HOWTO_KEY_SENTENCE = '接待・超接待は王座を獲りやすい代わりに、育つ選手は小粒になる';
+// 画面に出してはいけない言葉：内部の点数（K9・D-068）と、傷病の言い方（CLAUDE.md「具体的な傷病名を画面に出さない」・D-053・D-066）。
+// config.injury.labels の値はそのまま、ほかに e2e の側で傷病の言葉を書く
+const HOWTO_NG_WORDS = ['試合力', '評価', 'ライン', '骨折', '打撲', 'カット', '肋骨', '頭部', '眼窩', '網膜', '脳', '靭帯', '脱臼', '捻挫', '裂傷'];
+
+// 遊び方の目印と、表の値（config から e2e の側で書いた期待値との食い違い）を読む。Dopa.ui.howto.model は使わない。
+// 書き方（確率は0.1%の単位で「20.2%」、伸びは「+2〜3」か「+1」、倍率は「×0.5」）は e2e の側で書く
+const readHowto = (browser) => browser.evaluate(({ sections, sentence, ng }) => {
+  const app = document.getElementById('app');
+  const C = globalThis.Dopa.config;
+  const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const pct = (r) => `${Math.round(r * 1000) / 10}%`;
+  const growth = (g) => (g[0] === g[1] ? `+${g[0]}` : `+${g[0]}〜${g[1]}`);
+  const rows = (key) => Array.from(app.querySelectorAll(`[data-table="${key}"] [data-row]`)).map((r) => ({ key: r.getAttribute('data-row'), cells: Array.from(r.querySelectorAll('[data-cell]')).map(t) }));
+  const bad = [];
+  // 7つの節と見出し
+  const secs = Array.from(app.querySelectorAll('.hw-list [data-section]'));
+  const heads = secs.map((s) => [s.getAttribute('data-section'), t(s.querySelector('[data-heading-text]'))]);
+  // 役の表：役の名前・伸び・確率（通常）が config.reel.tiers のまま。見出しの列は「役・伸び・確率（通常のモード名）」
+  const head = Array.from(app.querySelectorAll('[data-table="roles"] [role="columnheader"]')).map(t);
+  const wantHead = ['役', '伸び', `確率（${C.modes[0].label}）`];
+  if (head.join('|') !== wantHead.join('|')) bad.push(`役の表の見出しが「${head.join('・')}」（${wantHead.join('・')} のはず）`);
+  const roles = rows('roles');
+  const wantRoles = C.reel.tiers.map((x) => ({ key: x.key, cells: [x.label, growth(x.growth), pct(x.prob)] }));
+  if (JSON.stringify(roles) !== JSON.stringify(wantRoles)) bad.push(`役の表が ${JSON.stringify(roles)}（config からは ${JSON.stringify(wantRoles)}）`);
+  // 倍率の説明：行の名前と並びが config.growthParts → config.growthExtras。添える行の中身は effect から始まる。モードの行に各モードの伸びの倍率
+  const rates = rows('rates');
+  const wantRates = [...C.growthParts, ...C.growthExtras].map((x) => `${x.key}:${x.label}`);
+  if (rates.map((r) => `${r.key}:${r.cells[0]}`).join('|') !== wantRates.join('|')) bad.push(`倍率の行が ${rates.map((r) => `${r.key}:${r.cells[0]}`).join('|')}（config からは ${wantRates.join('|')}）`);
+  for (const r of rates) if (!r.cells[1]) bad.push(`倍率の行「${r.cells[0]}」の中身が空`);
+  for (const x of C.growthExtras) {
+    const r = rates.find((y) => y.key === x.key);
+    if (!r || !r.cells[1].startsWith(x.effect)) bad.push(`倍率の行「${x.label}」が「${r && r.cells[1]}」（「${x.effect}」で始まるはず）`);
+  }
+  const modeRow = rates.find((r) => r.key === 'mode');
+  for (const m of C.modes) if (!modeRow || !modeRow.cells[1].includes(`${m.label}×${m.growthRate}`)) bad.push(`モードの行に「${m.label}×${m.growthRate}」がない`);
+  const keyText = t(app.querySelector('[data-section="rates"] [data-text="key"]'));
+  if (!keyText.startsWith(sentence)) bad.push(`企画書14節の文が「${keyText}」`);
+  for (const m of C.modes) if (!keyText.includes(`${m.label}${m.abilityCap}`)) bad.push(`能力の上限「${m.label}${m.abilityCap}」がない`);
+  // 特殊能力の一覧：種類ごとの見出しが config.perks.kindLabels、名前と説明が config.perks の talents・rare・minus の並びのまま
+  const perkCount = {};
+  for (const [kind, list] of [['talent', C.perks.talents], ['rare', C.perks.rare], ['minus', C.perks.minus]]) {
+    const g = app.querySelector(`[data-perk-group="${kind}"]`);
+    if (!g) {
+      bad.push(`特殊能力の組 ${kind} がない`);
+      continue;
+    }
+    if (!t(g.querySelector('[data-label]')).startsWith(C.perks.kindLabels[kind])) bad.push(`特殊能力の組の見出しが「${t(g.querySelector('[data-label]'))}」`);
+    const got = Array.from(g.querySelectorAll('[data-perk]')).map((p) => `${p.getAttribute('data-perk')}:${t(p.querySelector('[data-perk-name]'))}:${t(p.querySelector('[data-perk-note]'))}`);
+    const want = list.map((p) => `${p.key}:${p.label}:${p.note || ''}`);
+    if (got.join('|') !== want.join('|')) bad.push(`特殊能力（${kind}）が ${got.join('|')}（config からは ${want.join('|')}）`);
+    for (const p of list) if (!p.note) bad.push(`特殊能力「${p.label}」に config の説明がない`);
+    perkCount[kind] = got.length;
+  }
+  if (!t(app.querySelector('[data-section="perks"] .hw-text')).includes(`${C.perks.max}つまで`)) bad.push(`持てる数（${C.perks.max}）がない`);
+  // 階級の選び方：階級の並び・名前・上限の体重、3つの違い（config.weightClassTraits の列）の値が config.weightClasses のまま
+  const weights = Array.from(app.querySelectorAll('[data-weight]'));
+  const gotW = weights.map((w) => `${w.getAttribute('data-weight')}:${t(w.querySelector('.wc-label'))}:${t(w.querySelector('[data-kg]'))}:${C.weightClassTraits.map((m) => { const e = w.querySelector(`[data-meter="${m.key}"]`); return e ? e.getAttribute('data-value') : '-'; }).join(',')}`);
+  const wantW = C.weightClasses.map((w) => `${w.key}:${w.label}:${w.limitKg}kg:${C.weightClassTraits.map((m) => String(w[m.key])).join(',')}`);
+  if (gotW.join('|') !== wantW.join('|')) bad.push(`階級の行が ${gotW.join('|')}（config からは ${wantW.join('|')}）`);
+  // ジムの違い：ジムの並び・名前・★4項目（★のない練習は trainingNote）・ひとことが config.gyms のまま
+  const gyms = Array.from(app.querySelectorAll('[data-gym]'));
+  const gotG = gyms.map((g) => `${g.getAttribute('data-gym')}:${t(g.querySelector('.hw-gym-name'))}:${C.gymStars.map((s) => {
+    const cell = g.querySelector(`[data-star="${s.key}"]`);
+    if (!cell) return '-';
+    const n = cell.querySelector('[data-star-count]');
+    return n ? n.getAttribute('data-star-count') : t(cell.querySelector('[data-star-word]'));
+  }).join(',')}:${t(g.querySelector('[data-gym-note]'))}`);
+  const wantG = C.gyms.map((g) => `${g.key}:${g.label}:${C.gymStars.map((s) => (g.stars[s.key] === null ? g.trainingNote : String(g.stars[s.key]))).join(',')}:${g.note || ''}`);
+  if (gotG.join('|') !== wantG.join('|')) bad.push(`ジムの行が ${gotG.join('|')}（config からは ${wantG.join('|')}）`);
+  // 怪我：重さの行の並び・言い方・内訳の確率が config.injury.severity のまま、効き方の文がある。基本の確率（試合・練習）
+  const sev = rows('injury');
+  const gotS = sev.map((r) => `${r.key}:${r.cells[0]}:${r.cells[1]}:${r.cells[2] ? 'あり' : '空'}`);
+  const wantS = C.injury.severity.map((s) => `${s.key}:${s.label}:${pct(s.rate)}:あり`);
+  if (gotS.join('|') !== wantS.join('|')) bad.push(`怪我の重さの行が ${gotS.join('|')}（config からは ${wantS.join('|')}）`);
+  const lead = t(app.querySelector('[data-section="injury"] .hw-text'));
+  for (const k of ['fight', 'training']) if (!lead.includes(pct(C.injury.base[k]))) bad.push(`怪我の基本の確率（${k}：${pct(C.injury.base[k])}）がない：「${lead}」`);
+  // 保存の注意：名鑑に残せる人数
+  if (!t(app.querySelector('[data-section="save"]')).includes(`${C.storage.maxBoxers}人まで`)) bad.push(`保存の上限（${C.storage.maxBoxers}人まで）がない`);
+  // 画面に出してはいけない言葉
+  const all = app.textContent;
+  const words = [...Object.values(C.injury.labels), ...ng].filter((w) => all.includes(w));
+  const prim = Array.from(app.querySelectorAll('[data-primary]'));
+  return {
+    screen: app.getAttribute('data-screen'),
+    unknown: app.getAttribute('data-screen-unknown'),
+    preset: document.documentElement.getAttribute('data-preset'),
+    sections: secs.length,
+    heads,
+    headsOk: JSON.stringify(heads) === JSON.stringify(sections),
+    counts: { roles: roles.length, rates: rates.length, perks: perkCount, weights: weights.length, gyms: gyms.length, severity: sev.length },
+    bad,
+    words,
+    primaries: prim.length,
+    primary: prim.length === 1 ? `${prim[0].getAttribute('data-action')}:${t(prim[0])}` : null,
+    game: !!globalThis.Dopa.ui.game.current(),
+    html: app.outerHTML,
+  };
+}, { sections: HOWTO_SECTIONS, sentence: HOWTO_KEY_SENTENCE, ng: HOWTO_NG_WORDS });
+
+// T-217 の完了条件1・2・5・D-078 (2)(3)：?screen=howto の中身。7つの見出しが企画書17節の順で全部あり（4環境とも）、
+// 表の値（役の名前・伸び・確率、倍率の行、特殊能力の名前と説明、階級の値、ジムの★、怪我の重さと確率、保存の上限）は config のまま
+// （期待値は e2e の側で config から書く。Dopa.ui.howto.model は使わない）。企画書14節の文がある。傷病の言い方と内部の点数の言葉が画面にない。
+// 主ボタンは「戻る」1つ。エンジンのゲームは作らない。待っても自動では進まない。
+// 見出しは、一覧を動かしてその節を出すと、一覧の枠の中で1行に切れずに見える（下の節は最初の1画面に入らない）
+test('flow howto shown', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(`${PAGE}?screen=howto`);
+  await waitReady(browser);
+  const h = await readHowto(browser);
+  const C = await browser.evaluate(() => {
+    const c = globalThis.Dopa.config;
+    return { tiers: c.reel.tiers.length, rates: c.growthParts.length + c.growthExtras.length, perks: { talent: c.perks.talents.length, rare: c.perks.rare.length, minus: c.perks.minus.length }, weights: c.weightClasses.length, gyms: c.gyms.length, severity: c.injury.severity.length };
+  });
+  expect.soft({ screen: h.screen, unknown: h.unknown, preset: h.preset, primaries: h.primaries, primary: h.primary, game: h.game }, 'howto：開いた画面').toEqual({
+    screen: 'howto', unknown: null, preset: null, primaries: 1, primary: 'title:戻る', game: false,
+  });
+  expect.soft(h.heads, 'howto：7つの節と見出し（企画書17節の順）').toEqual(HOWTO_SECTIONS);
+  expect.soft(h.counts, 'howto：表の行の数（config の数）').toEqual({ roles: C.tiers, rates: C.rates, perks: C.perks, weights: C.weights, gyms: C.gyms, severity: C.severity });
+  expect.soft(h.bad, 'howto：表の値が config と食い違うもの').toEqual([]);
+  expect.soft(h.words, 'howto：画面に出ている傷病の言い方・内部の点数の言葉').toEqual([]);
+  // 見出しを1つずつ一覧の中に出して、見えるか（一覧の枠の中、1行、切れない）を測る
+  const seen = await browser.evaluate(() => {
+    const list = document.querySelector('#app .hw-list');
+    const out = [];
+    for (const sec of document.querySelectorAll('#app .hw-list [data-section]')) {
+      const head = sec.querySelector('[data-heading]');
+      const text = sec.querySelector('[data-heading-text]');
+      list.scrollTop = Math.max(0, list.scrollTop + head.getBoundingClientRect().top - list.getBoundingClientRect().top - 4);
+      const l = list.getBoundingClientRect();
+      const r = head.getBoundingClientRect();
+      const tr = text.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(text).lineHeight) || parseFloat(getComputedStyle(head).lineHeight);
+      out.push({
+        key: sec.getAttribute('data-section'),
+        inList: r.top >= l.top - 0.5 && r.bottom <= l.bottom + 0.5 && r.left >= l.left - 0.5 && r.right <= l.right + 0.5,
+        lines: Math.round(tr.height / lh),
+        clipped: text.scrollWidth > text.clientWidth + 0.5 || head.scrollWidth > head.clientWidth + 0.5,
+        visible: getComputedStyle(text).visibility !== 'hidden' && tr.width > 0 && tr.height > 0,
+      });
+    }
+    list.scrollTop = 0;
+    return out;
+  });
+  expect.soft(seen.filter((s) => !s.inList || s.lines !== 1 || s.clipped || !s.visible), 'howto：一覧の中に出しても見えない・1行でない・切れる見出し').toEqual([]);
+  expect.soft(seen.map((s) => s.key), 'howto：測った見出し').toEqual(HOWTO_SECTIONS.map((s) => s[0]));
+  await expectStill(browser, readHowto, 'howto', 'howto');
+  expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
+});
+
+// T-217 の完了条件3【動き】：タイトルの「遊び方」→ howto、遊び方の主ボタン「戻る」→ title。行き来を2回繰り返せる。開き方ごとに：
+// - ?screen=title、?screen= なし（本物の起動）、?screen=title&preset=returning（見本の目印 <html data-preset> は遊び方へ移ると外れる）、
+//   知らない ?screen=zzz（title に立った data-screen-unknown は遊び方へ移ると外れる）
+// - ?screen=howto の「戻る」→ title
+// 遊び方に移ってもエンジンのゲームは作らない。URL は変わらない。
+// 二重押し：title の「遊び方」を続けて2回 click しても game.openOutside は1回、遊び方の「戻る」を続けて2回 click しても game.toTitle は1回。
+// 名鑑と合わせて1回だけ：title の「遊び方」と「選手名鑑」を続けて click しても openOutside は1回（先に押したほうへ移る）
+const HOWTO_ENTRIES = [
+  { open: 'screen=title', preset: null },
+  { open: '', preset: null },
+  { open: 'screen=title&preset=returning', preset: 'returning' },
+  { open: 'screen=zzz', preset: null, unknown: 'zzz' },
+];
+test('flow howto title', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  const marksOf = () => browser.evaluate(() => ({
+    screen: document.getElementById('app').getAttribute('data-screen'),
+    unknown: document.getElementById('app').getAttribute('data-screen-unknown'),
+    preset: document.documentElement.getAttribute('data-preset'),
+    search: location.search,
+  }));
+  for (const e of HOWTO_ENTRIES) {
+    const where = `?${e.open || '（なし）'}`;
+    await app.open(`${PAGE}${e.open ? `?${e.open}` : ''}`);
+    await waitReady(browser);
+    const m0 = await marksOf();
+    expect.soft({ screen: m0.screen, unknown: m0.unknown }, `${where}：開いた直後`).toEqual({ screen: 'title', unknown: e.unknown || null });
+    if (e.preset === 'returning') expect.soft(m0.preset, `${where}：開いた直後の見本の目印`).toBe('returning');
+    for (let round = 1; round <= 2; round += 1) {
+      await tap(browser, '#app [data-action="howto"]', `${where}：title の「遊び方」（${round}回目）`);
+      const h = await readHowto(browser);
+      const m = await marksOf();
+      expect.soft({
+        screen: h.screen, unknown: h.unknown, preset: h.preset, sections: h.sections, headsOk: h.headsOk, bad: h.bad,
+        primaries: h.primaries, primary: h.primary, game: h.game, search: m.search,
+      }, `${where}：「遊び方」を押したあと（${round}回目）`).toEqual({
+        screen: 'howto', unknown: null, preset: null, sections: HOWTO_SECTIONS.length, headsOk: true, bad: [],
+        primaries: 1, primary: 'title:戻る', game: false, search: m0.search,
+      });
+      if (round === 1) await expectStill(browser, readHowto, 'howto', `${where}：遊び方`);
+      await tap(browser, '#app [data-primary][data-action="title"]', `${where}：遊び方の「戻る」（${round}回目）`);
+      const t = await marksOf();
+      const btns = await browser.evaluate(() => Array.from(document.querySelectorAll('#app button')).map((b) => b.textContent.trim()));
+      expect.soft({ screen: t.screen, unknown: t.unknown, preset: t.preset, search: t.search, howto: btns.includes('遊び方') }, `${where}：「戻る」のあと（${round}回目）`).toEqual({
+        screen: 'title', unknown: null, preset: null, search: m0.search, howto: true,
+      });
+    }
+    problems.push(...(await look(browser)).problems);
+  }
+  // 見本 howto の「戻る」→ title
+  await app.open(`${PAGE}?screen=howto`);
+  await waitReady(browser);
+  await tap(browser, '#app [data-primary][data-action="title"]', 'howto の「戻る」');
+  const s = await marksOf();
+  expect.soft({ screen: s.screen, unknown: s.unknown, preset: s.preset }, 'howto の「戻る」のあと').toEqual({ screen: 'title', unknown: null, preset: null });
+  problems.push(...(await look(browser)).problems);
+
+  // 二重押し
+  const DOUBLE = [
+    { open: 'screen=title', selector: '#app [data-action="howto"]', fn: 'openOutside', to: 'howto' },
+    { open: 'screen=howto', selector: '#app [data-primary][data-action="title"]', fn: 'toTitle', to: 'title' },
+  ];
+  for (const d of DOUBLE) {
+    await app.open(`${PAGE}?${d.open}`);
+    await waitReady(browser);
+    const c = await clickCount(browser, d.selector, d.fn, 2);
+    await pause(300);
+    const m = await marksOf();
+    expect.soft({ ...c, screen: m.screen }, `${d.open}：${d.selector} を続けて2回押す（game.${d.fn} は1回だけ）`).toEqual({ found: true, calls: 1, screen: d.to });
+    problems.push(...(await look(browser)).problems);
+  }
+  // 名鑑と合わせて1回だけ：「遊び方」→「選手名鑑」、「選手名鑑」→「遊び方」の順に続けて click する
+  for (const order of [['howto', 'book'], ['book', 'howto']]) {
+    await app.open(`${PAGE}?screen=title`);
+    await waitReady(browser);
+    const c = await browser.evaluate((names) => {
+      const g = globalThis.Dopa.ui.game;
+      const btns = names.map((n) => document.querySelector(`#app [data-action="${n}"]`));
+      if (btns.some((b) => !b)) return { found: false, calls: [] };
+      const orig = g.openOutside;
+      const calls = [];
+      g.openOutside = function (...args) {
+        calls.push(args[0]);
+        return orig.apply(this, args);
+      };
+      try {
+        for (const b of btns) b.click();
+      } finally {
+        g.openOutside = orig;
+      }
+      return { found: true, calls };
+    }, order);
+    await pause(300);
+    const m = await marksOf();
+    expect.soft({ ...c, screen: m.screen }, `title の「${order[0]}」と「${order[1]}」を続けて押す（openOutside は先の1回だけ）`).toEqual({ found: true, calls: [order[0]], screen: order[0] });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-217 の完了条件3・見本の表・K1〜K10：ページは縦にも横にも動かず、中身の一覧（.hw-list.scroll）だけが中で縦に動く。
+// 主ボタン「戻る」は一覧の外の下に見えていて、主ボタンより下に見えるものがない。中身は1画面に収まらない（下の節は動かして見る）。
+// 一覧をホイールでいちばん下まで動かしても、主ボタンと見出し「遊び方」の位置は変わらず、最後の節（保存の注意）の下端が一覧の中に見える。
+// いちばん下まで動かしたあとでも「戻る」で title へ戻る。証拠の画像（基準画像ではない）を attempt の screenshots/ に撮る
+test('flow howto layout', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const measure = () => browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const list = app.querySelector('.hw-list');
+    const primary = app.querySelector('[data-primary]');
+    const title = app.querySelector('h1') || app.querySelector('header');
+    const lastSec = Array.from(app.querySelectorAll('[data-section]')).pop();
+    const box = (n) => {
+      const r = n.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) };
+    };
+    const inView = (n) => {
+      const r = n.getBoundingClientRect();
+      return r.top >= -0.5 && r.left >= -0.5 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5;
+    };
+    const l = list.getBoundingClientRect();
+    const pb = primary.getBoundingClientRect();
+    const last = lastSec.getBoundingClientRect();
+    const below = Array.from(app.querySelectorAll('*')).filter((n) => {
+      if (n === primary || primary.contains(n) || n.contains(primary) || list.contains(n)) return false;
+      const r = n.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= pb.bottom - 0.5;
+    }).length;
+    return {
+      viewport: `${innerWidth}x${innerHeight}`,
+      isScroll: list.classList.contains('scroll'),
+      overflowY: getComputedStyle(list).overflowY,
+      listScrolls: list.scrollHeight > list.clientHeight + 1,
+      scrollTop: list.scrollTop,
+      atEnd: list.scrollTop >= list.scrollHeight - list.clientHeight - 1,
+      pageV: document.documentElement.scrollHeight > innerHeight || window.scrollY !== 0,
+      pageH: document.documentElement.scrollWidth > innerWidth,
+      primary: box(primary),
+      title: title ? box(title) : null,
+      titleText: title ? title.textContent.trim() : null,
+      primaryInView: inView(primary),
+      titleInView: title ? inView(title) : false,
+      listAbovePrimary: l.bottom <= pb.top + 0.5,
+      primaryInList: list.contains(primary),
+      lastSecKey: lastSec.getAttribute('data-section'),
+      lastInList: last.top >= l.top - 0.5 && last.bottom <= l.bottom + 0.5,
+      lastEndInList: last.bottom <= l.bottom + 0.5 && last.bottom > l.top,
+      below,
+    };
+  });
+  await app.open(`${PAGE}?screen=howto`);
+  await waitReady(browser);
+  const m0 = await measure();
+  const where = `howto（${m0.viewport}）`;
+  expect.soft({
+    isScroll: m0.isScroll, scrollable: m0.overflowY === 'auto' || m0.overflowY === 'scroll', scrollTop: m0.scrollTop, listScrolls: m0.listScrolls,
+    pageV: m0.pageV, pageH: m0.pageH, primaryInView: m0.primaryInView, titleInView: m0.titleInView, titleText: m0.titleText,
+    listAbovePrimary: m0.listAbovePrimary, primaryInList: m0.primaryInList, below: m0.below, lastSecKey: m0.lastSecKey, lastInList: m0.lastInList,
+  }, `${where}：一覧が中で縦に動く形で、ページは動かず、見出しと主ボタンが見えていて、最後の節は最初の1画面に入らない`).toEqual({
+    isScroll: true, scrollable: true, scrollTop: 0, listScrolls: true,
+    pageV: false, pageH: false, primaryInView: true, titleInView: true, titleText: '遊び方',
+    listAbovePrimary: true, primaryInList: false, below: 0, lastSecKey: 'save', lastInList: false,
+  });
+  const at = await browser.evaluate(() => {
+    const r = document.querySelector('#app .hw-list').getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + Math.min(r.height / 2, 60)) };
+  });
+  await browser.mouse.move(at.x, at.y);
+  await browser.mouse.wheel(0, 400);
+  await pause(200);
+  const mid = await measure();
+  expect.soft({ moved: mid.scrollTop > 0, primary: mid.primary, title: mid.title, pageV: mid.pageV }, `${where}：ホイールで1回動かしたあと`).toEqual({ moved: true, primary: m0.primary, title: m0.title, pageV: false });
+  for (let i = 0; i < 80; i += 1) await browser.mouse.wheel(0, 400);
+  await pause(300);
+  const m1 = await measure();
+  expect.soft({
+    atEnd: m1.atEnd, lastEndInList: m1.lastEndInList, pageV: m1.pageV, pageH: m1.pageH, primary: m1.primary, title: m1.title, primaryInView: m1.primaryInView, below: m1.below,
+  }, `${where}：いちばん下まで動かしたあと（主ボタンと見出しの位置は変わらない）`).toEqual({
+    atEnd: true, lastEndInList: true, pageV: false, pageH: false, primary: m0.primary, title: m0.title, primaryInView: true, below: 0,
+  });
+  await app.screenshot(`howto-bottom-${m1.viewport}`);
+  await tap(browser, '#app [data-primary][data-action="title"]', `${where}：いちばん下まで動かしたあとの「戻る」`);
+  expect.soft((await look(browser)).screen, `${where}：いちばん下まで動かしたあとの「戻る」で着いた画面`).toBe('title');
+  expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
+});
+
+// T-217 の完了条件4：「準備中」の受け皿を消した。
+// - listScreens() が docs/backlog.md M2「画面の名前」の表の22個と同じ（並びは問わない）
+// - docs/api.md 4節の表のどの局面（phase）にも、登録された画面がある（Dopa.ui.game.screenFor(phase) が listScreens() にある）
+// - 「準備中」の受け皿の見た目（.pending の CSS）が1枚に残っていない
+// （主ボタンだけで歩く流れのテストは、どのシードでも「準備中」#app[data-screen-unknown] に着かないことを、別に確かめている）
+const SCREEN_NAMES = ['title', 'mode', 'create', 'created', 'weight', 'classchange', 'seniors', 'gym', 'gymrank', 'practice', 'fight', 'protest', 'promote', 'milestone', 'injury', 'transfer', 'titlechoice', 'advice', 'honor', 'result', 'book', 'howto'];
+const PHASES = ['mode', 'create', 'created', 'weightClass', 'seniors', 'gym', 'rankAnnounce', 'term', 'proTest', 'promote', 'titleChoice', 'advice', 'injury', 'milestone', 'classChange', 'transfer', 'result'];
+test('flow no pending', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await app.open(PAGE);
+  await waitReady(browser);
+  const r = await browser.evaluate((phases) => {
+    const ui = globalThis.Dopa.ui;
+    const screens = ui.listScreens();
+    const pendingCss = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules = [];
+      try {
+        rules = Array.from(sheet.cssRules || []);
+      } catch (e) {
+        pendingCss.push(`読めない: ${e.message}`);
+      }
+      for (const rule of rules) if (rule.selectorText && /\.pending/.test(rule.selectorText)) pendingCss.push(rule.selectorText);
+    }
+    return {
+      screens,
+      noScreen: phases.filter((p) => !screens.includes(ui.game.screenFor(p)) || !ui.hasScreen(ui.game.screenFor(p))).map((p) => `${p}→${ui.game.screenFor(p)}`),
+      pendingCss,
+      pendingEl: document.querySelectorAll('.pending').length,
+    };
+  }, PHASES);
+  expect.soft(r.screens.length, 'listScreens() の数').toBe(22);
+  expect.soft([...r.screens].sort(), 'listScreens()（「画面の名前」の表の22個）').toEqual([...SCREEN_NAMES].sort());
+  expect.soft(r.noScreen, '画面のない局面').toEqual([]);
+  expect.soft({ css: r.pendingCss, el: r.pendingEl }, '「準備中」の受け皿の見た目').toEqual({ css: [], el: 0 });
+  expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
 });

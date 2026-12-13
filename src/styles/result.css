@@ -229,6 +229,9 @@
   text-wrap: pretty;
 }
 
+/* 折れてよい欄の中の、名前ごとの折れない箱（T-217。折れるのは箱と箱の間だけ。WebKit でも名前の途中で折れない） */
+.res-chip { display: inline-block; }
+
 /* 4. 称号の小札 */
 .res-badges {
   display: flex;

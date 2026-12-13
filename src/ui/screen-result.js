@@ -14,7 +14,7 @@
 //   ここまでが最初の1画面（幅390×高さ844）に入る。下は中の箱を動かして読む（基準画像には写らない。自己テストが「項目が全部ある」を見る）
 //   5. 能力：総合（view.result.total・totalRank）と全能力（view.result.abilities の label・rank・value）
 //   6. 特殊能力（view.result.perks の label。種類は kind。種類ごとの色は先輩選択のカードと同じ形）
-//   7. 素質：成長の型（view.result.growthTypeLabel）と天才型か
+//   7. 素質：成長型（view.result.growthTypeLabel）と天才型か
 //   8. ランキングの推移（view.result.rankHistory の pos をそのまま「N位」。0 は圏外〔config.career.ranking.stages の先頭〕。
 //      王座のある行は王座の表示名〔config.career.titles の label〕を添える。pos は足し引きしない。期の呼び方は view にないので出さない）
 //   9. 王座戦と防衛戦の結果（view.result.fights のうち titleAtStake のある試合。試合の名前・結果・ラウンド・相手。
@@ -61,11 +61,23 @@
 
     const section = (name, attrs, children) =>
       el('section', Object.assign({ class: 'res-sec' }, attrs || {}), [el('h2', { class: 'res-sec-head', 'data-label': '', 'data-nowrap': '', text: name })].concat(children));
-    const fact = (key, name, value, wrap) =>
-      el('div', { class: 'res-fact', 'data-fact': key }, [
-        label(name, { class: 'res-fact-name', 'data-nowrap': '' }),
-        el('span', Object.assign({ class: 'res-fact-value' + (wrap ? ' res-fact-wrap' : ''), 'data-fact-value': '' }, wrap ? {} : { 'data-nowrap': '' }, { text: value })),
-      ]);
+    // value は文字列か、折れない箱の並び（配列。chips が作る。折れてよい欄だけ）
+    const fact = (key, name, value, wrap) => {
+      const attrs = Object.assign({ class: 'res-fact-value' + (wrap ? ' res-fact-wrap' : ''), 'data-fact-value': '' }, wrap ? {} : { 'data-nowrap': '' });
+      const node = Array.isArray(value) ? el('span', attrs, value) : el('span', Object.assign(attrs, { text: value }));
+      return el('div', { class: 'res-fact', 'data-fact': key }, [label(name, { class: 'res-fact-name', 'data-nowrap': '' }), node]);
+    };
+    // 折れてよい欄（階級とジムの履歴、ジムの名前と種類）を、名前ごとの折れない箱（.res-chip）に分ける（T-217。WebKit で
+    // 「曙プロモ｜ーション」のように名前の途中で折れないように。折れるのは箱と箱の間だけ）。履歴は「A → B」の「→ B」を1つの箱にし、
+    // 箱の間に空白を置く（文字は「A → B」のまま）。見せ方だけ
+    const chips = (pieces, history) => {
+      const out = [];
+      pieces.forEach((p, i) => {
+        if (history && i) out.push(global.document.createTextNode(' '));
+        out.push(el('span', { class: 'res-chip', text: (history && i ? ARROW.trim() + ' ' : '') + p }));
+      });
+      return out;
+    };
 
     // 1. 名前と二つ名、評価のランク、作成モードと天才型
     const mode = findKey(config.modes, r.mode);
@@ -100,8 +112,8 @@
     const career = section('経歴', { class: 'res-sec res-career', 'data-career': '' }, [
       el('div', { class: 'res-facts' }, [
         fact('style', 'スタイル', r.styleLabel || ''),
-        fact('weight', '階級', classes.join(ARROW), classes.length > 1),
-        fact('gym', 'ジム', gyms ? gyms.join(ARROW) : (gym.name || '') + '（' + (gym.label || '') + '）', true),
+        fact('weight', '階級', classes.length > 1 ? chips(classes, true) : classes.join(ARROW), classes.length > 1),
+        fact('gym', 'ジム', gyms ? chips(gyms, true) : chips([gym.name || '', '（' + (gym.label || '') + '）'], false), true),
         fact('age', '引退時の年齢', r.age + '歳'),
         fact('record', '通算戦績', card.recordText(r.record)),
         fact('best', '最高位', r.bestTitleLabel || ''),
@@ -141,12 +153,13 @@
     const perkList = el('div', { class: 'res-perks' });
     for (const p of perks) perkList.appendChild(el('span', { class: 'res-perk res-perk-' + p.kind, 'data-perk': p.key, 'data-kind': p.kind, 'data-nowrap': '', text: p.label }));
     if (!perks.length) perkList.appendChild(el('span', { class: 'res-none', 'data-perk-none': '', 'data-nowrap': '', text: 'なし' }));
-    const perkSec = section('特殊能力（' + perks.length + '）', { class: 'res-sec res-perk-sec', 'data-perks': String(perks.length) }, [perkList]);
+    // 見出しは企画書の言い方「特殊能力」（T-217 で戻した。数は札の数で見える）
+    const perkSec = section('特殊能力', { class: 'res-sec res-perk-sec', 'data-perks': String(perks.length) }, [perkList]);
 
-    // 7. 素質（成長の型と天才型か）
+    // 7. 素質（成長型と天才型か。項目名は企画書の言い方「成長型」。T-217 で戻した）
     const nature = section('素質', { class: 'res-sec res-nature', 'data-nature': '' }, [
       el('div', { class: 'res-facts' }, [
-        fact('growth', '成長の型', r.growthTypeLabel || ''),
+        fact('growth', '成長型', r.growthTypeLabel || ''),
         fact('genius', '天才型', r.genius ? 'あり' : 'なし'),
       ]),
     ]);
