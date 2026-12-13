@@ -1913,3 +1913,216 @@ test('T-209 quit', async ({ app, browser }) => {
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
 });
+
+// ---- T-210 練習（3） ----
+
+// 「伸び×」と内訳の様子（画面と state と、最後の操作のイベント〔game.events〕の growthDetail から）。
+// expected は、parts のうち 1.0 でないもの（total を除く）。成長型が判明する前は、成長型の行をいつも「？」で出す
+const detailNow = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const page = app.querySelector(':scope > .screen');
+  const g = globalThis.Dopa.ui.game;
+  const v = g.view();
+  const rate = app.querySelector('[data-action="detail"]');
+  const face = rate ? rate.querySelector('.practice-rate-face') : null;
+  const panel = app.querySelector('[data-detail]');
+  const close = app.querySelector('[data-action="detail-close"]');
+  const reels = app.querySelector('.practice-reels');
+  const abil = app.querySelector('.practice-abilities');
+  const spin = app.querySelector('[data-primary]');
+  const rect = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, w: b.width, h: b.height }; };
+  // 押す所の中で、ほかの物に隠れている高さ（px）。左右のまん中の縦の線の上を、矩形の内側の整数の行ごとに指で押して、
+  // その要素に当たらない行を数える（矩形の上下の端の、1px に満たない端数の行は数えない。ブラウザが当たり判定の矩形を
+  // px に丸めるので、端数の行は隣の要素に当たることがある）。押す所の矩形の大きさ（44px以上）は別に見る
+  const coveredPx = (el) => {
+    if (!el) return null;
+    const b = el.getBoundingClientRect();
+    const x = Math.round((b.left + b.right) / 2);
+    let n = 0;
+    for (let y = Math.ceil(b.top); y < Math.floor(b.bottom); y++) { const hit = document.elementFromPoint(x, y); if (!hit || !el.contains(hit)) n++; }
+    return n;
+  };
+  const ev = (g.events || []).filter((e) => e && e.type === 'growthDetail')[0] || null;
+  const parts = ev && ev.parts ? ev.parts : null;
+  const growthKnown = v.boxer.growthType !== null && v.boxer.growthType !== undefined;
+  const expected = {};
+  if (parts) {
+    Object.keys(parts).forEach((k) => {
+      if (k === 'total' || typeof parts[k] !== 'number') return;
+      if (k === 'growthType' && !growthKnown) expected[k] = '？';
+      else if (parts[k] !== 1) expected[k] = parts[k];
+    });
+  }
+  const rows = {};
+  if (panel) panel.querySelectorAll('[data-part]').forEach((r) => {
+    const val = r.querySelector('[data-part-value]');
+    rows[r.getAttribute('data-part')] = val ? val.textContent : null;
+  });
+  return {
+    at: app.getAttribute('data-screen'),
+    busy: !!page && page.hasAttribute('data-busy'),
+    rates: app.querySelectorAll('[data-action="detail"]').length,
+    expanded: rate ? rate.getAttribute('aria-expanded') : null,
+    open: !!panel && !panel.hasAttribute('hidden') && panel.getBoundingClientRect().height > 0,
+    flag: g.practiceDetail,
+    growthKnown,
+    total: parts ? parts.total : null,
+    expected,
+    rows,
+    rate: rect(rate),
+    face: rect(face),
+    close: rect(close),
+    panel: rect(panel),
+    reels: rect(reels),
+    abil: rect(abil),
+    spin: rect(spin),
+    rateCovered: coveredPx(rate),
+    closeCovered: !!panel && !panel.hasAttribute('hidden') ? coveredPx(close) : null,
+    scrollH: document.documentElement.scrollHeight,
+    innerH: innerHeight,
+    scrollW: document.documentElement.scrollWidth,
+    innerW: innerWidth,
+  };
+});
+
+// 倍率の文字（「×1.08」）を数に戻す（「？」はそのまま）
+const timesValue = (s) => (s === '？' ? s : s && s[0] === '×' ? Number(s.slice(1)) : NaN);
+
+// 開いた内訳の行が、parts のうち 1.0 でないものと合計だけか（値も合っているか）
+function expectRows(d, label) {
+  const keys = Object.keys(d.expected).sort();
+  expect.soft(Object.keys(d.rows).filter((k) => k !== 'total').sort(), `${label}: 内訳の行（parts のうち 1.0 でないもの）`).toEqual(keys);
+  for (const k of keys) {
+    const want = d.expected[k] === '？' ? '？' : Number(d.expected[k].toFixed(2));
+    expect.soft(timesValue(d.rows[k]), `${label}: ${k} の値（${d.rows[k]}）`).toBe(want);
+  }
+  expect.soft(timesValue(d.rows.total), `${label}: 合計（${d.rows.total}）`).toBe(Number(d.total.toFixed(2)));
+}
+
+// 開け閉めで、画面の高さと、まわりの物（リール、能力一覧、スピン）の場所が変わらないか
+function expectSameLayout(a, b, label) {
+  expect.soft(b.scrollH, `${label}: 画面の高さ`).toBe(a.scrollH);
+  for (const k of ['reels', 'abil', 'spin', 'rate']) {
+    expect.soft(b[k] && b[k].top, `${label}: ${k} の上端`).toBe(a[k] && a[k].top);
+    expect.soft(b[k] && b[k].h, `${label}: ${k} の高さ`).toBe(a[k] && a[k].h);
+  }
+}
+
+// 「伸び×」か「閉じる」を押して、内訳が開く・閉じるのを確かめる。画面ごと描き直さず、state も変えない
+async function toggleDetail(browser, selector, wantOpen, label) {
+  await keepState(browser);
+  await markPainted(browser);
+  await tapAtCenter(browser, selector);
+  expect.soft(await waitPainted(browser, 300), `${label}: 押して画面ごと描き直した`).toBe(null);
+  expect.soft(await sameState(browser), `${label}: 押して state が変わった`).toBe(true);
+  const d = await detailNow(browser);
+  expect.soft(d.open, `${label}: 内訳が${wantOpen ? '開く' : '閉じる'}`).toBe(wantOpen);
+  expect.soft(d.flag, `${label}: game.practiceDetail`).toBe(wantOpen);
+  expect.soft(d.expanded, `${label}: aria-expanded`).toBe(wantOpen ? 'true' : 'false');
+  expect.soft(d.at, `${label}: 画面`).toBe('practice');
+  return d;
+}
+
+// 押す所の大きさ（「伸び×」は見た目22px・押す所44px以上。「閉じる」も44px以上）
+function expectTapSizes(d, label) {
+  expect.soft(d.rate && Math.min(d.rate.w, d.rate.h) >= 44, `${label}: 「伸び×」の押す所が44px以上（${d.rate && d.rate.w}×${d.rate && d.rate.h}）`).toBe(true);
+  expect.soft(d.face && d.face.h >= 20 && d.face.h <= 24, `${label}: 「伸び×」の見た目の高さが約22px（${d.face && d.face.h}）`).toBe(true);
+  expect.soft(d.rateCovered, `${label}: 「伸び×」の押す所（44px）のうち、ほかの物に隠れている高さ（px）`).toBe(0);
+}
+
+// T-210 の完了条件3【動き】：「伸び×」を押すと内訳が開き、もう一度押すか「閉じる」で閉じる。内訳は parts のうち 1.0 でないものと合計。
+// 成長型が判明する前は成長型の行が「？」。押す所は44px以上。開いても画面の高さが変わらない（360×560 でも1画面）
+test('T-210 growth detail', async ({ app, browser }) => {
+  const net = await guard(browser);
+
+  // 閉じた見本：「伸び×」で開く → もう一度で閉じる → 開く →「閉じる」で閉じる
+  for (const preset of ['stopped', 'buried', 'zone', 'nofight', 'lottery', 'decline']) {
+    const label = `practice:${preset}`;
+    await openPreset(app, browser, 'practice', preset);
+    const closed = await detailNow(browser);
+    expect.soft(closed.rates, `${label}: 「伸び×」の数`).toBe(1);
+    if (closed.rates !== 1) continue;
+    expect.soft(closed.open, `${label}: 開いた時点では閉じている`).toBe(false);
+    expect.soft(closed.flag, `${label}: game.practiceDetail`).toBe(false);
+    expect.soft(closed.expanded, `${label}: aria-expanded`).toBe('false');
+    expectTapSizes(closed, label);
+
+    const opened = await toggleDetail(browser, '#app [data-action="detail"]', true, `${label} 1回目`);
+    expectRows(opened, label);
+    expect.soft(opened.growthKnown, `${label}: プロの見本は成長型が判明している`).toBe(true);
+    expect.soft(opened.panel && opened.reels && opened.panel.top >= opened.reels.top - 0.5 && opened.panel.bottom <= opened.reels.bottom + 0.5,
+      `${label}: 内訳はリールの上に重なる（リールの枠の中）`).toBe(true);
+    expect.soft(opened.close && Math.min(opened.close.w, opened.close.h) >= 44, `${label}: 「閉じる」の押す所が44px以上（${opened.close && opened.close.w}×${opened.close && opened.close.h}）`).toBe(true);
+    expect.soft(opened.closeCovered, `${label}: 「閉じる」の押す所のうち、ほかの物に隠れている高さ（px）`).toBe(0);
+    expectTapSizes(opened, `${label}（開いたあと）`);
+    expectSameLayout(closed, opened, `${label} 開いた`);
+
+    const again = await toggleDetail(browser, '#app [data-action="detail"]', false, `${label} もう一度押す`);
+    expectSameLayout(closed, again, `${label} もう一度押して閉じた`);
+    await toggleDetail(browser, '#app [data-action="detail"]', true, `${label} また開く`);
+    const byClose = await toggleDetail(browser, '#app [data-action="detail-close"]', false, `${label}「閉じる」`);
+    expectSameLayout(closed, byClose, `${label}「閉じる」で閉じた`);
+  }
+
+  // 開いた見本：practice:detail（成長型が判明。行がいちばん多い）と practice:detail-unknown（高1秋。成長型が「？」）
+  for (const [preset, known] of [['detail', true], ['detail-unknown', false]]) {
+    const label = `practice:${preset}`;
+    await openPreset(app, browser, 'practice', preset);
+    const opened = await detailNow(browser);
+    expect.soft(opened.open, `${label}: 開いた見た目`).toBe(true);
+    expect.soft(opened.flag, `${label}: game.practiceDetail`).toBe(true);
+    expect.soft(opened.growthKnown, `${label}: 成長型が判明しているか`).toBe(known);
+    expectRows(opened, label);
+    if (known) {
+      expect.soft(Object.keys(opened.rows).length - 1 >= 7, `${label}: 内訳の行が7行以上（${Object.keys(opened.rows).length - 1}）`).toBe(true);
+      expect.soft(opened.rows.growthType, `${label}: 成長型の行は倍率`).not.toBe('？');
+    } else {
+      expect.soft(opened.rows.growthType, `${label}: 成長型の行は「？」`).toBe('？');
+    }
+    expectTapSizes(opened, label);
+    const closed = await toggleDetail(browser, '#app [data-action="detail-close"]', false, `${label}「閉じる」`);
+    expectSameLayout(opened, closed, `${label} 閉じた`);
+    await toggleDetail(browser, '#app [data-action="detail"]', true, `${label} また開く`);
+    await toggleDetail(browser, '#app [data-action="detail"]', false, `${label} もう一度押す`);
+  }
+
+  // 本物の流れ：practice（高1春。成長型はまだ）で「スピン」→ タップなしで次の期へ。前の期の結果の「伸び×」を開くと、
+  // 成長型の行が「？」。開いたまま「スピン」を押すと、内訳は閉じる（スピンで閉じる。game.js）
+  await openPreset(app, browser, 'practice');
+  expect.soft((await detailNow(browser)).rates, 'practice（スピンの前）は「伸び×」がない').toBe(0);
+  await press(browser, '#app [data-primary]');
+  expect.soft(await waitNotBusy(browser, 5000), 'スピンのあと、タップなしで次の期へ').not.toBe(null);
+  let d = await detailNow(browser);
+  expect.soft(d.rates, '次の期の練習に、前の期の「伸び×」がある').toBe(1);
+  if (d.rates === 1) {
+    expect.soft(d.growthKnown, '高1は成長型がまだ').toBe(false);
+    d = await toggleDetail(browser, '#app [data-action="detail"]', true, '流れ: 開く');
+    expectRows(d, '流れ');
+    expect.soft(d.rows.growthType, '流れ: 成長型の行は「？」').toBe('？');
+    await press(browser, '#app [data-primary]');
+    const shown = await detailNow(browser);
+    if (shown.busy) expect.soft(shown.flag, '流れ: スピンで閉じる（見せている間）').toBe(false);
+    expect.soft(await waitNotBusy(browser, 5000), '流れ: 2回目のスピンのあと、次の期へ').not.toBe(null);
+    d = await detailNow(browser);
+    expect.soft(d.open, '流れ: 2回目のスピンのあとは閉じている').toBe(false);
+    expect.soft(d.flag, '流れ: game.practiceDetail').toBe(false);
+  }
+
+  // 360×560：開いても1画面（縦にも横にもはみ出さない）。開く前と高さが同じ
+  await browser.setViewport({ width: 360, height: 560 });
+  for (const preset of ['detail', 'detail-unknown', 'stopped', 'decline']) {
+    const label = `360×560 practice:${preset}`;
+    await openPreset(app, browser, 'practice', preset);
+    const first = await detailNow(browser);
+    expect.soft(first.scrollH <= first.innerH, `${label}: 1画面（${first.scrollH} / ${first.innerH}）`).toBe(true);
+    expect.soft(first.scrollW <= first.innerW, `${label}: 横にはみ出さない`).toBe(true);
+    const sel = first.open ? '#app [data-action="detail-close"]' : '#app [data-action="detail"]';
+    const other = await toggleDetail(browser, sel, !first.open, `${label} 開け閉め`);
+    expect.soft(other.scrollH <= other.innerH, `${label}: 開け閉めのあとも1画面（${other.scrollH} / ${other.innerH}）`).toBe(true);
+    expectSameLayout(first, other, label);
+    expectTapSizes(other, label);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
