@@ -1656,8 +1656,22 @@
     view.seniorBonus = u().round(st.seniorBonus || 0, 4); // E3
     view.condition = conditionOf(st); // E4
     if (st.phase === 'advice' && view.current) Object.assign(view.current, adviceExtras(st, view.current)); // E2
+    if (st.phase === 'classChange' && view.current) Object.assign(view.current, classChangeExtras(st, view.current)); // T-205
     return view;
   };
+
+  // T-205：階級の変更の画面に足すもの（残りの回数と、昇格のときの昇格先の級の表示名）。
+  // 画面で config.classShift.maxChanges − career.classChanges を引き算しないように（M2 の K5）
+  function classChangeExtras(st, current) {
+    const max = cfg().classShift.maxChanges;
+    const used = st.career ? st.career.classChanges : 0;
+    const out = { left: Math.max(0, max - used), max };
+    if (current.at === 'promote') {
+      const def = Dopa.career.classDef(current.to);
+      out.toLabel = def ? def.label : null;
+    }
+    return out;
+  }
 
   // E4：次の spin で進む期に効くと決まっているもの（docs/api.md 7節の表の順）
   function conditionOf(st) {
