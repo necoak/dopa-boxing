@@ -65,3 +65,36 @@
     font-size: var(--fs-min);
   }
 }
+
+/* ---- モードの印（T-204。D-066） ---- */
+/* 選ぶと引き直しを1回使う、または選べない理由の1行 */
+.mode-choice-mark {
+  display: block;
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--blue);
+}
+
+.btn-primary .mode-choice-mark {
+  color: #ffffff;
+}
+
+/* 選べないモード：押せるボタンにしない札（div）。灰色の地に点線の枠で、押せないことが分かる見た目にする */
+.mode-choice.is-locked {
+  cursor: default;
+  border-style: dashed;
+  background: #eceff3;
+  color: var(--ink-weak);
+  box-shadow: none;
+}
+
+.mode-choice.is-locked:active {
+  transform: none;
+}
+
+.mode-choice.is-locked .mode-choice-mark {
+  color: var(--lose);
+  white-space: normal;
+}

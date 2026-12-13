@@ -5,9 +5,13 @@
 // 上の行に「戻る」（タイトルへ。企画書17節「始めるまでの『戻る』」）。
 //
 // - ボタンは actions にある chooseMode だけから出す（T-203 の完了条件1）。選べないモード（view.choices の locked）は
-//   actions に出ないので、ボタンも出ない。usesReroll・locked の見せ方は T-204 で足す（完了条件5-b）
-// - 主ボタン（data-primary）は「通常」（view.choices の最初。config の並びの先頭）。企画書 V1 に合わせていちばん下に置き、
-//   ほかのモードはその上に、下から config の並びで積む（上から 超接待・接待・通常）
+//   actions に出ないので、押せるボタンにしない（T-204 の完了条件10、D-066）：同じ形の押せない札（div。aria-disabled）にして、
+//   選べない理由の1行を出す。押しても何も起きない
+// - view.choices の usesReroll が true のモード（もう選手を引いていて、引いたときと別のモード）には、選ぶと引き直しを1回使う
+//   ことの1行を出す（残りは view.reroll.left）。印のどちらもないモードは T-203 のまま
+// - 主ボタン（data-primary）は、actions にあるモードのうち view.choices の並び（config の並び）の先頭（ふつうは「通常」。
+//   通常が locked のときは引いたときのモード）。企画書 V1 に合わせていちばん下に置き、ほかのモードはその上に、
+//   下から config の並びで積む（印がなければ上から 超接待・接待・通常）
 // - 説明・倍率・モード名は view と config の値をそのまま出す。数を画面のコードに書かない（K5）
 // - ラベルと項目名（モード名、経験値の倍率、「戻る」）には data-label を付ける（自己テスト「ラベルと項目名が13px以上（U6）」）
 
@@ -21,6 +25,8 @@
     lead: '難しさを選んでください',
     back: '戻る',
     rate: '経験値 ×',
+    usesReroll: (left) => '選ぶと引き直しを1回使う（残り' + left + '回）',
+    locked: '引き直しが残っていないので選べません',
   };
   ui.modeText = TEXT;
 
@@ -37,10 +43,17 @@
     return node;
   }
 
-  function choiceButton(choice, primary, game) {
-    const b = el('button', 'btn mode-choice ' + (primary ? 'btn-primary' : 'btn-sub'));
-    b.type = 'button';
-    b.setAttribute('data-action', 'chooseMode');
+  // locked なら押せない札（div）、そうでなければボタン。view は印の1行（引き直しの残り）に使う
+  function choiceButton(choice, primary, game, view) {
+    const locked = !game.find({ type: 'chooseMode', mode: choice.key });
+    const b = el(locked ? 'div' : 'button', 'btn mode-choice ' + (primary ? 'btn-primary' : 'btn-sub') + (locked ? ' is-locked' : ''));
+    if (locked) {
+      b.setAttribute('aria-disabled', 'true');
+      b.setAttribute('data-locked', '');
+    } else {
+      b.type = 'button';
+      b.setAttribute('data-action', 'chooseMode');
+    }
     b.setAttribute('data-mode', choice.key);
     if (primary) b.setAttribute('data-primary', '');
 
@@ -60,6 +73,20 @@
     note.setAttribute('data-nowrap', '');
     note.setAttribute('data-note', '');
     b.appendChild(note);
+
+    // 印の1行（T-204）：選べない理由、または選ぶと引き直しを1回使うこと
+    if (locked) {
+      const why = el('span', 'mode-choice-mark is-locked', TEXT.locked);
+      why.setAttribute('data-mark', 'locked');
+      b.appendChild(why);
+      return b;
+    }
+    if (choice.usesReroll) {
+      const mark = el('span', 'mode-choice-mark', TEXT.usesReroll(view.reroll.left));
+      mark.setAttribute('data-mark', 'usesReroll');
+      mark.setAttribute('data-nowrap', '');
+      b.appendChild(mark);
+    }
 
     b.addEventListener('click', () => game.send({ type: 'chooseMode', mode: choice.key }));
     return b;
@@ -89,17 +116,21 @@
     page.appendChild(el('p', 'screen-lead', TEXT.lead));
     page.appendChild(el('div', 'screen-fill'));
 
-    // actions にある chooseMode のモードだけ。view.choices の並び（config の並び）の先頭が主ボタン
-    const choices = (view.choices || []).filter((c) => game.find({ type: 'chooseMode', mode: c.key }));
+    // actions にある chooseMode のモードはボタン、ないモード（locked）は押せない札。
+    // actions にあるモードのうち view.choices の並び（config の並び）の先頭が主ボタンで、いちばん下
+    const choices = view.choices || [];
+    const open = choices.filter((c) => game.find({ type: 'chooseMode', mode: c.key }));
+    const primary = open[0] || null;
     const list = el('div', 'mode-list');
     choices
-      .map((c, i) => choiceButton(c, i === 0, game))
+      .filter((c) => c !== primary)
       .reverse()
-      .forEach((b) => list.appendChild(b));
+      .concat(primary ? [primary] : [])
+      .forEach((c) => list.appendChild(choiceButton(c, c === primary, game, view)));
     page.appendChild(list);
 
     root.appendChild(page);
   }
 
-  ui.registerScreen('mode', { render });
+  ui.registerScreen('mode', { render, presets: ui.presets ? ui.presets.names('mode') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

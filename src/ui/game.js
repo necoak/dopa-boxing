@@ -17,6 +17,13 @@
 //   game.toTitle()          state を捨ててタイトルへ。次に「はじめる」を押すと新しい state（引き直しの回数も 0 に戻る。docs/api.md 5節）
 //   game.screenOf(phase)    phase → 画面名（docs/api.md 4節の表）。表にない phase は null
 //   game.go()               いまの phase の画面へ移る。画面がまだなければ「準備中」の受け皿（下）
+//   game.suggestName(n)     Dopa.engine.suggestName(state, n)。選手作成の「おまかせ」（T-204。state も乱数も変えない）
+//   game.draft              選手作成の入力の書きかけ { name, style, suggest }（エンジンの外の、画面だけの状態。T-204）。
+//                           抽選の結果から「戻る」で入力に戻ったときに、入れていた名前と選んでいたスタイルを残すために持つ。
+//                           新しい state を作るとき（start / ensure）とタイトルへ戻るときに捨てる。suggest は次の「おまかせ」の n
+//
+// 見本（T-204）：?screen=画面&preset=見本 で開いたときは、src/ui/presets.js の ui.presets.load が、決まったシードと
+// 操作の並びで作った state・events・draft をここに入れてから画面を描く（ensure() は state があれば作り直さない）。
 //
 // シード（T-203 の完了条件2）：?seed=N（整数）があればそれ。なければ start / ensure で state を作るたびに新しく作る。
 // 整数でない ?seed= は、ないものとして扱う。
@@ -92,6 +99,7 @@
     state: null,
     seed: null,
     events: [],
+    draft: null,
 
     // 新しい state を作る（シードは ?seed= か、作るたびに新しく）
     newState() {
@@ -99,6 +107,7 @@
       game.seed = fixed === null ? freshSeed() : fixed;
       game.state = engine().create({ seed: game.seed });
       game.events = [];
+      game.draft = null;
       return game.state;
     },
 
@@ -118,6 +127,10 @@
 
     actions() {
       return engine().actions(game.ensure());
+    },
+
+    suggestName(n) {
+      return engine().suggestName(game.ensure(), n);
     },
 
     find(match) {
@@ -147,6 +160,7 @@
       game.state = null;
       game.seed = null;
       game.events = [];
+      game.draft = null;
       ui.show('title');
     },
 

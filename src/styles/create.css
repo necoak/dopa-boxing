@@ -1,0 +1,96 @@
+/* 選手作成（入力）の画面（T-204）。
+   上の行に「戻る」と見出し、名前の入力欄と「おまかせ」、ファイトスタイル3つ、いちばん下に「決定」（主ボタン。企画書 V1）。
+   ボタンの共通の形と画面の入れ物は src/styles/common.css。 */
+
+.create-label {
+  display: block;
+  margin: 12px 0 4px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--ink-weak);
+}
+
+.create-name-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* 名前の入力欄：8文字が全部見える幅を取る。字は16px以上（iOS の自動拡大を避ける） */
+.create-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.create-input:focus {
+  outline: 3px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.create-input::placeholder {
+  color: #6b7785;
+  font-weight: 500;
+  font-size: var(--fs-label);
+}
+
+.create-suggest {
+  width: auto;
+  flex: none;
+  padding: 8px 12px;
+  font-size: var(--fs-label);
+}
+
+.create-styles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* スタイルのカード：1行目に名前、2行目に特徴、3行目に +5 される能力 */
+.create-style {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  text-align: left;
+  white-space: normal;
+}
+
+.create-style-label {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.create-style-note {
+  font-size: var(--fs-min);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-weak);
+}
+
+.create-style-bonus {
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--blue);
+}
+
+/* 選ばれているスタイル：青コーナーの色の太い枠と、薄い青の地 */
+.create-style.is-selected {
+  border-color: var(--blue);
+  background: #eaf1fa;
+  box-shadow: inset 0 0 0 1px var(--blue);
+}

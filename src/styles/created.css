@@ -1,0 +1,233 @@
+/* 選手作成（抽選の結果）の画面（T-204）。
+   名前・スタイル・適性階級、止まったガチャのリール9本（3列×3段。左から右、上から下が view.gacha.reels の並び）、
+   特殊能力の名前と説明、「引き直す」（主ボタンのすぐ上の段）、いちばん下に「次へ」（主ボタン）。
+   リールが回る動きは M4（T-401）。ここでは止まった目だけ。 */
+
+.created-who {
+  margin: 4px 0 0;
+}
+
+.created-name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.created-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  margin: 2px 0 0;
+  font-size: var(--fs-label);
+  line-height: 1.5;
+}
+
+.created-facts dt {
+  color: var(--ink-weak);
+  font-weight: 700;
+}
+
+.created-facts dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* リール9本 */
+.created-reels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.reel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 4px 5px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: #f7f9fb;
+  text-align: center;
+}
+
+.reel-label {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.reel-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  margin: 2px 0 0;
+  white-space: nowrap;
+}
+
+.reel-value {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.reel-unit {
+  font-size: var(--fs-min);
+  font-weight: 700;
+}
+
+.reel-rank {
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.reel-sub {
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 素質の目 */
+.reel-faces {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+}
+
+.reel-face {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.reel-faces.is-many .reel-face {
+  font-size: var(--fs-label);
+}
+
+.reel-face.face-none {
+  color: var(--ink-weak);
+}
+
+.reel-face.face-minus {
+  color: var(--lose);
+}
+
+.reel-face.face-perk {
+  color: var(--blue);
+}
+
+/* 金色の目（天才型、レアの特殊能力。api.md 7節の gold） */
+.reel.is-gold {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, #fff6d8 0%, #f6dc8c 100%);
+  box-shadow: inset 0 0 0 1px #e9c45a;
+}
+
+.reel.is-gold .reel-label {
+  color: #6e4b06;
+}
+
+.reel.is-gold .reel-face {
+  color: #6e4b06;
+}
+
+/* 特殊能力の名前と説明 */
+.created-perks {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.created-perk {
+  padding: 4px 8px;
+  border-left: 4px solid var(--blue);
+  background: #f2f6fb;
+  border-radius: 4px;
+}
+
+.created-perk-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.created-perk-kind {
+  font-size: var(--fs-min);
+  font-weight: 700;
+  color: var(--blue);
+  white-space: nowrap;
+}
+
+.created-perk-name {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.created-perk-note {
+  display: block;
+  font-size: var(--fs-min);
+  line-height: 1.4;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+/* レアの特殊能力は金色、マイナス能力は赤みの色で見分ける */
+.created-perk.kind-rare {
+  border-left-color: var(--gold);
+  background: #fbf4e2;
+}
+
+.created-perk.kind-rare .created-perk-kind {
+  color: #7a5408;
+}
+
+.created-perk.kind-minus {
+  border-left-color: var(--lose);
+  background: #f9eeee;
+}
+
+.created-perk.kind-minus .created-perk-kind,
+.created-perk.kind-minus .created-perk-name {
+  color: var(--lose);
+}
+
+/* 引き直す（2回押し。主ボタンのすぐ上の段） */
+.created-reroll {
+  margin: 0 0 10px;
+  font-size: var(--fs-label);
+}
+
+.created-reroll[data-armed] {
+  border-color: var(--red);
+  color: var(--red);
+  background: #fdf0f2;
+}
+
+.created-reroll-done {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: var(--fs-label);
+  color: var(--ink-weak);
+}

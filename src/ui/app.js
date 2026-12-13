@@ -25,6 +25,9 @@
 //   まだ画面のない局面の「準備中」の受け皿は ui.showPending(局面の名前, render)。#app[data-screen="pending"] と
 //   #app[data-screen-unknown="局面の名前"] を立てる（docs/api.md 9節。listScreens() には入れない。T-217 で消す）。
 //   自己テストは起動のときだけ走る（移ったあとには走らない）。
+//
+// 見本の仕組み（T-204）：起動のとき、src/ui/presets.js の ui.presets.load(画面, 見本) を描く前に呼ぶ。見本の一覧に
+// その画面と見本（見本がなければ既定）の行があれば、決まったシードと操作の並びで作った state を進行（ui.game）に入れる。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -103,7 +106,14 @@
     const def = defs[screen];
     const preset = def && ui.params.preset && def.presets.indexOf(ui.params.preset) >= 0 ? ui.params.preset : null;
 
-    const failure = paint(root, screen, known ? null : want, preset, def && def.render);
+    // 見本（T-204）：その画面と見本の「シードと操作の並び」があれば、本物のエンジンで state を作って進行に入れてから描く
+    // （src/ui/presets.js。?screen=画面 だけの既定の状態も、見本の一覧に既定の行があればそれで作る）。
+    // 見本が狙った局面に届かなければ例外にし、data-ready="error" を立てる
+    const draw = def && function (node, ctx) {
+      if (ui.presets && typeof ui.presets.load === 'function') ui.presets.load(screen, preset);
+      return def.render(node, ctx);
+    };
+    const failure = paint(root, screen, known ? null : want, preset, draw);
     // 画面の描画で例外が出ても自己テストは走らせ、結果を DOM に残す（src/ui/selftest.js。検査用の1枚にだけ入る）
     if (ui.params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
     if (failure) throw failure;
