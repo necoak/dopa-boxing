@@ -166,5 +166,37 @@
  {
   "screen": "fight",
   "preset": "defense"
+ },
+ {
+  "screen": "protest",
+  "preset": null
+ },
+ {
+  "screen": "protest",
+  "preset": "exempt"
+ },
+ {
+  "screen": "protest",
+  "preset": "fail"
+ },
+ {
+  "screen": "promote",
+  "preset": null
+ },
+ {
+  "screen": "promote",
+  "preset": "ranked"
+ },
+ {
+  "screen": "promote",
+  "preset": "challenge"
+ },
+ {
+  "screen": "milestone",
+  "preset": null
+ },
+ {
+  "screen": "milestone",
+  "preset": "many"
  }
 ]

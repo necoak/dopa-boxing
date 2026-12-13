@@ -1,0 +1,117 @@
+'use strict';
+// プロテストの画面だけの自己テスト（T-212）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
+// 正は view（Dopa.ui.game.current() の data.view。view.current）と config。画面がそれをそのまま出しているかを見る。
+// DOM を書き換える確かめ（ボタンを押すなど）はしない（撮る画像が変わるため。押したときの動きは e2e が確かめる）。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+
+  function text(node) {
+    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  }
+
+  function dataOf() {
+    const data = ui.game.current();
+    return data && data.view && data.view.phase === 'proTest' && data.view.current ? data : null;
+  }
+
+  function findKey(list, key) {
+    for (const x of list || []) if (x.key === key) return x;
+    return null;
+  }
+
+  // 結果の札：合格・免除・不合格が view.current の passed・exempt のとおり
+  ui.registerSelfTest('プロテスト：結果の札が view.current のとおり', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const c = data.view.current;
+    const want = !c.passed ? 'fail' : c.exempt ? 'exempt' : 'pass';
+    const stamp = ctx.root.querySelector('[data-result]');
+    if (!stamp) return '結果の札がありません';
+    if (stamp.getAttribute('data-result') !== want) return '札が ' + stamp.getAttribute('data-result') + '（view.current から ' + want + '）';
+    const word = text(ctx.root.querySelector('[data-result-label]'));
+    if (!word) return '札の言葉が空です';
+    // 合格・免除の札に「不合格」が出ていない、不合格の札は「不合格」
+    if (want === 'fail' ? word.indexOf('不合格') < 0 : word.indexOf('不合格') >= 0) return '札の言葉が「' + word + '」';
+    // 合否の数（総合と合格に要る総合）は出さない（企画書 U9）
+    const all = text(ctx.root);
+    if (c.total !== undefined && all.indexOf(String(c.total)) >= 0 && String(c.total).length > 1) return '総合の数 ' + c.total + ' が出ています';
+    if (c.need !== undefined && all.indexOf(String(c.need)) >= 0) return '合格に要る総合 ' + c.need + ' が出ています';
+    if (all.indexOf('ライン') >= 0) return '「ライン」という言葉が出ています';
+    return { ok: true, detail: want + '「' + word + '」' };
+  }, { screen: 'protest' });
+
+  // 合格・免除：始まる級が config.career.classes の label（view.current.startClass）。免除は理由もある
+  // 不合格：受けた回数が「N回目／M回まで」（view.current.attempts・maxAttempts）
+  ui.registerSelfTest('プロテスト：始まる級か受けた回数が view と config のまま', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const c = data.view.current;
+    if (c.passed) {
+      const cls = findKey(Dopa.config.career.classes, c.startClass);
+      if (!cls) return '始まる級が config にありません: ' + c.startClass;
+      const node = ctx.root.querySelector('[data-start-class]');
+      if (!node || node.getAttribute('data-start-class') !== c.startClass || text(node) !== cls.label) return '始まる級が「' + text(node) + '」（config は ' + cls.label + '）';
+      const reason = ctx.root.querySelector('[data-exempt-reason]');
+      if (!!c.exempt !== !!reason) return '免除の理由の有無が view.current.exempt と違います';
+      if (reason && reason.getAttribute('data-exempt-reason') !== c.license) return '免除の理由の目印が view.current.license と違います';
+      if (ctx.root.querySelector('[data-attempts]')) return '合格なのに受けた回数があります';
+      return { ok: true, detail: cls.label + (reason ? '（' + text(reason) + '）' : '') };
+    }
+    const node = ctx.root.querySelector('[data-attempts]');
+    const want = c.attempts + '回目／' + c.maxAttempts + '回まで';
+    if (!node || text(node) !== want) return '受けた回数が「' + text(node) + '」（view.current から ' + want + '）';
+    if (ctx.root.querySelector('[data-start-class]')) return '不合格なのに始まる級があります';
+    return { ok: true, detail: want };
+  }, { screen: 'protest' });
+
+  // ボタン：聞かれているとき（view.current.ask）は、主ボタン「もう一度受ける」（answer yes）がいちばん下、
+  // 「あきらめる」（answer no）は2回押しで上の段。聞かれていないときは主ボタン「次へ」だけ
+  ui.registerSelfTest('プロテスト：ボタンが actions のとおり（もう一度受けるが主ボタン、あきらめるは上の段で2回押し）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const c = data.view.current;
+    const primary = ctx.root.querySelectorAll('[data-primary]');
+    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const p = primary[0];
+    const giveUp = ctx.root.querySelector('[data-action="give-up"]');
+    const has = (yes) => data.actions.some((a) => a.type === 'answer' && a.yes === yes);
+    if (c.ask) {
+      if (!has(true) || !has(false)) return 'actions に answer の yes・no がありません';
+      if (p.getAttribute('data-action') !== 'retry' || text(p) !== 'もう一度受ける') return '主ボタンが「' + text(p) + '」';
+      if (!giveUp) return 'あきらめるがありません';
+      if (!giveUp.hasAttribute('data-confirm')) return 'あきらめるが2回押しではありません';
+      if (giveUp.hasAttribute('data-primary')) return 'あきらめるが主ボタンです';
+      if (giveUp.getBoundingClientRect().bottom > p.getBoundingClientRect().top + 1) return 'あきらめるが主ボタンより下にあります';
+      const note = ctx.root.querySelector('[data-giveup-note]');
+      if (!note || !text(note)) return 'あきらめた先の注意の文がありません';
+      const retry = ctx.root.querySelector('[data-retry-note]');
+      if (!retry) return 'もう一度受けた先の文がありません';
+      const nf = Dopa.config.career.noFightLabels[retry.getAttribute('data-retry-note')];
+      if (!nf || text(retry).indexOf(nf) < 0) return 'もう一度受けた先の文に試合なしの理由（config.career.noFightLabels）がありません';
+      const ending = findKey(Dopa.config.career.endings, note.getAttribute('data-giveup-note'));
+      if (!ending || text(note).indexOf(ending.label) < 0) return 'あきらめた先の文に引退の形（config.career.endings）がありません';
+      return { ok: true, detail: '主ボタン「' + text(p) + '」・上の段「' + text(giveUp) + '」' };
+    }
+    if (giveUp) return '聞かれていないのに、あきらめるがあります';
+    if (p.getAttribute('data-action') !== 'next' || text(p) !== '次へ') return '主ボタンが「' + text(p) + '」';
+    if (!data.actions.some((a) => a.type === 'next')) return 'actions に next がありません';
+    return { ok: true, detail: '主ボタン「次へ」' };
+  }, { screen: 'protest' });
+
+  // 主ボタンがいちばん下、「戻る」はない
+  ui.registerSelfTest('プロテスト：主ボタンがいちばん下、戻るはない', function (ctx) {
+    const p = ctx.root.querySelector('[data-primary]');
+    if (!p) return '主ボタンがありません';
+    if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
+    const top = p.getBoundingClientRect().top;
+    for (const n of ctx.root.querySelectorAll('#app *')) {
+      if (p.contains(n) || n.contains(p)) continue;
+      const r = n.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が主ボタンより下にあります';
+    }
+    return true;
+  }, { screen: 'protest' });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

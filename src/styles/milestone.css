@@ -1,0 +1,160 @@
+/* 節目のまとめの画面（T-212。src/ui/screen-milestone.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
+   1件ずつの行：左に種類の札（成長型は赤コーナー、克服は緑、開眼はベルトの金、継承は青コーナー）、右に名前・種類・説明。
+   継承は先輩の名前を添える。件数が多いとき（4件以上。.ms-many）は行を詰める。動きはない（継承の演出は M4）。 */
+
+.nt-milestone {
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.ms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ms-item {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  overflow: hidden;
+}
+
+/* 種類の札 */
+.ms-tag {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  padding: 0 4px;
+}
+
+.ms-tag-text {
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.ms-item-growthType { border-color: var(--red); }
+.ms-item-growthType .ms-tag { background: var(--red); }
+.ms-item-overcome { border-color: var(--win); }
+.ms-item-overcome .ms-tag { background: var(--win); }
+.ms-item-gained { border-color: var(--gold); }
+.ms-item-gained .ms-tag { background: var(--gold); }
+.ms-item-inherited { border-color: var(--blue); }
+.ms-item-inherited .ms-tag { background: var(--blue); }
+
+.ms-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.ms-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ms-name {
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.ms-chip {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.ms-chip-rare { background: #fff3d6; color: #7a5306; }
+.ms-chip-minus { background: #fbefef; color: var(--lose); }
+
+/* 克服：消えたマイナス能力は打ち消し線 */
+.ms-item-overcome .ms-name { color: var(--ink-weak); text-decoration: line-through; text-decoration-thickness: 2px; }
+
+.ms-note {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 継承の先輩 */
+.ms-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.ms-from-lead,
+.ms-from-tail { color: var(--ink-weak); white-space: nowrap; }
+.ms-from-name { color: var(--blue); font-weight: 900; white-space: nowrap; }
+
+/* 成長型の時期ごとの倍率 */
+.ms-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.ms-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 2px 0;
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.ms-stage-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.ms-stage-rate {
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.ms-stage-peak { background: #fdf1f3; outline: 2px solid var(--red); outline-offset: -2px; }
+.ms-stage-peak .ms-stage-rate { color: var(--red); }
+
+/* 件数が多いとき：行を詰める */
+.ms-many .nt-body { padding: 6px 0; }
+.ms-many .ms-list { gap: 6px; }
+.ms-many .ms-main { padding: 5px 10px; }
+.ms-many .ms-name { font-size: var(--fs-body); }

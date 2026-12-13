@@ -1,0 +1,130 @@
+'use strict';
+// 節目のまとめの画面だけの自己テスト（T-212）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
+// 正は view（Dopa.ui.game.current() の data.view。view.current）と config。画面がそれをそのまま出しているかを見る。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+
+  function text(node) {
+    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  }
+
+  function dataOf() {
+    const data = ui.game.current();
+    return data && data.view && data.view.phase === 'milestone' && data.view.current ? data : null;
+  }
+
+  function findKey(list, key) {
+    for (const x of list || []) if (x.key === key) return x;
+    return null;
+  }
+
+  function perkDef(key) {
+    const p = Dopa.config.perks;
+    for (const [kind, list] of [['talent', p.talents], ['rare', p.rare], ['minus', p.minus]]) {
+      const def = findKey(list, key);
+      if (def) return { def: def, kind: kind };
+    }
+    return null;
+  }
+
+  // 行の数と並び：成長型の判明（あれば先頭）→ 克服 → 開眼 → 継承。view.current のとおり。何もない節目は出ない（V3）
+  ui.registerSelfTest('節目のまとめ：行が view.current の4つのとおり（種類ごとに見分けがつく）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const c = data.view.current;
+    const want = [];
+    if (c.growthType) want.push('growthType:' + c.growthType);
+    for (const k of c.overcome) want.push('overcome:' + k);
+    for (const k of c.gained) want.push('gained:' + k);
+    for (const x of c.inherited) want.push('inherited:' + x.perk);
+    if (!want.length) return '何もない節目が出ています（企画書 V3）';
+    const got = Array.from(ctx.root.querySelectorAll('[data-item]')).map((n) => n.getAttribute('data-item') + ':' + (n.getAttribute('data-perk') || (n.querySelector('[data-growth-type]') || { getAttribute: () => '' }).getAttribute('data-growth-type')));
+    if (got.join(',') !== want.join(',')) return '行が ' + got.join(',') + '（view.current から ' + want.join(',') + '）';
+    // 種類ごとに札の言葉が違う（見分けがつく）
+    const tags = {};
+    for (const n of ctx.root.querySelectorAll('[data-item]')) {
+      const type = n.getAttribute('data-item');
+      const tag = text(n.querySelector('[data-tag]'));
+      if (!tag) return type + ' の札が空です';
+      if (tags[type] !== undefined && tags[type] !== tag) return type + ' の札が行ごとに違います';
+      tags[type] = tag;
+    }
+    const words = Object.keys(tags).map((k) => tags[k]);
+    if (new Set(words).size !== words.length) return '種類の違う行に同じ札があります: ' + words.join('・');
+    return { ok: true, detail: got.length + '件（' + words.join('・') + '）' };
+  }, { screen: 'milestone' });
+
+  // 特殊能力の行：名前・説明・種類が config.perks のまま。継承は先輩の名前（view.current.inherited[].from）
+  ui.registerSelfTest('節目のまとめ：特殊能力の名前と説明が config、継承に先輩の名前', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const c = data.view.current;
+    const rows = Array.from(ctx.root.querySelectorAll('[data-item][data-perk]'));
+    for (const n of rows) {
+      const key = n.getAttribute('data-perk');
+      const p = perkDef(key);
+      if (!p) return '特殊能力が config にありません: ' + key;
+      if (text(n.querySelector('[data-perk-label]')) !== p.def.label) return key + ' の名前が「' + text(n.querySelector('[data-perk-label]')) + '」';
+      if (text(n.querySelector('[data-perk-note]')) !== (p.def.note || '')) return key + ' の説明が config と違います';
+      const kind = n.querySelector('[data-perk-kind]');
+      if (!kind || kind.getAttribute('data-perk-kind') !== p.kind || text(kind) !== Dopa.config.perks.kindLabels[p.kind]) return key + ' の種類が「' + text(kind) + '」';
+      if (n.getAttribute('data-item') === 'overcome' && p.kind !== 'minus') return key + ' はマイナス能力ではないのに克服の行にあります';
+    }
+    const inh = Array.from(ctx.root.querySelectorAll('[data-item="inherited"]'));
+    if (inh.length !== c.inherited.length) return '継承の行が ' + inh.length + '（view は ' + c.inherited.length + '）';
+    for (let i = 0; i < inh.length; i++) {
+      const from = inh[i].querySelector('[data-from]');
+      if (!from || text(from) !== c.inherited[i].from) return '継承の先輩の名前が「' + text(from) + '」（view は ' + c.inherited[i].from + '）';
+      if (from.getAttribute('data-from') !== c.inherited[i].seniorId) return '継承の先輩の目印が view と違います';
+    }
+    return { ok: true, detail: rows.length + '件' + (inh.length ? '・先輩 ' + c.inherited.map((x) => x.from).join('・') : '') };
+  }, { screen: 'milestone' });
+
+  // 成長型の判明：名前が config.growthTypes の label、時期ごとの倍率が byStage、いちばん伸びる時期に印
+  ui.registerSelfTest('節目のまとめ：成長型の名前と、どの時期に伸びる型か（config.growthTypes）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const key = data.view.current.growthType;
+    const node = ctx.root.querySelector('[data-growth-type]');
+    if (!key) return node ? '成長型が判明していないのに、成長型の行があります' : { ok: true, detail: '成長型の判明なし' };
+    const def = findKey(Dopa.config.growthTypes, key);
+    if (!def) return '成長型が config にありません: ' + key;
+    if (!node || text(node) !== def.label) return '成長型が「' + text(node) + '」（config は ' + def.label + '）';
+    if (data.view.boxer.growthType !== key) return 'view.boxer.growthType と違います';
+    const cells = Array.from(ctx.root.querySelectorAll('[data-stage]'));
+    const stages = Object.keys(def.byStage);
+    if (cells.map((n) => n.getAttribute('data-stage')).join(',') !== stages.join(',')) return '時期の並びが config.growthTypes の byStage と違います';
+    for (const n of cells) {
+      const rate = def.byStage[n.getAttribute('data-stage')];
+      if (Number(n.getAttribute('data-stage-rate')) !== rate) return '時期 ' + n.getAttribute('data-stage') + ' の倍率が違います';
+      if (text(n).indexOf('×' + Number(rate.toFixed(2))) < 0) return '時期 ' + n.getAttribute('data-stage') + ' の倍率が「' + text(n) + '」';
+    }
+    const top = Math.max.apply(null, stages.map((s) => def.byStage[s]));
+    const peak = cells.filter((n) => n.hasAttribute('data-peak')).map((n) => n.getAttribute('data-stage'));
+    const wantPeak = stages.filter((s) => def.byStage[s] === top);
+    if (peak.join(',') !== wantPeak.join(',')) return 'いちばん伸びる時期の印が ' + peak.join(',') + '（' + wantPeak.join(',') + '）';
+    return { ok: true, detail: def.label + '（いちばん伸びる時期 ' + peak.join('・') + '）' };
+  }, { screen: 'milestone' });
+
+  // 主ボタン「次へ」がいちばん下、「戻る」はない
+  ui.registerSelfTest('節目のまとめ：次へが主ボタンでいちばん下、戻るはない', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const primary = ctx.root.querySelectorAll('[data-primary]');
+    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const p = primary[0];
+    if (text(p) !== '次へ' || p.getAttribute('data-action') !== 'next') return '主ボタンが「' + text(p) + '」';
+    if (!data.actions.some((a) => a.type === 'next')) return 'actions に next がありません';
+    if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
+    const top = p.getBoundingClientRect().top;
+    for (const n of ctx.root.querySelectorAll('#app *')) {
+      if (p.contains(n) || n.contains(p)) continue;
+      const r = n.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が次へより下にあります';
+    }
+    return true;
+  }, { screen: 'milestone' });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

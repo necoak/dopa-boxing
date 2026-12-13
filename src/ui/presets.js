@@ -849,4 +849,59 @@
       events.some((ev) => ev.type === 'fightRound' && (ev.own.down || ev.opponent.down));
   });
   define('fight', 'defense', toFight(2, 'middle', defenseShowcase, 200));
+
+  // ---- 知らせ（1）：プロテスト protest・昇格とランキング promote・節目のまとめ milestone（T-212）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // どの見本も、ファイター・適性のうち軽い階級・町ジムで advance（上）で進め、狙った局面に初めて着いたところで止める
+  // （milestone:many だけは先輩を連れて出稽古ジム）。知らせの中身は view.current（待ち行列の先頭のデータ）
+  const toNotice = (seed, weightClass, phase, test, max) => ({
+    seed: seed,
+    mode: 'normal',
+    steps: toGym(weightClass).concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: (view) => view.phase === phase && test(view.current, view) === true, max: max }]),
+    until: { phase: phase },
+    expect: (view) => test(view.current, view),
+  });
+
+  // プロテストを受けて合格（アマの実績の免除ではない）。C級（4回戦）から始まる（シード12・バンタム級。高3秋のスピンの直後）
+  define('protest', null, toNotice(12, 'bantam', 'proTest', (c) => (c.passed && !c.exempt && c.startClass === 'c') || '受けて合格ではありません', 20));
+  // アマの実績で免除。全国優勝で B級（6回戦）から始まる（シード7・ミニマム級）
+  define('protest', 'exempt', toNotice(7, 'minimum', 'proTest', (c) => (c.passed && c.exempt && c.license === 'classB' && c.startClass === 'b') || '全国優勝の免除（B級から）ではありません', 20));
+  // 不合格で、もう一度受けるかを聞かれている（1回目。シード13・ライト級）
+  define('protest', 'fail', toNotice(13, 'light', 'proTest', (c) => (!c.passed && c.ask === true && c.attempts === 1) || '1回目の不合格で、聞かれているところではありません', 20));
+
+  // 級の昇格（C級 → B級）。fight の見本（title-win・defense）と同じ選手（シード2・ミドル級。20歳秋、3勝0敗 うち2KO）
+  define('promote', null, toNotice(2, 'middle', 'promote', (c) => (c.kind === 'class' && c.from === 'c' && c.to === 'b') || 'C級からB級への昇格ではありません', 40));
+  // 国内ランカー入り（10位から。同じ選手の21歳秋）
+  define('promote', 'ranked', toNotice(2, 'middle', 'promote', (c) => (c.kind === 'ranked' && c.rankPos === Dopa.config.career.ranking.entryPosition) || 'ランカー入りではありません', 60));
+  // 国内王座への挑戦の声（同じ選手の26歳秋、ランキング1位。次の期の国内王座戦は fight:title-win）
+  define('promote', 'challenge', toNotice(2, 'middle', 'promote', (c) => (c.kind === 'challenge' && c.title === Dopa.config.career.titles[0].key) || '国内王座への挑戦の声ではありません', 80));
+
+  // 節目のまとめで1件だけ：プロテスト合格のときの成長型の判明（克服・開眼・継承はない。同じ選手の19歳春、早熟）
+  const milestoneCount = (c) => c.overcome.length + c.gained.length + c.inherited.length + (c.growthType ? 1 : 0);
+  define('milestone', null, toNotice(2, 'middle', 'milestone', (c) =>
+    (c.at === 'proTestPass' && !!c.growthType && milestoneCount(c) === 1) || 'プロテスト合格の成長型の判明だけではありません', 30));
+  // 3件以上（いちばん多い見本）：先輩を3人連れた選手（seniors:three と同じ保存5人の、1・2・3人目）が出稽古ジムに入り、
+  // プロテスト合格の節目で、克服・開眼・継承（2人から）・成長型の判明の5件がそろった（シード142・ライト級）
+  define('milestone', 'many', {
+    seed: 142,
+    mode: 'normal',
+    saved: () => seniorRecords(5),
+    steps: [
+      { type: 'createBoxer', style: 'fighter' },
+      { type: 'next' },
+      { type: 'chooseWeightClass', weightClass: 'light' },
+      // 先輩の id は保存した選手（seniorRecords）の id。先輩選択のカードの並び（view.choices）から取る
+      { repeat: (view) => ({ type: 'chooseSeniors', ids: [0, 1, 2].map((i) => view.choices[i].id) }), until: (view) => view.phase !== 'seniors', max: 1 },
+      { type: 'chooseGym', gym: 'nomad' },
+      { repeat: advance, until: (view) => view.phase === 'milestone', max: 30 },
+    ],
+    until: { phase: 'milestone' },
+    expect: (view) => {
+      const c = view.current;
+      if (view.seniors.length !== 3) return '先輩が ' + view.seniors.length + '人';
+      if (!c.overcome.length || !c.gained.length || !c.inherited.length) return '克服・開眼・継承がそろっていません';
+      if (milestoneCount(c) < 3) return '件数が ' + milestoneCount(c);
+      return true;
+    },
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

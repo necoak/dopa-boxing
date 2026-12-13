@@ -7,6 +7,7 @@
 //   backButton(onTap)         画面の上の行に置く「戻る」（主ボタンではない）
 //   header(title, onBack)     画面の上の行（「戻る」と見出し）。onBack がなければ「戻る」を出さない
 //   confirmGroup(onArm)       2回押しの組（T-207 で screen-classchange.js から出した。ジム選択と階級の変更が使う）。下の説明
+//   notice(opts)              知らせの画面の形（T-212。見出し・中身・上の段・いちばん下の主ボタン）。下の説明
 //
 // 13px の目印（企画書 U6「ラベルと項目名は13px以上」。src/ui/selftest.js の「ラベルと項目名が13px以上（U6）」が読む）
 //   data-label を付けた要素と、その中で文字を持つ要素は、CSS の --fs-label（13px）以上にする。
@@ -89,5 +90,26 @@
     return { add: add, arm: arm, disarm: disarm, armed: () => current };
   }
 
-  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup };
+  // 知らせの画面の形（T-212。プロテスト・昇格とランキング・節目のまとめが同じ形を使う。あとの知らせの画面も使える）。
+  //   const n = notice({ name, title, tone, lead, body, upper, primaryText, primaryAction });
+  //   n.wrap     画面の入れ物（.nt と .nt-<name>。tone があれば .nt-tone-<tone>。#app に入れるのは画面の側）
+  //   n.primary  いちばん下の主ボタン（data-primary、data-action は primaryAction）。押したときの動きは画面の側で付ける
+  // 並び（上から）：見出し（header。「戻る」はない）→ lead（選手の名前と級などの1行。省略可）→ body（中身。上下のまん中）→
+  //   upper（主ボタンの上の段のボタンと注意の文。省略可。2回押しのボタンはここに置く。企画書 V1）→ 主ボタン。
+  // ゲームのルールは持たない（中身は画面が view と config から作って渡す）。見た目は src/styles/parts.css の .nt-*
+  function notice(opts) {
+    const o = opts || {};
+    const children = [header(o.title || '', null)];
+    if (o.lead && o.lead.length) children.push(el('div', { class: 'nt-lead', 'data-lead': '' }, o.lead));
+    children.push(el('div', { class: 'nt-body', 'data-body': '' }, o.body || []));
+    if (o.upper && o.upper.length) children.push(el('div', { class: 'nt-upper', 'data-upper': '' }, o.upper));
+    const primary = el('button', { type: 'button', class: 'nt-next', 'data-primary': '', 'data-action': o.primaryAction || 'next' }, [
+      el('span', { 'data-nowrap': '', text: o.primaryText || '' }),
+    ]);
+    children.push(primary);
+    const cls = 'nt' + (o.name ? ' nt-' + o.name : '') + (o.tone ? ' nt-tone-' + o.tone : '');
+    return { wrap: el('div', { class: cls }, children), primary: primary };
+  }
+
+  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup, notice: notice };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

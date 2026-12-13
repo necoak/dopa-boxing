@@ -231,8 +231,8 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | T-222 | 練習の画面の残りの言葉をエンジンに足す（足すだけ。E14〜E19）。怪我の重さの言い方を言い換える（E18）。T-210 のあとで足した | dev-engine | 完了（2026-12-12。qa 合格。e2e の hurt・nofight・crowded の基準画像は回29 で更新） |
 | T-223 | 練習の画面を T-222 の言葉に切り替える（仮の言葉を消す、「大当たり」、内訳にゾーンと半減の行。見た目は `practice:hurt`・`nofight`・`crowded`・`lottery` が変わり、`practice:detail-extra` を足す）。T-210 のあとで足した | dev-ui | 完了（2026-12-12。qa 合格） |
 | T-211 | 試合（アマの大会、ふつうの試合、王座戦、防衛戦）。1期＝1タップをつなぐ | dev-ui | 完了（2026-12-12。qa 合格。仮の言葉は D-067 で後続へ） |
-| T-212 | 知らせ（1）：プロテスト、昇格・ランキング、節目のまとめ | dev-ui | 作業中 |
-| T-213 | 知らせ（2）：怪我の知らせ（ドクターストップを含む）、移籍の話 | dev-ui | 未着手 |
+| T-212 | 知らせ（1）：プロテスト、昇格・ランキング、節目のまとめ | dev-ui | 完了（2026-12-13。qa 合格。K9 の言葉は D-068 で後続へ） |
+| T-213 | 知らせ（2）：怪我の知らせ（ドクターストップを含む）、移籍の話 | dev-ui | 作業中 |
 | T-214 | 王座を獲ったあとの選択と、引退勧告 | dev-ui | 未着手 |
 | T-215 | 勇退と、結果カード | dev-ui | 未着手 |
 | T-216 | 選手名鑑 | dev-ui | 未着手 |
@@ -867,6 +867,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（次に起動したとき） | T-223 で入ったもの（qa の意見）：`docs/api.md` 9節の practice の行に、内訳の添えの行の目印（入れ物 `data-extras`＝`data-detail` の中・`data-parts` の外・行があるときだけ、行 `data-extra="zone"|"halved"`・`data-extra-label`・`data-extra-effect`、並びは `config.growthExtras` の順）、`data-lottery-tag`（新しい。`gymLottery.tag` の札）、`data-lottery-label` の意味の変更（T-223 から抽選の中身の文）、当たり年の知らせの並び（札・倍率・文）、`data-nofight-reason` の中身は `config.career.noFightLabels`。「T-223 で E15 の行が足される」の注記を決まった形に。PO が 2026-12-12 に追記 |
 | PM（次に起動したとき） | D-067 の後続のタスク（エンジンに言葉を足す・画面を切り替える）を、T-212・T-213 のあとにまとめて計画する：防衛戦の相手の呼び方、アマのライセンスの言い方（`testExempt`・`classB`・`classA`）、`fightResult` の勝ち・負け・引き分けの区別（案 `outcome`）、T-212・T-213 で仮に置いた言葉。あわせて api.md 9節に `game.proceed(data, opts)` の opts、待ち時間の場面 `fight`（2400／900ms）、fight の目印。気づき：アマの `fightResult.rounds` に内部の点数（相手の試合力）が入っている（画面は使っていない）。PO が 2026-12-12 に追記 |
 | PM（D-067 の後続を計画するとき） | T-211 の qa の意見：勝ち負けの色は `fightResult.result` のキーの終わりではなく config の結果の定義の勝敗の印から取れるように。api.md 6節のイベント表に `titleWon`・`titleDefended`・`titleLost` の `titleLabel`（エンジンはすでに出している）を足す。「王座に挑む試合」の印（案 `fightStarted.challenge`）があれば画面の照合が要らない（必須ではない）。「指名挑戦者」は config の距離の段階の言葉と同じ字面で意味が違うので取り違えないように。PO が 2026-12-12 に追記 |
+| PM（D-067 の後続を計画するとき） | D-068 も入れる：(1) `config.perks` の大舞台の男・本番に弱い・興行の目玉の `note` から「試合力」「評価」を言い換える（キーと効き方は変えない）。先輩選択の見出しの「試合力」も見る。(2) 3回目のプロテスト不合格で protest の画面を出す（引退を「次へ」まで遅らせる。T-215 の前）。T-212 で入ったもの：api.md 9節に `parts.notice`（並び：見出し → lead → body → upper → 主ボタン）と目印（`data-result`・`data-start-class`・`data-exempt-reason`・`data-attempts`・`data-giveup-note`・`data-retry-note`・`data-kind`・`data-main`・`data-item`・`data-perk`・`data-stage`・`data-peak`）。成長型の時期の名前（案 `config.growthStages`）を足して `screen-milestone.js` の `PROVISIONAL.stages` を消す。気づき：局面 proTest で `view.boxer.label` が「高4春」になる（画面は避けている）。PO が 2026-12-13 に追記 |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存

@@ -789,3 +789,98 @@ test('T-211：試合のない期の spin には fightStarted がない（practic
   assert.equal(b.events.filter((e) => e.type === 'fightStarted').length, 0, '試合なしの期に fightStarted がある');
   assert.equal(b.events.find((e) => e.type === 'fightResult').result, 'noFight');
 });
+
+test('T-212 の見本：protest・exempt・fail、promote・ranked・challenge、milestone・many が狙った知らせに届く（本物のエンジンで、シードと操作の並びから）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  const all = ['protest', 'protest:exempt', 'protest:fail', 'promote', 'promote:ranked', 'promote:challenge', 'milestone', 'milestone:many'];
+  for (const want of all) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const get = (screen, preset) => {
+    const b = P.build(screen, preset, { seed: SEED });
+    assert.equal(b.draft, null, `${screen}:${preset}：画面だけの状態はない`);
+    const v = Dopa.engine.view(b.state);
+    return { b, v, c: v.current, actions: Dopa.engine.actions(b.state) };
+  };
+  const has = (actions, test) => actions.some(test);
+
+  // protest：受けて合格。C級（4回戦）から。聞かれていないので操作は next だけ
+  let x = get('protest', null);
+  assert.equal(x.v.phase, 'proTest');
+  assert.equal(x.c.passed, true);
+  assert.equal(x.c.exempt, false);
+  assert.equal(x.c.startClass, C.career.classes[0].key, 'C級から');
+  assert.deepEqual(plain(x.actions), [{ type: 'next' }]);
+
+  // protest:exempt：アマの実績（全国優勝）で免除。B級（6回戦）から
+  x = get('protest', 'exempt');
+  assert.equal(x.c.passed, true);
+  assert.equal(x.c.exempt, true);
+  assert.equal(x.c.license, 'classB');
+  assert.equal(x.c.startClass, 'b');
+  assert.ok(C.career.classes.some((k) => k.key === x.c.startClass), '始まる級が config にある');
+
+  // protest:fail：1回目の不合格で、もう一度受けるかを聞かれている（answer の yes・no）
+  x = get('protest', 'fail');
+  assert.equal(x.c.passed, false);
+  assert.equal(x.c.ask, true);
+  assert.equal(x.c.attempts, 1);
+  assert.equal(x.c.maxAttempts, C.career.proTest.maxAttempts);
+  assert.ok(has(x.actions, (a) => a.type === 'answer' && a.yes === true) && has(x.actions, (a) => a.type === 'answer' && a.yes === false), 'answer の yes・no がある');
+  // もう一度受けた先は次の期（試合なしの理由が再受験）、あきらめた先は結果カード（プロテストに通らなかった）
+  const yes = Dopa.engine.apply(x.b.state, { type: 'answer', yes: true });
+  assert.equal(yes.state.phase, 'term');
+  assert.equal(Dopa.engine.view(yes.state).condition.noFight, 'retake');
+  assert.ok(C.career.noFightLabels.retake, '再受験の言い方が config にある');
+  const no = Dopa.engine.apply(x.b.state, { type: 'answer', yes: false });
+  assert.equal(no.state.phase, 'result');
+  assert.equal(no.state.ending, 'proTestFailed');
+  assert.ok(C.career.endings.some((e) => e.key === 'proTestFailed'), '引退の形が config にある');
+
+  // promote：C級 → B級
+  x = get('promote', null);
+  assert.equal(x.v.phase, 'promote');
+  assert.deepEqual(plain(x.c), { kind: 'class', from: 'c', to: 'b' });
+  assert.deepEqual(plain(x.actions), [{ type: 'next' }]);
+
+  // promote:ranked：国内ランカー入り（10位から）
+  x = get('promote', 'ranked');
+  assert.equal(x.c.kind, 'ranked');
+  assert.equal(x.c.rankPos, C.career.ranking.entryPosition);
+  assert.equal(x.v.career.ranked, true);
+  assert.ok(C.career.belowTitleLabels.ranked, '国内ランカーの言い方が config にある');
+
+  // promote:challenge：国内王座への挑戦の声。次の期の試合は国内王座戦（王座の fight が config.fight.kinds にある）
+  x = get('promote', 'challenge');
+  assert.equal(x.c.kind, 'challenge');
+  assert.equal(x.c.title, C.career.titles[0].key);
+  assert.ok(C.fight.kinds.some((k) => k.key === C.career.titles[0].fight), '国内王座戦が config.fight.kinds にある');
+  assert.ok(x.b.events.some((e) => e.type === 'challengeOffered'), '挑戦の声のイベントがある');
+
+  // milestone：プロテスト合格の成長型の判明だけ（1件）
+  x = get('milestone', null);
+  assert.equal(x.v.phase, 'milestone');
+  assert.equal(x.c.at, 'proTestPass');
+  assert.ok(C.growthTypes.some((g) => g.key === x.c.growthType), '成長型が config にある');
+  assert.equal(x.c.overcome.length + x.c.gained.length + x.c.inherited.length, 0, '克服・開眼・継承はない');
+  assert.equal(x.v.boxer.growthType, x.c.growthType, '成長型が判明している');
+
+  // milestone:many：先輩3人を連れた選手。克服・開眼・継承（先輩の名前つき）がそろい、3件以上
+  x = get('milestone', 'many');
+  const saved = x.b.saved;
+  assert.equal(saved.length, 5, '保存した選手5人');
+  assert.equal(x.v.seniors.length, 3, '先輩3人');
+  assert.ok(x.c.overcome.length >= 1 && x.c.gained.length >= 1 && x.c.inherited.length >= 1, '克服・開眼・継承がそろう');
+  const count = x.c.overcome.length + x.c.gained.length + x.c.inherited.length + (x.c.growthType ? 1 : 0);
+  assert.ok(count >= 3, `3件以上（${count}）`);
+  for (const k of x.c.overcome) assert.ok(C.perks.minus.some((p) => p.key === k), `克服したのはマイナス能力（${k}）`);
+  for (const r of x.c.inherited) {
+    const senior = saved.find((s) => s.id === r.seniorId);
+    assert.ok(senior, `継承の先輩 ${r.seniorId} が保存した選手にいる`);
+    assert.equal(r.from, senior.name, '継承の先輩の名前は保存した選手の名前');
+    assert.ok(x.v.seniors.some((s) => s.id === r.seniorId), '継承の先輩は連れた先輩');
+  }
+  // 件数がいちばん多い見本（既定の milestone は1件）
+  assert.ok(count > 1, '件数がいちばん多い見本');
+});

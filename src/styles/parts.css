@@ -44,6 +44,147 @@
   white-space: nowrap;
 }
 
+/* 知らせの画面の形（T-212。parts.notice。プロテスト・昇格とランキング・節目のまとめ）。プレイ中の画面なので 360×560 でも1画面に収める。
+   上の行に見出し、選手の1行、中身（上下のまん中）、上の段（2回押しのボタン。あるときだけ）、いちばん下に主ボタン（企画書 V1） */
+.nt {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 8px 16px 16px;
+}
+
+.nt-lead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.nt-who {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nt-where {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: auto 0;
+  padding: 10px 0;
+}
+
+/* 項目と値の表（知らせの画面で共通） */
+.nt-facts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.nt-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.nt-fact-name {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nt-fact-value {
+  min-width: 0;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 上の段：2回押しのボタンと注意の文 */
+.nt-upper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.nt-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--tap-min);
+  height: 46px;
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nt-sub span { white-space: nowrap; }
+.nt-sub:active { background: var(--bg); }
+.nt-sub:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.nt-sub[data-armed] { border-color: var(--lose); background: #fbefef; color: var(--lose); }
+
+/* 主ボタン：赤コーナーの色（序列の発表の「次へ」と同じ形） */
+.nt-next {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--red);
+  border-radius: 10px;
+  background: var(--red);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nt-next span { white-space: nowrap; }
+.nt-next:active { background: #a32840; }
+.nt-next:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+@media (max-width: 340px) {
+  .nt { padding-left: 10px; padding-right: 10px; }
+}
+
 /* 「準備中」の受け皿（画面がまだない局面。T-217 で消す） */
 .pending {
   display: flex;

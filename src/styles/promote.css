@@ -1,0 +1,81 @@
+/* 昇格・ランキングの画面（T-212。src/ui/screen-promote.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
+   まん中に大きな札（級の昇格は青コーナー、ランカー入りはベルトの金、王座挑戦の声は赤コーナー）、その下に項目の表。動きはない（M4）。 */
+
+.nt-promote {
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #eef4fb 0%, var(--canvas) 70%);
+}
+
+.nt-promote.nt-tone-ranked {
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.nt-promote.nt-tone-challenge {
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fdf1f3 0%, var(--canvas) 70%);
+}
+
+/* 大きな札 */
+.pm-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 12px 12px;
+  border: 3px solid var(--blue);
+  border-radius: 14px;
+  background: #eef4fb;
+  text-align: center;
+}
+
+.pm-intro {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pm-main {
+  color: var(--blue);
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pm-main-parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.3em;
+  white-space: normal;
+}
+
+.pm-main-part { white-space: nowrap; }
+
+.pm-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 6px;
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.pm-sub > span { white-space: nowrap; }
+.pm-from { color: var(--ink-weak); }
+.pm-arrow { color: var(--ink-weak); }
+
+/* ランカー入り：金 */
+.pm-badge-ranked { border-color: var(--gold); background: #fff8e6; }
+.pm-badge-ranked .pm-main { color: #7a5306; }
+.pm-rank { font-size: 24px; font-weight: 900; color: #7a5306; }
+
+/* 王座挑戦の声：赤コーナー */
+.pm-badge-challenge { border-color: var(--red); background: #fff5f6; }
+.pm-badge-challenge .pm-main { color: var(--red); font-size: 26px; }
+.pm-next-fight { color: var(--ink); }
+
+@media (max-width: 340px) {
+  .pm-main { font-size: 26px; }
+  .pm-badge-challenge .pm-main { font-size: 23px; }
+}
