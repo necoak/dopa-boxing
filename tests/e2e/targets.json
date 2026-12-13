@@ -222,5 +222,33 @@
  {
   "screen": "transfer",
   "preset": null
+ },
+ {
+  "screen": "titlechoice",
+  "preset": null
+ },
+ {
+  "screen": "titlechoice",
+  "preset": "three"
+ },
+ {
+  "screen": "titlechoice",
+  "preset": "confirm"
+ },
+ {
+  "screen": "advice",
+  "preset": null
+ },
+ {
+  "screen": "advice",
+  "preset": "last"
+ },
+ {
+  "screen": "advice",
+  "preset": "hopeless"
+ },
+ {
+  "screen": "advice",
+  "preset": "champion"
  }
 ]
