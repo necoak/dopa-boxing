@@ -16,6 +16,9 @@
 /* ---- src/styles/sortbar.css ---- */
 .sort-bar{display:flex;gap:4px;margin:6px 0 0}.sort-btn{flex:1 1 0;min-width:max-content;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:var(--tap-min);padding:2px 3px;border-width:1px;border-radius:8px;line-height:1.2}.sort-label{font-size:var(--fs-label);font-weight:700;white-space:nowrap}.sort-dir{font-size:var(--fs-min);font-weight:700;white-space:nowrap}.sort-dir:empty{display:none}.sort-btn.is-on{border-color:var(--blue);background:var(--blue);color:#ffffff}
 
+/* ---- src/styles/boxercard.css ---- */
+.bx-card{flex:none;display:flex;align-items:stretch;gap:8px;padding:6px 8px 6px 10px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);text-align:left}.bx-card.is-champ{background:#fffaf0}.bx-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.bx-top{display:flex;align-items:center;gap:6px}.bx-name{min-width:0;font-size:16px;font-weight:800;line-height:1.3;white-space:nowrap}.bx-champ{flex:none;padding:0 6px;border:1px solid var(--gold);border-radius:4px;background:var(--gold);color:#ffffff;font-size:var(--fs-min);font-weight:800;line-height:1.5;white-space:nowrap}.bx-facts{display:flex;flex-wrap:wrap;column-gap:10px;row-gap:0}.bx-fact{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}.bx-fact-head{font-size:var(--fs-min);font-weight:700;color:var(--ink-weak);white-space:nowrap}.bx-fact-value{font-size:var(--fs-label);font-weight:800;white-space:nowrap}.bx-rank .bx-fact-value{min-width:1.2em;text-align:center}.bx-rank.rank-S .bx-fact-value,.bx-rank.rank-A .bx-fact-value{color:var(--red)}.bx-card.is-champ .bx-best .bx-fact-value{color:var(--gold)}.bx-foot{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;font-size:var(--fs-min);line-height:1.5;color:var(--ink-weak)}.bx-ending{font-weight:700;color:var(--ink);white-space:nowrap}.bx-ending.ending-honorable{color:var(--gold)}.bx-created{white-space:nowrap}.bx-mode{padding:0 5px;border:1px solid var(--blue);border-radius:4px;color:var(--blue);font-weight:700;white-space:nowrap}
+
 /* ---- src/styles/band.css ---- */
 .practice-band{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;row-gap:2px;padding:5px 8px;border:2px solid #1f2c3b;border-radius:10px;background:#1f2c3b;color:#ffffff}.practice-band[data-undefeated]{border-color:#e0b33a;background:#5c3f08}.band-row{grid-column:1 / -1;display:flex;align-items:center;gap:6px;min-width:0;font-size:var(--fs-label);line-height:1.35}.band-term{font-size:17px;font-weight:900;line-height:1.25;white-space:nowrap}.band-item{font-weight:700;white-space:nowrap}.band-gym-name{min-width:0}.band-chip{padding:0 6px;border-radius:4px;background:#ffffff;color:var(--ink);font-size:var(--fs-label);font-weight:800;line-height:1.35;white-space:nowrap}.band-rank.rank-ace{background:#f4d27a}.band-rank.rank-second{background:#bcd3ef}.band-rank.rank-buried{background:#c9d0d8}.band-record{display:inline-flex;align-items:baseline;gap:5px}.band-ko{color:#ffd27a}.band-streak{background:#ffd75e}.band-title{background:linear-gradient(#ffe7a0,#e9bf4f);color:#3d2a00}.band-defenses{color:#ffe7a0}.band-rankpos{background:#bcd3ef}.band-progress{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.band-head{font-size:var(--fs-min);color:#c7d2de}.practice-band[data-undefeated] .band-head{color:#f0dcae}.band-goal{font-weight:800}.band-aging{background:#c9d0d8;color:#3a3f46}.band-condition{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.band-condition-name.is-injury{background:#f3b0b8;color:#5a1220}.band-condition-note{font-weight:700}.practice-band[data-aside] .band-row-term,.practice-band[data-aside] .band-row-record{grid-column:1}.band-aside{grid-column:2;grid-row:1 / span 2;align-self:center}
 
@@ -81,6 +84,9 @@
 
 /* ---- src/styles/result.css ---- */
 #app[data-screen="result"]{height:100vh;height:100dvh;min-height:0;overflow:hidden}.screen.result{min-height:0}.rc-body{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:4px 0 0;padding:0 2px 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.rc-head{margin:8px 0 0;padding:8px 10px 10px;border:2px solid var(--ink);border-radius:12px;background:#fafbfc}.rc-marks{display:flex;align-items:center;gap:6px;min-height:22px}.rc-marks-fill{flex:1}.rc-nick{color:var(--gold);font-size:var(--fs-body);font-weight:900;letter-spacing:0.06em;white-space:nowrap}.rc-name{margin:0;font-size:24px;font-weight:900;line-height:1.3;white-space:nowrap}.rc-end{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0}.rc-stamp{padding:2px 12px;border:2px solid var(--ink-weak);border-radius:8px;color:var(--ink);font-size:var(--fs-body);font-weight:900;white-space:nowrap}.rc-stamp-honorable{border-color:var(--gold);background:#fbf3e2;color:var(--gold)}.rc-stamp-doctorStop{border-color:var(--ink);background:none}.rc-saved{color:var(--win);font-size:var(--fs-label);font-weight:800;white-space:nowrap}.rc-saved.is-not{color:var(--ink-weak)}.rc-chip{display:inline-block;padding:1px 8px;border:1px solid var(--line);border-radius:999px;background:var(--canvas);font-size:var(--fs-label);font-weight:700;line-height:1.5;white-space:nowrap}.rc-mark-mode{border-color:var(--blue);background:#eef3fa;color:var(--blue)}.rc-mark-genius{border-color:var(--gold);background:#f4d27a;color:#4a3300}.rc-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 0}.rc-title{padding:2px 10px;border:2px solid var(--gold);border-radius:6px;background:#fbf3e2;color:#6e4b06;font-weight:800}.rc-perk.is-rare{border-color:var(--gold);background:#fbf3e2}.rc-perk.is-minus{border-color:#c9a3a3;background:#f8eeee;color:var(--lose)}.rc-step{padding:0 7px;font-size:var(--fs-min)}.rc-step.is-title{border-color:var(--gold);background:#fbf3e2;color:#6e4b06}.rc-step.is-unranked{color:var(--ink-weak)}.rc-step-arrow{color:var(--ink-weak);font-size:var(--fs-min)}.rc-sec{margin:12px 0 0}.rc-sec-head{margin:0;padding:0 0 2px;border-bottom:2px solid var(--ink);font-size:var(--fs-label);font-weight:800;letter-spacing:0.06em;white-space:nowrap}.rc-facts{margin:0}.rc-fact{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #e3e8ee}.rc-fact dt{flex:none;font-size:var(--fs-label);font-weight:700;color:var(--ink-weak);white-space:nowrap}.rc-fact dd{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 6px;min-width:0;margin:0;text-align:right;font-size:var(--fs-body);font-weight:800}.rc-fact-item{white-space:nowrap}.rc-none{margin:4px 0 0;font-size:var(--fs-label);color:var(--ink-weak)}.rc-total{display:flex;align-items:baseline;gap:8px;margin:4px 0 0}.rc-total-label{font-size:var(--fs-label);font-weight:700;color:var(--ink-weak)}.rc-total-value{font-size:24px;font-weight:900;line-height:1.2}.rc-rank{display:inline-block;min-width:22px;padding:0 4px;border-radius:4px;background:#e3e8ee;font-size:var(--fs-label);font-weight:900;text-align:center}.rc-rank-S{background:#f4d27a}.rc-rank-A{background:#f6c1ca}.rc-rank-B{background:#bcd3ef}.rc-abilities{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:4px 0 0;padding:0;list-style:none}.rc-ab{display:flex;align-items:baseline;gap:6px;padding:2px 0;border-bottom:1px solid #e3e8ee}.rc-ab-name{flex:1;min-width:0;font-size:var(--fs-label);font-weight:700;white-space:nowrap}.rc-ab-value{font-size:var(--fs-body);font-weight:800}.rc-fights{margin:4px 0 0;padding:0;list-style:none}.rc-fight{display:flex;justify-content:space-between;gap:8px;padding:3px 0 3px 8px;border-left:3px solid var(--line);border-bottom:1px solid #e3e8ee;font-size:var(--fs-label)}.rc-fight.is-win{border-left-color:var(--win)}.rc-fight.is-loss{border-left-color:var(--lose)}.rc-fight-kind{font-weight:700;white-space:nowrap}.rc-fight-result{font-weight:800;white-space:nowrap}.rc-fight.is-loss .rc-fight-result{color:var(--lose)}.rc-actions{display:flex;flex-direction:column;gap:8px;margin:8px 0 0}.rc-title[data-title="regret"]{border-color:var(--ink-weak);background:none;color:var(--ink)}
+
+/* ---- src/styles/book.css ---- */
+#app[data-screen="book"]{height:100vh;height:100dvh;min-height:0;overflow:hidden}.screen.book{min-height:0}.screen.book [hidden]{display:none !important}.bk-summary{flex:none;margin:4px 0 0;padding:6px 10px 7px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}.bk-count-row{display:flex;align-items:baseline;gap:6px}.bk-count-head{font-size:var(--fs-label);font-weight:800}.bk-count{font-size:18px;font-weight:800;line-height:1.2;white-space:nowrap}.bk-count-max{font-size:var(--fs-min);color:var(--ink-weak);white-space:nowrap}.bk-grid{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:10px;row-gap:2px;margin:4px 0 0}.bk-cell{display:flex;flex-direction:column;min-width:0}.bk-cell-record{flex:1 0 100%;flex-direction:row;align-items:baseline;gap:6px}.bk-cell-head{font-size:var(--fs-min);font-weight:700;line-height:1.3;color:var(--ink-weak);white-space:nowrap}.bk-cell-value{font-size:14px;font-weight:800;line-height:1.3;white-space:nowrap}.bk-cell-bestTitle .bk-cell-value{color:var(--gold)}.bk-full{flex:none;margin:6px 0 0;padding:4px 8px;border-left:4px solid var(--red);background:#fdeff1;font-size:var(--fs-min);line-height:1.45}.bk-list{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;margin:6px 0 8px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.bk-del{flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;justify-content:center;width:76px;min-height:var(--tap-min);padding:4px 2px;border-width:1px;border-radius:8px;font-size:var(--fs-label);font-weight:700;line-height:1.25;color:var(--lose);border-color:var(--lose)}.bk-del[data-armed]{background:var(--red);border-color:var(--red);color:#ffffff}.bk-del-line{white-space:nowrap}.bx-card.is-armed{border-color:var(--red);background:#fdeff1}.bk-empty{margin:24px 0 0;text-align:center}.bk-empty-text{margin:0;font-size:var(--fs-body);font-weight:800}.bk-empty-note{margin:6px 0 0;font-size:var(--fs-min);color:var(--ink-weak)}.bk-back{flex:none}
 </style>
 </head>
 <body>
@@ -5387,6 +5393,8 @@ else global.setTimeout(render, 0);
 
 
 
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5458,6 +5466,7 @@ draft: null,
 saved: [],
 seniorPicks: null,
 gymArmed: null,
+bookArmed: null,
 titleArmed: null,
 showing: null,
 fightShowing: null,
@@ -5474,6 +5483,7 @@ game.events = [];
 game.draft = null;
 game.seniorPicks = null;
 game.gymArmed = null;
+game.bookArmed = null;
 game.titleArmed = null;
 game.showing = null;
 game.fightShowing = null;
@@ -5520,6 +5530,7 @@ game.state = out.state;
 game.events = events;
 game.seniorPicks = null;
 game.gymArmed = null;
+game.bookArmed = null;
 game.titleArmed = null;
 game.showing = null;
 game.fightShowing = null;
@@ -5550,6 +5561,7 @@ game.events = [];
 game.draft = null;
 game.seniorPicks = null;
 game.gymArmed = null;
+game.bookArmed = null;
 game.titleArmed = null;
 game.showing = null;
 game.fightShowing = null;
@@ -5636,6 +5648,11 @@ root.appendChild(page);
 <script>
 /* ---- src/ui/presets.js ---- */
 'use strict';
+
+
+
+
+
 
 
 
@@ -5999,6 +6016,30 @@ expect: (view) => hit(view) || '狙った状態でない',
 };
 if (seniors) recipe.saved = () => savedBoxers(seniors);
 return recipe;
+}
+
+
+
+const BOOK_SOME = 5;
+
+
+function newest(list) {
+return (list || []).reduce((a, r) => (!a || String(r.createdAt) > String(a.createdAt) ? r : a), null).id;
+}
+
+
+function bookRecipe(preset, count, check) {
+const n = () => (typeof count === 'function' ? count() : count);
+return {
+screen: 'book',
+preset,
+seed: 1,
+saved: () => savedBoxers(n()),
+steps: [],
+stop: { phase: 'mode' },
+expect: (view) => view.phase === 'mode' || '局面が mode でない',
+book: { count: n, check: check || null },
+};
 }
 
 
@@ -6618,6 +6659,23 @@ return !!r.nickname && r.titles.length === 3 && r.perks.length >= 3 && r.gymHist
 }, { mode: 'veryEasy' }),
 { longName: true }
 ),
+
+
+
+bookRecipe(null, 0),
+bookRecipe('some', BOOK_SOME, (list) => {
+const titles = (Dopa.config.career.titles || []).map((t) => t.key);
+if (!list.some((r) => titles.indexOf(r.bestTitle) >= 0)) return '王座経験者がいない';
+if (!list.some((r) => titles.indexOf(r.bestTitle) < 0)) return '王座なしの選手がいない';
+return true;
+}),
+bookRecipe('full', () => Dopa.config.storage.maxBoxers, (list) => {
+if (!Dopa.save.isFull(list)) return '名鑑が上限でない';
+if (!list.some((r) => r.name === LONG_NAME)) return '8文字の名前の選手がいない';
+return true;
+}),
+
+Object.assign(bookRecipe('delete', BOOK_SOME), { armed: (view, state, saved) => newest(saved) }),
 ];
 
 
@@ -6691,10 +6749,17 @@ i += 1;
 }
 const view = E.view(state);
 const picks = typeof recipe.picks === 'function' ? recipe.picks(view, state) : null;
-return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: recipe.armed || null, detail: !!recipe.detail };
+return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: typeof recipe.armed === 'function' ? recipe.armed(view, state, saved || []) : recipe.armed || null, detail: !!recipe.detail };
 }
 
 function check(recipe, out) {
+
+if (recipe.book) {
+const want = recipe.book.count();
+if ((out.saved || []).length !== want) return '名鑑が ' + (out.saved || []).length + '人（見本は ' + want + '人）';
+const r = recipe.book.check ? recipe.book.check(out.saved) : true;
+if (r !== true) return typeof r === 'string' ? r : '名鑑が狙った形でない';
+}
 if (recipe.stop && recipe.stop.phase && out.state.phase !== recipe.stop.phase) {
 return '局面が ' + out.state.phase + '（止める条件は ' + recipe.stop.phase + '）';
 }
@@ -6721,7 +6786,8 @@ game.events = out.events;
 game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
 game.saved = out.saved;
 game.seniorPicks = out.picks ? out.picks.slice() : null;
-game.gymArmed = recipe.screen === 'titlechoice' ? null : out.armed;
+game.gymArmed = recipe.screen === 'titlechoice' || recipe.screen === 'book' ? null : out.armed;
+game.bookArmed = recipe.screen === 'book' ? out.armed : null;
 game.titleArmed = recipe.screen === 'titlechoice' ? out.armed : null;
 game.showing = null;
 game.fightShowing = null;
@@ -7094,6 +7160,9 @@ ui.band = { TEXT, rows, render, rankLabel };
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -7110,6 +7179,39 @@ const rows = (items || []).map((item, i) => ({ item, i, v: keyDef.value(item) })
 rows.sort((x, y) => compare(x.v, y.v) || x.i - y.i);
 if (desc) rows.reverse();
 return rows.map((r) => r.item);
+}
+
+
+const BOXER_SORT = {
+rank: { label: '評価', desc: '高い順', asc: '低い順' },
+best: { label: '最高位', desc: '高い順', asc: '低い順' },
+defenses: { label: '防衛回数', desc: '多い順', asc: '少ない順' },
+created: { label: '作成日', desc: '新しい順', asc: '古い順' },
+};
+
+
+function bestOrder(config) {
+return ['none', 'ranked'].concat(((config.career && config.career.titles) || []).map((t) => t.key));
+}
+
+
+
+function boxerKeys(config, get) {
+const ranks = (config.ranks || []).map((r) => r.rank);
+const best = bestOrder(config);
+const def = (key, value) => Object.assign({ key, value: (it) => value(get(it) || {}) }, BOXER_SORT[key]);
+return [
+def('rank', (b) => {
+const i = ranks.indexOf(b.rank);
+return i < 0 ? null : ranks.length - i;
+}),
+def('best', (b) => {
+const i = best.indexOf(b.bestTitle);
+return i < 0 ? null : i;
+}),
+def('defenses', (b) => b.defenses || 0),
+def('created', (b) => (typeof b.createdAt === 'string' ? b.createdAt : null)),
+];
 }
 
 function create(opts) {
@@ -7174,9 +7276,146 @@ press,
 };
 }
 
-ui.sortBar = { create, order, compare };
+ui.sortBar = { create, order, compare, boxerKeys, bestOrder, BOXER_SORT };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/sortbar.js
+</script>
+<script>
+/* ---- src/ui/boxercard.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+rank: '評価',
+best: '最高位',
+record: '戦績',
+champ: '王座',
+created: '作成',
+};
+
+function find(list, key) {
+return (list || []).filter((x) => x && x.key === key)[0] || null;
+}
+
+function isChampion(config, rec) {
+return !!rec && !!find((config.career || {}).titles, rec.bestTitle);
+}
+
+function bestLabel(config, rec) {
+const career = config.career || {};
+const t = find(career.titles, rec && rec.bestTitle);
+if (t) return t.label;
+const labels = career.bestTitleLabels || {};
+return rec && rec.bestTitle === 'ranked' ? labels.ranked : labels.none;
+}
+
+function endingLabel(config, rec) {
+const e = find((config.career || {}).endings, rec && rec.ending);
+return e ? e.label : '';
+}
+
+function recordText(rec) {
+return ui.honorText ? ui.honorText.recordText(rec && rec.record) : '';
+}
+
+
+function dateText(rec) {
+const s = rec && typeof rec.createdAt === 'string' ? rec.createdAt : '';
+return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10).replace(/-/g, '/') : '';
+}
+
+
+function modeLabel(config, rec) {
+if (!ui.resultText || !ui.resultText.modeMark(config, rec)) return null;
+const m = find(config.modes, rec.mode);
+return m ? m.label : null;
+}
+
+function fact(P, cls, head, value, attr) {
+const box = P.el('span', 'bx-fact ' + cls);
+box.setAttribute('data-nowrap', '');
+box.appendChild(P.el('span', 'bx-fact-head', head));
+const v = P.el('span', 'bx-fact-value', value);
+v.setAttribute('data-label', '');
+v.setAttribute(attr, '');
+box.appendChild(v);
+return box;
+}
+
+function build(rec, config, opts) {
+const P = ui.parts;
+const o = opts || {};
+const champ = isChampion(config, rec);
+const node = o.tag === 'button' ? P.button('btn-sub bx-card') : P.el('div', 'bx-card');
+if (champ) node.classList.add('is-champ');
+node.setAttribute('data-boxer', rec.id);
+
+const body = P.el('span', 'bx-body');
+const top = P.el('span', 'bx-top');
+const name = P.el('span', 'bx-name', rec.name);
+name.setAttribute('data-name', '');
+top.appendChild(name);
+if (champ) {
+const mark = P.el('span', 'bx-champ', TEXT.champ);
+mark.setAttribute('data-champ', '');
+mark.setAttribute('data-nowrap', '');
+top.appendChild(mark);
+}
+body.appendChild(top);
+
+const facts = P.el('span', 'bx-facts');
+facts.appendChild(fact(P, 'bx-rank rank-' + rec.rank, TEXT.rank, rec.rank, 'data-rank'));
+facts.appendChild(fact(P, 'bx-best', TEXT.best, bestLabel(config, rec), 'data-best'));
+facts.appendChild(fact(P, 'bx-record', TEXT.record, recordText(rec), 'data-record'));
+body.appendChild(facts);
+
+const foot = P.el('span', 'bx-foot');
+const ending = P.el('span', 'bx-ending ending-' + rec.ending, endingLabel(config, rec));
+ending.setAttribute('data-ending', rec.ending);
+ending.setAttribute('data-nowrap', '');
+foot.appendChild(ending);
+const date = dateText(rec);
+if (date) {
+const d = P.el('span', 'bx-created', TEXT.created + ' ' + date);
+d.setAttribute('data-created', '');
+d.setAttribute('data-nowrap', '');
+foot.appendChild(d);
+}
+const mode = modeLabel(config, rec);
+if (mode) {
+const m = P.el('span', 'bx-mode', mode);
+m.setAttribute('data-mode', rec.mode);
+m.setAttribute('data-nowrap', '');
+foot.appendChild(m);
+}
+body.appendChild(foot);
+node.appendChild(body);
+return { node, body };
+}
+
+ui.boxerCard = { TEXT, build, isChampion, bestLabel, endingLabel, recordText, dateText, modeLabel };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/boxercard.js
 </script>
 <script>
 /* ---- src/ui/screen-title.js ---- */
@@ -7261,7 +7500,10 @@ page.appendChild(hero);
 const menu = el('nav', 'title-menu');
 menu.setAttribute('aria-label', 'メニュー');
 const row = el('div', 'title-row');
-row.appendChild(button('btn-sub', 'book'));
+const book = button('btn-sub', 'book');
+
+book.addEventListener('click', () => ui.show('book'));
+row.appendChild(book);
 row.appendChild(button('btn-sub', 'howto'));
 menu.appendChild(row);
 if (returning) menu.appendChild(button('btn-again', 'again'));
@@ -8209,10 +8451,6 @@ ko: 'KO',
 noRecord: '—',
 
 sort: {
-rank: { label: '評価', desc: '高い順', asc: '低い順' },
-best: { label: '最高位', desc: '高い順', asc: '低い順' },
-defenses: { label: '防衛回数', desc: '多い順', asc: '少ない順' },
-created: { label: '作成日', desc: '新しい順', asc: '古い順' },
 bonus: { label: 'ボーナス', desc: '高い順', asc: '低い順' },
 },
 };
@@ -8229,11 +8467,6 @@ return TEXT.plus + pct(v) + TEXT.percent;
 
 function now() {
 return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
-}
-
-
-function bestOrder(config) {
-return ['none', 'ranked'].concat(((config.career && config.career.titles) || []).map((t) => t.key));
 }
 
 function isTitle(config, key) {
@@ -8253,22 +8486,9 @@ return r.w + TEXT.win + r.l + TEXT.lose + r.d + TEXT.draw + ' ' + r.ko + TEXT.ko
 
 
 function sortKeys(config) {
-const ranks = (config.ranks || []).map((r) => r.rank);
-const best = bestOrder(config);
-const def = (key, value) => Object.assign({ key, value }, TEXT.sort[key]);
-return [
-def('rank', (it) => {
-const i = ranks.indexOf(it.choice.rank);
-return i < 0 ? null : ranks.length - i;
-}),
-def('best', (it) => {
-const i = best.indexOf(it.choice.bestTitle);
-return i < 0 ? null : i;
-}),
-def('defenses', (it) => it.choice.defenses || 0),
-def('created', (it) => (typeof it.choice.createdAt === 'string' ? it.choice.createdAt : null)),
-def('bonus', (it) => it.choice.bonus),
-];
+return ui.sortBar
+.boxerKeys(config, (it) => it.choice)
+.concat([Object.assign({ key: 'bonus', value: (it) => it.choice.bonus }, TEXT.sort.bonus)]);
 }
 
 
@@ -11430,6 +11650,289 @@ root.appendChild(page);
 ui.registerScreen('result', { render, presets: ui.presets ? ui.presets.names('result') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-result.js
+</script>
+<script>
+/* ---- src/ui/screen-book.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '選手名鑑',
+count: (n) => n + '人',
+countOf: (max) => '（上限 ' + max + '人）',
+saved: '保存',
+titleWins: '王座獲得数',
+best: '最高位',
+defenses: '通算の防衛',
+record: '通算戦績',
+bestTotal: '最高総合',
+bestStreak: '最長連勝',
+honorable: '勇退',
+times: (n) => n + '回',
+people: (n) => n + '人',
+streak: (n) => n + '連勝',
+full: (max) => '名鑑がいっぱいです（' + max + '人）。上限のまま引退すると、名鑑の1人と入れ替えるかを選べます',
+empty: 'まだ選手がいません',
+emptyNote: 'ドクターストップ以外で引退した選手が、ここに残ります',
+del: '削除',
+delArmed: ['もう一度', '押すと削除'],
+back: 'タイトルへ戻る',
+};
+ui.bookText = TEXT;
+
+function now() {
+return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
+}
+
+
+function cell(P, key, head, attr) {
+const box = P.el('div', 'bk-cell bk-cell-' + key);
+const h = P.el('span', 'bk-cell-head', head);
+h.setAttribute('data-nowrap', '');
+box.appendChild(h);
+const v = P.el('span', 'bk-cell-value');
+v.setAttribute('data-label', '');
+v.setAttribute('data-nowrap', '');
+v.setAttribute('data-sum', attr);
+box.appendChild(v);
+return { box, value: v };
+}
+
+function render(root, ctx) {
+const started = now();
+const P = ui.parts;
+const C = ui.boxerCard;
+const game = ctx.game;
+const config = ctx.config;
+const save = Dopa.save;
+if (!save || typeof save.summary !== 'function' || typeof save.remove !== 'function') throw new Error('保存の入口（Dopa.save）が読めていません');
+const max = (config.storage || {}).maxBoxers;
+
+
+let records = game && Array.isArray(game.saved) ? game.saved.slice() : [];
+let armed = game && game.bookArmed && records.some((r) => r.id === game.bookArmed) ? game.bookArmed : null;
+if (game) game.bookArmed = armed;
+
+const stats = { firstMs: null, lastMs: null, lastOp: null, listRenders: 0, cards: records.length, summaryCalls: 0, removeCalls: 0 };
+ui.bookStats = stats;
+
+const page = P.el('div', 'screen book');
+page.appendChild(P.topRow(TEXT.head));
+
+
+const head = P.el('div', 'bk-summary');
+head.setAttribute('data-summary', '');
+const countRow = P.el('div', 'bk-count-row');
+const countHead = P.el('span', 'bk-count-head', TEXT.saved);
+countHead.setAttribute('data-label', '');
+countRow.appendChild(countHead);
+const count = P.el('span', 'bk-count');
+count.setAttribute('data-count', '');
+count.setAttribute('data-nowrap', '');
+countRow.appendChild(count);
+const countMax = P.el('span', 'bk-count-max', TEXT.countOf(max));
+countMax.setAttribute('data-nowrap', '');
+countRow.appendChild(countMax);
+head.appendChild(countRow);
+const grid = P.el('div', 'bk-grid');
+const cells = {
+titleWins: cell(P, 'titleWins', TEXT.titleWins, 'titleWins'),
+bestTitle: cell(P, 'bestTitle', TEXT.best, 'bestTitle'),
+defenses: cell(P, 'defenses', TEXT.defenses, 'defenses'),
+record: cell(P, 'record', TEXT.record, 'record'),
+bestTotal: cell(P, 'bestTotal', TEXT.bestTotal, 'bestTotal'),
+bestStreak: cell(P, 'bestStreak', TEXT.bestStreak, 'bestStreak'),
+honorable: cell(P, 'honorable', TEXT.honorable, 'honorable'),
+};
+Object.keys(cells).forEach((k) => grid.appendChild(cells[k].box));
+head.appendChild(grid);
+page.appendChild(head);
+
+const full = P.el('p', 'bk-full', TEXT.full(max));
+full.setAttribute('data-full', '');
+page.appendChild(full);
+
+const empty = P.el('div', 'bk-empty');
+empty.setAttribute('data-empty', '');
+const line = P.el('p', 'bk-empty-text', TEXT.empty);
+line.setAttribute('data-label', '');
+empty.appendChild(line);
+empty.appendChild(P.el('p', 'bk-empty-note', TEXT.emptyNote));
+page.appendChild(empty);
+
+
+const cards = {};
+const dels = {};
+const list = P.el('div', 'scroll bk-list');
+list.setAttribute('data-book-list', '');
+const bar = ui.sortBar.create({
+keys: ui.sortBar.boxerKeys(config, (r) => r),
+initial: { key: 'created', desc: true },
+onChange: () => {
+const t = now();
+placeCards();
+list.scrollTop = 0;
+flush();
+stats.lastOp = 'sort';
+stats.lastMs = now() - t;
+},
+});
+page.appendChild(bar.node);
+page.appendChild(list);
+const fill = P.el('div', 'screen-fill');
+page.appendChild(fill);
+
+const back = P.button('btn-primary bk-back', TEXT.back, () => {
+if (game && typeof game.toTitle === 'function') game.toTitle();
+else ui.show('title');
+});
+back.setAttribute('data-primary', '');
+back.setAttribute('data-action', 'toTitle');
+page.appendChild(back);
+
+
+function flush() {
+return page.offsetHeight + list.scrollHeight;
+}
+
+function placeCards() {
+const frag = global.document.createDocumentFragment();
+bar.order(records).forEach((r) => frag.appendChild(cards[r.id]));
+list.textContent = '';
+list.appendChild(frag);
+stats.listRenders += 1;
+stats.cards = records.length;
+}
+
+function setText(node, value) {
+node.textContent = value;
+}
+
+
+function paintHead() {
+const s = save.summary(records);
+stats.summaryCalls += 1;
+setText(count, TEXT.count(s.count));
+setText(cells.titleWins.value, String(s.titleWins));
+setText(cells.bestTitle.value, C.bestLabel(config, { bestTitle: s.bestTitle }));
+setText(cells.defenses.value, TEXT.times(s.defenses));
+setText(cells.record.value, C.recordText({ record: s.record }));
+setText(cells.bestTotal.value, String(s.bestTotal));
+setText(cells.bestStreak.value, TEXT.streak(s.bestStreak));
+setText(cells.honorable.value, TEXT.people(s.honorable));
+const some = records.length > 0;
+page.classList.toggle('is-empty', !some);
+grid.hidden = !some;
+bar.node.hidden = !some;
+list.hidden = !some;
+empty.hidden = some;
+fill.hidden = some;
+full.hidden = !save.isFull(records);
+}
+
+function paintArmed(id, on) {
+const card = cards[id];
+const b = dels[id];
+if (!card || !b) return;
+card.classList.toggle('is-armed', on);
+b.textContent = '';
+if (on) {
+b.setAttribute('data-armed', '');
+TEXT.delArmed.forEach((t) => {
+const s = P.el('span', 'bk-del-line', t);
+s.setAttribute('data-nowrap', '');
+b.appendChild(s);
+});
+} else {
+b.removeAttribute('data-armed');
+b.textContent = TEXT.del;
+}
+}
+
+function press(id) {
+const t = now();
+if (armed !== id) {
+if (armed) paintArmed(armed, false);
+armed = id;
+if (game) game.bookArmed = id;
+paintArmed(id, true);
+flush();
+stats.lastOp = 'arm';
+stats.lastMs = now() - t;
+return;
+}
+const out = save.remove(records, id);
+stats.removeCalls += 1;
+armed = null;
+if (game) game.bookArmed = null;
+if (!out || !out.ok) {
+paintArmed(id, false);
+return;
+}
+records = out.records;
+delete cards[id];
+delete dels[id];
+const keep = list.scrollTop;
+placeCards();
+paintHead();
+list.scrollTop = keep;
+flush();
+stats.lastOp = 'delete';
+stats.lastMs = now() - t;
+}
+
+records.forEach((r) => {
+const card = C.build(r, config, { tag: 'div' });
+const b = P.button('btn-sub bk-del', TEXT.del, () => press(r.id));
+b.setAttribute('data-confirm', '');
+b.setAttribute('data-delete', r.id);
+card.node.appendChild(b);
+cards[r.id] = card.node;
+dels[r.id] = b;
+});
+placeCards();
+if (armed) paintArmed(armed, true);
+paintHead();
+
+root.appendChild(page);
+flush();
+stats.firstMs = now() - started;
+}
+
+ui.bookCtl = {
+redraw() {
+const root = global.document.getElementById('app');
+root.textContent = '';
+render(root, { config: Dopa.config, game: ui.game || null });
+},
+};
+
+ui.registerScreen('book', { render, presets: ui.presets ? ui.presets.names('book') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-book.js
 </script>
 </body>
 </html>

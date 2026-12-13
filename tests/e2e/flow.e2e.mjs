@@ -3190,3 +3190,383 @@ test('T-215 result buttons', async ({ app, browser }) => {
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
 });
+
+// ---- T-216：選手名鑑 ----
+
+const sel216 = (id) => `#app [data-book-list] [data-boxer="${id}"]`;
+const del216 = (id) => `#app [data-book-list] [data-delete="${id}"]`;
+
+// いまの名鑑の画面（カードは画面の順）と、並べ替えの状態、確かめの見た目、画面が残した値（ui.bookStats）
+async function bookNow(browser) {
+  return browser.evaluate(() => {
+    const D = globalThis.Dopa;
+    const app = document.getElementById('app');
+    const list = app.querySelector('[data-book-list]');
+    const shown = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
+    const on = app.querySelector('[data-sort-bar] [aria-pressed="true"]');
+    const dirOf = (b) => { const d = b && b.querySelector('[data-sort-dir]'); return d ? d.textContent.trim() : null; };
+    const stats = D.ui.bookStats ? { ...D.ui.bookStats } : null;
+    return {
+      at: app.getAttribute('data-screen'),
+      order: list ? [...list.querySelectorAll('[data-boxer]')].map((n) => n.getAttribute('data-boxer')) : [],
+      sortKeys: [...app.querySelectorAll('[data-sort-bar] [data-sort]')].map((b) => b.getAttribute('data-sort')),
+      pressed: app.querySelectorAll('[data-sort-bar] [aria-pressed="true"]').length,
+      sort: on ? { key: on.getAttribute('data-sort'), dir: on.getAttribute('data-dir'), text: dirOf(on) } : null,
+      otherDirs: [...app.querySelectorAll('[data-sort-bar] [aria-pressed="false"]')].map((b) => dirOf(b) || ''),
+      armedCards: [...app.querySelectorAll('[data-boxer].is-armed')].map((n) => n.getAttribute('data-boxer')),
+      armedButtons: [...app.querySelectorAll('[data-delete][data-armed]')].map((n) => n.getAttribute('data-delete')),
+      deletes: app.querySelectorAll('[data-book-list] [data-delete]').length,
+      count: (app.querySelector('[data-count]') || {}).textContent || null,
+      empty: shown(app.querySelector('[data-empty]')),
+      full: shown(app.querySelector('[data-full]')),
+      listShown: shown(list),
+      primary: (() => { const p = app.querySelectorAll('[data-primary]'); return p.length === 1 ? { text: p[0].textContent.trim(), action: p[0].getAttribute('data-action') } : p.length; })(),
+      saved: (D.ui.game.saved || []).map((r) => r.id),
+      bookArmed: D.ui.game.bookArmed,
+      maxBoxers: D.config.storage.maxBoxers,
+      stats,
+    };
+  });
+}
+
+// 並べ替えの値（保存の記録から。大きいほど「高い・多い・新しい」。sortbar.js の boxerKeys と同じ考え方を、config から作り直す）
+const bookValues = (browser, key) => browser.evaluate((k) => {
+  const D = globalThis.Dopa;
+  const rec = {};
+  (D.ui.game.saved || []).forEach((r) => { rec[r.id] = r; });
+  const ranks = (D.config.ranks || []).map((r) => r.rank);
+  const best = ['none', 'ranked'].concat((D.config.career.titles || []).map((t) => t.key));
+  const value = (r) => {
+    if (k === 'rank') return ranks.length - ranks.indexOf(r.rank);
+    if (k === 'best') return best.indexOf(r.bestTitle);
+    if (k === 'defenses') return r.defenses || 0;
+    return r.createdAt;
+  };
+  return [...document.querySelectorAll('#app [data-book-list] [data-boxer]')].map((n) => value(rec[n.getAttribute('data-boxer')]));
+}, key);
+
+// 名鑑の画面の中で、Dopa.save.remove を順に当てた結果（画面が組み替えたのではなく、remove の records と同じかを見る）
+const removedIds = (browser, ids) => browser.evaluate((list) => {
+  const D = globalThis.Dopa;
+  let records = (D.ui.game.saved || []).slice();
+  for (const id of list) {
+    const out = D.save.remove(records, id);
+    if (!out || !out.ok) return null;
+    records = out.records;
+  }
+  const s = D.save.summary(records);
+  return { ids: records.map((r) => r.id), count: s.count };
+}, ids);
+
+const storageKeys = (browser) => browser.evaluate(() => {
+  try { return Object.keys(localStorage).sort().map((k) => `${k}=${localStorage.getItem(k).length}`); } catch (e) { return ['読めない']; }
+});
+
+// 「削除」を指で押す（一覧は描き直すが、#app の中身〔画面〕は替わらない）
+async function tapDelete(browser, id, label, { atCenter = false } = {}) {
+  await markPainted(browser);
+  if (atCenter) await tapAtCenter(browser, del216(id));
+  else await browser.locator(del216(id)).tap();
+  expect.soft(await waitPainted(browser, 300), `${label}: 「削除」を押すと画面ごと描き直した`).toBe(null);
+  return bookNow(browser);
+}
+
+// T-216 の完了条件4・5：title の「選手名鑑」→ book（本物の起動では0人）、主ボタン「タイトルへ戻る」→ title。
+// 見本（book:some）からも戻れる
+test('T-216 book open and back', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openTitle(app, browser);
+  const w = await press(browser, '#app [data-action="book"]');
+  expect.soft(w && w.at, '「選手名鑑」のあと').toBe('book');
+  const b = await bookNow(browser);
+  expect.soft(b.saved, '本物の起動では保存がない').toEqual([]);
+  expect.soft(b.order, '0人').toEqual([]);
+  expect.soft(b.empty, '選手がまだいないことの1行が見える').toBe(true);
+  expect.soft(b.listShown, '一覧は出ない').toBe(false);
+  expect.soft(b.full).toBe(false);
+  expect.soft(b.primary, '主ボタンは「タイトルへ戻る」').toEqual({ text: 'タイトルへ戻る', action: 'toTitle' });
+  const home = await press(browser, '#app [data-primary]');
+  expect.soft(home && home.at, '「タイトルへ戻る」のあと').toBe('title');
+
+  await openPreset(app, browser, 'book', 'some');
+  const s = await bookNow(browser);
+  expect.soft(s.order.length).toBe(5);
+  expect.soft(s.primary).toEqual({ text: 'タイトルへ戻る', action: 'toTitle' });
+  const home2 = await press(browser, '#app [data-primary]');
+  expect.soft(home2 && home2.at, 'book:some から「タイトルへ戻る」のあと').toBe('title');
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-216 の完了条件2・6・7：並べ替えは4つ（評価、最高位、防衛回数、作成日）。最初は作成日の新しい順。押すと順が変わり、
+// 押し直すと逆の順。いまの並べ替えと向きが画面でわかる。並べ替えたあとも200人。1回の並べ替えの時間も500ms以内（book:full）
+test('T-216 book sort', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'book', 'full');
+  const s0 = await bookNow(browser);
+  expect.soft(s0.sortKeys, '並べ替えは4つ').toEqual(['rank', 'best', 'defenses', 'created']);
+  expect.soft(s0.pressed, 'いま押されている並べ替えは1つ').toBe(1);
+  expect.soft(s0.sort, '最初は作成日の新しい順').toEqual({ key: 'created', dir: 'desc', text: '新しい順' });
+  expect.soft(s0.otherDirs.every((t) => t === ''), 'ほかのボタンには向きを出さない').toBe(true);
+  expect.soft(ordered(await bookValues(browser, 'created'), true), '最初の並びが作成日の新しい順').toBe(true);
+  expect.soft(s0.order.length).toBe(200);
+  const initial = s0.order;
+  let renders = s0.stats.listRenders;
+  let before = initial;
+  const times = {};
+  const texts = {};
+
+  const pressSort = async (key, dir, label) => {
+    await markPainted(browser);
+    await browser.locator(`#app [data-sort-bar] [data-sort="${key}"]`).tap();
+    expect.soft(await waitPainted(browser, 300), `${label}: 画面ごと描き直した`).toBe(null);
+    const s = await bookNow(browser);
+    expect.soft(s.pressed, label).toBe(1);
+    expect.soft(s.sort && { key: s.sort.key, dir: s.sort.dir }, label).toEqual({ key, dir });
+    expect.soft(!!(s.sort && s.sort.text), `${label}: 向きの言い方が出ている`).toBe(true);
+    texts[`${key}-${dir}`] = s.sort && s.sort.text;
+    expect.soft(ordered(await bookValues(browser, key), dir === 'desc'), `${label}: 並び`).toBe(true);
+    expect.soft(s.order, `${label}: 順が変わる`).not.toEqual(before);
+    expect.soft(s.order.length, `${label}: 並べ替えたあとも200人`).toBe(200);
+    expect.soft([...s.order].sort(), `${label}: 同じ200人`).toEqual([...initial].sort());
+    expect.soft(s.stats.lastOp, label).toBe('sort');
+    expect.soft(s.stats.listRenders, `${label}: 一覧を並べるのは1度`).toBe(renders + 1);
+    expect.soft(s.stats.cards, label).toBe(200);
+    renders = s.stats.listRenders;
+    times[`${key}-${dir}`] = round(s.stats.lastMs);
+    before = s.order;
+    return s.order;
+  };
+
+  for (const key of ['rank', 'best', 'defenses', 'created']) {
+    const desc = await pressSort(key, 'desc', `${key} を押す`);
+    if (key === 'created') expect.soft(desc, '作成日に戻すと最初の並び').toEqual(initial);
+    const asc = await pressSort(key, 'asc', `${key} を押し直す`);
+    expect.soft(asc, `${key} を押し直すと逆の順`).toEqual([...desc].reverse());
+    expect.soft(texts[`${key}-asc`] !== texts[`${key}-desc`], `${key}: 向きの言い方が変わる（${texts[`${key}-desc`]} → ${texts[`${key}-asc`]}）`).toBe(true);
+  }
+
+  // ページの中で、並べ替えのボタンを押す（click）前後を performance.now() で測る（画面が残す値とは別に）
+  times.clickSortMs = await browser.evaluate(() => {
+    const el = document.querySelector('#app [data-sort-bar] [data-sort="rank"]');
+    const t = performance.now();
+    el.click();
+    void document.getElementById('app').offsetHeight;
+    return Math.round((performance.now() - t) * 10) / 10;
+  });
+  expect.soft((await bookNow(browser)).order.length).toBe(200);
+
+  const dims = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  console.log(`T-216 並べ替えの時間 ${browser.name} ${dims}: ${JSON.stringify(times)}`);
+  console.log(`T-216 並べ替えの向き ${browser.name} ${dims}: ${JSON.stringify(texts)}`);
+  for (const [k, v] of Object.entries(times)) {
+    expect.soft(typeof v === 'number' && v >= 0 && v <= LIMIT_MS, `並べ替え ${k} = ${v}ms（${LIMIT_MS}ms 以内）`).toBe(true);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-216 の完了条件3：「削除」は2回押し。1回目でそのカードが確かめの見た目（ほかのカードの確かめは外れる）、2回目で一覧から消える。
+// 消したあとの一覧は Dopa.save.remove の結果と同じ。M2 では保存しない（game.saved も localStorage も変わらない）。
+// 見本 book:delete は、作成日のいちばん新しい選手（最初の並びの先頭）が確かめの見た目
+test('T-216 book delete', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'book', 'some');
+  const keys0 = await storageKeys(browser);
+  const s0 = await bookNow(browser);
+  expect.soft(s0.order.length).toBe(5);
+  expect.soft(s0.deletes, '「削除」はカードごと').toBe(5);
+  expect.soft(s0.armedCards).toEqual([]);
+  expect.soft(s0.stats.summaryCalls, '初めて描くとき、通算の記録は1回').toBe(1);
+  expect.soft(s0.stats.removeCalls).toBe(0);
+  const [a, bId, c] = [s0.order[1], s0.order[3], s0.order[0]];
+
+  // 1回目：そのカードが確かめの見た目。一覧は変わらない
+  let s = await tapDelete(browser, a, '1人目の1回目');
+  expect.soft(s.armedCards, '1回目で確かめの見た目').toEqual([a]);
+  expect.soft(s.armedButtons).toEqual([a]);
+  expect.soft(s.bookArmed).toBe(a);
+  expect.soft(s.order, '1回目では消えない').toEqual(s0.order);
+  expect.soft(s.stats.lastOp).toBe('arm');
+  expect.soft(s.stats.removeCalls).toBe(0);
+
+  // ほかのカードの1回目：確かめが移る
+  s = await tapDelete(browser, bId, '2人目の1回目');
+  expect.soft(s.armedCards, 'ほかのカードを押すと確かめが移る').toEqual([bId]);
+  expect.soft(s.armedButtons).toEqual([bId]);
+  expect.soft(s.order).toEqual(s0.order);
+
+  // 2回目：消える。Dopa.save.remove の結果と同じ
+  s = await tapDelete(browser, bId, '2人目の2回目');
+  const want1 = await removedIds(browser, [bId]);
+  expect.soft(s.order, '2回目で一覧から消える').toEqual(s0.order.filter((id) => id !== bId));
+  expect.soft([...s.order].sort(), '消したあとの一覧が Dopa.save.remove の結果と同じ').toEqual([...want1.ids].sort());
+  expect.soft(s.count, '人数の表示').toBe(`${want1.count}人`);
+  expect.soft(s.armedCards, '消したあとは確かめの見た目がない').toEqual([]);
+  expect.soft(s.bookArmed).toBe(null);
+  expect.soft(s.stats.lastOp).toBe('delete');
+  expect.soft(s.stats.removeCalls, '削除で Dopa.save.remove は1回').toBe(1);
+  expect.soft(s.stats.summaryCalls, '削除で通算の記録は1回').toBe(2);
+  expect.soft(s.stats.listRenders, '削除で一覧を並べるのは1度').toBe(s0.stats.listRenders + 1);
+
+  // 続けてもう1人：前の削除の結果に remove を当てたものと同じ
+  await tapDelete(browser, c, '3人目の1回目');
+  s = await tapDelete(browser, c, '3人目の2回目');
+  const want2 = await removedIds(browser, [bId, c]);
+  expect.soft([...s.order].sort(), '2人消したあとの一覧').toEqual([...want2.ids].sort());
+  expect.soft(s.count).toBe(`${want2.count}人`);
+  expect.soft(s.saved, 'M2 では保存しない（game.saved は変わらない）').toEqual(s0.saved);
+  expect.soft(await storageKeys(browser), 'M2 では保存しない（localStorage は変わらない）').toEqual(keys0);
+
+  // 見本 book:delete：先頭（作成日のいちばん新しい選手）が確かめの見た目。ほかを押すと移り、その2回目で消える
+  await openPreset(app, browser, 'book', 'delete');
+  const d0 = await bookNow(browser);
+  expect.soft(d0.armedCards, 'book:delete は先頭が確かめの見た目').toEqual([d0.order[0]]);
+  expect.soft(d0.bookArmed).toBe(d0.order[0]);
+  s = await tapDelete(browser, d0.order[2], 'book:delete でほかのカード');
+  expect.soft(s.armedCards).toEqual([d0.order[2]]);
+  s = await tapDelete(browser, d0.order[2], 'book:delete でほかのカードの2回目');
+  expect.soft(s.order).toEqual(d0.order.filter((id) => id !== d0.order[2]));
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// book:full の形：動かない所（通算の記録・並べ替え・主ボタン）の位置と、一覧の動き、最後のカードとその「削除」
+async function bookLayout(browser) {
+  return browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const box = (s) => {
+      const el = app.querySelector(s);
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return { top: Math.round(b.top * 10) / 10, bottom: Math.round(b.bottom * 10) / 10 };
+    };
+    const list = app.querySelector('[data-book-list]');
+    const cards = list.querySelectorAll('[data-boxer]');
+    const last = cards[cards.length - 1];
+    const del = last.querySelector('[data-delete]');
+    const lr = list.getBoundingClientRect();
+    const cr = last.getBoundingClientRect();
+    const dr = del.getBoundingClientRect();
+    const hit = document.elementFromPoint((dr.left + dr.right) / 2, (dr.top + dr.bottom) / 2);
+    return {
+      innerHeight,
+      pageScroll: document.scrollingElement.scrollHeight - innerHeight,
+      fixed: { summary: box('[data-summary]'), full: box('[data-full]'), sort: box('[data-sort-bar]'), go: box('[data-primary]') },
+      scrollTop: list.scrollTop,
+      maxScroll: list.scrollHeight - list.clientHeight,
+      listHeight: Math.round(lr.height),
+      lastId: last.getAttribute('data-boxer'),
+      lastInList: cr.top >= lr.top - 0.5 && cr.bottom <= lr.bottom + 0.5,
+      deleteHit: !!hit && del.contains(hit),
+    };
+  });
+}
+
+// 一覧の上で指を回して（ホイール）一番下まで動かす（T-206 の scrollList と同じやり方）
+async function scrollBook(browser, to) {
+  const c = await browser.evaluate(() => {
+    const b = document.querySelector('#app [data-book-list]').getBoundingClientRect();
+    return { x: Math.round((b.left + b.right) / 2), y: Math.round((b.top + b.bottom) / 2) };
+  });
+  await browser.mouse.move(c.x, c.y);
+  const read = () => browser.evaluate(() => {
+    const l = document.querySelector('#app [data-book-list]');
+    return { top: l.scrollTop, max: l.scrollHeight - l.clientHeight };
+  });
+  const settled = async () => {
+    let last = await read();
+    for (let same = 0, i = 0; same < 3 && i < 40; i++) {
+      await new Promise((res) => setTimeout(res, 50));
+      const r = await read();
+      same = r.top === last.top && r.max === last.max ? same + 1 : 0;
+      last = r;
+    }
+    return last;
+  };
+  let r = await settled();
+  for (let i = 0; i < 300; i++) {
+    if (to === 'bottom' ? r.top >= r.max - 1 : r.top <= 0) break;
+    await browser.mouse.wheel(0, to === 'top' ? -1500 : 1500);
+    r = await settled();
+  }
+  return r;
+}
+
+// T-216 の完了条件6・7：book:full（200人）。一覧だけが中で縦に動き、通算の記録・並べ替え・主ボタンは動かない。
+// 一番下まで動かすと最後のカードが見え、「削除」が押せる（2回で消える）。上限の知らせ。
+// 初めて描く・削除（2回目）の時間が、ページの中で測ってそれぞれ500ms以内（測った値はテストの出力に残す。並べ替えは 'T-216 book sort'）
+test('T-216 book full', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'book', 'full');
+  const s0 = await bookNow(browser);
+  expect.soft(s0.order.length, '上限の人数').toBe(s0.maxBoxers);
+  expect.soft(s0.maxBoxers).toBe(200);
+  expect.soft(s0.full, '上限に達していることの知らせが見える').toBe(true);
+  expect.soft(s0.count).toBe('200人');
+  expect.soft(s0.stats && s0.stats.cards).toBe(200);
+  expect.soft(s0.stats && s0.stats.listRenders, '初めて描くとき、一覧を並べるのは1度').toBe(1);
+  expect.soft(s0.stats && s0.stats.summaryCalls, '初めて描くとき、通算の記録は1回').toBe(1);
+  const times = { firstMs: round(s0.stats && s0.stats.firstMs) };
+
+  const a = await bookLayout(browser);
+  expect.soft(a.pageScroll, 'ページ全体は動かない').toBeLessThanOrEqual(0);
+  expect.soft(a.maxScroll, '一覧が中で縦に動く').toBeGreaterThan(0);
+  for (const [k, b] of Object.entries(a.fixed)) {
+    expect.soft(b && b.top >= 0 && b.bottom <= a.innerHeight, `${k} が画面の中に見えている（${JSON.stringify(b)}）`).toBe(true);
+  }
+
+  // 一番下まで動かす：動かない所はそのまま。最後のカードが一覧の中に見え、その「削除」がその場所で押せる
+  const bottom = await scrollBook(browser, 'bottom');
+  expect.soft(bottom.top, '一番下まで動いた').toBeGreaterThanOrEqual(bottom.max - 1);
+  const b = await bookLayout(browser);
+  expect.soft(b.fixed, '一覧を動かしても、通算の記録・並べ替え・主ボタンは動かない').toEqual(a.fixed);
+  expect.soft(b.lastId).toBe(s0.order[s0.order.length - 1]);
+  expect.soft(b.lastInList, '最後のカードが一覧の中に見えている').toBe(true);
+  expect.soft(b.deleteHit, '最後のカードの「削除」の真ん中を押すと、その「削除」に当たる').toBe(true);
+
+  let s = await tapDelete(browser, b.lastId, '最後のカードの1回目', { atCenter: true });
+  expect.soft(s.armedCards, '最後のカードが確かめの見た目').toEqual([b.lastId]);
+  expect.soft(s.order.length).toBe(200);
+  times.armMs = round(s.stats && s.stats.lastMs);
+  s = await tapDelete(browser, b.lastId, '最後のカードの2回目', { atCenter: true });
+  const want = await removedIds(browser, [b.lastId]);
+  expect.soft(s.order, '最後のカードが消えた').toEqual(s0.order.slice(0, -1));
+  expect.soft([...s.order].sort(), '消したあとの一覧が Dopa.save.remove の結果と同じ').toEqual([...want.ids].sort());
+  expect.soft(s.count).toBe('199人');
+  expect.soft(s.full, '199人では上限の知らせは出ない').toBe(false);
+  expect.soft(s.stats.lastOp).toBe('delete');
+  expect.soft(s.stats.listRenders, '削除で一覧を並べるのは1度').toBe(2);
+  expect.soft(s.stats.removeCalls, '削除で Dopa.save.remove は1回').toBe(1);
+  expect.soft(s.stats.summaryCalls, '削除で通算の記録は1回').toBe(2);
+  times.deleteMs = round(s.stats && s.stats.lastMs);
+  const c = await bookLayout(browser);
+  expect.soft(c.pageScroll, '消したあともページ全体は動かない').toBeLessThanOrEqual(0);
+  expect.soft(c.fixed.go, '消したあとも主ボタンは同じ所').toEqual(a.fixed.go);
+
+  // ページの中で、「削除」の2回押し（click）の2回目の前後を performance.now() で測る（画面が残す値とは別に）
+  const second = s.order[0];
+  times.clickDeleteMs = await browser.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    el.click();
+    const t = performance.now();
+    document.querySelector(sel).click();
+    void document.getElementById('app').offsetHeight;
+    return Math.round((performance.now() - t) * 10) / 10;
+  }, del216(second));
+  s = await bookNow(browser);
+  expect.soft(s.order.length, 'click の2回押しでも消えた').toBe(198);
+  expect.soft(s.order.includes(second)).toBe(false);
+
+  const dims = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  console.log(`T-216 時間 ${browser.name} ${dims}: ${JSON.stringify(times)}`);
+  for (const [k, v] of Object.entries(times)) {
+    expect.soft(typeof v === 'number' && v >= 0 && v <= LIMIT_MS, `${k} = ${v}ms（${LIMIT_MS}ms 以内）`).toBe(true);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});

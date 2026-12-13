@@ -274,5 +274,21 @@
  {
   "screen": "result",
   "preset": "long"
+ },
+ {
+  "screen": "book",
+  "preset": null
+ },
+ {
+  "screen": "book",
+  "preset": "some"
+ },
+ {
+  "screen": "book",
+  "preset": "full"
+ },
+ {
+  "screen": "book",
+  "preset": "delete"
  }
 ]
