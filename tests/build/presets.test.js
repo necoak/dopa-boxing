@@ -1015,3 +1015,144 @@ test('T-225 の見本：injury:training は練習中の重い怪我（順位が�
     assert.equal(C.career.endings.find((e) => e.key === 'proTestFailed').saved, true);
   }
 });
+
+// T-214 の見本の操作の並びを1手ずつかけ直し、どこかで「王座を持っている間の重い怪我」を通るかを数える（T-227 の申し送り）。
+// 王座を持っているかは、その操作の前か後のどちらかで王座があれば持っているとみなす（取り違えて見落とさない側に倒す）
+function heavyInjuriesWhileChampion(Dopa, spec) {
+  const E = Dopa.engine;
+  let state = E.create({ seed: spec.seed, saved: [] });
+  let count = 0;
+  const step = (a) => {
+    const before = E.view(state);
+    let action = a;
+    if (action.type === 'createBoxer' && action.name === undefined) action = Object.assign({}, action, { name: E.suggestName(state, 0) });
+    const res = E.apply(state, action);
+    state = res.state;
+    const after = E.view(state);
+    const held = !!((before.career && before.career.title) || (after.career && after.career.title));
+    if (held && res.events.some((ev) => ev.type === 'injury' && ev.effect === 'noFight')) count++;
+    return res.events;
+  };
+  let events = [];
+  if (spec.mode) events = step({ type: 'chooseMode', mode: spec.mode });
+  for (const s of spec.steps) {
+    if (s && s.repeat) {
+      for (let i = 0; i < s.max && !s.until(E.view(state), events); i++) events = step(typeof s.repeat === 'function' ? s.repeat(E.view(state), E.actions(state)) : s.repeat);
+    } else {
+      events = step(s);
+    }
+  }
+  return count;
+}
+
+test('T-214 の見本：titlechoice・three・confirm は王座を獲ったあとの選択、advice・last・hopeless・champion は引退勧告（本物のエンジンで、シードと操作の並びから）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  const want = ['titlechoice', 'titlechoice:three', 'titlechoice:confirm', 'advice', 'advice:last', 'advice:hopeless', 'advice:champion'];
+  for (const k of want) assert.ok(keys.includes(k), `${k} の書き付けがない`);
+  for (const longName of [false, true]) {
+    const get = (screen, preset) => {
+      const b = P.build(screen, preset, { seed: SEED, longName });
+      const v = Dopa.engine.view(b.state);
+      return { b, v, c: v.current, actions: plain(Dopa.engine.actions(b.state)) };
+    };
+    const titleActions = (keys) => keys.map((k) => ({ type: 'titleAction', choice: k }));
+
+    // titlechoice：国内王者で勇退の条件も満たす。選択肢4つ（最多）。目安は E1 の値（0〜1）
+    let x = get('titlechoice', null);
+    assert.equal(x.v.phase, 'titleChoice');
+    assert.equal(x.v.career.title, C.career.titles[0].key, '国内王者');
+    assert.deepEqual(plain(x.v.choices.map((c) => c.key)), ['defend', 'moveUp', 'changeClass', 'retire']);
+    assert.deepEqual(x.actions, titleActions(['defend', 'moveUp', 'changeClass', 'retire']));
+    assert.equal(x.b.draft, null);
+    const defend = x.v.choices[0];
+    const up = x.v.choices[1];
+    assert.ok(defend.chance > 0 && defend.chance < 1 && up.chance > 0 && up.chance < 1, '勝率の目安が 0〜1');
+    assert.ok(C.fight.strengthBands.some((b) => b.label === defend.strength), '相手の強さは config.fight.strengthBands の label');
+    assert.equal(up.title, C.career.titles[0].next, '上の王座は国内の次');
+    assert.ok(x.v.career.defenses >= 1, '防衛の回数が出る（1回以上）');
+    // 【動き】の先：防衛 → 次の期の練習、返上して上へ → 次の期が上の王座戦、階級を変える → 階級の変更、勇退 → 結果（勇退）
+    let r = Dopa.engine.apply(x.b.state, { type: 'titleAction', choice: 'defend' });
+    assert.equal(r.state.phase, 'term');
+    r = Dopa.engine.apply(x.b.state, { type: 'titleAction', choice: 'moveUp' });
+    assert.equal(r.state.phase, 'term');
+    assert.ok(r.events.some((e) => e.type === 'titleVacated' && e.to === up.title), '返上して上の王座へ');
+    r = Dopa.engine.apply(x.b.state, { type: 'titleAction', choice: 'changeClass' });
+    assert.equal(r.state.phase, 'classChange');
+    assert.equal(Dopa.ui.game.screenFor(r.state.phase), 'classchange');
+    r = Dopa.engine.apply(x.b.state, { type: 'titleAction', choice: 'retire' });
+    assert.equal(r.state.phase, 'result');
+    assert.equal(Dopa.engine.view(r.state).ending, 'honorable');
+    assert.ok(r.events.some((e) => e.type === 'retired' && e.ending === 'honorable'), '勇退（honor の画面の手がかり）');
+
+    // titlechoice:three：勇退の条件を満たさない王者。選択肢3つで勇退がない
+    x = get('titlechoice', 'three');
+    assert.equal(x.v.phase, 'titleChoice');
+    assert.equal(x.v.career.title, C.career.titles[0].key);
+    assert.deepEqual(plain(x.v.choices.map((c) => c.key)), ['defend', 'moveUp', 'changeClass']);
+    assert.deepEqual(x.actions, titleActions(['defend', 'moveUp', 'changeClass']));
+
+    // titlechoice:confirm：titlechoice と同じ状態で、勇退を構えたところ
+    x = get('titlechoice', 'confirm');
+    assert.deepEqual(plain(x.b.draft), { armed: 'retire' });
+    assert.deepEqual(plain(x.b.state), plain(get('titlechoice', null).b.state), 'titlechoice と同じ状態');
+
+    // advice：1回目の勧告（断った回数0、言い切らない、断ってもジムを離れない）
+    x = get('advice', null);
+    assert.equal(x.v.phase, 'advice');
+    assert.ok(!x.c.champion);
+    assert.equal(x.c.refusals, 0);
+    assert.equal(x.c.hopeless, false);
+    assert.equal(x.c.leavesIfRefused, false);
+    assert.equal(x.c.trustRate, 1);
+    assert.equal(x.c.trustRateIfRefused, C.training.distrustRate);
+    assert.ok(x.c.reasons.every((k) => C.career.advice.conditions.some((c) => c.key === k)), '理由のキーは config.career.advice.conditions にある');
+    assert.deepEqual(x.actions, [{ type: 'answer', yes: true }, { type: 'answer', yes: false }]);
+    r = Dopa.engine.apply(x.b.state, { type: 'answer', yes: false });
+    assert.notEqual(r.state.phase, 'result', '断ると続く');
+    r = Dopa.engine.apply(x.b.state, { type: 'answer', yes: true });
+    assert.equal(r.state.phase, 'result');
+    assert.equal(Dopa.engine.view(r.state).ending, 'advised');
+    const gyms = [x.v.gym.key];
+
+    // advice:last：2回断ったあと（次に断るとジムを離れて引退）。理由が2つ。言い切らない
+    x = get('advice', 'last');
+    assert.equal(x.c.refusals, C.career.advice.maxRefusals - 1);
+    assert.equal(x.c.leavesIfRefused, true);
+    assert.equal(x.c.hopeless, false);
+    assert.ok(x.c.reasons.length >= 2);
+    r = Dopa.engine.apply(x.b.state, { type: 'answer', yes: false });
+    assert.equal(r.state.phase, 'result', '3回目に断ると結果カード');
+    assert.equal(Dopa.engine.view(r.state).ending, 'gymLeft');
+    gyms.push(x.v.gym.key);
+
+    // advice:hopeless：見込みが2期続けて低い（言い切る）。見込みは config.career.advice.hopelessRate 未満
+    x = get('advice', 'hopeless');
+    assert.equal(x.c.hopeless, true);
+    assert.ok(x.c.chance < C.career.advice.hopelessRate);
+    assert.ok(!x.c.champion);
+    gyms.push(x.v.gym.key);
+
+    // advice:champion：30歳を過ぎた王者への勧告。受ければ勇退、断ってもジムを離れない
+    x = get('advice', 'champion');
+    assert.equal(x.c.champion, true);
+    assert.ok(x.v.career.title, '王座を持っている');
+    assert.ok(x.v.boxer.age >= C.career.championAdvice.age, '30歳を過ぎている');
+    assert.equal(x.c.note, C.career.championAdvice.note);
+    assert.equal(x.c.leavesIfRefused, false);
+    assert.equal(x.c.hopeless, false);
+    r = Dopa.engine.apply(x.b.state, { type: 'answer', yes: true });
+    assert.equal(Dopa.engine.view(r.state).ending, 'honorable', '受ければ勇退');
+    r = Dopa.engine.apply(x.b.state, { type: 'answer', yes: false });
+    assert.notEqual(r.state.phase, 'result', '断っても続く（ジムを離れない）');
+    gyms.push(x.v.gym.key);
+    assert.equal(new Set(gyms).size, 4, '勧告の見本はジムの種類が4つに分かれる（せりふの言い方が見える）');
+  }
+
+  // どの見本も、王座を持っている間の重い怪我を通らない（T-227 で state が変わらない）
+  for (const { key, spec } of P.list().filter((x) => x.screen === 'titlechoice' || x.screen === 'advice')) {
+    assert.equal(heavyInjuriesWhileChampion(Dopa, spec), 0, `${key} が王座を持っている間の重い怪我を通る`);
+  }
+});

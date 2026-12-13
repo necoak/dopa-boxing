@@ -962,4 +962,54 @@
   // 移籍の話（プロ転向のとき）。誘ってきたのは序列のある金満ジム（シード1・ライト級。19歳春）
   define('transfer', null, toNotice(1, 'light', 'transfer', (c) =>
     (c.at === 'proDebut' && c.gym === 'rich') || 'プロ転向のときの金満ジムからの移籍の話ではありません', 20));
+
+  // ---- 王座を獲ったあとの選択 titlechoice・引退勧告 advice（T-214）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // どの見本も、ファイター・先輩なしで advance（上。王座を獲ったあとの選択は防衛と同じ道〔階級を変える → 変えない〕、
+  // 引退勧告と移籍の話は断る）で進め、狙った局面に初めて着いたところで止める。
+  // どの見本も、王座を持っている間に重い怪我をした期を通らない（T-227 で王者の重い怪我の順位の扱いが変わるため。
+  // tests/build/presets.test.js が確かめる）
+  const toStop = (seed, weightClass, gym, test, max, extra) =>
+    Object.assign(
+      {
+        seed: seed,
+        mode: 'normal',
+        steps: toGym(weightClass).concat([{ type: 'chooseGym', gym: gym }, { repeat: advance, until: (view) => test(view) === true || view.phase === 'result', max: max }]),
+        until: (view) => test(view) === true,
+        expect: test,
+      },
+      extra || {}
+    );
+  const choiceKeys = (view) => view.choices.map((c) => c.key).join(',');
+  // 国内王者で、勇退の条件も満たす（選択肢4つ。最多）。fight:title-win・defense と同じ選手（シード2・ミドル級・町ジム）の28歳秋、
+  // 通算の防衛3回。次の防衛戦は「力の差がある」、上の王座（環太平洋）戦の目安は低い
+  const titleChoiceFour = (view) =>
+    (view.phase === 'titleChoice' && view.career.title === Dopa.config.career.titles[0].key && choiceKeys(view) === 'defend,moveUp,changeClass,retire') ||
+    '国内王者で選択肢が4つ（防衛・返上して上へ・階級を変える・勇退）ではありません';
+  define('titlechoice', null, toStop(2, 'middle', 'town', titleChoiceFour, 200));
+  // 勇退の条件を満たさない王者（選択肢3つ。勇退がない）。同じ選手が国内王座を獲った期（27歳春、防衛0回）
+  const titleChoiceThree = (view) =>
+    (view.phase === 'titleChoice' && view.career.title === Dopa.config.career.titles[0].key && choiceKeys(view) === 'defend,moveUp,changeClass') ||
+    '国内王者で選択肢が3つ（勇退がない）ではありません';
+  define('titlechoice', 'three', toStop(2, 'middle', 'town', titleChoiceThree, 200));
+  // titlechoice と同じ状態で、「勇退する」を1回押して構えたところ（構えは画面だけが持つので draft.armed）
+  define('titlechoice', 'confirm', toStop(2, 'middle', 'town', titleChoiceFour, 200, { draft: { armed: 'retire' } }));
+
+  // 引退勧告の見本は、トレーナーのせりふの言い方が分かれるように、ジムの種類を見本ごとに変えた（町・根性・金満・科学）
+  const adviceOf = (test, why) => (view) => (view.phase === 'advice' && test(view.current)) || why;
+  // 1回目の勧告（断った回数0、言い切らない）。practice:ranker と同じ選手（シード3・ミドル級・町ジム）の26歳。理由は年齢と王座
+  const adviceFirst = adviceOf((c) => !c.champion && c.refusals === 0 && !c.hopeless && !c.leavesIfRefused, '1回目の勧告（言い切らない）ではありません');
+  define('advice', null, toStop(3, 'middle', 'town', adviceFirst, 200));
+  // 2回断ったあとの勧告（次に断るとジムを離れて引退）。理由が2つ（いちばん文字が多い）で、言い切らない（シード77・バンタム級・根性ジム。27歳）
+  const adviceLast = adviceOf(
+    (c) => !c.champion && c.refusals === Dopa.config.career.advice.maxRefusals - 1 && c.leavesIfRefused && !c.hopeless && c.reasons.length >= 2,
+    '2回断ったあとの勧告（理由2つ、言い切らない）ではありません'
+  );
+  define('advice', 'last', toStop(77, 'bantam', 'spirit', adviceLast, 200));
+  // 見込みが2期続けて低い（「もう挑戦の声はかからない」と言い切る）1回目の勧告（シード5・ミドル級・金満ジム。26歳）
+  const adviceHopeless = adviceOf((c) => !c.champion && c.hopeless && c.refusals === 0, '言い切る1回目の勧告ではありません');
+  define('advice', 'hopeless', toStop(5, 'middle', 'rich', adviceHopeless, 200));
+  // 30歳を過ぎた王者への勧告（受ければ勇退。断ってもジムを離れない）。国内王者で通算の防衛6回（シード1・ミドル級・科学ジム。30歳）
+  const adviceChampion = adviceOf((c) => !!c.champion && !c.leavesIfRefused && !c.hopeless, '王者への勧告ではありません');
+  define('advice', 'champion', toStop(1, 'middle', 'science', adviceChampion, 200));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,139 @@
+/* 引退勧告の画面（T-214。src/ui/screen-advice.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
+   トレーナーのせりふの吹き出し（話す人とジムの名前、せりふ、言い切り）、勧める理由の行、項目の表。
+   上の段に注意の文と「引退する」（2回押し）、いちばん下に「断って続ける」。動きはない（M4）。 */
+
+.nt-advice {
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #eef2f6 0%, var(--canvas) 70%);
+}
+
+.nt-advice.nt-tone-champion {
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fff8e6 0%, var(--canvas) 70%);
+}
+
+.nt-advice .nt-body {
+  gap: 8px;
+}
+
+/* トレーナーのせりふの吹き出し */
+.ad-bubble {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 12px 9px;
+  border: 2px solid #8a98a8;
+  border-radius: 14px;
+  background: #f6f8fa;
+}
+
+.ad-bubble-champion {
+  border-color: var(--gold);
+  background: #fffaf0;
+}
+
+.ad-speaker {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ad-who {
+  flex: 0 0 auto;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ad-gym {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ad-phrase {
+  display: inline-block;
+}
+
+.ad-line {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.5;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 言い切り（もう挑戦の声はかからない） */
+.ad-hopeless {
+  margin: 0;
+  color: var(--lose);
+  font-size: var(--fs-body);
+  font-weight: 900;
+  line-height: 1.45;
+  word-break: auto-phrase;
+}
+
+/* 勧める理由 */
+.ad-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ad-reason {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ad-reason-tag {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.ad-reason-text {
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+.ad-facts .nt-fact {
+  padding: 5px 2px;
+}
+
+.ad-leaves {
+  color: var(--lose);
+}
+
+/* 上の段の注意の文。構えて文が替わっても高さが変わらないよう2行ぶんを取る */
+.ad-note {
+  min-height: calc(var(--fs-label) * 1.45 * 2);
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+.ad-note[data-armed-text] {
+  color: var(--lose);
+  font-weight: 700;
+}

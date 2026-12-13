@@ -1,0 +1,129 @@
+'use strict';
+// 王座を獲ったあとの選択の画面だけの自己テスト（T-214）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
+// 正は view（Dopa.ui.game.current() の data.view。view.choices・view.career）と config。画面がそれをそのまま出しているかを見る。
+// DOM を書き換える確かめ（ボタンを押すなど）はしない（撮る画像が変わるため。押したときの動きは e2e が確かめる）。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+
+  function text(node) {
+    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  }
+
+  function findKey(list, key) {
+    for (const x of list || []) if (x.key === key) return x;
+    return null;
+  }
+
+  function dataOf() {
+    const data = ui.game.current();
+    return data && data.view && data.view.phase === 'titleChoice' ? data : null;
+  }
+
+  // 目安の%として読めるか（丸めた数の%、または端の「1%未満」「99%超」）
+  function percentOk(shown, rate) {
+    const n = Math.round(rate * 100);
+    if (n < 1 && rate > 0) return shown === '1%未満';
+    if (n >= 100 && rate < 1) return shown === '99%超';
+    return shown === n + '%';
+  }
+
+  // ボタン：view.choices にある選択肢だけ。「防衛戦に出る」が主ボタンでいちばん下、返上して上へと勇退は2回押し、
+  // 階級を変えるは1回押し。上の段のボタンは主ボタンより上
+  ui.registerSelfTest('王者の選択：ボタンが view.choices のとおり（防衛が主ボタン、返上と勇退は2回押し、階級を変えるは1回押し）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const keys = data.view.choices.map((c) => c.key);
+    const primary = ctx.root.querySelectorAll('[data-primary]');
+    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const p = primary[0];
+    if (p.getAttribute('data-action') !== 'defend' || text(p) !== findKey(data.view.choices, 'defend').label) return '主ボタンが「' + text(p) + '」';
+    const want = { moveUp: ['move-up', true], changeClass: ['change-class', false], retire: ['retire', true] };
+    const top = p.getBoundingClientRect().top;
+    const shown = [];
+    for (const key of Object.keys(want)) {
+      const b = ctx.root.querySelector('[data-action="' + want[key][0] + '"]');
+      const has = keys.indexOf(key) >= 0 && data.actions.some((a) => a.type === 'titleAction' && a.choice === key);
+      if (!!b !== has) return key + ' のボタンの有無が view.choices・actions と違います';
+      if (!b) continue;
+      if (b.hasAttribute('data-confirm') !== want[key][1]) return key + ' の2回押しの印が違います';
+      if (b.hasAttribute('data-primary')) return key + ' が主ボタンです';
+      if (b.getBoundingClientRect().bottom > top + 1) return key + ' が主ボタンより下にあります';
+      if (!b.closest('[data-upper]')) return key + ' が上の段にありません';
+      if (key !== 'moveUp' && text(b) !== findKey(data.view.choices, key).label) return key + ' のボタンの文字が view.choices の label と違います';
+      shown.push(text(b));
+    }
+    if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
+    for (const n of ctx.root.querySelectorAll('#app *')) {
+      if (p.contains(n) || n.contains(p)) continue;
+      const r = n.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が主ボタンより下にあります';
+    }
+    return { ok: true, detail: '主ボタン「' + text(p) + '」・上の段「' + shown.join('」「') + '」' };
+  }, { screen: 'titlechoice' });
+
+  // いまの王座（階級名つき）と通算の防衛の回数、2つの目安（次の防衛戦・上の王座戦）が view と config のまま
+  ui.registerSelfTest('王者の選択：王座と防衛の回数、次の防衛戦と上の王座戦の目安が view と config のまま', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const v = data.view;
+    const config = Dopa.config;
+    const belt = ctx.root.querySelector('[data-title]');
+    if (!belt || belt.getAttribute('data-title') !== v.career.title) return '王座の目印が view.career.title と違います';
+    const name = text(belt.querySelector('[data-title-name]'));
+    if (name !== v.boxer.weightClassLabel + ' ' + v.career.titleLabel) return '王座の名前が「' + name + '」';
+    const def = belt.querySelector('[data-defenses]');
+    if (!def || def.getAttribute('data-defenses') !== String(v.career.defenses) || text(def).indexOf(v.career.defenses + '回') < 0) return '防衛の回数が view.career.defenses と違います';
+
+    const defend = findKey(v.choices, 'defend');
+    const kind = findKey(config.fight.kinds, 'defense');
+    const dc = ctx.root.querySelector('[data-odds="defend"]');
+    if (!dc) return '次の防衛戦の目安がありません';
+    if (text(dc.querySelector('[data-label]')).indexOf(kind.label) < 0) return '次の防衛戦の見出しが config.fight.kinds の label と違います';
+    if (text(dc.querySelector('[data-opponent-role]')) !== kind.opponentLabel) return '相手の呼び方が config.fight.kinds の defense の opponentLabel と違います';
+    if (text(dc.querySelector('[data-strength]')) !== defend.strength) return '相手の強さが view.choices の defend.strength と違います';
+    const dr = dc.querySelector('[data-chance]');
+    if (!dr || dr.getAttribute('data-chance') !== String(defend.chance) || !percentOk(text(dr), defend.chance)) return '防衛戦の勝率の目安が「' + text(dr) + '」（view は ' + defend.chance + '）';
+
+    const up = findKey(v.choices, 'moveUp');
+    const uc = ctx.root.querySelector('[data-odds="moveUp"]');
+    if (!!up !== !!uc) return '上の王座戦の目安の有無が view.choices と違います';
+    let upText = '';
+    if (up) {
+      const t = findKey(config.career.titles, up.title);
+      const fightKind = t && findKey(config.fight.kinds, t.fight);
+      if (!fightKind || text(uc.querySelector('[data-label]')) !== fightKind.label) return '上の王座戦の見出しが config の王座戦の label と違います';
+      const ur = uc.querySelector('[data-chance]');
+      if (!ur || ur.getAttribute('data-chance') !== String(up.chance) || !percentOk(text(ur), up.chance)) return '上の王座戦の勝率の目安が「' + text(ur) + '」（view は ' + up.chance + '）';
+      // 2つが横に並ぶ（企画書12節「並べて出す」）
+      const a = dc.getBoundingClientRect();
+      const b = uc.getBoundingClientRect();
+      if (Math.abs(a.top - b.top) > 1 || b.left < a.right - 1) return '2つの目安が横に並んでいません';
+      upText = '・' + fightKind.label + ' ' + text(ur);
+    }
+    // 「ライン」と内部の点数の言葉は出さない（K9）
+    const all = text(ctx.root.querySelector('#app'));
+    for (const w of ['ライン', '試合力', '評価']) if (all.indexOf(w) >= 0) return '「' + w + '」が出ています';
+    return { ok: true, detail: name + '・防衛' + v.career.defenses + '回・' + kind.label + ' ' + text(dr) + '（' + defend.strength + '）' + upText };
+  }, { screen: 'titlechoice' });
+
+  // 構えたところ（titlechoice:confirm の draft.armed）：そのボタンに data-armed、注意の文が替わる（data-armed-text）。
+  // 構えていないときは、どちらもない
+  ui.registerSelfTest('王者の選択：2回押しの構えが見本の draft のとおり', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const want = data.draft && data.draft.armed;
+    const armed = ctx.root.querySelectorAll('[data-armed]');
+    const note = ctx.root.querySelector('[data-confirm-note]');
+    if (!want) {
+      if (armed.length) return '構えていないのに data-armed があります';
+      if (note && note.hasAttribute('data-armed-text')) return '構えていないのに注意の文が替わっています';
+      return { ok: true, detail: '構えなし' };
+    }
+    if (armed.length !== 1 || armed[0].getAttribute('data-choice') !== want) return '構えたボタンが ' + want + ' ではありません';
+    if (!note || !note.hasAttribute('data-armed-text') || text(note).indexOf('もう一度押すと') !== 0) return '注意の文が構えた形に替わっていません';
+    return { ok: true, detail: text(armed[0]) + '：' + text(note) };
+  }, { screen: 'titlechoice' });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

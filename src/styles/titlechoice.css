@@ -1,0 +1,164 @@
+/* 王座を獲ったあとの選択の画面（T-214。src/ui/screen-titlechoice.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
+   上にいまの王座の札（ベルトの金）と通算の防衛の回数、その下に2つの目安（次の防衛戦・上の王座戦）を横に並べる。
+   上の段に注意の文と、返上して上の王座へ（2回押し。1行ぶち抜き）・階級を変える・勇退する（2回押し。2つ並び）、
+   いちばん下に「防衛戦に出る」。動きはない（M4）。 */
+
+.nt-titlechoice {
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #fff8e6 0%, var(--canvas) 70%);
+}
+
+.nt-titlechoice .nt-body {
+  gap: 10px;
+}
+
+/* いまの王座の札（ベルトの金） */
+.tc-belt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 10px 12px 9px;
+  border: 3px double var(--gold);
+  border-radius: 14px;
+  background: #fffaf0;
+  text-align: center;
+}
+
+.tc-belt-lead {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tc-belt-name {
+  color: #7a5306;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.tc-belt-defenses {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 2つの目安（横に並べる。1つだけのときは1列） */
+.tc-odds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tc-odds-single {
+  grid-template-columns: 1fr;
+}
+
+.tc-odd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px 8px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+}
+
+.tc-odd-defend {
+  border-color: var(--red);
+}
+
+.tc-odd-up {
+  border-color: var(--gold);
+}
+
+.tc-odd-head {
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tc-odd-sub {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.tc-odd-strength {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.tc-odd-rate {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: 3px;
+  min-width: 0;
+}
+
+.tc-odd-rate-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tc-odd-rate-value {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.tc-odd-defend .tc-odd-rate-value { color: var(--red); }
+.tc-odd-up .tc-odd-rate-value { color: #7a5306; }
+
+/* 上の段の注意の文。構えて文が替わっても高さが変わらないよう2行ぶんを取る */
+.tc-note {
+  min-height: calc(var(--fs-label) * 1.45 * 2);
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+.tc-note[data-armed-text] {
+  color: var(--lose);
+  font-weight: 700;
+}
+
+/* 上の段のボタン：返上して上へは1行ぶち抜き、ほかは2つ並び（1つだけなら1行） */
+.tc-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tc-sub {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tc-sub-moveUp {
+  flex-basis: 100%;
+}
+
+@media (max-width: 340px) {
+  .tc-odd { padding-left: 8px; padding-right: 8px; }
+  .tc-odd-rate-value { font-size: 22px; }
+}
