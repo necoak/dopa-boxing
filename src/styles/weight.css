@@ -1,0 +1,197 @@
+/* 階級選択の画面（T-205）と、階級のカードの共通の形（.wc-*。階級の変更の画面 classchange.css も使う）。
+   身長・リーチと適性階級、3つの違いの列見出し、階級のカード（軽い順。押すとその階級に決まる）。
+   主ボタン（data-primary）のカードは赤コーナーの色の枠。 */
+
+/* ---- 身長・リーチと適性階級 ---- */
+.weight-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 0;
+  margin: 4px 0 0;
+  font-size: var(--fs-label);
+  line-height: 1.5;
+}
+
+.weight-fact {
+  display: flex;
+  gap: 6px;
+}
+
+.weight-fact-fit {
+  flex-basis: 100%;
+}
+
+.weight-facts dt {
+  color: var(--ink-weak);
+  font-weight: 700;
+}
+
+.weight-facts dd {
+  margin: 0;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.weight-lead {
+  margin: 4px 0 0;
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+/* ---- 3つの違いの列見出し（カードの棒と同じ3列） ---- */
+.wc-legend {
+  margin: 6px 0 0;
+  padding: 0 12px;
+}
+
+.wc-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 10px;
+}
+
+.wc-col-head {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.wc-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wc-col-hint {
+  margin: 0;
+  font-size: var(--fs-min);
+  line-height: 1.4;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+/* ---- 階級のカード ---- */
+.wc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+
+.wc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px 10px 6px;
+  text-align: left;
+  white-space: normal;
+  font-weight: 700;
+}
+
+.wc-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.wc-name {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.wc-limit {
+  font-size: var(--fs-min);
+  font-weight: 700;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.wc-top-fill {
+  flex: 1;
+}
+
+/* 適性・減量・増量・いまの階級の札 */
+.wc-mark {
+  align-self: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.wc-mark.mark-fit {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.wc-mark.mark-down,
+.wc-mark.mark-up {
+  border: 1px solid var(--lose);
+  color: var(--lose);
+  background: #ffffff;
+}
+
+.wc-mark.mark-current {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+/* 3つの違いの棒。長さは --r（0〜1）。いちばん短くても少しは見える */
+.wc-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: #e3e8ee;
+  overflow: hidden;
+}
+
+.wc-bar-fill {
+  display: block;
+  height: 100%;
+  width: calc(10% + 90% * var(--r, 0));
+  border-radius: 4px;
+  background: var(--ink-weak);
+}
+
+.wc-bar[data-bar="depth"] .wc-bar-fill { background: var(--blue); }
+.wc-bar[data-bar="worldWall"] .wc-bar-fill { background: var(--gold); }
+.wc-bar[data-bar="koRate"] .wc-bar-fill { background: var(--red); }
+
+/* ずれのペナルティの1行 */
+.wc-penalty {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--lose);
+  white-space: nowrap;
+}
+
+.wc-penalty.is-fit {
+  color: var(--ink-weak);
+  font-weight: 500;
+}
+
+/* 適性の階級のカード：薄い青の地 */
+.wc-card.is-fit {
+  background: #f2f6fb;
+}
+
+/* 主ボタンのカード（適性の階級。2つあるときは軽いほう）：赤コーナーの色の太い枠 */
+.wc-card.is-primary {
+  border-color: var(--red);
+  box-shadow: 0 3px 0 #8e2236;
+}
+
+.wc-card.is-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8e2236;
+}

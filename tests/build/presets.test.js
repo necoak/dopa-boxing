@@ -44,6 +44,10 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'created:no-reroll',
     'mode:drawn',
     'mode:locked',
+    'weight',
+    'weight:single',
+    'classchange',
+    'classchange:vacate',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -51,6 +55,8 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('created')), ['genius', 'perks', 'rerolled', 'no-reroll']);
   assert.deepEqual(plain(P.names('mode')), ['drawn', 'locked']);
   assert.deepEqual(plain(P.names('create')), ['filled']);
+  assert.deepEqual(plain(P.names('weight')), ['single']);
+  assert.deepEqual(plain(P.names('classchange')), ['vacate']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -136,6 +142,29 @@ test('見本ごとの中身（見本の表の「状態」）', () => {
     ['veryEasy', false],
   ]);
   assert.equal(locked.view.reroll.left, 0);
+
+  // T-205：階級選択と、階級の変更
+  const weight = run('weight', null);
+  assert.equal(weight.view.phase, 'weightClass');
+  assert.equal(weight.view.boxer.fitClasses.length, 2, 'weight は適性階級が2つ');
+  assert.equal(weight.view.choices.length, 4, 'weight は選べる階級が4つ（最多）');
+  assert.deepEqual(plain(weight.view.choices.map((c) => c.fit)), [false, true, true, false], 'weight は適性の2枚がまん中、両端が適性でない');
+  assert.ok(weight.view.choices.every((c) => c.fit || c.diff !== 0), '適性でない階級に diff がある');
+  const single = run('weight', 'single');
+  assert.deepEqual(plain(single.view.boxer.fitClasses), ['middle'], 'weight:single はミドル級だけが適性');
+  assert.equal(single.view.choices.length, 2, 'weight:single は選べる階級が2つ（最少）');
+  assert.ok(
+    Dopa.engine.actions(weight.state).some((a) => a.type === 'back'),
+    '階級選択から「戻る」で抽選の結果へ戻れる'
+  );
+  const debut = run('classchange', null);
+  assert.equal(debut.view.current.at, 'proDebut', 'classchange はプロ転向のとき');
+  assert.equal(debut.view.career.title, null, 'classchange は王座を持っていない');
+  assert.ok(Dopa.engine.actions(debut.state).some((a) => a.type === 'cancel'), 'classchange に「変えない」（cancel）がある');
+  const vacate = run('classchange', 'vacate');
+  assert.equal(vacate.view.current.at, 'titleVacate', 'classchange:vacate は王座を返上して階級を変えるとき');
+  assert.ok(vacate.view.career.title, 'classchange:vacate は王座を持っている');
+  assert.ok(vacate.view.career.classChanges < Dopa.config.classShift.maxChanges, 'classchange:vacate は階級を変える回数が残っている');
 });
 
 test('はじかれる操作のある見本は例外になる（狙った局面に届かない見本を作らない）', () => {

@@ -1,0 +1,88 @@
+/* 階級の変更の画面（T-205）。プレイ中の画面なので 360×560 でも1画面に収める。
+   カードの形は weight.css の .wc-*（この画面では3つの違いの棒を省いて詰める）。 */
+
+.cc-lead {
+  margin: 4px 0 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* 王座の返上を伴うときの注意 */
+.cc-warn {
+  margin: 6px 0 0;
+  padding: 4px 10px;
+  border-left: 4px solid var(--red);
+  border-radius: 4px;
+  background: #fdf0f2;
+}
+
+.cc-warn-main {
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--red);
+  white-space: nowrap;
+}
+
+.cc-warn-sub {
+  margin: 0;
+  font-size: var(--fs-min);
+  line-height: 1.4;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+/* 練習への影響と残りの回数（1行ずつの文。数の所を太く） */
+.cc-facts {
+  margin: 6px 0 0;
+}
+
+.cc-fact {
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.cc-fact-value {
+  font-weight: 800;
+}
+
+.cc-list {
+  margin: 8px 0 0;
+}
+
+/* 押せない札（いまの階級、変えられないとき）：ボタンと同じ大きさの枠 */
+.wc-card.is-static {
+  min-height: var(--tap-min);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.wc-card.is-current {
+  border-color: var(--ink);
+  background: #eef1f4;
+}
+
+.wc-card.is-locked {
+  color: var(--ink-weak);
+}
+
+/* 2回押しの1回目：確かめの文に替わった1行と、赤い枠 */
+.cc-card[data-armed] {
+  border-color: var(--red);
+  background: #fdf0f2;
+}
+
+.cc-card[data-armed] .wc-penalty {
+  color: var(--red);
+}
+
+.cc-cancel {
+  margin: 10px 0 0;
+}

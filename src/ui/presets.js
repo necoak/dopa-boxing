@@ -35,6 +35,9 @@
 //   ui.presets.run(recipe, opts)          { state, events, view, seed, draft }。opts.longName が true なら名前を LONG_NAME にする
 //   ui.presets.check(recipe, out)         止める条件と expect を見る。合えば null、違えば理由の文字列
 //   ui.presets.load(screen, preset)       見本を作って進行（ui.game）に入れる。見本がなければ false（ブラウザだけ。app.js が呼ぶ）
+//   ui.presets.advance(opts)              キャリアを先へ進める操作を選ぶ関数（T-205）。steps の { repeat: advance(), until, max } に渡す。
+//                                         練習は spin、知らせは next、受け直しは受ける、移籍と勧告は断る、王座のあとは防衛、階級の変更は変えない。
+//                                         opts.titleChoice で王座を獲ったあとの選択を替える（classchange:vacate は 'changeClass'）
 //
 // あとのタスクが見本を足すとき：RECIPES に1行足し、画面のファイルの registerScreen で presets: ui.presets.names('画面名') を渡す。
 // tests/build/presets.test.js が、全部の見本が止める条件と expect に届くかを確かめる（config を変えて届かなくなれば落ちる）。
@@ -67,6 +70,43 @@
   function choice(view, key) {
     return (view.choices || []).filter((c) => c.key === key)[0] || null;
   }
+
+  function hasAction(actions, match) {
+    return (actions || []).filter((a) => Object.keys(match).every((k) => a[k] === match[k]))[0] || null;
+  }
+
+  // キャリアを先へ進める操作を選ぶ（T-205。steps の { repeat: advance(...), until, max } に渡す）。
+  // 止まる画面では、いちばんふつうの選び方をする：練習は spin、知らせは next、プロテストの受け直しは「受ける」、
+  // 移籍の話と引退勧告は「断る」、王座を獲ったあとの選択は「防衛戦に出る」、階級の変更は「変えない」。
+  // opts.titleChoice を渡すと、王座を獲ったあとの選択でその操作を選ぶ（actions にあるときだけ）
+  function advance(opts) {
+    const o = opts || {};
+    return function (view, actions) {
+      switch (view.phase) {
+        case 'term':
+          return { type: 'spin' };
+        case 'proTest':
+          return hasAction(actions, { type: 'next' }) || { type: 'answer', yes: true };
+        case 'transfer':
+        case 'advice':
+          return { type: 'answer', yes: false };
+        case 'titleChoice':
+          return (o.titleChoice && hasAction(actions, { type: 'titleAction', choice: o.titleChoice })) || { type: 'titleAction', choice: 'defend' };
+        case 'classChange':
+          return { type: 'cancel' };
+        default:
+          return { type: 'next' };
+      }
+    };
+  }
+
+  // 局面 classChange の、どの時点の階級の変更か（view.current.at）
+  function classChangeAt(view, at) {
+    return view.phase === 'classChange' && !!view.current && view.current.at === at;
+  }
+
+  // 階級選択の手前まで（モード → 選手作成 → 抽選の結果 → 次へ）
+  const TO_WEIGHT = [{ type: 'createBoxer', style: 'fighter' }, { type: 'next' }];
 
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
   const RECIPES = [
@@ -190,6 +230,76 @@
         return true;
       },
     },
+    // ---- 階級選択と、階級の変更（T-205） ----
+    {
+      // 適性階級が2つ（ライト級・ウェルター級）で、選べる階級が4つ（最多）
+      screen: 'weight',
+      preset: null,
+      seed: 1,
+      mode: 'normal',
+      steps: TO_WEIGHT,
+      stop: { phase: 'weightClass' },
+      expect: (view) => {
+        if ((view.boxer.fitClasses || []).length !== 2) return '適性階級が2つでない';
+        if ((view.choices || []).length !== 4) return '選べる階級が4つでない';
+        if (view.choices.filter((c) => c.fit).length !== 2) return '適性の階級が2枚でない';
+        return true;
+      },
+    },
+    {
+      // 適性階級が1つ（ミドル級）で、選べる階級が2つ（最少）
+      screen: 'weight',
+      preset: 'single',
+      seed: 2,
+      mode: 'normal',
+      steps: TO_WEIGHT,
+      stop: { phase: 'weightClass' },
+      expect: (view) => {
+        if ((view.boxer.fitClasses || []).join(',') !== 'middle') return '適性階級がミドル級だけでない';
+        if ((view.choices || []).length !== 2) return '選べる階級が2つでない';
+        return true;
+      },
+    },
+    {
+      // プロ転向のときの階級の変更（ライト級で始め、ジムは町ジム。練習を進めてプロ転向まで）
+      screen: 'classchange',
+      preset: null,
+      seed: 1,
+      mode: 'normal',
+      steps: TO_WEIGHT.concat([
+        { type: 'chooseWeightClass', weightClass: 'light' },
+        { type: 'chooseSeniors', ids: [] },
+        { type: 'chooseGym', gym: 'town' },
+        { repeat: advance(), until: (view) => classChangeAt(view, 'proDebut'), max: 60 },
+      ]),
+      stop: { phase: 'classChange' },
+      expect: (view) => {
+        if (!classChangeAt(view, 'proDebut')) return 'プロ転向のときの階級の変更でない';
+        if (view.boxer.weightClass !== 'light') return 'いまの階級がライト級でない';
+        if ((view.choices || []).length !== 4) return '選べる階級が4つでない';
+        if (view.career.classChanges !== 0) return 'もう階級を変えている';
+        return true;
+      },
+    },
+    {
+      // 王座を返上して階級を変えるとき（超接待。ライト級で国内王座を獲り、王座を獲ったあとの選択で「階級を変える」）
+      screen: 'classchange',
+      preset: 'vacate',
+      seed: 1,
+      mode: 'veryEasy',
+      steps: TO_WEIGHT.concat([
+        { type: 'chooseWeightClass', weightClass: 'light' },
+        { type: 'chooseSeniors', ids: [] },
+        { type: 'chooseGym', gym: 'town' },
+        { repeat: advance({ titleChoice: 'changeClass' }), until: (view) => classChangeAt(view, 'titleVacate'), max: 120 },
+      ]),
+      stop: { phase: 'classChange' },
+      expect: (view) => {
+        if (!classChangeAt(view, 'titleVacate')) return '王座を返上して階級を変えるときでない';
+        if (!view.career.title) return '王座を持っていない';
+        return true;
+      },
+    },
   ];
 
   function key(screen, preset) {
@@ -281,6 +391,7 @@
 
   ui.presets = {
     LONG_NAME,
+    advance,
     list: () => RECIPES.slice(),
     names,
     find,

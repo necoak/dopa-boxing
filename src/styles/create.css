@@ -80,8 +80,9 @@
   color: var(--ink-weak);
 }
 
+/* +N される能力（能力名なので項目名。13px。企画書 U6・K8。T-205 で 12px から直した） */
 .create-style-bonus {
-  font-size: var(--fs-min);
+  font-size: var(--fs-label);
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;

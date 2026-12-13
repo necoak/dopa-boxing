@@ -60,6 +60,7 @@
     box.appendChild(main);
     const sub = P.el('span', 'reel-sub', TEXT.reach + ' ' + reel.reach + TEXT.cm);
     sub.setAttribute('data-reach', '');
+    sub.setAttribute('data-label', '');
     sub.setAttribute('data-nowrap', '');
     box.appendChild(sub);
     return box;
@@ -97,6 +98,8 @@
     row.setAttribute('data-perk', perk.key);
     const top = P.el('span', 'created-perk-top');
     const tag = P.el('span', 'created-perk-kind', TEXT.kinds[perk.kind] || '');
+    tag.setAttribute('data-label', '');
+    tag.setAttribute('data-nowrap', '');
     top.appendChild(tag);
     const name = P.el('span', 'created-perk-name', perk.label);
     name.setAttribute('data-label', '');

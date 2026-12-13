@@ -98,6 +98,7 @@
       b.appendChild(note);
       const bonus = P.el('span', 'create-style-bonus', '+' + config.create.styleBonus + ' ' + (c.bonus || []).map((k) => abilityLabel(config, k)).join('・'));
       bonus.setAttribute('data-bonus', '');
+      bonus.setAttribute('data-label', '');
       bonus.setAttribute('data-nowrap', '');
       b.appendChild(bonus);
       b.addEventListener('click', () => {
