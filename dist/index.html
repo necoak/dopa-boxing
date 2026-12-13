@@ -63,6 +63,12 @@
 
 /* ---- src/styles/milestone.css ---- */
 .ms-list{margin:10px 0 0;padding:0;list-style:none}.ms-row,.ms-growth{margin:0;padding:6px 8px 6px 10px;border:2px solid var(--line);border-left-width:6px;border-radius:8px}.ms-row + .ms-row{margin-top:8px}.ms-growth{margin-top:8px}.ms-row-top{display:flex;align-items:center;gap:8px;min-width:0}.ms-tag{flex:none;padding:0 6px;border-radius:4px;color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.5;white-space:nowrap}.ms-perk{font-size:17px;font-weight:800;line-height:1.35;white-space:nowrap}.ms-gone{font-size:var(--fs-label);font-weight:700;color:var(--win);white-space:nowrap}.ms-from{display:flex;align-items:baseline;gap:4px;margin-left:auto;min-width:0;white-space:nowrap}.ms-from-head{font-size:var(--fs-label);color:var(--ink-weak)}.ms-from-name{font-size:var(--fs-label);font-weight:800;color:var(--blue);white-space:nowrap}.ms-note{margin:1px 0 0;font-size:var(--fs-min);line-height:1.4;color:var(--ink-weak);white-space:nowrap}.ms-overcome{border-color:#b9dcc9;border-left-color:var(--win)}.ms-overcome .ms-tag{background:var(--win)}.ms-overcome .ms-perk{color:var(--ink-weak)}.ms-overcome .ms-note{text-decoration:line-through}.ms-gained{border-color:#e6d3a8;border-left-color:var(--gold)}.ms-gained .ms-tag{background:var(--gold)}.ms-inherited{border-color:#bcd0e8;border-left-color:var(--blue)}.ms-inherited .ms-tag{background:var(--blue)}.ms-growth{border-color:#ebc3cb;border-left-color:var(--red)}.ms-growth .ms-tag{background:var(--red)}.ms-growth-head{font-size:var(--fs-label);font-weight:700;color:var(--ink-weak);white-space:nowrap}.ms-growth-line{display:flex;align-items:baseline;gap:10px;margin:2px 0 0}.ms-growth-name{font-size:22px;font-weight:900;color:var(--red);line-height:1.3;white-space:nowrap}.ms-growth-note{font-size:var(--fs-min);color:var(--ink);white-space:nowrap}.ms-stages{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 0;padding:0;list-style:none}.ms-stage{display:flex;flex-direction:column;align-items:center;padding:2px 0;border-radius:6px;background:#f2f4f7}.ms-stage-label{font-size:var(--fs-min);color:var(--ink-weak);white-space:nowrap}.ms-stage-rate{font-size:var(--fs-body);font-weight:800;color:var(--ink-weak);white-space:nowrap}.ms-stage.is-up{background:#fbeef1}.ms-stage.is-up .ms-stage-rate{color:var(--red)}
+
+/* ---- src/styles/injury.css ---- */
+.injury .notice-stamp{margin-top:18px;padding:6px 36px;font-size:40px}.notice-stamp-injury{border-color:var(--lose);background:#f8eeee;color:var(--lose)}.injury-stop .notice-stamp-stop{margin-top:28px;padding:6px 0;border-color:transparent;background:none;color:var(--ink);font-size:30px;font-weight:800;letter-spacing:0.12em}.injury-stop .notice-lead{margin-top:14px;color:var(--ink);font-weight:500}.injury-stop .notice-facts{margin-top:22px;border-width:1px}.injury-stop .notice-fact dd{font-weight:600}.injury-stop .notice-note{margin-top:14px}
+
+/* ---- src/styles/transfer.css ---- */
+.transfer-card{display:flex;flex-direction:column;gap:3px;margin:12px 0 0;padding:8px 10px 9px;border:2px solid var(--ink);border-radius:10px;background:var(--canvas)}.transfer-gym-note{margin:0}.transfer .notice-facts{margin-top:10px}.transfer-go{margin:0 0 10px}.transfer-go[data-armed]{border-color:var(--red);color:var(--red)}
 </style>
 </head>
 <body>
@@ -5194,6 +5200,10 @@ else global.setTimeout(render, 0);
 
 
 
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5268,6 +5278,7 @@ gymArmed: null,
 showing: null,
 fightShowing: null,
 practiceDetail: false,
+stopSeen: null,
 
 
 newState() {
@@ -5281,6 +5292,7 @@ game.gymArmed = null;
 game.showing = null;
 game.fightShowing = null;
 game.practiceDetail = false;
+game.stopSeen = null;
 return game.state;
 },
 
@@ -5324,6 +5336,7 @@ game.gymArmed = null;
 game.showing = null;
 game.fightShowing = null;
 game.practiceDetail = false;
+game.stopSeen = null;
 if (!(opts && opts.stay)) game.go();
 return { ok: true, events };
 },
@@ -5351,6 +5364,7 @@ game.gymArmed = null;
 game.showing = null;
 game.fightShowing = null;
 game.practiceDetail = false;
+game.stopSeen = null;
 ui.show('title');
 },
 
@@ -5360,6 +5374,11 @@ return Object.prototype.hasOwnProperty.call(SCREEN_OF, phase) ? SCREEN_OF[phase]
 
 go() {
 const phase = game.ensure().phase;
+
+if (phase === 'result' && game.stopSeen !== game.state && ui.hasScreen('injury') && ui.injuryText && ui.injuryText.stopOf(game.events)) {
+ui.show('injury');
+return;
+}
 const screen = game.screenOf(phase);
 if (screen && ui.hasScreen(screen)) ui.show(screen);
 else ui.showPending(phase, drawPending);
@@ -5779,6 +5798,13 @@ expect: (view) => hit(view) || '狙った状態でない',
 };
 if (seniors) recipe.saved = () => savedBoxers(seniors);
 return recipe;
+}
+
+
+function isStop(events) {
+const injury = (events || []).filter((e) => e && e.type === 'injury' && e.effect === 'retire')[0];
+const retired = eventOf(events, 'retired');
+return !!injury && injury.at === 'fight' && !!eventOf(events, 'fightResult') && !!retired && retired.ending === 'doctorStop';
 }
 
 
@@ -6262,6 +6288,27 @@ noticeRecipe('milestone', 'many', 36, 'town', 'milestone', (c) => {
 
 return c.overcome.length > 0 && c.gained.length > 0 && c.inherited.length > 0;
 }, { seniors: 3, max: 400 }),
+
+
+noticeRecipe('injury', null, 2, 'town', 'injury', (c, view) => {
+
+const cond = (view.condition || []).filter((x) => x.key === 'injury')[0];
+return c.severity === 'mid' && !!cond && cond.noFight === true && !!view.career && view.career.ranked === true;
+}),
+{
+
+screen: 'injury',
+preset: 'stop',
+seed: 23,
+mode: 'normal',
+steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance(), until: (view, state, events) => isStop(events), max: 200 }]),
+stop: { phase: 'result' },
+expect: (view, events) => (isStop(events) && view.ending === 'doctorStop') || 'ドクターストップでない',
+},
+noticeRecipe('transfer', null, 1, 'town', 'transfer', (c) => {
+
+return c.at === 'proDebut' && !!c.gym && !!c.name;
+}),
 ];
 
 
@@ -6368,6 +6415,7 @@ game.gymArmed = out.armed;
 game.showing = null;
 game.fightShowing = null;
 game.practiceDetail = out.detail;
+game.stopSeen = null;
 return true;
 }
 
@@ -8344,6 +8392,9 @@ return note;
 
 ui.gymCards = { TEXT, STAR_KEYS, starMax, pct, rate, trainingKind, chanceText, primaryOf, ordered };
 
+
+ui.gymText = { TEXT, STAR_KEYS, gymDef, starMax, starRow };
+
 function render(root, ctx) {
 const P = ui.parts;
 const game = ctx.game;
@@ -9553,7 +9604,6 @@ lead: {
 pass: 'プロのライセンスを取りました',
 exempt: 'アマの実績で、テストが免除になりました',
 fail: '総合が合格に届きませんでした',
-last: '受けられる回数を使い切りました',
 },
 total: '総合',
 need: '合格に必要な総合',
@@ -9564,7 +9614,6 @@ twoWins: (label) => label + '2回',
 start: 'スタート',
 startFrom: (label) => label + 'から',
 retake: '受け直す期は、練習だけで試合はありません',
-retire: 'ここで引退します',
 giveUp: 'あきらめる',
 giveUpArmed: 'もう一度押すと引退',
 again: 'もう一度受ける',
@@ -9608,7 +9657,7 @@ page.setAttribute('data-verdict', kind);
 page.appendChild(P.topRow(TEXT.head, null));
 
 page.appendChild(N.stamp(P, TEXT.verdict[kind], kind));
-const lead = P.el('p', 'notice-lead', kind === 'fail' && !cur.ask ? TEXT.lead.last : TEXT.lead[kind]);
+const lead = P.el('p', 'notice-lead', TEXT.lead[kind]);
 lead.setAttribute('data-nowrap', '');
 page.appendChild(lead);
 
@@ -9628,11 +9677,11 @@ rows.push({ key: 'start', head: TEXT.start, value: TEXT.startFrom(N.classLabel(c
 }
 page.appendChild(N.facts(P, rows));
 
-if (kind === 'fail') page.appendChild(N.note(P, cur.ask ? TEXT.retake : TEXT.retire, cur.ask ? 'retake' : 'retire'));
+if (kind === 'fail') page.appendChild(N.note(P, TEXT.retake, 'retake'));
 
 page.appendChild(P.el('div', 'screen-fill'));
 
-if (kind === 'fail' && cur.ask) {
+if (kind === 'fail') {
 if (game.find({ type: 'answer', yes: false })) {
 const give = P.confirmButton('btn-sub protest-giveup', TEXT.giveUp, TEXT.giveUpArmed, () => game.send({ type: 'answer', yes: false }));
 give.setAttribute('data-action', 'giveup');
@@ -9993,6 +10042,301 @@ root.appendChild(page);
 ui.registerScreen('milestone', { render, presets: ui.presets ? ui.presets.names('milestone') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-milestone.js
+</script>
+<script>
+/* ---- src/ui/screen-injury.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '怪我の知らせ',
+lead: '次の期に響く怪我をしました',
+fight: '次の期の試合',
+fightNone: 'なし',
+training: '次の期の練習',
+trainingRate: (r) => '伸び ×' + r,
+ranking: 'ランキング',
+rankDown: (n, pos) => n + 'つ後退して' + pos + '位',
+recovery: '回復力を上げるほど、怪我をしにくくなります',
+next: '次へ',
+stop: {
+lead: { fight: '試合で重い怪我を負いました', training: '練習で重い怪我を負いました' },
+leadPlain: '重い怪我を負いました',
+injury: '怪我',
+career: 'キャリア',
+retire: 'ここで引退',
+book: '選手名鑑',
+notSaved: '残りません',
+note: '選手の体を守るための判断です',
+},
+};
+
+
+function rate(v) {
+const s = String(Number(Number(v).toFixed(2)));
+return s.indexOf('.') < 0 ? s + '.0' : s;
+}
+
+
+
+function stopOf(events) {
+const list = events || [];
+const retired = list.filter((e) => e && e.type === 'retired' && e.ending === 'doctorStop')[0];
+if (!retired) return null;
+const injury = list.filter((e) => e && e.type === 'injury' && e.effect === 'retire').pop() || null;
+return { retired, injury };
+}
+
+
+function midRows(config, view) {
+const cur = view.current || {};
+const cond = (view.condition || []).filter((c) => c && c.key === 'injury')[0] || null;
+const rows = [];
+if (cond && cond.noFight) rows.push({ key: 'fight', head: TEXT.fight, value: TEXT.fightNone });
+if (cond && typeof cond.trainingRate === 'number' && cond.trainingRate !== 1) {
+rows.push({ key: 'training', head: TEXT.training, value: TEXT.trainingRate(rate(cond.trainingRate)) });
+}
+const def = ui.notice.find((config.injury || {}).severity, cur.severity);
+const career = view.career || {};
+if (def && typeof def.rankDelta === 'number' && def.rankDelta !== 0 && career.ranked && career.ranking > 0) {
+rows.push({ key: 'ranking', head: TEXT.ranking, value: TEXT.rankDown(Math.abs(def.rankDelta), career.ranking) });
+}
+return rows;
+}
+
+ui.injuryText = { TEXT, rate, stopOf, midRows };
+
+function nextButton(P, cls, onClick) {
+const next = P.button('btn-primary ' + cls, TEXT.next, onClick);
+next.setAttribute('data-primary', '');
+next.setAttribute('data-action', 'next');
+next.setAttribute('data-label', '');
+return next;
+}
+
+function renderStop(root, P, game, stop) {
+const N = ui.notice;
+const page = P.el('div', 'screen notice injury injury-stop');
+page.setAttribute('data-injury', 'stop');
+page.appendChild(P.topRow(TEXT.head, null));
+
+page.appendChild(N.stamp(P, stop.retired.label, 'stop'));
+const at = stop.injury ? stop.injury.at : null;
+const lead = P.el('p', 'notice-lead', TEXT.stop.lead[at] || TEXT.stop.leadPlain);
+lead.setAttribute('data-nowrap', '');
+page.appendChild(lead);
+
+const rows = [];
+if (stop.injury) rows.push({ key: 'injury', head: TEXT.stop.injury, value: stop.injury.label });
+rows.push({ key: 'career', head: TEXT.stop.career, value: TEXT.stop.retire });
+if (!stop.retired.saved) rows.push({ key: 'book', head: TEXT.stop.book, value: TEXT.stop.notSaved });
+page.appendChild(N.facts(P, rows));
+page.appendChild(N.note(P, TEXT.stop.note, 'stop'));
+
+page.appendChild(P.el('div', 'screen-fill'));
+const at0 = game.state;
+page.appendChild(
+nextButton(P, 'injury-next', () => {
+game.stopSeen = at0;
+game.go();
+})
+);
+root.appendChild(page);
+}
+
+function render(root, ctx) {
+const P = ui.parts;
+const N = ui.notice;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+const stop = view.phase === 'result' ? stopOf(game.events) : null;
+if (stop) {
+renderStop(root, P, game, stop);
+return;
+}
+if (view.phase !== 'injury') throw new Error('怪我の知らせの局面ではありません: ' + view.phase);
+const cur = view.current || {};
+
+const page = P.el('div', 'screen notice injury injury-' + String(cur.severity));
+page.setAttribute('data-injury', String(cur.severity));
+page.appendChild(P.topRow(TEXT.head, null));
+
+page.appendChild(N.stamp(P, cur.label, 'injury'));
+const lead = P.el('p', 'notice-lead', TEXT.lead);
+lead.setAttribute('data-nowrap', '');
+page.appendChild(lead);
+
+const rows = midRows(config, view);
+if (rows.length) page.appendChild(N.facts(P, rows));
+page.appendChild(N.note(P, TEXT.recovery, 'recovery'));
+
+page.appendChild(P.el('div', 'screen-fill'));
+page.appendChild(nextButton(P, 'injury-next', () => game.send({ type: 'next' })));
+root.appendChild(page);
+}
+
+ui.registerScreen('injury', { render, presets: ui.presets ? ui.presets.names('injury') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-injury.js
+</script>
+<script>
+/* ---- src/ui/screen-transfer.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '移籍の話',
+lead: {
+proDebut: 'プロ転向を機に、移籍の誘いが来ました',
+classA: 'A級昇格を機に、移籍の誘いが来ました',
+},
+leadPlain: '移籍の誘いが来ました',
+now: 'いまのジム',
+training: '移った期の練習',
+trainingRate: (r) => '伸び ×' + r,
+rank: '序列',
+rankRedo: 'エースから外れて決め直し',
+keep: '断っても、何も失いません',
+go: '移籍する',
+goArmed: 'もう一度押すと移籍',
+stay: '断って残る',
+};
+
+
+function rate(v) {
+const s = String(Number(Number(v).toFixed(2)));
+return s.indexOf('.') < 0 ? s + '.0' : s;
+}
+
+
+function rows(config, view) {
+const cur = view.current || {};
+const out = [];
+const gym = view.gym || {};
+if (gym.name) out.push({ key: 'now', head: TEXT.now, value: gym.name });
+const tr = (config.gymTransfer || {}).trainingRate;
+if (typeof tr === 'number' && tr !== 1) out.push({ key: 'training', head: TEXT.training, value: TEXT.trainingRate(rate(tr)) });
+const def = ui.notice.find(config.gyms, cur.gym);
+if (def && def.hasRank) out.push({ key: 'rank', head: TEXT.rank, value: TEXT.rankRedo });
+return out;
+}
+
+ui.transferText = { TEXT, rate, rows };
+
+function card(P, config, cur) {
+const def = ui.notice.find(config.gyms, cur.gym) || {};
+const box = P.el('div', 'transfer-card');
+box.setAttribute('data-gym', String(cur.gym));
+const top = P.el('div', 'gym-top');
+const name = P.el('span', 'gym-name', cur.name);
+name.setAttribute('data-label', '');
+name.setAttribute('data-nowrap', '');
+name.setAttribute('data-gym-name', '');
+top.appendChild(name);
+top.appendChild(P.el('span', 'gym-top-fill'));
+const kind = P.el('span', 'gym-kind', cur.label);
+kind.setAttribute('data-label', '');
+kind.setAttribute('data-nowrap', '');
+kind.setAttribute('data-gym-kind', '');
+top.appendChild(kind);
+box.appendChild(top);
+if (def.note) {
+const note = P.el('p', 'gym-note transfer-gym-note', def.note);
+note.setAttribute('data-gym-note', '');
+box.appendChild(note);
+}
+if (ui.gymText) box.appendChild(ui.gymText.starRow(P, config, { key: cur.gym, stars: def.stars || null }));
+return box;
+}
+
+function render(root, ctx) {
+const P = ui.parts;
+const N = ui.notice;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+if (view.phase !== 'transfer') throw new Error('移籍の話の局面ではありません: ' + view.phase);
+const cur = view.current || {};
+
+const page = P.el('div', 'screen notice transfer');
+page.setAttribute('data-at', String(cur.at));
+page.appendChild(P.topRow(TEXT.head, null));
+
+const lead = P.el('p', 'notice-lead', TEXT.lead[cur.at] || TEXT.leadPlain);
+lead.setAttribute('data-nowrap', '');
+page.appendChild(lead);
+
+page.appendChild(card(P, config, cur));
+const list = rows(config, view);
+if (list.length) page.appendChild(N.facts(P, list));
+page.appendChild(N.note(P, TEXT.keep, 'keep'));
+
+page.appendChild(P.el('div', 'screen-fill'));
+
+if (game.find({ type: 'answer', yes: true })) {
+const go = P.confirmButton('btn-sub transfer-go', TEXT.go, TEXT.goArmed, () => game.send({ type: 'answer', yes: true }));
+go.setAttribute('data-action', 'transfer');
+go.setAttribute('data-label', '');
+page.appendChild(go);
+}
+const stay = P.button('btn-primary transfer-stay', TEXT.stay, () => game.send({ type: 'answer', yes: false }));
+stay.setAttribute('data-primary', '');
+stay.setAttribute('data-action', 'stay');
+stay.setAttribute('data-label', '');
+page.appendChild(stay);
+
+root.appendChild(page);
+}
+
+ui.registerScreen('transfer', { render, presets: ui.presets ? ui.presets.names('transfer') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-transfer.js
 </script>
 </body>
 </html>

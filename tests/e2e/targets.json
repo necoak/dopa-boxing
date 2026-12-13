@@ -210,5 +210,17 @@
  {
   "screen": "milestone",
   "preset": "many"
+ },
+ {
+  "screen": "injury",
+  "preset": null
+ },
+ {
+  "screen": "injury",
+  "preset": "stop"
+ },
+ {
+  "screen": "transfer",
+  "preset": null
  }
 ]

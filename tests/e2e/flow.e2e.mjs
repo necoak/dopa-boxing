@@ -2509,3 +2509,291 @@ test('T-212 protest fail', async ({ app, browser }) => {
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
 });
+
+// ---- T-213：知らせ（2）。怪我の知らせ、移籍の話 ----
+
+// いまの画面のボタン（画面の順）と、主ボタンでない data-action の要素（2回押しの「移籍する」など）の様子
+async function screenNow(browser, sub) {
+  return browser.evaluate((s) => {
+    const app = document.getElementById('app');
+    const page = app.querySelector(':scope > .screen');
+    const g = globalThis.Dopa.ui.game;
+    const buttons = page ? [...page.querySelectorAll('button')] : [];
+    const rect = (n) => (n ? n.getBoundingClientRect() : null);
+    const b = s ? app.querySelector(`[data-action="${s}"]`) : null;
+    const primary = app.querySelector('[data-primary]');
+    const unknown = app.hasAttribute('data-screen-unknown') ? app.getAttribute('data-screen-unknown') : null;
+    return {
+      at: app.getAttribute('data-screen') === 'pending' ? `pending:${unknown}` : app.getAttribute('data-screen'),
+      unknown,
+      term: g.state && g.state.phase === 'term' ? globalThis.Dopa.engine.view(g.state).boxer.term : null,
+      injury: page ? page.getAttribute('data-injury') : null,
+      phase: g.state ? g.state.phase : null,
+      ending: g.state && g.state.result ? g.state.result.ending || null : null,
+      buttons: buttons.map((x) => x.getAttribute('data-action')),
+      primaries: app.querySelectorAll('[data-primary]').length,
+      primaryAction: primary ? primary.getAttribute('data-action') : null,
+      lastIsPrimary: buttons.length > 0 && buttons[buttons.length - 1].hasAttribute('data-primary'),
+      sub: b ? {
+        confirm: b.hasAttribute('data-confirm'),
+        armed: b.hasAttribute('data-armed'),
+        text: b.textContent,
+        above: rect(b).bottom <= rect(primary).top,
+        tapSize: Math.min(rect(b).width, rect(b).height),
+      } : null,
+      text: page ? page.innerText : '',
+      stopSeen: g.stopSeen !== null && g.stopSeen === g.state,
+    };
+  }, sub || null);
+}
+
+// 取っておいた state に action を直に渡したときの局面の画面（画面名。画面がなければ 'pending:局面'）。
+// 押したあとに着くべき所を、エンジンと進行の表（game.screenOf）から決める
+const expectedAfter = (browser, action) => browser.evaluate((a) => {
+  const g = globalThis.Dopa.ui.game;
+  const out = globalThis.Dopa.engine.apply(window.__t205state, a);
+  const phase = out.state.phase;
+  const screen = g.screenOf(phase);
+  return screen && globalThis.Dopa.ui.hasScreen(screen) ? screen : `pending:${phase}`;
+}, action);
+
+// 怪我の具体的な言い方（config.injury.labels の言い方と、その部位の語。見本のイベントの note）が画面の文字にないか
+const concreteWords = (browser) => browser.evaluate(() => {
+  const g = globalThis.Dopa.ui.game;
+  const labels = Object.values(globalThis.Dopa.config.injury.labels || {});
+  const words = new Set(labels);
+  for (const l of labels) for (const w of l.split(/[・の]/)) if (w.length >= 2 && w !== '怪我') words.add(w);
+  for (const e of g.events || []) if (e && e.type === 'injury' && e.note) words.add(e.note);
+  const cur = g.state ? globalThis.Dopa.engine.view(g.state).current : null;
+  if (cur && cur.note) words.add(cur.note);
+  return [...words];
+});
+function expectNoConcrete(text, words, label) {
+  expect.soft(words.length > 0, `${label}: 調べる言い方がある`).toBe(true);
+  expect.soft(words.filter((w) => text.includes(w)), `${label}: 画面に出た傷病の具体的な言い方`).toEqual([]);
+}
+
+// 見本（screen:preset）の道を、最後の繰り返しだけ「次のスピンが hit になる期（局面 term）」で止めた state を作り、練習の画面を
+// 流れの中として出す（toBeforeFight と同じ作り方）。hit は 'stop'（重傷でドクターストップ）か 'light'（軽傷だけ、引退しない）
+const toBeforeSpin = (browser, screen, preset, hit) => browser.evaluate(([sc, p, h]) => {
+  const D = globalThis.Dopa;
+  const E = D.engine;
+  const ui = D.ui;
+  const game = ui.game;
+  const base = ui.presets.find(sc, p);
+  const hits = (s) => {
+    const o = E.apply(s, { type: 'spin' });
+    const inj = o.events.filter((e) => e && e.type === 'injury');
+    if (h === 'stop') return o.state.phase === 'result' && inj.some((e) => e.effect === 'retire') && o.events.some((e) => e && e.type === 'retired' && e.ending === 'doctorStop');
+    return o.state.phase === 'term' && inj.length === 1 && inj[0].severity === 'light';
+  };
+  const steps = base.steps.slice();
+  const last = steps[steps.length - 1];
+  steps[steps.length - 1] = { repeat: last.repeat, until: (view, state) => view.phase === 'term' && hits(state), max: last.max };
+  const out = ui.presets.run(Object.assign({}, base, { preset: null, steps, stop: null, expect: null }));
+  game.state = out.state;
+  game.seed = out.seed;
+  game.events = out.events;
+  game.draft = null;
+  game.saved = out.saved;
+  game.seniorPicks = null;
+  game.gymArmed = null;
+  game.showing = null;
+  game.fightShowing = null;
+  game.practiceDetail = false;
+  game.stopSeen = null;
+  ui.show('practice');
+  const after = E.apply(out.state, { type: 'spin' });
+  return {
+    phase: out.state.phase,
+    term: E.view(out.state).boxer.term,
+    injuries: after.events.filter((e) => e && e.type === 'injury').map((e) => `${e.severity}/${e.at}/${e.effect}`),
+    fight: after.events.some((e) => e && e.type === 'fightStarted'),
+  };
+}, [screen, preset, hit]);
+
+// スピンを押したあと、着く所の条件 done(where) になるまで進める。止まったリールと、タップなしで進む試合は待つ。
+// 王座に挑む試合（止まる試合）だけ「次へ」を押す。通った画面を返す（着かなければ最後に null）
+async function followUntil(browser, done, timeoutMs = 20_000) {
+  const seen = [];
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const w = await where(browser);
+    const name = w.at || (w.unknown ? `pending:${w.unknown}` : null);
+    if (seen[seen.length - 1] !== name) seen.push(name);
+    if (done(w) && !w.busy) return seen;
+    if (w.at === 'fight' && !w.auto && !w.busy) {
+      await press(browser, '#app [data-primary]');
+      continue;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  seen.push(null);
+  return seen;
+}
+
+// T-213 の完了条件1【動き】：中傷（局面 injury）は、いちばん下に主ボタン「次へ」が1つ。押すと next を1回送り、次の局面の画面へ。
+// 画面に怪我の具体的な言い方が出ない（PO の決定：出すのは「中傷」などの重さの言い方だけ）
+test('T-213 injury next', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'injury');
+  const s = await screenNow(browser);
+  expect.soft(s.phase, '局面').toBe('injury');
+  expect.soft(s.injury, '中傷の形').toBe('mid');
+  expect.soft(s.buttons, 'ボタン').toEqual(['next']);
+  expect.soft(s.primaries).toBe(1);
+  expect.soft(s.primaryAction, '主ボタンは「次へ」').toBe('next');
+  expect.soft(s.lastIsPrimary, 'いちばん下が主ボタン').toBe(true);
+  expect.soft(s.text.includes('中傷'), '重さの言い方「中傷」').toBe(true);
+  expectNoConcrete(s.text, await concreteWords(browser), 'injury');
+  await keepState(browser);
+  const want = await expectedAfter(browser, { type: 'next' });
+  const next = await press(browser, '#app [data-primary]');
+  expect.soft(next, '「次へ」で描き直された').not.toBe(null);
+  expect.soft(next && next.ready, '着いた画面が描けた').toBe('1');
+  expect.soft(await sameAsEngine(browser, { type: 'next' }), '「次へ」で next を1回').toBe(true);
+  const after = await screenNow(browser);
+  expect.soft(after.at, '着いた画面').toBe(want);
+  expect.soft(want, '怪我の知らせのまま止まらない').not.toBe('injury');
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-213 の完了条件2【動き】（見本から）：injury:stop は局面 result のまま「ドクターストップ」を出す。「次へ」は操作を送らず
+// （state は変わらない）、結果カード（T-215 までは「準備中」の result）へ。もう一度 go() しても怪我の知らせに戻らない（1回だけ）
+test('T-213 doctor stop preset', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'injury', 'stop');
+  let s = await screenNow(browser);
+  expect.soft(s.phase, '局面').toBe('result');
+  expect.soft(s.ending, '終わり方').toBe('doctorStop');
+  expect.soft(s.injury, '重傷の形').toBe('stop');
+  expect.soft(s.text.includes('ドクターストップ'), '「ドクターストップ」').toBe(true);
+  expect.soft(s.text.includes('重傷'), '重さの言い方「重傷」').toBe(true);
+  expect.soft(s.buttons, 'ボタン').toEqual(['next']);
+  expect.soft(s.primaryAction).toBe('next');
+  expect.soft(s.lastIsPrimary).toBe(true);
+  expectNoConcrete(s.text, await concreteWords(browser), 'injury:stop');
+  await keepState(browser);
+  const end = await press(browser, '#app [data-primary]');
+  expect.soft(end && end.at, '「次へ」のあと').toBe('pending:result');
+  s = await screenNow(browser);
+  expect.soft(s.unknown, '結果カードの「準備中」').toBe('result');
+  expect.soft(await sameState(browser), '「次へ」で state は変わらない（操作を送らない）').toBe(true);
+  expect.soft(s.stopSeen, 'game.stopSeen にいまの state').toBe(true);
+  await browser.evaluate(() => { globalThis.Dopa.ui.game.go(); return true; });
+  s = await screenNow(browser);
+  expect.soft(s.unknown, 'もう一度 go() しても結果カードのまま').toBe('result');
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-213 の完了条件2【動き】（本物の流れ）：injury:stop の見本の道で、重傷になるスピンの手前の練習から「スピン」を押すと、
+// 止まったリール → 試合 → 怪我の知らせ（ドクターストップ）と進み、「次へ」で結果カード（「準備中」の result）へ
+test('T-213 doctor stop flow', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'practice');
+  const pre = await toBeforeSpin(browser, 'injury', 'stop', 'stop');
+  expect.soft(pre.phase, 'スピンの前').toBe('term');
+  expect.soft(pre.injuries, '次のスピンの怪我').toEqual(['severe/fight/retire']);
+  expect.soft(pre.fight, '次のスピンに試合がある').toBe(true);
+  await keepState(browser);
+  await markPainted(browser);
+  await browser.locator('#app [data-primary]').tap();
+  expect.soft(await waitPainted(browser), 'スピンで描き直された').not.toBe(null);
+  const path = await followUntil(browser, (w) => w.at === 'injury');
+  expect.soft(path, '通った画面').toEqual(['practice', 'fight', 'injury']);
+  let s = await screenNow(browser);
+  expect.soft(s.injury, '重傷の形').toBe('stop');
+  expect.soft(s.phase).toBe('result');
+  expect.soft(await sameAsEngine(browser, { type: 'spin' }), 'ここまでに spin を1回だけ').toBe(true);
+  expectNoConcrete(s.text, await concreteWords(browser), '流れの injury:stop');
+  const end = await press(browser, '#app [data-primary]');
+  expect.soft(end && end.at, '「次へ」のあと').toBe('pending:result');
+  s = await screenNow(browser);
+  expect.soft(s.unknown).toBe('result');
+  expect.soft(s.ending).toBe('doctorStop');
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-213 の完了条件2【動き】：軽傷では怪我の知らせを出さない（エンジンが局面 injury を出さない）。軽傷だけのスピンの手前の練習から
+// 「スピン」を押すと、怪我の知らせを通らずに次の期の練習へ。道は transfer の見本（シード1）：9期目のスピンが練習の軽傷だけで、
+// 次の期も局面 term（injury の見本のシード2は、軽傷のあとが引退勧告で、ほかの見本の道も軽傷のあとが term にならない）
+test('T-213 light no notice', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'practice');
+  const pre = await toBeforeSpin(browser, 'transfer', null, 'light');
+  expect.soft(pre.phase, 'スピンの前').toBe('term');
+  expect.soft(pre.injuries.length === 1 && pre.injuries[0].startsWith('light/'), `次のスピンは軽傷だけ（${pre.injuries}）`).toBe(true);
+  await keepState(browser);
+  await markPainted(browser);
+  await browser.locator('#app [data-primary]').tap();
+  expect.soft(await waitPainted(browser), 'スピンで描き直された').not.toBe(null);
+  const path = await followUntil(browser, (w) => w.at === 'practice' && w.ready === '1');
+  const s = await screenNow(browser);
+  expect.soft(path.includes('injury'), `怪我の知らせを通った（${path}）`).toBe(false);
+  expect.soft(path[path.length - 1], '次の期の練習に着いた').toBe('practice');
+  expect.soft(s.phase, '局面').toBe('term');
+  expect.soft(s.term, '期は1つだけ進む').toBe(pre.term + 1);
+  expect.soft(await sameAsEngine(browser, { type: 'spin' }), 'spin を1回だけ').toBe(true);
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-213 の完了条件3【動き】：transfer は「移籍する」（上の段、2回押し）と「断って残る」（主ボタン、いちばん下）。
+// 「断って残る」→ answer no を1回送り、次の局面の画面へ。「移籍する」→ 1回目は確かめの見た目だけ（描き直さず、state も変わらない）。
+// 2回目で answer yes を1回送り、次の局面の画面へ（ジムが誘ってきたジムに替わる）
+test('T-213 transfer', async ({ app, browser }) => {
+  const net = await guard(browser);
+
+  await openPreset(app, browser, 'transfer');
+  let s = await screenNow(browser, 'transfer');
+  expect.soft(s.phase, '局面').toBe('transfer');
+  expect.soft(s.buttons, 'ボタンの並び').toEqual(['transfer', 'stay']);
+  expect.soft(s.primaries).toBe(1);
+  expect.soft(s.primaryAction, '主ボタンは「断って残る」').toBe('stay');
+  expect.soft(s.lastIsPrimary, 'いちばん下が主ボタン').toBe(true);
+  expect.soft(s.sub && s.sub.confirm, '「移籍する」は2回押し').toBe(true);
+  expect.soft(s.sub && s.sub.armed, '開いた時点では確かめの見た目でない').toBe(false);
+  expect.soft(s.sub && s.sub.above, '「移籍する」は主ボタンより上の段').toBe(true);
+  expect.soft(s.sub && s.sub.tapSize >= 44, `押す所が44px以上（${s.sub && s.sub.tapSize}）`).toBe(true);
+  const offer = await browser.evaluate(() => globalThis.Dopa.engine.view(globalThis.Dopa.ui.game.state).current.gym);
+
+  // 「断って残る」→ 次の画面
+  await keepState(browser);
+  let want = await expectedAfter(browser, { type: 'answer', yes: false });
+  const stay = await press(browser, '#app [data-primary]');
+  expect.soft(stay && stay.ready, '「断って残る」のあと描けた').toBe('1');
+  expect.soft(await sameAsEngine(browser, { type: 'answer', yes: false }), '「断って残る」で answer no を1回').toBe(true);
+  s = await screenNow(browser);
+  expect.soft(s.at, '「断って残る」のあとの画面').toBe(want);
+  expect.soft(want, '移籍の話のまま止まらない').not.toBe('transfer');
+  const stayedGym = await browser.evaluate(() => globalThis.Dopa.ui.game.state.gym.key);
+  expect.soft(stayedGym === offer, '断ったのにジムが替わった').toBe(false);
+
+  // 「移籍する」1回目：確かめの見た目だけ
+  await openPreset(app, browser, 'transfer');
+  await keepState(browser);
+  await markPainted(browser);
+  await browser.locator('#app [data-action="transfer"]').tap();
+  expect.soft(await waitPainted(browser, 300), '1回目で画面ごと描き直した').toBe(null);
+  expect.soft(await sameState(browser), '1回目で state が変わった').toBe(true);
+  s = await screenNow(browser, 'transfer');
+  expect.soft(s.sub && s.sub.armed, '1回目で確かめの見た目').toBe(true);
+  expect.soft(s.sub && s.sub.text, '1回目の文字').toBe('もう一度押すと移籍');
+  expect.soft(s.at).toBe('transfer');
+
+  // 2回目：answer yes を1回送って、次の画面へ
+  want = await expectedAfter(browser, { type: 'answer', yes: true });
+  const moved = await press(browser, '#app [data-action="transfer"]');
+  expect.soft(moved && moved.ready, '2回目のあと描けた').toBe('1');
+  expect.soft(await sameAsEngine(browser, { type: 'answer', yes: true }), '2回目で answer yes を1回').toBe(true);
+  s = await screenNow(browser);
+  expect.soft(s.at, '「移籍する」のあとの画面').toBe(want);
+  expect.soft(want, '移籍の話のまま止まらない').not.toBe('transfer');
+  expect.soft(await browser.evaluate(() => globalThis.Dopa.ui.game.state.gym.key), '移ったジム').toBe(offer);
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
