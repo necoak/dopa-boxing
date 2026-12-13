@@ -17,7 +17,7 @@ test('保存のキーは dopaken.v1 系（企画書「技術方針」）', () =>
   assert.strictEqual(config.storage.key, 'dopaken.v1');
   assert.strictEqual(config.storage.soundKey, 'dopaken.v1.sound');
   assert.strictEqual(config.storage.lastKey, 'dopaken.v1.last');
-  assert.strictEqual(config.storage.maxBoxers, 20);
+  assert.strictEqual(config.storage.maxBoxers, 200); // 企画書12節・19節 #9（T-173）
 });
 
 test('ランクは G〜S の8段階で、SS のような上位ランクを作らない', () => {
@@ -368,17 +368,25 @@ test('劣化は年齢の順に重くなり、テクニックには効かない',
   assert.ok(rows.some((r) => r.from === config.aging.declineStartAge));
 });
 
-test('モードは3つで、接待ほど当たりやすく、育つ選手は小粒になる', () => {
+test('モードは3つで、接待ほど当たりやすく、経験値の基礎が少ない（上限は3モードとも100）', () => {
   const m = Object.fromEntries(config.modes.map((x) => [x.key, x]));
   assert.strictEqual(config.modes.length, 3);
   assert.deepStrictEqual(config.modes.map((x) => x.label), ['通常', '接待', '超接待']);
   // 特大以上は接待ほど出やすい
   assert.ok(m.normal.hugeMultiplier < m.easy.hugeMultiplier);
   assert.ok(m.easy.hugeMultiplier < m.veryEasy.hugeMultiplier);
-  // 成長の補正と能力の上限は接待ほど低い（いちばん強い選手が作れるのは通常）
+  // 経験値の基礎の倍率（growthRate）は 通常 1.0 ＞ 接待 ＞ 超接待 ＞ 0（企画書14節、issue #5。T-170）
+  assert.strictEqual(m.normal.growthRate, 1.0);
   assert.ok(m.normal.growthRate > m.easy.growthRate && m.easy.growthRate > m.veryEasy.growthRate);
-  assert.ok(m.normal.abilityCap > m.easy.abilityCap && m.easy.abilityCap > m.veryEasy.abilityCap);
-  assert.ok(m.veryEasy.abilityCap < config.ranks[0].min, '超接待の上限が S に届いている');
+  assert.ok(m.veryEasy.growthRate > 0);
+  // 能力の上限は3モードとも config.abilityCap（100）。項目は消さない（D-062）
+  for (const x of config.modes) assert.strictEqual(x.abilityCap, config.abilityCap, x.key + ' の上限が100でない');
+  assert.strictEqual(config.abilityCap, 100);
+  // モード選択の1行の説明に「上限」「小粒」を使わない。27文字以内（T-170）
+  for (const x of config.modes) {
+    assert.ok(!/上限|小粒/.test(x.note), x.key + ' の note に上限・小粒がある: ' + x.note);
+    assert.ok([...x.note].length <= 27, x.key + ' の note が27文字を超える: ' + x.note);
+  }
   // 相手は接待ほど弱く、怪我も少ない
   assert.ok(m.normal.opponentOffset > m.easy.opponentOffset && m.easy.opponentOffset > m.veryEasy.opponentOffset);
   assert.ok(m.normal.injuryRate > m.easy.injuryRate && m.easy.injuryRate > m.veryEasy.injuryRate);

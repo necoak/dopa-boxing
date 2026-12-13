@@ -142,8 +142,13 @@
       value += ctx.shift.opponentBonus;
       parts.classShift = ctx.shift.opponentBonus;
     }
-    // モード（王座戦・防衛戦とランキング戦）
-    if (kind.big && ctx.mode.opponentOffset) {
+    // モードの相手の割引（接待・超接待）。王座戦・防衛戦・ランキング戦に加えて、
+    // プロのふつうの試合（4回戦・6回戦・10回戦）にも効かせる（T-170。D-057 で許された規則の形の
+    // 変更）。経験値の基礎（growthRate）を下げても、C級〜A級のふつうの試合で足止めされて
+    // ランカーに届かなくならないようにするため（T-117 で分かったこと）。
+    // アマの大会は含めない（アマはトーナメントで、この相手の試合力を使わない。fight.amateurTournament）
+    const isAmateur = ctx.kindKey === 'amaLocal' || ctx.kindKey === 'amaNational';
+    if (!isAmateur && ctx.mode.opponentOffset) {
       value += ctx.mode.opponentOffset;
       parts.mode = ctx.mode.opponentOffset;
     }

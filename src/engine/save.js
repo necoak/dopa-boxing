@@ -127,5 +127,59 @@
     return out;
   };
 
+  // -------------------------------------------------------------------------
+  // 保存の上限と入れ替え（T-171。企画書12節「引退」、docs/api.md 8節「M1.6 で足したもの」）
+  // どれも純粋な関数。渡した配列と中の記録を書き換えず、records にはいつも新しい配列を返す。
+  // localStorage には触らない（書くのは UI。M3 の T-302）
+  // -------------------------------------------------------------------------
+  const listOf = (records) => (Array.isArray(records) ? records.slice() : []);
+  const isId = (id) => typeof id === 'string' && id.length > 0;
+  const indexOfId = (list, id) => {
+    for (let i = 0; i < list.length; i += 1) {
+      if (list[i] && list[i].id === id) return i;
+    }
+    return -1;
+  };
+
+  // 件数が上限（Dopa.config.storage.maxBoxers）以上なら true。null・undefined・空は false
+  save.isFull = function (records) {
+    return Array.isArray(records) && records.length >= Dopa.config.storage.maxBoxers;
+  };
+
+  // 名鑑が上限でなければ、末尾に足す
+  save.add = function (records, record) {
+    const list = listOf(records);
+    if (!save.isValid(record)) return { ok: false, records: list, reason: 'noRecord' };
+    if (save.isFull(list)) return { ok: false, records: list, reason: 'full' };
+    if (indexOfId(list, record.id) >= 0) return { ok: false, records: list, reason: 'duplicateId' };
+    list.push(record);
+    return { ok: true, records: list, reason: null };
+  };
+
+  // removeId の選手を消し、残りの順を保ったまま新しい選手を末尾に足す（件数は変わらない）。
+  // 名鑑が上限でなくても動く
+  save.replace = function (records, record, removeId) {
+    const list = listOf(records);
+    if (!save.isValid(record)) return { ok: false, records: list, removed: null, reason: 'noRecord' };
+    if (!isId(removeId)) return { ok: false, records: list, removed: null, reason: 'noRemoveId' };
+    const at = indexOfId(list, removeId);
+    if (at < 0) return { ok: false, records: list, removed: null, reason: 'notFound' };
+    const rest = list.slice(0, at).concat(list.slice(at + 1));
+    if (indexOfId(rest, record.id) >= 0) return { ok: false, records: list, removed: null, reason: 'duplicateId' };
+    rest.push(record);
+    return { ok: true, records: rest, removed: list[at], reason: null };
+  };
+
+  // id の選手を消す（名鑑の削除。残りの順を保つ）
+  save.remove = function (records, id) {
+    const list = listOf(records);
+    if (!isId(id)) return { ok: false, records: list, removed: null, reason: 'noRemoveId' };
+    const at = indexOfId(list, id);
+    if (at < 0) return { ok: false, records: list, removed: null, reason: 'notFound' };
+    const removed = list[at];
+    list.splice(at, 1);
+    return { ok: true, records: list, removed, reason: null };
+  };
+
   Dopa.save = save;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -572,13 +572,39 @@ test('防衛戦の相手は、通算の防衛回数のぶん強くなる', () =>
   assert.strictEqual(b.value - a.value, 10 * config.fight.defenseOpponentPerCount);
 });
 
-test('接待・超接待では大きい試合の相手が弱くなり、ふつうの試合は変わらない', () => {
+test('接待・超接待では大きい試合の相手が弱くなる', () => {
   const big = (m) =>
     Dopa.fight.opponentPower(Dopa.rng.create(1), { kindKey: 'titleDomestic', weightClass: 'feather', mode: mode(m) });
-  const small = (m) => Dopa.fight.opponentPower(Dopa.rng.create(1), { kindKey: 'c4', weightClass: 'feather', mode: mode(m) });
   assert.strictEqual(big('easy').parts.mode, mode('easy').opponentOffset);
   assert.strictEqual(big('veryEasy').parts.mode, mode('veryEasy').opponentOffset);
-  assert.strictEqual(small('easy').parts.mode, undefined);
+  assert.strictEqual(big('easy').value - big('normal').value, mode('easy').opponentOffset);
+  assert.strictEqual(big('normal').parts.mode, undefined);
+});
+
+// T-170（D-057 で許された規則の形の変更）：モードの相手の割引は、プロのふつうの試合
+// （4回戦・6回戦・10回戦）にも効く。アマの大会は含めない（トーナメントでこの値を使わない）
+test('接待・超接待ではプロのふつうの試合の相手も割引の分だけ弱くなり、通常では変わらない', () => {
+  const at = (kindKey, m, extra) =>
+    Dopa.fight.opponentPower(Dopa.rng.create(7), Object.assign({ kindKey, weightClass: 'feather', mode: mode(m) }, extra || {}));
+  for (const kindKey of ['c4', 'b6', 'a10']) {
+    const n = at(kindKey, 'normal');
+    assert.strictEqual(n.parts.mode, undefined, kindKey + ': 通常で割引が付いている');
+    for (const m of ['easy', 'veryEasy']) {
+      const x = at(kindKey, m);
+      assert.ok(mode(m).opponentOffset < 0, m + ' の割引がない');
+      assert.strictEqual(x.parts.mode, mode(m).opponentOffset, kindKey + '/' + m);
+      // 乱数の引き方は変わらず、値だけが割引の分だけ下がる
+      assert.strictEqual(x.parts.jitter, n.parts.jitter);
+      assert.ok(Math.abs(x.value - n.value - mode(m).opponentOffset) < 1e-9, kindKey + '/' + m + ': ' + (x.value - n.value));
+    }
+  }
+  // ランカーのふつうの試合（順位の上乗せあり）でも同じ
+  const rankedN = at('a10', 'normal', { ranked: true, rankPos: 3 });
+  const rankedE = at('a10', 'easy', { ranked: true, rankPos: 3 });
+  assert.ok(Math.abs(rankedE.value - rankedN.value - mode('easy').opponentOffset) < 1e-9);
+  // アマの大会には効かない
+  assert.strictEqual(at('amaLocal', 'veryEasy').parts.mode, undefined);
+  assert.strictEqual(at('amaNational', 'veryEasy').parts.mode, undefined);
 });
 
 test('勝率は試合力の差で決まり、差0で50%、+5で約85%', () => {

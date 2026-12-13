@@ -162,12 +162,18 @@ test('設定の段階は docs/api.md 4節の順に進む', () => {
 test('戻ると、最初に来たときと同じ状態になる（企画書「始めるまでの「戻る」」）', () => {
   let st = Dopa.engine.create({ seed: 11 });
   st = Dopa.engine.apply(st, { type: 'chooseMode', mode: 'normal' }).state;
-  const atCreate = JSON.stringify(Object.assign({}, st, { rng: 0, setupHistory: [] }));
+  // 抽選の記録（reroll）は戻しても残すので、比べる対象から外す（企画書3節「前の結果には戻れない」、D-061・D-065）
+  const atCreate = JSON.stringify(Object.assign({}, st, { rng: 0, setupHistory: [], reroll: 0 }));
   st = Dopa.engine.apply(st, { type: 'createBoxer', name: 'あ', style: 'boxer' }).state;
   assert.strictEqual(st.phase, 'created');
+  const created = st;
   st = Dopa.engine.apply(st, { type: 'back' }).state;
   assert.strictEqual(st.phase, 'create');
-  assert.strictEqual(JSON.stringify(Object.assign({}, st, { rng: 0, setupHistory: [] })), atCreate);
+  assert.strictEqual(JSON.stringify(Object.assign({}, st, { rng: 0, setupHistory: [], reroll: 0 })), atCreate);
+  // 残るのは、1回目に引いた結果の記録だけ（引き直しの回数は 0 のまま）
+  assert.strictEqual(st.reroll.used, 0);
+  assert.strictEqual(st.reroll.last.id, created.boxer.id);
+  assert.strictEqual(st.reroll.last.height, created.boxer.height);
 });
 
 test('いちばん最初の画面では戻れない', () => {
@@ -337,6 +343,18 @@ test('成長型は判明するまで view で null（docs/api.md 7節）', () =>
     assert.ok(config.growthTypes.some((g) => g.key === v.boxer.growthType), '成長型が出ていない');
     assert.strictEqual(typeof v.boxer.growthTypeLabel, 'string');
   }
+});
+
+test('モード選択の view.choices に、経験値の基礎の倍率（growthRate）と上限100が並ぶ（M1.6・T-170）', () => {
+  const choices = Dopa.engine.view(Dopa.engine.create({ seed: 37 })).choices;
+  assert.deepStrictEqual(plain(choices.map((c) => c.key)), plain(config.modes.map((m) => m.key)));
+  for (const c of choices) {
+    const m = config.modes.find((x) => x.key === c.key);
+    assert.strictEqual(c.growthRate, m.growthRate, c.key + ': growthRate が config と違う');
+    assert.strictEqual(c.abilityCap, config.abilityCap, c.key + ': 上限が100でない');
+    assert.strictEqual(c.note, m.note);
+  }
+  assert.strictEqual(choices.find((c) => c.key === 'normal').growthRate, 1);
 });
 
 test('選択の画面では、view.choices に選べるものが並ぶ', () => {
