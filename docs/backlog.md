@@ -467,7 +467,7 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | 宿題（PO、2026-12-13。M4 で） | T-221 で値を足すもののうち、画面に出すと基準画像が変わる3つ（勧告の理由 L14 の text を advice に、最高位の階級名 L17 を result・honor・seniors・book に、ランキングの推移の期の呼び方 L16 を結果カードに）は、M2 では出さず M4 の仕上げで出す（PO の決定。PM の判断1〜3） | dev-ui | 未着手 |
 | 宿題（PO、2026-12-13。T-221 の dev-engine が挙げた） | `docs/api.md` の書き間違いを直す：(1) 6節「王者は順位 0」は誤りで、王者の rankPos は ranking.top（1）。防衛戦に負けたときの fightResult.rankAfter は rankDelta が乗った値で、そのあと titleLost.rankAfter が1になる。(2) 6節の「view.result.proTest（L15）」は L16。(3) labels.unranked（圏外）を L1〜L14 の表にも書く。次に PM を起動するときに | pm | 未着手 |
 | T-221 | M2 の宿題（1）：画面に出す言い方を config に、view の足りない値を足す、setupHistory の写しを軽くする（足すだけ。`docs/api.md` 7節の L1〜L19） | dev-engine | 完了 |
-| T-222 | M2 の宿題（2）：画面が持っていた言い方を config・view に差し替える（見た目を変えない） | dev-ui | 作業中 |
+| T-222 | M2 の宿題（2）：画面が持っていた言い方を config・view に差し替える（見た目を変えない） | dev-ui | 完了 |
 | T-216 | 選手名鑑 | dev-ui | 未着手 |
 | T-217 | 遊び方と、仕上げ（「準備中」の受け皿を消す） | dev-ui | 未着手 |
 | T-218 | 通しの流れのテスト（タイトルから結果カードまで、戻る、同じシード） | e2e | 未着手 |

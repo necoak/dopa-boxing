@@ -6879,6 +6879,8 @@ ui.timing = { TABLE, ms, reduced };
 
 
 
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -6891,14 +6893,23 @@ streak: (n) => n + '連勝',
 rankPos: (n) => n + '位',
 title: (weightClassLabel, titleLabel) => (weightClassLabel ? weightClassLabel + ' ' : '') + titleLabel,
 defenses: (n) => '防衛' + n + '回',
-rank: { ace: 'エース', second: '二番手', buried: '埋もれ' },
 stageHead: '距離',
 goalHead: '次の目標',
 
-condition: { classChange: '階級変更', transfer: '移籍', hand: '拳の不調', retake: '受け直し' },
+get condition() {
+const c = Dopa.config;
+return (c && c.labels && c.labels.condition) || {};
+},
 trainingRate: (r) => '今期の練習×' + r,
 noFight: '今期は試合なし',
 };
+
+
+function rankLabel(key) {
+const c = Dopa.config;
+const r = key && c && c.gymRank ? c.gymRank[key] : null;
+return r && typeof r === 'object' && typeof r.label === 'string' ? r.label : null;
+}
 
 
 function fights(r) {
@@ -6916,7 +6927,7 @@ const record = career.record || { w: 0, l: 0, d: 0, ko: 0 };
 const label = boxer.label || '';
 const age = TEXT.age(boxer.age);
 const conditions = (view.condition || []).map((c) => {
-const name = c.key === 'injury' ? c.label : TEXT.condition[c.key] || c.key;
+const name = c.label || c.key;
 const notes = [];
 if (typeof c.trainingRate === 'number' && c.trainingRate !== 1) notes.push(TEXT.trainingRate(c.trainingRate));
 if (c.noFight) notes.push(TEXT.noFight);
@@ -6928,7 +6939,7 @@ age: label.indexOf(age) >= 0 ? null : age,
 classLabel: career.classLabel,
 gymKind: gym.label,
 gymName: gym.name,
-gymRank: gym.rank && TEXT.rank[gym.rank] ? gym.rank : null,
+gymRank: rankLabel(gym.rank) ? gym.rank : null,
 record: TEXT.record(record),
 ko: record.w > 0 ? TEXT.ko(record.ko || 0) : null,
 streak: career.streak > 1 ? TEXT.streak(career.streak) : null,
@@ -6994,7 +7005,7 @@ const rGym = P.el('div', 'band-row band-row-gym');
 item(rGym, 'band-chip band-gym-kind', b.gymKind, 'data-gym-kind', true);
 item(rGym, 'band-item band-gym-name', b.gymName, 'data-gym-name');
 if (b.gymRank) {
-const rk = item(rGym, 'band-chip band-rank rank-' + b.gymRank, TEXT.rank[b.gymRank], null, true);
+const rk = item(rGym, 'band-chip band-rank rank-' + b.gymRank, rankLabel(b.gymRank), null, true);
 rk.setAttribute('data-gym-rank', b.gymRank);
 }
 band.appendChild(rGym);
@@ -7047,7 +7058,7 @@ band.appendChild(r6);
 return band;
 }
 
-ui.band = { TEXT, rows, render };
+ui.band = { TEXT, rows, render, rankLabel };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/band.js
 </script>
@@ -8197,9 +8208,6 @@ draw: '分',
 ko: 'KO',
 noRecord: '—',
 
-ranked: '国内ランカー',
-none: 'ランカーに届かず',
-
 sort: {
 rank: { label: '評価', desc: '高い順', asc: '低い順' },
 best: { label: '最高位', desc: '高い順', asc: '低い順' },
@@ -8228,27 +8236,8 @@ function bestOrder(config) {
 return ['none', 'ranked'].concat(((config.career && config.career.titles) || []).map((t) => t.key));
 }
 
-function bestLabel(config, key) {
-const t = ((config.career && config.career.titles) || []).filter((x) => x.key === key)[0];
-if (t) return t.label;
-return key === 'ranked' ? TEXT.ranked : TEXT.none;
-}
-
 function isTitle(config, key) {
 return ((config.career && config.career.titles) || []).some((t) => t.key === key);
-}
-
-
-function perkTable(config) {
-const out = {};
-const perks = config.perks || {};
-Object.keys(perks).forEach((kind) => {
-if (!Array.isArray(perks[kind])) return;
-perks[kind].forEach((p) => {
-if (p && p.key) out[p.key] = { label: p.label, kind };
-});
-});
-return out;
 }
 
 function affinityRate(config, key) {
@@ -8256,8 +8245,8 @@ const a = ((config.seniors && config.seniors.affinity) || []).filter((x) => x.ke
 return a ? a.rate : null;
 }
 
-function recordText(rec) {
-const r = rec && rec.record;
+
+function recordText(r) {
 if (!r) return TEXT.noRecord;
 return r.w + TEXT.win + r.l + TEXT.lose + r.d + TEXT.draw + ' ' + r.ko + TEXT.ko;
 }
@@ -8277,7 +8266,7 @@ const i = best.indexOf(it.choice.bestTitle);
 return i < 0 ? null : i;
 }),
 def('defenses', (it) => it.choice.defenses || 0),
-def('created', (it) => (it.rec && typeof it.rec.createdAt === 'string' ? it.rec.createdAt : null)),
+def('created', (it) => (typeof it.choice.createdAt === 'string' ? it.choice.createdAt : null)),
 def('bonus', (it) => it.choice.bonus),
 ];
 }
@@ -8294,7 +8283,7 @@ box.appendChild(v);
 return box;
 }
 
-function buildCard(P, config, perks, it, onPress) {
+function buildCard(P, config, it, onPress) {
 const c = it.choice;
 const card = P.button('btn-sub sc-card' + (isTitle(config, c.bestTitle) ? ' is-champ' : ''), null, onPress);
 card.setAttribute('data-senior', c.id);
@@ -8322,8 +8311,8 @@ card.appendChild(top);
 const facts = P.el('span', 'sc-facts');
 const rank = fact(P, 'sc-rank rank-' + c.rank, TEXT.rank, c.rank, 'data-rank');
 facts.appendChild(rank);
-facts.appendChild(fact(P, 'sc-best', TEXT.best, bestLabel(config, c.bestTitle), 'data-best'));
-facts.appendChild(fact(P, 'sc-record', TEXT.record, recordText(it.rec), 'data-record'));
+facts.appendChild(fact(P, 'sc-best', TEXT.best, c.bestTitleLabel, 'data-best'));
+facts.appendChild(fact(P, 'sc-record', TEXT.record, recordText(c.record), 'data-record'));
 card.appendChild(facts);
 
 const aff = P.el('span', 'sc-affinity');
@@ -8339,13 +8328,12 @@ card.appendChild(aff);
 
 const list = P.el('span', 'sc-perks');
 list.setAttribute('data-perks', '');
-if (!c.perks || !c.perks.length) {
+if (!c.perksDetail || !c.perksDetail.length) {
 list.appendChild(P.el('span', 'sc-perks-none', TEXT.perksNone));
 } else {
-c.perks.forEach((key) => {
-const p = perks[key] || { label: key, kind: '' };
+c.perksDetail.forEach((p) => {
 const chip = P.el('span', 'sc-perk perk-' + p.kind, p.label);
-chip.setAttribute('data-perk', key);
+chip.setAttribute('data-perk', p.key);
 chip.setAttribute('data-nowrap', '');
 list.appendChild(chip);
 });
@@ -8365,12 +8353,7 @@ const view = game.view();
 if (view.phase !== 'seniors') throw new Error('先輩選択の局面ではありません: ' + view.phase);
 const max = config.seniors.max;
 
-
-const recById = {};
-(game.saved || []).forEach((r) => {
-if (r && r.id) recById[r.id] = r;
-});
-const items = (view.choices || []).map((choice) => ({ choice, rec: recById[choice.id] || null }));
+const items = (view.choices || []).map((choice) => ({ choice }));
 const itemById = {};
 items.forEach((it) => {
 itemById[it.choice.id] = it;
@@ -8404,7 +8387,6 @@ stats.listRenders += 1;
 }
 
 if (items.length) {
-const perks = perkTable(config);
 bar = ui.sortBar.create({
 keys: sortKeys(config),
 initial: { key: 'bonus', desc: true },
@@ -8422,7 +8404,7 @@ page.appendChild(bar.node);
 list = P.el('div', 'scroll seniors-list');
 list.setAttribute('data-senior-list', '');
 items.forEach((it) => {
-cards[it.choice.id] = buildCard(P, config, perks, it, () => toggle(it.choice.id));
+cards[it.choice.id] = buildCard(P, config, it, () => toggle(it.choice.id));
 });
 placeCards();
 page.appendChild(list);
@@ -8530,7 +8512,7 @@ flush();
 stats.firstMs = now() - started;
 }
 
-ui.seniorsCards = { TEXT, pct, signedPct, bestLabel, recordText, perkTable, affinityRate, sortKeys };
+ui.seniorsCards = { TEXT, pct, signedPct, recordText, affinityRate, sortKeys };
 
 ui.registerScreen('seniors', { render, presets: ui.presets ? ui.presets.names('seniors') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -8810,7 +8792,6 @@ const ui = (Dopa.ui = Dopa.ui || {});
 const TEXT = {
 head: '序列の発表',
 lead: 'ジムの中での立場が決まりました',
-rank: { ace: 'エース', second: '二番手', buried: '埋もれ' },
 say: {
 ace: 'ジムの看板。いい練習といい相手が回ってくる',
 second: 'エースの背中を追う立場',
@@ -8872,7 +8853,8 @@ game.ensure();
 const view = game.view();
 if (view.phase !== 'rankAnnounce') throw new Error('序列の発表の局面ではありません: ' + view.phase);
 const rank = view.current && view.current.rank;
-if (!TEXT.rank[rank]) throw new Error('知らない立場です: ' + rank);
+const rankName = ui.band.rankLabel(rank);
+if (!rankName) throw new Error('知らない立場です: ' + rank);
 const gym = view.gym || {};
 
 const page = P.el('div', 'screen gymrank rank-' + rank);
@@ -8896,7 +8878,7 @@ const lead = P.el('p', 'gymrank-lead', TEXT.lead);
 lead.setAttribute('data-nowrap', '');
 page.appendChild(lead);
 
-const badge = P.el('p', 'gymrank-badge', TEXT.rank[rank]);
+const badge = P.el('p', 'gymrank-badge', rankName);
 badge.setAttribute('data-rank-label', '');
 badge.setAttribute('data-label', '');
 badge.setAttribute('data-nowrap', '');
@@ -9026,7 +9008,6 @@ const BAND = ui.band.TEXT;
 const TEXT = {
 age: BAND.age,
 record: BAND.record,
-rank: BAND.rank,
 unknown: '？',
 rate: '伸び×',
 spin: 'スピン',
@@ -9037,25 +9018,17 @@ quitArmed: '本当に\nやめる',
 
 zone: 'ドパゾーン',
 noFight: '試合なし',
-noFightReason: { buried: '埋もれで組まれず', injury: '怪我で休養', hand: BAND.condition.hand + 'で休養', retake: 'プロテストの受け直し' },
-lottery: { jackpot: '大当たり', normal: 'ふつう', miss: '外れ' },
 lotteryRate: (name, r) => name + ' 練習×' + r,
 detailHead: '伸びの内訳',
 detailClose: '閉じる',
 detailTotal: '合計',
-partOrder: ['growthType', 'gym', 'seniors', 'mode', 'injury', 'classChange', 'transfer', 'age', 'trust'],
-parts: {
-growthType: '成長型',
-gym: 'ジムと序列',
-seniors: '先輩',
-mode: 'モード',
-injury: '怪我',
-classChange: '階級変更',
-transfer: '移籍',
-age: '年齢',
-trust: '信頼',
-},
 };
+
+
+function labels() {
+const c = Dopa.config;
+return (c && c.labels) || {};
+}
 
 
 function growthText(v) {
@@ -9094,16 +9067,18 @@ return { reels, detail, lottery, noFight, stopped: Object.keys(reels).length > 0
 
 function detailRows(parts, growthKnown) {
 const p = parts || {};
-const keys = TEXT.partOrder.concat(Object.keys(p).filter((k) => k !== 'total' && TEXT.partOrder.indexOf(k) < 0));
+const order = labels().growthPartOrder || [];
+const names = labels().growthParts || {};
+const keys = order.concat(Object.keys(p).filter((k) => k !== 'total' && order.indexOf(k) < 0));
 const rows = [];
 keys.forEach((k) => {
 if (typeof p[k] !== 'number') return;
 if (k === 'growthType' && !growthKnown) {
-rows.push({ key: k, label: TEXT.parts[k], value: null });
+rows.push({ key: k, label: names[k], value: null });
 return;
 }
 if (p[k] === 1) return;
-rows.push({ key: k, label: TEXT.parts[k] || k, value: p[k] });
+rows.push({ key: k, label: names[k] || k, value: p[k] });
 });
 return rows;
 }
@@ -9267,7 +9242,7 @@ z.setAttribute('data-nowrap', '');
 notes.appendChild(z);
 }
 if (result.lottery) {
-const name = TEXT.lottery[result.lottery.key] || result.lottery.label;
+const name = result.lottery.short || result.lottery.label;
 const lt = P.el('span', 'pnote pnote-lottery', TEXT.lotteryRate(name, rateText(result.lottery.training)));
 lt.setAttribute('data-lottery', result.lottery.key);
 lt.setAttribute('data-label', '');
@@ -9282,7 +9257,7 @@ nf.setAttribute('data-nowrap', '');
 const chip = P.el('span', 'pnote pnote-nofight-head', TEXT.noFight);
 chip.setAttribute('data-label', '');
 nf.appendChild(chip);
-const why = TEXT.noFightReason[result.noFight.reason];
+const why = result.noFight.reasonLabel;
 if (why) nf.appendChild(P.el('span', 'pnote-reason', why));
 notes.appendChild(nf);
 }
@@ -9478,7 +9453,6 @@ const TEXT = {
 amateur: 'アマの大会',
 roundsOf: (n) => n + 'R',
 opponent: '相手',
-challenger: '指名挑戦者',
 strength: '強さ',
 head: { round: 'R', punches: '手数', taken: '被弾', down: 'ダウン' },
 down: { own: '自分', opponent: '相手' },
@@ -9496,9 +9470,14 @@ titleDefended: (n) => n + '度目の防衛',
 titleLost: '王座を失った',
 titleMissed: '王座に届かず',
 license: 'ライセンス',
-licenses: { testExempt: 'プロテスト免除', classB: 'B級から始められる', classA: 'A級から始められる' },
 next: '次へ',
 };
+
+
+function labels() {
+const c = Dopa.config;
+return (c && c.labels) || {};
+}
 
 
 function outcomeOf(key) {
@@ -9628,7 +9607,7 @@ head.appendChild(kindRow);
 if (!fight.amateur && s.opponent) {
 const opp = P.el('div', 'fight-opponent');
 opp.setAttribute('data-opponent', '');
-const oh = P.el('span', 'fight-opp-head', fight.defense ? TEXT.challenger : TEXT.opponent);
+const oh = P.el('span', 'fight-opp-head', fight.defense ? labels().defenseOpponent : TEXT.opponent);
 oh.setAttribute('data-label', '');
 oh.setAttribute('data-nowrap', '');
 if (fight.defense) oh.setAttribute('data-challenger', '');
@@ -9742,7 +9721,7 @@ facts.appendChild(box);
 return dd;
 }
 if (fight.amateur) {
-if (r.license) fact('license', TEXT.license, TEXT.licenses[r.license] || r.license, 'data-license');
+if (r.license) fact('license', TEXT.license, (labels().licenses || {})[r.license] || r.license, 'data-license');
 } else if (r.record) {
 const rec = r.record;
 fact('record', TEXT.record, BAND.record(rec) + (rec.w > 0 ? ' ' + TEXT.ko(rec.ko || 0) : ''), 'data-record');
@@ -9922,7 +9901,6 @@ need: '合格に必要な総合',
 attempts: '受験',
 attemptsOf: (n, max) => n + '回目／' + max + '回まで',
 record: 'アマの実績',
-twoWins: (label) => label + '2回',
 start: 'スタート',
 startFrom: (label) => label + 'から',
 retake: '受け直す期は、練習だけで試合はありません',
@@ -9939,8 +9917,7 @@ const stage = (am.stages || []).filter((s) => s.license === license)[0];
 if (stage) return stage.label;
 if (license && license === am.twoNationalWinsLicense) {
 
-const top = (am.stages || [])[(am.stages || []).length - 1];
-return TEXT.twoWins(top ? top.label : '');
+return (config.labels && config.labels.twoNationalWins) || null;
 }
 return null;
 }
@@ -10047,7 +10024,6 @@ ranked: '国内ランキングに入りました',
 challenge: '王座挑戦の声がかかりました',
 },
 arrow: '↓',
-ranker: '国内ランカー',
 rankPos: (n) => n + '位',
 nextFight: '次の試合',
 nextTerm: '次の期',
@@ -10105,7 +10081,7 @@ if (ft) rows.push({ key: 'fight', head: TEXT.nextFight, value: ft });
 }
 if (kind === 'ranked') {
 const badge = P.el('div', 'promote-ranked');
-const name = P.el('p', 'promote-ranker', TEXT.ranker);
+const name = P.el('p', 'promote-ranker', ((config.career || {}).bestTitleLabels || {}).ranked || '');
 name.setAttribute('data-ranker', '');
 name.setAttribute('data-label', '');
 name.setAttribute('data-nowrap', '');
@@ -10177,32 +10153,12 @@ const ui = (Dopa.ui = Dopa.ui || {});
 
 const TEXT = {
 head: '節目のまとめ',
-at: {
-highschoolEnd: '高校卒業',
-proTestPass: 'プロテスト合格',
-classB: 'B級昇格',
-classA: 'A級昇格',
-ranked: 'ランカー入り',
-titleWin: '王座獲得',
-},
 lead: (at) => at + 'の節目',
 leadPlain: '節目',
 tag: { overcome: '克服', gained: '開眼', inherited: '継承', growth: '成長型' },
 gone: '消えた',
 from: '先輩',
 growthHead: '成長型が分かりました',
-growthNote: {
-early: '高校で伸び、A級から伸びが落ちる型',
-normal: 'C級・B級でいちばん伸びる型',
-late: 'A級とランカーで巻き返す型',
-},
-
-stages: [
-{ key: 'highschool', label: '高校' },
-{ key: 'cb', label: 'C級・B級' },
-{ key: 'a', label: 'A級' },
-{ key: 'ranked', label: 'ランカー' },
-],
 times: '×',
 next: '次へ',
 };
@@ -10289,14 +10245,14 @@ name.setAttribute('data-growth-name', '');
 name.setAttribute('data-label', '');
 name.setAttribute('data-nowrap', '');
 line.appendChild(name);
-const note = P.el('span', 'ms-growth-note', TEXT.growthNote[key] || '');
+const note = P.el('span', 'ms-growth-note', (def && def.note) || '');
 note.setAttribute('data-growth-note', '');
 note.setAttribute('data-nowrap', '');
 line.appendChild(note);
 box.appendChild(line);
 const by = (def && def.byStage) || {};
 const list = P.el('ul', 'ms-stages');
-TEXT.stages.forEach((s) => {
+((config.labels && config.labels.growthStages) || []).forEach((s) => {
 if (typeof by[s.key] !== 'number') return;
 const li = P.el('li', 'ms-stage' + (by[s.key] > 1 ? ' is-up' : by[s.key] < 1 ? ' is-down' : ''));
 li.setAttribute('data-stage', s.key);
@@ -10327,7 +10283,7 @@ const page = P.el('div', 'screen notice milestone');
 page.setAttribute('data-at', String(cur.at));
 page.appendChild(P.topRow(TEXT.head, null));
 
-const at = TEXT.at[cur.at];
+const at = ((config.labels && config.labels.milestones) || {})[cur.at];
 const lead = P.el('p', 'notice-lead', at ? TEXT.lead(at) : TEXT.leadPlain);
 lead.setAttribute('data-nowrap', '');
 page.appendChild(lead);
@@ -10380,20 +10336,19 @@ ui.registerScreen('milestone', { render, presets: ui.presets ? ui.presets.names(
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
 
 const TEXT = {
 head: '怪我の知らせ',
-lead: '次の期に響く怪我をしました',
 fight: '次の期の試合',
 fightNone: 'なし',
 training: '次の期の練習',
 trainingRate: (r) => '伸び ×' + r,
 ranking: 'ランキング',
 rankDown: (n, pos) => n + 'つ後退して' + pos + '位',
-recovery: '回復力を上げるほど、怪我をしにくくなります',
 next: '次へ',
 stop: {
 lead: { fight: '試合で重い怪我を負いました', training: '練習で重い怪我を負いました' },
@@ -10403,9 +10358,14 @@ career: 'キャリア',
 retire: 'ここで引退',
 book: '選手名鑑',
 notSaved: '残りません',
-note: '選手の体を守るための判断です',
 },
 };
+
+
+function lines() {
+const c = Dopa.config;
+return (c && c.labels && c.labels.injury) || {};
+}
 
 
 function rate(v) {
@@ -10467,7 +10427,7 @@ if (stop.injury) rows.push({ key: 'injury', head: TEXT.stop.injury, value: stop.
 rows.push({ key: 'career', head: TEXT.stop.career, value: TEXT.stop.retire });
 if (!stop.retired.saved) rows.push({ key: 'book', head: TEXT.stop.book, value: TEXT.stop.notSaved });
 page.appendChild(N.facts(P, rows));
-page.appendChild(N.note(P, TEXT.stop.note, 'stop'));
+page.appendChild(N.note(P, lines().stopNote, 'stop'));
 
 page.appendChild(P.el('div', 'screen-fill'));
 const at0 = game.state;
@@ -10501,13 +10461,13 @@ page.setAttribute('data-injury', String(cur.severity));
 page.appendChild(P.topRow(TEXT.head, null));
 
 page.appendChild(N.stamp(P, cur.label, 'injury'));
-const lead = P.el('p', 'notice-lead', TEXT.lead);
+const lead = P.el('p', 'notice-lead', lines().lead);
 lead.setAttribute('data-nowrap', '');
 page.appendChild(lead);
 
 const rows = midRows(config, view);
 if (rows.length) page.appendChild(N.facts(P, rows));
-page.appendChild(N.note(P, TEXT.recovery, 'recovery'));
+page.appendChild(N.note(P, lines().recovery, 'recovery'));
 
 page.appendChild(P.el('div', 'screen-fill'));
 page.appendChild(nextButton(P, 'injury-next', () => game.send({ type: 'next' })));
@@ -10542,10 +10502,8 @@ const ui = (Dopa.ui = Dopa.ui || {});
 
 const TEXT = {
 head: '移籍の話',
-lead: {
-proDebut: 'プロ転向を機に、移籍の誘いが来ました',
-classA: 'A級昇格を機に、移籍の誘いが来ました',
-},
+
+lead: (at) => at + 'を機に、移籍の誘いが来ました',
 leadPlain: '移籍の誘いが来ました',
 now: 'いまのジム',
 training: '移った期の練習',
@@ -10620,7 +10578,8 @@ const page = P.el('div', 'screen notice transfer');
 page.setAttribute('data-at', String(cur.at));
 page.appendChild(P.topRow(TEXT.head, null));
 
-const lead = P.el('p', 'notice-lead', TEXT.lead[cur.at] || TEXT.leadPlain);
+const atName = ((config.labels && config.labels.transferAt) || {})[cur.at];
+const lead = P.el('p', 'notice-lead', atName ? TEXT.lead(atName) : TEXT.leadPlain);
 lead.setAttribute('data-nowrap', '');
 page.appendChild(lead);
 
@@ -10854,6 +10813,7 @@ ui.registerScreen('titlechoice', { render, presets: ui.presets ? ui.presets.name
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -10895,7 +10855,6 @@ chance: '王座に届く見込み',
 chanceValue: (p) => '目安 ' + p,
 percent: (p) => p + '%',
 under: '1%未満',
-hopeless: 'もう挑戦の声はかからない',
 refusals: '断った回数',
 refusalsOf: (n, max) => n + '回／' + max + '回まで',
 refusalsPlain: (n) => n + '回',
@@ -10903,8 +10862,6 @@ trust: '断ったら練習',
 trustValue: (a, b) => '伸び ×' + a + ' → ×' + b,
 accept: '受けると',
 stay: '断っても',
-stayValue: 'ジムは離れない',
-leaves: '次に断ると、ジムを離れて引退になります',
 limit: (max) => max + '回断ると、ジムを離れて引退になります',
 retire: '引退する',
 retireArmed: 'もう一度押すと引退',
@@ -10912,6 +10869,12 @@ retireArmedChampion: 'もう一度押すと勇退',
 refuse: '断って続ける',
 refuseLeave: '断ってジムを離れる',
 };
+
+
+function lines() {
+const c = Dopa.config;
+return (c && c.labels && c.labels.advice) || {};
+}
 
 
 function pct(v) {
@@ -10942,7 +10905,7 @@ const trust = { key: 'trust', head: TEXT.trust, value: TEXT.trustValue(rate(cur.
 if (cur.champion) {
 const end = ui.notice.find((config.career || {}).endings, 'honorable');
 out.push({ key: 'accept', head: TEXT.accept, value: end ? end.label : '' });
-out.push({ key: 'stay', head: TEXT.stay, value: TEXT.stayValue });
+out.push({ key: 'stay', head: TEXT.stay, value: lines().championStays });
 out.push(trust);
 out.push({ key: 'refusals', head: TEXT.refusals, value: TEXT.refusalsPlain(cur.refusals || 0) });
 return out;
@@ -10997,7 +10960,7 @@ page.appendChild(reason);
 page.appendChild(N.facts(P, rows(config, view)));
 
 if (!champion && cur.hopeless) {
-const h = P.el('p', 'adv-hopeless', TEXT.hopeless);
+const h = P.el('p', 'adv-hopeless', lines().hopeless);
 h.setAttribute('data-hopeless', '');
 h.setAttribute('data-label', '');
 h.setAttribute('data-nowrap', '');
@@ -11005,7 +10968,7 @@ page.appendChild(h);
 }
 if (!champion) {
 if (cur.leavesIfRefused) {
-const n = N.note(P, TEXT.leaves, 'leaves');
+const n = N.note(P, lines().leavesNext, 'leaves');
 n.classList.add('adv-leaves');
 page.appendChild(n);
 } else if (typeof max === 'number') {
@@ -11153,7 +11116,6 @@ ui.registerScreen('honor', { render, presets: ui.presets ? ui.presets.names('hon
 
 
 
-
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -11187,7 +11149,6 @@ talent: '素質',
 growth: '成長型',
 geniusYes: 'あり',
 ranking: 'ランキングの推移',
-unranked: '圏外',
 rankPos: (n) => n + '位',
 titleFights: '王座戦と防衛戦',
 rounds: (n) => n + 'R',
@@ -11209,14 +11170,13 @@ return ui.honorText ? ui.honorText.recordText(rec) : '';
 }
 
 
-function protestOf(config, res, events) {
-if (!res || res.ending !== 'proTestFailed') return null;
-const ev = (events || []).filter((e) => e && e.type === 'proTestResult' && e.passed === false).pop() || null;
-const mode = find(config.modes, res.mode);
+function protestOf(res) {
+if (!res || res.ending !== 'proTestFailed' || !res.proTest) return null;
+const p = res.proTest;
 return {
-total: ev && typeof ev.total === 'number' ? ev.total : res.total,
-need: ev && typeof ev.need === 'number' ? ev.need : mode ? mode.proTestTotal : null,
-attempts: ev && typeof ev.attempts === 'number' ? ev.attempts : null,
+total: typeof p.total === 'number' ? p.total : res.total,
+need: typeof p.need === 'number' ? p.need : null,
+attempts: typeof p.taken === 'number' && p.taken > 0 ? p.taken : null,
 };
 }
 
@@ -11230,7 +11190,7 @@ return !!res && !!first && res.mode !== first.key;
 function rankSteps(config, res) {
 return (res.rankHistory || []).map((r) => {
 if (r.title) return { kind: 'title', text: label((config.career || {}).titles, r.title) };
-if (!r.pos) return { kind: 'unranked', text: TEXT.unranked };
+if (!r.pos) return { kind: 'unranked', text: (config.labels || {}).unranked };
 return { kind: 'rank', text: TEXT.rankPos(r.pos) };
 });
 }
@@ -11390,7 +11350,7 @@ t.appendChild(chips(P, res.titles.map((x) => ({ key: x.key, text: x.label })), '
 body.appendChild(t);
 }
 
-const pt = protestOf(config, res, game.events);
+const pt = protestOf(res);
 if (pt) {
 const s = section(P, 'protest', TEXT.protest);
 const rows = [{ key: 'protestTotal', head: TEXT.protestTotal, value: String(pt.total) }];

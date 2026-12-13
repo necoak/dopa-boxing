@@ -21,7 +21,9 @@ const Dopa = loadEngine();
 const config = Dopa.config;
 const MODE_KEYS = config.modes.map((m) => m.key);
 
-const sandbox = { console, Dopa: { ui: {} } };
+// 帯は言い方を Dopa.config から読む（T-222。序列の立場は config.gymRank の label、次の期に効くことは view.condition の label）。
+// 本物のエンジンの config を渡して読み込む（config がないと、言い方を調べる検査が何も調べなくなる）
+const sandbox = { console, Dopa: { ui: {}, config } };
 sandbox.globalThis = sandbox;
 vm.runInContext(
   fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'band.js'), 'utf8'),
@@ -144,16 +146,39 @@ test('帯：次の期に効くことは view.condition と1対1。怪我は軽�
         injuries += 1;
         assert.strictEqual(c.name, src.label);
         assert.ok(['軽傷', '中傷'].indexOf(c.name) >= 0, '怪我の名前が軽傷・中傷でない: ' + c.name);
+      } else {
+        // 怪我のほかは config.labels.condition の言い方（api.md 7節 L3）。view の label とも同じ
+        assert.ok(config.labels.condition[src.key], '知らない key: ' + src.key);
+        assert.strictEqual(c.name, config.labels.condition[src.key], 'seed=' + s.seed);
+        assert.strictEqual(src.label, config.labels.condition[src.key], 'view.condition の label が config と違う seed=' + s.seed);
       }
     });
   }
   assert.ok(injuries > 0, '怪我の期が標本にない');
 });
 
+test('帯：序列の立場の名前は config.gymRank の label（L2）。序列のないジムには出さない', () => {
+  let withRank = 0;
+  for (const s of SAMPLES) {
+    const b = band.rows(s.view);
+    const rank = s.view.gym.rank;
+    if (rank && config.gymRank[rank]) {
+      withRank += 1;
+      assert.strictEqual(b.gymRank, rank, 'seed=' + s.seed);
+      assert.strictEqual(band.rankLabel(b.gymRank), config.gymRank[rank].label, 'seed=' + s.seed);
+    } else assert.strictEqual(b.gymRank, null, 'seed=' + s.seed);
+  }
+  assert.ok(withRank > 0, '序列のあるジムの期が標本にない');
+  for (const k of ['ace', 'second', 'buried']) assert.strictEqual(band.rankLabel(k), config.gymRank[k].label);
+  assert.strictEqual(band.rankLabel('nobody'), null);
+});
+
 test('帯：画面に出す言葉に傷病名と「評価」「試合力」「ライン」がない（K9）', () => {
   const all = [];
   for (const s of SAMPLES) all.push(textOf(band.rows(s.view)));
   all.push(JSON.stringify(band.TEXT));
+  // 次の期に効くことの言い方は config から。空だと下の検査が何も調べなくなるので、中身があることも確かめる
+  assert.ok(Object.keys(band.TEXT.condition).length >= 4, 'band.TEXT.condition が空（config が渡っていない）');
   Object.values(band.TEXT.condition).forEach((t) => all.push(t));
   const joined = all.join('\n');
   for (const w of INJURY_NAMES.concat(BANNED_WORDS)) assert.ok(joined.indexOf(w) < 0, '帯に出る言葉に「' + w + '」がある');
