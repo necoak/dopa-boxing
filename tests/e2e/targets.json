@@ -137,6 +137,10 @@
  },
  {
   "screen": "practice",
+  "preset": "stacked"
+ },
+ {
+  "screen": "practice",
   "preset": "buried"
  },
  {
