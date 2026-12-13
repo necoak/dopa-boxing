@@ -16,7 +16,7 @@ import { PAGE, guard, pathOf, waitReady } from './support.mjs';
 const SEED = 1;
 
 // 主ボタンを押し続けて通る画面（あとの回はここを伸ばす）
-const WALK = ['title', 'mode', 'create', 'created', 'weight', 'pending:seniors'];
+const WALK = ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'pending:gym'];
 
 // 押してから次の画面が描かれるまで待つ長さと、歩く歩数の上限（終わらない流れで止まらないように）
 const MOVE_MS = 10_000;
@@ -673,7 +673,7 @@ async function toWeight(app, browser) {
 }
 
 // T-205 の完了条件1・2・3：weight のカードは view.choices の順で、主ボタンは適性のうち軽いほう。
-// カードを押すとその階級に決まって次の局面（先輩選択。いまは「準備中」）へ。「戻る」→ created
+// カードを押すとその階級に決まって次の局面（先輩選択。T-206 から画面 seniors）へ。「戻る」→ created
 test('T-205 weight', async ({ app, browser }) => {
   const net = await guard(browser);
   await toWeight(app, browser);
@@ -697,7 +697,7 @@ test('T-205 weight', async ({ app, browser }) => {
     await toWeight(app, browser);
     await keepState(browser);
     const next = await press(browser, `#app [data-action="chooseWeightClass"][data-class="${key}"]`);
-    expect.soft(next && next.at, key).toBe('pending:seniors');
+    expect.soft(next && next.at, key).toBe('seniors');
     const c = await career(browser);
     expect.soft(c.phase, key).toBe('seniors');
     expect.soft(c.weightClass, key).toBe(key);
@@ -724,7 +724,7 @@ test('T-205 weight single', async ({ app, browser }) => {
   for (const { key } of cards.choices) {
     await openPreset(app, browser, 'weight', 'single');
     const next = await press(browser, `#app [data-action="chooseWeightClass"][data-class="${key}"]`);
-    expect.soft(next && next.at, key).toBe('pending:seniors');
+    expect.soft(next && next.at, key).toBe('seniors');
     expect.soft((await career(browser)).weightClass, key).toBe(key);
   }
 
@@ -856,6 +856,453 @@ test('T-205 classchange vacate', async ({ app, browser }) => {
   // 「変えない」は何も失わない（王座も残る）
   await openPreset(app, browser, 'classchange', 'vacate');
   await cancelKeepsAll(browser, '王座の返上: 変えない');
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// ---- T-206：先輩選択（200人。D-072） ----
+
+// いまの先輩選択の画面（カードは画面の順。選んだ印は aria-pressed、押せない見た目は aria-disabled）
+async function seniorsNow(browser) {
+  return browser.evaluate(() => {
+    const D = globalThis.Dopa;
+    const app = document.getElementById('app');
+    const g = D.ui.game;
+    const list = app.querySelector('[data-senior-list]');
+    const cards = [...app.querySelectorAll('[data-senior]')];
+    const idOf = (c) => c.getAttribute('data-senior');
+    const on = app.querySelector('[data-sort-bar] [aria-pressed="true"]');
+    const page = app.firstElementChild;
+    const last = page ? [...page.querySelectorAll('button')].pop() : null;
+    return {
+      at: app.getAttribute('data-screen'),
+      phase: g.state ? g.state.phase : null,
+      max: D.config.seniors.max,
+      maxBoxers: D.config.storage.maxBoxers,
+      order: cards.map(idOf),
+      picked: cards.filter((c) => c.getAttribute('aria-pressed') === 'true').map(idOf),
+      disabled: cards.filter((c) => c.getAttribute('aria-disabled') === 'true').map(idOf),
+      pickedNames: [...app.querySelectorAll('[data-picked] [data-picked-id]')].map((n) => n.getAttribute('data-picked-id')),
+      total: (app.querySelector('[data-total]') || {}).textContent || null,
+      go: (app.querySelector('[data-primary]') || {}).textContent || null,
+      primaries: app.querySelectorAll('[data-primary]').length,
+      lastIsPrimary: !!last && last.hasAttribute('data-primary'),
+      empty: !!app.querySelector('[data-empty]'),
+      sortKeys: [...app.querySelectorAll('[data-sort-bar] [data-sort]')].map((b) => b.getAttribute('data-sort')),
+      sort: on ? { key: on.getAttribute('data-sort'), dir: on.getAttribute('data-dir') } : null,
+      stats: D.ui.seniorsStats ? Object.assign({}, D.ui.seniorsStats) : null,
+      scrollTop: list ? list.scrollTop : null,
+      choices: (g.view().choices || []).map((c) => c.id),
+    };
+  });
+}
+
+// ids を選んだときの「合計 +N%」（エンジンに chooseSeniors を直に渡した view の seniorBonus。0人ならいまの view）
+const expectedTotal = (browser, ids) => browser.evaluate((list) => {
+  const D = globalThis.Dopa;
+  const g = D.ui.game;
+  let v = g.view();
+  if (list.length) {
+    const out = D.engine.apply(g.state, { type: 'chooseSeniors', ids: list });
+    if ((out.events || []).some((e) => e && e.type === 'rejected')) return 'エンジンが断った';
+    v = D.engine.view(out.state);
+  }
+  return D.ui.seniorsCards.signedPct(v.seniorBonus);
+}, ids);
+
+const seniorsText = (browser) => browser.evaluate(() => {
+  const t = globalThis.Dopa.ui.seniorsText;
+  return { goNone: t.goNone, go: [1, 2, 3].map((n) => t.go(n)) };
+});
+
+const sel206 = (id) => `#app [data-senior="${id}"]`;
+
+// カードを押す（一覧は描き直さない：#app の中身は替わらない）
+async function tapCard(browser, id, label) {
+  await markPainted(browser);
+  await browser.locator(sel206(id)).tap();
+  expect.soft(await waitPainted(browser, 300), `${label}: カードを押すと画面ごと描き直した`).toBe(null);
+}
+
+// 見えている所を指で押す（押せない見た目〔aria-disabled〕のカードや、動かしたあとの一覧のカードを、その場所で押す）
+// 押す前に、その場所にそのカードが見えている（ほかの物に隠れていない）ことを確かめる。見えていなければ押さない
+async function tapAtCenter(browser, selector) {
+  const p = await browser.evaluate((s) => {
+    const el = document.querySelector(s);
+    const b = el.getBoundingClientRect();
+    const x = Math.round((b.left + b.right) / 2);
+    const y = Math.round((b.top + b.bottom) / 2);
+    const hit = document.elementFromPoint(x, y);
+    return { x, y, visible: !!hit && el.contains(hit) };
+  }, selector);
+  expect.soft(p.visible, `${selector} がその場所に見えていない（押さない）`).toBe(true);
+  if (!p.visible) return;
+  await browser.mouse.move(p.x, p.y);
+  await browser.mouse.down();
+  await browser.mouse.up();
+}
+
+// T-206 の完了条件3・4：カードを押すと選ばれ、もう一度で外れる。上限（config.seniors.max）の次は選べない。
+// 選ぶたびに合計（view の seniorBonus）が変わる。主ボタンの言い方。押すと次の局面へ。「戻る」→ weight
+test('T-206 seniors pick', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'seniors', 'three');
+  const text = await seniorsText(browser);
+  expect.soft(text.goNone).toBe('先輩なしで進む');
+  text.go.forEach((g, i) => expect.soft(g, '主ボタンに人数が入る').toContain(String(i + 1)));
+  const start = await seniorsNow(browser);
+  expect.soft(start.order.length).toBe(5);
+  expect.soft(start.max).toBe(3);
+  expect.soft(start.picked.length, '見本で選んである人数').toBe(start.max);
+  expect.soft([...start.pickedNames].sort()).toEqual([...start.picked].sort());
+  expect.soft(start.total).toBe(await expectedTotal(browser, start.pickedNames));
+  expect.soft(start.go).toBe(text.go[start.max - 1]);
+  expect.soft(start.lastIsPrimary, 'いちばん下が主ボタン').toBe(true);
+  const others = start.order.filter((id) => !start.picked.includes(id));
+  expect.soft(start.disabled, '上限まで選ぶと、ほかは押せない見た目').toEqual(others);
+
+  // 上限：選んでいないカードを押しても選べない（state も合計も変わらない）。
+  // 押せない見た目のカードは tap（押せるようになるまで待つ）でなく、一覧を動かして見せてから、その場所を指で押す
+  await browser.evaluate((q) => { document.querySelector(q).scrollIntoView({ block: 'nearest' }); return true; }, sel206(others[0]));
+  await keepState(browser);
+  await markPainted(browser);
+  await tapAtCenter(browser, sel206(others[0]));
+  expect.soft(await waitPainted(browser, 300), '上限で押すと描き直した').toBe(null);
+  let s = await seniorsNow(browser);
+  expect.soft(s.picked, '上限の次は選べない').toEqual(start.picked);
+  expect.soft(s.total).toBe(start.total);
+  expect.soft(await sameState(browser)).toBe(true);
+
+  // もう一度押すと外れる。合計が変わり、主ボタンの言い方が人数に合う。押せない見た目が消える
+  const off = start.picked[0];
+  await tapCard(browser, off, '外す');
+  s = await seniorsNow(browser);
+  expect.soft(s.picked).toEqual(start.picked.filter((id) => id !== off));
+  expect.soft(s.pickedNames.includes(off)).toBe(false);
+  expect.soft(s.total).toBe(await expectedTotal(browser, s.pickedNames));
+  expect.soft(s.total, '外すと合計が変わる').not.toBe(start.total);
+  expect.soft(s.go).toBe(text.go[1]);
+  expect.soft(s.disabled).toEqual([]);
+  expect.soft(s.stats && s.stats.lastOp).toBe('unpick');
+
+  // また押すと選ばれる
+  await tapCard(browser, off, '選び直す');
+  s = await seniorsNow(browser);
+  expect.soft([...s.picked].sort()).toEqual([...start.picked].sort());
+  expect.soft(s.total).toBe(await expectedTotal(browser, s.pickedNames));
+  expect.soft(s.go).toBe(text.go[2]);
+  expect.soft(s.stats && s.stats.lastOp).toBe('pick');
+
+  // 全部外す →「先輩なしで進む」、合計はいまの view の値
+  for (const id of start.picked) await tapCard(browser, id, `${id} を外す`);
+  s = await seniorsNow(browser);
+  expect.soft(s.picked).toEqual([]);
+  expect.soft(s.pickedNames).toEqual([]);
+  expect.soft(s.go).toBe(text.goNone);
+  const none = await expectedTotal(browser, []);
+  expect.soft(s.total).toBe(none);
+
+  // 1人選ぶ → 合計が変わる
+  const one = start.order[start.order.length - 1];
+  await tapCard(browser, one, '1人選ぶ');
+  s = await seniorsNow(browser);
+  expect.soft(s.picked).toEqual([one]);
+  expect.soft(s.total).toBe(await expectedTotal(browser, [one]));
+  expect.soft(s.total, '選ぶと合計が変わる').not.toBe(none);
+  expect.soft(s.go).toBe(text.go[0]);
+
+  // 主ボタン → 次の局面（ジム選択。いまは「準備中」）。エンジンに chooseSeniors を直に渡したのと同じ
+  await keepState(browser);
+  const next = await press(browser, '#app [data-primary]');
+  expect.soft(next && next.at).toBe('pending:gym');
+  expect.soft(await browser.evaluate(() => globalThis.Dopa.ui.game.state.phase)).toBe('gym');
+  expect.soft(await sameAsEngine(browser, { type: 'chooseSeniors', ids: [one] })).toBe(true);
+
+  // 3人のまま進む
+  await openPreset(app, browser, 'seniors', 'three');
+  await keepState(browser);
+  const picks = (await seniorsNow(browser)).pickedNames;
+  const next3 = await press(browser, '#app [data-primary]');
+  expect.soft(next3 && next3.at).toBe('pending:gym');
+  expect.soft(await sameAsEngine(browser, { type: 'chooseSeniors', ids: picks })).toBe(true);
+
+  // 「戻る」→ weight
+  await openPreset(app, browser, 'seniors', 'three');
+  const back = await press(browser, '#app [data-action="back"]');
+  expect.soft(back && back.at).toBe('weight');
+  expect.soft(await browser.evaluate(() => globalThis.Dopa.ui.game.state.phase)).toBe('weightClass');
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-206 の完了条件4・5：保存した選手が0人でも画面を出す。「先輩なしで進む」→ 次の局面、「戻る」→ weight
+test('T-206 seniors empty', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'seniors', null);
+  const s = await seniorsNow(browser);
+  expect.soft(s.empty).toBe(true);
+  expect.soft(s.order).toEqual([]);
+  expect.soft(s.go).toBe('先輩なしで進む');
+  expect.soft(s.primaries).toBe(1);
+  expect.soft(s.lastIsPrimary).toBe(true);
+  await keepState(browser);
+  const next = await press(browser, '#app [data-primary]');
+  expect.soft(next && next.at).toBe('pending:gym');
+  expect.soft(await sameAsEngine(browser, { type: 'chooseSeniors', ids: [] })).toBe(true);
+
+  await openPreset(app, browser, 'seniors', null);
+  const back = await press(browser, '#app [data-action="back"]');
+  expect.soft(back && back.at).toBe('weight');
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// seniors:full の形：動かない所（見出し・並べ替え・合計・主ボタン）の位置と、一覧の動き、最後のカード
+async function fullLayout(browser) {
+  return browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const box = (s) => {
+      const el = app.querySelector(s);
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return { top: Math.round(b.top * 10) / 10, bottom: Math.round(b.bottom * 10) / 10 };
+    };
+    const list = app.querySelector('[data-senior-list]');
+    const cards = list.querySelectorAll('[data-senior]');
+    const last = cards[cards.length - 1];
+    const lr = list.getBoundingClientRect();
+    const cr = last.getBoundingClientRect();
+    const hit = document.elementFromPoint((cr.left + cr.right) / 2, (cr.top + cr.bottom) / 2);
+    return {
+      innerHeight,
+      pageScroll: document.scrollingElement.scrollHeight - innerHeight,
+      fixed: {
+        back: box('[data-action="back"]'),
+        sort: box('[data-sort-bar]'),
+        sum: box('[data-summary]'),
+        go: box('[data-primary]'),
+      },
+      scrollTop: list.scrollTop,
+      maxScroll: list.scrollHeight - list.clientHeight,
+      lastId: last.getAttribute('data-senior'),
+      lastInList: cr.top >= lr.top - 0.5 && cr.bottom <= lr.bottom + 0.5,
+      lastHit: !!hit && last.contains(hit),
+    };
+  });
+}
+
+// 一覧の上で指を回して（ホイール）動かす。to='bottom' / 'top' / 数（その位置を超えるまで）
+async function scrollList(browser, to) {
+  const c = await browser.evaluate(() => {
+    const b = document.querySelector('#app [data-senior-list]').getBoundingClientRect();
+    return { x: Math.round((b.left + b.right) / 2), y: Math.round((b.top + b.bottom) / 2) };
+  });
+  await browser.mouse.move(c.x, c.y);
+  const read = () => browser.evaluate(() => {
+    const l = document.querySelector('#app [data-senior-list]');
+    return { top: l.scrollTop, max: l.scrollHeight - l.clientHeight };
+  });
+  // ホイールの動きは少し遅れて止まる（WebKit）。位置が3回続けて同じになるまで待つ
+  const settled = async () => {
+    let last = await read();
+    for (let same = 0, i = 0; same < 3 && i < 40; i++) {
+      await new Promise((res) => setTimeout(res, 50));
+      const r = await read();
+      same = r.top === last.top && r.max === last.max ? same + 1 : 0;
+      last = r;
+    }
+    return last;
+  };
+  let r = await settled();
+  for (let i = 0; i < 200; i++) {
+    const done = to === 'bottom' ? r.top >= r.max - 1 : to === 'top' ? r.top <= 0 : r.top >= to;
+    if (done) break;
+    await browser.mouse.wheel(0, to === 'top' ? -1500 : 1500);
+    r = await settled();
+  }
+  return r;
+}
+
+// ページの中で、カードを押して（click）描き直し（配置の計算まで）にかかった時間を performance.now() で測る
+const clickTime = (browser, id) => browser.evaluate((s) => {
+  const el = document.querySelector(s);
+  const t = performance.now();
+  el.click();
+  void document.getElementById('app').offsetHeight;
+  return Math.round((performance.now() - t) * 10) / 10;
+}, sel206(id));
+
+const LIMIT_MS = 500;
+const round = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
+
+// T-206 の完了条件6・7：seniors:full（200人）。一覧だけが中で縦に動き、見出し・並べ替え・合計・主ボタンは動かない。
+// 一番下まで動かすと最後のカードが見えて押せる。選んだあとに動かしても印と合計が残る。
+// 初めて描く・選ぶ・外すの時間が、ページの中で測ってそれぞれ500ms以内（測った値はテストの出力に残す）
+test('T-206 seniors full', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'seniors', 'full');
+  const s0 = await seniorsNow(browser);
+  expect.soft(s0.order.length, '上限の人数').toBe(s0.maxBoxers);
+  expect.soft(s0.maxBoxers).toBe(200);
+  expect.soft(s0.picked).toEqual([]);
+  expect.soft(s0.stats && s0.stats.cards).toBe(200);
+  expect.soft(s0.stats && s0.stats.listRenders, '初めて描くとき、一覧を並べるのは1度').toBe(1);
+  const times = { firstMs: round(s0.stats && s0.stats.firstMs) };
+
+  const a = await fullLayout(browser);
+  expect.soft(a.pageScroll, 'ページ全体は動かない').toBeLessThanOrEqual(0);
+  expect.soft(a.maxScroll, '一覧が中で縦に動く').toBeGreaterThan(0);
+  for (const [k, b] of Object.entries(a.fixed)) {
+    expect.soft(b && b.top >= 0 && b.bottom <= a.innerHeight, `${k} が画面の中に見えている（${JSON.stringify(b)}）`).toBe(true);
+  }
+
+  // 一番下まで動かす：動かない所はそのまま。最後のカードが一覧の中に見え、その場所で押せる
+  const bottom = await scrollList(browser, 'bottom');
+  expect.soft(bottom.top, '一番下まで動いた').toBeGreaterThanOrEqual(bottom.max - 1);
+  const b = await fullLayout(browser);
+  expect.soft(b.fixed, '一覧を動かしても、見出し・並べ替え・合計・主ボタンは動かない').toEqual(a.fixed);
+  expect.soft(b.lastId).toBe(s0.order[s0.order.length - 1]);
+  expect.soft(b.lastInList, '最後のカードが一覧の中に見えている').toBe(true);
+  expect.soft(b.lastHit, '最後のカードの真ん中を押すと、そのカードに当たる').toBe(true);
+  await markPainted(browser);
+  await tapAtCenter(browser, sel206(b.lastId));
+  expect.soft(await waitPainted(browser, 300), '最後のカードを押すと画面ごと描き直した').toBe(null);
+  let s = await seniorsNow(browser);
+  expect.soft(s.picked, '最後のカードが選べた').toEqual([b.lastId]);
+  expect.soft(s.pickedNames).toEqual([b.lastId]);
+  expect.soft(s.total).toBe(await expectedTotal(browser, [b.lastId]));
+  expect.soft(s.scrollTop, `押しても一覧の位置は変わらない（押す前 ${b.scrollTop}／一番下 ${b.maxScroll}）`).toBe(b.scrollTop);
+  expect.soft(s.stats && s.stats.lastOp).toBe('pick');
+  times.pickLastMs = round(s.stats && s.stats.lastMs);
+  const total1 = s.total;
+
+  // 一番上へ戻す：印・合計・選んだ先輩の名前は残る
+  await scrollList(browser, 'top');
+  s = await seniorsNow(browser);
+  expect.soft(s.scrollTop).toBe(0);
+  expect.soft(s.picked, '一覧を動かしても印が残る').toEqual([b.lastId]);
+  expect.soft(s.pickedNames).toEqual([b.lastId]);
+  expect.soft(s.total, '一覧を動かしても合計が残る').toBe(total1);
+
+  // 上のカードも選び、真ん中あたりまで動かす：2人の印と合計が残る
+  const first = s0.order[0];
+  await tapCard(browser, first, '上のカード');
+  s = await seniorsNow(browser);
+  const total2 = s.total;
+  expect.soft(total2).toBe(await expectedTotal(browser, s.pickedNames));
+  times.pickFirstMs = round(s.stats && s.stats.lastMs);
+  // 選んだ先輩の名前が増えると合計の欄の高さが変わることがあるので、動かす前の位置と比べる
+  const beforeMid = (await fullLayout(browser)).fixed;
+  const mid = await scrollList(browser, Math.round(bottom.max / 2));
+  expect.soft(mid.top).toBeGreaterThan(0);
+  s = await seniorsNow(browser);
+  expect.soft([...s.picked].sort()).toEqual([b.lastId, first].sort());
+  expect.soft(s.pickedNames).toEqual([b.lastId, first]);
+  expect.soft(s.total).toBe(total2);
+  expect.soft((await fullLayout(browser)).fixed, '真ん中まで動かしても、動かない所はそのまま').toEqual(beforeMid);
+
+  // 外す（指で押す）
+  await tapCard(browser, first, '上のカードを外す');
+  s = await seniorsNow(browser);
+  expect.soft(s.picked).toEqual([b.lastId]);
+  expect.soft(s.total).toBe(total1);
+  expect.soft(s.stats && s.stats.lastOp).toBe('unpick');
+  times.unpickMs = round(s.stats && s.stats.lastMs);
+
+  // ページの中で、押す（click）前後を performance.now() で測る（画面が残す値とは別に）
+  const third = s0.order[1];
+  times.clickPickMs = await clickTime(browser, third);
+  times.clickUnpickMs = await clickTime(browser, third);
+  s = await seniorsNow(browser);
+  expect.soft(s.picked).toEqual([b.lastId]);
+  expect.soft(s.stats && s.stats.listRenders, '選ぶ・外すでは一覧を並べ直さない').toBe(1);
+
+  const dims = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  console.log(`T-206 時間 ${browser.name} ${dims}: ${JSON.stringify(times)}`);
+  for (const [k, v] of Object.entries(times)) {
+    expect.soft(typeof v === 'number' && v >= 0 && v <= LIMIT_MS, `${k} = ${v}ms（${LIMIT_MS}ms 以内）`).toBe(true);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// 並べ替えの値（企画書17節の5つ。view.choices と保存の記録から。大きいほど「高い・多い・新しい」）
+const sortValues = (browser, key) => browser.evaluate((k) => {
+  const D = globalThis.Dopa;
+  const g = D.ui.game;
+  const byId = {};
+  (g.view().choices || []).forEach((c) => { byId[c.id] = c; });
+  const rec = {};
+  (g.saved || []).forEach((r) => { rec[r.id] = r; });
+  const ranks = (D.config.ranks || []).map((r) => r.rank);
+  const best = ['none', 'ranked'].concat((D.config.career.titles || []).map((t) => t.key));
+  const value = (id) => {
+    const c = byId[id];
+    if (k === 'rank') return ranks.length - ranks.indexOf(c.rank);
+    if (k === 'best') return best.indexOf(c.bestTitle);
+    if (k === 'defenses') return c.defenses || 0;
+    if (k === 'created') return rec[id] ? rec[id].createdAt : null;
+    return c.bonus;
+  };
+  return [...document.querySelectorAll('#app [data-senior]')].map((n) => value(n.getAttribute('data-senior')));
+}, key);
+
+const ordered = (vals, desc) => vals.every((v, i) => i === 0 || (desc ? !(v > vals[i - 1]) : !(v < vals[i - 1])));
+
+// T-206 の完了条件9：並べ替えは5つ（評価、最高位、防衛回数、作成日、ボーナス）。最初はボーナスの高い順。
+// 押すと順が変わり、押し直すと逆の順。押しても選んだ印と合計は残る（seniors:full。1回の並べ替えも500ms以内を見る）
+test('T-206 seniors sort', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'seniors', 'full');
+  const s0 = await seniorsNow(browser);
+  expect.soft([...s0.sortKeys].sort()).toEqual(['best', 'bonus', 'created', 'defenses', 'rank']);
+  expect.soft(s0.sort, '最初はボーナスの高い順').toEqual({ key: 'bonus', dir: 'desc' });
+  expect.soft(ordered(await sortValues(browser, 'bonus'), true), '最初の並びがボーナスの高い順').toBe(true);
+  const initial = s0.order;
+
+  // 2人選んでおく
+  await tapCard(browser, initial[0], '1人目');
+  await tapCard(browser, initial[2], '2人目');
+  const picked = await seniorsNow(browser);
+  const keep = { picked: [...picked.picked].sort(), names: picked.pickedNames, total: picked.total };
+  expect.soft(keep.picked.length).toBe(2);
+  let renders = picked.stats.listRenders;
+  const times = {};
+
+  const pressSort = async (key, dir, label) => {
+    await markPainted(browser);
+    await browser.locator(`#app [data-sort-bar] [data-sort="${key}"]`).tap();
+    expect.soft(await waitPainted(browser, 300), `${label}: 画面ごと描き直した`).toBe(null);
+    const s = await seniorsNow(browser);
+    expect.soft(s.sort, label).toEqual({ key, dir });
+    expect.soft(ordered(await sortValues(browser, key), dir === 'desc'), `${label}: 並び`).toBe(true);
+    expect.soft([...s.picked].sort(), `${label}: 選んだ印が残る`).toEqual(keep.picked);
+    expect.soft(s.pickedNames, `${label}: 選んだ先輩の名前が残る`).toEqual(keep.names);
+    expect.soft(s.total, `${label}: 合計が残る`).toBe(keep.total);
+    expect.soft(s.order.length, label).toBe(initial.length);
+    expect.soft(s.stats.lastOp, label).toBe('sort');
+    expect.soft(s.stats.listRenders, `${label}: 一覧を並べるのは1度`).toBe(renders + 1);
+    renders = s.stats.listRenders;
+    times[`${key}-${dir}`] = round(s.stats.lastMs);
+    return s.order;
+  };
+
+  for (const key of ['rank', 'best', 'defenses', 'created', 'bonus']) {
+    const desc = await pressSort(key, 'desc', `${key} を押す`);
+    if (key === 'bonus') expect.soft(desc, 'ボーナスに戻すと最初の並び').toEqual(initial);
+    const asc = await pressSort(key, 'asc', `${key} を押し直す`);
+    expect.soft(asc, `${key} を押し直すと逆の順`).toEqual([...desc].reverse());
+  }
+
+  const dims = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  console.log(`T-206 並べ替えの時間 ${browser.name} ${dims}: ${JSON.stringify(times)}`);
+  for (const [k, v] of Object.entries(times)) {
+    expect.soft(typeof v === 'number' && v >= 0 && v <= LIMIT_MS, `並べ替え ${k} = ${v}ms（${LIMIT_MS}ms 以内）`).toBe(true);
+  }
 
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);

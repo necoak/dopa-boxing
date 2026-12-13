@@ -13,6 +13,9 @@
 /* ---- src/styles/common.css ---- */
 .btn{display:block;width:100%;min-height:var(--tap-min);margin:0;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.3;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.btn:active{transform:translateY(1px)}.btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.btn-sub{color:var(--ink);border-color:var(--line)}.btn-primary{min-height:56px;border-color:var(--red);background:var(--red);color:#ffffff;font-size:var(--fs-head);letter-spacing:0.1em;box-shadow:0 3px 0 #8e2236}.btn-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #8e2236}#app[data-screen]:not([data-screen="title"]){display:flex;flex-direction:column}.screen{flex:1;display:flex;flex-direction:column;padding:8px 12px 12px}.screen-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;min-height:var(--tap-min)}.screen-head{margin:0;text-align:center;font-size:var(--fs-head);font-weight:800;line-height:1.3;white-space:nowrap}.screen-top-spacer{width:72px}.btn-back{width:72px;padding:8px 6px;font-size:var(--fs-label)}.screen-lead{margin:8px 0 0;text-align:center;font-size:var(--fs-label);color:var(--ink-weak)}.screen-fill{flex:1;min-height:8px}.pending-body{margin:24px 0 0;text-align:center}.pending-text{margin:8px 0 0;font-size:var(--fs-body);color:var(--ink-weak)}.pending-phase{margin:8px 0 0;font-size:var(--fs-label);color:var(--ink-weak)}
 
+/* ---- src/styles/sortbar.css ---- */
+.sort-bar{display:flex;gap:4px;margin:6px 0 0}.sort-btn{flex:1 1 0;min-width:max-content;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:var(--tap-min);padding:2px 3px;border-width:1px;border-radius:8px;line-height:1.2}.sort-label{font-size:var(--fs-label);font-weight:700;white-space:nowrap}.sort-dir{font-size:var(--fs-min);font-weight:700;white-space:nowrap}.sort-dir:empty{display:none}.sort-btn.is-on{border-color:var(--blue);background:var(--blue);color:#ffffff}
+
 /* ---- src/styles/title.css ---- */
 #app[data-screen="title"]{display:flex;flex-direction:column}.title{flex:1;display:flex;flex-direction:column;padding:24px 16px 12px;background:radial-gradient(ellipse 80% 45% at 50% 0%,#fff7dc 0%,rgba(255,247,220,0) 100%),var(--canvas)}.title-hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0}.title-logo{position:relative;width:100%;max-width:300px}.title-ring{display:block;width:100%;height:auto}.title-light{fill:#fff3c4}.title-apron{fill:var(--ink)}.title-canvas{fill:#eef1f5}.title-rope{stroke-width:4;stroke-linecap:round}.title-rope-red{stroke:var(--red)}.title-rope-white{stroke:var(--line)}.title-rope-blue{stroke:var(--blue)}.title-post-red{fill:var(--red)}.title-post-blue{fill:var(--blue)}.title-name{position:absolute;left:0;right:0;top:50%;transform:translateY(-62%);margin:0;font-size:56px;font-weight:900;line-height:1.1;letter-spacing:0.06em;color:var(--ink);text-shadow:-3px -3px 0 var(--canvas),0 -3px 0 var(--canvas),3px -3px 0 var(--canvas),-3px 0 0 var(--canvas),3px 0 0 var(--canvas),-3px 3px 0 var(--canvas),0 3px 0 var(--canvas),3px 3px 0 var(--canvas)}.title-sub{margin:12px 0 0;font-size:var(--fs-body);font-weight:700;letter-spacing:0.12em;color:var(--ink-weak)}.title-menu{display:flex;flex-direction:column;gap:10px;margin-top:16px}.title-row{display:flex;gap:10px}.title-row .btn{flex:1 1 0;min-width:0}.title-ver{margin:10px 0 0;text-align:center;font-size:var(--fs-min);color:var(--ink-weak)}.btn-again{border-color:var(--blue);color:var(--blue)}
 
@@ -30,6 +33,9 @@
 
 /* ---- src/styles/classchange.css ---- */
 .cc-lead{margin:4px 0 0;font-size:var(--fs-body);font-weight:700;line-height:1.4;white-space:nowrap}.cc-warn{margin:6px 0 0;padding:4px 10px;border-left:4px solid var(--red);border-radius:4px;background:#fdf0f2}.cc-warn-main{margin:0;font-size:var(--fs-label);font-weight:800;line-height:1.4;color:var(--red);white-space:nowrap}.cc-warn-sub{margin:0;font-size:var(--fs-min);line-height:1.4;color:var(--ink-weak);white-space:nowrap}.cc-facts{margin:6px 0 0}.cc-fact{margin:0;font-size:var(--fs-label);font-weight:500;line-height:1.5;white-space:nowrap}.cc-fact-value{font-weight:800}.cc-list{margin:8px 0 0}.wc-card.is-static{min-height:var(--tap-min);border:2px solid var(--line);border-radius:10px;background:var(--canvas)}.wc-card.is-current{border-color:var(--ink);background:#eef1f4}.wc-card.is-locked{color:var(--ink-weak)}.cc-card[data-armed]{border-color:var(--red);background:#fdf0f2}.cc-card[data-armed] .wc-penalty{color:var(--red)}.cc-cancel{margin:10px 0 0}.cc-lead-line{display:block;white-space:nowrap}
+
+/* ---- src/styles/seniors.css ---- */
+#app[data-screen="seniors"]{height:100vh;height:100dvh;min-height:0;overflow:hidden}.screen.seniors{min-height:0}.seniors-lead{margin:2px 0 0;text-align:center;font-size:var(--fs-min);color:var(--ink-weak)}.seniors-list{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;margin:6px 0 0;padding:2px 0 6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.sc-card{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:6px 10px 7px;border-width:2px;text-align:left;white-space:normal;font-weight:700}.sc-card.is-champ{background:#fffaf0}.sc-card.is-picked{border-color:var(--red);background:#fdeff1}.sc-card[aria-disabled="true"]{opacity:0.55}.sc-top{display:flex;align-items:center;gap:8px}.sc-check{position:relative;flex:none;width:22px;height:22px;border:2px solid var(--line);border-radius:50%;background:#ffffff}.sc-card.is-picked .sc-check{border-color:var(--red);background:var(--red)}.sc-card.is-picked .sc-check::after{content:"";position:absolute;left:5px;top:1px;width:6px;height:11px;border:solid #ffffff;border-width:0 3px 3px 0;transform:rotate(45deg)}.sc-name{flex:1 1 auto;min-width:0;font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.sc-bonus{flex:none;display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}.sc-bonus-head{font-size:var(--fs-min);line-height:1.2;color:var(--ink-weak)}.sc-bonus-value{font-size:17px;font-weight:800;line-height:1.2;color:var(--win)}.sc-facts{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:0;padding-left:30px}.sc-fact{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}.sc-fact-head{font-size:var(--fs-min);font-weight:700;color:var(--ink-weak);white-space:nowrap}.sc-fact-value{font-size:var(--fs-label);font-weight:800;white-space:nowrap}.sc-rank .sc-fact-value{min-width:1.2em;text-align:center}.sc-rank.rank-S .sc-fact-value,.sc-rank.rank-A .sc-fact-value{color:var(--red)}.sc-card.is-champ .sc-best .sc-fact-value{color:var(--gold)}.sc-affinity{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;padding-left:30px;font-size:var(--fs-min);line-height:1.4}.sc-affinity-rate{font-size:var(--fs-label);font-weight:800;white-space:nowrap}.sc-affinity-label{color:var(--ink-weak);font-weight:700}.sc-perks{display:flex;flex-wrap:wrap;gap:3px 4px;padding-left:30px}.sc-perk{padding:0 5px;border:1px solid var(--line);border-radius:4px;font-size:var(--fs-min);font-weight:700;line-height:1.5;white-space:nowrap;background:#ffffff}.sc-perk.perk-rare{border-color:var(--gold);color:var(--gold)}.sc-perk.perk-minus{border-color:var(--lose);color:var(--lose)}.sc-perks-none{font-size:var(--fs-min);color:var(--ink-weak)}.seniors-empty{margin:24px 0 0;text-align:center}.seniors-empty-text{margin:0;font-size:var(--fs-body);font-weight:800}.seniors-empty-note{margin:6px 0 0;font-size:var(--fs-min);color:var(--ink-weak)}.seniors-sum{flex:none;margin:6px 0 8px}.seniors-sum-top{display:flex;align-items:baseline;gap:6px}.seniors-total-head{font-size:var(--fs-label);font-weight:800}.seniors-total{font-size:22px;font-weight:800;line-height:1.2;color:var(--win);white-space:nowrap}.seniors-cap{font-size:var(--fs-min);color:var(--ink-weak);white-space:nowrap}.seniors-count{margin-left:auto;font-size:var(--fs-label);font-weight:800;white-space:nowrap}.seniors-picked{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;font-size:var(--fs-label);line-height:1.4}.seniors-picked-head,.seniors-picked-none{font-size:var(--fs-min);color:var(--ink-weak)}.seniors-picked-name{font-weight:800;white-space:nowrap}.seniors-go{flex:none}
 </style>
 </head>
 <body>
@@ -5140,6 +5146,13 @@ else global.setTimeout(render, 0);
 
 
 
+
+
+
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5208,14 +5221,17 @@ state: null,
 seed: null,
 events: [],
 draft: null,
+saved: [],
+seniorPicks: null,
 
 
 newState() {
 const fixed = seedParam();
 game.seed = fixed === null ? freshSeed() : fixed;
-game.state = engine().create({ seed: game.seed });
+game.state = engine().create(game.saved && game.saved.length ? { seed: game.seed, saved: game.saved } : { seed: game.seed });
 game.events = [];
 game.draft = null;
+game.seniorPicks = null;
 return game.state;
 },
 
@@ -5254,8 +5270,16 @@ const rejected = events.find((e) => e && e.type === 'rejected');
 if (rejected) return { ok: false, reason: rejected.reason, events };
 game.state = out.state;
 game.events = events;
+game.seniorPicks = null;
 game.go();
 return { ok: true, events };
+},
+
+peek(action) {
+const out = engine().apply(game.ensure(), action);
+const events = (out && out.events) || [];
+if (events.some((e) => e && e.type === 'rejected')) return null;
+return engine().view(out.state);
 },
 
 back() {
@@ -5269,6 +5293,7 @@ game.state = null;
 game.seed = null;
 game.events = [];
 game.draft = null;
+game.seniorPicks = null;
 ui.show('title');
 },
 
@@ -5382,6 +5407,22 @@ root.appendChild(page);
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5447,6 +5488,98 @@ return view.phase === 'classChange' && !!view.current && view.current.at === at;
 
 
 const TO_WEIGHT = [{ type: 'createBoxer', style: 'fighter' }, { type: 'next' }];
+
+
+
+
+const POOL_CREATED_FROM = Date.UTC(2026, 10, 1, 9, 0, 0);
+const POOL_CREATED_STEP = 60 * 60 * 1000;
+
+const POOL_MODES = ['normal', 'normal', 'easy', 'normal', 'veryEasy'];
+
+const POOL_FULL_EVERY = 3;
+
+const POOL_LONG_NAME_SEED = 204;
+
+const POOL_SEED_LIMIT = 1000;
+
+const POOL_STEP_LIMIT = 3000;
+
+const pool = { records: [], ids: {}, seed: 0 };
+
+function pick(list, seed) {
+return list[seed % list.length];
+}
+
+
+function retire(seed) {
+const E = engine();
+const styles = (Dopa.config.styles || []).map((s) => s.key);
+const mode = pick(POOL_MODES, seed);
+const full = seed % POOL_FULL_EVERY === 0;
+let state = E.create({ seed, mode });
+for (let i = 0; state.phase !== 'result'; i += 1) {
+if (i >= POOL_STEP_LIMIT) throw new Error('保存した選手の見本：シード ' + seed + ' が引退まで届かない（局面 ' + state.phase + '）');
+const actions = E.actions(state);
+let a;
+switch (state.phase) {
+case 'mode':
+a = { type: 'chooseMode', mode };
+break;
+case 'create':
+a = { type: 'createBoxer', name: seed === POOL_LONG_NAME_SEED ? LONG_NAME : E.suggestName(state, 0), style: pick(styles, seed) };
+break;
+case 'weightClass':
+a = { type: 'chooseWeightClass', weightClass: pick(E.view(state).choices.filter((c) => c.fit), seed).key };
+break;
+case 'seniors':
+a = { type: 'chooseSeniors', ids: [] };
+break;
+case 'gym':
+a = { type: 'chooseGym', gym: pick(E.view(state).choices, seed).key };
+break;
+case 'term':
+a = !full && hasAction(actions, { type: 'quit' }) ? { type: 'quit' } : { type: 'spin' };
+break;
+case 'advice':
+a = { type: 'answer', yes: true };
+break;
+default:
+a = advance()(E.view(state), actions, state);
+}
+const out = E.apply(state, a);
+const rejected = (out.events || []).filter((e) => e && e.type === 'rejected')[0];
+if (rejected) throw new Error('保存した選手の見本：シード ' + seed + ' の ' + a.type + ' がはじかれた: ' + rejected.reason);
+state = out.state;
+}
+return state;
+}
+
+
+function savedBoxers(count) {
+const want = Math.max(0, Math.floor(count) || 0);
+while (pool.records.length < want) {
+if (pool.seed >= POOL_SEED_LIMIT) throw new Error('保存した選手の見本：シード ' + POOL_SEED_LIMIT + ' 個で ' + want + '人に届かない');
+pool.seed += 1;
+const record = Dopa.save.toRecord(retire(pool.seed));
+if (!record || pool.ids[record.id]) continue;
+record.createdAt = new Date(POOL_CREATED_FROM + pool.records.length * POOL_CREATED_STEP).toISOString();
+pool.ids[record.id] = true;
+pool.records.push(record);
+}
+return pool.records.slice(0, want);
+}
+
+
+const TO_SENIORS = TO_WEIGHT.concat([{ type: 'chooseWeightClass', weightClass: 'light' }]);
+
+
+function byBonus(view) {
+return (view.choices || [])
+.map((c, i) => ({ c, i }))
+.sort((a, b) => b.c.bonus - a.c.bonus || b.i - a.i)
+.map((x) => x.c.id);
+}
 
 
 const RECIPES = [
@@ -5662,7 +5795,57 @@ if (!view.career.title) return '王座を持っていない';
 return true;
 },
 },
+
+{
+
+screen: 'seniors',
+preset: null,
+seed: 1,
+mode: 'normal',
+steps: TO_SENIORS,
+stop: { phase: 'seniors' },
+expect: (view) => ((view.choices || []).length === 0 && view.seniorBonus === 0) || '先輩の候補がいる',
+},
+{
+
+screen: 'seniors',
+preset: 'three',
+seed: 1,
+mode: 'normal',
+saved: () => savedBoxers(5),
+steps: TO_SENIORS,
+stop: { phase: 'seniors' },
+picks: (view) => {
+const ids = byBonus(view);
+return [ids[0], ids[1], ids[3]];
+},
+expect: (view) => ((view.choices || []).length === 5 && view.boxer.weightClass === 'light') || '先輩の候補が5人でない',
+},
+{
+
+screen: 'seniors',
+preset: 'full',
+seed: 1,
+mode: 'normal',
+saved: () => savedBoxers(Dopa.config.storage.maxBoxers),
+steps: TO_SENIORS,
+stop: { phase: 'seniors' },
+expect: (view) => {
+const list = view.choices || [];
+const titles = (Dopa.config.career.titles || []).map((t) => t.key);
+if (list.length !== Dopa.config.storage.maxBoxers) return '先輩の候補が上限の人数でない: ' + list.length;
+if (!list.some((c) => c.name === LONG_NAME)) return '8文字の名前の選手がいない';
+if (!list.some((c) => titles.indexOf(c.bestTitle) >= 0)) return '王座経験者がいない';
+if (!list.some((c) => titles.indexOf(c.bestTitle) < 0)) return '王座なしの選手がいない';
+return true;
+},
+},
 ];
+
+
+function clock() {
+return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
+}
 
 function key(screen, preset) {
 return screen + ':' + (preset || '');
@@ -5688,7 +5871,8 @@ return a;
 function run(recipe, options) {
 const opts = options || {};
 const E = engine();
-let state = E.create(recipe.saved ? { seed: recipe.seed, saved: recipe.saved } : { seed: recipe.seed });
+const saved = typeof recipe.saved === 'function' ? recipe.saved() : recipe.saved || null;
+let state = E.create(saved ? { seed: recipe.seed, saved } : { seed: recipe.seed });
 let events = [];
 let draft = recipe.draft ? Object.assign({}, recipe.draft) : null;
 if (draft && opts.longName) draft.name = LONG_NAME;
@@ -5722,7 +5906,9 @@ apply(typeof step.repeat === 'function' ? step.repeat(E.view(state), E.actions(s
 i += 1;
 }
 }
-return { state, events, view: E.view(state), seed: recipe.seed, draft };
+const view = E.view(state);
+const picks = typeof recipe.picks === 'function' ? recipe.picks(view, state) : null;
+return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks };
 }
 
 function check(recipe, out) {
@@ -5741,19 +5927,24 @@ const recipe = find(screen, preset);
 const game = ui.game;
 if (!recipe || !game) return false;
 const params = ui.params || {};
+const started = clock();
 const out = run(recipe, { longName: params.name === 'long' });
+ui.presets.lastLoadMs = clock() - started;
 const problem = check(recipe, out);
 if (problem) throw new Error('見本 ' + key(screen, preset) + ' が狙った状態に届いていない: ' + problem);
 game.state = out.state;
 game.seed = out.seed;
 game.events = out.events;
 game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
+game.saved = out.saved;
+game.seniorPicks = out.picks ? out.picks.slice() : null;
 return true;
 }
 
 ui.presets = {
 LONG_NAME,
 advance,
+savedBoxers,
 list: () => RECIPES.slice(),
 names,
 find,
@@ -5829,6 +6020,122 @@ return top;
 ui.parts = { el, button, confirmButton, topRow };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/parts.js
+</script>
+<script>
+/* ---- src/ui/sortbar.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+function compare(a, b) {
+const an = a === null || a === undefined;
+const bn = b === null || b === undefined;
+if (an || bn) return an && bn ? 0 : an ? -1 : 1;
+return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function order(items, keyDef, desc) {
+const rows = (items || []).map((item, i) => ({ item, i, v: keyDef.value(item) }));
+rows.sort((x, y) => compare(x.v, y.v) || x.i - y.i);
+if (desc) rows.reverse();
+return rows.map((r) => r.item);
+}
+
+function create(opts) {
+const P = ui.parts;
+const keys = opts.keys || [];
+const byKey = {};
+keys.forEach((k) => {
+byKey[k.key] = k;
+});
+const first = opts.initial && byKey[opts.initial.key] ? opts.initial : { key: keys[0].key, desc: true };
+const state = { key: first.key, desc: first.desc !== false };
+const node = P.el('div', 'sort-bar');
+node.setAttribute('data-sort-bar', '');
+const buttons = {};
+const dirs = {};
+
+function paint() {
+keys.forEach((k) => {
+const b = buttons[k.key];
+const on = k.key === state.key;
+b.classList.toggle('is-on', on);
+b.setAttribute('aria-pressed', on ? 'true' : 'false');
+if (on) b.setAttribute('data-dir', state.desc ? 'desc' : 'asc');
+else b.removeAttribute('data-dir');
+dirs[k.key].textContent = on ? (state.desc ? k.desc : k.asc) : '';
+});
+}
+
+function press(key) {
+if (!byKey[key]) return;
+if (state.key === key) state.desc = !state.desc;
+else {
+state.key = key;
+state.desc = true;
+}
+paint();
+if (typeof opts.onChange === 'function') opts.onChange({ key: state.key, desc: state.desc });
+}
+
+keys.forEach((k) => {
+const b = P.button('btn-sub sort-btn', null, () => press(k.key));
+b.setAttribute('data-sort', k.key);
+const label = P.el('span', 'sort-label', k.label);
+label.setAttribute('data-label', '');
+label.setAttribute('data-nowrap', '');
+b.appendChild(label);
+const dir = P.el('span', 'sort-dir');
+dir.setAttribute('data-sort-dir', '');
+dir.setAttribute('data-nowrap', '');
+b.appendChild(dir);
+dirs[k.key] = dir;
+buttons[k.key] = b;
+node.appendChild(b);
+});
+paint();
+
+return {
+node,
+state: () => ({ key: state.key, desc: state.desc }),
+order: (items) => order(items, byKey[state.key], state.desc),
+press,
+};
+}
+
+ui.sortBar = { create, order, compare };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/sortbar.js
 </script>
 <script>
 /* ---- src/ui/screen-title.js ---- */
@@ -6799,6 +7106,405 @@ root.appendChild(page);
 ui.registerScreen('classchange', { render, presets: ui.presets ? ui.presets.names('classchange') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-classchange.js
+</script>
+<script>
+/* ---- src/ui/screen-seniors.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '先輩選択',
+lead: (max) => max + '人まで選べます。もう一度押すと外れます',
+cap: (cap) => '（上限 +' + pct(cap) + '%）',
+empty: 'まだ先輩がいません',
+emptyNote: '引退した選手が、ここに先輩として並びます',
+total: '合計',
+pickedNone: 'まだ選んでいません',
+pickedHead: '選んだ先輩',
+count: (n, max) => n + '/' + max + '人',
+goNone: '先輩なしで進む',
+go: (n) => '先輩' + n + '人と進む',
+rank: '評価',
+best: '最高位',
+record: '戦績',
+affinity: '相性',
+perks: '特殊能力',
+perksNone: '特殊能力なし',
+bonus: 'ボーナス',
+times: '×',
+plus: '+',
+percent: '%',
+sep: '・',
+win: '勝',
+lose: '敗',
+draw: '分',
+ko: 'KO',
+noRecord: '—',
+
+ranked: '国内ランカー',
+none: 'ランカーに届かず',
+
+sort: {
+rank: { label: '評価', desc: '高い順', asc: '低い順' },
+best: { label: '最高位', desc: '高い順', asc: '低い順' },
+defenses: { label: '防衛回数', desc: '多い順', asc: '少ない順' },
+created: { label: '作成日', desc: '新しい順', asc: '古い順' },
+bonus: { label: 'ボーナス', desc: '高い順', asc: '低い順' },
+},
+};
+ui.seniorsText = TEXT;
+
+
+function pct(v) {
+return String(Number(((v || 0) * 100).toFixed(2)));
+}
+
+function signedPct(v) {
+return TEXT.plus + pct(v) + TEXT.percent;
+}
+
+function now() {
+return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
+}
+
+
+function bestOrder(config) {
+return ['none', 'ranked'].concat(((config.career && config.career.titles) || []).map((t) => t.key));
+}
+
+function bestLabel(config, key) {
+const t = ((config.career && config.career.titles) || []).filter((x) => x.key === key)[0];
+if (t) return t.label;
+return key === 'ranked' ? TEXT.ranked : TEXT.none;
+}
+
+function isTitle(config, key) {
+return ((config.career && config.career.titles) || []).some((t) => t.key === key);
+}
+
+
+function perkTable(config) {
+const out = {};
+const perks = config.perks || {};
+Object.keys(perks).forEach((kind) => {
+if (!Array.isArray(perks[kind])) return;
+perks[kind].forEach((p) => {
+if (p && p.key) out[p.key] = { label: p.label, kind };
+});
+});
+return out;
+}
+
+function affinityRate(config, key) {
+const a = ((config.seniors && config.seniors.affinity) || []).filter((x) => x.key === key)[0];
+return a ? a.rate : null;
+}
+
+function recordText(rec) {
+const r = rec && rec.record;
+if (!r) return TEXT.noRecord;
+return r.w + TEXT.win + r.l + TEXT.lose + r.d + TEXT.draw + ' ' + r.ko + TEXT.ko;
+}
+
+
+function sortKeys(config) {
+const ranks = (config.ranks || []).map((r) => r.rank);
+const best = bestOrder(config);
+const def = (key, value) => Object.assign({ key, value }, TEXT.sort[key]);
+return [
+def('rank', (it) => {
+const i = ranks.indexOf(it.choice.rank);
+return i < 0 ? null : ranks.length - i;
+}),
+def('best', (it) => {
+const i = best.indexOf(it.choice.bestTitle);
+return i < 0 ? null : i;
+}),
+def('defenses', (it) => it.choice.defenses || 0),
+def('created', (it) => (it.rec && typeof it.rec.createdAt === 'string' ? it.rec.createdAt : null)),
+def('bonus', (it) => it.choice.bonus),
+];
+}
+
+
+function fact(P, cls, head, value, attr) {
+const box = P.el('span', 'sc-fact ' + cls);
+box.setAttribute('data-nowrap', '');
+box.appendChild(P.el('span', 'sc-fact-head', head));
+const v = P.el('span', 'sc-fact-value', value);
+v.setAttribute('data-label', '');
+v.setAttribute(attr, '');
+box.appendChild(v);
+return box;
+}
+
+function buildCard(P, config, perks, it, onPress) {
+const c = it.choice;
+const card = P.button('btn-sub sc-card' + (isTitle(config, c.bestTitle) ? ' is-champ' : ''), null, onPress);
+card.setAttribute('data-senior', c.id);
+card.setAttribute('aria-pressed', 'false');
+
+const top = P.el('span', 'sc-top');
+const check = P.el('span', 'sc-check');
+check.setAttribute('aria-hidden', 'true');
+top.appendChild(check);
+const name = P.el('span', 'sc-name', c.name);
+name.setAttribute('data-name', '');
+top.appendChild(name);
+const bonus = P.el('span', 'sc-bonus');
+const bh = P.el('span', 'sc-bonus-head', TEXT.bonus);
+bh.setAttribute('data-nowrap', '');
+bonus.appendChild(bh);
+const bv = P.el('span', 'sc-bonus-value', signedPct(c.bonus));
+bv.setAttribute('data-nowrap', '');
+bv.setAttribute('data-label', '');
+bv.setAttribute('data-bonus', '');
+bonus.appendChild(bv);
+top.appendChild(bonus);
+card.appendChild(top);
+
+const facts = P.el('span', 'sc-facts');
+const rank = fact(P, 'sc-rank rank-' + c.rank, TEXT.rank, c.rank, 'data-rank');
+facts.appendChild(rank);
+facts.appendChild(fact(P, 'sc-best', TEXT.best, bestLabel(config, c.bestTitle), 'data-best'));
+facts.appendChild(fact(P, 'sc-record', TEXT.record, recordText(it.rec), 'data-record'));
+card.appendChild(facts);
+
+const aff = P.el('span', 'sc-affinity');
+aff.setAttribute('data-affinity', c.affinity);
+aff.appendChild(P.el('span', 'sc-fact-head', TEXT.affinity));
+const rate = affinityRate(config, c.affinity);
+const rv = P.el('span', 'sc-affinity-rate', rate === null ? TEXT.noRecord : TEXT.times + rate);
+rv.setAttribute('data-label', '');
+rv.setAttribute('data-affinity-rate', '');
+aff.appendChild(rv);
+aff.appendChild(P.el('span', 'sc-affinity-label', c.affinityLabel));
+card.appendChild(aff);
+
+const list = P.el('span', 'sc-perks');
+list.setAttribute('data-perks', '');
+if (!c.perks || !c.perks.length) {
+list.appendChild(P.el('span', 'sc-perks-none', TEXT.perksNone));
+} else {
+c.perks.forEach((key) => {
+const p = perks[key] || { label: key, kind: '' };
+const chip = P.el('span', 'sc-perk perk-' + p.kind, p.label);
+chip.setAttribute('data-perk', key);
+chip.setAttribute('data-nowrap', '');
+list.appendChild(chip);
+});
+}
+card.appendChild(list);
+return card;
+}
+
+function render(root, ctx) {
+const started = now();
+const P = ui.parts;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+if (view.phase !== 'seniors') throw new Error('先輩選択の局面ではありません: ' + view.phase);
+const max = config.seniors.max;
+
+
+const recById = {};
+(game.saved || []).forEach((r) => {
+if (r && r.id) recById[r.id] = r;
+});
+const items = (view.choices || []).map((choice) => ({ choice, rec: recById[choice.id] || null }));
+const itemById = {};
+items.forEach((it) => {
+itemById[it.choice.id] = it;
+});
+
+let picks = (game.seniorPicks || []).filter((id) => itemById[id]).slice(0, max);
+game.seniorPicks = picks.slice();
+
+const stats = { firstMs: null, lastMs: null, lastOp: null, listRenders: 0, cards: items.length };
+ui.seniorsStats = stats;
+
+const page = P.el('div', 'screen seniors');
+page.appendChild(P.topRow(TEXT.head, () => game.back()));
+const lead = P.el('p', 'seniors-lead', TEXT.lead(max));
+page.appendChild(lead);
+
+const cards = {};
+let list = null;
+let bar = null;
+
+
+function flush() {
+return page.offsetHeight + (list ? list.scrollHeight : 0);
+}
+
+function placeCards() {
+const frag = global.document.createDocumentFragment();
+bar.order(items).forEach((it) => frag.appendChild(cards[it.choice.id]));
+list.appendChild(frag);
+stats.listRenders += 1;
+}
+
+if (items.length) {
+const perks = perkTable(config);
+bar = ui.sortBar.create({
+keys: sortKeys(config),
+initial: { key: 'bonus', desc: true },
+onChange: () => {
+const t = now();
+placeCards();
+list.scrollTop = 0;
+flush();
+stats.lastOp = 'sort';
+stats.lastMs = now() - t;
+},
+});
+page.appendChild(bar.node);
+
+list = P.el('div', 'scroll seniors-list');
+list.setAttribute('data-senior-list', '');
+items.forEach((it) => {
+cards[it.choice.id] = buildCard(P, config, perks, it, () => toggle(it.choice.id));
+});
+placeCards();
+page.appendChild(list);
+} else {
+const empty = P.el('div', 'seniors-empty');
+empty.setAttribute('data-empty', '');
+const line = P.el('p', 'seniors-empty-text', TEXT.empty);
+line.setAttribute('data-label', '');
+empty.appendChild(line);
+empty.appendChild(P.el('p', 'seniors-empty-note', TEXT.emptyNote));
+page.appendChild(empty);
+page.appendChild(P.el('div', 'screen-fill'));
+}
+
+
+const sum = P.el('div', 'seniors-sum');
+sum.setAttribute('data-summary', '');
+const sumTop = P.el('div', 'seniors-sum-top');
+const totalHead = P.el('span', 'seniors-total-head', TEXT.total);
+totalHead.setAttribute('data-label', '');
+sumTop.appendChild(totalHead);
+const total = P.el('span', 'seniors-total');
+total.setAttribute('data-total', '');
+total.setAttribute('data-nowrap', '');
+sumTop.appendChild(total);
+const cap = P.el('span', 'seniors-cap', TEXT.cap(config.seniors.totalCap));
+cap.setAttribute('data-nowrap', '');
+sumTop.appendChild(cap);
+const count = P.el('span', 'seniors-count');
+count.setAttribute('data-count', '');
+count.setAttribute('data-nowrap', '');
+sumTop.appendChild(count);
+sum.appendChild(sumTop);
+const names = P.el('div', 'seniors-picked');
+names.setAttribute('data-picked', '');
+sum.appendChild(names);
+page.appendChild(sum);
+
+const go = P.button('btn-primary seniors-go', '', () => game.send({ type: 'chooseSeniors', ids: picks.slice() }));
+go.setAttribute('data-primary', '');
+go.setAttribute('data-action', 'chooseSeniors');
+page.appendChild(go);
+
+
+function paintSummary() {
+const bonus = picks.length ? (game.peek({ type: 'chooseSeniors', ids: picks.slice() }) || view).seniorBonus : view.seniorBonus;
+total.textContent = signedPct(bonus);
+count.textContent = TEXT.count(picks.length, max);
+names.textContent = '';
+if (!picks.length) {
+names.appendChild(P.el('span', 'seniors-picked-none', TEXT.pickedNone));
+} else {
+const head = P.el('span', 'seniors-picked-head', TEXT.pickedHead);
+names.appendChild(head);
+picks.forEach((id) => {
+const n = P.el('span', 'seniors-picked-name', itemById[id].choice.name);
+n.setAttribute('data-name', '');
+n.setAttribute('data-picked-id', id);
+names.appendChild(n);
+});
+}
+go.textContent = picks.length ? TEXT.go(picks.length) : TEXT.goNone;
+}
+
+
+function paintCard(id) {
+const on = picks.indexOf(id) >= 0;
+cards[id].classList.toggle('is-picked', on);
+cards[id].setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+
+let lockedNow = false;
+function paintLock() {
+const full = picks.length >= max;
+if (full === lockedNow) return;
+lockedNow = full;
+list.classList.toggle('is-full', full);
+items.forEach((it) => {
+const id = it.choice.id;
+if (full && picks.indexOf(id) < 0) cards[id].setAttribute('aria-disabled', 'true');
+else cards[id].removeAttribute('aria-disabled');
+});
+}
+
+function toggle(id) {
+const t = now();
+const at = picks.indexOf(id);
+if (at >= 0) picks.splice(at, 1);
+else if (picks.length < max) picks.push(id);
+else return;
+game.seniorPicks = picks.slice();
+paintCard(id);
+paintLock();
+paintSummary();
+flush();
+stats.lastOp = at >= 0 ? 'unpick' : 'pick';
+stats.lastMs = now() - t;
+}
+
+picks.forEach(paintCard);
+if (list) paintLock();
+paintSummary();
+root.appendChild(page);
+flush();
+stats.firstMs = now() - started;
+}
+
+ui.seniorsCards = { TEXT, pct, signedPct, bestLabel, recordText, perkTable, affinityRate, sortKeys };
+
+ui.registerScreen('seniors', { render, presets: ui.presets ? ui.presets.names('seniors') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-seniors.js
 </script>
 </body>
 </html>
