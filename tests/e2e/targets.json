@@ -306,5 +306,9 @@
  {
   "screen": "savefull",
   "preset": "skip"
+ },
+ {
+  "screen": "howto",
+  "preset": null
  }
 ]
