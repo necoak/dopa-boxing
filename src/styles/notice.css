@@ -1,0 +1,94 @@
+/* 知らせの画面の共通の形（T-212。プロテスト・昇格・節目のまとめ。src/ui/notice.js の部品）。
+   見出しの札（.notice-stamp）、導入の1行（.notice-lead）、事実の行（.notice-facts）、注意の1行（.notice-note）。
+   いちばん下の主ボタンは .screen-fill で下に寄せる（common.css） */
+
+.notice-lead {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.notice-stamp {
+  align-self: center;
+  margin: 12px 0 0;
+  padding: 4px 24px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.notice-stamp-pass,
+.notice-stamp-class {
+  border-color: var(--red);
+  background: #fbeef1;
+  color: var(--red);
+}
+
+.notice-stamp-exempt,
+.notice-stamp-ranked {
+  border-color: var(--blue);
+  background: #eef3fa;
+  color: var(--blue);
+}
+
+.notice-stamp-fail {
+  border-color: #8792a0;
+  background: #eef0f3;
+  color: var(--ink-weak);
+}
+
+.notice-stamp-challenge {
+  border-color: var(--gold);
+  background: #fbf3e2;
+  color: var(--gold);
+}
+
+.notice-facts {
+  margin: 14px 0 0;
+  padding: 6px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+}
+
+.notice-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.notice-fact + .notice-fact {
+  border-top: 1px solid #e3e8ee;
+}
+
+.notice-fact dt {
+  flex: none;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.notice-fact dd {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.notice-note {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+  white-space: nowrap;
+}

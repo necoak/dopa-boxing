@@ -77,6 +77,14 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'fight:ko-loss',
     'fight:title-win',
     'fight:defense',
+    'protest',
+    'protest:exempt',
+    'protest:fail',
+    'promote',
+    'promote:ranked',
+    'promote:challenge',
+    'milestone',
+    'milestone:many',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -91,6 +99,9 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('gymrank')), ['second', 'buried']);
   assert.deepEqual(plain(P.names('practice')), ['stopped', 'ranker', 'champion', 'undefeated', 'decline', 'hurt', 'buried', 'zone', 'detail', 'detail-unknown', 'nofight', 'lottery']);
   assert.deepEqual(plain(P.names('fight')), ['amateur', 'ko-loss', 'title-win', 'defense']);
+  assert.deepEqual(plain(P.names('protest')), ['exempt', 'fail']);
+  assert.deepEqual(plain(P.names('promote')), ['ranked', 'challenge']);
+  assert.deepEqual(plain(P.names('milestone')), ['many']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -504,4 +515,69 @@ test('練習の指標名の折れる所（T-208 の qa の気づき）：字の�
       if (m && typeof m.label === 'string') assert.equal(sandbox.Dopa.ui.practiceText.phraseBreaks(m.label).join(''), m.label);
     }
   }
+});
+
+test('知らせ（1）の見本（T-212）：プロテスト、昇格・ランキング、節目のまとめ', () => {
+  const run = (screen, preset) => P.run(P.find(screen, preset));
+  const pass = run('protest', null).view.current;
+  assert.equal(pass.passed, true);
+  assert.equal(pass.exempt, false);
+  assert.equal(pass.startClass, 'c', 'protest は C級から');
+  const exempt = run('protest', 'exempt').view.current;
+  assert.equal(exempt.exempt, true);
+  assert.equal(exempt.license, 'classB', 'protest:exempt は全国優勝のライセンス');
+  assert.equal(exempt.startClass, 'b');
+  const fail = run('protest', 'fail');
+  assert.equal(fail.view.current.passed, false);
+  assert.equal(fail.view.current.ask, true, 'protest:fail は受け直すかを聞いている');
+  assert.ok(fail.view.current.attempts >= 1 && fail.view.current.attempts < fail.view.current.maxAttempts);
+  assert.deepEqual(plain(Dopa.engine.actions(fail.state)), [{ type: 'answer', yes: true }, { type: 'answer', yes: false }]);
+  // 「もう一度受ける」はもう1期（練習へ）、「あきらめる」は結果カード
+  assert.equal(Dopa.engine.apply(fail.state, { type: 'answer', yes: true }).state.phase, 'term');
+  assert.equal(Dopa.engine.apply(fail.state, { type: 'answer', yes: false }).state.phase, 'result');
+
+  const cls = run('promote', null).view.current;
+  assert.deepEqual([cls.kind, cls.from, cls.to], ['class', 'c', 'b']);
+  const ranked = run('promote', 'ranked').view.current;
+  assert.equal(ranked.kind, 'ranked');
+  assert.equal(ranked.rankPos, Dopa.config.career.ranking.entryPosition, 'promote:ranked は入った順位（10位）');
+  const ch = run('promote', 'challenge');
+  assert.equal(ch.view.current.kind, 'challenge');
+  assert.ok(Dopa.config.career.titles.some((t) => t.key === ch.view.current.title), '王座の key が config にある');
+
+  const one = run('milestone', null).view.current;
+  assert.equal(one.at, 'proTestPass');
+  assert.ok(one.growthType, 'milestone は成長型の判明');
+  assert.equal(one.overcome.length + one.gained.length + one.inherited.length, 0, 'milestone は1件だけ');
+  const many = run('milestone', 'many');
+  const m = many.view.current;
+  assert.ok(m.overcome.length > 0 && m.gained.length > 0 && m.inherited.length > 0, 'milestone:many は克服・開眼・継承がそろう');
+  assert.ok(m.overcome.length + m.gained.length + m.inherited.length + (m.growthType ? 1 : 0) >= 3, 'milestone:many は3件以上');
+  assert.ok(many.saved.length > 0, 'milestone:many は先輩を連れた選手');
+  for (const r of m.inherited) assert.ok(many.saved.some((s) => s.name === r.from), '継承の先輩の名前が保存した選手にある');
+});
+
+test('知らせ（1）の言い方（T-212）：config の key の全部に言い方がある', () => {
+  const sandbox = { console, Dopa: { config: Dopa.config, ui: { registerScreen() {}, presets: { names: () => [] } } } };
+  sandbox.globalThis = sandbox;
+  const context = vm.createContext(sandbox);
+  for (const f of ['parts.js', 'notice.js', 'screen-protest.js', 'screen-promote.js', 'screen-milestone.js']) {
+    vm.runInContext(fs.readFileSync(path.join(UI_DIR, f), 'utf8'), context, { filename: f });
+  }
+  const ui = sandbox.Dopa.ui;
+  const C = Dopa.config;
+  // 免除の理由：ライセンスのある段と、全国優勝2回
+  for (const st of C.amateur.stages.filter((x) => x.license)) assert.equal(ui.protestText.recordLabel(C, st.license), st.label);
+  assert.ok(ui.protestText.recordLabel(C, C.amateur.twoNationalWinsLicense), '全国優勝2回の言い方');
+  // 級と王座の試合の種類が config.fight.kinds にある
+  for (const c of C.career.classes) assert.ok(ui.promoteText.fightText(C, c.fight), c.key + ' の試合');
+  for (const t of C.career.titles) assert.ok(ui.promoteText.fightText(C, t.fight), t.key + ' の試合');
+  // 節目の種類、成長型、成長型の時期
+  for (const at of C.perks.milestones) assert.ok(ui.milestoneText.TEXT.at[at], at + ' の言い方');
+  for (const g of C.growthTypes) {
+    assert.ok(ui.milestoneText.TEXT.growthNote[g.key], g.key + ' の1行');
+    assert.deepEqual(plain(Object.keys(g.byStage).sort()), plain(ui.milestoneText.TEXT.stages.map((s) => s.key).sort()), g.key + ' の時期');
+  }
+  // 特殊能力は全部 config から引ける
+  for (const list of ['talents', 'rare', 'minus']) for (const d of C.perks[list]) assert.equal(ui.notice.perkDef(C, d.key).label, d.label);
 });

@@ -1,0 +1,16 @@
+/* プロテストの画面（T-212）。形は notice.css。不合格で受け直せるときは、主ボタンの上の段に「あきらめる」（2回押し） */
+
+.protest .notice-stamp {
+  margin-top: 18px;
+  padding: 6px 36px;
+  font-size: 40px;
+}
+
+.protest-giveup {
+  margin: 0 0 10px;
+}
+
+.protest-giveup[data-armed] {
+  border-color: var(--lose);
+  color: var(--lose);
+}

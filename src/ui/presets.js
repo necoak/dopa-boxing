@@ -337,6 +337,28 @@
   // fight:defense の「行がいちばん多い」（12R の試合。見本の言い方。ゲームの数値ではない）
   const DEFENSE_ROUNDS = 12;
 
+  // 知らせの見本（T-212）：ジム gym に入り、advance() でキャリアを進め、局面 phase で until(view.current, view) が true に
+  // なった最初のところで止める。opts.seniors は先輩の人数（保存した選手の見本からボーナスの高い順に選ぶ。termRecipe と同じ）
+  function noticeRecipe(screen, preset, seed, gym, phase, until, opts) {
+    const o = opts || {};
+    const seniors = o.seniors || 0;
+    const toGym = seniors
+      ? TO_WEIGHT.concat([fitClass, (view) => ({ type: 'chooseSeniors', ids: byBonus(view).slice(0, seniors) })])
+      : TO_GYM;
+    const hit = (view) => view.phase === phase && !!view.current && until(view.current, view);
+    const recipe = {
+      screen,
+      preset,
+      seed,
+      mode: 'normal',
+      steps: toGym.concat([{ type: 'chooseGym', gym }, { repeat: advance(), until: (view) => hit(view), max: o.max || 200 }]),
+      stop: { phase },
+      expect: (view) => hit(view) || '狙った状態でない',
+    };
+    if (seniors) recipe.saved = () => savedBoxers(seniors);
+    return recipe;
+  }
+
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
   const RECIPES = [
     {
@@ -793,6 +815,31 @@
       return !!f && f.started.kind === 'defense' && f.result.result === 'decisionWin' && f.rounds === DEFENSE_ROUNDS &&
         !!eventOf(events, 'titleDefended');
     }),
+    // ---- 知らせ（1）：プロテスト、昇格・ランキング、節目のまとめ（T-212） ----
+    // どれも町ジム・通常・ファイター・適性階級の軽いほうで、advance() でキャリアを進め、当てはまった最初の画面で止める
+    noticeRecipe('protest', null, 4, 'town', 'proTest', (c) => {
+      // テストを受けて合格（C級から）
+      return c.passed === true && !c.exempt && c.startClass === 'c';
+    }),
+    noticeRecipe('protest', 'exempt', 7, 'town', 'proTest', (c) => {
+      // アマの全国優勝で免除（B級から）
+      return c.passed === true && c.exempt === true && c.license === 'classB' && c.startClass === 'b';
+    }),
+    noticeRecipe('protest', 'fail', 13, 'town', 'proTest', (c) => {
+      // 不合格で、もう一度受けるかを聞かれている（1回目）
+      return c.passed === false && c.ask === true;
+    }),
+    noticeRecipe('promote', null, 1, 'town', 'promote', (c) => c.kind === 'class' && c.from === 'c' && c.to === 'b'),
+    noticeRecipe('promote', 'ranked', 1, 'town', 'promote', (c) => c.kind === 'ranked' && c.rankPos > 0),
+    noticeRecipe('promote', 'challenge', 1, 'town', 'promote', (c) => c.kind === 'challenge' && !!c.title),
+    noticeRecipe('milestone', null, 1, 'town', 'milestone', (c) => {
+      // プロテスト合格のときの成長型の判明だけ（1件）
+      return c.at === 'proTestPass' && !!c.growthType && !c.overcome.length && !c.gained.length && !c.inherited.length;
+    }),
+    noticeRecipe('milestone', 'many', 36, 'town', 'milestone', (c) => {
+      // 先輩3人を連れた選手の、克服・開眼・継承がそろった節目（シード36：高校卒業。3件）
+      return c.overcome.length > 0 && c.gained.length > 0 && c.inherited.length > 0;
+    }, { seniors: 3, max: 400 }),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
