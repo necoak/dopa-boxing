@@ -48,3 +48,25 @@ test('文字（作成日の ISO 形式）でも並べられる', () => {
     '2026-11-01T09:00:00.000Z',
   ]);
 });
+
+test('保存した選手の並べ替え4つ（boxerKeys。T-216 で先輩選択から移した。名鑑と T-220 が使い回す）', () => {
+  const config = {
+    ranks: [{ rank: 'S' }, { rank: 'A' }, { rank: 'B' }],
+    career: { titles: [{ key: 'domestic' }, { key: 'pacific' }, { key: 'world' }] },
+  };
+  const keys = S.boxerKeys(config, (it) => it.rec);
+  assert.deepEqual(plain(keys.map((k) => k.key)), ['rank', 'best', 'defenses', 'created']);
+  assert.deepEqual(plain(keys.map((k) => k.label)), ['評価', '最高位', '防衛回数', '作成日']);
+  const list = [
+    { id: 'a', rec: { rank: 'B', bestTitle: 'none', defenses: 0, createdAt: '2026-11-01T09:00:00.000Z' } },
+    { id: 'b', rec: { rank: 'S', bestTitle: 'world', defenses: 3, createdAt: '2026-11-01T11:00:00.000Z' } },
+    { id: 'c', rec: { rank: 'A', bestTitle: 'ranked', defenses: 0, createdAt: null } },
+    { id: 'd', rec: { rank: 'A', bestTitle: 'domestic', defenses: 7, createdAt: '2026-11-01T10:00:00.000Z' } },
+  ];
+  const by = (key, desc) => plain(S.order(list, keys.find((k) => k.key === key), desc).map((x) => x.id));
+  assert.deepEqual(by('rank', true), ['b', 'd', 'c', 'a']);
+  assert.deepEqual(by('best', true), ['b', 'd', 'c', 'a']);
+  assert.deepEqual(by('defenses', true), ['d', 'b', 'c', 'a']);
+  assert.deepEqual(by('created', true), ['b', 'd', 'a', 'c'], '作成日のない記録はいちばん古い');
+  assert.deepEqual(by('created', false), by('created', true).reverse());
+});

@@ -248,8 +248,17 @@
       var r = node.getBoundingClientRect();
       // 画面に出ていない（スクロールする箱の中で切れている）ボタンは、指が届く「いちばん下」ではない
       if (r.bottom > window.innerHeight + EPSILON_PX || r.top < -EPSILON_PX) continue;
-      list.push({ node: node, bottom: r.bottom });
-      if (lowest === null || r.bottom > lowest) lowest = r.bottom;
+      // スクロールする箱（.scroll）の中のボタンは、箱の枠で切れて見えない部分を数えない（T-216。名鑑の「削除」。
+      // 箱の下に隠れたボタンが、表示領域の中にあるというだけで「いちばん下」と数えられないように）
+      var bottom = r.bottom;
+      var box = node.parentElement ? node.parentElement.closest('.scroll') : null;
+      if (box) {
+        var br = box.getBoundingClientRect();
+        if (r.top >= br.bottom - EPSILON_PX || r.bottom <= br.top + EPSILON_PX) continue;
+        bottom = Math.min(r.bottom, br.bottom);
+      }
+      list.push({ node: node, bottom: bottom });
+      if (lowest === null || bottom > lowest) lowest = bottom;
     }
     if (lowest === null) return bad;
     list.forEach(function (x) {

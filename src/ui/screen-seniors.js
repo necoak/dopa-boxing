@@ -55,12 +55,8 @@
     draw: '分',
     ko: 'KO',
     noRecord: '—',
-    // 並べ替えのボタン
+    // 並べ替えのボタン（ほかの4つは ui.sortBar.BOXER_SORT）
     sort: {
-      rank: { label: '評価', desc: '高い順', asc: '低い順' },
-      best: { label: '最高位', desc: '高い順', asc: '低い順' },
-      defenses: { label: '防衛回数', desc: '多い順', asc: '少ない順' },
-      created: { label: '作成日', desc: '新しい順', asc: '古い順' },
       bonus: { label: 'ボーナス', desc: '高い順', asc: '低い順' },
     },
   };
@@ -79,11 +75,6 @@
     return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
   }
 
-  // 最高位の並び（低い → 高い）：王座に届かず、国内ランカー、config の王座の並び（国内・環太平洋・世界）
-  function bestOrder(config) {
-    return ['none', 'ranked'].concat(((config.career && config.career.titles) || []).map((t) => t.key));
-  }
-
   function isTitle(config, key) {
     return ((config.career && config.career.titles) || []).some((t) => t.key === key);
   }
@@ -99,24 +90,11 @@
     return r.w + TEXT.win + r.l + TEXT.lose + r.d + TEXT.draw + ' ' + r.ko + TEXT.ko;
   }
 
-  // 並べ替えの5つ（比べる値は view.choices から）
+  // 並べ替えの5つ（比べる値は view.choices から）。評価・最高位・防衛回数・作成日は名鑑と同じ部品（ui.sortBar.boxerKeys）
   function sortKeys(config) {
-    const ranks = (config.ranks || []).map((r) => r.rank);
-    const best = bestOrder(config);
-    const def = (key, value) => Object.assign({ key, value }, TEXT.sort[key]);
-    return [
-      def('rank', (it) => {
-        const i = ranks.indexOf(it.choice.rank);
-        return i < 0 ? null : ranks.length - i;
-      }),
-      def('best', (it) => {
-        const i = best.indexOf(it.choice.bestTitle);
-        return i < 0 ? null : i;
-      }),
-      def('defenses', (it) => it.choice.defenses || 0),
-      def('created', (it) => (typeof it.choice.createdAt === 'string' ? it.choice.createdAt : null)),
-      def('bonus', (it) => it.choice.bonus),
-    ];
+    return ui.sortBar
+      .boxerKeys(config, (it) => it.choice)
+      .concat([Object.assign({ key: 'bonus', value: (it) => it.choice.bonus }, TEXT.sort.bonus)]);
   }
 
   // 1つの項目（見出し＋値）

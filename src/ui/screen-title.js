@@ -4,7 +4,7 @@
 // 「はじめる」が主ボタンで、いちばん下に置く（企画書 V1）。
 //
 // 「はじめる」は T-203 でつないだ：進行（src/ui/game.js）が新しい state を作り、モード選択へ移る。
-// 「選手名鑑」「遊び方」はまだつながない（押しても何も起きない）。行き先は T-216（選手名鑑）、T-217（遊び方）でつなぐ。
+// 「選手名鑑」は T-216 でつないだ：選手名鑑（book）へ移る。「遊び方」はまだつながない（押しても何も起きない。T-217 でつなぐ）。
 // 「前回と同じ設定で」は、M2 では見本 returning の中だけで出し（押しても何も起きない）、
 // 本物の読み込み（localStorage の dopaken.v1.last）は M3 の T-302 で足す。
 // ボタンの文字は「ラベル」なので data-label を付ける（自己テスト「ラベルと項目名が13px以上（U6）」が見る。見た目は変わらない）。
@@ -79,7 +79,10 @@
     const menu = el('nav', 'title-menu');
     menu.setAttribute('aria-label', 'メニュー');
     const row = el('div', 'title-row');
-    row.appendChild(button('btn-sub', 'book'));
+    const book = button('btn-sub', 'book');
+    // 選手名鑑へ（T-216）。名鑑の中身は進行の game.saved（M2 の本物の起動では0人）
+    book.addEventListener('click', () => ui.show('book'));
+    row.appendChild(book);
     row.appendChild(button('btn-sub', 'howto'));
     menu.appendChild(row);
     if (returning) menu.appendChild(button('btn-again', 'again'));

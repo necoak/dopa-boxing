@@ -101,6 +101,10 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'result:stop',
     'result:protest',
     'result:long',
+    'book',
+    'book:some',
+    'book:full',
+    'book:delete',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -124,6 +128,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('advice')), ['last', 'hopeless', 'champion']);
   assert.deepEqual(plain(P.names('honor')), []);
   assert.deepEqual(plain(P.names('result')), ['plain', 'stop', 'protest', 'long']);
+  assert.deepEqual(plain(P.names('book')), ['some', 'full', 'delete']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -785,4 +790,35 @@ test('勇退と結果カードの見本（T-215）：終わり方ごとに狙っ
   assert.ok(r.nickname && r.titles.length === Dopa.config.result.maxTitles && r.perks.length >= 3, '二つ名、称号3つ、特殊能力3つ以上');
   assert.ok(r.gymHistory.length >= 2 || r.classHistory.length >= 2, '移籍か階級の変更の履歴');
   assert.ok(r.genius && r.mode !== Dopa.config.modes[0].key, '天才型と作成モードの印が出る');
+});
+
+test('選手名鑑の見本（T-216）：0人・5人（王座経験者と王座なし）・上限の200人・1回押した確かめ', () => {
+  const run = (preset) => P.run(P.find('book', preset));
+  const max = Dopa.config.storage.maxBoxers;
+  const titles = Dopa.config.career.titles.map((t) => t.key);
+
+  const none = run(null);
+  assert.equal(none.saved.length, 0, 'book は0人');
+  assert.equal(none.armed, null);
+
+  const some = run('some');
+  assert.equal(some.saved.length, 5, 'book:some は5人');
+  assert.ok(some.saved.some((r) => titles.includes(r.bestTitle)), 'book:some に王座経験者がいない');
+  assert.ok(some.saved.some((r) => !titles.includes(r.bestTitle)), 'book:some に王座なしの選手がいない');
+  assert.ok(some.saved.every((r) => typeof r.createdAt === 'string'), '作成日がない');
+
+  const full = run('full');
+  assert.equal(full.saved.length, max, 'book:full は上限の人数');
+  assert.ok(Dopa.save.isFull(full.saved), 'book:full が isFull でない');
+  assert.ok(full.saved.some((r) => r.name === P.LONG_NAME), 'book:full に8文字の名前の選手がいない');
+
+  const del = run('delete');
+  assert.equal(del.saved.length, 5);
+  const newest = del.saved.slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+  assert.equal(del.armed, newest.id, 'book:delete は作成日のいちばん新しい選手（最初の並びの先頭）を1回押している');
+  assert.deepEqual(plain(del.saved.map((r) => r.id)), plain(some.saved.map((r) => r.id)), 'book:delete は book:some と同じ5人');
+
+  // 名鑑の見本の人数が違えば check が落とす
+  const recipe = Object.assign({}, P.find('book', 'some'), { saved: () => P.savedBoxers(4) });
+  assert.match(String(P.check(recipe, P.run(recipe))), /4人/);
 });

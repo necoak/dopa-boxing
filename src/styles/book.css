@@ -1,0 +1,178 @@
+/* 選手名鑑の画面（T-216）。
+   画面の高さを表示領域に合わせ、一覧（.bk-list。.scroll）だけを中で縦に動かす。上の行・通算の記録・上限の知らせ・並べ替え・主ボタンは
+   動かない（D-072）。カードは boxercard.css。「削除」は2回押しで、1回目でカードが赤い枠の確かめの見た目になる。 */
+
+#app[data-screen="book"] {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screen.book {
+  min-height: 0;
+}
+
+.screen.book [hidden] {
+  display: none !important;
+}
+
+/* ---- 通算の記録 ---- */
+.bk-summary {
+  flex: none;
+  margin: 4px 0 0;
+  padding: 6px 10px 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.bk-count-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.bk-count-head {
+  font-size: var(--fs-label);
+  font-weight: 800;
+}
+
+.bk-count {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.bk-count-max {
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.bk-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 10px;
+  row-gap: 2px;
+  margin: 4px 0 0;
+}
+
+.bk-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 通算戦績は長いので1行を占める（見出しと値を横に） */
+.bk-cell-record {
+  flex: 1 0 100%;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.bk-cell-head {
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.bk-cell-value {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.bk-cell-bestTitle .bk-cell-value {
+  color: var(--gold);
+}
+
+/* ---- 上限の知らせ ---- */
+.bk-full {
+  flex: none;
+  margin: 6px 0 0;
+  padding: 4px 8px;
+  border-left: 4px solid var(--red);
+  background: #fdeff1;
+  font-size: var(--fs-min);
+  line-height: 1.45;
+}
+
+/* ---- 一覧（中だけが縦に動く） ---- */
+.bk-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.bk-del {
+  flex: none;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  min-height: var(--tap-min);
+  padding: 4px 2px;
+  border-width: 1px;
+  border-radius: 8px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--lose);
+  border-color: var(--lose);
+}
+
+.bk-del[data-armed] {
+  background: var(--red);
+  border-color: var(--red);
+  color: #ffffff;
+}
+
+.bk-del-line {
+  white-space: nowrap;
+}
+
+.bx-card.is-armed {
+  border-color: var(--red);
+  background: #fdeff1;
+}
+
+/* ---- 選手がまだいないとき ---- */
+.bk-empty {
+  margin: 24px 0 0;
+  text-align: center;
+}
+
+.bk-empty-text {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+
+.bk-empty-note {
+  margin: 6px 0 0;
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+}
+
+.bk-back {
+  flex: none;
+}

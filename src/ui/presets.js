@@ -56,6 +56,11 @@
 //                               王座を獲ったあとの選択の画面（T-214。titlechoice:confirm）では、1回押した選択肢の key（'retire'）で、
 //                               load で進行の game.titleArmed に入る
 //
+//   armed: (view, state, saved) => id   関数でもよい（T-216。選手名鑑で「削除」を1回押したカードの id。book:delete）。
+//                               load で進行の game.bookArmed に入る
+//   book: { count, check }      選手名鑑の見本（T-216）。名鑑の中身（saved）が count() 人で、check(saved) が true か（check が見る）。
+//                               名鑑はエンジンの局面を使わないので、局面 mode のまま止める
+//
 //   longName: true              名前をいつも LONG_NAME にする（?name=long がなくても。result:long。T-215）。
 //                               名前が空でなければ名前のための乱数は引かないので、シードの進み方は変わらない（docs/api.md 3節）
 //
@@ -362,6 +367,30 @@
     };
     if (seniors) recipe.saved = () => savedBoxers(seniors);
     return recipe;
+  }
+
+  // ---- 選手名鑑の見本（T-216） ----
+  // book:some・book:delete の人数（見本の表の「5人」。ゲームの数値ではない）
+  const BOOK_SOME = 5;
+
+  // 作成日のいちばん新しい選手の id（名鑑の最初の並びの先頭）
+  function newest(list) {
+    return (list || []).reduce((a, r) => (!a || String(r.createdAt) > String(a.createdAt) ? r : a), null).id;
+  }
+
+  // 名鑑の見本の行。count は人数（数か、数を返す関数）、check(list) は名鑑の中身が狙った形か
+  function bookRecipe(preset, count, check) {
+    const n = () => (typeof count === 'function' ? count() : count);
+    return {
+      screen: 'book',
+      preset,
+      seed: 1,
+      saved: () => savedBoxers(n()),
+      steps: [],
+      stop: { phase: 'mode' },
+      expect: (view) => view.phase === 'mode' || '局面が mode でない',
+      book: { count: n, check: check || null },
+    };
   }
 
   // 局面 titleChoice の選択肢の並び（T-214）
@@ -981,6 +1010,23 @@
       }, { mode: 'veryEasy' }),
       { longName: true }
     ),
+    // ---- 選手名鑑（T-216） ----
+    // 名鑑の画面はエンジンの局面を使わない（局面 mode のまま止める）。名鑑の中身は保存した選手の見本（savedBoxers。本物のエンジンで作る）。
+    // 進行の game.saved に入り、画面はそれを描く
+    bookRecipe(null, 0),
+    bookRecipe('some', BOOK_SOME, (list) => {
+      const titles = (Dopa.config.career.titles || []).map((t) => t.key);
+      if (!list.some((r) => titles.indexOf(r.bestTitle) >= 0)) return '王座経験者がいない';
+      if (!list.some((r) => titles.indexOf(r.bestTitle) < 0)) return '王座なしの選手がいない';
+      return true;
+    }),
+    bookRecipe('full', () => Dopa.config.storage.maxBoxers, (list) => {
+      if (!Dopa.save.isFull(list)) return '名鑑が上限でない';
+      if (!list.some((r) => r.name === LONG_NAME)) return '8文字の名前の選手がいない';
+      return true;
+    }),
+    // 「削除」を1回押した（作成日のいちばん新しい選手〔最初の並びの先頭〕）
+    Object.assign(bookRecipe('delete', BOOK_SOME), { armed: (view, state, saved) => newest(saved) }),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -1054,10 +1100,17 @@
     }
     const view = E.view(state);
     const picks = typeof recipe.picks === 'function' ? recipe.picks(view, state) : null;
-    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: recipe.armed || null, detail: !!recipe.detail };
+    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: typeof recipe.armed === 'function' ? recipe.armed(view, state, saved || []) : recipe.armed || null, detail: !!recipe.detail };
   }
 
   function check(recipe, out) {
+    // 名鑑の見本（T-216）：名鑑の中身（out.saved）の人数と形
+    if (recipe.book) {
+      const want = recipe.book.count();
+      if ((out.saved || []).length !== want) return '名鑑が ' + (out.saved || []).length + '人（見本は ' + want + '人）';
+      const r = recipe.book.check ? recipe.book.check(out.saved) : true;
+      if (r !== true) return typeof r === 'string' ? r : '名鑑が狙った形でない';
+    }
     if (recipe.stop && recipe.stop.phase && out.state.phase !== recipe.stop.phase) {
       return '局面が ' + out.state.phase + '（止める条件は ' + recipe.stop.phase + '）';
     }
@@ -1084,7 +1137,8 @@
     game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
     game.saved = out.saved;
     game.seniorPicks = out.picks ? out.picks.slice() : null;
-    game.gymArmed = recipe.screen === 'titlechoice' ? null : out.armed;
+    game.gymArmed = recipe.screen === 'titlechoice' || recipe.screen === 'book' ? null : out.armed;
+    game.bookArmed = recipe.screen === 'book' ? out.armed : null;
     game.titleArmed = recipe.screen === 'titlechoice' ? out.armed : null;
     game.showing = null;
     game.fightShowing = null;

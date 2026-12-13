@@ -17,6 +17,9 @@
 //   bar.order(items)    items をいまの並べ替えで並べた新しい配列（items は書き換えない）
 //   bar.press(key)      ボタンを押したのと同じ（自己テストと e2e が使ってよい）
 //   ui.sortBar.order(items, keyDef, desc)   DOM なしで並べる（node のテストからも使える）
+//   ui.sortBar.boxerKeys(config, get)       保存した選手の並べ替え4つ（評価・最高位・防衛回数・作成日。T-216 で先輩選択から移した）。
+//                                           get(item) が保存の記録の形（rank・bestTitle・defenses・createdAt を持つもの）を返す。
+//                                           先輩選択は (it) => it.choice、名鑑は (r) => r。T-220 も使い回す。DOM なしで使える
 //
 // 押したときの動き：ほかのボタン → そのボタンの並べ替えで、向きは desc（高い順・多い順・新しい順）。
 // 同じボタンをもう一度 → 向きを逆にする。
@@ -44,6 +47,39 @@
     rows.sort((x, y) => compare(x.v, y.v) || x.i - y.i);
     if (desc) rows.reverse();
     return rows.map((r) => r.item);
+  }
+
+  // 保存した選手の並べ替えの言い方（T-206 の先輩選択と、T-216 の名鑑と、T-220 の保存がいっぱいで同じ）
+  const BOXER_SORT = {
+    rank: { label: '評価', desc: '高い順', asc: '低い順' },
+    best: { label: '最高位', desc: '高い順', asc: '低い順' },
+    defenses: { label: '防衛回数', desc: '多い順', asc: '少ない順' },
+    created: { label: '作成日', desc: '新しい順', asc: '古い順' },
+  };
+
+  // 最高位の並び（低い → 高い）：ランカーに届かず、国内ランカー、config の王座の並び（国内・環太平洋・世界）
+  function bestOrder(config) {
+    return ['none', 'ranked'].concat(((config.career && config.career.titles) || []).map((t) => t.key));
+  }
+
+  // 並べ替え4つ（比べる値は保存の記録の形から。評価は config.ranks の並び〔先頭が高い〕、作成日は ISO の文字列の大小。
+  // 作成日のない古い記録は null〔いちばん古い〕。docs/api.md 8節）
+  function boxerKeys(config, get) {
+    const ranks = (config.ranks || []).map((r) => r.rank);
+    const best = bestOrder(config);
+    const def = (key, value) => Object.assign({ key, value: (it) => value(get(it) || {}) }, BOXER_SORT[key]);
+    return [
+      def('rank', (b) => {
+        const i = ranks.indexOf(b.rank);
+        return i < 0 ? null : ranks.length - i;
+      }),
+      def('best', (b) => {
+        const i = best.indexOf(b.bestTitle);
+        return i < 0 ? null : i;
+      }),
+      def('defenses', (b) => b.defenses || 0),
+      def('created', (b) => (typeof b.createdAt === 'string' ? b.createdAt : null)),
+    ];
   }
 
   function create(opts) {
@@ -108,5 +144,5 @@
     };
   }
 
-  ui.sortBar = { create, order, compare };
+  ui.sortBar = { create, order, compare, boxerKeys, bestOrder, BOXER_SORT };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

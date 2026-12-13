@@ -73,14 +73,14 @@
     return true;
   }, SCREEN);
 
-  // 「はじめる」は T-203 でつないだ（押すとモード選択へ移る。e2e の流れのテストが確かめる。ここで押すと撮る画面が変わるので押さない）。
-  // 「選手名鑑」「遊び方」（T-216・T-217 でつなぐ）と「前回と同じ設定で」（M3 の T-302）は、まだつながない：
+  // 「はじめる」は T-203、「選手名鑑」は T-216 でつないだ（押すとモード選択・選手名鑑へ移る。e2e の流れのテストが確かめる。
+  // ここで押すと撮る画面が変わるので押さない）。「遊び方」（T-217 でつなぐ）と「前回と同じ設定で」（M3 の T-302）は、まだつながない：
   // 押しても画面は変わらず、例外も出ない。押したあとに描き直されていないこと（#app の中身が同じ要素のまま）と、画面名が変わらないことを見る
-  ui.registerSelfTest('タイトル：「はじめる」のほかは押しても画面が変わらない', function (ctx) {
+  ui.registerSelfTest('タイトル：「はじめる」「選手名鑑」のほかは押しても画面が変わらない', function (ctx) {
     var L = ui.titleLabels;
     var before = ctx.root.firstElementChild;
     var screen = ctx.root.getAttribute('data-screen');
-    var targets = buttons(ctx.root).filter(function (b) { return text(b) !== L.start; });
+    var targets = buttons(ctx.root).filter(function (b) { return text(b) !== L.start && text(b) !== L.book; });
     var errors = [];
     var onError = function (e) { errors.push(e.message || String(e)); };
     window.addEventListener('error', onError);
@@ -101,6 +101,7 @@
     if (!game || typeof game.start !== 'function') return '進行（Dopa.ui.game.start）がありません';
     if (game.state) return 'タイトルなのに進行が state を持っている（phase ' + game.state.phase + '）';
     if (!ui.hasScreen('mode')) return '行き先の画面 mode が登録されていません';
-    return { ok: true, detail: 'game.start と mode 画面がある' };
+    if (!ui.hasScreen('book')) return '「選手名鑑」の行き先の画面 book が登録されていません';
+    return { ok: true, detail: 'game.start と mode・book 画面がある' };
   }, SCREEN);
 })();

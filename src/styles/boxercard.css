@@ -1,0 +1,128 @@
+/* 保存した選手のカード（src/ui/boxercard.js。T-216 で作り、選手名鑑 book と保存がいっぱい savefull〔T-220〕が使い回す）。
+   中身（.bx-body）は3行：名前と王座経験者の印／評価・最高位・戦績／終わり方・作成日・作成モード。
+   名鑑は中身の右に「削除」を置く（book.css）。王座経験者のカードは淡い金の地と、金の「王座」の札。 */
+
+.bx-card {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  text-align: left;
+}
+
+.bx-card.is-champ {
+  background: #fffaf0;
+}
+
+.bx-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.bx-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bx-name {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.bx-champ {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  background: var(--gold);
+  color: #ffffff;
+  font-size: var(--fs-min);
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.bx-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 0;
+}
+
+.bx-fact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.bx-fact-head {
+  font-size: var(--fs-min);
+  font-weight: 700;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.bx-fact-value {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bx-rank .bx-fact-value {
+  min-width: 1.2em;
+  text-align: center;
+}
+
+.bx-rank.rank-S .bx-fact-value,
+.bx-rank.rank-A .bx-fact-value {
+  color: var(--red);
+}
+
+.bx-card.is-champ .bx-best .bx-fact-value {
+  color: var(--gold);
+}
+
+.bx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  font-size: var(--fs-min);
+  line-height: 1.5;
+  color: var(--ink-weak);
+}
+
+.bx-ending {
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.bx-ending.ending-honorable {
+  color: var(--gold);
+}
+
+.bx-created {
+  white-space: nowrap;
+}
+
+.bx-mode {
+  padding: 0 5px;
+  border: 1px solid var(--blue);
+  border-radius: 4px;
+  color: var(--blue);
+  font-weight: 700;
+  white-space: nowrap;
+}
