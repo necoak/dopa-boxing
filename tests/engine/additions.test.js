@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadEngine } = require('../helpers/engine.js');
-const { toBeforeT222Events } = require('../helpers/fingerprint.js');
+const { toBeforeT222Events, toBeforeT227Events } = require('../helpers/fingerprint.js');
 
 const Dopa = loadEngine();
 const config = Dopa.config;
@@ -57,7 +57,12 @@ function fnv(text, h) {
 // config の数値を変える（バランスの調整）とイベントが変わるので、この指紋も変わる。
 // そのときは、変える前に作り直した指紋と変えたあとの指紋を、両方とも報告に書く。
 // T-222 で足した tag と、言い換えた怪我の言い方は、測る前に足す前の形に戻す（tests/helpers/fingerprint.js の
-// toBeforeT222Events。指紋は取り直していない）
+// toBeforeT222Events。指紋は取り直していない）。
+// T-227 で、防衛戦の fightResult の rankDelta・rankAfter が変わった（防衛戦では順位を動かさない。
+// docs/backlog.md M2 の「PO の判断が要ること」の9 (2)）。このためシード4（58手目）・22（40手目）の防衛戦の負けで
+// イベントが違い、そのままでは 4b9a459f→66c4c554、f7024734→9e5c2aad になる（HEAD の写しと1手ずつ比べ、違いは
+// その fightResult の rankDelta・rankAfter だけで、乱数の位置とイベントの並びは同じだった）。指紋は取り直さず、
+// 測る前に toBeforeT227Events（足す前の値に作り直す）をかける。王者の重い怪我（D-073）はイベントを変えない
 const FINGERPRINT_BEFORE_T202 = {
   1: '91da3119/50',
   2: '449f1745/54',
@@ -94,7 +99,7 @@ test('T-202：同じシードと同じ操作なら、イベントと乱数の進
       name: '指紋' + seed,
       onStep(before, action, out) {
         steps += 1;
-        h = fnv(J(toBeforeT222Events(Dopa, out.events)) + '|' + out.state.rng, h);
+        h = fnv(J(toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))) + '|' + out.state.rng, h);
       },
     });
     assert.strictEqual(h.toString(16) + '/' + steps, FINGERPRINT_BEFORE_T202[seed], 'seed=' + seed);

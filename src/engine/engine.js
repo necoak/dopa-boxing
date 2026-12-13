@@ -804,9 +804,11 @@
     c.lastResults.push(outcome.key);
     if (c.lastResults.length > 5) c.lastResults.shift();
 
-    // ランキングの動き
+    // ランキングの動き。防衛戦では試合の結果で順位を動かさない（王者の順位は画面に出さない内部の値で、
+    // 負ければ下の titleLost で1位に戻す。T-227：docs/backlog.md M2 の「PO の判断が要ること」の9 (2)）。
+    // fightResult.rankDelta は 0、rankAfter はいまの順位
     let rankDelta = 0;
-    if (c.ranked && c.rankPos > 0) {
+    if (kindKey !== 'defense' && c.ranked && c.rankPos > 0) {
       const before = c.rankPos;
       c.rankPos = u().clamp(c.rankPos - resultDef.rankDelta, config.career.ranking.top, config.career.ranking.entryPosition);
       rankDelta = before - c.rankPos;
@@ -925,7 +927,8 @@
     if (hurt.nextTrainingRate) nextPending.trainingRate = hurt.nextTrainingRate;
     if (hurt.noFight) nextPending.noFight = true;
     const rankBefore = st.career.rankPos;
-    if (hurt.rankDelta && st.career.ranked && st.career.rankPos > 0) {
+    // 王座を持っている間は、重い怪我で順位を動かさない（D-073。T-227。docs/api.md 7節 E25）
+    if (hurt.rankDelta && !st.career.title && st.career.ranked && st.career.rankPos > 0) {
       st.career.rankPos = u().clamp(
         st.career.rankPos - hurt.rankDelta,
         cfg().career.ranking.top,
@@ -938,8 +941,8 @@
     if (hurt.severity !== 'light') {
       // at・rankDelta・rankAfter は T-224 で足した（docs/api.md 7節 E25。D-069 (2)）。injury のイベントには足さない。
       // rankDelta は実際に動いた順位の差（上がると正。fightResult.rankDelta と同じ向き）。10位で下がれないとき、
-      // ランカーでないときは 0。王者は順位を出さないので 0（内部の rankPos は上で動くが、王座を持つ間は使わない）。
-      // rankAfter は動いたあとの順位（view.career.ranking と同じ。ランカーでなければ null）
+      // ランカーでないときは 0。王者は順位が動かないので 0（T-227 の前は内部の rankPos だけが動いていた。D-073）。
+      // rankAfter は動いたあとの順位（view.career.ranking と同じ。ランカーでなければ null。王者は怪我の前の順位）
       const c = st.career;
       enqueue(st, 'injury', {
         severity: hurt.severity,

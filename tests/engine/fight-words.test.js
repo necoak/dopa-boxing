@@ -366,16 +366,16 @@ test('E25：重い怪我の全部で、at がその期の injury のイベント
         want = 0;
         after = null;
         cases.unranked += 1;
+      } else if (career.title) {
+        // 王者の重い怪我では順位が動かない（T-227。D-073）：rankAfter は怪我の前の順位のまま
+        want = 0;
+        after = rank;
+        cases.champion += 1;
       } else {
         after = Math.min(Math.max(rank - mid.rankDelta, top), entryPosition);
-        if (career.title) {
-          want = 0;
-          cases.champion += 1;
-        } else {
-          want = rank - after;
-          if (rank === entryPosition) cases.tenth += 1;
-          else cases.moved += 1;
-        }
+        want = rank - after;
+        if (rank === entryPosition) cases.tenth += 1;
+        else cases.moved += 1;
         rank = after;
       }
       assert.strictEqual(data.rankDelta, want, where + ' rankDelta');
@@ -395,13 +395,20 @@ test('E25：10位のランカー・ランカーでない選手・王者の重い
   const s = scan();
   let tenth = 0;
   let upper = 0;
+  let champion = 0;
   for (const row of s.injuries) {
     const data = row.entries[0].data;
     const fr = row.events.find((e) => e.type === 'fightResult' && e.record);
     const titleMoved = row.events.some((e) => e.type === 'titleWon' || e.type === 'titleLost');
     const rank = fr ? (titleMoved ? 1 : fr.rankAfter) : row.before.career.rankPos;
-    if (!row.before.career.ranked || row.state.career.title) {
+    if (row.before.career.ranked && row.state.career.title) {
+      // 王者：順位は動かず、rankAfter は怪我の前の順位（T-227。D-073）
       assert.strictEqual(data.rankDelta, 0);
+      assert.strictEqual(data.rankAfter, rank);
+      champion += 1;
+    } else if (!row.before.career.ranked) {
+      assert.strictEqual(data.rankDelta, 0);
+      assert.strictEqual(data.rankAfter, null);
     } else if (rank === config.career.ranking.entryPosition) {
       assert.strictEqual(data.rankDelta, 0);
       assert.strictEqual(data.rankAfter, 10);
@@ -412,7 +419,7 @@ test('E25：10位のランカー・ランカーでない選手・王者の重い
       upper += 1;
     }
   }
-  assert.ok(tenth > 0 && upper > 0);
+  assert.ok(tenth > 0 && upper > 0 && champion > 0, J({ tenth, upper, champion }));
 });
 
 test('E25：怪我の効き方と確率（config.injury）は前のまま', () => {

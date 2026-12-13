@@ -3712,8 +3712,10 @@ c.lastResults.push(outcome.key);
 if (c.lastResults.length > 5) c.lastResults.shift();
 
 
+
+
 let rankDelta = 0;
-if (c.ranked && c.rankPos > 0) {
+if (kindKey !== 'defense' && c.ranked && c.rankPos > 0) {
 const before = c.rankPos;
 c.rankPos = u().clamp(c.rankPos - resultDef.rankDelta, config.career.ranking.top, config.career.ranking.entryPosition);
 rankDelta = before - c.rankPos;
@@ -3832,7 +3834,8 @@ return true;
 if (hurt.nextTrainingRate) nextPending.trainingRate = hurt.nextTrainingRate;
 if (hurt.noFight) nextPending.noFight = true;
 const rankBefore = st.career.rankPos;
-if (hurt.rankDelta && st.career.ranked && st.career.rankPos > 0) {
+
+if (hurt.rankDelta && !st.career.title && st.career.ranked && st.career.rankPos > 0) {
 st.career.rankPos = u().clamp(
 st.career.rankPos - hurt.rankDelta,
 cfg().career.ranking.top,

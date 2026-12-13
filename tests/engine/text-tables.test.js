@@ -50,7 +50,14 @@ const candidatesOf = (st) => J(st.gymCandidates.map((c) => [c.key, c.name]));
 // 足す前（HEAD 133cb47、T-220 の前）のエンジンの写しに tests/helpers/fingerprint.js をかけて取った指紋。
 // シードごとに「イベントと乱数の位置 / state / view / 操作の数」。奇数のシードは先輩を選ぶ。
 // config の数値を変える（バランスの調整）とイベントが変わるので、この指紋も変わる。
-// そのときは、変える前に作り直した指紋と変えたあとの指紋を、両方とも報告に書く
+// そのときは、変える前に作り直した指紋と変えたあとの指紋を、両方とも報告に書く。
+// T-227（D-073）でシード11 だけを取り直した：13a9ab42/3f0b1259/bc91ca63/61 → 13a9ab42/8f220db5/527cd35b/61。
+// このプレイは42手目の防衛戦（勝ち）のあとの重い怪我を、王座を持ったまま受ける。足す前は内部の順位が 1→2 に動き、
+// いまは動かない。HEAD（77500aa）の写しと1手ずつ比べ、違いは state.career.rankPos・view.career.ranking、
+// 怪我の局面の rankAfter（待ち行列と view.current）、state.career.rankHistory（と結果の state・view の rankHistory）
+// だけで、イベント・乱数の位置・操作の数は同じだった。動いた順位がそのあとの rankHistory につながるので、
+// 足す前の形には戻せない。防衛戦の順位の動き（T-227 で同時に直した）は、測る前に tests/helpers/fingerprint.js の
+// toBeforeT227Events で足す前の値に作り直すので、シード23（37手目の防衛戦の負け）の指紋は変わらない
 const FINGERPRINT_BEFORE_T220 = {
   1: 'a2903106/e69e570e/61468e39/47',
   2: '23a34724/c3ed01bd/27b0877d/37',
@@ -62,7 +69,7 @@ const FINGERPRINT_BEFORE_T220 = {
   8: '68185958/e9120200/9caaedb0/46',
   9: 'd3dac3ff/7cae75bc/b67ef0ab/38',
   10: '5ee2767c/115f9937/33f6517f/42',
-  11: '13a9ab42/3f0b1259/bc91ca63/61',
+  11: '13a9ab42/8f220db5/527cd35b/61', // T-227 で取り直した（前は 13a9ab42/3f0b1259/bc91ca63/61。上のコメント）
   12: '5f5b8051/7411288/26e5795a/23',
   13: '98f9c244/dfd19c35/f31b73fc/13',
   14: '6fcc0655/d562db88/80e9c379/54',

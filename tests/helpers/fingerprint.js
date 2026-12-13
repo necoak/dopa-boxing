@@ -22,6 +22,18 @@
 //      勧告の理由の losingStreak の note は state・view・イベントのどこにも写されていないので、戻すものはない
 //   c. 3回目のプロテスト不合格（E26。イベントの並びが変わる）は戻さない。指紋のシード（T-202 の24・T-220 の24）には
 //      3回目に落ちるプレイがない（T-224 で HEAD のエンジンにかけて確かめた）。入ってきたら指紋が食い違って気づく
+//
+// T-227（D-073、docs/backlog.md M2 の「PO の判断が要ること」の9 (2)）で、HEAD と違ってよいものが2つ増えた：
+//   a. 王座を持っている間の重い怪我で、内部の順位（rankPos）を動かさない。動いた順位がそのあとの試合の順位の動きと
+//      rankHistory につながるので、足す前の形に戻せない。このずれを通る T-220 のシード11 だけは指紋を取り直した
+//      （tests/engine/text-tables.test.js のコメント）。T-202 の指紋はイベントと乱数だけを測り、王者の重い怪我は
+//      イベントを変えないので、戻すものはない
+//   b. 防衛戦では試合の結果で順位を動かさない（fightResult の rankDelta は 0、rankAfter はいまの順位）。
+//      この分は、測る前に下の toBeforeT227Events で、足す前の形（防衛戦でも結果の rankDelta で順位を動かした値）に
+//      作り直す。足す前の値は、いまの rankAfter（＝試合の前の順位）と config の結果の rankDelta から一通りに決まる。
+//      rankDelta が 0 でない防衛戦の fightResult は作り直さない（そのまま残り、指紋が食い違う）。
+//      王座を持ったまま rankingBout に負けて順位が下がり、そのあと防衛戦に勝つプレイでは、足す前は順位が上がり、
+//      いまは上がらないので state も違うが、指紋のシードにはそのプレイがない（T-227 で HEAD の写しと1手ずつ比べた）
 
 const MODES = ['normal', 'easy', 'veryEasy'];
 
@@ -82,6 +94,25 @@ const PERK_NOTES_BEFORE_T224 = {
   chokeUp: 'ランキング戦と王座戦で試合力−4',
   headliner: 'マッチメイクが1.4倍。評価がさらに+2',
 };
+
+// イベントの並びを T-227 の前の形に戻す（写しを返す）。防衛戦の fightResult の rankDelta・rankAfter を、
+// 足す前の「防衛戦でも試合の結果で順位を動かす」値に作り直す（上の T-227 の b）
+function toBeforeT227Events(Dopa, events) {
+  const copy = JSON.parse(J(events));
+  const ranking = Dopa.config.career.ranking;
+  let defense = false;
+  for (const ev of copy) {
+    if (ev.type === 'fightStarted') defense = ev.kind === 'defense';
+    if (ev.type !== 'fightResult' || !defense) continue;
+    if (ev.rankDelta !== 0 || !(ev.rankAfter > 0)) continue;
+    const def = Dopa.config.fight.results.find((r) => r.key === ev.result);
+    if (!def) continue;
+    const after = Math.min(Math.max(ev.rankAfter - def.rankDelta, ranking.top), ranking.entryPosition);
+    ev.rankDelta = ev.rankAfter - after;
+    ev.rankAfter = after;
+  }
+  return copy;
+}
 
 // E25 で足した項目を、重い怪我の局面のデータ（の写し）から除く
 function dropInjuryAdditions(data) {
@@ -195,7 +226,7 @@ function fingerprint(Dopa, seed, saved) {
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
-    hEvents = fnv(J(toBeforeT222Events(Dopa, out.events)) + '|' + out.state.rng, hEvents);
+    hEvents = fnv(J(toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))) + '|' + out.state.rng, hEvents);
     hState = fnv(J(toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state)))), hState);
     hView = fnv(J(viewBefore(out.state)), hView);
   });
@@ -217,4 +248,5 @@ module.exports = {
   PERK_NOTES_BEFORE_T224,
   toBeforeT224State,
   toBeforeT224View,
+  toBeforeT227Events,
 };
