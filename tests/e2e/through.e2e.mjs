@@ -19,6 +19,7 @@
 //
 // シードと寄り道は、エンジンを node で主ボタンの道どおりに動かして探し、ここに固定した（T-218 の回52。下の表）。
 // エンジンの数値が変わって道が変わったら、この表のシードを探し直す（落ちたときのメッセージに、そのシードで通った道が出る）。
+// 探し直す道具は tests/e2e/seeds/search.mjs（T-306。使い方はその先頭のコメント。node tests/e2e/seeds/search.mjs）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';

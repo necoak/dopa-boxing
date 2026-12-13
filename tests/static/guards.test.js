@@ -185,7 +185,18 @@ test('tools/shot.mjs が tests/e2e/support.mjs の SHORT_SCREENS・SHORT_VIEWPOR
 // ---- e2e の比較 ----
 
 const E2E_DIR = path.join(ROOT, 'tests', 'e2e');
-const e2eFiles = fs.readdirSync(E2E_DIR).filter((n) => n.endsWith('.mjs')).sort();
+// tests/e2e/ の下のフォルダ（seeds/ など。T-306）も読む。基準画像のフォルダ（*-snapshots）と記録（.e2e）は除く
+function listE2e(dir) {
+  const out = [];
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (ent.isDirectory()) {
+      if (ent.name.startsWith('.') || ent.name.endsWith('-snapshots')) continue;
+      out.push(...listE2e(path.join(dir, ent.name)));
+    } else if (ent.name.endsWith('.mjs')) out.push(path.join(dir, ent.name));
+  }
+  return out;
+}
+const e2eFiles = listE2e(E2E_DIR).map((f) => path.relative(E2E_DIR, f).split(path.sep).join('/')).sort();
 
 test('e2e：比較の設定は support.mjs の SHOT の1か所だけで、どの比較も SHOT をそのまま渡す', () => {
   let shots = 0;
