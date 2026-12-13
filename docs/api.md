@@ -1,6 +1,6 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-13（M2 の宿題の回で PM が追記：画面に出す言い方、view の足りない値、T-201〜T-215 の画面の約束。M2 の回3 で PM が追記：T-202 の E1〜E5、画面名、画面の登録口。T-173 で保存の上限を200人に。M1.6 の結果を実装に合わせて PM が追記。M1.6 の issue 対応で PM が追記。M1 で PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-13（M2 の記録〔回41〕で PM が直した：6節の書き間違い〔王者の順位、防衛戦に負けたときの rankAfter、L16〕、7節に L14b〔labels.unranked〕、9節に T-216・T-220・T-217 の画面の約束〔bookArmed・savefull・lostPhase・show の unknown・toTitle の unknown・見本の行の armed の関数形と book・savefull、sortBar・boxerCard。showPending を消した〕。M2 の宿題の回で PM が追記：画面に出す言い方、view の足りない値、T-201〜T-215 の画面の約束。M2 の回3 で PM が追記：T-202 の E1〜E5、画面名、画面の登録口。T-173 で保存の上限を200人に。M1.6 の結果を実装に合わせて PM が追記。M1.6 の issue 対応で PM が追記。M1 で PM が追記。初版は M0 で PO が置いた）
 
 M2 で足したもの（PM。`docs/decisions.md` D-073〜D-075。M2 の回3）：入口 `Dopa.engine.suggestName`（3節。E5）、局面の表の画面名の列（4節）、view の `seniorBonus`（E3）・`condition`（E4）、局面 `titleChoice` の選択肢の `chance`・`strength`（E1）、局面 `advice` の `view.current` の `hopeless`・`trustRate`・`trustRateIfRefused`・`leavesIfRefused`（E2。7節）、`<html data-preset>` と画面の登録口 `Dopa.ui.registerScreen`（9節）。これも**足すだけ**で、消したもの・意味を変えたもの・乱数の引く順を変えたものはない。エンジン側（E1〜E5）を実装するのは T-202（`docs/backlog.md` M2）。9節の画面の登録口は T-201 で dev-ui が作ったものを写した。
 
@@ -186,9 +186,9 @@ M1.6 で足したイベントと項目（T-172）。
 - **成長型が判明する前も** `parts.growthType` と `parts.total` には成長型の倍率が入っている。画面は成長型の行を「？」で出す（T-210）。`total` から割り算で型が推せる小さな漏れは、M5 で見る（D-082）
 - **`fightResult` の `license`**（アマの大会）：その大会で取ったライセンスとは限らず、**それまでで最もよいライセンス**（`career.license`）。その大会で新しく取ったかを画面で言うときは、前の期の値と比べず、言い方を「ライセンス：〇〇」にとどめる
 - **アマの `fightResult` の `rounds`** に、相手の試合力（内部の点数）が入っている。画面は出さない（企画書 U9。M5 で消すかを見る）
-- **王座を懸けた試合（`fightStarted` の `titleAtStake` が null でない）の `fightResult` の `rankDelta`・`rankAfter`** は、王座の得失の**前**の値（王者は順位 0）。防衛戦に負けたあとの順位は、`titleLost` に足した `rankAfter`（L19。`config.career.ranking.top`）を読む。画面は王座を懸けた試合ではランキングの行を出さない（T-211）
+- **王座を懸けた試合（`fightStarted` の `titleAtStake` が null でない）の `fightResult` の `rankDelta`・`rankAfter`** は、王座の得失の**前**の値。王者の順位（`rankPos`）は `config.career.ranking.top`（1）で、0 ではない。防衛戦に負けたときの `rankAfter` は、その順位（1）に `rankDelta` が乗った値になる（王座を失ったことは入っていない）。そのあと続く `titleLost` の `rankAfter`（L19）が、王座を失ったあとの順位（`config.career.ranking.top`＝1）で、防衛戦に負けたあとの順位はこちらを読む。（M2 の記録で直した：前は「王者は順位 0」と書いていたが誤り。T-221 の dev-engine が見つけた）画面は王座を懸けた試合ではランキングの行を出さない（T-211）
 - **`injury` の `at`**：`'fight'`（試合のあと）／`'training'`（練習のあと）。`label`・`note` は具体的な傷病の言い方なので画面に出さない（D-085。出すのは軽傷・中傷の別とドクターストップだけ）
-- **`proTestResult`** の `attempts` は**不合格の回数**（合格した回は数えない）。3回目の不合格では、その場で `retired`（`proTestFailed`）が続き、局面 `proTest` の「もう一度受けるか」は出ない。結果カードは `view.result.proTest`（L15）を読む
+- **`proTestResult`** の `attempts` は**不合格の回数**（合格した回は数えない）。3回目の不合格では、その場で `retired`（`proTestFailed`）が続き、局面 `proTest` の「もう一度受けるか」は出ない。結果カードは `view.result.proTest`（L16）を読む
 
 ### M2 の宿題で足したもの（イベント。T-221）
 
@@ -362,6 +362,7 @@ M1.6 で足したイベントと項目（T-172）。
 | L12 | `labels.transferAt` | 移籍の話のきっかけ（局面 `transfer` の `view.current.at`）：`proDebut` → 「プロ転向」、`classA` → 「A級昇格」 |
 | L13 | `labels.injury` | 怪我の知らせの決まった1行：`lead` → 「次の期に響く怪我をしました」、`recovery` → 「回復力を上げるほど、怪我をしにくくなります」、`stopNote` → 「選手の体を守るための判断です」 |
 | L14 | `career.advice.conditions` の各要素の `text`、`labels.advice` | ふつうの勧告の理由の、画面に出せる言い方（「評価」の語と、モードでずれる年齢の数を入れない。いまの `note` は内部の説明として残す）：`losingStreak` → 「負けが込み、級の中で遅れを取っている」、`noWin` → 「勝ちから遠ざかっている」、`oldNoTitle` → 「王座に届かないまま、年齢を重ねた」、`declined` → 「体の衰えで、力が落ちてきた」。画面は `view.current.reasons` の key で引く（T-222 では出さない。出すかは PO が決める）。決まった言い方 `labels.advice`：`hopeless` → 「もう挑戦の声はかからない」、`championStays` → 「ジムは離れない」、`leavesNext` → 「次に断ると、ジムを離れて引退になります」 |
+| L14b | `labels.unranked` | 順位のない期の言い方：「圏外」。結果カードのランキングの推移（`view.result.rankHistory`。L16）で使う（M2 の記録で、この表にも書いた。前は L16 の行にだけあった） |
 
 - 数を含む言い方（「N回断ると…」「N位」など）は、ひな形を画面に置き、数を view・config から入れる（数そのものを画面に書かない）
 - 画面だけの飾りの文（トレーナーのせりふ5種類、序列の発表のひとこと、見出し、ボタンの文字）は、これまでどおり `src/ui/` に置いてよい（T-214 の完了条件4）
@@ -481,12 +482,13 @@ Dopa.ui.registerScreen(名前, {
 
 見本（`listPresets()`）は、開くたびに同じ見た目になるようにする（乱数を固定し、時刻や終わらないアニメーションを入れない）。e2e が基準画像と許容0画素で比べる（D-042）。
 
-### M2 の画面の約束（T-201〜T-215 で dev-ui が作ったもの。M2 の宿題で写した。正は `src/ui/app.js`・`game.js`・`presets.js`・`selftest.js` の先頭のコメント）
+### M2 の画面の約束（T-201〜T-220 で dev-ui が作ったもの。T-215 までを M2 の宿題で、T-216・T-220・T-217 の分を M2 の記録で写した。正は `src/ui/app.js`・`game.js`・`presets.js`・`selftest.js` の先頭のコメント）
 
 **`registerScreen` の ctx（上の「画面の足し方」を広げた）**：`ctx = { screen, preset, params, config, game, boot }`。
 
-- `game`：進行 `Dopa.ui.game`（`src/ui/game.js`。T-203）。エンジンの状態を1か所で持ち、`start()`・`ensure()`・`view()`・`actions()`・`find(match)`・`send(action, { stay })`・`back()`・`toTitle()`・`go()`・`screenOf(phase)`・`suggestName(n)` を持つ。`send` は `rejected` のとき state も画面も変えず `{ ok: false, reason, events }` を返す。最後の操作のイベントは `game.events`
-- `game` が持つ**画面だけの状態**（エンジンの外。操作が通ったとき・新しい state・タイトルへ戻るときに捨てる）：`draft`（選手作成の書きかけ `{ name, style, suggest }`）、`saved`（`create` に渡す保存した選手。M2 は見本だけが入れる。M3 の T-302 で localStorage から）、`seniorPicks`、`gymArmed`、`titleArmed`、`practiceDetail`、`showing`、`fightShowing`
+- `game`：進行 `Dopa.ui.game`（`src/ui/game.js`。T-203）。エンジンの状態を1か所で持ち、`start()`・`ensure()`・`view()`・`actions()`・`find(match)`・`send(action, { stay })`・`back()`・`toTitle(opts)`・`go()`・`screenOf(phase)`・`suggestName(n)` を持つ。`send` は `rejected` のとき state も画面も変えず `{ ok: false, reason, events }` を返す。最後の操作のイベントは `game.events`
+- `game` が持つ**画面だけの状態**（エンジンの外。操作が通ったとき・新しい state・タイトルへ戻るときに捨てる）：`draft`（選手作成の書きかけ `{ name, style, suggest }`）、`saved`（`create` に渡す保存した選手。M2 は見本だけが入れる。M3 の T-302 で localStorage から）、`seniorPicks`、`gymArmed`、`titleArmed`、`practiceDetail`、`showing`、`fightShowing`。T-216 で足した `bookArmed`（選手名鑑で「削除」を1回押して確かめの見た目のカードの id）、T-220 で足した `savefull`（保存がいっぱいの画面の状態 `{ record, view, armed, skip }`。`record` は新しく引退した選手の記録、`view` は `'entry'`（入口）か `'list'`（一覧）、`armed` は一覧で1回押したカードの id か null、`skip` は「保存しないで終える」を1回押したか。M2 では見本だけが入れる。結果カードからつなぐのは M3 の T-302）
+- `game.lostPhase`（T-217）：画面のない局面に来たときの、その局面の名前。`go()` が画面のない局面に来たら、例外も console.error も出さずに state を捨てて `toTitle({ unknown: 局面の名前 })` でタイトルへ戻し、ここに名前を残す（新しい state を作っても消さない）。上の画面だけの状態とちがい、捨てない
 - `boot`：URL から開いた起動のときだけ true（`ui.show` で移った先では立たない）。`?screen=` で開いた画面が自動で先へ進まない（K3）ための目印
 
 **画面の移り変わり**（T-203）
@@ -494,9 +496,16 @@ Dopa.ui.registerScreen(名前, {
 | 約束 | 中身 |
 | --- | --- |
 | `Dopa.ui.show(画面名)` | ボタンから別の画面へ移る。URL は変えない。移った先では `<html data-preset>` を外し、`#app[data-screen]` を移った先の名前にする。自己テストは起動のときだけ走る |
-| `Dopa.ui.showPending(局面の名前, render)` | まだ画面のない局面の「準備中」の受け皿。`#app[data-screen="pending"]` と `#app[data-screen-unknown="局面の名前"]` を立てる。`listScreens()` には入れない。**T-217 で消す** |
+| `Dopa.ui.show(画面名, { unknown: 値 })` | 移った先の `#app` に `data-screen-unknown="値"` を立てる（T-217）。進行が画面のない局面に来たときにタイトルへ戻して、その局面の名前を残すのに使う。e2e の流れのテストはこの目印で落ちる |
+| `game.toTitle({ unknown: 局面の名前 })` | state を捨ててタイトルへ戻し、`ui.show('title', { unknown })` で目印を立てる（T-217）。引数なしの `toTitle()` はこれまでどおり |
+| （消した）`Dopa.ui.showPending` | 「準備中」の受け皿。T-217 で消した。`#app[data-screen="pending"]` も立たない。画面のない局面は上の `toTitle({ unknown })` で扱う |
 
-**見本の行（`src/ui/presets.js` の RECIPES。T-204〜T-215）**：`screen`、`preset`、`seed`、`mode`、`saved`（配列か、配列を返す関数。200人の見本を一覧のときに作らないため）、`steps`、`stop`、`expect`、`draft`、`picks`（先輩選択で選んである id）、`detail`（伸びの内訳を開いた見た目）、`armed`（1回押して確かめの見た目のジム、または王座のあとの選択肢の key）、`longName`（名前をいつも8文字の見本にする）。`ui.presets.savedBoxers(n)` が保存した選手の見本 n 人を作る（T-216・T-220 も使い回す）。見本は本物のエンジンで作り、状態を手で書かない（K4）
+**見本の行（`src/ui/presets.js` の RECIPES。T-204〜T-215）**：`screen`、`preset`、`seed`、`mode`、`saved`（配列か、配列を返す関数。200人の見本を一覧のときに作らないため）、`steps`、`stop`、`expect`、`draft`、`picks`（先輩選択で選んである id）、`detail`（伸びの内訳を開いた見た目）、`armed`（1回押して確かめの見た目のジム、または王座のあとの選択肢の key）、`longName`（名前をいつも8文字の見本にする）。T-216・T-220 で足したもの：`armed` は関数 `(view, state, saved) => id` でもよい（選手名鑑で「削除」を1回押したカードの id。`book:delete`、`savefull:confirm`）。`book: { count, check }`（名鑑の中身 `saved` が `count()` 人で、`check(saved)` が true か。`book`・`savefull` の見本が使う）。`savefull: { view, skip }`（保存がいっぱいの見本。`view` は `'entry'` か `'list'`。局面 `mode` のまま止める）。load で、関数の `armed` は `game.bookArmed`（`book`）か `game.savefull.armed`（`savefull`）に入る。`ui.presets.savedBoxers(n)` が保存した選手の見本 n 人を作る（T-216・T-220 も使い回す）。
+
+**画面どうしで使い回す部品（T-206・T-216・T-220）**：
+
+- `ui.sortBar`（`src/ui/sortbar.js`）：並べ替えのボタンの列。`ui.sortBar.create({ keys, initial, onChange })` が `{ node, state(), order(items), press(key) }` を返す。押し直すと逆の順。`ui.sortBar.order(items, keyDef, desc)` は DOM なしで並べる。`ui.sortBar.boxerKeys(config, get)` は保存した選手の並べ替え4つ（評価・最高位・防衛回数・作成日。T-216 で先輩選択から移した。`get(item)` が保存の記録の形を返す。先輩選択は `(it) => it.choice`、名鑑は `(r) => r`）。目印は `button[data-sort="key"]`・`aria-pressed`・`data-dir`・`[data-sort-dir]`
+- `ui.boxerCard`（`src/ui/boxercard.js`）：保存した選手のカード。`ui.boxerCard.build(record, config, { tag })` が `{ node, body }` を返す（`tag` は `'div'`〔名鑑〕か `'button'`〔保存がいっぱいの押して選ぶカード〕）。中身は保存の記録と config の言い方だけ。目印は `.bx-card[data-boxer="id"]`・`data-name`・`data-champ`・`data-rank`・`data-best`・`data-record`・`data-ending`・`data-created`・`data-mode`。最高位の階級名（L17）は M2 では出さない（D-094）見本は本物のエンジンで作り、状態を手で書かない（K4）
 
 **画面側の目印（上の表に足すもの）**
 
@@ -505,7 +514,6 @@ Dopa.ui.registerScreen(名前, {
 | `data-label` | ラベルと項目名（能力名、カードの見出し、ボタンの文字）。13px（`--fs-label`）以上（T-203。企画書 U6）。ボタンがじかに持つ文字は目印がなくてもラベルとして見る。説明・注記（12px でよいもの）には付けない |
 | `.scroll` | 中だけが縦に動く箱（`seniors`・`result` など。「縦」が○の画面）。箱の中の要素は「縦に1画面に収まる」で比べない |
 | `Dopa.ui.screenBusy`・`screenSettle` | 画面が分けて計算している途中／短い間だけ見た目が変わっている途中なら、終わると解決する Promise。自己テストはそれを待つ |
-| `#app[data-screen="pending"]` | 「準備中」の受け皿（上の表）。T-217 で消す |
 
 ### URL の引数
 
