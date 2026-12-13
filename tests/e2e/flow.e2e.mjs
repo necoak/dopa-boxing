@@ -24,6 +24,10 @@
 // 怪我の知らせ injury（stop の形）を挟み、「次へ」で結果カードへ。重い怪我は injury（notice の形）で「次へ」→ 次の期の practice、
 // 軽い怪我では injury を出さない、injury と transfer は自分では進まない、部位の言い方（config.injury.labels・イベントの note）を出さない、
 // transfer の「断って残る」（主ボタン）→ 次の画面でジムはそのまま、「移籍する」（上の段）は2回押しで移る、主ボタンだけでは「移籍する」を押さない。
+// T-225：重い怪我の知らせの導入の文は怪我をした時（view.current.at・ドクターストップはイベントの at）で出し分け、ランキングの行は
+// view.current.rankDelta が0でないときだけ（動いたあとの順位は出さない）。3回目のプロテスト不合格は、引退の知らせと「次へ」だけで、
+// 「次へ」で結果カード（本物の起動でも、もう一度受けるを2回続けて3回目に落ちると着く）。protest・injury の主ボタンと「あきらめる」は、
+// 1回押したら画面が替わるまで、もう一度押しても操作をかけない（rejected のときは止めを外す）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
@@ -93,6 +97,32 @@ const look = (browser) => browser.evaluate(() => {
       const b = app.querySelector('[data-injury]');
       const l = app.querySelector('[data-injury-label]');
       return { form: nt.getAttribute('data-injury-form'), severity: b ? b.getAttribute('data-injury') : null, label: l ? l.textContent : null };
+    })(),
+    // 怪我の知らせの導入の文とランキングの行（T-225）：導入の文の目印（data-intro）と文字、怪我をした時（重い怪我は view.current.at、
+    // ドクターストップはイベントの at）、ランキングの行の目印（data-rank-delta）と文字、view.current の rankDelta・rankAfter。injury 以外では null
+    injuryText: (() => {
+      if (app.getAttribute('data-screen') !== 'injury') return null;
+      const intro = app.querySelector('[data-intro]');
+      const rank = app.querySelector('[data-effect="ranking"]');
+      const notice = !!(cur && cur.view.phase === 'injury');
+      const stopEv = notice || !cur ? null : (cur.events || []).find((e) => e.type === 'injury' && e.effect === 'retire');
+      const c = notice ? cur.view.current : null;
+      return {
+        form: notice ? 'notice' : 'stop',
+        at: notice ? c.at : (stopEv ? stopEv.at : null),
+        intro: intro ? intro.getAttribute('data-intro') : null,
+        introText: intro ? intro.textContent : null,
+        rankDelta: c ? c.rankDelta : null,
+        rankAfter: c ? c.rankAfter : null,
+        rankAttr: rank ? rank.getAttribute('data-rank-delta') : null,
+        rankText: rank ? rank.textContent : null,
+        text: app.textContent,
+      };
+    })(),
+    // プロテストの形（T-225。data-protest-form：ask・last・pass・fail）。protest 以外では null
+    protestForm: (() => {
+      const w = app.getAttribute('data-screen') === 'protest' ? app.querySelector('[data-protest-form]') : null;
+      return w ? w.getAttribute('data-protest-form') : null;
     })(),
     // その画面の data のイベントの怪我の重さ（T-213。軽い怪我では injury を出さない、の確かめに使う）
     hurt: cur ? (cur.events || []).filter((e) => e.type === 'injury').map((e) => e.severity) : [],
@@ -224,7 +254,7 @@ async function walkFrom(browser, start, maxSteps, stopAt) {
       break;
     }
     steps.push(now.screen);
-    marks.push({ screen: now.screen, step: now.practice ? now.practice.step : null, hurt: now.hurt, injury: now.injury, term: now.term });
+    marks.push({ screen: now.screen, step: now.practice ? now.practice.step : null, hurt: now.hurt, injury: now.injury, term: now.term, injuryText: now.injuryText, protestForm: now.protestForm });
     if (now.gymPrimary) gym = now.gymPrimary;
     if (now.hscroll) trouble.push(`${now.screen}：横スクロールがある`);
     if (now.primaries !== 1) {
@@ -283,6 +313,37 @@ function injuryRule(r) {
   return bad;
 }
 
+// T-225 の完了条件1・2：怪我の知らせの導入の文とランキングの行が、エンジンの値どおりに出し分けられているか。返すのは食い違いの一覧。
+// - 導入の文の目印（data-intro）が怪我をした時（重い怪我は view.current.at、ドクターストップはイベントの at）と同じで、文字は
+//   試合のあと（fight）なら「試合のあと」を含み「練習中」を含まない、練習中（training）ならその逆
+// - 重い怪我（notice）：ランキングの行は view.current.rankDelta が0でないときだけ。目印は rankDelta、文字は「Nつ下がる」（負のとき）か
+//   「Nつ上がる」。動いたあとの順位（rankAfter の「N位」）は出さない。ドクターストップ（stop）にはランキングの行がない
+function injuryTextOf(j) {
+  const bad = [];
+  if (!j) return ['怪我の知らせの目印が読めない'];
+  if (j.at !== 'fight' && j.at !== 'training') bad.push(`怪我をした時が ${j.at}`);
+  const want = j.at === 'fight' ? '試合のあと' : '練習中';
+  const other = j.at === 'fight' ? '練習中' : '試合のあと';
+  if (j.intro !== j.at || !j.introText || !j.introText.includes(want) || j.introText.includes(other)) bad.push(`導入の文が「${j.introText}」（目印 ${j.intro}、怪我をした時 ${j.at}）`);
+  if (j.form === 'notice') {
+    if (typeof j.rankDelta !== 'number') bad.push(`view.current.rankDelta が ${j.rankDelta}`);
+    else if (j.rankDelta === 0) {
+      if (j.rankAttr !== null || j.rankText !== null) bad.push(`rankDelta が0なのにランキングの行がある（${j.rankText}）`);
+    } else {
+      const text = `${Math.abs(j.rankDelta)}${j.rankDelta < 0 ? 'つ下がる' : 'つ上がる'}`;
+      if (j.rankAttr !== String(j.rankDelta) || !(j.rankText || '').includes(text)) bad.push(`ランキングの行が「${j.rankText}」（目印 ${j.rankAttr}、rankDelta ${j.rankDelta} から「${text}」）`);
+    }
+    if (typeof j.rankAfter === 'number' && j.text.includes(`${j.rankAfter}位`)) bad.push(`動いたあとの順位（${j.rankAfter}位）が出ている`);
+  } else if (j.rankAttr !== null) {
+    bad.push('ドクターストップにランキングの行がある');
+  }
+  return bad;
+}
+// 主ボタンで歩いた記録（marks）の、通ったすべての injury について injuryTextOf を見る
+function injuryTextRule(r) {
+  return r.marks.filter((m) => m.screen === 'injury').flatMap((m) => injuryTextOf(m.injuryText).map((x) => `期 ${m.term} の injury（${m.injuryText && m.injuryText.form}）：${x}`));
+}
+
 for (const seed of SEEDS) {
   test(`flow primary seed ${seed}`, async ({ app, browser }) => {
     const net = await guard(browser);
@@ -327,6 +388,7 @@ for (const seed of SEEDS) {
     // T-213：主ボタンだけでは「移籍する」（2回押し）を押さない（移籍の話では「断って残る」が主ボタン）。怪我の知らせの出方は injuryRule
     expect.soft({ armed: r.transfers.armed, primary: r.transfers.primary }, `主ボタンだけを押したときの「移籍する」（出ていた回数 ${r.transfers.seen}）`).toEqual({ armed: 0, primary: 0 });
     expect.soft(injuryRule(r), `${where}：怪我の知らせの出方`).toEqual([]);
+    expect.soft(injuryTextRule(r), `${where}：怪我の知らせの導入の文とランキングの行（T-225）`).toEqual([]);
     expect.soft(r.details.button >= terms, `「伸び×」が押せるボタンだった回数 ${r.details.button}（スピンの回数 ${terms} 以上のはず。確かめになっていない）`).toBe(true);
     expect.soft(r.end.hscroll, '「準備中」で横スクロール').toBe(false);
     // T-203 の完了条件4：「準備中」の受け皿の「タイトルへ」は title へ（T-208 で 1期目が practice になったので、flow weight back から移した）。
@@ -2873,6 +2935,14 @@ const readNotice = (browser) => browser.evaluate(() => {
     result: attr('[data-result]', 'data-result'),
     attempts: attr('[data-attempts]', 'data-attempts'),
     kind: attr('[data-kind]', 'data-kind'),
+    // T-225：プロテストの形（data-protest-form）、「もう一度受ける」と2回押しのボタンの数、引退の知らせ（data-retire-note・data-saved と文字）、
+    // view.current の受けた回数の上限、操作の種類
+    form: attr('[data-protest-form]', 'data-protest-form'),
+    retry: !!app.querySelector('[data-action="retry"]'),
+    confirms: app.querySelectorAll('[data-confirm]').length,
+    retire: (() => { const n = app.querySelector('[data-retire-note]'); return n ? { key: n.getAttribute('data-retire-note'), saved: n.getAttribute('data-saved'), text: n.textContent } : null; })(),
+    maxAttempts: cur && cur.view && cur.view.current && typeof cur.view.current.maxAttempts === 'number' ? cur.view.current.maxAttempts : null,
+    actions: cur && cur.actions ? cur.actions.map((a) => a.type) : null,
     // 押す前の game.current() と同じか（window.__dopaMark に置いたもの。進行が進んでいないことの確かめ）
     same: !!cur && window.__dopaMark === cur,
     html: app.outerHTML,
@@ -3037,6 +3107,8 @@ const readInjury = (browser) => browser.evaluate(() => {
     label: label ? label.textContent : null,
     wantLabel: row ? row.label : null,
     wantRankDelta: row && row.rankDelta ? String(row.rankDelta) : null,
+    // T-225：その怪我で実際に動いた順位の差（ランキングの行は、これが0でないときだけ）
+    viewRankDelta: view && view.phase === 'injury' && view.current ? view.current.rankDelta : null,
     current: view && view.phase === 'injury' && view.current ? { severity: view.current.severity, label: view.current.label } : null,
     events: evs.map((e) => ({ severity: e.severity, label: e.label, effect: e.effect, at: e.at })),
     notesShown: notes.filter((n) => text.includes(n)),
@@ -3057,7 +3129,8 @@ const readInjury = (browser) => browser.evaluate(() => {
 
 // 怪我の知らせの中身が形どおりか（where は失敗のときの見出し）。
 // notice（重い怪我。局面 injury）：札は view.current の重さと label（config.injury.severity の label）。次の期の試合なし（view.condition.noFight が injury）、
-//   練習の倍率（view.condition.injury.trainingRate）、ランカーで王座がなければランキングが下がる（その重さの rankDelta）。回復力の1行がある。引退の文はない
+//   練習の倍率（view.condition.injury.trainingRate）、ランキングの行は view.current.rankDelta が0でないときだけ（T-225。T-213 では
+//   「ランカーで王座がなければ config の rankDelta」だったが、10位で動かないときも「1つ下がる」と出ていた。D-069 (2)）。回復力の1行がある。引退の文はない
 // stop（ドクターストップ）：札はイベント（injury で effect が retire）の重さと label。ここで引退になること、名鑑に残るか（view.ending を config.career.endings に当てた saved）。
 //   効き方の表と回復力の1行はない
 // どちらも、部位の言い方を出さず、主ボタンは「次へ」ひとつで、いちばん下
@@ -3066,12 +3139,13 @@ function expectInjury(j, form, where) {
     screen: 'injury', form, primary: 'next', last: true, notesShown: [],
   });
   if (form === 'notice') {
-    const want = ['noFight', 'training', ...(j.ranked ? ['ranking'] : [])];
+    const moved = typeof j.viewRankDelta === 'number' && j.viewRankDelta !== 0;
+    const want = ['noFight', 'training', ...(moved ? ['ranking'] : [])];
     expect.soft({
       phase: j.phase, severity: j.severity, label: j.label, effects: j.effects, rate: j.rate, rankDelta: j.rankDelta, recovery: j.recovery, retire: j.retire,
     }, `${where}：重い怪我の知らせの中身`).toEqual({
       phase: 'injury', severity: j.current && j.current.severity, label: j.current && j.current.label, effects: want,
-      rate: j.condInjury ? String(j.condInjury.trainingRate) : '（view.condition.injury がない）', rankDelta: j.ranked ? j.wantRankDelta : null, recovery: true, retire: false,
+      rate: j.condInjury ? String(j.condInjury.trainingRate) : '（view.condition.injury がない）', rankDelta: moved ? String(j.viewRankDelta) : null, recovery: true, retire: false,
     });
     expect.soft({ severity: j.severity, label: j.label, noFight: j.noFight }, `${where}：重い怪我の札と次の期の試合`).toEqual({ severity: 'mid', label: j.wantLabel, noFight: 'injury' });
   } else {
@@ -3099,23 +3173,27 @@ async function expectStill(browser, read, screen, where) {
 // title から画面を押して、見本 injury・injury:stop・transfer と同じ選び方（ファイター、決めた階級、先輩なし、町ジム）で1期目の手前まで進める。
 // 名前は「おまかせ」の1つ目（エンジンの suggestName(state, 0)。見本の作り方と同じ名前で、乱数の進み方も同じ）。
 // 待ち時間は100倍（gymrank・止まったリール・fight を自動では進ませない）。返すのは町ジムを決めたあとの画面（序列のある町ジムなので gymrank）
+// T-225：スタイルとジムを選べるようにした（setupGame。既定はファイター・町ジムで、setupTown はその呼び名）
 async function setupTown(app, browser, seed, weightClass) {
+  return setupGame(app, browser, seed, weightClass, 'fighter', 'town');
+}
+async function setupGame(app, browser, seed, weightClass, style, gymKey) {
   await toCreate(app, browser, seed);
   await setScale(browser, 100);
   await browser.locator('#app [data-action="suggest"]').tap();
-  await browser.locator('#app [data-style="fighter"]').tap();
+  await browser.locator(`#app [data-style="${style}"]`).tap();
   await tap(browser, '#app [data-action="decide"][data-primary]', '「決定」');
   await tap(browser, '#app [data-action="next"][data-primary]', 'created の「次へ」');
   let now = await tap(browser, `#app button[data-weight="${weightClass}"]`, `「${weightClass}」のカード`);
   if (now.screen === 'weight') now = await tap(browser, `#app button[data-weight="${weightClass}"]`, `もう一度「${weightClass}」のカード`);
   now = await tap(browser, '#app [data-primary][data-action="chooseSeniors"]', '「先輩なしで進む」');
-  now = await tap(browser, '#app [data-gym="town"]', '町ジム');
-  if (now.screen === 'gym') now = await tap(browser, '#app [data-gym="town"]', 'もう一度町ジム（確認の2回目）');
+  now = await tap(browser, `#app [data-gym="${gymKey}"]`, `ジム ${gymKey}`);
+  if (now.screen === 'gym') now = await tap(browser, `#app [data-gym="${gymKey}"]`, `もう一度ジム ${gymKey}（確認の2回目）`);
   const st = await browser.evaluate(() => {
     const s = globalThis.Dopa.ui.game.current().state;
     return { seed: s.seed, style: s.boxer.style, weightClass: s.boxer.weightClass };
   });
-  expect.soft({ seed: st.seed, style: st.style, weightClass: st.weightClass }, `シード${seed}の選び方`).toEqual({ seed, style: 'fighter', weightClass });
+  expect.soft({ seed: st.seed, style: st.style, weightClass: st.weightClass }, `シード${seed}の選び方`).toEqual({ seed, style, weightClass });
   return now;
 }
 
@@ -3161,6 +3239,7 @@ for (const f of HURT_FLOWS) {
     } else {
       const j0 = await readInjury(browser);
       expectInjury(j0, f.kind, `シード${f.seed}`);
+      expect.soft(injuryTextOf((await look(browser)).injuryText), `シード${f.seed}：導入の文とランキングの行（T-225）`).toEqual([]);
       expect.soft(j0.events.map((e) => e.at), `シード${f.seed}：怪我の出た所（その期のイベント）`).toEqual([f.at]);
       await expectStill(browser, readInjury, 'injury', `シード${f.seed}`);
       await mark(browser);
@@ -3201,6 +3280,7 @@ test('flow injury stop primary', async ({ app, browser }) => {
     expect.soft(r.marks[r.marks.length - 1].injury, `${where}：最後の injury`).toEqual({ form: 'stop', severity: 'severe', label: await browser.evaluate(() => globalThis.Dopa.config.injury.severity.find((x) => x.key === 'severe').label) });
     expect.soft({ unknown: r.end.unknown, ending: r.end.ending, term: r.end.term }, `${where}：着いた所（引退した期は term が進まない）`).toEqual({ unknown: 'result', ending: 'doctorStop', term: f.term });
     expect.soft(injuryRule(r), `${where}：怪我の知らせの出方`).toEqual([]);
+    expect.soft(injuryTextRule(r), `${where}：怪我の知らせの導入の文とランキングの行（T-225）`).toEqual([]);
     expect.soft({ armed: r.transfers.armed, primary: r.transfers.primary }, `${where}：主ボタンだけを押したときの「移籍する」`).toEqual({ armed: 0, primary: 0 });
     problems.push(...(await look(browser)).problems);
   }
@@ -3210,9 +3290,12 @@ test('flow injury stop primary', async ({ app, browser }) => {
 // T-213 の完了条件1・2【動き】・K3（見本 injury・injury:stop）：?screen= で開いた injury は、形どおりの中身で、待っても自動では進まない。
 // 「次へ」（主ボタン、いちばん下）で、injury（重い怪我）は次の画面（次の期の practice。試合なし）へ、injury:stop は結果カード
 // （T-215 までは「準備中」の result）へ進む。ページの中で同じ「次へ」を続けて2回 click しても、進むのは1回（2回目のあとも game.current() が同じ）
+// T-225：見本ごとの怪我をした時とランキングの行の有無（text）。injury は試合のあとで順位が動く（1つ下がる）、injury:training は練習中で
+// 10位のため動かない（行がない）、injury:stop は KO負けの試合のあと（ドクターストップには行がない）
 const INJURY_PRESETS = [
-  { preset: null, form: 'notice', to: { screen: 'practice', unknown: null, phase: 'term', step: 'ready', ending: null } },
-  { preset: 'stop', form: 'stop', to: { screen: null, unknown: 'result', phase: 'result', step: null, ending: 'doctorStop' } },
+  { preset: null, form: 'notice', text: { at: 'fight', ranking: true }, to: { screen: 'practice', unknown: null, phase: 'term', step: 'ready', ending: null } },
+  { preset: 'training', form: 'notice', text: { at: 'training', ranking: false }, to: { screen: 'practice', unknown: null, phase: 'term', step: 'ready', ending: null } },
+  { preset: 'stop', form: 'stop', text: { at: 'fight', ranking: false }, to: { screen: null, unknown: 'result', phase: 'result', step: null, ending: 'doctorStop' } },
 ];
 test('flow injury next', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -3224,6 +3307,9 @@ test('flow injury next', async ({ app, browser }) => {
     await waitReady(browser);
     const j0 = await readInjury(browser);
     expectInjury(j0, t.form, name);
+    const jt = (await look(browser)).injuryText;
+    expect.soft(injuryTextOf(jt), `${name}：導入の文とランキングの行（T-225）`).toEqual([]);
+    expect.soft({ at: jt && jt.at, ranking: !!(jt && jt.rankAttr !== null) }, `${name}：怪我をした時とランキングの行の有無（見本の約束）`).toEqual(t.text);
     await expectStill(browser, readInjury, 'injury', name);
     await mark(browser);
     await tap(browser, '#app [data-primary][data-action="next"]', `${name} の「次へ」`);
@@ -3233,15 +3319,226 @@ test('flow injury next', async ({ app, browser }) => {
     // 続けて2回 click
     await app.open(url);
     await waitReady(browser);
-    const twice = await browser.evaluate(() => {
+    const twice = await clickTwice(browser, '#app [data-primary][data-action="next"]');
+    expect.soft(twice, `${name}：「次へ」を続けて2回押しても進むのは1回`).toEqual({ found: true, moved: true, same: true });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// ---- T-225 重い怪我の知らせの出し分け・3回目のプロテスト不合格・二重押しの止め ----
+
+// ページの中で、selector のボタンを続けて2回 click する（間に描き直しを待たない）。1回目で game.current() が変わり（moved）、
+// 2回目のあとも1回目のあとと同じ（same）なら、進んだのは1回だけ。ボタンがなければ found が偽
+async function clickTwice(browser, selector) {
+  return browser.evaluate((sel) => {
+    const g = globalThis.Dopa.ui.game;
+    const b = document.querySelector(sel);
+    if (!b) return { found: false, moved: false, same: false };
+    const before = g.current();
+    b.click();
+    const after = g.current();
+    b.click();
+    return { found: true, moved: after !== before, same: after === g.current() };
+  }, selector);
+}
+
+// 引退の形 proTestFailed の言い方と名鑑に残るか（config.career.endings）と、受けた回数の上限（config.career.proTest.maxAttempts）
+const proTestEnd = (browser) => browser.evaluate(() => {
+  const cfg = globalThis.Dopa.config;
+  const e = cfg.career.endings.find((x) => x.key === 'proTestFailed');
+  return { label: e ? e.label : null, saved: e ? !!e.saved : null, max: cfg.career.proTest.maxAttempts };
+});
+
+// 3回目の不合格（protest:last の形）を開いたところが約束どおりか（完了条件3）：形の目印 last、結果の札「不合格」、受けた回数が上限、
+// 引退の知らせ（引退の形 proTestFailed と、名鑑に残るか。「あきらめる」の注意の文と同じ言い方）、主ボタン「次へ」だけ
+// （「もう一度受ける」「あきらめる」と2回押しのボタンはない）、操作は next だけ
+async function expectLast(browser, n, where) {
+  const e = await proTestEnd(browser);
+  const retireText = `ここで引退：${e.label}（${e.saved ? '名鑑に残る' : '名鑑に残らない'}）`;
+  expect.soft({
+    screen: n.screen, phase: n.phase, form: n.form, result: n.result, attempts: n.attempts, maxAttempts: n.maxAttempts, primary: n.primary,
+    giveUp: n.giveUp, retry: n.retry, confirms: n.confirms, actions: n.actions, retire: n.retire,
+  }, `${where}：3回目の不合格の画面`).toEqual({
+    screen: 'protest', phase: 'proTest', form: 'last', result: 'fail', attempts: String(e.max), maxAttempts: e.max, primary: 'next',
+    giveUp: null, retry: false, confirms: 0, actions: ['next'], retire: { key: 'proTestFailed', saved: e.saved ? 'yes' : 'no', text: retireText },
+  });
+}
+
+// T-225 の完了条件3・4【動き】・K3（見本 protest:last）：?screen= で開いた3回目の不合格は、約束どおりの中身で、待っても自動では進まない。
+// 「次へ」（主ボタン）で結果カード（T-215 までは「準備中」の result）へ進み、引退の形はプロテストに通らなかった（ending が proTestFailed）。
+// 進んだあと二重に進まない。ページの中で「次へ」を続けて2回 click しても、進むのは1回
+test('flow protest last', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const url = `${PAGE}?screen=protest&preset=last`;
+  await app.open(url);
+  await waitReady(browser);
+  const n0 = await readNotice(browser);
+  await expectLast(browser, n0, 'protest:last');
+  await expectStill(browser, readNotice, 'protest', 'protest:last');
+  await mark(browser);
+  await tap(browser, '#app [data-primary][data-action="next"]', 'protest:last の「次へ」');
+  const n1 = await readNotice(browser);
+  expect.soft({ screen: n1.screen, unknown: n1.unknown, phase: n1.phase, ending: n1.ending, term: n1.term, same: n1.same }, 'protest:last：「次へ」を押したあと').toEqual({
+    screen: null, unknown: 'result', phase: 'result', ending: 'proTestFailed', term: n0.term, same: false,
+  });
+  await pause(500);
+  const n2 = await readNotice(browser);
+  expect.soft({ same: n2.html === n1.html }, 'protest:last：進んだあと（二重に進まない）').toEqual({ same: true });
+  await app.open(url);
+  await waitReady(browser);
+  expect.soft(await clickTwice(browser, '#app [data-primary][data-action="next"]'), 'protest:last：「次へ」を続けて2回押しても進むのは1回').toEqual({ found: true, moved: true, same: true });
+  const now = await look(browser);
+  expect.soft([...now.problems, ...net]).toEqual([]);
+});
+
+// T-225 の完了条件4【動き】（本物の起動。dev-ui の見本 protest:last と同じ選び方）：?seed=278 の title から画面を押して、
+// ボクサーファイター・バンタム級・先輩なし・根性ジムに決め、主ボタンだけを押し続ける。プロテストは「もう一度受ける」（主ボタン）で2回受け直し、
+// 3回目に落ちると protest は last の形（ask・ask・last の順）。その「次へ」で結果カード（T-215 までは「準備中」の result。ending が proTestFailed）に着く。
+// 3回目の不合格の中身は見本 protest:last と同じ（view.current・選手の名前と期が同じ。見本が本物の流れで届く所にあることの確かめ）。
+// 主ボタンだけでは「あきらめる」を押さない
+test('flow protest last real', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const start = await setupGame(app, browser, 278, 'bantam', 'boxerFighter', 'spirit');
+  const r = await walkFrom(browser, start, 120, (n) => n.protestForm === 'last');
+  const where = `シード278（押した順：${r.steps.join(' → ')}）`;
+  expect.soft(r.trouble, where).toEqual([]);
+  expect.soft(r.marks.filter((m) => m.screen === 'protest').map((m) => m.protestForm), `${where}：通った protest の形`).toEqual(['ask', 'ask']);
+  const n0 = await readNotice(browser);
+  await expectLast(browser, n0, where);
+  const real = await browser.evaluate(() => { const c = globalThis.Dopa.ui.game.current(); return JSON.stringify({ current: c.view.current, name: c.view.boxer.name, term: c.view.boxer.term }); });
+  await mark(browser);
+  await tap(browser, '#app [data-primary][data-action="next"]', '3回目の不合格の「次へ」');
+  const n1 = await readNotice(browser);
+  expect.soft({ screen: n1.screen, unknown: n1.unknown, phase: n1.phase, ending: n1.ending, same: n1.same }, `${where}：3回目の不合格の「次へ」のあと`).toEqual({
+    screen: null, unknown: 'result', phase: 'result', ending: 'proTestFailed', same: false,
+  });
+  expect.soft({ armed: r.giveUps.armed, primary: r.giveUps.primary, seen: r.giveUps.seen }, `${where}：主ボタンだけを押したときの「あきらめる」（聞かれた2回だけ出る）`).toEqual({ armed: 0, primary: 0, seen: 2 });
+  expect.soft(injuryRule(r), `${where}：怪我の知らせの出方`).toEqual([]);
+  const problems = (await look(browser)).problems;
+  await app.open(`${PAGE}?screen=protest&preset=last`);
+  await waitReady(browser);
+  const preset = await browser.evaluate(() => { const c = globalThis.Dopa.ui.game.current(); return JSON.stringify({ current: c.view.current, name: c.view.boxer.name, term: c.view.boxer.term }); });
+  expect.soft(real, `${where}：本物の流れの3回目の不合格が見本 protest:last と同じ`).toBe(preset);
+  expect.soft([...problems, ...(await look(browser)).problems, ...net]).toEqual([]);
+});
+
+// T-225 の完了条件1・2【動き】（本物の起動。見本 injury:training と同じ選び方：シード16・ファイター・ライト級・先輩なし・町ジム）：
+// 主ボタンだけで、練習中の重い怪我の injury（notice の形）まで進む。導入の文は練習中の文（data-intro が training）で、
+// 10位で順位が動かない（view.current.rankDelta が0）のでランキングの行がない。中身は見本 injury:training と同じ。
+// 途中で通った injury も含めて、導入の文とランキングの行はエンジンの値どおり（injuryTextRule）。「次へ」で次の期の practice（試合なし）
+test('flow injury training real', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const start = await setupTown(app, browser, 16, 'light');
+  const r = await walkFrom(browser, start, 160, (n) => !!(n.injuryText && n.injuryText.form === 'notice' && n.injuryText.at === 'training'));
+  const where = `シード16（押した順：${r.steps.join(' → ')}）`;
+  expect.soft(r.trouble, where).toEqual([]);
+  const now = await look(browser);
+  const jt = now.injuryText;
+  expect.soft({ screen: now.screen, form: jt && jt.form, at: jt && jt.at, intro: jt && jt.intro, rankDelta: jt && jt.rankDelta, rankAttr: jt && jt.rankAttr }, `${where}：着いた injury`).toEqual({
+    screen: 'injury', form: 'notice', at: 'training', intro: 'training', rankDelta: 0, rankAttr: null,
+  });
+  expect.soft(injuryTextOf(jt), `${where}：導入の文とランキングの行`).toEqual([]);
+  expect.soft(injuryTextRule(r), `${where}：途中で通った injury の導入の文とランキングの行`).toEqual([]);
+  // injuryRule は、着いた injury の手前で記録が切れるので使わない。代わりに、着く直前が止まったリールで、その期のイベントに重い怪我があることを見る
+  const lastMark = r.marks[r.marks.length - 1];
+  expect.soft({ screen: lastMark && lastMark.screen, step: lastMark && lastMark.step, hurt: lastMark && lastMark.hurt }, `${where}：着く直前`).toEqual({ screen: 'practice', step: 'stopped', hurt: ['mid'] });
+  expectInjury(await readInjury(browser), 'notice', where);
+  const real = await browser.evaluate(() => { const c = globalThis.Dopa.ui.game.current(); return JSON.stringify({ current: c.view.current, name: c.view.boxer.name, term: c.view.boxer.term }); });
+  await mark(browser);
+  await tap(browser, '#app [data-primary][data-action="next"]', '練習中の重い怪我の「次へ」');
+  const j1 = await readInjury(browser);
+  expect.soft({ screen: j1.screen, step: j1.step, phase: j1.phase, noFight: j1.noFight, ending: j1.ending, same: j1.same }, `${where}：「次へ」のあと`).toEqual({
+    screen: 'practice', step: 'ready', phase: 'term', noFight: 'injury', ending: null, same: false,
+  });
+  const problems = (await look(browser)).problems;
+  await app.open(`${PAGE}?screen=injury&preset=training`);
+  await waitReady(browser);
+  const preset = await browser.evaluate(() => { const c = globalThis.Dopa.ui.game.current(); return JSON.stringify({ current: c.view.current, name: c.view.boxer.name, term: c.view.boxer.term }); });
+  expect.soft(real, `${where}：本物の流れの練習中の重い怪我が見本 injury:training と同じ`).toBe(preset);
+  expect.soft([...problems, ...(await look(browser)).problems, ...net]).toEqual([]);
+});
+
+// T-225 の完了条件4【動き】：protest の主ボタン（合格・免除の「次へ」、不合格で聞かれているときの「もう一度受ける」、3回目の不合格の「次へ」）と、
+// injury の主ボタン（重い怪我・練習中の重い怪我・ドクターストップの「次へ」）は、ページの中で続けて2回 click しても進むのは1回。
+// 「あきらめる」（上の段、2回押し）は、続けて3回 click しても、構える → 結果カードへ進む の1回だけで、3回目は操作をかけない
+const DOUBLE_PRESETS = [
+  { screen: 'protest', preset: null, action: 'next' },
+  { screen: 'protest', preset: 'exempt', action: 'next' },
+  { screen: 'protest', preset: 'fail', action: 'retry' },
+  { screen: 'protest', preset: 'last', action: 'next' },
+  { screen: 'injury', preset: null, action: 'next' },
+  { screen: 'injury', preset: 'training', action: 'next' },
+  { screen: 'injury', preset: 'stop', action: 'next' },
+];
+test('flow double press', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of DOUBLE_PRESETS) {
+    const name = t.preset ? `${t.screen}:${t.preset}` : t.screen;
+    await app.open(`${PAGE}?screen=${t.screen}${t.preset ? `&preset=${t.preset}` : ''}`);
+    await waitReady(browser);
+    expect.soft(await clickTwice(browser, `#app [data-primary][data-action="${t.action}"]`), `${name}：主ボタン（${t.action}）を続けて2回押しても進むのは1回`).toEqual({ found: true, moved: true, same: true });
+    problems.push(...(await look(browser)).problems);
+  }
+  await app.open(`${PAGE}?screen=protest&preset=fail`);
+  await waitReady(browser);
+  const thrice = await browser.evaluate(() => {
+    const g = globalThis.Dopa.ui.game;
+    const b = document.querySelector('#app [data-action="give-up"]');
+    if (!b) return null;
+    const s0 = g.current();
+    b.click();
+    const s1 = g.current();
+    b.click();
+    const s2 = g.current();
+    b.click();
+    const s3 = g.current();
+    return { armedOnly: s1 === s0, moved: s2 !== s1, same: s3 === s2, phase: s3.state.phase, ending: s3.state.ending || null };
+  });
+  expect.soft(thrice, 'protest:fail：「あきらめる」を続けて3回押す（1回目は構えるだけ、2回目で結果カード、3回目は操作をかけない）').toEqual({
+    armedOnly: true, moved: true, same: true, phase: 'result', ending: 'proTestFailed',
+  });
+  problems.push(...(await look(browser)).problems);
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-225 の完了条件4【動き】：protest の主ボタンで操作が rejected になったときは、止めを外す（もう一度押せば操作をかける）。
+// エンジンが rejected を返す場面は見本にないので、Dopa.ui.game.act を1回目だけ { ok: false } を返す形に差し替えて確かめる（画面の止めの確かめ。
+// エンジンには触れない。確かめのあと元に戻す）。1回目の click は画面を変えず、2回目の click で本物の act が呼ばれて進む
+const REJECT_PRESETS = [
+  { preset: 'last', action: 'next', to: 'result' },
+  { preset: 'fail', action: 'retry', to: 'term' },
+];
+test('flow protest rejected unlock', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of REJECT_PRESETS) {
+    await app.open(`${PAGE}?screen=protest&preset=${t.preset}`);
+    await waitReady(browser);
+    const r = await browser.evaluate((action) => {
       const g = globalThis.Dopa.ui.game;
-      const b = document.querySelector('#app [data-primary][data-action="next"]');
-      b.click();
-      const after = g.current();
-      b.click();
-      return after === g.current();
-    });
-    expect.soft(twice, `${name}：「次へ」を続けて2回押しても進むのは1回`).toBe(true);
+      const orig = g.act;
+      let calls = 0;
+      g.act = function (data, a, opts) {
+        calls += 1;
+        if (calls === 1) return { ok: false, reason: 'e2e の確かめ' };
+        return orig.call(this, data, a, opts);
+      };
+      try {
+        const b = document.querySelector(`#app [data-primary][data-action="${action}"]`);
+        if (!b) return null;
+        const s0 = g.current();
+        b.click();
+        const s1 = g.current();
+        b.click();
+        const s2 = g.current();
+        return { calls, rejectedStays: s1 === s0, moved: s2 !== s0, phase: s2.state.phase };
+      } finally {
+        g.act = orig;
+      }
+    }, t.action);
+    expect.soft(r, `protest:${t.preset}：rejected のあと、もう一度押すと進む`).toEqual({ calls: 2, rejectedStays: true, moved: true, phase: t.to });
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);

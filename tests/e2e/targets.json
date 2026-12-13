@@ -180,6 +180,10 @@
   "preset": "fail"
  },
  {
+  "screen": "protest",
+  "preset": "last"
+ },
+ {
   "screen": "promote",
   "preset": null
  },
@@ -206,6 +210,10 @@
  {
   "screen": "injury",
   "preset": "stop"
+ },
+ {
+  "screen": "injury",
+  "preset": "training"
  },
  {
   "screen": "transfer",
