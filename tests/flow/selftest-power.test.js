@@ -7,6 +7,10 @@
 // その項目を不合格にすることを、実際にブラウザで確かめる。違反を入れないコピーが合格することも見る（対照）。
 //
 // - ブラウザは tools/shot.mjs を通して起動する（--dist で一時コピーを開く。CLAUDE.md「外部通信の禁止」）
+// - 開く画面は、`?screen=` なしで出る入口の画面（docs/api.md 9節「`?screen=` がないときに出す画面は title」）。
+//   撮る対象の一覧（tests/e2e/targets.json。e2e の持ち場）の最初の画面には頼らない：画面を消す・名前を変える回で、
+//   e2e が一覧を作り直すまで必ず落ちていた（T-201 の気づき、PO の宿題）。tools/shot.mjs はいつも `?screen=名前` を付けるので、
+//   一時コピーの先頭で、アプリが読む引数から `screen` だけを落とし、`?screen=` なしで開いたのと同じにする（openWithoutScreen）
 // - 違反は、自己テストが走る直前（ui.runSelfTest の入口）に #app へ足す。画面の描き方が変わっても効く
 // - 違反の要素は、見た目に出ないもの（透明、1px）にしてある。どれも「数字が合わない」ことだけを作る
 // - Chrome がない環境では、確かめられないので skip にする（合格ではない。tools/gate.mjs の表に skip の件数が出る）
@@ -25,6 +29,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const PAGE = path.join(ROOT, 'dist', 'index.test.html');
 const SHOT = path.join(ROOT, 'tools', 'shot.mjs');
 const SIZE = '360x640';
+// 入口の画面の名前。`?screen=` なしで出る画面（docs/api.md 9節）。shot.mjs に渡す名前と、出た画面の照合に使う
+const HOME = 'title';
 const NO_CHROME = 2; // tools/shot.mjs の「Chrome がない・道具の失敗」
 
 // 違反の入れ方：add(タグ, CSS, 属性, 文字) を呼ぶ式。期待：不合格になるはずの自己テストの項目名
@@ -38,6 +44,30 @@ const CASES = [
   { key: 'nowrap', item: '1行の文字が折れていない', what: '折れた data-nowrap', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-nowrap': '' }, 'ああああああああ')" },
   { key: 'name', item: '名前が1行で枠に収まる', what: '2行になった data-name', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-name': '' }, 'ああああああああ')" },
 ];
+
+// 一時コピーの先頭で、アプリから見て `?screen=` が無いことにする。
+// tools/shot.mjs は URL が自分の渡したものと違うと「開けていない」とみなす（location.href を照合する）ので、
+// history.replaceState で URL を書き換えることはできない。代わりに URLSearchParams を包み、`screen` だけを落とす
+// （アプリは `new URLSearchParams(location.search)` で引数を読む。src/ui/app.js）。ほかの引数（selftest など）は残す。
+// アプリの読み方が変わって効かなくなったら、対照の下の照合（home-check.js）が落ちて気づく
+function openWithoutScreen(html) {
+  const head = html.indexOf('<head>');
+  assert.ok(head >= 0, 'dist/index.test.html に <head> がない');
+  const at = head + '<head>'.length;
+  const script = `<script>
+(function () {
+  var Original = globalThis.URLSearchParams;
+  globalThis.URLSearchParams = function (init) {
+    var q = new Original(init);
+    q.delete('screen');
+    return q;
+  };
+  globalThis.URLSearchParams.prototype = Original.prototype;
+})();
+</script>
+`;
+  return html.slice(0, at) + script + html.slice(at);
+}
 
 function inject(html, js) {
   const script = `<script>
@@ -64,9 +94,9 @@ function inject(html, js) {
   return html.slice(0, at) + script + html.slice(at);
 }
 
-function shot(file, out, screen) {
+function shot(file, out, extra) {
   return new Promise((resolve) => {
-    execFile(process.execPath, [SHOT, screen, '--dist', file, '--out', out, '--sizes', SIZE, '--no-presets', '--no-extra'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(process.execPath, [SHOT, HOME, '--dist', file, '--out', out, '--sizes', SIZE, '--no-presets', '--no-extra'].concat(extra || []), { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
       resolve({ status: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: `${stdout}${stderr}` });
     });
   });
@@ -84,16 +114,25 @@ function prepare() {
   if (!prepared) prepared = (async () => {
     const b = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'build.mjs')], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(b.status, 0, `ビルドできない：${b.stdout}${b.stderr}`);
-    const html = fs.readFileSync(PAGE, 'utf8');
-    // 開く画面は、撮る対象の一覧の最初のもの（画面が入れ替わっても追従する）
-    const screen = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'e2e', 'targets.json'), 'utf8'))[0].screen;
+    const html = openWithoutScreen(fs.readFileSync(PAGE, 'utf8'));
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dopa-selftest-power-'));
     fs.writeFileSync(path.join(dir, 'control.html'), html);
-    control = await shot(path.join(dir, 'control.html'), path.join(dir, 'shots-control'), screen);
+    // 対照だけ、アプリが `?screen=` なし（ui.params.screen が null）として開き、入口の画面を出していることも確かめる（--eval。{ ok: false } なら不合格）
+    fs.writeFileSync(
+      path.join(dir, 'home-check.js'),
+      `(function () {
+  var app = document.getElementById('app');
+  var asked = globalThis.Dopa && globalThis.Dopa.ui && globalThis.Dopa.ui.params ? globalThis.Dopa.ui.params.screen : undefined;
+  var shown = app ? app.getAttribute('data-screen') : null;
+  var unknown = app ? app.getAttribute('data-screen-unknown') : null;
+  return { ok: asked === null && shown === ${JSON.stringify(HOME)} && unknown === null, askedScreen: asked, shown: shown, unknown: unknown };
+})()`
+    );
+    control = await shot(path.join(dir, 'control.html'), path.join(dir, 'shots-control'), ['--eval', path.join(dir, 'home-check.js')]);
     if (control.status !== 0) return; // Chrome がない（skip）か、対照が落ちた（下のテストが不合格にする）
     await Promise.all(CASES.map(async (c) => {
       fs.writeFileSync(path.join(dir, `${c.key}.html`), inject(html, c.js));
-      got[c.key] = await shot(path.join(dir, `${c.key}.html`), path.join(dir, `shots-${c.key}`), screen);
+      got[c.key] = await shot(path.join(dir, `${c.key}.html`), path.join(dir, `shots-${c.key}`));
     }));
   })();
   return prepared;

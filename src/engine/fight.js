@@ -159,6 +159,18 @@
     return { value, parts };
   };
 
+  // 相手の試合力の真ん中の値（T-202 の E1。乱数を引かない）。
+  // opponentPower が乱数を使うのは最後のばらつき（between）だけなので、そこに範囲の真ん中を返す
+  // 使い捨ての代わりを渡す。ばらつきは ±opponentJitter で左右対称なので、真ん中は 0
+  const CENTER = {
+    between(min, max) {
+      return (min + max) / 2;
+    },
+  };
+  fight.opponentCenter = function (ctx) {
+    return fight.opponentPower(CENTER, Object.assign({}, ctx, { opponentStyle: null })).value;
+  };
+
   fight.makeOpponent = function (rng, ctx) {
     const styleKey = rng.pick(Dopa.config.styles).key;
     const power = fight.opponentPower(rng, Object.assign({}, ctx, { opponentStyle: null }));

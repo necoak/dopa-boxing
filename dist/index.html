@@ -637,6 +637,7 @@ conditions: [
 { key: 'declined', note: '劣化で総合がピーク時より15以上下がった', dropFromPeak: 15 },
 ],
 hopelessRate: 0.05,
+hopelessTerms: 2,
 },
 
 
@@ -1054,6 +1055,34 @@ const GIVEN = ['一真', '隼人', '拳正', '剛', '勇気', '大地', '誠', '
 
 boxer.randomName = function (rng) {
 return rng.pick(FAMILY) + rng.pick(GIVEN);
+};
+
+function gcd(a, b) {
+while (b) {
+const t = a % b;
+a = b;
+b = t;
+}
+return a;
+}
+
+
+
+
+
+
+
+boxer.nameAt = function (seed, n) {
+const count = FAMILY.length * GIVEN.length;
+const k = Number.isInteger(n) && n >= 0 ? n : 0;
+const r = Dopa.rng.create(Dopa.rng.toSeed('suggestName:' + seed));
+const start = r.int(count);
+const steps = [];
+for (let s = 1; s < count; s += 1) if (gcd(s, count) === 1) steps.push(s);
+const step = steps.length ? r.pick(steps) : 1;
+const index = (start + ((k % count) * step) % count) % count;
+const name = FAMILY[Math.floor(index / GIVEN.length)] + GIVEN[index % GIVEN.length];
+return Array.from(name).slice(0, Dopa.config.create.nameMaxLength).join('');
 };
 
 
@@ -1747,6 +1776,18 @@ value += jitter;
 parts.jitter = jitter;
 
 return { value, parts };
+};
+
+
+
+
+const CENTER = {
+between(min, max) {
+return (min + max) / 2;
+},
+};
+fight.opponentCenter = function (ctx) {
+return fight.opponentPower(CENTER, Object.assign({}, ctx, { opponentStyle: null })).value;
 };
 
 fight.makeOpponent = function (rng, ctx) {
@@ -2893,6 +2934,8 @@ lossStreak: 0,
 noWinTerms: 0,
 lastResults: [],
 refusals: 0,
+
+hopelessTerms: 0,
 winAfterRefusal: false,
 classChanges: 0,
 };
@@ -3898,6 +3941,12 @@ return;
 }
 
 
+
+
+const hopeNow = Dopa.career.titleHopeChance(st, mode);
+c.hopelessTerms = hopeNow < config.career.advice.hopelessRate ? (c.hopelessTerms || 0) + 1 : 0;
+
+
 const promo = Dopa.career.promotion(st);
 if (promo) {
 c.classKey = promo.to;
@@ -4402,7 +4451,93 @@ evaluation: u().round(Dopa.career.evaluation(st), 2),
 view.progress = Dopa.career.progress(st);
 }
 view.choices = buildChoices(st);
+
+view.seniorBonus = u().round(st.seniorBonus || 0, 4);
+view.condition = conditionOf(st);
+if (st.phase === 'advice' && view.current) Object.assign(view.current, adviceExtras(st, view.current));
 return view;
+};
+
+
+function conditionOf(st) {
+const config = cfg();
+if (!st.career || st.ending) return [];
+const p = st.pending;
+const out = [];
+
+
+const amateur = st.career.classKey === 'highschool' && !st.career.retake;
+if (p.injuryLabel) {
+const def = config.injury.severity.find((s) => s.label === p.injuryLabel);
+
+out.push({
+key: 'injury',
+severity: def ? def.key : null,
+label: p.injuryLabel,
+trainingRate: p.trainingRate,
+noFight: !amateur && !!p.noFight,
+});
+}
+if (p.handInjury && !amateur) out.push({ key: 'hand', noFight: true });
+if (st.career.retake) out.push({ key: 'retake', noFight: true });
+if (p.classChangeTerm) out.push({ key: 'classChange', trainingRate: config.classShift.changeTrainingRate });
+if (p.transferTerm) out.push({ key: 'transfer', trainingRate: config.gymTransfer.trainingRate });
+return out;
+}
+
+
+function adviceExtras(st, current) {
+const config = cfg();
+const champion = !!current.champion;
+const refusals = st.career.refusals;
+const rate = config.training.distrustRate;
+return {
+hopeless: !champion && (st.career.hopelessTerms || 0) >= config.career.advice.hopelessTerms,
+trustRate: u().round(Math.pow(rate, refusals), 4),
+trustRateIfRefused: u().round(Math.pow(rate, refusals + 1), 4),
+leavesIfRefused: !champion && refusals + 1 >= config.career.advice.maxRefusals,
+};
+}
+
+
+
+
+function titleOdds(st, kindKey, titleKey) {
+const config = cfg();
+if (!titleKey || !kindKey) return {};
+const kind = Dopa.fight.kind(kindKey);
+const opponent = Dopa.fight.opponentCenter({
+kindKey,
+weightClass: st.boxer.weightClass,
+titleKey,
+defenses: st.career.defenses,
+ranked: st.career.ranked,
+rankPos: st.career.rankPos,
+gymRank: st.gym.rank,
+shift: st.boxer.shift,
+mode: modeOf(st),
+});
+const own = Dopa.fight.ownPower({
+abilities: st.abilities,
+style: st.boxer.style,
+perks: st.perks,
+seniorBonus: st.seniorBonus,
+zoneActive: false,
+shift: st.boxer.shift,
+rounds: kind.rounds,
+big: !!kind.big,
+}).value;
+const diff = own - opponent;
+return {
+chance: u().round(u().logistic(diff, config.fight.logisticScale), 3),
+strength: strengthLabel(diff),
+};
+}
+
+
+engine.suggestName = function (state, n) {
+const seed = state && state.seed !== undefined ? state.seed : 1;
+return Dopa.boxer.nameAt(seed, n);
 };
 
 function buildChoices(st) {
@@ -4461,9 +4596,22 @@ def.hasRank && Dopa.gym.secondOrBetterChance(c.key, total, stage) < config.gymSe
 };
 });
 case 'titleChoice': {
-const out = [{ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses }];
+
+const out = [
+Object.assign(
+{ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses },
+titleOdds(st, 'defense', st.career.title)
+),
+];
 const next = Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next;
-if (next) out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next });
+if (next) {
+out.push(
+Object.assign(
+{ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next },
+titleOdds(st, Dopa.career.titleDef(next).fight, next)
+)
+);
+}
 if (st.career.classChanges < config.classShift.maxChanges) out.push({ key: 'changeClass', label: '階級を変える' });
 if (Dopa.career.canHonorablyRetire(st)) out.push({ key: 'retire', label: '勇退する' });
 return out;

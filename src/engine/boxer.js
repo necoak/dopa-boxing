@@ -17,6 +17,34 @@
     return rng.pick(FAMILY) + rng.pick(GIVEN);
   };
 
+  function gcd(a, b) {
+    while (b) {
+      const t = a % b;
+      a = b;
+      b = t;
+    }
+    return a;
+  }
+
+  // 「おまかせ」ボタンに入れる名前（T-202 の E5。docs/api.md 3節 suggestName）。
+  // randomName と同じ姓と名の組み合わせから、シードと n だけで決める。state の乱数は使わない
+  // （ここで作る乱数は、シードから作った使い捨てのもの）。
+  // 組み合わせ（姓 × 名）に通し番号を振り、番号 = (始まり + n × 歩幅) を組み合わせの数で割った余り にする。
+  // 歩幅は組み合わせの数と互いに素なので、n が1周（組み合わせの数）するまで同じ名前は出ない。
+  // とくに隣り合う n では必ず違う名前になる（姓の頭の字がどれも違うので、違う組み合わせは違う文字列）
+  boxer.nameAt = function (seed, n) {
+    const count = FAMILY.length * GIVEN.length;
+    const k = Number.isInteger(n) && n >= 0 ? n : 0;
+    const r = Dopa.rng.create(Dopa.rng.toSeed('suggestName:' + seed));
+    const start = r.int(count);
+    const steps = [];
+    for (let s = 1; s < count; s += 1) if (gcd(s, count) === 1) steps.push(s);
+    const step = steps.length ? r.pick(steps) : 1;
+    const index = (start + ((k % count) * step) % count) % count;
+    const name = FAMILY[Math.floor(index / GIVEN.length)] + GIVEN[index % GIVEN.length];
+    return Array.from(name).slice(0, Dopa.config.create.nameMaxLength).join('');
+  };
+
   // 名前を整える。全角8文字まで、制御文字は落とす（企画書「プレイヤーが決めるもの」）
   boxer.cleanName = function (name, rng) {
     let text = typeof name === 'string' ? name : '';
