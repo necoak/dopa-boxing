@@ -1026,7 +1026,9 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 
 ## M3 統合と保存
 
-計画：PM（2026-12-13。M2 の記録〔M2 の割り当て表の回55〕のときの下ごしらえ。D-084）。**まだ始めていない。** 次のセッションの PO が、下の「PO の判断が要ること（M3）」に返事をしてから、「割り当て表（M3）」の回の順に起動する。回4 の pm が、PO の返事を完了条件と `docs/api.md` に写す。
+計画：PM（2026-12-13。M2 の記録〔M2 の割り当て表の回55〕のときの下ごしらえ。D-084）。PO の返事（D-085）を、回4 の PM が完了条件・割り当て表・`docs/api.md` に写した（2026-12-13。D-086・D-087）。
+
+**状態（2026-12-13、回4 の PM の時点）**：回1〜3 は済み（T-306 は qa の合格〔`docs/qa/log.md` の 2026-12-13 の行〕で、コミット d739e9e）。回4（M3 の約束を `docs/api.md` に）は PM が書き終えた。`docs/api.md`・`docs/decisions.md`・このファイルの回4 の分は、回7 で PO が T-307 と一緒にコミットする。**次は回5（T-307、dev-engine）**。下の「タスクごとの完了条件」と「割り当て表（M3）」は、PO の返事を写した決まった形。
 
 M3 の完了条件（`docs/dev-plan.md` 4節）：通しプレイの自動テスト1万回で例外がない。保存と読み込みが往復できる。localStorage が使えなくても遊べる。
 
@@ -1039,17 +1041,17 @@ M3 の完了条件（`docs/dev-plan.md` 4節）：通しプレイの自動テス
 | 1 | T-301「本物のエンジンとつなぐ」は M2 で済んだ（M2 の画面は最初から本物のエンジンで作った） | D-048 (3)、M2 の「PO の判断が要ること」の3 | T-301 は取り消し（下のタスクの一覧） |
 | 2 | **localStorage の読み書き**：名鑑への保存、名鑑の削除を保存に反映、先輩選択に保存した選手を渡す（`game.begin` が `create` の `saved` と `data.saved` に入れる）、読めないデータの控え（`dopaken.v1.bak`）、`?seed=` 付きでは保存しない、上限（`config.storage.maxBoxers`）を超えても保存して名鑑で削除を促す。**読み書きは必ず try/catch**（`CLAUDE.md`「コードの決まり」、`docs/api.md` 8節）。M2 の結果カード・名鑑は保存に触らない | M2 の「作らないもの」、T-215・T-216 の完了条件、`docs/api.md` 8節、`src/engine/config.js` の `storage` | T-302（画面）と T-304（e2e） |
 | 3 | **「前回と同じ設定で」の中身**（`dopaken.v1.last`。M2 の `title:returning` は見本の中だけ） | 企画書3節・17節、M2 の「PM が決めたこと」の4・6 | T-309 |
-| 4 | 効果音の設定（`dopaken.v1.sound`）。M2 の「作らないもの」では T-302 と書いていた | M2 の「M2 で作るもの・作らないもの」 | M4 の T-403 に移す（音が M4 までないので、設定だけ先に作っても確かめられない。PM の案。「PO の判断が要ること（M3）」の4） |
-| 5 | 保存の記録に `rankHistory`（ランキングの推移）を入れるか。企画書18節「保存する選手データ」の経歴（毎期の序列・全試合の結果・ランキングの推移・怪我の履歴）も、いまの記録には入っていない | D-076 (3)、T-227 の qa、企画書18節 | T-307（PM の案：`rankHistory`・全試合・怪我の履歴を入れる。毎期の序列はエンジンが持っていないので入れない。「PO の判断が要ること（M3）」の1） |
-| 6 | `view.result` の `rankHistory`・`fights` に期の呼び方がない（結果カードのランキングの推移は時期なしで並べている） | T-215 の qa の課題5 | T-307（`termLabel` を足す）、T-308（結果カードに出す） |
+| 4 | 効果音の設定（`dopaken.v1.sound`）。M2 の「作らないもの」では T-302 と書いていた | M2 の「M2 で作るもの・作らないもの」 | M4 の T-403 に移す（音が M4 までないので、設定だけ先に作っても確かめられない。**D-085 (4) で決まった**） |
+| 5 | 保存の記録に `rankHistory`（ランキングの推移）を入れるか。企画書18節「保存する選手データ」の経歴（毎期の序列・全試合の結果・ランキングの推移・怪我の履歴）も、いまの記録には入っていない | D-076 (3)、T-227 の qa、企画書18節 | T-307 の E27（**D-085 (1) で決まった**：`rankHistory`・全試合・怪我の履歴を入れる。毎期の序列はエンジンが持っていないので入れない。企画書18節の表との突き合わせは M5 の T-502） |
+| 6 | `view.result` の `rankHistory`・`fights` に期の呼び方がない（結果カードのランキングの推移は時期なしで並べている） | T-215 の qa の課題5 | T-307（E28：`termLabel` を足す）、T-308（結果カードに出す） |
 | 7 | M2 の本物の起動は `create` に `saved` を渡さないので、称号「最高総合更新」「連勝記録更新」がどの結果カードにも出る（ドクターストップの選手にも） | T-215 の qa の課題4、T-219 の qa、`docs/api.md` 8節 | T-302（`begin` が保存を読んで渡せば直る。完了条件に入れた） |
-| 8 | `config.career.ranking` に「圏外」の名前つきの言い方がない（結果カードは `stages` の先頭を引いている。nit） | T-215 の qa | T-307 |
+| 8 | `config.career.ranking` に「圏外」の名前つきの言い方がない（結果カードは `stages` の先頭を引いている。nit） | T-215 の qa | T-307（E29：`config.career.ranking.unrankedLabel`） |
 | 9 | 画面に置いた「キーごとに決まった文」：移籍の話の「話が来たわけ」（`screen-transfer.js` の `reasonText`。`proDebut`・`classA`・なし）、怪我の知らせの導入の文（`screen-injury.js`。`fight`・`training`・なし）、プロテストの結果の札（`screen-protest.js`。合格・免除・不合格） | M2 の申し送り「PM（回55）」の行、D-059 | T-307（config に足す）、T-308（画面を切り替える）。言葉は今の画面の文と同じにするので、見た目は変わらない（D-083） |
 | 10 | T-221 の qa の小さな課題3件：`screen-gym.js`（「エース N%・二番手以上 N%」）・`screen-gymrank.js` の文の中の立場の名前が `config.gymRank` の `label` と二重、`screen-weight.js` の `penaltyText` のつなぎの言葉（「怪我」「相手が手ごわくなる」「ペナルティなし」）が画面にある、`selftest-seniors.js` が王座に届かない最高位の表示名を config と突き合わせていない | M2 の申し送り「PM（回55）」の行 | T-307（`penaltyText` の言葉を config に）、T-308（立場の名前を config から引く、`penaltyText` を切り替える、`selftest-seniors.js` に突き合わせを足す）（D-083） |
-| 11 | 局面 `proTest` で `view.boxer.label`（期の呼び方）が「高4春」になる。画面は `view.career.classLabel` を出して避けている | T-212 の qa、`docs/api.md` 4節 | M3 では直さない（PM の案。直すと view の値の意味が変わるので約束の変更になり、シニアPMへの相談が要る。画面には出ていない）。M5 の T-502 で見直す（「PO の判断が要ること（M3）」の5）。T-307 の `termLabel` はこのずれを持ち込まない作りにする |
-| 12 | 通しのテスト `tests/e2e/through.e2e.mjs` のシード（`PRIMARY_END` と寄り道）を探す道具を `tests/e2e/` に置く（T-218 で e2e が作業フォルダの外に作った search.cjs） | D-079 (2) | T-306（M3 の最初の回。わざと小さいタスク） |
-| 13 | `?sim` の画面（企画書18節の MVP） | D-048 (1)、企画書18節 | T-305 |
-| 14 | 通しプレイの自動テスト1万回（M3 の完了条件） | `docs/dev-plan.md` 4節 | T-303 |
+| 11 | 局面 `proTest` で `view.boxer.label`（期の呼び方）が「高4春」になる。画面は `view.career.classLabel` を出して避けている | T-212 の qa、`docs/api.md` 4節 | M3 では直さない（**D-085 (5) で決まった**。直すと view の値の意味が変わるので約束の変更になり、シニアPMへの相談が要る。画面には出ていない）。M5 の T-502 で見直す。T-307 の `termLabel` は期の番号で決め、このずれを持ち込まない（`docs/api.md` 7節 E28） |
+| 12 | 通しのテスト `tests/e2e/through.e2e.mjs` のシード（`PRIMARY_END` と寄り道）を探す道具を `tests/e2e/` に置く（T-218 で e2e が作業フォルダの外に作った search.cjs） | D-079 (2) | **済み**（T-306。`tests/e2e/seeds/`〔search.mjs・primary.mjs・tables.mjs・primary.check.mjs・seeds.config.mjs〕。qa の合格 2026-12-13、コミット d739e9e）。qa が残した課題は、下の「検証の回の共通の指示（M3）」に写した |
+| 13 | `?sim` の画面（企画書18節の MVP） | D-048 (1)、企画書18節 | T-305（人数と表の中身は D-085 (7)） |
+| 14 | 通しプレイの自動テスト1万回（M3 の完了条件） | `docs/dev-plan.md` 4節 | T-303（検証は、書いた起動とは別に起動した qa。D-085 (6)） |
 | 15 | e2e の全部の回しが約18分 | D-079 (3) | 検証の回の e2e は `--grep`・`--target` で絞ってよい。qa は `node tools/gate.mjs`（e2e の全部を含む）を回す |
 | 16 | `docs/backlog.md` の「M1 の結果」の節の数字が T-117 の時点のまま | `docs/status.md` R7 | M2 の記録で、その節に「いまの値は `docs/status.md` の表」と注記した |
 
@@ -1063,13 +1065,27 @@ M4・M5 に回したものは、それぞれの節の頭（「M4 に持ち越す
 
 T-305 のあと `listScreens()` は23個。いまある「22個」を数えるテスト（あれば）は、それぞれの持ち主が直す（T-305 の完了条件）。
 
+見本の名前（M3 で足すもの。D-085 (2)・(3)・(7) で決まった。どの見本も開くたびに同じ見た目〔K3〕）：
+
+| 画面:見本 | 状態 | タスク |
+| --- | --- | --- |
+| `result:not-saved` | 名鑑に残る形の選手だが、保存できなかった（`data.saveStatus` が `'failed'`）。名鑑に残らないわけの1行が出る | T-302 |
+| `book:no-storage` | 保存が使えない（`data.unavailable`）。0人の文と、保存が使えない1行 | T-302 |
+| `weight:last` | 「前回と同じ設定で」で始めたゲームの階級選択。前回の階級のカードに「前回」の印 | T-309 |
+| `seniors:last` | 同じく先輩選択。前回連れていった先輩（保存した選手にいる人）のカードに印 | T-309 |
+| `gym:last` | 同じくジム選択。前回と同じ種類のジムのカードに印 | T-309 |
+| `sim` | `?sim` の画面の既定（回す前。人数は既定の 5000 を選んでいる） | T-305 |
+| `sim:done` | 決まった小さな人数で回し終えた表 | T-305 |
+
+`title:returning`（M2 からある）は、T-309 で中身が本物になるが、見た目は変えない。
+
 ### タスクの一覧
 
 | ID | 内容 | 担当 | 状態 |
 | --- | --- | --- | --- |
 | T-301 | 本物のエンジンとつなぐ | dev-ui | 取り消し（M2 で済んだ。D-048 (3)・D-084） |
 | T-306 | 通しのテストのシード探しの道具を `tests/e2e/` に置く（D-079 (2)。M3 の最初のタスク。わざと小さい） | e2e | 完了 |
-| T-307 | 保存の記録と結果カードに足す、画面に置いた文を config に（足すだけ。E27〜E30） | dev-engine | 未着手 |
+| T-307 | 保存の記録と結果カードに足す、画面に置いた文を config に（足すだけ。E27〜E31。`docs/api.md` 7節） | dev-engine | 作業中 |
 | T-303 | 通しプレイの自動テスト1万回（`tests/flow/`。保存の往復を含む） | qa | 未着手 |
 | T-308 | 画面を T-307 の言葉に切り替える、T-221 の小さな課題、結果カードのランキングの推移に期の呼び方 | dev-ui | 未着手 |
 | T-302 | localStorage への保存と読み込み（結果カードで保存、名鑑、削除、先輩選択に渡す、控え、`?seed=` では保存しない） | dev-ui | 未着手 |
@@ -1078,11 +1094,13 @@ T-305 のあと `listScreens()` は23個。いまある「22個」を数える�
 | T-305 | `?sim` の画面 | dev-ui | 未着手 |
 | T-310 | M3 の総合検証（M3 の完了条件との突き合わせ） | qa | 未着手 |
 
-### タスクごとの完了条件（下書き。回4 の pm が PO の返事を写して決める）
+### タスクごとの完了条件（回4 で、PO の返事 D-085 を写して決めた。D-087）
 
-画面のタスクは、ここに書いた条件に加えて、M2 の共通の完了条件 K1〜K10 を満たす。【動き】は、検証の回で e2e が `tests/e2e/` のテストにし、qa がそれを読んで判定する。
+画面のタスクは、ここに書いた条件に加えて、M2 の共通の完了条件 K1〜K10 を満たす。【動き】は、検証の回で e2e が `tests/e2e/` のテストにし、qa がそれを読んで判定する。名前と口は `docs/api.md`（回4 の追記。7節「M3 で足すもの」、8節「M3 で足すもの」、9節「`?sim` の画面」と目印）が正。
 
 #### T-306 通しのテストのシード探しの道具（e2e）
+
+**済み**（qa の合格 2026-12-13、コミット d739e9e。`tests/e2e/seeds/`）。qa が残した課題3つは、下の「検証の回の共通の指示（M3）」に写した。
 
 新しい体制・セッションの最初のタスクなので、わざと小さくしてある（計画 → 実装 → 検証 → コミットが1回通ることと、`npm run e2e -- --check` が OK と出ることを先に確かめる）。
 
@@ -1095,51 +1113,61 @@ T-305 のあと `listScreens()` は23個。いまある「22個」を数える�
 
 #### T-307 保存の記録と結果カードに足す、画面に置いた文を config に（dev-engine）
 
-中身は下の「T-307 でエンジンに足すもの」（E27〜E30）。回4 の pm が `docs/api.md` に書いたものが正。
+中身は `docs/api.md` 7節の「M3 で足すもの（E27〜E31）」と 8節の「M3 で足すもの」の保存の記録の形（回4 で書いた。これが正）。下の「T-307 でエンジンに足すもの」は、その要約。
 
-触ってよいファイル：`src/engine/`、`tests/engine/`、`tests/helpers/`。見た目を変える画面：なし。
+触ってよいファイル：`src/engine/`、`tests/engine/`、`tests/helpers/`（`tools/sim.mjs` は触らない。E31 は `src/engine/sim.js` の `stats` に足すだけ）。見た目を変える画面：なし。
 
-1. 足すだけ。**乱数を引かない。乱数の進み方・イベント・state は変えない**（足すのは config、`view.result`〔と `state.result`〕、`Dopa.save.toRecord` の記録だけ）。T-202・T-220 の指紋が変わらない（変わったら取り直さずに報告に書く）
-2. E27：保存の記録に足した項目が、引退の時の state の写しと同じ。足した項目のない記録（M2 までの形）も `Dopa.save.parse`・`isValid`・`summary` が読める（形の版は変えない）
-3. E28：`view.result` の `rankHistory`・`fights` の全部の行に `termLabel` があり、その期の `view.boxer.label` と同じ言い方（高校の期は「高N春／秋」、プロは「N歳 春／秋」）。局面 `proTest` の「高4春」のずれ（M3 の持ち越しの11）を持ち込まない（期の番号で決める）
-4. E29・E30：言葉は今の画面の文と1文字も違わない（T-308 で画面を切り替えても基準画像が変わらないための前提）。言葉を2か所に書かない（元の値から config の中で作れるものは作る）
-5. `tests/engine/` にテストがある（足した項目の形と中身、古い形の記録を読めること、言葉が元の値から作られていること）
-6. `node tools/sim.mjs` が 17/17 で、表の数字が `docs/status.md` の表と同じ。ゲートは `node tools/gate.mjs --shot`（バランスを含む。e2e は回さない）。画面のファイルと `tests/e2e/` に触っていない
+1. 足すだけ。**乱数を引かない。乱数の進み方・イベント・state は変えない**（足すのは config、`view.result`〔と、同じものが入る `state.result`〕、`Dopa.save.toRecord` の記録、`Dopa.sim.stats` の戻り値だけ）。T-202・T-220 の指紋が変わらない（変わったら取り直さずに報告に書く）
+2. E27：保存の記録の `rankHistory`・`fights`・`injuries` が、同じ state の `view.result` の同じ項目と同じ（`termLabel` を含む）。行は写しで、記録を書き換えても state が変わらない。3つのない記録（M2 までの形）も `Dopa.save.parse`・`isValid`・`summary` が読める（形の版は 1 のまま）。ドクターストップの引退は今までどおり `null`
+3. E28：`view.result` の `rankHistory`・`fights`・`injuries` の全部の行に `termLabel` があり、期の番号だけから作られている（高校の期〔`term` が `config.career.highschoolTerms` より小さい〕は「高N春／秋」、それより後は「N歳 春／秋」）。プロの期では、その期の `view.boxer.label` と同じ文字。局面 `proTest` の期（いまは期 6〜8）の行は年齢の呼び方で、`view.boxer.label` の「高4春」のずれ（M3 の持ち越しの11）を持ち込まない。作り方はエンジンの中で1か所
+4. E29：`config.career.ranking.unrankedLabel` が「圏外」で、`stages` の先頭から config の中で作られている
+5. E30：`config.gymTransfer.reasonLabels`・`config.injury.introLabels`・`config.career.proTest.resultLabels`・`config.classShift.penaltyLabels`・`config.classShift.noPenaltyLabel` の言葉が、いまの画面の文（`src/ui/screen-transfer.js` の `reasonText`、`screen-injury.js` の `introOf`、`screen-protest.js` の札、`screen-weight.js` の `penaltyText`）と**1文字も違わない**。`penaltyLabels` の能力名は `config.abilities` から作る（「怪我」は `config.growthParts` から引かずに別に書く）。`config.storage.notSavedLabels`・`unavailableLabel` は `docs/api.md` 7節 E30 の言葉のとおり（新しい言葉）
+6. E31：`Dopa.sim.stats(rows).endingRates` が `config.career.endings` の全部のキーを持ち、`endings[キー] / n` と同じ。空の `rows` で全部 0。いまある項目は変わらない
+7. `tests/engine/` にテストがある（足した項目の形と中身、古い形の記録を読めること、`termLabel` の作り方〔高校の最後の期、プロテストの期、プロの春と秋〕、言葉が元の値から作られていること、`endingRates`）
+8. `node tools/sim.mjs` が 17/17 で、表の数字が `docs/status.md` の表と同じ（`endingRates` を足しても、`tools/sim.mjs` の出す表は変わらない）。ゲートは `node tools/gate.mjs --shot`（バランスを含む。e2e は回さない）。画面のファイルと `tests/e2e/` に触っていない
+
+R6（金満ジムの入門時の目安が「エース0%・二番手以上0%」になる件）の原因の調べ直しは、**このタスクに入れない**（D-087）。原因は T-202 で dev-engine が調べて報告し、M2 の申し送り「M5（T-501）・PM」の行に記録してある（入門時の総合と、高校の期全体に合わせた基準 26 ＋ 金満ジムの `stable.level` 10 との差、`spreadToScale` の傾き。直し方の候補3つ）。直すのは M5 の T-501。
 
 #### T-303 通しプレイの自動テスト1万回（qa）
 
-書くのは qa（1回目の起動）。検証は、書いた起動とは別に起動した qa（2回目の起動）がする（「PO の判断が要ること（M3）」の6）。
+書くのは qa（1回目の起動）。検証は、書いた起動とは別に起動した qa（2回目の起動）がする（D-085 (6)）。
 
 触ってよいファイル：`tests/flow/`。
 
 1. エンジンをランダムな操作（戻る、自分でやめる、王座を獲ったあとの4つの選択、勧告を受ける・断る、移籍する・しない、再受験する・あきらめる、階級を変える・変えない、先輩を連れていく）で、3モード合わせて1万回、作成から引退まで遊ばせ、例外がない・能力が0〜上限・勝＋敗＋分＝試合数・`retired` がちょうど1回・保存されるのはドクターストップ以外だけ
-2. 保存の往復：保存される選手の全部で、`toRecord` → `serialize` → `parse` が同じ記録に戻り（`broken` が0）、`isValid` が真、`summary` が記録の数と合う。保存した選手を先輩に連れていくプレイも最後まで遊べる
+2. 保存の往復：保存される選手の全部で、`toRecord` → `serialize` → `parse` が同じ記録に戻り（`broken` が0。T-307 で足した `rankHistory`・`fights`・`injuries` と `termLabel` も含めて同じ）、`isValid` が真、`summary` が記録の数と合う。保存した選手を先輩に連れていくプレイも最後まで遊べる
 3. 落ちたときにシードとモードと操作の並びがわかる（再現できる）
 4. 時間：`node --test tests/` 全体がどれだけ伸びたかを報告に書く。60秒より伸びるなら、分け方（別のコマンドにする、など）を PO に上げる。**回数を減らして通さない**
 5. わざと壊して確かめる（作業フォルダの外の写しで）：戦績の数を1つずらす、保存の記録の項目を1つ落とす、ドクターストップを保存する → それぞれ落ちる
+6. 保存の記録1人あたりの `serialize` の文字数（中央値と最大）と、上限 `config.storage.maxBoxers` 人分の文字数を報告に書く（E27 で全試合が入って大きくなるため。localStorage の容量の目安と比べるのは PO・PM）
 
 #### T-308 画面を T-307 の言葉に切り替える、T-221 の小さな課題、ランキングの推移に期の呼び方（dev-ui）
 
 見た目を変える画面：なし（言葉が同じなので変わらない見込み。ランキングの推移と王座戦の行は結果カードの最初の1画面の外）。基準画像が変わったら、e2e は更新せず差し戻しに書く。
 
-1. M3 の持ち越しの9：`screen-transfer.js` の `reasonText`、`screen-injury.js` の導入の文、`screen-protest.js` の札の言葉の表を消し、T-307 の config から引く
-2. M3 の持ち越しの10：`screen-gym.js`・`screen-gymrank.js` の文の中の立場の名前を `config.gymRank` の `label` から引く。`screen-weight.js` の `penaltyText` のつなぎの言葉を T-307 の config から引く。`selftest-seniors.js` に、王座に届かない最高位の表示名を `config.career.belowTitleLabels` と突き合わせる項目を足す
-3. 結果カードのランキングの推移と王座戦と防衛戦の行に、期の呼び方（`termLabel`）を出す。圏外の言い方は T-307 の E29 から引く
+1. M3 の持ち越しの9：`screen-transfer.js` の `reasonText`、`screen-injury.js` の `introOf`、`screen-protest.js` の札の言葉の表を消し、`config.gymTransfer.reasonLabels`・`config.injury.introLabels`・`config.career.proTest.resultLabels` から引く（値がないときは `none` のキー）
+2. M3 の持ち越しの10：`screen-gym.js`・`screen-gymrank.js` の文の中の立場の名前を `config.gymRank` の `label` から引く。`screen-weight.js` の `penaltyText` のつなぎの言葉を `config.classShift.penaltyLabels`・`noPenaltyLabel` から引く（`withRate` の見せ方は `docs/api.md` 7節 E30。`Dopa.ui.weightCard.penaltyText` の口と出る文字は変えない）。`selftest-seniors.js` に、王座に届かない最高位の表示名を `config.career.belowTitleLabels` と突き合わせる項目を足す
+3. 結果カードのランキングの推移と王座戦と防衛戦の行に、期の呼び方（`termLabel`）を出す。圏外の言い方は `config.career.ranking.unrankedLabel` から引く
 4. 画面の自己テスト（`selftest-result.js` など）で、期の呼び方が出ていることを確かめる。ゲートは `node tools/gate.mjs --quick --shot`
 
 #### T-302 localStorage への保存と読み込み（dev-ui）
 
-読み書きの置き場（案）：`src/ui/storage.js`（`Dopa.ui.storage`。DOM に触らず node からも読める。localStorage を渡して試せる形）。名前と口は回4 の pm が `docs/api.md` 8節・9節に書く。
+置き場と口は `docs/api.md` 8節の「保存の読み書き」（`src/ui/storage.js`、`Dopa.ui.storage`）と「保存の時と、画面への渡し方」、9節の目印（result の `data-save-note`、book の `data-no-storage`）。`src/ui/order.json` に `storage.js` を足す（`game.js` より先）。
 
-見た目を変える画面（案。名前は回4 で決める）：足す `result:not-saved`（保存できなかった／`?seed=` で保存しないときの1行）、`book:no-storage`（保存が使えないときの1行）。ほかは変えない。
+見た目を変える画面：足す `result:not-saved`、`book:no-storage`（D-085 (3)）。ほかは変えない（保存できたとき・`?screen=` の見本では1行を出さないので、いまの基準画像は変わらない）。
 
-1. 読み込み：`dopaken.v1` を `Dopa.save.parse` で読む。読めない記録があれば（`broken` が1以上）、元の文字列を `dopaken.v1.bak` に写してから、読めた記録だけで続ける。localStorage が使えない（読み書きで例外、`null`）ときは0人として遊べる
-2. 保存：引退して局面 `result` に着いたとき（進行が画面を移して描いたとき。`?screen=` の見本では保存しない）、`view.result.saved` が真なら、`Dopa.save.toRecord` に `createdAt` を足して1回だけ保存する（同じ結果カードを描き直しても二重に保存しない）。上限を超えても保存する（名鑑の上限の知らせで削除を促す。`config.storage` のコメント）。`?seed=` 付きでは保存しない（`docs/api.md` 8節）
-3. 結果カード：保存できなかったとき（localStorage が使えない、書き込みで例外）と `?seed=` で保存しないときは、名鑑に残る形の選手でも、その理由の1行を出す
-4. 名鑑：タイトルから開くと保存を読んで出す（`?screen=book` の既定の状態は、開くたびに同じ見た目のまま＝0人。K3）。「削除」の2回目で保存からも消す。保存が使えないときは、その1行を出す
+| 見本 | 基準画像に見えるべきもの |
+| --- | --- |
+| `result:not-saved` | `result` の既定と同じ結果カードに、名鑑に残らないわけの1行「保存できなかったため、名鑑に残らない」（`config.storage.notSavedLabels.failed`）が最初の1画面に見える。終わり方の行は「名鑑に残る」形のまま。はみ出し・重なりがない。主ボタン「もう一度遊ぶ」 |
+| `book:no-storage` | 名鑑の0人の文と、「ブラウザの保存が使えないため、選手を名鑑に残せない」（`config.storage.unavailableLabel`）の1行。主ボタン「タイトルへ戻る」 |
+
+1. 読み込み（`Dopa.ui.storage.load`）：`dopaken.v1` を `Dopa.save.parse` で読む。読めない記録があれば（`broken` が1以上）、元の文字列を `dopaken.v1.bak` に写してから、読めた記録だけで続ける。読むだけでは `dopaken.v1` を書き換えない。localStorage が使えない（取り出し・読み書きで例外、`null`）ときは0人として遊べる
+2. 保存：引退して局面 `result` に着いたとき（`game.live(data)` が真のとき。`?screen=` の見本では保存しない）、`view.result.saved` が真なら、`Dopa.save.toRecord` に `createdAt` を足して `Dopa.ui.storage.add` に渡す。勇退の `honor` を挟んでも、局面に着いた操作のあとで1回。同じ結果カードを描き直しても、同じ id は二重に保存しない。上限を超えても保存する。`?seed=` 付きでは保存しない（`add` が `'seed'`）
+3. 結果カード：`data.saveStatus` が `'failed'` か `'seed'` のとき（名鑑に残る形の選手だけ）、`config.storage.notSavedLabels` のその1行を出す（`data-save-note`）。`'saved'`・`null` は今の見た目のまま
+4. 名鑑：タイトルの「選手名鑑」は `game.openOutside('book', data)` で、保存を読んだ data で開く（`?screen=book` の既定は0人のまま。K3）。「削除」の2回目で、`data.stored` が真なら保存からも消す。保存が使えないときは `data-no-storage` の1行を出す
 5. 先輩選択：`game.begin` が保存を読み、`create` の `saved` と `data.saved` に渡す（M3 の持ち越しの7：称号「最高総合更新」「連勝記録更新」が、保存した選手の記録と比べて出るようになる）
-6. localStorage の読み書きは全部 try/catch に包む（`CLAUDE.md`）。`src/ui/` のほかの所から localStorage に直接触らない
-7. node から試せるテスト（`tests/build/`）：保存の往復、読めないデータの控え、使えない localStorage、`?seed=`、二重に保存しない、上限を超えた保存
+6. localStorage の読み書きは全部 `Dopa.ui.storage` の中で try/catch に包む（`CLAUDE.md`。localStorage を取り出すことも包む）。`src/ui/` のほかの所から localStorage に直接触らない。どの口も例外と `console.error` を外へ出さない
+7. node から試せるテスト（`tests/build/`。`Dopa.ui.storage.create(backend, opts)` に localStorage に似せたものを渡す）：保存の往復、読めないデータの控え（形の版が違う、JSON でない、記録の一部が壊れている）、M2 までの形の記録、使えない localStorage（`null`、読み書きで例外、容量の超過）、`noSave`（`?seed=`）、二重に保存しない、上限を超えた保存、削除
 8. 【動き】は T-304 の表（e2e が検証の回に書く）。ゲートは `node tools/gate.mjs --quick --shot`
 
 #### T-304 保存まわりの e2e（e2e。T-302 の検証の回で書く）
@@ -1150,51 +1178,71 @@ T-305 のあと `listScreens()` は23個。いまある「22個」を数える�
 
 1. 往復：引退まで遊ぶ → 結果カードに「名鑑に残る」→ タイトル →「選手名鑑」にその選手がいる → ページを読み直してもいる →「削除」の2回目 → 読み直しても消えている
 2. 先輩：保存した選手が、次のゲームの先輩選択に出る
-3. 古い・壊れた保存データ：形の版が違う、JSON でない、記録の一部が壊れている → 例外なく起動し、読めた記録だけが名鑑に出て、元の文字列が `dopaken.v1.bak` に残る
-4. localStorage が使えない（読み書きで例外を投げるようにしたページ）：タイトルから結果カードまで遊べ、結果カードに保存できなかった1行、名鑑に保存が使えない1行が出る。`console.error` と例外がない
-5. `?seed=` 付き：結果カードまで遊んでも保存されない（localStorage が変わらない）
-6. 何も変えずに2回続けて合格
+3. 古い・壊れた保存データ：形の版が違う、JSON でない、記録の一部が壊れている → 例外なく起動し、読めた記録だけが名鑑に出て、元の文字列が `dopaken.v1.bak` に残る。M2 までの形の記録（T-307 の3つの項目がない）も名鑑に出る
+4. localStorage が使えない（読み書きで例外を投げるようにしたページ）：タイトルから結果カードまで遊べ、結果カードに保存できなかった1行（`data-save-note="failed"`）、名鑑に保存が使えない1行（`data-no-storage`）が出る。`console.error` と例外がない
+5. `?seed=` 付き：結果カードまで遊んでも保存されない（localStorage が変わらない）。結果カードに `data-save-note="seed"` の1行が出る
+6. 二重に保存しない：結果カードに着いたあと（勇退の `honor` を挟む道も）、保存は1件だけ
+7. 何も変えずに2回続けて合格
 
 #### T-309 「前回と同じ設定で」（dev-ui）
 
-見た目を変える画面（案。「PO の判断が要ること（M3）」の2 の返事で決める）：`title:returning` は中身が本物になる（見た目は変えない）。案B なら足す `weight:last`・`seniors:last`・`gym:last`（前回の選択の印）。
+案B で決まった（D-085 (2)：抽選の結果まで進め、階級・先輩・ジムの画面で前回と同じものに「前回」の印。選ぶのはプレイヤー）。口は `docs/api.md` 8節の「保存の時と、画面への渡し方」（`writeLast`・`readLast`・`game.beginLast`・`data.last`・「前回」の印・タイトルの `hasLast`）と 9節の目印 `data-last`。
 
-1. ゲームを始めたとき（ジムを選んで1期目に入ったとき）に、モード・名前・スタイル・階級・ジムの種類・先輩の id を `dopaken.v1.last` に保存する（try/catch。`?seed=` では保存しない）
-2. タイトル：前回の設定が読めるときだけ「前回と同じ設定で」を出す（M2 の「PM が決めたこと」の4）。押すと新しいシードで、前回のモード・名前・スタイルで選手作成の抽選まで進む（抽選の結果の画面 `created`。抽選は毎回やり直す。企画書3節）
-3. 案B のとき：階級選択・先輩選択・ジム選択で、前回と同じものが選べるなら「前回」の印を付ける（選ぶのはプレイヤー。消えた先輩、出なかったジムの種類、選べない階級には付けない）
-4. 【動き】タイトル →「前回と同じ設定で」→ `created`（名前とスタイルが前回のもの）。前回の設定がない・読めないときはボタンが出ない
-5. ゲートは `node tools/gate.mjs --quick --shot`
+見た目を変える画面：足す `weight:last`・`seniors:last`・`gym:last`。`title:returning` は中身が本物になるが見た目を変えない。ほかは変えない（`data.last` のないゲームでは印を出さないので、いまの基準画像は変わらない）。
+
+| 見本 | 基準画像に見えるべきもの |
+| --- | --- |
+| `weight:last` | `weight` と同じ階級のカードのうち、前回の階級のカード1枚にだけ「前回」の印。印でカードの高さや並びが崩れない（はみ出し・重なりがない）。どのカードも選んだ状態ではない |
+| `seniors:last` | 保存した選手が出ている先輩選択で、前回連れていった先輩のカードにだけ印（先輩の数が多い状態にする。8文字の名前のカードを含めてよい）。選んだ状態ではない（合計は0のまま） |
+| `gym:last` | ジムの候補のうち、前回と同じ種類のジムのカードにだけ印。2回押しの構えはない |
+
+1. ゲームを始めたとき（`chooseGym` が通ったあと1回）に、モード・名前・スタイル・階級・ジムの種類・先輩の id を `Dopa.ui.storage.writeLast` で `dopaken.v1.last` に保存する（`?seed=` では保存しない。`?screen=` の見本では書かない）
+2. タイトル：`?screen=` なしの起動と `game.toTitle()` のとき、`readLast()` が読めたときだけ「前回と同じ設定で」を出す（M2 の「PM が決めたこと」の4）。押すと `game.beginLast(last)`：新しいシードで、前回のモード・名前・スタイルで選手作成の抽選まで進む（抽選の結果の画面 `created`。抽選は毎回やり直す。企画書3節）
+3. 階級選択・先輩選択・ジム選択で、`data.last` があり、前回と同じものが選べるときだけ「前回」の印（`data-last`）を付ける（選ぶのはプレイヤー。消えた先輩、出なかったジムの種類、選べない階級には付けない）。`begin()`（「はじめる」）で始めたゲームには付けない
+4. 【動き】タイトル →「前回と同じ設定で」→ `created`（名前とスタイルが前回のもの）。前回の設定がない・読めない・形が違うときはボタンが出ない。`?seed=` で遊んだゲームのあとは前回の設定が変わらない
+5. node から試せるテスト（`tests/build/`）：`writeLast`・`readLast` の往復、壊れた・形の違う前回の設定、`noSave`
+6. ゲートは `node tools/gate.mjs --quick --shot`
 
 #### T-305 `?sim` の画面（dev-ui）
 
-見た目を変える画面（案）：足す `sim`（回す前）、`sim:done`（決まった小さな人数で回し終えた表）。
+中身は `docs/api.md` 9節の「`?sim` の画面」（人数 1000・5000・20000、既定 5000、表の中身は D-085 (7)）。E31（`Dopa.sim.stats` の `endingRates`）は T-307 で入っている。
+
+見た目を変える画面：足す `sim`（回す前）、`sim:done`（決まった小さな人数で回し終えた表）。ほかは変えない。
+
+| 見本 | 基準画像に見えるべきもの |
+| --- | --- |
+| `sim` | 見出し、人数のボタン3つ（1000・5000・20000。5000 が選ばれている）、主ボタン「回す」。表はまだない |
+| `sim:done` | モード別（通常・接待・超接待の3行。名前は `config.modes` の `label`）、階級別、ジム別の表。列は人数・王座獲得率・最高位の内訳（国内・環太平洋・世界）・スピン数の中央値。モード別の表に引退の形の割合。数は%で、はみ出し・重なり・折れがない（縦に動く箱の中。最初の1画面に見出しと人数のボタンとモード別の表の頭が見える） |
 
 1. `?sim` で `sim` の画面が開く（`Dopa.ui.params` に `sim` を足す。`?screen=sim` でも開く）。タイトルからは開かない（隠しの入口）
-2. 中身は `Dopa.sim.many` と `Dopa.sim.stats` の値をそのまま出す（`docs/api.md` 2節・9.5節）。モード別・階級別・ジム別の王座獲得率（国内・環太平洋・世界を含む）、スピン数の中央値、引退の形の割合。率を画面で計算し直さない（組ごとに `Dopa.sim.many` を呼ぶ形でよい）
-3. 人数を選べる（案：1000・5000・20000。既定 5000）。回しているあいだも画面が固まらない（小分けにして回す）。進み具合が出る
-4. 見本は開くたびに同じ（`sim:done` は決まったシードと小さな人数）。縦に動いてよい画面（`.scroll`）。主ボタンは「回す」
-5. node で同じ設定の `Dopa.sim` を回した値と、画面の表の値が同じことを確かめるテスト（`tests/build/`）
+2. 中身は `Dopa.sim.many` と `Dopa.sim.stats` の値をそのまま出す（`docs/api.md` 9節「`?sim` の画面」の回し方と表）。率を画面で計算し直さない（引退の形の割合も E31 の `endingRates`）
+3. 人数を選べる（1000・5000・20000。既定 5000）。回しているあいだも画面が固まらない（小分けにして回す）。進み具合が出る
+4. 見本は開くたびに同じ（`sim:done` は決まったシードと小さな人数）。縦に動いてよい画面（`.scroll`）。主ボタンは「回す」。回しているあいだも主ボタンはちょうど1つ
+5. node で同じ設定の `Dopa.sim` を回した値と、`Dopa.ui.sim.tables` の値と、画面の表の値が同じことを確かめるテスト（`tests/build/`）
 6. `listScreens()` が23個になる。「22個」を数えているテストがあれば、持ち主ごとに直す（`tests/build/` は dev-ui、`tests/e2e/` は e2e、`tests/flow/`・`tests/static/` は qa。dev-ui は報告に書く）。`docs/backlog.md` の「画面の名前」は M3 の表に足した
-7. ゲートは `node tools/gate.mjs --quick --shot`
+7. 【動き】`?sim` で開き、人数を選んで「回す」と、進み具合が出て、回し終えると表が出る（e2e は小さい人数で確かめる。重い計算を e2e で全部回さない。小さい人数で回せる入口が要るなら dev-ui が作って報告する）
+8. ゲートは `node tools/gate.mjs --quick --shot`
 
 #### T-310 M3 の総合検証（qa）
 
 1. `node tools/gate.mjs`（バランスを含む全部）が合格
 2. M3 の完了条件の3つ：1万回（T-303）、往復（T-304 の1）、localStorage が使えなくても遊べる（T-304 の4）を、自分で回して確かめる
 3. 全部の見本が e2e の4つの環境で自己テストに合格し、基準画像に過不足がない（M2 の T-219 と同じ突き合わせ）
-4. `src/ui/` から localStorage に触る所が全部 try/catch に包まれ、`Dopa.ui.storage`（か回4 で決めた置き場）の外にない
-5. 見ていないもの（実機で保存が残るか、プライベートブラウズ、ブラウザのデータを消したとき）を `docs/qa/device-check.md` にまとめてある
+4. `src/ui/` から localStorage に触る所が全部 try/catch に包まれ、`Dopa.ui.storage`（`src/ui/storage.js`）の外にない
+5. 見ていないもの（実機で保存が残るか、プライベートブラウズ、ブラウザのデータを消したとき、容量の超過）を `docs/qa/device-check.md` にまとめてある
+6. 通しのテストのシードの道（`npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs`）が4つの環境で合格（M3 で主ボタンまわりの画面が変わったため。下の「検証の回の共通の指示（M3）」）
 
-### T-307 でエンジンに足すもの（`docs/api.md` への追記の下書き。名前は案。回4 の pm が PO の返事に合わせて書く）
+### T-307 でエンジンに足すもの（`docs/api.md` 7節・8節に書いた。名前は決まった。D-086）
 
-どれも足すだけ。**乱数を引かない。乱数の進み方・イベント・state は変えない。**
+どれも足すだけ。**乱数を引かない。乱数の進み方・イベント・state は変えない。** くわしくは `docs/api.md` 7節の「M3 で足すもの」（これが正。下は要約）。
 
-| # | 足すもの（案） | なぜ要るか |
+| # | 足すもの | なぜ要るか |
 | --- | --- | --- |
-| E27 | `Dopa.save.toRecord` の記録に `rankHistory`・`fights`・`injuries`（`state.career.rankHistory`・`state.history.fights`・`state.history.injuries` の写し。E28 の `termLabel` も入る）。`isValid` は新しい項目を必須にしない（ない記録も読める）。形の版（`FORMAT`）は 1 のまま。`summary` は見ない | 企画書18節「保存する選手データ」の経歴。D-076 (3)。M3 の持ち越しの5（毎期の序列はエンジンが持っていないので入れない。入れるなら state に項目が要り、指紋が変わる） |
-| E28 | `view.result.rankHistory[]`・`fights[]`（と E27 の記録の同じ項目）に `termLabel`（その期の呼び方）。`fights[].label` は試合の名前なので、別の名前にする。期の番号から作る（高校の期は「高N春／秋」、それより後は「N歳 春／秋」）。`toResult` の中で作り、state には足さない | 結果カードのランキングの推移を時期つきで出す（T-215 の qa の課題5） |
+| E27 | `Dopa.save.toRecord` の記録に `rankHistory`・`fights`・`injuries`（`view.result` の同じ項目と同じ中身。E28 の `termLabel` も入る）。`isValid`・`summary` は3つを見ない（ない記録も読める）。形の版（`FORMAT`）は 1 のまま | 企画書18節「保存する選手データ」の経歴。D-076 (3)・D-085 (1)。毎期の序列はエンジンが持っていないので入れない |
+| E28 | `view.result` の `rankHistory[]`・`fights[]`・`injuries[]`（と E27 の記録）の全部の行に `termLabel`。期の番号だけから作る（高校の期は「高N春／秋」、それより後は「N歳 春／秋」）。`toResult` の中で作り、state の履歴には足さない | 結果カードのランキングの推移を時期つきで出す（T-215 の qa の課題5）。「高4春」のずれ（持ち越しの11）を持ち込まない |
 | E29 | `config.career.ranking.unrankedLabel`（「圏外」。`stages` の先頭から config の中で作る） | 結果カードが `stages[0]` を引いている所を名前で引く（nit） |
-| E30 | 画面に置いた文を config に：移籍の話の「話が来たわけ」（キーは `view.current.at` の `proDebut`・`classA` と、ないとき）、怪我の知らせの導入の文（`fight`・`training` と、ないとき）、プロテストの結果の札（`pass`・`exempt`・`fail`）、階級のずれのペナルティの項目の言い方（`penalty` のキーごとと「ペナルティなし」。能力名は `config.abilities` から作る） | D-059（キーごとに決まった言葉は config）。M3 の持ち越しの9・10 |
+| E30 | `config.gymTransfer.reasonLabels`（`proDebut`・`classA`・`none`）、`config.injury.introLabels`（`fight`・`training`・`none`）、`config.career.proTest.resultLabels`（`pass`・`exempt`・`fail`）、`config.classShift.penaltyLabels`（`[{ key, label, withRate }]`）・`noPenaltyLabel`、`config.storage.notSavedLabels`（`seed`・`failed`）・`unavailableLabel`（新しい言葉） | D-059（キーごとに決まった言葉は config）。M3 の持ち越しの9・10。保存できなかったときの言い方は T-302 が使う |
+| E31 | `Dopa.sim.stats(rows).endingRates`（引退の形ごとの割合。`config.career.endings` の全部のキー） | `?sim` の画面（T-305）が引退の形の割合を画面で割り算せずに出すため |
 
 ### 割り当て表（M3）
 
@@ -1202,34 +1250,44 @@ T-305 のあと `listScreens()` は23個。いまある「22個」を数える�
 - 「e2e → qa」は、e2e を起動して報告を受けてから qa を起動する（2回の起動）。e2e が回せないセッションでは、M2 の「検証の回の共通の指示」の最後の段落のとおり（qa が `node tools/shot.mjs` で見て、基準画像は宿題）
 - 検証が合格したら、次の回に進む前に PO がそのタスクの変更をコミットして push する（タスクの一覧の状態も PO が書き換えてよい）
 - 差し戻しは同じ担当を起動し直す。同じタスクの2回目の差し戻しでは、シニアPMに相談する
-- 全部の回に共通の「読むもの」：`CLAUDE.md`、自分の定義、この節の「M3 に持ち越すもの」と自分のタスクの完了条件、M2 の節の「共通の完了条件」（画面のタスク）
+- 全部の回に共通の「読むもの」：`CLAUDE.md`、自分の定義、この節の「M3 に持ち越すもの」と自分のタスクの完了条件、M2 の節の「共通の完了条件」（画面のタスク）、`docs/api.md` の「M3 で足すもの」（7節・8節・9節。回4 で書いた）
+- 検証の回は、M2 の「検証の回の共通の指示」に、下の「検証の回の共通の指示（M3）」を足して行う
+
+#### 検証の回の共通の指示（M3）（M2 の「検証の回の共通の指示」に足す。T-306 の qa が残した課題を写した。D-087）
+
+通しのテストとシードの道（`tests/e2e/through.e2e.mjs` は、決まったシードの道に結びついている。D-079 (2)）：
+
+1. **エンジンのタスクの検証の回（qa だけの回）**：`node tests/e2e/seeds/search.mjs`（node だけで1〜2秒。何も書き換えない）を回し、終了コードが0（表といまの道が合う）ことを見る。`node tools/gate.mjs` の e2e で通しのテスト（through）が落ちたときも、まず `search.mjs` でどのシードの道が変わったかを調べて報告に書く。**乱数の進み方を変えないタスク（M3 の T-307）で道が変わっていたら、それは差し戻し**（表を書き換えて通さない）。表の探し直し（`through.e2e.mjs` の表の書き換え）は、エンジンの規則を変えると決めたタスク（M5 の T-501 など）の検証の回で e2e がする
+2. **探し直すとき**（e2e）：`PRIMARY_SEEDS`・`PRIMARY_END` と flow の END・ONE_TAP は `search.mjs` の出力から作る。寄り道（`DETOURS`）は道具が自動では選ばない（T-218 の選び方を規則にできなかった）ので、`search.mjs --detour "名前"` が出す候補から e2e が選び、選んだわけを報告に書く。qa は、表のシードで寄り道ができ、表の引退の形に着くことを確かめる
+3. **画面の主ボタンの決め方や、主ボタンを押した先の操作が変わりうる画面のタスク**（M3 では T-302〔`game.begin` が保存を読む〕、T-309〔タイトルにボタンが増え、階級・先輩・ジムに印が付く〕、T-305〔画面が1つ増える〕）の検証の回では、e2e が `npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs` を回す（`primary.check.mjs`：本物の `[data-primary]` を押した操作と、`tests/e2e/seeds/primary.mjs` の決め方を1つずつ比べる。ふだんの `npm run e2e` には入っていない）。落ちたら、画面の主ボタンが変わったのか、`primary.mjs` の写しが古いのかを切り分けて報告する（`primary.mjs` を直すのは e2e。画面の主ボタンが意図せず変わったなら差し戻し）。qa は e2e の報告でこれが回って合格していることを見る
+4. `seeds.config.mjs` で回すと `tests/e2e/seeds/.e2e/` に記録ができる（`.gitignore` の `.e2e/` で外れる。コミットに入れない）
 
 | 回 | タスク | 担当 | 並行 | 依存 | 見た目を変える画面 | 指示の要点 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | T-306 | e2e | — | — | なし | 新しいセッションの最初のタスク（わざと小さい）。最初に `npm run e2e -- --check`（OK でなければ何も入れずに報告して終わる）。読むもの：D-079、`tests/e2e/through.e2e.mjs`・`flow.e2e.mjs`（主ボタンの決め方）、`tests/helpers/engine.js`（エンジンを node で読むなら）。`src/` と基準画像に触らない |
 | 2 | T-306 の検証 | qa | — | 回1 | — | 道具を自分で回し、`through.e2e.mjs` の表と同じ結果が出るか。`npm run e2e -- --grep through`。`git status --short` で変わったのが `tests/e2e/` の道具だけ。`node tools/gate.mjs --quick`。`docs/qa/log.md` に1行 |
 | 3 | T-306 のコミット | PO | — | 回2 の合格 | — | `tests/e2e/` の道具、`docs/qa/` |
-| 4 | M3 の約束を `docs/api.md` に | pm | — | 回3、「PO の判断が要ること（M3）」の返事 | — | PO の返事を各タスクの完了条件と割り当て表に写す。「T-307 でエンジンに足すもの」の E27〜E30 の名前を決めて 7節・8節に、T-302・T-309・T-305 の画面の約束（保存の置き場と口、名鑑の開き方〔タイトルからは保存を読み、`?screen=book` は0人〕、`?sim`）を 8節・9節に書く（足すだけ）。`docs/decisions.md` に記録。コミットしない（T-307 のコミットに入れる） |
-| 5 | T-307 | dev-engine | — | 回4 | なし | 読むもの：`docs/api.md`（回4 の追記）、この節の「T-307 でエンジンに足すもの」、D-059・D-076、言葉を写す元として `src/ui/screen-transfer.js` の `reasonText`・`screen-injury.js` の導入の文・`screen-protest.js` の札・`screen-weight.js` の `penaltyText`（読むだけ）。ゲートは `node tools/gate.mjs --shot`（バランスを含む。e2e は回さない） |
-| 6 | T-307 の検証 | qa | — | 回5 | — | `node tools/gate.mjs`（全部）。HEAD の `src/engine/` を作業フォルダの外に取り出して（`git archive`・`git show`。git の状態は変えない）、3モード×200シードで、イベント・毎回の `state.rng`・state・view（足した項目を除く）・`actions` が同じ（M2 の T-220 と同じやり方）。足した項目の中身、古い形の記録を読めること、言葉が今の画面の文と同じこと。`git status --short tests/e2e/` が空。合格したら PO が `docs/api.md`・`docs/decisions.md` の回4 の分も一緒にコミットする |
-| 7 | T-307 のコミット | PO | — | 回6 の合格 | — | `src/engine/`・`tests/engine/`・`tests/helpers/`・`dist/index.html`・`docs/qa/`、回4 の `docs/api.md`・`docs/decisions.md`・`docs/backlog.md` |
-| 8 | T-303 | qa | — | 回7 | なし | 書くのは `tests/flow/` だけ（1回目の起動）。読むもの：企画書の全体（ランダムな操作の範囲）、`tests/flow/play.test.js`（いまの600回）、`docs/api.md` 8節（E27 のあと）。時間を測って報告に書く |
-| 9 | T-303 の検証 | qa（回8 とは別に起動） | — | 回8 | — | テストを読んで完了条件1〜5 を確かめているか。わざと壊して（作業フォルダの外の写しで）落ちることを自分でも見る。`node tools/gate.mjs --quick`。時間が60秒より伸びていたら、PO に上げる |
+| 4 | M3 の約束を `docs/api.md` に | pm | — | 回3、「PO の判断が要ること（M3）」の返事 | — | **済み**（2026-12-13。D-086・D-087）。PO の返事 D-085 を各タスクの完了条件と割り当て表に写し、E27〜E31 の名前を決めて 7節・8節に、T-302・T-309・T-305 の画面の約束を 8節・9節に書いた（足すだけ）。コミットしない（回7 で T-307 と一緒に PO がコミットする） |
+| 5 | T-307 | dev-engine | — | 回4 | なし | 読むもの：`docs/api.md` 7節の「M3 で足すもの（E27〜E31）」と 8節の「M3 で足すもの」（回4 の追記。これが正）、この節の T-307 の完了条件と「T-307 でエンジンに足すもの」、D-059・D-076・D-085・D-086、言葉を写す元として `src/ui/screen-transfer.js` の `reasonText`・`screen-injury.js` の `introOf`・`screen-protest.js` の札・`screen-weight.js` の `penaltyText`（読むだけ。1文字も違わないように写す）。触ってよいのは `src/engine/`・`tests/engine/`・`tests/helpers/`（`tools/sim.mjs` は触らない）。乱数を引かない・乱数の進み方とイベントと state を変えない（T-202・T-220 の指紋が変わったら取り直さずに報告）。E28 の作り方の関数の名前と置き場は報告に書く。R6（金満ジムの目安）の調べ直しはしない（原因は記録済み。D-087）。ゲートは `node tools/gate.mjs --shot`（バランスを含む。e2e は回さない） |
+| 6 | T-307 の検証 | qa | — | 回5 | — | `node tools/gate.mjs`（全部）。HEAD の `src/engine/` を作業フォルダの外に取り出して（`git archive`・`git show`。git の状態は変えない）、3モード×200シードで、イベント・毎回の `state.rng`・state・view（足した項目〔`view.result` と `state.result` の `termLabel`〕を除く）・`actions` が同じ（M2 の T-220 と同じやり方）。`node tests/e2e/seeds/search.mjs` の終了コードが0（上の「検証の回の共通の指示（M3）」の1。通しのテストが落ちたら、道が変わったシードを報告し、表は書き換えない）。足した項目の中身（E27 の記録と `view.result` が同じ、E28 の `termLabel`〔高校の最後の期、プロテストの期、プロの春と秋〕、E31 が `endings / n` と同じ）、古い形の記録を読めること、E30 の言葉が今の画面の文と1文字も違わないこと（画面のファイルの文と config の値を突き合わせる）。`git status --short tests/e2e/ src/ui/` が空。`docs/api.md` 7節・8節の約束と実装が合うか。`docs/qa/log.md` に1行 |
+| 7 | T-307 のコミット | PO | — | 回6 の合格 | — | `src/engine/`・`tests/engine/`・`tests/helpers/`・`dist/index.html`・`docs/qa/`（`docs/qa/shots/` は入れない）、回4 の `docs/api.md`・`docs/decisions.md`・`docs/backlog.md` |
+| 8 | T-303 | qa | — | 回7 | なし | 書くのは `tests/flow/` だけ（1回目の起動）。読むもの：企画書の全体（ランダムな操作の範囲）、`tests/flow/play.test.js`（いまの600回）、`docs/api.md` 7節 E27・E28 と 8節（T-307 のあと）。時間と、保存の記録1人あたりの文字数を測って報告に書く（完了条件4・6）。自分の書いたテストを「合格」と判定しない（判定は回9 の別の qa。D-085 (6)） |
+| 9 | T-303 の検証 | qa（回8 とは別に起動。D-085 (6)） | — | 回8 | — | テストを読んで完了条件1〜6 を確かめているか。わざと壊して（作業フォルダの外の写しで）落ちることを自分でも見る。`node tools/gate.mjs --quick`。時間が60秒より伸びていたら、PO に上げる。`docs/qa/log.md` に1行 |
 | 10 | T-303 のコミット | PO | — | 回9 の合格 | — | `tests/flow/`・`docs/qa/` |
-| 11 | T-308 | dev-ui | — | 回10 | なし（言葉が同じなので変わらない見込み） | 読むもの：`docs/api.md` 7節（E28〜E30）、D-059・D-083。前の結果：T-307 の報告（config の名前と形）。ゲートは `node tools/gate.mjs --quick --shot` |
-| 12 | T-308 の検証 | e2e → qa | — | 回11 | — | M2 の「検証の回の共通の指示」。e2e：基準画像が1枚も変わらないこと（変わったら更新せずに差し戻しに書く）。qa：持ち越しの9・10 の言葉の表が `src/ui/` に残っていないことを読んで確かめる（`tests/static/ui-no-word-table.test.js` に足すかは qa が決める） |
+| 11 | T-308 | dev-ui | — | 回10 | なし（言葉が同じなので変わらない見込み） | 読むもの：`docs/api.md` 7節「M3 で足すもの」（E28〜E30）、D-059・D-083。前の結果：T-307 の報告（config の名前と形、E28 の関数の名前）。`config.storage` の2つ（E30）は T-302 で使うので、ここでは使わない。ゲートは `node tools/gate.mjs --quick --shot` |
+| 12 | T-308 の検証 | e2e → qa | — | 回11 | — | 共通の指示（M2 と M3）。e2e：基準画像が1枚も変わらないこと（変わったら更新せずに差し戻しに書く）。qa：持ち越しの9・10 の言葉の表が `src/ui/` に残っていないことを読んで確かめる（`tests/static/ui-no-word-table.test.js` に足すかは qa が決める） |
 | 13 | T-308 のコミット | PO | — | 回12 の合格 | — | `src/ui/`・`src/styles/`・`tests/build/`・`dist/index.html`・`docs/qa/` |
-| 14 | T-302 | dev-ui | — | 回13 | 足す：`result:not-saved`・`book:no-storage`（名前は回4 で決める）。ほかは変えない | 読むもの：`docs/api.md` 8節・9節（回4 の追記）、企画書15節・17節・18節「技術方針」「保存する選手データ」、`src/engine/config.js` の `storage`（読むだけ）。localStorage は必ず try/catch。ゲートは `node tools/gate.mjs --quick --shot` |
-| 15 | T-302 の検証と T-304 | e2e → qa | — | 回14 | — | e2e：T-302 の検証（共通の指示）と、T-304 の【動き】のテストを `tests/e2e/` に書く（同じ起動で。T-304 の完了条件）。基準画像は回14 の「見た目を変える画面」の分だけ足す。qa：T-302 と T-304 の両方を判定し、`docs/qa/log.md` にそれぞれ1行。`src/ui/` で localStorage に触る所が try/catch に包まれ、保存の置き場の外にないことを grep で見る |
+| 14 | T-302 | dev-ui | — | 回13 | 足す：`result:not-saved`・`book:no-storage`。ほかは変えない | 読むもの：`docs/api.md` 8節「M3 で足すもの」（保存の読み書き、保存の時と画面への渡し方）・9節の目印（回4 の追記）、7節 E30 の `config.storage` の言葉、企画書15節・17節・18節「技術方針」「保存する選手データ」、`src/engine/config.js` の `storage`（読むだけ）。置き場は `src/ui/storage.js`（`Dopa.ui.storage`。`src/ui/order.json` で `game.js` より先）。localStorage は `Dopa.ui.storage` の中だけで、必ず try/catch（取り出すことも）。ゲートは `node tools/gate.mjs --quick --shot` |
+| 15 | T-302 の検証と T-304 | e2e → qa | — | 回14 | — | 共通の指示（M2 と M3）。e2e：T-302 の検証と、T-304 の【動き】のテストを `tests/e2e/` に書く（同じ起動で。T-304 の完了条件）。基準画像は `result:not-saved`・`book:no-storage` の分だけ足す（8枚ほど。ほかの基準画像は1枚も変わらない）。`npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs` を回す（M3 の共通の指示の3）。qa：T-302 と T-304 の両方を判定し、`docs/qa/log.md` にそれぞれ1行。`src/ui/` で localStorage に触る所が try/catch に包まれ、`src/ui/storage.js` の外にないことを grep で見る。`docs/api.md` 8節の約束と実装が合うか |
 | 16 | T-302・T-304 のコミット | PO | — | 回15 の合格 | — | `src/ui/`・`src/styles/`・`tests/build/`・`tests/e2e/`（基準画像を含む）・`dist/index.html`・`docs/qa/` |
-| 17 | T-309 | dev-ui | — | 回16 | `title:returning` は見た目を変えない。案B なら足す：`weight:last`・`seniors:last`・`gym:last` | 読むもの：企画書3節「前回と同じ設定で」・17節、M2 の「PM が決めたこと」の4・6、`docs/api.md` 9節（回4 の追記）。前の結果：T-302 の報告（保存の置き場の口）。ゲートは `node tools/gate.mjs --quick --shot` |
-| 18 | T-309 の検証 | e2e → qa | — | 回17 | — | 共通の指示。e2e：T-309 の【動き】を流れのテストに足す |
+| 17 | T-309 | dev-ui | — | 回16 | 足す：`weight:last`・`seniors:last`・`gym:last`。`title:returning` は見た目を変えない。ほかは変えない | 読むもの：企画書3節「前回と同じ設定で」・17節、M2 の「PM が決めたこと」の4・6、D-085 (2)、`docs/api.md` 8節「保存の時と、画面への渡し方」（`writeLast`・`readLast`・`game.beginLast`・`data.last`・「前回」の印・タイトルの `hasLast`）と 9節の目印 `data-last`。前の結果：T-302 の報告（`Dopa.ui.storage` の実物）。ゲートは `node tools/gate.mjs --quick --shot` |
+| 18 | T-309 の検証 | e2e → qa | — | 回17 | — | 共通の指示（M2 と M3）。e2e：T-309 の【動き】を流れのテストに足す。基準画像は `weight:last`・`seniors:last`・`gym:last` の分だけ足す（12枚ほど）。`npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs` を回す（タイトルにボタンが増え、主ボタンの決め方に関わるため。M3 の共通の指示の3）。qa：`data.last` のないゲームで印が出ないこと、選んだ状態にしていないこと |
 | 19 | T-309 のコミット | PO | — | 回18 の合格 | — | 回16 と同じ |
-| 20 | T-305 | dev-ui | — | 回19 | 足す：`sim`・`sim:done`（名前は案） | 読むもの：企画書18節、`docs/api.md` 2節・9.5節、`tools/sim.mjs`（読むだけ）。画面を足すので `src/ui/order.json`・`src/styles/order.json` に足す。ゲートは `node tools/gate.mjs --quick --shot` |
-| 21 | T-305 の検証 | e2e → qa | — | 回20 | — | 共通の指示。e2e：一覧を作り直す（画面は23個）。`sim` は縦に動いてよい画面なので `SHORT_SCREENS` には入れない。重い計算を e2e で全部回さない（小さい人数で【動き】を確かめる）。qa：画面の表の値が node の `Dopa.sim` と同じか |
+| 20 | T-305 | dev-ui | — | 回19 | 足す：`sim`・`sim:done`。ほかは変えない | 読むもの：企画書18節、D-085 (7)、`docs/api.md` 9節「`?sim` の画面」・URL の引数・9.5節・7節 E31、`tools/sim.mjs`（読むだけ）。画面を足すので `src/ui/order.json`・`src/styles/order.json` に足す。ゲートは `node tools/gate.mjs --quick --shot` |
+| 21 | T-305 の検証 | e2e → qa | — | 回20 | — | 共通の指示（M2 と M3）。e2e：一覧を作り直す（画面は23個）。基準画像は `sim`・`sim:done` の分だけ足す。`sim` は縦に動いてよい画面なので `SHORT_SCREENS` には入れない。重い計算を e2e で全部回さない（小さい人数で【動き】を確かめる）。`npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs` を回す（M3 の共通の指示の3）。qa：画面の表の値が node の `Dopa.sim` と同じか、率を画面で計算し直していないか |
 | 22 | T-305 のコミット | PO | — | 回21 の合格 | — | 回16 と同じ |
-| 23 | T-310 | qa | — | 回22 | — | `node tools/gate.mjs`（全部）。T-310 の完了条件 |
-| 24 | M3 の記録 | pm | — | 回23 の合格 | — | このファイルの状態、`docs/decisions.md`、`docs/api.md` の宿題、M4 の計画の下ごしらえ |
+| 23 | T-310 | qa | — | 回22 | — | `node tools/gate.mjs`（全部）と `npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs`。T-310 の完了条件 |
+| 24 | M3 の記録 | pm | — | 回23 の合格 | — | このファイルの状態、`docs/decisions.md`、`docs/api.md` の宿題（T-302・T-305・T-309 で dev-ui が足して報告した目印、E28 の関数の名前、「まだ実装していない」の書き方を済んだ形に）、M4 の計画の下ごしらえ |
 | 25 | M3 の状況 | pmo | — | 回24 | — | `docs/status.md` |
 
 ### PM が決めたこと（M3。暫定。PO が変えてよい。D-084）
@@ -1243,7 +1301,23 @@ T-305 のあと `listScreens()` は23個。いまある「22個」を数える�
 | 5 | 保存の時は、局面 `result` に着いたとき1回（「もう一度遊ぶ」「タイトルへ」を待たない） | 結果カードでタブを閉じても名鑑に残る。M2 の結果カードは `finish` の操作を使っていない |
 | 6 | 画面に置いた文（M3 の持ち越しの9）と T-221 の小さな課題（10）は M3 の T-307・T-308 で片付ける（M5 の T-502 に回さない） | M4 で画面の見た目を磨く前に、言葉の置き場を D-059 の形にそろえておく。言葉を変えないので基準画像は動かない（D-083） |
 
-### PO の判断が要ること（M3）
+回4 で PM が決めたこと（暫定。PO が変えてよい。D-086・D-087）：
+
+| # | 決めたこと | 理由 |
+| --- | --- | --- |
+| 7 | `termLabel`（E28）は `rankHistory`・`fights` に加えて `injuries` の行にも入れる | 3つとも同じ「期の行」で、保存の記録に入る（E27）。名鑑で経歴を出すときに、どの行にも同じ呼び方があるほうが読み違えない。足すだけで乱数に触らない |
+| 8 | `termLabel` は期の番号だけから作る（級を見ない） | `view.boxer.label` は級で決まるので、局面 `proTest` の期に「高4春」になる（持ち越しの11）。番号で決めればずれを持ち込まず、`view.boxer.label` の意味も変えない（約束の変更にならない） |
+| 9 | `Dopa.sim.stats` に引退の形ごとの割合 `endingRates` を足す（E31。T-307 に入れる） | `?sim` の画面が引退の形の割合を画面で割り算せずに出せる（UI はルールと計算を持たない）。M3 でエンジンに触るのは T-307 だけなので、ここに入れる。足すだけで `tools/sim.mjs` の表は変わらない |
+| 10 | 保存できなかったときの言い方（結果カードの1行2つ、名鑑の1行）を config に置く（E30 の `config.storage.notSavedLabels`・`unavailableLabel`）。言葉は PM が決めた新しい言葉 | キーごとに決まった言葉は config（D-059）。T-307 が T-302 より先なので、あとから T-308 と同じ切り替えのタスクを立てずに済む |
+| 11 | 保存の読み書きは `src/ui/storage.js`（`Dopa.ui.storage`）だけ。口は `load`・`add`・`remove`・`readLast`・`writeLast`・`create(backend, opts)` | D-084 (4) の「UI の1か所」を名前にした。`create` に localStorage に似せたものを渡せば、node のテストで使えない・壊れた・容量の超過を試せる |
+| 12 | 読み込みは `dopaken.v1` を書き換えない。読めない記録は、次に保存・削除で書くときに落ちる（控えは `.bak`。前の控えは上書き） | 読むだけの操作（名鑑を開く、ゲームを始める）で保存を変えない。壊れた元の文字列は控えに残る |
+| 13 | 結果カードの保存の結果は `data.saveStatus`（`'saved'`・`'seed'`・`'failed'`・`null`）で画面に渡す。見本 `result:not-saved` は `'failed'` の形 | 保存は進行がするので、結果は data で渡す（`data.saved` と同じ形）。`'seed'` の1行は e2e の【動き】（T-304 の5）で確かめる |
+| 14 | 名鑑は `game.openOutside('book', data)`（省略できる引数を足す）で、タイトルからだけ保存を読む。削除を保存に反映するのは `data.stored` が真のときだけ | `?screen=book` の既定（0人）と見本を変えない（K3）。見本で「削除」を押しても保存が消えない |
+| 15 | 「前回」の印は `game.beginLast` で始めたゲーム（`data.last` がある）だけに出す。「はじめる」で始めたゲームには出さない | 「前回と同じ設定で」を選んだ人に、前回の続きを見せる印。新しく始めた人の画面は今のまま（基準画像も動かない） |
+| 16 | `?sim` の人数の候補（1000・5000・20000）と既定（5000）は画面の側（`Dopa.ui.sim`）に置き、config に置かない。回すのは方針 `mixed`、モードごとに `seed0` 1 から。階級別・ジム別はふつうのモードの行を分ける | ゲームの数値ではなく測る道具の設定（`Dopa.ui.timing` と同じ扱い）。`defend` では環太平洋・世界が0になるので、上の王座も出る `mixed`（9.5節「ふつうの遊び方」）にする。分けるだけなら1回の回しで3つの表ができる |
+| 17 | R6（金満ジムの目安）の調べ直しを T-307 に入れない | 原因は T-202 の dev-engine の報告として M2 の申し送り「M5（T-501）・PM」の行に記録済み（`docs/status.md` R6 の「見つけられなかった」は、この行を見落としたもの）。直すのは M5 の T-501 で、T-307 は「足すだけ」の小さいタスクに保つ |
+
+### PO の判断が要ること（M3）（返事済み。D-085。写した先は D-086・D-087）
 
 | # | 中身 | PM の案 |
 | --- | --- | --- |
@@ -1298,7 +1372,7 @@ T-501（バランス調整）：
 | 6 | 劣化（DOWN・「下り坂」）を見るのがほぼ王者に限られる（王座のない選手は劣化の前に勧告で離れる） | T-209 の qa |
 | 7 | 成長型が判明する前に伸びの内訳を開くと、合計とほかの行から成長型の倍率を割り出せる（D-063 (1) で許した） | T-210 の qa |
 | 8 | バランスの測定に、通らない道（階級変更・移籍・自分でやめる）を入れるか | `docs/status.md` R9 |
-| 9 | バランスの値を動かすと、見本のシードが別の状態に着く（`tests/build/presets.test.js` が落ちる）。シードを探し直し、基準画像は「全部の見本が変わる」前提で更新する。通しのテストのシードは T-306 の道具で探し直す | M2 の申し送り「M5（T-501）」の行、D-079 (2) |
+| 9 | バランスの値を動かすと、見本のシードが別の状態に着く（`tests/build/presets.test.js` が落ちる）。シードを探し直し、基準画像は「全部の見本が変わる」前提で更新する。通しのテストのシードは T-306 の道具（`tests/e2e/seeds/search.mjs`）で探し直す。寄り道（`DETOURS`）は道具が自動で選ばないので、候補から e2e が選ぶ（M3 の「検証の回の共通の指示（M3）」の2） | M2 の申し送り「M5（T-501）」の行、D-079 (2) |
 | 10 | 目安の端に近い不変条件：I1（34.7%、上限35%）、I2 の接待（73.3%、上限75%）、I10（実測3人）、I14 の勧告（61.7%、上限70%） | `docs/status.md`（2026-12-13）のバランスの表 |
 
 T-502（企画書と実装の突き合わせ・権利まわりの見直し）：

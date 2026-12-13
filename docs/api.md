@@ -1,6 +1,6 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-13（M2 の記録〔割り当て表の回55〕で PM が追記。T-226 のあと、T-213 のあと、T-210 のあと、T-207 のあと、T-203 のあと、M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-13（M3 の割り当て表の回4 で PM が追記。M2 の記録〔割り当て表の回55〕で PM が追記。T-226 のあと、T-213 のあと、T-210 のあと、T-207 のあと、T-203 のあと、M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた）
 
 M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
@@ -47,6 +47,14 @@ M2 の記録（割り当て表の回55。M2 を閉じたあと）で書いたも
 - 実物に合わせて書き足したもの（M1 から入っていたが書いていなかった。エンジンの動きは変えていない）：7節の view の実物の項目（`boxer`・`career` の足りない項目）と、`view.result` の中身（結果カードの形）。8節：保存の記録に入っていないもの（D-076 (3)。M3 で決める）と、結果カードの称号の比べる相手（`create` の `saved`）。4節：王座を獲った期に30歳を過ぎた王者への勧告が出ると、その期の `titleChoice` が積まれない（HEAD からあるずれ。M5 の T-501 で直す）。6節：防衛戦の引き分けで王座を失う（HEAD からある動き。M5 の T-501 で決める。D-076 (2)）
 
 **消したもの・意味を変えたものはない**（「準備中」の受け皿は 9節に書いていた画面の側の暫定の作りで、T-217 の完了条件で消すと決めていた。エンジンとの境目の約束ではない）。
+
+M3 で足すもの（M3 の割り当て表の回4。PM 承認。`docs/decisions.md` D-086。PO の返事 D-085 を受けて書いた。**どれもまだ実装していない**。実装のタスクを各項目に書いた）：
+
+- エンジンに足すもの（7節の「M3 で足すもの」の E27〜E31。T-307 で実装し、T-308・T-305 で画面が使う）：保存の記録に経歴（ランキングの推移・全試合・怪我の履歴）、結果カードと保存の記録の履歴の行に期の呼び方 `termLabel`、圏外の言い方、画面に残っている「キーごとに決まった文」4つ（移籍の話の「話が来たわけ」、怪我の知らせの導入の文、プロテストの結果の札、階級のずれのペナルティの項目の言い方）、保存できなかったときの言い方（新しい言葉）、`Dopa.sim.stats` に引退の形ごとの割合
+- 画面の側に入れるもの（8節の「保存の読み書き」「保存の時と画面への渡し方」、9節の「`?sim` の画面」。T-302・T-309・T-305 で実装する）：保存の読み書きの1か所 `Dopa.ui.storage`（`src/ui/storage.js`）、`game.begin` が保存を読んで渡すこと、局面 `result` に着いたときの保存と `data.saveStatus`、名鑑の開き方（タイトルからは保存を読み、`?screen=book` は0人のまま）、前回の設定（`dopaken.v1.last`）と `game.beginLast`・`data.last`・「前回」の印、`?sim` と `Dopa.ui.params.sim`、画面 `sim` と `Dopa.ui.sim`、見本と目印
+- 効果音の設定（`dopaken.v1.sound`）は M4 の T-403 で使う（D-085 (4)。キーの名前は 8節のまま）
+
+**消したもの・意味を変えたものはない**（E27〜E31 は足すだけで、乱数の進み方・イベント・state〔`state.result` に `termLabel` が入るのを除く〕を変えない。`game.openOutside` は省略できる引数を1つ足すだけで、省いたときの動きは今と同じ。局面 `proTest` の `view.boxer.label`「高4春」は直さない〔D-085 (5)。M5 の T-502〕）。
 
 エンジン（`src/engine/`）とUI（`src/ui/`）が同時に作れるように、両者の境目を決めます。M2 はこの約束に沿った仮のエンジンで画面を作り、M3 で本物とつなぎます。（→ M1 でエンジンが先にできたので、M2 から本物のエンジンで画面を作る。`docs/decisions.md` D-048 (3)）
 
@@ -266,6 +274,8 @@ M1 で足したイベント（どれも新しい知らせで、既存のもの�
   // gym.lottery の tag（出稽古ジムの抽選結果の短い言い方）。ほかは config と Dopa.save に足した
   // M2 の T-213 のあとで足したもの（T-224 で実装。下の「E20〜E26」）
   // current（phase が injury）に at・rankDelta・rankAfter。ほかは config に足した
+  // M3 で足すもの（T-307 で実装する。下の「E27〜E31」）
+  // result の rankHistory・fights・injuries の行に termLabel。ほかは config・Dopa.save・Dopa.sim に足す
 }
 ```
 
@@ -395,6 +405,28 @@ E26 の変わり方（3回目のプロテストに落ちたプレイだけ。ほ
 - 同じ期に重い怪我（練習中）もあると、待ち行列は `[injury, proTest]`（その後ろに `rankAnnounce` が積まれることもある）。重い怪我の知らせの `next` で `proTest` に進み、その `next` で上のとおり引退する（4節。M2 の T-226 のあとで書いた）
 - 画面（T-225 から）：練習の止まったリールのあと、`game.proceed` で局面 `proTest` の画面（protest の3回目の不合格の形 `data-protest-form="last"`）に着き、「次へ」で結果カード `result` へ進む（T-215 から。それまでは「準備中」だった）
 
+### M3 で足すもの（E27〜E31。T-307 で実装し、T-308・T-305 で画面が使う。D-085・D-086）
+
+保存の記録に経歴を入れ（D-085 (1)）、結果カードと保存の記録の履歴の行に期の呼び方を足し、画面に残っている「キーごとに決まった文」を config に置く（D-059・D-083 (1)）。`?sim` の画面のために、引退の形ごとの割合を `Dopa.sim.stats` に足す。置き場所の決め方は E6〜E26 と同じ（キーごとに決まっている言葉は config、状態で決まるものは view）。
+
+どれも足すだけ。**乱数を引かない。乱数の進み方・イベント・state は変えない**（足すのは config、`view.result`〔と、同じものが入る `state.result`〕、`Dopa.save.toRecord` の記録、`Dopa.sim.stats` の戻り値だけ）。言葉は、いまの画面に出ている文と**1文字も違わない**ものにする（T-308 で画面を config に切り替えても、基準画像が変わらないように。いまの画面にない新しい言葉は、E30 の `config.storage` の2つだけ）。元の値（能力名、`stages` など）から config の中で作れるものは作り、言葉を2か所に書かない。
+
+| # | 足すもの | 中身 | 画面の切り替え |
+| --- | --- | --- | --- |
+| E27 | `Dopa.save.toRecord` の記録に `rankHistory`・`fights`・`injuries` | 引退の時の `view.result` の同じ名前の項目と同じ中身（`state.career.rankHistory`・`state.history.fights`・`state.history.injuries` の行の写しに、E28 の `termLabel` を足したもの）。行は写しにして、state の配列や行をそのまま入れない（記録を書き換えても state が変わらない）。毎期の序列は入れない（エンジンが持っていない。D-085 (1)。企画書18節の表との突き合わせは M5 の T-502）。`isValid`・`summary` は3つを見ない（**3つのない記録＝M2 までの形の記録も、これまでどおり読める**）。`serialize`・`parse` はほかの項目と同じく残す。形の版（`save.js` の `FORMAT`）は 1 のまま。保存しない引退（ドクターストップ）は今までどおり `null` | T-302 の保存がこの記録を書く。名鑑・先輩選択は M3 では3つを出さない |
+| E28 | `view.result` の `rankHistory[]`・`fights[]`・`injuries[]` の全部の行に `termLabel`（E27 の記録の同じ項目にも入る） | その行の期（`term`）の呼び方。**期の番号だけから作る**：`term` が `config.career.highschoolTerms` より小さければ「高{年}{季}」（年は `floor(term / termsPerYear) + 1`）、それ以外は「{`Dopa.career.ageOf(term)`}歳 {季}」（季は `term % termsPerYear` が 0 なら「春」、ほかは「秋」。歳と季のあいだは半角の空白1つ）。プロの期では、その期の `view.boxer.label` と同じ文字になる。局面 `proTest`（高校の最後の期のあとのプロテストと再受験の期。いまは期 6〜8）の `view.boxer.label` は級で決まって「高4春」のようになる（4節、M3 の持ち越しの11。M3 では直さない。D-085 (5)）が、`termLabel` は期の番号で決めるので、その期は「19歳 春」のような年齢の呼び方になる（ずれを持ち込まない）。`fights[].label`（試合・大会の名前）とは別の項目。`toResult` の中で作り、state の履歴（`state.career.rankHistory` など）の行には足さない | T-308：結果カードのランキングの推移と、王座戦・防衛戦の行に出す |
+| E29 | `config.career.ranking.unrankedLabel` | 圏外の言い方「圏外」。`config.career.ranking.stages` の先頭と同じ言葉で、config の中で `stages` の先頭から作る（2か所に書かない） | T-308：結果カードのランキングの推移の `pos` 0（いまは画面が `stages[0]` を引いている） |
+| E30 | `config.gymTransfer.reasonLabels` | 移籍の話の「話が来たわけ」。`{ proDebut: 'プロ転向を聞きつけて、誘いが来た', classA: '昇格を聞きつけて、誘いが来た', none: 'ほかのジムから誘いが来た' }`。キーは `view.current.at`（phase `transfer`。`config.gymTransfer.offerAt` のとる値）。`at` がないとき・知らない値のときは `none` | T-308：`screen-transfer.js` の `reasonText` を消す |
+| E30 | `config.injury.introLabels` | 怪我の知らせの導入の文。`{ fight: '試合のあとの診断', training: '練習中の診断', none: '診断の結果' }`。キーは重い怪我の `view.current.at`、ドクターストップの `injury` のイベントの `at`（7節 E25）。ないときは `none` | T-308：`screen-injury.js` の `introOf` を消す |
+| E30 | `config.career.proTest.resultLabels` | プロテストの結果の札。`{ pass: '合格', exempt: '免除', fail: '不合格' }`。キーは protest の札の `data-result` の値（9節 protest） | T-308：`screen-protest.js` の札の言葉の表を消す |
+| E30 | `config.classShift.penaltyLabels`・`config.classShift.noPenaltyLabel` | 階級のずれのペナルティの項目の言い方。`penaltyLabels` は配列 `[{ key, label, withRate }]` で、並びは画面に出す順（いまの `penaltyText` と同じ）：`{ key: 'staminaToughnessRate', label: '試合のスタミナ・タフネス', withRate: true }`、`{ key: 'injuryRate', label: '怪我', withRate: true }`、`{ key: 'powerRate', label: '試合のパンチ力', withRate: true }`、`{ key: 'opponentBonus', label: '相手が手ごわくなる', withRate: false }`。`key` は `view.choices[].penalty`（階級選択・階級の変更）の項目名。能力名（スタミナ・タフネス・パンチ力）は `config.abilities` の `label` から config の中で作る。「怪我」は `config.growthParts` の `injury` と字面が同じで意味が違う（あちらは伸びの倍率の行の名前）ので、**引かずに別に書く**（E20 の `opponentLabel` と同じ扱い）。`noPenaltyLabel` は「ペナルティなし」（適性でない階級で、どの項目も効いていないとき）。画面の側に残すのは見せ方だけ：`withRate` が真の項目は値が 1 でないときに `label` のあとへ「×{値}」を付けて出し、偽の項目は値が 0 より大きいときに `label` だけを出す。項目どうしは「・」でつなぐ。適性の階級（`fit`）では何も出さない | T-308：`screen-weight.js` の `penaltyText` のつなぎの言葉（`Dopa.ui.weightCard.penaltyText` の口と出る文字は変えない） |
+| E30 | `config.storage.notSavedLabels`・`config.storage.unavailableLabel` | 保存できなかったときの言い方（**新しい言葉**。いまの画面にはない。PM が決めた。D-086。PO が変えてよい）。`notSavedLabels` は `{ seed: 'シード指定の遊びなので、名鑑に残さない', failed: '保存できなかったため、名鑑に残らない' }`（キーは 8節の `data.saveStatus` の `'seed'`・`'failed'`）。`unavailableLabel` は「ブラウザの保存が使えないため、選手を名鑑に残せない」（名鑑で、保存が使えないとき） | T-302：結果カードの `data-save-note`、名鑑の `data-no-storage`（9節） |
+| E31 | `Dopa.sim.stats(rows)` の戻り値に `endingRates` | 引退の形ごとの割合 `{ 引退の形のキー: 割合 }`。`config.career.endings` の全部のキーを持つ（0件の形も 0）。割合は `endings[キー] / n`（ほかの率と同じく丸めない）。`rows` が空なら全部 0。いまある `endings`・`doctorStopRate`・`advisedRate` などはそのまま。`tools/sim.mjs` の表は変えない | T-305：`sim` の画面の引退の形の割合（画面で割り算しない） |
+
+- E28 の作り方は、エンジンの中で1か所にする（`Dopa.career` に期の番号から呼び方を作る関数を置くなど。名前は dev-engine が決めて報告する）。`Dopa.career` は 2節の表にないので、画面は呼ばない。画面は `termLabel` の値を出す
+- E30 の `none` のキーは「値がないとき」の言い方（E8 の `belowTitleLabels.none` と同じ使い方）
+- E27 の3つの項目は、名鑑の1人あたりの記録を大きくする（全試合の行が入るため）。上限 `config.storage.maxBoxers` 人を超えても保存する決まり（8節）なので、localStorage の容量を超えたときは書き込みが例外になり、`Dopa.ui.storage.add` が `'failed'` を返す（8節「保存の読み書き」）。T-303 の qa が1人あたりの文字数を測って報告する
+
 ### view.result（結果カード。M1 の T-114 で入った形を、M2 の記録で実物に合わせて書いた）
 
 局面が `result` のとき（引退したとき）に入る。エンジンが引退の時に1回だけ作り（`src/engine/record.js` の `toResult`）、`state.result` にも同じものが入る。画面（`result`・`honor`）は値をそのまま出し、年齢・順位・戦績を足し引きしない（ドクターストップで引退した期は `view.boxer.term` が進まないので、`view.boxer` からは作らない。T-215）。
@@ -411,9 +443,9 @@ E26 の変わり方（3回目のプロテストに落ちたプレイだけ。ほ
 | `growthType`・`growthTypeLabel`・`genius` | 成長型（結果カードでは判明していなくても出す）と天才型か |
 | `record`・`bestStreak` | 通算戦績（`w`・`l`・`d`・`ko`・`fights`）と最長連勝 |
 | `bestTitle`・`bestTitleLabel`・`defenses`・`titleClasses` | 最高位のキーと表示名（8節）、通算の防衛回数、王座を獲った階級 |
-| `rankHistory` | ランキングの推移 `[{ term, pos, title }]`（ランキングが動いた時の記録。`pos` は順位、圏外は 0。`title` はその時に持っていた王座のキーか `null`）。期の呼び方は入っていない（足すかは M3。`docs/backlog.md` M3 の持ち越し）。王座のある行の `pos` は、ふつうは 1（4節の `rankingBout` のずれの道では1位以外もありうる） |
-| `fights` | 全試合 `[{ term, kind, label, result, resultLabel, … }]`。プロは `opponent`（名前）・`opponentStyle`・`rounds`・`titleAtStake`（王座戦・防衛戦は王座のキー、ほかは `null`）も。アマは `kind: 'amateur'`・`label` は大会名。期の呼び方は入っていない |
-| `injuries` | 怪我の履歴 `[{ term, severity, at }]`（結果カードは出さない） |
+| `rankHistory` | ランキングの推移 `[{ term, pos, title }]`（ランキングが動いた時の記録。`pos` は順位、圏外は 0。`title` はその時に持っていた王座のキーか `null`）。期の呼び方は入っていない（M3 の T-307 で各行に `termLabel` を足す。7節 E28）。王座のある行の `pos` は、ふつうは 1（4節の `rankingBout` のずれの道では1位以外もありうる） |
+| `fights` | 全試合 `[{ term, kind, label, result, resultLabel, … }]`。プロは `opponent`（名前）・`opponentStyle`・`rounds`・`titleAtStake`（王座戦・防衛戦は王座のキー、ほかは `null`）も。アマは `kind: 'amateur'`・`label` は大会名。期の呼び方は入っていない（M3 の T-307 で各行に `termLabel` を足す。7節 E28） |
+| `injuries` | 怪我の履歴 `[{ term, severity, at }]`（結果カードは出さない。M3 の T-307 で各行に `termLabel` を足す。7節 E28） |
 | `refusals` | 引退勧告を断った回数 |
 | `ending`・`endingLabel`・`saved` | 引退の形のキーと表示名（`config.career.endings`）、名鑑に残る形か |
 | `mode` | 作成モードのキー |
@@ -444,7 +476,7 @@ Dopa.save.bestTitleLabel(key) -> string     // 画面が呼んでよい口（T-2
 - `Dopa.record` は 2節の表にない（エンジンの内部）。画面（`src/ui/`）は呼ばない（K5。`tests/static/ui-engine-use.test.js`）
 
 - 保存するのは、ドクターストップ以外で引退した選手（企画書「引退」）
-- キーは `dopaken.v1`。効果音の設定は `dopaken.v1.sound`、前回の設定は `dopaken.v1.last`、控えは `dopaken.v1.bak`
+- キーは `dopaken.v1`。効果音の設定は `dopaken.v1.sound`、前回の設定は `dopaken.v1.last`、控えは `dopaken.v1.bak`（キーの名前は `config.storage`。効果音の設定を使うのは M4 の T-403。D-085 (4)）
 - 読み書きは UI 側で必ず try/catch に包む。使えなくても遊べる（`CLAUDE.md`）
 - `?seed=` 付きの URL で開いたときは保存しない
 - 保存の記録の `createdAt`：作成日時（ミリ秒の整数。M2 の T-206 で追加）。エンジンは時刻に触らないので、**UI が `toRecord` の結果に足す**。エンジンは書かない（`serialize`・`parse` はほかの項目と同じく残す。`isValid`・`summary` は見ない）。名鑑の「作成日」の並べ替え（T-216）が使う。M2 の見本では決まった日時（`Dopa.ui.presets.seniorRecords`）、本物の保存は M3 の T-302 で足す
@@ -453,8 +485,57 @@ M2 の記録で書いたもの（実物に合わせた。エンジンの動き�
 
 - **M2 の画面は保存しない**（localStorage に触らない）。結果カードは `view.result.saved`（名鑑に残る形か）を出すだけ、名鑑（T-216）は見本の記録か0人で出し、「削除」は画面の中だけで消す。読み書きは M3 の T-302
 - 名鑑は、通算の記録を `Dopa.save.summary(records)`、最高位の表示名を `Dopa.save.bestTitleLabel(key)` で出す（画面で数え直さない。T-216）。王座獲得の数は `summary.titleHolders`（王座に届いた選手の人数。D-077 (1)）
-- 保存の記録（`toRecord` の形）には、`view.result` の `rankHistory`・`fights`・`injuries` は入っていない（企画書18節「保存する選手データ」の経歴の「毎期の序列・全試合の結果・ランキングの推移・怪我の履歴」も入っていない）。入れるかは M3 の保存の形で決める（D-076 (3)。T-227 の完了条件の「`toRecord` の記録の `rankHistory`」は書き方の誤りだった）
-- 結果カードの称号「最高総合更新」「連勝記録更新」は、`create` に渡した `saved`（保存した選手の記録）の最高総合・最長連勝と比べる（`state.records`。`create` のときに `Dopa.save.summary` で作る）。**M2 の本物の起動は `saved` を渡さないので、どの結果カードにもこの2つが出る**（ドクターストップの選手にも）。M3 の T-302 で `game.begin` が保存を読んで渡せば、比べる相手ができる
+- 保存の記録（`toRecord` の形）には、`view.result` の `rankHistory`・`fights`・`injuries` は入っていない（企画書18節「保存する選手データ」の経歴の「毎期の序列・全試合の結果・ランキングの推移・怪我の履歴」も入っていない）。入れるかは M3 の保存の形で決める（D-076 (3)。T-227 の完了条件の「`toRecord` の記録の `rankHistory`」は書き方の誤りだった）。→ **入れると決まった**（D-085 (1)。毎期の序列は入れない）。T-307 で `rankHistory`・`fights`・`injuries` を足す（7節 E27）
+- 結果カードの称号「最高総合更新」「連勝記録更新」は、`create` に渡した `saved`（保存した選手の記録）の最高総合・最長連勝と比べる（`state.records`。`create` のときに `Dopa.save.summary` で作る）。**M2 の本物の起動は `saved` を渡さないので、どの結果カードにもこの2つが出る**（ドクターストップの選手にも）。M3 の T-302 で `game.begin` が保存を読んで渡せば、比べる相手ができる（下の「保存の時と画面への渡し方」）
+
+### M3 で足すもの（D-085・D-086。まだ実装していない）
+
+保存の記録の形（T-307。7節 E27・E28）：
+
+```js
+// Dopa.save.toRecord(state) の記録に足す項目（どれも view.result の同じ名前の項目と同じ中身）
+rankHistory: [{ term, termLabel, pos, title }],
+fights:      [{ term, termLabel, kind, label, result, resultLabel, ... }],
+injuries:    [{ term, termLabel, severity, at }],
+```
+
+- 3つのない記録（M2 までの形）も読める。`isValid`・`summary` は3つを見ない。形の版は 1 のまま（7節 E27）
+- 画面は、記録に3つがあるとは限らないものとして読む（M3 の名鑑・先輩選択は3つを出さない）
+
+#### 保存の読み書き（`src/ui/storage.js`、`Dopa.ui.storage`。M3 の T-302 で入れる。前回の設定は T-309）
+
+**localStorage に触るのは、画面の側のこの1か所だけ**。ほかの `src/ui/` のファイル（進行 `game.js` も、画面も）は `Dopa.ui.storage` を通す（T-310 で qa が grep で確かめる）。DOM に触らず、node からも読める（`tests/build/` で、localStorage に似せたものを渡して試す）。
+
+```js
+Dopa.ui.storage.load() -> { records, broken, ok }        // dopaken.v1 を読む
+Dopa.ui.storage.add(record) -> 'saved' | 'seed' | 'failed' // 1件足して書く
+Dopa.ui.storage.remove(id) -> boolean                    // その id の記録を消して書く。書けたら true
+Dopa.ui.storage.readLast() -> last | null                // dopaken.v1.last を読む（T-309）
+Dopa.ui.storage.writeLast(last) -> 'saved' | 'seed' | 'failed' // dopaken.v1.last に書く（T-309）
+Dopa.ui.storage.create(backend, opts) -> 上の5つの口を持つ入れ物  // テストと、ページの入れ物を作るため
+```
+
+- `backend`：`getItem`・`setItem`・`removeItem` を持つもの（localStorage と同じ形）。`null` なら「使えない」。`opts`：`{ noSave }`（真なら書かない）
+- `Dopa.ui.storage` そのものは、ページの `localStorage` を backend にした入れ物。**`localStorage` を取り出すこと自体も try/catch に包む**（設定によっては取り出すだけで例外を投げるブラウザがある）。`noSave` は、`?seed=` のシードが使われるとき（9節「画面の進行」のシードの決まりで読めたとき）に真
+- 読み書きは全部 try/catch に包む。どの口も例外を外へ出さず、`console.error` も出さない（使えなくても遊べる。`CLAUDE.md`）
+- `load()`：使えない・読みで例外なら `{ records: [], broken: 0, ok: false }`。読めたら `Dopa.save.parse` の結果に `ok: true` を足したもの（何も保存されていなければ0人）。`broken` が1以上なら、元の文字列を `dopaken.v1.bak` に写す（前の控えは上書きする。写すのに失敗しても、読めた記録で続ける）。**読むだけでは `dopaken.v1` を書き換えない**
+- `add(record)`：`noSave` なら書かずに `'seed'`。そうでなければ `load()` し、使えなければ `'failed'`。同じ `id` の記録がもうあれば、書かずに `'saved'`（二重に保存しない）。なければ読めた記録の末尾に足して `Dopa.save.serialize` で書く（読めなかった記録はここで落ちる。控えは `load()` が取った）。**上限 `config.storage.maxBoxers` を超えても書く**（名鑑の上限の知らせで削除を促す）。書けたら `'saved'`、書き込みで例外（容量の超過を含む）なら `'failed'`
+- `remove(id)`：`load()` して、その `id` を除いた記録を書く。書けたら `true`、使えない・例外なら `false`（`noSave` でも消す。消すのはプレイヤーが名鑑で選んだことなので）
+- `readLast()`：`dopaken.v1.last` を JSON として読み、下の `last` の形が正しいときだけ返す。ない・壊れている・形が違う・使えないときは `null`
+- `writeLast(last)`：`noSave` なら書かずに `'seed'`。書けたら `'saved'`、使えない・例外なら `'failed'`
+- `last` の形：`{ mode, name, style, weightClass, gym, seniors }`。`mode` は `config.modes` のキー、`name` は空でない文字列（`config.create.nameMaxLength` 文字まで）、`style` は `config.styles` のキー、`weightClass` は `config.weightClasses` のキー、`gym` はジムの種類のキー（`config.gyms` のキー。ジムの名前ではない）、`seniors` は先輩の id の配列（0〜`config.seniors.max` 個。空でよい）。どれかが合わなければ `readLast()` は `null`
+
+#### 保存の時と、画面への渡し方（`Dopa.ui.game`。M3 の T-302・T-309 で入れる）
+
+- **`game.begin()`**（T-302）：`Dopa.ui.storage.load()` の `records` を `Dopa.engine.create` の `saved` と `data.saved` に渡す（先輩選択に保存した選手が出る。結果カードの称号「最高総合更新」「連勝記録更新」は保存した選手の記録と比べる。M3 の持ち越しの7）。読めないときは空の配列
+- **保存の時**（T-302）：`game.act`・`game.proceed` で局面 `result` に着き、`game.live(data)` が真で、`view.result.saved` が真なら、その操作のあと1回だけ、`Dopa.save.toRecord(state)` に `createdAt`（`Date.now()`。8節の上）を足して `Dopa.ui.storage.add` に渡す。勇退で `honor` を挟むときも、局面 `result` に着いた操作のあとで保存する（「次へ」を待たない）。「もう一度遊ぶ」「タイトルへ」も待たない（結果カードでタブを閉じても残る。D-084 (4)）。`?screen=` で開いた見本と既定の状態では保存しない
+- **`data.saveStatus`**（T-302）：上の `add` の戻り値（`'saved'`・`'seed'`・`'failed'` のどれか）。進行が局面 `result` の `data` に入れ、同じ状態のまま移る画面（`honor` → `result`）へ持ち越す。保存しなかったとき（見本・既定の状態、名鑑に残らない引退〔ドクターストップ〕）は `null`。結果カードは、`view.result.saved` が真で `saveStatus` が `'seed'` か `'failed'` のときだけ、名鑑に残らないわけの1行を出す（目印は 9節 result の `data-save-note`）。`'saved'` と `null` は今の見た目のまま
+- **名鑑の開き方**（T-302）：`game.openOutside(name, data)` の `data` は省略できる（省けば今までどおり `def.data`。**`?screen=book` の既定は0人のまま**。K3）。タイトルの「選手名鑑」は、`load()` の結果から作った data で開く：読めたら `{ records, stored: true }`、使えなければ `{ records: [], stored: false, unavailable: true }`。名鑑の「削除」の2回目は、`data.stored` が真のときだけ `Dopa.ui.storage.remove(id)` も呼ぶ（見本と既定の状態では、今までどおり画面の中だけで消す。`remove` が `false` でも画面からは消す）。`data.unavailable` が真なら、保存が使えないことの1行を出す（目印は 9節 book の `data-no-storage`）
+- **前回の設定を書く時**（T-309）：`chooseGym` が通った操作のあと1回（ゲームを始めたとき。そのあとの局面は `rankAnnounce` か `term`）、`Dopa.ui.storage.writeLast(last)`。値は、その時の `view` と `state` から取る（`mode`、選手の `name`・`style`・`weightClass`、ジムの種類のキー、連れていく先輩の id）。`?seed=` では書かない（`writeLast` が `'seed'` を返す）。`?screen=` の見本では書かない
+- **`game.beginLast(last)`**（T-309）：タイトルの「前回と同じ設定で」。新しいシード（`begin` と同じ決まり）と保存した選手（`begin` と同じ）でゲームを作り、`{ type: 'chooseMode', mode: last.mode }` と `{ type: 'createBoxer', name: last.name, style: last.style }` をかけて、局面 `created` の画面へ移る（抽選は毎回やり直す。企画書3節）。かけた操作が `rejected` なら、`begin()` と同じ最初の局面（`mode`）の画面へ移る（例外を出さない）
+- **`data.last`**（T-309）：`beginLast` で始めたゲームでは、進行が `data.last` に `last` を入れ、`act`・`proceed` が次の画面の `data` へ持ち越す（`data.saved` と同じ）。`begin()` で始めたゲームは持たない（PM が決めた。D-087）
+- **「前回」の印**（T-309）：階級選択（`weight`）・先輩選択（`seniors`）・ジム選択（`gym`）は、`data.last` があり、前回と同じものがいまの `view.choices` にあるときだけ、そのカードに印を付ける（階級は `last.weightClass`、先輩は `last.seniors` の id、ジムは `last.gym` の種類のキー）。選んだ状態にはしない（選ぶのはプレイヤー。D-085 (2)）。消えた先輩、候補に出なかったジムの種類、選べない階級には付けない（目印は 9節の `data-last`）
+- **タイトルの「前回と同じ設定で」**（T-309）：`?screen=` なしの起動と `game.toTitle()` でタイトルを描くときは、`readLast()` が読めたときだけ `hasLast: true` にする（ボタンが出る）。`?screen=title` の既定は `hasLast: false`、見本 `title:returning` は `hasLast: true`（M2 のまま。見本でボタンを押したときの動きは dev-ui が決める。例外を出さない）
 
 ## 9. 画面の約束（tools/shot.mjs と e2e と品質ゲートが読む）
 
@@ -473,7 +554,7 @@ M2 の記録で書いたもの（実物に合わせた。エンジンの動き�
 | `#app[data-preset-unknown="値"]` | 知っている画面に、知らない `?preset=` が来たとき（M2 で追加）。その画面の既定の状態を描いて立てる。知らない画面のときは見本を見ないので立てない |
 | `Dopa.ui.addScreen(名前, def)` | 画面の登録口（M2 で追加。下の「画面の登録」） |
 | `Dopa.ui.show(名前, data, 見本名)` | 画面を切り替える口（M2 で追加。T-203 の進行が使う） |
-| `Dopa.ui.params` | 起動のときに読んだ URL の引数（M2 で追加）。`{ screen, preset, seed, name, selftest }` |
+| `Dopa.ui.params` | 起動のときに読んだ URL の引数（M2 で追加）。`{ screen, preset, seed, name, selftest }`（M3 の T-305 で `sim` を足す。`selftest` と同じく真偽値。下の「URL の引数」） |
 | `Dopa.ui.hasScreen(名前)` | その画面が登録されているか（M2 の T-203 で追加。進行が、局面に画面があるかを見る） |
 | `Dopa.ui.open(名前)` | 画面を既定の状態（`def.data`）で開く（M2 の T-203 で追加。見本は使わない。登録のない名前は例外） |
 | `Dopa.ui.game` | 画面の進行（M2 の T-203 で追加。下の「画面の進行」） |
@@ -483,6 +564,8 @@ M2 の記録で書いたもの（実物に合わせた。エンジンの動き�
 | `Dopa.ui.weightCard`・`Dopa.ui.seniorCard` | 画面どうしで使い回す部品（M2 の T-205・T-206 で追加。下の「画面どうしの部品」） |
 | `Dopa.ui.book` | 選手名鑑の口（M2 の T-216 で追加。`src/ui/screen-book.js`）。`SORTS`（並べ替えのキーとボタンの言い方 `[{ key, label }]`：`rank` 評価・`best` 最高位・`defenses` 防衛回数・`created` 作成日。表示の並びもこの順）、`DEFAULT_SORT`（`'rank'`）、`order(records, key)`（並べ替えた写しを返す。どれも多い・高い・新しい順、同じなら作成日の新しい順、それも同じなら元の順。最高位の上下は2人を `Dopa.save.summary` にかけて決め、画面に最高位の順の表を持たない）、`current()`（いま描いている名鑑の状態 `{ records, sort, armed }`。自己テストが読む） |
 | `Dopa.ui.howto` | 遊び方の口（M2 の T-217 で追加。`src/ui/screen-howto.js`）。`model(config)`：中身の形（節の配列 `[{ key, title, blocks }]`）を返す。DOM に触らず node からも読める（`tests/build/howto.test.js`）。表の数と名前はどれも config から引く（下の「画面ごとの目印」の howto） |
+| `Dopa.ui.storage` | 保存の読み書きの1か所（M3 の T-302 で入れる。`src/ui/storage.js`）。8節の「保存の読み書き」 |
+| `Dopa.ui.sim` | `?sim` の画面の口（M3 の T-305 で入れる。`src/ui/screen-sim.js`）。下の「`?sim` の画面」 |
 
 ### 画面の登録（`src/ui/app.js`。M2 の T-201 で追加）
 
@@ -525,6 +608,9 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest }
 //           進行が act の opts.draft で入れる。detail：伸びの内訳を開いたところ。見本だけ）
 // saved   : create に渡した保存した選手（Dopa.save の記録の配列）。game.act が次の画面の data へ持ち越す。
 //           M2 の本物の起動では保存を読まないのでない（M3 の T-302 で begin が保存を読んで入れる）
+// --- M3 で足すもの（8節の「保存の時と、画面への渡し方」）---
+// saveStatus : 局面 result に着いたときの保存の結果（'saved' / 'seed' / 'failed'。保存しなかったら null）。T-302
+// last       : 前回の設定（game.beginLast で始めたゲームだけ。act・proceed が持ち越す）。T-309
 ```
 
 | 口 | 中身 |
@@ -536,9 +622,10 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest }
 | `game.honorable(events)` | `events` の中の勇退（`retired` のイベントで `ending` が `'honorable'`）を返す。なければ `null`（M2 の T-215 で追加）。イベントにある事実を見るだけで、勇退の条件を判定し直さない。進行が、局面 `result` に着いた操作のあとにこれを見て、結果カードの前に `honor` を描く（下の箇条） |
 | `game.find(data, test)` | `data.actions` から `test(action)` が真になる操作を1つ返す（なければ `null`）。ボタンを出すかどうかはこれで決める |
 | `game.preview(data, action)` | 試しにかけた先の `view` を返す（`rejected` なら `null`）。画面も状態も変わらない（先輩選択の合計など。7節 E3） |
-| `game.begin()` | 新しいゲームを作り（シードは下）、最初の局面（`mode`）の画面へ移る。タイトルの「はじめる」 |
+| `game.begin()` | 新しいゲームを作り（シードは下）、最初の局面（`mode`）の画面へ移る。タイトルの「はじめる」。M3 の T-302 から、保存した選手を `create` の `saved` と `data.saved` に渡す（8節「保存の時と、画面への渡し方」） |
+| `game.beginLast(last)` | 「前回と同じ設定で」（M3 の T-309 で入れる）。前回のモード・名前・スタイルで抽選の結果（局面 `created`）まで進める。8節「保存の時と、画面への渡し方」 |
 | `game.toTitle()` | エンジンの外へ出て、`title` を既定の状態で開く（`game.current()` は `null` に戻る）。局面に `back` がない画面の「戻る」（`mode`）、結果カードの「タイトルへ」、名鑑の「タイトルへ戻る」、遊び方の「戻る」 |
-| `game.openOutside(name)` | エンジンの外の画面（`book`・`howto`）を既定の状態（`def.data`）で開く（M2 の T-216 で追加、T-217 で howto も）。`toTitle` と同じく、エンジンの状態を手放し（`game.current()` は `null`）、`memo` を空にし、起動が立てた目印（`data-preset`・`data-preset-unknown`・`data-screen-unknown`）を外してから開く。タイトルの「選手名鑑」「遊び方」が使う |
+| `game.openOutside(name)` | エンジンの外の画面（`book`・`howto`）を既定の状態（`def.data`）で開く（M2 の T-216 で追加、T-217 で howto も）。`toTitle` と同じく、エンジンの状態を手放し（`game.current()` は `null`）、`memo` を空にし、起動が立てた目印（`data-preset`・`data-preset-unknown`・`data-screen-unknown`）を外してから開く。タイトルの「選手名鑑」「遊び方」が使う。M3 の T-302 で、省略できる2つ目の引数 `data` を足す（`openOutside(name, data)`。渡せば `def.data` の代わりにそれで開く。タイトルの「選手名鑑」は保存を読んだ data を渡す。8節「保存の時と、画面への渡し方」） |
 | `game.screenFor(phase)` | 局面に対応する画面名（4節の表。画面がまだ登録されていなくても名前を返す。知らない局面は `null`） |
 | `game.fresh(preset)` | 新しいゲームの最初の状態（`Dopa.engine.create({ seed })`）。`preset` が真なら、下の「決まったシード」を使う。画面の `data`（`?screen=` で開いたときの既定の状態）は `game.frame(game.fresh(true), [])` で作る |
 | `game.seedFor(preset)` | 新しいゲームのシード（下） |
@@ -549,7 +636,7 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest }
 - シード：`?seed=N` が安全な範囲の整数（負も可）として読めればそれを使う。読めなければないものとする。ないときは、`?screen=` で直接開いた画面の既定の状態（`fresh(true)`）は決まったシード（`game.js` の `PRESET_SEED`。見本を固定する印で、ゲームの数値ではない。D-055 (2)）、それ以外（`begin`）は起動のたびに作る（`crypto.getRandomValues`。使えなければ `Math.random`）。`Dopa.ui.params.seed` は文字列のまま
 - 画面を移すとき（`act`・`proceed`・`begin`・`toTitle`・`openOutside`）は、起動が立てた `<html data-preset>`・`#app[data-preset-unknown]`・`#app[data-screen-unknown]` を外す（進行で移った先は、もう見本でも知らない画面でもない）。そのあと、局面の画面は `Dopa.ui.show(画面名, data, null)` で、タイトルは `Dopa.ui.open('title')` で、エンジンの外の画面は `Dopa.ui.open(画面名)` で描く
 - **勇退の寄り道**（M2 の T-215 で追加）：`act`・`proceed` で局面 `result` に着き、その操作のイベントに `game.honorable(events)` があれば、局面の画面（`result`）の前に `honor` を描く（`opts.screen` があるときは見ない）。`honor` の「次へ」は `game.proceed(data, { screen: 'result' })`（同じ状態とイベントのまま結果カードへ。エンジンの操作はかけない）。勇退でない引退（勧告を受けた、ジムを離れた、自分でやめた、あきらめた、3回目の不合格、ドクターストップ）は `honor` を挟まない
-- **どの局面にも画面がある**（M2 の T-217 で「準備中」の受け皿を消した。T-203〜T-216 のあいだは、画面のない局面に進むと `data-screen-unknown="局面の名前"` を立てて「準備中」を出していた）。局面に画面が登録されていなければ、進行は例外を投げる（局面の表と画面の登録の食い違い。作りの誤り）。`listScreens()` は `docs/backlog.md` M2 の「画面の名前」の表の22個
+- **どの局面にも画面がある**（M2 の T-217 で「準備中」の受け皿を消した。T-203〜T-216 のあいだは、画面のない局面に進むと `data-screen-unknown="局面の名前"` を立てて「準備中」を出していた）。局面に画面が登録されていなければ、進行は例外を投げる（局面の表と画面の登録の食い違い。作りの誤り）。`listScreens()` は `docs/backlog.md` M2 の「画面の名前」の表の22個（M3 の T-305 で `sim` を足して23個。`docs/backlog.md` M3 の「画面の名前」）
 
 #### 1期＝1タップの寄り道（M2 の T-208・T-211・T-213 で入った。D-064・D-070）
 
@@ -737,6 +824,11 @@ Dopa.ui.timing.reduced() -> 真偽         // 動きを減らす設定（prefers
 | `result` | 中だけが縦に動く箱 `data-card`（`.scroll`）。下の行 `data-foot`：「タイトルへ」`data-action="title"`（上の段。`game.toTitle()`）、主ボタン「もう一度遊ぶ」`data-action="again"`（`game.begin()`）。どちらか1回だけ。名前 `data-name`・二つ名 `data-nickname="二つ名"`（ないときは `data-no-nickname`）・作成モード `data-mode="モードのキー"`・天才型 `data-genius`（そのときだけ）・評価ランク `data-senior-rank`。終わり方 `data-ending="引退の形のキー"`・`data-ending-label`・`data-saved="yes" \| "no"`（`view.result.saved`。M2 は実際には保存しない）。経歴 `data-career`（階級の履歴が2つ以上なら `data-class-history="数"`、移籍があれば `data-gym-history="数"`）、行 `data-fact="style" \| "weight" \| "gym" \| "age" \| "record" \| "best" \| "defenses"`・値 `data-fact-value`（階級とジムの履歴は名前ごとの折れない箱 `.res-chip`。T-217）。称号 `data-honors`・`data-badges="数"`・`data-badge="称号のキー"`（なければ `data-badge-none`）。ここまでが最初の1画面（390×844）。下は箱を動かして読む：能力 `data-abilities="数"`・`data-total`・`data-ability="能力のキー"`・`data-rank`・`data-value`、特殊能力 `data-perks="数"`・`data-perk`・`data-kind`（なければ `data-perk-none`）、素質 `data-nature`（`data-fact="growth" \| "genius"`）、ランキングの推移 `data-rank-history="行の数"`・行 `data-step="何番目か"`・`data-pos="順位"`（そのまま出す。0 は圏外で `config.career.ranking.stages` の先頭の言葉）・王座のある行は `data-title`、王座戦と防衛戦 `data-title-fights="数"`・行 `data-title-fight`・`data-kind`・`data-result`・`data-tone`（config の `outcome`。fight と同じ）（なければ `data-fight-none`）。注意：`data-step` は practice の `.pr` の `data-step` と名前が同じで意味が違う | T-215。見出しの言い方（特殊能力・成長型）と `.res-chip` は T-217 |
 | `book` | `.book` の `data-boxers="人数"`・`data-sorted="並べ替えのキー"`。0人：`data-empty`（2つの文を別の行に。T-217）。1人以上：通算の記録 `data-summary`、1つずつ `data-sum="titleHolders" \| "bestTitle" \| "defenses" \| "record" \| "bestTotal" \| "bestStreak" \| "honorable"`・`data-sum-value`（値は `Dopa.save.summary` そのまま。最高位は `data-best`）。上限の知らせ `data-full`（`config.storage.maxBoxers` 人以上のとき）。並べ替え：`data-count="人数"`、ボタン `data-action="sort"`・`data-sort="キー"`（`Dopa.ui.book.SORTS`）・選んでいるものに `data-sort-active` と `aria-pressed="true"`。一覧 `data-list`（`.scroll`）、カード `data-boxer="選手の id"`（王座経験者は `data-champion` と印 `data-champion-mark`）、`data-name`・`data-rank`（評価ランク）・`data-ending`・`data-meta`（スタイルと階級）・`data-fact="best" \| "defenses" \| "record"`（`data-best`・`data-defenses`・`data-record`）、「削除」`data-action="delete"`・`data-delete="選手の id"`（2回押し。構えるとカードに `data-armed-card`、ボタンの「もう一度で削除」に `data-armed-text`。並べ替えを押すと構えは外れる。M2 は画面の中だけで消す）。主ボタン「タイトルへ戻る」`data-action="title"`（1回だけ） | T-216。0人の文の行分けは T-217 |
 | `howto` | `.howto` の `data-sections="節の数"`（7）。中だけが縦に動く一覧 `data-list`（`.scroll`）。節 `data-section="roles" \| "rates" \| "perks" \| "weight" \| "gyms" \| "injury" \| "save"`（企画書17節の順）、見出し `data-heading`・`data-heading-text`。地の文 `data-text`（目立たせる文は `"key"`）。表 `data-table="roles" \| "rates" \| "injury"`、行 `data-row="config のキー"`、セル `data-cell="列の番号"`。特殊能力 `data-perk-groups`・`data-perk-group="種類のキー"`・`data-perk`・`data-kind`・`data-perk-name`・`data-perk-note`。階級 `data-weights`・`data-weight="階級のキー"`・`data-kg`・`data-meter="列のキー"`・`data-value`（階級選択と同じ `Dopa.ui.weightCard` の目盛り）。ジム `data-gyms`・`data-gym="ジムのキー"`・`data-stars`・`data-star`・`data-star-count`（練習の★がないジムは `data-star-word`）・`data-gym-note`。中身は `Dopa.ui.howto.model(config)`（表の数と名前は config から。地の文のつなぎの言葉は画面が持つ。D-078 (7)）。主ボタン「戻る」`data-action="title"`（1回だけ） | T-217 |
+| `result`（M3 の T-302 で足す） | 名鑑に残らないわけの1行 `data-save-note="seed" \| "failed"`（`view.result.saved` が真で、`data.saveStatus` が `'seed'`〔`?seed=` で保存しない〕か `'failed'`〔保存が使えない・書けなかった〕のときだけ。`data-saved="yes"` はそのまま〔名鑑に残る形の選手〕）。最初の1画面（390×844）に入れる。文は `config.storage.notSavedLabels` の `saveStatus` のキーの言葉（7節 E30） | T-302 |
+| `book`（M3 の T-302 で足す） | 保存が使えないことの1行 `data-no-storage`（`data.unavailable` が真のときだけ。0人の文 `data-empty` と一緒に出る。文は `config.storage.unavailableLabel`。7節 E30） | T-302 |
+| `weight`・`seniors`・`gym`（M3 の T-309 で足す） | 「前回」の印：カードに `data-last`（`data.last` があり、そのカードが前回と同じ階級・先輩・ジムの種類のときだけ。8節「保存の時と、画面への渡し方」）。印の文字は画面が持つ | T-309 |
+| `title` | 「前回と同じ設定で」`data-action="last"`（M2 から。`hasLast` が真のときだけ出す。M3 の T-309 で押すと `game.beginLast(Dopa.ui.storage.readLast())`） | T-201・T-309 |
+| `sim`（M3 の T-305 で足す） | 下の「`?sim` の画面」の目印 | T-305 |
 
 見本（`listPresets()`）は、開くたびに同じ見た目になるようにする（乱数を固定し、時刻や終わらないアニメーションを入れない）。e2e が基準画像と許容0画素で比べる（D-042）。
 
@@ -746,10 +838,23 @@ Dopa.ui.timing.reduced() -> 真偽         // 動きを減らす設定（prefers
 | --- | --- |
 | `?screen=名前` | その画面を直接開く |
 | `?preset=名前` | その画面の見本 |
-| `?seed=N` | 乱数のシードを固定する（このとき保存しない） |
+| `?seed=N` | 乱数のシードを固定する（このとき保存しない。M3 から、名鑑への保存も前回の設定も書かない。`Dopa.ui.storage` の `noSave`。8節） |
 | `?selftest` | 画面内の自己テストを走らせる |
-| `?sim` | 同じエンジンで数万人分を回し、結果を出す（**まだない**。画面は M3 の T-305。いまの `Dopa.ui.params` に `sim` はない） |
+| `?sim` | 同じエンジンで数万人分を回し、結果を出す（**まだない**。画面は M3 の T-305。いまの `Dopa.ui.params` に `sim` はない）。T-305 から：`?sim` があれば（値は見ない）`sim` の画面を開き、`Dopa.ui.params.sim` が真。`?screen=` もあるときは `?screen=` に従う。下の「`?sim` の画面」 |
 | `?name=long` | 選手の名前を8文字の見本にする（名前の折れの確認） |
+
+### `?sim` の画面（`sim`。M3 の T-305 で入れる。D-085 (7)・D-086。まだない）
+
+企画書18節「`?sim` で同じコードで数万人分を回し、モード別・階級別・ジム別の王座獲得率を表示する」。開発とバランスを見るための隠しの入口で、タイトルからは開かない。
+
+- 開き方：`?sim`（`Dopa.ui.params.sim`）か `?screen=sim`（既定の状態）。`listScreens()` は23個。縦に動いてよい画面（中だけが縦に動く箱 `.scroll`）
+- 人数（モードごと）：1000・5000・20000 から選ぶ。既定は 5000（D-085 (7)）。人数の候補と既定は、画面の側（`Dopa.ui.sim.COUNTS`・`Dopa.ui.sim.DEFAULT_COUNT`）に置く。ゲームの数値ではなく、測る道具の設定なので config には置かない（`Dopa.ui.timing` の待ち時間と同じ扱い。D-086）
+- 回し方：3モードそれぞれ `Dopa.sim.many({ n, seed0: 1, mode, policy: 'mixed' })`（`policy` は 9.5節の「若いうちは上へ、年がいったら勇退」。ほかの `options` は省く）。固まらないように小分けにして回し、進み具合を出す。小分けのときは `seed0` をずらして呼ぶ（`many({ n: 100, seed0: 1 })` と `many({ n: 100, seed0: 101 })` をつなげたものは、`many({ n: 200, seed0: 1 })` と同じ行になる）
+- 表（3つ）：モード別（3行。`Dopa.sim.stats(そのモードの行)`）、階級別・ジム別（ふつうのモードの行を `row.weightClass`・`row.gym` で分けて、組ごとに `Dopa.sim.stats`。人数0の組は出さない）。列：人数（`n`）、王座獲得率（`titleRate`）、最高位の内訳（`domesticRate`・`pacificRate`・`worldRate`）、スピン数の中央値（`spinMedian`）。モード別の表には、引退の形の割合（7節 E31 の `endingRates`。名前は `config.career.endings` の `label`）も出す
+- **率を画面で計算し直さない**：出すのは `Dopa.sim.stats` の値だけ（行を分けるのは表を作るためで、率の計算は `stats` がする）。率は%で出す（小数の桁は dev-ui が決める）
+- 中身の形を DOM に触らずに作る口 `Dopa.ui.sim.tables(rowsByMode)`（`{ normal: rows, easy: rows, veryEasy: rows }` から表の中身を返す。node から読める）。node で同じ設定の `Dopa.sim` を回した値と、この口の値と、画面に出た値が同じことを `tests/build/` で確かめる（T-305 の完了条件）
+- 見本：既定 `sim`（回す前。既定の人数が選ばれている）、`sim:done`（決まった小さな人数で回し終えた表。人数は dev-ui が決めて報告する。開くたびに同じ。K3）。主ボタンは「回す」（`data-action="run"`）。回しているあいだも主ボタンはちょうど1つ（押せない形にするかは dev-ui が決める）
+- 目印（e2e が読む。足りなければ dev-ui が足して報告し、M3 の記録で PM がこの節に書く）：人数のボタン `data-sim-count="人数"`（選んでいるものに `aria-pressed="true"`）、進み具合 `data-sim-progress`、表 `data-sim-table="mode" | "weight" | "gym"`、行 `data-sim-row="モード・階級・ジムのキー"`
 
 ## 9.5 バランス検証の入口（M1 で追加）
 
@@ -765,6 +870,7 @@ Dopa.sim.topShare(rows, p, test) -> ...  // 上位の帯での割合（I8 に使
 - `policy`：`'defend'`（防衛を続けて、勇退の条件を満たしたら勇退）／`'moveUp'`（必ず返上して上へ）／`'mixed'`（若いうちは上へ、年がいったら勇退）
 - `advice`：`'accept'`（勧告をすべて受ける）／`'refuse'`（3回とも断る）
 - ブラウザの `?sim` と `tools/sim.mjs` が同じこのコードを使う（`docs/dev-plan.md` 8節）
+- `Dopa.sim.stats` の戻り値に、引退の形ごとの割合 `endingRates` を足す（M3 の T-307。7節 E31。`?sim` の画面が使う。いまある項目は変えない）
 
 ## 10. 変えるとき
 
