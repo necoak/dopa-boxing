@@ -1,0 +1,190 @@
+'use strict';
+// 上の帯（T-208・T-209。企画書8節「試合の演出」、12節「ランキング」、13節、9節「軽傷は帯だけで知らせる」）。
+// 練習の画面（screen-practice.js）が使う。試合の画面（T-211 の完了条件2「上の帯を fight にも出す」）も使い回せるように、
+// 画面のファイルから分けた。描くのは view の値だけ（ゲームのルールを持たない。K5）。見た目は src/styles/band.css。
+//
+//   ui.band.render(view, opts)  帯の要素（header.practice-band）を返す。opts.aside があれば、その要素（練習の「自分でやめる」）を
+//                               1行目と2行目の右に置く（帯の高さをほとんど増やさずに、上の段に置くため。T-209 の完了条件5）
+//   ui.band.TEXT           言い方（自己テストが同じ言い方で比べる）
+//   ui.band.rows(view)     帯に出すもの（自己テストが読む。DOM に触らない）
+//
+// 行の並び（幅320で1行に収まるように分けた。出すものがない行は出さない。1行目と2行目は、右に opts.aside を置いても収まる長さ）
+//   1. 期の呼び方（view.boxer.label）、年齢（呼び方に年齢が入っていない期だけ。PO の決定 2026-12-13）、級（career.classLabel）
+//   2. 戦績（career.record。勝ちがあれば「うちNKO」）、連勝（career.streak が2以上のとき「N連勝」）
+//   3. ジムの種類と名前（gym.label・name）、序列（gym.rank。あるジムだけ）
+//   4. 王座（王座を保持しているときだけ）：王座名（boxer.weightClassLabel ＋ career.titleLabel）と防衛の回数（career.defenses）
+//   5. ランキング（ランカーで王座がないとき「N位」）、王座までの距離の段階と次の目標（view.progress の stage・nextGoal）
+//   6. 状態（あるときだけ）：年齢の印（boxer.agingLabel）、次の期に効いていること（view.condition。T-202 の E4）。
+//      怪我は label（軽傷・中傷）だけを出す。具体的な言い方は出さない（CLAUDE.md、D-073）
+// 1戦以上して負けのない選手（record の l が 0）は、帯に data-undefeated を立てて色を変える（企画書8節）
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+
+  const TEXT = {
+    age: (n) => n + '歳',
+    record: (r) => r.w + '勝' + r.l + '敗' + r.d + '分',
+    ko: (n) => 'うち' + n + 'KO',
+    streak: (n) => n + '連勝',
+    rankPos: (n) => n + '位',
+    title: (weightClassLabel, titleLabel) => (weightClassLabel ? weightClassLabel + ' ' : '') + titleLabel,
+    defenses: (n) => '防衛' + n + '回',
+    rank: { ace: 'エース', second: '二番手', buried: '埋もれ' },
+    stageHead: '距離',
+    goalHead: '次の目標',
+    // 次の期に効いていること（view.condition の key）の言い方。怪我は view の label（軽傷・中傷）を使う
+    condition: { classChange: '階級変更', transfer: '移籍', hand: '拳の不調', retake: '受け直し' },
+    trainingRate: (r) => '今期の練習×' + r,
+    noFight: '今期は試合なし',
+  };
+
+  // 戦績の数（record.fights があればそれ。なければ勝ち・負け・分けの和）
+  function fights(r) {
+    if (!r) return 0;
+    return typeof r.fights === 'number' ? r.fights : (r.w || 0) + (r.l || 0) + (r.d || 0);
+  }
+
+  // 帯に出すもの（DOM に触らない）
+  function rows(view) {
+    const boxer = view.boxer || {};
+    const career = view.career || {};
+    const gym = view.gym || {};
+    const progress = view.progress || {};
+    const record = career.record || { w: 0, l: 0, d: 0, ko: 0 };
+    const label = boxer.label || '';
+    const age = TEXT.age(boxer.age);
+    const conditions = (view.condition || []).map((c) => {
+      const name = c.key === 'injury' ? c.label : TEXT.condition[c.key] || c.key;
+      const notes = [];
+      if (typeof c.trainingRate === 'number' && c.trainingRate !== 1) notes.push(TEXT.trainingRate(c.trainingRate));
+      if (c.noFight) notes.push(TEXT.noFight);
+      return { key: c.key, severity: c.severity || null, name, note: notes.join('、') };
+    });
+    return {
+      label,
+      age: label.indexOf(age) >= 0 ? null : age,
+      classLabel: career.classLabel,
+      gymKind: gym.label,
+      gymName: gym.name,
+      gymRank: gym.rank && TEXT.rank[gym.rank] ? gym.rank : null,
+      record: TEXT.record(record),
+      ko: record.w > 0 ? TEXT.ko(record.ko || 0) : null,
+      streak: career.streak > 1 ? TEXT.streak(career.streak) : null,
+      title: career.title ? TEXT.title(boxer.weightClassLabel, career.titleLabel) : null,
+      defenses: career.title ? TEXT.defenses(career.defenses || 0) : null,
+      rankPos: !career.title && career.ranked && career.ranking > 0 ? TEXT.rankPos(career.ranking) : null,
+      stage: progress.stage,
+      nextGoal: progress.nextGoal,
+      aging: boxer.agingLabel || null,
+      conditions,
+      undefeated: fights(record) > 0 && record.l === 0,
+    };
+  }
+
+  function render(view, opts) {
+    const P = ui.parts;
+    const o = opts || {};
+    const b = rows(view);
+    const band = P.el('header', 'practice-band');
+    if (b.undefeated) band.setAttribute('data-undefeated', '');
+    if (b.title) band.setAttribute('data-champion', '');
+
+    function item(row, cls, text, attr, isLabel) {
+      const n = P.el('span', cls, text);
+      if (attr) n.setAttribute(attr, '');
+      if (isLabel) n.setAttribute('data-label', '');
+      n.setAttribute('data-nowrap', '');
+      row.appendChild(n);
+      return n;
+    }
+
+    // 1. 期・年齢・級
+    const r1 = P.el('div', 'band-row band-row-term');
+    item(r1, 'band-term', b.label, 'data-term-label', true);
+    if (b.age) item(r1, 'band-item', b.age, 'data-age');
+    item(r1, 'band-item', b.classLabel, 'data-class');
+    band.appendChild(r1);
+
+    // 2. 戦績と連勝
+    const rRec = P.el('div', 'band-row band-row-record');
+    const rec = P.el('span', 'band-item band-record');
+    rec.setAttribute('data-record', '');
+    rec.setAttribute('data-nowrap', '');
+    rec.appendChild(P.el('span', 'band-record-main', b.record));
+    if (b.ko) {
+      const ko = P.el('span', 'band-ko', b.ko);
+      ko.setAttribute('data-ko', '');
+      rec.appendChild(ko);
+    }
+    rRec.appendChild(rec);
+    if (b.streak) item(rRec, 'band-chip band-streak', b.streak, 'data-streak', true);
+    band.appendChild(rRec);
+
+    // 1行目と2行目の右（練習の「自分でやめる」）
+    if (o.aside) {
+      o.aside.classList.add('band-aside');
+      band.setAttribute('data-aside', '');
+      band.appendChild(o.aside);
+    }
+
+    // 3. ジム
+    const rGym = P.el('div', 'band-row band-row-gym');
+    item(rGym, 'band-chip band-gym-kind', b.gymKind, 'data-gym-kind', true);
+    item(rGym, 'band-item band-gym-name', b.gymName, 'data-gym-name');
+    if (b.gymRank) {
+      const rk = item(rGym, 'band-chip band-rank rank-' + b.gymRank, TEXT.rank[b.gymRank], null, true);
+      rk.setAttribute('data-gym-rank', b.gymRank);
+    }
+    band.appendChild(rGym);
+
+    // 4. 王座と防衛の回数
+    if (b.title) {
+      const r4 = P.el('div', 'band-row');
+      item(r4, 'band-chip band-title', b.title, 'data-title', true);
+      item(r4, 'band-item band-defenses', b.defenses, 'data-defenses');
+      band.appendChild(r4);
+    }
+
+    // 5. ランキング、距離、次の目標
+    const r5 = P.el('div', 'band-row');
+    if (b.rankPos) item(r5, 'band-chip band-rankpos', b.rankPos, 'data-rank-pos', true);
+    const stage = P.el('span', 'band-progress');
+    stage.setAttribute('data-nowrap', '');
+    stage.appendChild(P.el('span', 'band-head', TEXT.stageHead));
+    const st = P.el('span', 'band-chip band-stage', b.stage);
+    st.setAttribute('data-stage-label', '');
+    st.setAttribute('data-label', '');
+    stage.appendChild(st);
+    r5.appendChild(stage);
+    const goal = P.el('span', 'band-progress');
+    goal.setAttribute('data-nowrap', '');
+    goal.appendChild(P.el('span', 'band-head', TEXT.goalHead));
+    const gl = P.el('span', 'band-goal', b.nextGoal);
+    gl.setAttribute('data-next-goal', '');
+    gl.setAttribute('data-label', '');
+    goal.appendChild(gl);
+    r5.appendChild(goal);
+    band.appendChild(r5);
+
+    // 6. 状態（年齢の印、次の期に効いていること）
+    if (b.aging || b.conditions.length) {
+      const r6 = P.el('div', 'band-row band-row-status');
+      if (b.aging) item(r6, 'band-chip band-aging', b.aging, 'data-aging', true);
+      b.conditions.forEach((c) => {
+        const box = P.el('span', 'band-condition');
+        box.setAttribute('data-condition', c.key);
+        box.setAttribute('data-nowrap', '');
+        const name = P.el('span', 'band-chip band-condition-name' + (c.key === 'injury' ? ' is-injury' : ''), c.name);
+        name.setAttribute('data-label', '');
+        box.appendChild(name);
+        if (c.note) box.appendChild(P.el('span', 'band-condition-note', c.note));
+        r6.appendChild(box);
+      });
+      band.appendChild(r6);
+    }
+    return band;
+  }
+
+  ui.band = { TEXT, rows, render };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

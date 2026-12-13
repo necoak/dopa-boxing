@@ -61,6 +61,11 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'gymrank:buried',
     'practice',
     'practice:stopped',
+    'practice:ranker',
+    'practice:champion',
+    'practice:undefeated',
+    'practice:decline',
+    'practice:hurt',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -73,7 +78,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('seniors')), ['three', 'full']);
   assert.deepEqual(plain(P.names('gym')), ['special', 'confirm', 'town-confirm']);
   assert.deepEqual(plain(P.names('gymrank')), ['second', 'buried']);
-  assert.deepEqual(plain(P.names('practice')), ['stopped']);
+  assert.deepEqual(plain(P.names('practice')), ['stopped', 'ranker', 'champion', 'undefeated', 'decline', 'hurt']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -344,4 +349,64 @@ test('練習の見本（T-208）：高1春のスピンの前と、プロのス�
   assert.ok(stopped.events.some((e) => e.type === 'growthDetail' && typeof e.parts.total === 'number'), '伸びの倍率の合計がある');
   assert.ok(stopped.view.abilities.some((a) => a.delta > 0), '能力一覧に前の期からの差がある');
   assert.equal(stopped.view.zone.active, false, 'ドパゾーンの外（ゾーンの印は T-210）');
+});
+
+test('練習の見本（T-209）：ランカー・王者・無敗・劣化・軽傷', () => {
+  const run = (preset) => P.run(P.find('practice', preset));
+  const quits = (out) => Dopa.engine.actions(out.state).some((a) => a.type === 'quit');
+  const stoppedReels = (out) => out.events.filter((e) => e.type === 'reelStopped').length;
+
+  const ranker = run('ranker');
+  const rc = ranker.view.career;
+  assert.equal(ranker.view.phase, 'term');
+  assert.ok(rc.ranked && rc.ranking > 0 && !rc.title, 'practice:ranker は王座のない国内ランカー');
+  assert.ok(['ランカー', '挑戦圏'].includes(ranker.view.progress.stage), 'practice:ranker の距離はランカーか挑戦圏');
+  assert.ok(rc.record.l > 0 && rc.record.ko > 0, 'practice:ranker は負けとKO勝ちがある');
+  assert.ok(quits(ranker), 'practice:ranker は自分でやめられる');
+  assert.equal(stoppedReels(ranker), Dopa.config.abilityKeys.length, 'practice:ranker は前の期の結果がリールに残っている');
+
+  const champion = run('champion');
+  assert.ok(champion.view.career.title && champion.view.career.titleLabel, 'practice:champion は王座を保持している');
+  assert.ok(champion.view.career.defenses > 0, 'practice:champion は1回以上防衛した');
+  assert.equal(champion.view.progress.stage, '王者');
+  assert.ok(champion.view.boxer.weightClassLabel, '王座名に付ける階級名がある');
+
+  const unbeaten = run('undefeated');
+  const ur = unbeaten.view.career.record;
+  assert.notEqual(unbeaten.view.career.classKey, 'highschool', 'practice:undefeated はプロ');
+  assert.equal(ur.l, 0, 'practice:undefeated は負けがない');
+  assert.ok(ur.fights >= 5, 'practice:undefeated は5戦以上');
+  assert.ok(unbeaten.view.career.streak > 1, 'practice:undefeated は連勝している');
+  assert.ok(run('ranker').view.career.record.l > 0, 'practice:ranker は無敗でない（帯の色が違う）');
+
+  const decline = run('decline');
+  assert.ok(decline.view.boxer.agingLabel, 'practice:decline に年齢の印がある');
+  assert.ok(decline.events.some((e) => e.type === 'declined'), 'practice:decline は劣化のイベントのあと');
+  assert.ok(decline.view.abilities.some((a) => a.delta < 0), 'practice:decline に下がった能力がある');
+  assert.equal(stoppedReels(decline), Dopa.config.abilityKeys.length, 'practice:decline はスピンの直後');
+
+  const hurt = run('hurt');
+  assert.equal(hurt.view.condition.length, 1);
+  assert.equal(hurt.view.condition[0].key, 'injury');
+  assert.equal(hurt.view.condition[0].severity, 'light', 'practice:hurt は軽傷の次の期');
+  assert.ok(hurt.view.condition[0].trainingRate < 1, '今期の練習が下がる');
+  assert.equal(hurt.view.condition[0].note, undefined, '怪我の具体的な言い方は view にない');
+});
+
+test('練習の指標名の折れる所（T-208 の qa の気づき）：字の種類が変わる所で、語の途中では折らない', () => {
+  const sandbox = { console, Dopa: { ui: { registerScreen() {}, band: { TEXT: {} } } } };
+  sandbox.globalThis = sandbox;
+  vm.runInContext(fs.readFileSync(path.join(UI_DIR, 'screen-practice.js'), 'utf8'), vm.createContext(sandbox));
+  const breaks = (t) => sandbox.Dopa.ui.practiceText.phraseBreaks(t).join('|');
+  assert.equal(breaks('サンドバッグ衝撃値'), 'サンドバッグ|衝撃値');
+  assert.equal(breaks('10秒間のパンチ数'), '10秒間の|パンチ数');
+  assert.equal(breaks('スパーの被弾率'), 'スパーの|被弾率');
+  assert.equal(breaks('疲労が抜けるまで'), '疲労が|抜けるまで');
+  assert.equal(breaks('連続スパー'), '連続|スパー');
+  // config の指標名は、どれも折れる所で分けた句をつなぐと元に戻る
+  for (const stage of Object.values(Dopa.config.reelMetrics || {})) {
+    for (const m of Object.values(stage || {})) {
+      if (m && typeof m.label === 'string') assert.equal(sandbox.Dopa.ui.practiceText.phraseBreaks(m.label).join(''), m.label);
+    }
+  }
 });

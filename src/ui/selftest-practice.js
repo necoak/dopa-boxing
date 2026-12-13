@@ -1,4 +1,4 @@
-// 練習の画面だけの自己テスト（T-208）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 練習の画面だけの自己テスト（T-208・T-209）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 画面の値は進行（Dopa.ui.game）の view と最後のイベント（game.events）と Dopa.config から取り、数をここに書かない。
 (function () {
   'use strict';
@@ -15,31 +15,146 @@
     return n ? text(n) : null;
   }
 
-  // 上の帯（完了条件1）
+  // 上の帯（T-208 の完了条件1。年齢は、期の呼び方に年齢が入っていない期だけ出す：PO の決定 2026-12-13）
   ui.registerSelfTest('練習：上の帯（期・年齢・級・ジム・序列・戦績・距離・次の目標）', function (ctx) {
     var T = ui.practiceText.TEXT;
+    var B = ui.band.TEXT;
     var v = ui.game.view();
     var bad = [];
+    var r = v.career.record;
     var want = {
       '[data-term-label]': v.boxer.label,
-      '[data-age]': T.age(v.boxer.age),
       '[data-class]': v.career.classLabel,
       '[data-gym-kind]': v.gym.label,
       '[data-gym-name]': v.gym.name,
-      '[data-record]': T.record(v.career.record),
+      '[data-record]': T.record(r) + (r.w > 0 ? B.ko(r.ko) : ''),
       '[data-stage-label]': v.progress.stage,
       '[data-next-goal]': v.progress.nextGoal,
     };
     Object.keys(want).forEach(function (sel) {
       if (q(ctx.root, sel) !== String(want[sel])) bad.push(sel + ' が「' + q(ctx.root, sel) + '」（view は「' + want[sel] + '」）');
     });
+    var age = q(ctx.root, '[data-age]');
+    var ageInLabel = String(v.boxer.label).indexOf(T.age(v.boxer.age)) >= 0;
+    if (ageInLabel && age !== null) bad.push('期の呼び方に年齢が入っているのに、年齢を別に出している');
+    if (!ageInLabel && age !== T.age(v.boxer.age)) bad.push('年齢が「' + age + '」（view は ' + v.boxer.age + '）');
     var rk = ctx.root.querySelector('[data-gym-rank]');
     if (v.gym.rank && (!rk || text(rk) !== T.rank[v.gym.rank])) bad.push('序列が出ていない');
     if (!v.gym.rank && rk) bad.push('序列のないジムに序列が出ている');
     if (!ctx.params.preset) {
       if (q(ctx.root, '[data-stage-label]') !== '圏外' || q(ctx.root, '[data-next-goal]') !== 'プロテスト') bad.push('practice の距離と次の目標が「圏外」「プロテスト」でない');
+      if (age === null) bad.push('practice（高1春）に年齢が出ていない');
     }
-    return bad.length ? bad.join(' / ') : { ok: true, detail: v.boxer.label + '、' + v.career.classLabel + '、' + v.progress.stage + '→' + v.progress.nextGoal };
+    return bad.length ? bad.join(' / ') : { ok: true, detail: v.boxer.label + (age ? '、' + age : '') + '、' + v.career.classLabel + '、' + v.progress.stage + '→' + v.progress.nextGoal };
+  }, SCREEN);
+
+  // 上の帯の状態（T-209 の完了条件1・2・4）：ランキング、連勝、王座名と防衛の回数、年齢の印、無敗の色、軽傷の知らせ
+  ui.registerSelfTest('練習：帯の状態（N位・連勝・王座・年齢の印・無敗の色・軽傷）', function (ctx) {
+    var B = ui.band.TEXT;
+    var v = ui.game.view();
+    var c = v.career;
+    var bad = [];
+    var band = ctx.root.querySelector('.practice-band');
+    if (!band) return '帯がない';
+    function expectText(sel, want, what) {
+      var got = q(ctx.root, sel);
+      if (want === null && got !== null) bad.push(what + ' が出ている（「' + got + '」）');
+      if (want !== null && got !== want) bad.push(what + ' が「' + got + '」（view からは「' + want + '」）');
+    }
+    expectText('[data-rank-pos]', !c.title && c.ranked && c.ranking > 0 ? B.rankPos(c.ranking) : null, 'ランキング');
+    expectText('[data-streak]', c.streak > 1 ? B.streak(c.streak) : null, '連勝');
+    expectText('[data-title]', c.title ? B.title(v.boxer.weightClassLabel, c.titleLabel) : null, '王座名');
+    expectText('[data-defenses]', c.title ? B.defenses(c.defenses) : null, '防衛の回数');
+    expectText('[data-aging]', v.boxer.agingLabel || null, '年齢の印');
+    var r = c.record;
+    var unbeaten = (r.w + r.l + r.d) > 0 && r.l === 0;
+    if (unbeaten !== band.hasAttribute('data-undefeated')) bad.push('無敗の印（data-undefeated）が view と合わない');
+    // 次の期に効いていること（view.condition）。怪我は label（軽傷・中傷）だけで、具体的な言い方を出さない
+    var conds = ctx.root.querySelectorAll('[data-condition]');
+    if (conds.length !== (v.condition || []).length) bad.push('次の期に効くことが ' + conds.length + '個（view は ' + (v.condition || []).length + '個）');
+    (v.condition || []).forEach(function (cd, i) {
+      var n = conds[i];
+      if (!n) return;
+      if (n.getAttribute('data-condition') !== cd.key) bad.push((i + 1) + '番目の状態が ' + n.getAttribute('data-condition'));
+      if (cd.key === 'injury') {
+        if (q(n, '.band-condition-name') !== cd.label) bad.push('怪我の言い方が「' + q(n, '.band-condition-name') + '」（view は「' + cd.label + '」）');
+        if (typeof cd.trainingRate === 'number' && cd.trainingRate !== 1 && text(n).indexOf(B.trainingRate(cd.trainingRate)) < 0) bad.push('怪我の知らせに今期の練習の倍率がない');
+      }
+    });
+    // 見本ごとに、見えるべきもの（docs/backlog.md T-209 の見本の表）
+    var preset = ctx.params.preset;
+    var ranker = ctx.root.querySelector('[data-rank-pos]');
+    if (preset === 'ranker') {
+      if (!ranker) bad.push('practice:ranker に「N位」がない');
+      if (['ランカー', '挑戦圏'].indexOf(v.progress.stage) < 0) bad.push('practice:ranker の距離が「' + v.progress.stage + '」');
+      if (!(r.l > 0) || !q(ctx.root, '[data-ko]')) bad.push('practice:ranker に負けか「うちNKO」がない');
+    }
+    if (preset === 'champion' && (!c.title || !q(ctx.root, '[data-title]') || v.progress.stage !== '王者')) bad.push('practice:champion に王座名か「王者」がない');
+    if (preset === 'undefeated') {
+      if (!band.hasAttribute('data-undefeated') || !q(ctx.root, '[data-streak]')) bad.push('practice:undefeated の帯の色か連勝がない');
+      var plain = document.createElement('header');
+      plain.className = 'practice-band';
+      plain.style.position = 'absolute';
+      plain.style.visibility = 'hidden';
+      ctx.root.appendChild(plain);
+      var differs = getComputedStyle(plain).backgroundColor !== getComputedStyle(band).backgroundColor;
+      plain.remove();
+      if (!differs) bad.push('無敗の帯の色が、ふだんの帯と同じ');
+    }
+    if (preset === 'decline' && !q(ctx.root, '[data-aging]')) bad.push('practice:decline に年齢の印がない');
+    if (preset === 'hurt') {
+      var inj = ctx.root.querySelector('[data-condition="injury"]');
+      if (!inj || q(inj, '.band-condition-name') !== '軽傷') bad.push('practice:hurt に軽傷の知らせがない');
+    }
+    var all = text(band);
+    return bad.length ? bad.join(' / ') : { ok: true, detail: all.slice(0, 60) };
+  }, SCREEN);
+
+  // DOWN の印（T-209 の完了条件3）：delta が負の能力にだけ出る
+  ui.registerSelfTest('練習：下がった能力に DOWN の印', function (ctx) {
+    var T = ui.practiceText.TEXT;
+    var v = ui.game.view();
+    var bad = [];
+    var down = 0;
+    v.abilities.forEach(function (a) {
+      var n = ctx.root.querySelector('.practice-abilities .pab[data-ability="' + a.key + '"]');
+      if (!n) return;
+      var mark = n.querySelector('[data-down-mark]');
+      if (a.delta < 0) {
+        down++;
+        if (!mark || text(mark) !== T.down) bad.push(a.label + '（' + a.delta + '）に DOWN の印がない');
+      } else if (mark) {
+        bad.push(a.label + '（' + a.delta + '）に DOWN の印がある');
+      }
+    });
+    if (ctx.params.preset === 'decline' && down === 0) bad.push('practice:decline に下がった能力がない');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: 'DOWN ' + down + '個' };
+  }, SCREEN);
+
+  // 「自分でやめる」（T-209 の完了条件5）：actions に quit があるときだけ。上の段（スピンより上）で2回押し
+  ui.registerSelfTest('練習：「自分でやめる」は quit があるときだけ、上の段で2回押し', function (ctx) {
+    var bad = [];
+    var has = !!ui.game.find({ type: 'quit' });
+    var btn = ctx.root.querySelector('[data-action="quit"]');
+    if (has && !btn) bad.push('actions に quit があるのに「自分でやめる」がない');
+    if (!has && btn) bad.push('actions に quit がないのに「自分でやめる」がある');
+    if (btn) {
+      if (!btn.hasAttribute('data-confirm')) bad.push('「自分でやめる」が2回押し（data-confirm）でない');
+      if (btn.hasAttribute('data-primary')) bad.push('「自分でやめる」が主ボタン');
+      var spin = ctx.root.querySelector('[data-action="spin"]');
+      if (spin && btn.getBoundingClientRect().bottom > spin.getBoundingClientRect().top) bad.push('「自分でやめる」がスピンより上にない');
+      // 1回押すだけでは何も起きない（局面も state も変わらない）
+      var before = ui.game.state;
+      btn.click();
+      if (ui.game.state !== before) bad.push('1回押しただけで state が変わった');
+      if (!btn.hasAttribute('data-armed')) bad.push('1回押しても確かめの見た目にならない');
+      // 元の見た目に戻す（描き直さずに、2回目を押さない）
+      btn.removeAttribute('data-armed');
+      btn.textContent = ui.practiceText.TEXT.quit;
+    }
+    if (ctx.params.preset === 'ranker' && !btn) bad.push('practice:ranker に「自分でやめる」がない');
+    if (!ctx.params.preset && btn) bad.push('practice（高1春）に「自分でやめる」がある');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: btn ? '出ている（2回押し）' : '出ていない（quit なし）' };
   }, SCREEN);
 
   // リール7本（完了条件2・3）

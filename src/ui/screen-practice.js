@@ -1,19 +1,25 @@
 'use strict';
-// 練習の画面（T-208。企画書2節「スロットの役」「リールの見せ方」、4節、7節、17節「画面一覧」の練習）。局面 term。
-// プレイ中の画面（360×560 にも1画面で収める）。上から、上の帯、リール7本、「伸び×」、能力一覧、いちばん下に「スピン」（主ボタン）。
+// 練習の画面（T-208・T-209。企画書2節「スロットの役」「リールの見せ方」、4節、7節、8節、9節、12節、13節、17節「画面一覧」の練習）。局面 term。
+// プレイ中の画面（360×560 にも1画面で収める）。上から、上の帯（右に「自分でやめる」）、リール7本、「伸び×」、能力一覧、
+// いちばん下に「スピン」（主ボタン）。
 //
-// - 上の帯（完了条件1）：期の呼び方（view.boxer.label）、年齢（age）、級（career.classLabel）、ジムの種類と名前（gym.label・name）、
-//   序列（gym.rank。あるジムだけ）、戦績（career.record の w・l・d）、王座までの距離の段階と次の目標（view.progress の stage・nextGoal）
+// - 上の帯（T-208 の完了条件1、T-209 の完了条件1・2・4）：src/ui/band.js の ui.band.render(view)。期の呼び方、年齢（呼び方に
+//   年齢が入っていない期だけ）、級、ジム、序列、戦績（うちNKO）、連勝、王座名と防衛の回数、ランキング「N位」、距離と次の目標、
+//   年齢の印（agingLabel）、次の期に効いていること（view.condition。軽傷は label と今期の練習の倍率）。無敗は帯の色が変わる
 // - リール（完了条件2・3）：並びは config.reelRows（上段4本・下段3本）。能力名は view.abilities の label。
 //   最後の操作が返したイベント（game.events）に reelStopped があれば、その能力のリールを止まった見た目にする：
 //   小さな字で metric.label、大きな字で metric.text、その下に伸び（growth）と印（metric.mark）。役の格（tier）は
 //   .preel[data-tier] の色で分ける（絵の作り込みは M4）。reelStopped がなければ「まだ止まっていない」見た目（？）
+// - 「自分でやめる」（T-209 の完了条件5）：actions に quit があるときだけ。上の帯の1・2行目の右（画面のいちばん上の段。
+//   いちばん下の「スピン」から離す。K7）に置き、2回押し（parts.confirmButton）。2回目で quit を送り、結果カード
+//   （T-215 までは「準備中」）へ。2行の文字（「自分で／やめる」）にして、帯の高さをほとんど増やさない
 // - 「伸び×」（完了条件4）：growthDetail の parts.total。押して開く内訳は T-210
-// - 能力一覧（完了条件5）：view.abilities の value・rank・delta（差が 0 なら出さない）
+// - 能力一覧（完了条件5）：view.abilities の value・rank・delta（差が 0 なら出さない）。delta が負の能力には DOWN の印
+//   （T-209 の完了条件3）を、差の上に重ねて出す
 // - スピン（完了条件6）：spin を送り（game.send の stay。画面はまだ移らない）、止まったリールを見せる。
-//   見せている間（game.showing が送ったあとの state）は .screen[data-stage="stopped"][data-busy] で、主ボタンは押しても何もしない
-//   （二重に進まない）。src/ui/timing.js の practiceStop の時間が経ったら、タップなしで game.go()：次の期の練習（か止まる画面）へ。
-//   次の期の練習でも、前の期の結果がリールに残る（game.events がそのまま）。
+//   見せている間（game.showing が送ったあとの state）は .screen[data-stage="stopped"][data-busy] で、主ボタンも
+//   「自分でやめる」も押しても何もしない（二重に進まない）。src/ui/timing.js の practiceStop の時間が経ったら、タップなしで
+//   game.go()：次の期の練習（か止まる画面）へ。次の期の練習でも、前の期の結果がリールに残る（game.events がそのまま）。
 //   スピンが返したイベントに試合（fightStarted など）があっても、試合の画面はまだ出さない（T-211 でつなぐ）。
 //   ?screen= で開いたとき（ctx.boot）は自動で進まない（K3）。見本 practice:stopped はスピンの直後の state とイベントで描く
 // - 数は view・イベント・config から取る（K5）。伸びと倍率は表示のためだけに丸める（小数1桁・2桁）
@@ -22,15 +28,18 @@
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
 
+  const BAND = ui.band.TEXT;
   const TEXT = {
-    age: (n) => n + '歳',
-    record: (r) => r.w + '勝' + r.l + '敗' + r.d + '分',
-    rank: { ace: 'エース', second: '二番手', buried: '埋もれ' },
-    stageHead: '距離',
-    goalHead: '次の目標',
+    age: BAND.age,
+    record: BAND.record,
+    rank: BAND.rank,
     unknown: '？',
     rate: '伸び×',
     spin: 'スピン',
+    down: 'DOWN',
+    // 帯の右に2行で置く（幅320で帯の1・2行目と並べて収めるため）。2回目を押すまで何も起きない
+    quit: '自分で\nやめる',
+    quitArmed: '本当に\nやめる',
   };
 
   // 伸び（+N）。表示のためだけに小数1桁で丸める（整数なら小数を付けない）
@@ -61,7 +70,51 @@
     return { reels, detail, stopped: Object.keys(reels).length > 0 };
   }
 
-  ui.practiceText = { TEXT, growthText, rateText, deltaText, spinResult };
+  // 指標名を、句の境目でだけ折れるように入れる（T-208 の qa の気づき「サンドバッ／グ衝撃値」）。
+  // word-break: auto-phrase だけでは「サンドバッグ衝撃値」が1つの句とみなされ、「サンドバッグ衝／撃値」と折れたため、
+  // 字の種類が変わるところ（カタカナ→漢字、ひらがな→カタカナ・漢字、漢字→カタカナ）に <wbr> を入れ、
+  // CSS の word-break: keep-all でそこ以外では折らない（src/styles/practice.css。収まらないときだけ語の途中で折る）。
+  // ひらがなの前では折らない（送り仮名と「の」「が」を前の語に付ける）。数字・英字のあとでも折らない（「10秒」）。
+  // カタカナのあとの1字だけの漢字（「パンチ数」の「数」）の前でも折らない
+  function charKind(ch) {
+    if (/[\u3041-\u309f]/.test(ch)) return 'h';
+    if (/[\u30a0-\u30ff\uff66-\uff9f]/.test(ch)) return 'k';
+    if (/[\u3400-\u9fff\u3005]/.test(ch)) return 'c';
+    return 'o';
+  }
+
+  function phraseBreaks(text) {
+    const chars = Array.from(String(text || ''));
+    const parts = [];
+    let cur = '';
+    chars.forEach((ch, i) => {
+      if (i > 0) {
+        const prev = charKind(chars[i - 1]);
+        const kind = charKind(ch);
+        // 1字だけの漢字の接尾（「パンチ数」の「数」）は前の語に付ける
+        let suffix = false;
+        if (kind === 'c' && prev === 'k') suffix = !chars[i + 1] || charKind(chars[i + 1]) !== 'c';
+        if (kind !== prev && kind !== 'h' && prev !== 'o' && !suffix) {
+          parts.push(cur);
+          cur = '';
+        }
+      }
+      cur += ch;
+    });
+    if (cur) parts.push(cur);
+    return parts;
+  }
+
+  function fillPhrases(node, text) {
+    const doc = node.ownerDocument;
+    phraseBreaks(text).forEach((part, i) => {
+      if (i > 0) node.appendChild(doc.createElement('wbr'));
+      node.appendChild(doc.createTextNode(part));
+    });
+    return node;
+  }
+
+  ui.practiceText = { TEXT, growthText, rateText, deltaText, spinResult, phraseBreaks };
 
   function render(root, ctx) {
     const P = ui.parts;
@@ -75,75 +128,25 @@
     if (!showing && view.phase !== 'term') throw new Error('練習の局面ではありません: ' + view.phase);
 
     const boxer = view.boxer || {};
-    const career = view.career || {};
-    const gym = view.gym || {};
-    const progress = view.progress || {};
     const result = spinResult(game.events);
 
     const page = P.el('div', 'screen practice');
     page.setAttribute('data-term', String(boxer.term));
     page.setAttribute('data-stage', showing ? 'stopped' : 'ready');
 
-    // ---- 上の帯 ----
-    const band = P.el('header', 'practice-band');
-    const r1 = P.el('div', 'band-row');
-    const label = P.el('span', 'band-term', boxer.label);
-    label.setAttribute('data-term-label', '');
-    label.setAttribute('data-label', '');
-    label.setAttribute('data-nowrap', '');
-    r1.appendChild(label);
-    const age = P.el('span', 'band-item', TEXT.age(boxer.age));
-    age.setAttribute('data-age', '');
-    age.setAttribute('data-nowrap', '');
-    r1.appendChild(age);
-    const cls = P.el('span', 'band-item', career.classLabel);
-    cls.setAttribute('data-class', '');
-    cls.setAttribute('data-nowrap', '');
-    r1.appendChild(cls);
-    band.appendChild(r1);
-
-    const r2 = P.el('div', 'band-row');
-    const kind = P.el('span', 'band-chip band-gym-kind', gym.label);
-    kind.setAttribute('data-gym-kind', '');
-    kind.setAttribute('data-label', '');
-    kind.setAttribute('data-nowrap', '');
-    r2.appendChild(kind);
-    const gname = P.el('span', 'band-item band-gym-name', gym.name);
-    gname.setAttribute('data-gym-name', '');
-    gname.setAttribute('data-nowrap', '');
-    r2.appendChild(gname);
-    if (gym.rank && TEXT.rank[gym.rank]) {
-      const rk = P.el('span', 'band-chip band-rank rank-' + gym.rank, TEXT.rank[gym.rank]);
-      rk.setAttribute('data-gym-rank', gym.rank);
-      rk.setAttribute('data-label', '');
-      rk.setAttribute('data-nowrap', '');
-      r2.appendChild(rk);
+    // ---- 「自分でやめる」（actions に quit があるときだけ。2回押し）。上の帯の1・2行目の右に置く ----
+    let quit = null;
+    if (game.find({ type: 'quit' })) {
+      quit = P.confirmButton('btn-sub practice-quit', TEXT.quit, TEXT.quitArmed, () => {
+        if (page.hasAttribute('data-busy') || !game.find({ type: 'quit' })) return;
+        game.send({ type: 'quit' });
+      });
+      quit.setAttribute('data-action', 'quit');
+      quit.setAttribute('data-label', '');
     }
-    band.appendChild(r2);
 
-    const r3 = P.el('div', 'band-row');
-    const rec = P.el('span', 'band-item band-record', TEXT.record(career.record || { w: 0, l: 0, d: 0 }));
-    rec.setAttribute('data-record', '');
-    rec.setAttribute('data-nowrap', '');
-    r3.appendChild(rec);
-    const stage = P.el('span', 'band-progress');
-    stage.appendChild(P.el('span', 'band-head', TEXT.stageHead));
-    const st = P.el('span', 'band-chip band-stage', progress.stage);
-    st.setAttribute('data-stage-label', '');
-    st.setAttribute('data-label', '');
-    stage.appendChild(st);
-    stage.setAttribute('data-nowrap', '');
-    r3.appendChild(stage);
-    const goal = P.el('span', 'band-progress');
-    goal.appendChild(P.el('span', 'band-head', TEXT.goalHead));
-    const gl = P.el('span', 'band-goal', progress.nextGoal);
-    gl.setAttribute('data-next-goal', '');
-    gl.setAttribute('data-label', '');
-    goal.appendChild(gl);
-    goal.setAttribute('data-nowrap', '');
-    r3.appendChild(goal);
-    band.appendChild(r3);
-    page.appendChild(band);
+    // ---- 上の帯（src/ui/band.js。T-209 で行を足した） ----
+    page.appendChild(ui.band.render(view, { aside: quit }));
 
     // ---- リール7本（config.reelRows の並び） ----
     const labels = {};
@@ -163,7 +166,7 @@
         name.setAttribute('data-nowrap', '');
         reel.appendChild(name);
         if (ev && ev.metric) {
-          reel.appendChild(P.el('span', 'preel-metric-label', ev.metric.label));
+          reel.appendChild(fillPhrases(P.el('span', 'preel-metric-label'), ev.metric.label));
           const num = P.el('span', 'preel-metric', ev.metric.text);
           num.setAttribute('data-metric', '');
           num.setAttribute('data-nowrap', '');
@@ -219,11 +222,21 @@
       rk.setAttribute('data-rank', '');
       rk.setAttribute('data-label', '');
       item.appendChild(rk);
+      // 前の期からの差。下がった能力（delta が負。劣化など）には DOWN の印を、差の上に重ねて出す（T-209 の完了条件3）
+      const cell = P.el('span', 'pab-delta-cell');
+      if (a.delta < 0) {
+        item.setAttribute('data-down', '');
+        const mark = P.el('span', 'pab-down', TEXT.down);
+        mark.setAttribute('data-down-mark', '');
+        cell.appendChild(mark);
+      }
       const d = P.el('span', 'pab-delta' + (a.delta < 0 ? ' is-down' : ''), deltaText(a.delta));
       d.setAttribute('data-delta', String(a.delta || 0));
-      item.appendChild(d);
+      cell.appendChild(d);
+      item.appendChild(cell);
       list.appendChild(item);
     });
+    if ((view.abilities || []).some((a) => a.delta < 0)) list.setAttribute('data-down', '');
     page.appendChild(list);
 
     page.appendChild(P.el('div', 'screen-fill'));
@@ -253,6 +266,7 @@
     if (showing) {
       page.setAttribute('data-busy', '');
       spin.setAttribute('aria-disabled', 'true');
+      if (quit) quit.setAttribute('aria-disabled', 'true');
       const ms = ui.timing ? ui.timing.ms('practiceStop') : null;
       const at = game.state;
       const leave = () => {

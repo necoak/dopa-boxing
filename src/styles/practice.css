@@ -1,81 +1,12 @@
-/* 練習の画面（T-208）。プレイ中の画面（360×560 にも1画面で収める）。
-   上の帯、リール7本（上段4本・下段3本）、「伸び×」、能力一覧（2列）、いちばん下に「スピン」（主ボタン）。
+/* 練習の画面（T-208・T-209）。プレイ中の画面（360×560 にも1画面で収める）。
+   上の帯（src/styles/band.css）、リール7本（上段4本・下段3本）、「自分でやめる」と「伸び×」の段、能力一覧（2列）、
+   いちばん下に「スピン」（主ボタン）。
    役の格（.preel[data-tier]）は色で分ける。伸びなし＝灰、小＝白、中＝青、大＝金、特大＝橙、超特大＝赤、ドパ級＝濃い地に金。
    絵の作り込み（グローブの数・光・炎）は M4 */
 
 .screen.practice {
   padding: 6px 6px 10px;
-  gap: 6px;
-}
-
-/* ---- 上の帯 ---- */
-.practice-band {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: #1f2c3b;
-  color: #ffffff;
-}
-
-.band-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: var(--fs-label);
-  line-height: 1.4;
-}
-
-.band-term {
-  font-size: 18px;
-  font-weight: 900;
-  white-space: nowrap;
-}
-
-.band-item {
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.band-gym-name {
-  min-width: 0;
-}
-
-.band-chip {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: #ffffff;
-  color: var(--ink);
-  font-size: var(--fs-label);
-  font-weight: 800;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
-.band-rank.rank-ace { background: #f4d27a; }
-.band-rank.rank-second { background: #bcd3ef; }
-.band-rank.rank-buried { background: #c9d0d8; }
-
-.band-record {
-  margin-right: 2px;
-}
-
-.band-progress {
-  display: inline-flex;
-  align-items: center;
   gap: 4px;
-  white-space: nowrap;
-}
-
-.band-head {
-  font-size: var(--fs-min);
-  color: #c7d2de;
-}
-
-.band-goal {
-  font-weight: 800;
 }
 
 /* ---- リール ---- */
@@ -102,7 +33,7 @@
   flex-direction: column;
   align-items: center;
   min-width: 0;
-  padding: 3px 0 4px;
+  padding: 2px 0 3px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--canvas);
@@ -124,6 +55,10 @@
   font-size: var(--fs-min);
   line-height: 1.2;
   color: var(--ink-weak);
+  /* 句の境目でだけ折る（「サンドバッ／グ衝撃値」のような語の途中の折れを避ける。T-208 の qa の気づき）。
+     折れる所は画面が <wbr> で入れる（src/ui/screen-practice.js の fillPhrases。字の種類が変わる所）。
+     keep-all でそれ以外の所では折らず、1つの句が枠より長いときだけ語の途中で折る（はみ出さない） */
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
@@ -177,21 +112,21 @@
 
 .preel[data-tier="big"] {
   border: 2px solid var(--gold);
-  padding: 2px 0 3px;
+  padding: 1px 0 2px;
   background: #fbf1d8;
 }
 .preel[data-tier="big"] .preel-growth { color: #7a5306; }
 
 .preel[data-tier="huge"] {
   border: 2px solid #c85a1e;
-  padding: 2px 0 3px;
+  padding: 1px 0 2px;
   background: #fde3cf;
 }
 .preel[data-tier="huge"] .preel-growth { color: #9a3f0f; }
 
 .preel[data-tier="superHuge"] {
   border: 2px solid #8e2236;
-  padding: 2px 0 3px;
+  padding: 1px 0 2px;
   background: var(--red);
   color: #ffffff;
 }
@@ -200,13 +135,39 @@
 
 .preel[data-tier="dopa"] {
   border: 2px solid #e0b33a;
-  padding: 2px 0 3px;
+  padding: 1px 0 2px;
   background: #1b2430;
   color: #ffd75e;
 }
 .preel[data-tier="dopa"] .preel-name { color: #ffffff; }
 .preel[data-tier="dopa"] .preel-metric-label { color: #e6d6a6; }
 .preel[data-tier="dopa"] .preel-mark { color: #ffd75e; }
+
+/* ---- 「自分でやめる」（上の帯の右。2行の文字。帯の濃い地の上なので、縁取りだけの明るいボタン） ---- */
+.practice-quit {
+  width: auto;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 2px 8px;
+  border: 1px solid #c7d2de;
+  background: transparent;
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: pre-line;
+}
+
+.practice-quit[data-armed] {
+  border-color: #ffffff;
+  background: var(--lose);
+  color: #ffffff;
+}
+
+.practice[data-busy] .practice-quit {
+  opacity: 0.6;
+  cursor: default;
+}
 
 /* ---- 伸び× ---- */
 .practice-rate-row {
@@ -230,7 +191,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 8px;
-  padding: 4px 6px;
+  padding: 3px 6px;
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -263,6 +224,13 @@
 .pab-rank.rank-S { color: var(--gold); }
 .pab-rank.rank-A { color: var(--red); }
 
+.pab-delta-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
 .pab-delta {
   font-size: var(--fs-min);
   font-weight: 800;
@@ -272,6 +240,43 @@
 
 .pab-delta.is-down {
   color: var(--lose);
+}
+
+/* DOWN の印（劣化などで下がった能力。T-209 の完了条件3）。差の上に重ねる */
+.pab-down {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--lose);
+  color: #ffffff;
+  font-size: var(--fs-min);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.pab[data-down] {
+  align-items: center;
+}
+
+.pab[data-down] .pab-delta {
+  line-height: 1;
+}
+
+/* 下がった能力があるとき：DOWN の印が差の欄に入るよう、列の幅を中身に合わせる（2列の項目で列をそろえる。subgrid）。
+   下がった能力がないとき（practice・practice:stopped など）は、上の決まった列の幅のまま */
+.practice-abilities[data-down] {
+  grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto auto auto;
+  column-gap: 3px;
+}
+
+.practice-abilities[data-down] .pab {
+  grid-column: span 4;
+  grid-template-columns: subgrid;
+}
+
+.practice-abilities[data-down] .pab:nth-child(odd) .pab-delta-cell {
+  padding-right: 5px;
 }
 
 /* ---- スピン ---- */
@@ -286,12 +291,24 @@
   .pab-name {
     letter-spacing: -0.08em;
   }
+  /* 指標名の句（「サンドバッグ」「打ち込み耐久」など6文字）が1行に収まるよう、字の間だけ詰める（字の大きさは12pxのまま） */
+  .preel-metric-label {
+    padding: 0 1px;
+    letter-spacing: -0.08em;
+  }
   .practice-abilities {
     gap: 2px 6px;
-    padding: 4px 4px;
+    padding: 3px 4px;
   }
   .pab {
     grid-template-columns: minmax(0, 1fr) 1.9em 1.1em 1.9em;
     gap: 2px;
+  }
+  .practice-abilities[data-down] {
+    column-gap: 2px;
+    padding: 3px 3px;
+  }
+  .practice-abilities[data-down] .pab:nth-child(odd) .pab-delta-cell {
+    padding-right: 4px;
   }
 }

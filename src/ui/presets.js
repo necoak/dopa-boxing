@@ -258,6 +258,27 @@
     return big >= 0 && reels.some((r) => tiers.indexOf(r.tier) >= big);
   }
 
+  // 最後の操作のイベントに、止まったリールがあるか（スピンの直後か）
+  function hasStopped(events) {
+    return (events || []).some((e) => e && e.type === 'reelStopped');
+  }
+
+  // practice:undefeated の「5戦以上」（見本の表の言い方。ゲームの数値ではない）
+  const UNDEFEATED_FIGHTS = 5;
+
+  // 練習の見本（T-209）：町ジム、advance() でキャリアを進め、局面 term で until が true になった最初の期で止める
+  function termRecipe(preset, seed, until) {
+    return {
+      screen: 'practice',
+      preset,
+      seed,
+      mode: 'normal',
+      steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance(), until: (view, state, events) => view.phase === 'term' && until(view, state, events), max: 200 }]),
+      stop: { phase: 'term' },
+      expect: (view, events, state) => until(view, state, events) || '狙った状態でない',
+    };
+  }
+
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
   const RECIPES = [
     {
@@ -607,6 +628,39 @@
       stop: { phase: 'term' },
       expect: (view, events) => stoppedPro(view, events) || 'プロのスピンの直後で大以上の役を含む期でない',
     },
+    // ---- 練習（2）：上の帯の状態と「自分でやめる」（T-209） ----
+    // どれも町ジム（序列エース）、適性階級の軽いほう、先輩なしで、advance() でキャリアを進め、条件に当てはまった最初の期で止める
+    // （止まるのは局面 term。最後の操作はスピンなので、前の期の結果がリールに残っている）
+    termRecipe('ranker', 1, (view, state, events) => {
+      // 負けのある国内ランカー（王座なし）で、自分でやめられる期。連勝2以上・KO勝ちあり。年齢の印と次の期に効くことはない
+      const c = view.career;
+      if (!c.ranked || !(c.ranking > 0) || c.title) return false;
+      if (!(c.record.l > 0) || !(c.record.ko > 0) || !(c.streak > 1)) return false;
+      if (view.boxer.agingLabel || view.condition.length) return false;
+      return hasStopped(events) && !!hasAction(Dopa.engine.actions(state), { type: 'quit' });
+    }),
+    termRecipe('champion', 1, (view, state, events) => {
+      // 国内王座を保持し、1回以上防衛した（年齢の印「ピークを過ぎた」と連勝も出る。帯の文字がいちばん多い局面の1つ）
+      const c = view.career;
+      return !!c.title && c.defenses > 0 && view.condition.length === 0 && hasStopped(events);
+    }),
+    termRecipe('undefeated', 2, (view) => {
+      // 5戦以上して無敗のプロ（王座なし。年齢の印と次の期に効くことはない）
+      const c = view.career;
+      return c.classKey !== 'highschool' && c.record.l === 0 && c.record.fights >= UNDEFEATED_FIGHTS && !c.title &&
+        !view.boxer.agingLabel && view.condition.length === 0;
+    }),
+    termRecipe('decline', 2, (view, state, events) => {
+      // 劣化が始まった選手のスピンの直後（劣化のイベントがあり、能力一覧に下がった能力がある）
+      return !!view.boxer.agingLabel && view.abilities.some((a) => a.delta < 0) && hasStopped(events) &&
+        events.some((e) => e && e.type === 'declined') && view.condition.length === 0;
+    }),
+    termRecipe('hurt', 2, (view) => {
+      // 軽傷の次の期（view.condition が軽傷だけ）。シード2は国内王者で「下り坂」、下がった能力もある
+      // （帯の行がいちばん多くなる局面：王座の行と、年齢の印・軽傷の行の両方が出る）
+      return view.career.classKey !== 'highschool' && view.condition.length === 1 &&
+        view.condition[0].key === 'injury' && view.condition[0].severity === 'light';
+    }),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
