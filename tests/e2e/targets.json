@@ -46,5 +46,25 @@
  {
   "screen": "created",
   "preset": "no-reroll"
+ },
+ {
+  "screen": "weight",
+  "preset": null
+ },
+ {
+  "screen": "weight",
+  "preset": "single"
+ },
+ {
+  "screen": "classchange",
+  "preset": null
+ },
+ {
+  "screen": "classchange",
+  "preset": "promote"
+ },
+ {
+  "screen": "classchange",
+  "preset": "vacate"
  }
 ]

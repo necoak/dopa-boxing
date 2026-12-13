@@ -86,3 +86,9 @@
 .cc-cancel {
   margin: 10px 0 0;
 }
+
+/* 昇格先の級名入りの見出しの文（2行。それぞれ1行で見せる） */
+.cc-lead-line {
+  display: block;
+  white-space: nowrap;
+}

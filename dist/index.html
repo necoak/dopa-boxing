@@ -20,10 +20,16 @@
 .mode-list{display:flex;flex-direction:column;gap:10px}.mode-choice{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:76px;padding:10px 14px;text-align:left;letter-spacing:normal}.mode-choice-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.mode-choice-label{font-size:22px;font-weight:800;line-height:1.2;white-space:nowrap}.mode-choice-rate{font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap}.mode-choice-note{display:block;font-size:var(--fs-label);font-weight:500;line-height:1.4;white-space:nowrap}.btn-sub .mode-choice-rate,.btn-sub .mode-choice-note{color:var(--ink-weak)}@media (max-width:359px){.mode-choice{padding-left:12px;padding-right:12px}.mode-choice-note{font-size:var(--fs-min)}}.mode-choice-mark{display:block;font-size:var(--fs-min);font-weight:700;line-height:1.4;white-space:nowrap;color:var(--blue)}.btn-primary .mode-choice-mark{color:#ffffff}.mode-choice.is-locked{cursor:default;border-style:dashed;background:#eceff3;color:var(--ink-weak);box-shadow:none}.mode-choice.is-locked:active{transform:none}.mode-choice.is-locked .mode-choice-mark{color:var(--lose);white-space:normal}
 
 /* ---- src/styles/create.css ---- */
-.create-label{display:block;margin:12px 0 4px;font-size:var(--fs-label);font-weight:700;color:var(--ink-weak)}.create-name-row{display:flex;gap:8px}.create-input{flex:1;min-width:0;min-height:var(--tap-min);margin:0;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:18px;font-weight:700}.create-input:focus{outline:3px solid var(--blue);outline-offset:1px}.create-input::placeholder{color:#6b7785;font-weight:500;font-size:var(--fs-label)}.create-suggest{width:auto;flex:none;padding:8px 12px;font-size:var(--fs-label)}.create-styles{display:flex;flex-direction:column;gap:8px}.create-style{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;text-align:left;white-space:normal}.create-style-label{font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.create-style-note{font-size:var(--fs-min);font-weight:500;line-height:1.4;color:var(--ink-weak)}.create-style-bonus{font-size:var(--fs-min);font-weight:700;line-height:1.4;white-space:nowrap;color:var(--blue)}.create-style.is-selected{border-color:var(--blue);background:#eaf1fa;box-shadow:inset 0 0 0 1px var(--blue)}
+.create-label{display:block;margin:12px 0 4px;font-size:var(--fs-label);font-weight:700;color:var(--ink-weak)}.create-name-row{display:flex;gap:8px}.create-input{flex:1;min-width:0;min-height:var(--tap-min);margin:0;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:18px;font-weight:700}.create-input:focus{outline:3px solid var(--blue);outline-offset:1px}.create-input::placeholder{color:#6b7785;font-weight:500;font-size:var(--fs-label)}.create-suggest{width:auto;flex:none;padding:8px 12px;font-size:var(--fs-label)}.create-styles{display:flex;flex-direction:column;gap:8px}.create-style{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;text-align:left;white-space:normal}.create-style-label{font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.create-style-note{font-size:var(--fs-min);font-weight:500;line-height:1.4;color:var(--ink-weak)}.create-style-bonus{font-size:var(--fs-label);font-weight:700;line-height:1.4;white-space:nowrap;color:var(--blue)}.create-style.is-selected{border-color:var(--blue);background:#eaf1fa;box-shadow:inset 0 0 0 1px var(--blue)}
 
 /* ---- src/styles/created.css ---- */
-.created-who{margin:4px 0 0}.created-name{margin:0;font-size:22px;font-weight:800;line-height:1.3;white-space:nowrap}.created-facts{display:grid;grid-template-columns:auto 1fr;column-gap:8px;margin:2px 0 0;font-size:var(--fs-label);line-height:1.5}.created-facts dt{color:var(--ink-weak);font-weight:700}.created-facts dd{margin:0;font-weight:700;white-space:nowrap}.created-reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 0}.reel{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 4px 5px;border:2px solid var(--line);border-radius:8px;background:#f7f9fb;text-align:center}.reel-label{font-size:var(--fs-label);font-weight:700;line-height:1.25;color:var(--ink-weak);white-space:nowrap}.reel-main{display:flex;align-items:baseline;justify-content:center;gap:4px;margin:2px 0 0;white-space:nowrap}.reel-value{font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.reel-unit{font-size:var(--fs-min);font-weight:700}.reel-rank{min-width:20px;padding:0 4px;border-radius:4px;background:var(--ink-weak);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.4}.reel-sub{font-size:var(--fs-min);font-weight:700;line-height:1.3;white-space:nowrap}.reel-faces{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1}.reel-face{font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.reel-faces.is-many .reel-face{font-size:var(--fs-label)}.reel-face.face-none{color:var(--ink-weak)}.reel-face.face-minus{color:var(--lose)}.reel-face.face-perk{color:var(--blue)}.reel.is-gold{border-color:var(--gold);background:linear-gradient(180deg,#fff6d8 0%,#f6dc8c 100%);box-shadow:inset 0 0 0 1px #e9c45a}.reel.is-gold .reel-label{color:#6e4b06}.reel.is-gold .reel-face{color:#6e4b06}.created-perks{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}.created-perk{padding:4px 8px;border-left:4px solid var(--blue);background:#f2f6fb;border-radius:4px}.created-perk-top{display:flex;align-items:baseline;gap:6px}.created-perk-kind{font-size:var(--fs-min);font-weight:700;color:var(--blue);white-space:nowrap}.created-perk-name{font-size:var(--fs-label);font-weight:800;white-space:nowrap}.created-perk-note{display:block;font-size:var(--fs-min);line-height:1.4;color:var(--ink-weak);white-space:nowrap}.created-perk.kind-rare{border-left-color:var(--gold);background:#fbf4e2}.created-perk.kind-rare .created-perk-kind{color:#7a5408}.created-perk.kind-minus{border-left-color:var(--lose);background:#f9eeee}.created-perk.kind-minus .created-perk-kind,.created-perk.kind-minus .created-perk-name{color:var(--lose)}.created-reroll{margin:0 0 10px;font-size:var(--fs-label)}.created-reroll[data-armed]{border-color:var(--red);color:var(--red);background:#fdf0f2}.created-reroll-done{margin:0 0 10px;text-align:center;font-size:var(--fs-label);color:var(--ink-weak)}
+.created-who{margin:4px 0 0}.created-name{margin:0;font-size:22px;font-weight:800;line-height:1.3;white-space:nowrap}.created-facts{display:grid;grid-template-columns:auto 1fr;column-gap:8px;margin:2px 0 0;font-size:var(--fs-label);line-height:1.5}.created-facts dt{color:var(--ink-weak);font-weight:700}.created-facts dd{margin:0;font-weight:700;white-space:nowrap}.created-reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 0}.reel{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 4px 5px;border:2px solid var(--line);border-radius:8px;background:#f7f9fb;text-align:center}.reel-label{font-size:var(--fs-label);font-weight:700;line-height:1.25;color:var(--ink-weak);white-space:nowrap}.reel-main{display:flex;align-items:baseline;justify-content:center;gap:4px;margin:2px 0 0;white-space:nowrap}.reel-value{font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.reel-unit{font-size:var(--fs-min);font-weight:700}.reel-rank{min-width:20px;padding:0 4px;border-radius:4px;background:var(--ink-weak);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.4}.reel-sub{font-size:var(--fs-label);font-weight:700;line-height:1.3;white-space:nowrap}.reel-faces{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1}.reel-face{font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.reel-faces.is-many .reel-face{font-size:var(--fs-label)}.reel-face.face-none{color:var(--ink-weak)}.reel-face.face-minus{color:var(--lose)}.reel-face.face-perk{color:var(--blue)}.reel.is-gold{border-color:var(--gold);background:linear-gradient(180deg,#fff6d8 0%,#f6dc8c 100%);box-shadow:inset 0 0 0 1px #e9c45a}.reel.is-gold .reel-label{color:#6e4b06}.reel.is-gold .reel-face{color:#6e4b06}.created-perks{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}.created-perk{padding:4px 8px;border-left:4px solid var(--blue);background:#f2f6fb;border-radius:4px}.created-perk-top{display:flex;align-items:baseline;gap:6px}.created-perk-kind{font-size:var(--fs-label);font-weight:700;color:var(--blue);white-space:nowrap}.created-perk-name{font-size:var(--fs-label);font-weight:800;white-space:nowrap}.created-perk-note{display:block;font-size:var(--fs-min);line-height:1.4;color:var(--ink-weak);white-space:nowrap}.created-perk.kind-rare{border-left-color:var(--gold);background:#fbf4e2}.created-perk.kind-rare .created-perk-kind{color:#7a5408}.created-perk.kind-minus{border-left-color:var(--lose);background:#f9eeee}.created-perk.kind-minus .created-perk-kind,.created-perk.kind-minus .created-perk-name{color:var(--lose)}.created-reroll{margin:0 0 10px;font-size:var(--fs-label)}.created-reroll[data-armed]{border-color:var(--red);color:var(--red);background:#fdf0f2}.created-reroll-done{margin:0 0 10px;text-align:center;font-size:var(--fs-label);color:var(--ink-weak)}
+
+/* ---- src/styles/weight.css ---- */
+.weight-facts{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:0;margin:4px 0 0;font-size:var(--fs-label);line-height:1.5}.weight-fact{display:flex;gap:6px}.weight-fact-fit{flex-basis:100%}.weight-facts dt{color:var(--ink-weak);font-weight:700}.weight-facts dd{margin:0;font-weight:800;white-space:nowrap}.weight-lead{margin:4px 0 0;font-size:var(--fs-min);color:var(--ink-weak);white-space:nowrap}.wc-legend{margin:6px 0 0;padding:0 12px}.wc-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px}.wc-col-head{font-size:var(--fs-label);font-weight:700;line-height:1.3;color:var(--ink-weak);white-space:nowrap}.wc-col{display:flex;flex-direction:column;min-width:0}.wc-col-hint{margin:0;font-size:var(--fs-min);line-height:1.4;color:var(--ink-weak);white-space:nowrap}.wc-list{display:flex;flex-direction:column;gap:6px;margin:4px 0 0}.wc-card{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px 10px 6px;text-align:left;white-space:normal;font-weight:700}.wc-top{display:flex;align-items:baseline;gap:8px}.wc-name{font-size:17px;font-weight:800;line-height:1.25;white-space:nowrap}.wc-limit{font-size:var(--fs-min);font-weight:700;color:var(--ink-weak);white-space:nowrap}.wc-top-fill{flex:1}.wc-mark{align-self:center;padding:0 6px;border-radius:4px;font-size:var(--fs-label);font-weight:800;line-height:1.5;white-space:nowrap}.wc-mark.mark-fit{background:var(--blue);color:#ffffff}.wc-mark.mark-down,.wc-mark.mark-up{border:1px solid var(--lose);color:var(--lose);background:#ffffff}.wc-mark.mark-current{background:var(--ink);color:#ffffff}.wc-bar{display:block;height:8px;border-radius:4px;background:#e3e8ee;overflow:hidden}.wc-bar-fill{display:block;height:100%;width:calc(10% + 90% * var(--r,0));border-radius:4px;background:var(--ink-weak)}.wc-bar[data-bar="depth"] .wc-bar-fill{background:var(--blue)}.wc-bar[data-bar="worldWall"] .wc-bar-fill{background:var(--gold)}.wc-bar[data-bar="koRate"] .wc-bar-fill{background:var(--red)}.wc-penalty{font-size:var(--fs-label);font-weight:700;line-height:1.35;color:var(--lose);white-space:nowrap}.wc-penalty.is-fit{color:var(--ink-weak);font-weight:500}.wc-card.is-fit{background:#f2f6fb}.wc-card.is-primary{border-color:var(--red);box-shadow:0 3px 0 #8e2236}.wc-card.is-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #8e2236}
+
+/* ---- src/styles/classchange.css ---- */
+.cc-lead{margin:4px 0 0;font-size:var(--fs-body);font-weight:700;line-height:1.4;white-space:nowrap}.cc-warn{margin:6px 0 0;padding:4px 10px;border-left:4px solid var(--red);border-radius:4px;background:#fdf0f2}.cc-warn-main{margin:0;font-size:var(--fs-label);font-weight:800;line-height:1.4;color:var(--red);white-space:nowrap}.cc-warn-sub{margin:0;font-size:var(--fs-min);line-height:1.4;color:var(--ink-weak);white-space:nowrap}.cc-facts{margin:6px 0 0}.cc-fact{margin:0;font-size:var(--fs-label);font-weight:500;line-height:1.5;white-space:nowrap}.cc-fact-value{font-weight:800}.cc-list{margin:8px 0 0}.wc-card.is-static{min-height:var(--tap-min);border:2px solid var(--line);border-radius:10px;background:var(--canvas)}.wc-card.is-current{border-color:var(--ink);background:#eef1f4}.wc-card.is-locked{color:var(--ink-weak)}.cc-card[data-armed]{border-color:var(--red);background:#fdf0f2}.cc-card[data-armed] .wc-penalty{color:var(--red)}.cc-cancel{margin:10px 0 0}.cc-lead-line{display:block;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -518,20 +524,22 @@ talents: [
 { key: 'talentToughness', label: '頑健の才', ability: 'toughness', evaluation: 0.5, note: 'タフネスの大きな伸びが出やすい' },
 { key: 'talentRecovery', label: '快復の才', ability: 'recovery', evaluation: 0.5, note: '回復力の大きな伸びが出やすい' },
 ],
+
+
 rare: [
 { key: 'trainingDemon', label: '練習の鬼', evaluation: 1, effect: { noneTierRate: 0.5 }, note: '伸びなしの確率が半分' },
-{ key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で試合力+4' },
+{ key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で力を出しやすい' },
 { key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: 'KO負けとTKO負けの確率が半分' },
 { key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: 'KO勝ちの確率が1.5倍' },
 { key: 'zoneBody', label: 'ゾーン体質', evaluation: 1, effect: { zoneRate: 2 }, note: 'ドパゾーンに入る確率が2倍' },
 { key: 'noCeiling', label: '伸びしろ無限', evaluation: 1, effect: { ignoreHalfGrowth: true }, note: '能力80以上でも伸びが半分にならない' },
 { key: 'weightMaster', label: '減量の達人', evaluation: 0.5, effect: { noDownPenalty: true }, note: '階級を下げるペナルティがなくなる' },
-{ key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 }, note: 'マッチメイクが1.4倍。評価がさらに+2' },
+{ key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 }, note: '大きな試合の声がかかりやすく、昇格も早い' },
 { key: 'gymFace', label: 'ジムの看板', evaluation: 1, effect: { seniorBonus: 0.02 }, note: '先輩になったとき、成長ボーナスが+2%' },
 ],
 minus: [
 { key: 'glassHands', label: 'ガラスの拳', evaluation: -1, effect: { handInjuryRate: 0.08 }, note: '毎期8%で手を痛め、次の期の試合がなくなる' },
-{ key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で試合力−4' },
+{ key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で力を出しにくい' },
 { key: 'wildSwing', label: '大振り', evaluation: -1, effect: { koWinRate: 1.3, koLossRate: 1.5 }, note: 'KO勝ちが1.3倍、KO負けが1.5倍' },
 { key: 'fragile', label: '傷つきやすい', evaluation: -1, effect: { injuryRate: 1.5 }, note: '怪我の抽選が1.5倍' },
 { key: 'weightTrouble', label: '減量苦', evaluation: -1, effect: { downPenaltyMultiplier: 2 }, note: '階級を下げるペナルティが2倍' },
@@ -4468,8 +4476,22 @@ view.choices = buildChoices(st);
 view.seniorBonus = u().round(st.seniorBonus || 0, 4);
 view.condition = conditionOf(st);
 if (st.phase === 'advice' && view.current) Object.assign(view.current, adviceExtras(st, view.current));
+if (st.phase === 'classChange' && view.current) Object.assign(view.current, classChangeExtras(st, view.current));
 return view;
 };
+
+
+
+function classChangeExtras(st, current) {
+const max = cfg().classShift.maxChanges;
+const used = st.career ? st.career.classChanges : 0;
+const out = { left: Math.max(0, max - used), max };
+if (current.at === 'promote') {
+const def = Dopa.career.classDef(current.to);
+out.toLabel = def ? def.label : null;
+}
+return out;
+}
 
 
 function conditionOf(st) {
@@ -5357,6 +5379,9 @@ root.appendChild(page);
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5385,6 +5410,43 @@ return !!t && t.faces.join(',') === faces.join(',');
 function choice(view, key) {
 return (view.choices || []).filter((c) => c.key === key)[0] || null;
 }
+
+function hasAction(actions, match) {
+return (actions || []).filter((a) => Object.keys(match).every((k) => a[k] === match[k]))[0] || null;
+}
+
+
+
+
+
+function advance(opts) {
+const o = opts || {};
+return function (view, actions) {
+switch (view.phase) {
+case 'term':
+return { type: 'spin' };
+case 'proTest':
+return hasAction(actions, { type: 'next' }) || { type: 'answer', yes: true };
+case 'transfer':
+case 'advice':
+return { type: 'answer', yes: false };
+case 'titleChoice':
+return (o.titleChoice && hasAction(actions, { type: 'titleAction', choice: o.titleChoice })) || { type: 'titleAction', choice: 'defend' };
+case 'classChange':
+return { type: 'cancel' };
+default:
+return { type: 'next' };
+}
+};
+}
+
+
+function classChangeAt(view, at) {
+return view.phase === 'classChange' && !!view.current && view.current.at === at;
+}
+
+
+const TO_WEIGHT = [{ type: 'createBoxer', style: 'fighter' }, { type: 'next' }];
 
 
 const RECIPES = [
@@ -5508,6 +5570,98 @@ if (modes.join(',') !== 'veryEasy') return 'actions の chooseMode が超接待�
 return true;
 },
 },
+
+{
+
+screen: 'weight',
+preset: null,
+seed: 1,
+mode: 'normal',
+steps: TO_WEIGHT,
+stop: { phase: 'weightClass' },
+expect: (view) => {
+if ((view.boxer.fitClasses || []).length !== 2) return '適性階級が2つでない';
+if ((view.choices || []).length !== 4) return '選べる階級が4つでない';
+if (view.choices.filter((c) => c.fit).length !== 2) return '適性の階級が2枚でない';
+return true;
+},
+},
+{
+
+screen: 'weight',
+preset: 'single',
+seed: 2,
+mode: 'normal',
+steps: TO_WEIGHT,
+stop: { phase: 'weightClass' },
+expect: (view) => {
+if ((view.boxer.fitClasses || []).join(',') !== 'middle') return '適性階級がミドル級だけでない';
+if ((view.choices || []).length !== 2) return '選べる階級が2つでない';
+return true;
+},
+},
+{
+
+screen: 'classchange',
+preset: null,
+seed: 1,
+mode: 'normal',
+steps: TO_WEIGHT.concat([
+{ type: 'chooseWeightClass', weightClass: 'light' },
+{ type: 'chooseSeniors', ids: [] },
+{ type: 'chooseGym', gym: 'town' },
+{ repeat: advance(), until: (view) => classChangeAt(view, 'proDebut'), max: 60 },
+]),
+stop: { phase: 'classChange' },
+expect: (view) => {
+if (!classChangeAt(view, 'proDebut')) return 'プロ転向のときの階級の変更でない';
+if (view.boxer.weightClass !== 'light') return 'いまの階級がライト級でない';
+if ((view.choices || []).length !== 4) return '選べる階級が4つでない';
+if (view.career.classChanges !== 0) return 'もう階級を変えている';
+return true;
+},
+},
+{
+
+
+screen: 'classchange',
+preset: 'promote',
+seed: 10,
+mode: 'easy',
+steps: TO_WEIGHT.concat([
+{ type: 'chooseWeightClass', weightClass: 'light' },
+{ type: 'chooseSeniors', ids: [] },
+{ type: 'chooseGym', gym: 'town' },
+{ repeat: advance(), until: (view) => classChangeAt(view, 'promote'), max: 200 },
+]),
+stop: { phase: 'classChange' },
+expect: (view) => {
+if (!classChangeAt(view, 'promote')) return '昇格のときの階級の変更でない';
+if (view.current.to !== 'a') return '昇格先が A級でない';
+if (!view.current.toLabel) return '昇格先の級名（view.current.toLabel）がない';
+if (!(view.current.left > 0)) return '階級を変える回数が残っていない';
+return true;
+},
+},
+{
+
+screen: 'classchange',
+preset: 'vacate',
+seed: 1,
+mode: 'veryEasy',
+steps: TO_WEIGHT.concat([
+{ type: 'chooseWeightClass', weightClass: 'light' },
+{ type: 'chooseSeniors', ids: [] },
+{ type: 'chooseGym', gym: 'town' },
+{ repeat: advance({ titleChoice: 'changeClass' }), until: (view) => classChangeAt(view, 'titleVacate'), max: 120 },
+]),
+stop: { phase: 'classChange' },
+expect: (view) => {
+if (!classChangeAt(view, 'titleVacate')) return '王座を返上して階級を変えるときでない';
+if (!view.career.title) return '王座を持っていない';
+return true;
+},
+},
 ];
 
 function key(screen, preset) {
@@ -5599,6 +5753,7 @@ return true;
 
 ui.presets = {
 LONG_NAME,
+advance,
 list: () => RECIPES.slice(),
 names,
 find,
@@ -6022,6 +6177,7 @@ note.setAttribute('data-note', '');
 b.appendChild(note);
 const bonus = P.el('span', 'create-style-bonus', '+' + config.create.styleBonus + ' ' + (c.bonus || []).map((k) => abilityLabel(config, k)).join('・'));
 bonus.setAttribute('data-bonus', '');
+bonus.setAttribute('data-label', '');
 bonus.setAttribute('data-nowrap', '');
 b.appendChild(bonus);
 b.addEventListener('click', () => {
@@ -6120,6 +6276,7 @@ main.appendChild(P.el('span', 'reel-unit', TEXT.cm));
 box.appendChild(main);
 const sub = P.el('span', 'reel-sub', TEXT.reach + ' ' + reel.reach + TEXT.cm);
 sub.setAttribute('data-reach', '');
+sub.setAttribute('data-label', '');
 sub.setAttribute('data-nowrap', '');
 box.appendChild(sub);
 return box;
@@ -6157,6 +6314,8 @@ const row = P.el('li', 'created-perk kind-' + perk.kind);
 row.setAttribute('data-perk', perk.key);
 const top = P.el('span', 'created-perk-top');
 const tag = P.el('span', 'created-perk-kind', TEXT.kinds[perk.kind] || '');
+tag.setAttribute('data-label', '');
+tag.setAttribute('data-nowrap', '');
 top.appendChild(tag);
 const name = P.el('span', 'created-perk-name', perk.label);
 name.setAttribute('data-label', '');
@@ -6250,6 +6409,396 @@ root.appendChild(page);
 ui.registerScreen('created', { render, presets: ui.presets ? ui.presets.names('created') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-created.js
+</script>
+<script>
+/* ---- src/ui/screen-weight.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '階級選択',
+height: '身長',
+reach: 'リーチ',
+cm: 'cm',
+kg: 'kg',
+fit: '適性階級',
+lead: 'カードを押すと、その階級に決まります',
+cols: { depth: '国内の層', worldWall: '世界の壁', koRate: 'KO' },
+hints: { depth: '長い＝厚い', worldWall: '長い＝高い', koRate: '長い＝多い' },
+mark: { fit: '適性', down: '減量', up: '増量' },
+penaltyNone: 'ずれのペナルティなし',
+effect: 'の効き',
+times: '×',
+injury: '怪我',
+stronger: '相手が強くなる',
+sep: '・',
+gap: '　',
+};
+ui.weightText = TEXT;
+
+const COLS = ['depth', 'worldWall', 'koRate'];
+
+function abilityLabel(config, key) {
+const a = (config.abilities || []).filter((x) => x.key === key)[0];
+return a ? a.label : key;
+}
+
+
+function ratio(config, field, value) {
+const values = (config.weightClasses || []).map((c) => c[field]).filter((v) => typeof v === 'number');
+if (!values.length) return 0;
+const min = Math.min.apply(null, values);
+const max = Math.max.apply(null, values);
+return max > min ? (value - min) / (max - min) : 1;
+}
+
+
+function fmt(v) {
+return String(Number(v.toFixed(2)));
+}
+
+
+function markOf(choice) {
+if (choice.fit) return 'fit';
+return choice.diff < 0 ? 'down' : 'up';
+}
+
+
+function penaltyText(config, choice) {
+const p = choice.penalty || {};
+const parts = [];
+if (typeof p.staminaToughnessRate === 'number' && p.staminaToughnessRate !== 1) {
+parts.push(abilityLabel(config, 'stamina') + TEXT.sep + abilityLabel(config, 'toughness') + TEXT.effect + TEXT.times + fmt(p.staminaToughnessRate));
+}
+if (typeof p.injuryRate === 'number' && p.injuryRate !== 1) parts.push(TEXT.injury + TEXT.times + fmt(p.injuryRate));
+if (typeof p.powerRate === 'number' && p.powerRate !== 1) parts.push(abilityLabel(config, 'power') + TEXT.effect + TEXT.times + fmt(p.powerRate));
+if (typeof p.opponentBonus === 'number' && p.opponentBonus > 0) parts.push(TEXT.stronger);
+return parts.length ? parts.join(TEXT.gap) : TEXT.penaltyNone;
+}
+
+
+function legend(P) {
+const box = P.el('div', 'wc-legend wc-cols');
+COLS.forEach((k) => {
+const col = P.el('span', 'wc-col');
+const c = P.el('span', 'wc-col-head', TEXT.cols[k]);
+c.setAttribute('data-label', '');
+c.setAttribute('data-nowrap', '');
+col.appendChild(c);
+const how = P.el('span', 'wc-col-hint', TEXT.hints[k]);
+how.setAttribute('data-nowrap', '');
+col.appendChild(how);
+box.appendChild(col);
+});
+return box;
+}
+
+
+
+function fillCard(P, config, node, choice, opts) {
+const o = opts || {};
+node.setAttribute('data-class', choice.key);
+const top = P.el('span', 'wc-top');
+const name = P.el('span', 'wc-name', choice.label);
+name.setAttribute('data-label', '');
+name.setAttribute('data-nowrap', '');
+top.appendChild(name);
+const limit = P.el('span', 'wc-limit', choice.limitKg + TEXT.kg);
+limit.setAttribute('data-limit', '');
+limit.setAttribute('data-nowrap', '');
+top.appendChild(limit);
+top.appendChild(P.el('span', 'wc-top-fill'));
+if (o.current) {
+const cur = P.el('span', 'wc-mark mark-current', o.current);
+cur.setAttribute('data-label', '');
+cur.setAttribute('data-nowrap', '');
+cur.setAttribute('data-current-mark', '');
+top.appendChild(cur);
+}
+const kind = markOf(choice);
+const mark = P.el('span', 'wc-mark mark-' + kind, TEXT.mark[kind]);
+mark.setAttribute('data-label', '');
+mark.setAttribute('data-nowrap', '');
+mark.setAttribute('data-mark', kind);
+top.appendChild(mark);
+node.appendChild(top);
+
+if (!o.compact) {
+const cols = P.el('span', 'wc-cols');
+COLS.forEach((k) => {
+const bar = P.el('span', 'wc-bar');
+bar.setAttribute('data-bar', k);
+bar.setAttribute('aria-label', TEXT.cols[k]);
+bar.style.setProperty('--r', String(ratio(config, k, choice[k])));
+bar.appendChild(P.el('span', 'wc-bar-fill'));
+cols.appendChild(bar);
+});
+node.appendChild(cols);
+}
+
+const pen = P.el('span', 'wc-penalty' + (choice.fit ? ' is-fit' : ''), penaltyText(config, choice));
+pen.setAttribute('data-penalty', '');
+pen.setAttribute('data-label', '');
+pen.setAttribute('data-nowrap', '');
+node.appendChild(pen);
+return pen;
+}
+
+ui.weightCards = { TEXT, legend, fillCard, penaltyText, markOf, fmt };
+
+function render(root, ctx) {
+const P = ui.parts;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+if (view.phase !== 'weightClass') throw new Error('階級選択の局面ではありません: ' + view.phase);
+const choices = (view.choices || []).filter((c) => game.find({ type: 'chooseWeightClass', weightClass: c.key }));
+if (!choices.length) throw new Error('選べる階級がありません');
+
+const page = P.el('div', 'screen weight');
+page.appendChild(P.topRow(TEXT.head, () => game.back()));
+
+
+const facts = P.el('dl', 'weight-facts');
+const fitLabels = (view.boxer.fitClasses || []).map((k) => {
+const c = (config.weightClasses || []).filter((x) => x.key === k)[0];
+return c ? c.label : k;
+});
+[
+[TEXT.height, view.boxer.height + TEXT.cm, 'height'],
+[TEXT.reach, view.boxer.reach + TEXT.cm, 'reach'],
+[TEXT.fit, fitLabels.join(TEXT.sep), 'fit'],
+].forEach(([k, v, attr]) => {
+const row = P.el('div', 'weight-fact weight-fact-' + attr);
+const dt = P.el('dt', '', k);
+dt.setAttribute('data-label', '');
+dt.setAttribute('data-nowrap', '');
+row.appendChild(dt);
+const dd = P.el('dd', '', v);
+dd.setAttribute('data-' + attr, '');
+dd.setAttribute('data-nowrap', '');
+row.appendChild(dd);
+facts.appendChild(row);
+});
+page.appendChild(facts);
+
+const lead = P.el('p', 'weight-lead', TEXT.lead);
+lead.setAttribute('data-nowrap', '');
+page.appendChild(lead);
+
+page.appendChild(legend(P));
+
+
+const primary = choices.filter((c) => c.fit)[0] || null;
+const list = P.el('div', 'wc-list');
+choices.forEach((c) => {
+const isPrimary = c === primary;
+const card = P.button('wc-card weight-card ' + (isPrimary ? 'is-primary' : 'btn-sub') + (c.fit ? ' is-fit' : ''), null, () =>
+game.send({ type: 'chooseWeightClass', weightClass: c.key })
+);
+card.setAttribute('data-action', 'chooseWeightClass');
+if (isPrimary) card.setAttribute('data-primary', '');
+fillCard(P, config, card, c);
+list.appendChild(card);
+});
+page.appendChild(list);
+
+page.appendChild(P.el('div', 'screen-fill'));
+root.appendChild(page);
+}
+
+ui.registerScreen('weight', { render, presets: ui.presets ? ui.presets.names('weight') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-weight.js
+</script>
+<script>
+/* ---- src/ui/screen-classchange.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '階級の変更',
+at: {
+proDebut: 'プロ転向にあわせて、階級を変えられます',
+promote: '昇格にあわせて、階級を変えられます',
+titleVacate: '王座を返上して、階級を変えられます',
+},
+atOther: '階級を変えられます',
+
+promoteTo: (label) => [label + 'への昇格にあわせて、', '階級を変えられます'],
+vacate: (title) => '階級を変えると、' + title + 'を返上します',
+vacateKeep: '「変えない」なら王座はそのまま',
+titleFallback: '王座',
+effectHead: '変えた期は、練習の伸びが',
+effectTail: 'になります',
+times: '×',
+leftHead: '変えられるのは、',
+leftValue: (left, max) => 'あと' + left + '回（1プレイで' + max + '回まで）',
+noneLeft: 'もう階級は変えられません',
+current: 'いまの階級',
+armed: 'もう一度押すと、王座を返上して変える',
+cancel: '変えない',
+};
+ui.classchangeText = TEXT;
+
+function render(root, ctx) {
+const P = ui.parts;
+const W = ui.weightCards;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+if (!W) throw new Error('階級のカードの部品（ui.weightCards）が読めていません');
+game.ensure();
+const view = game.view();
+if (view.phase !== 'classChange') throw new Error('階級の変更の局面ではありません: ' + view.phase);
+const at = view.current && view.current.at;
+const vacate = at === 'titleVacate';
+const shift = config.classShift;
+
+const left = view.current.left;
+const max = view.current.max;
+
+const page = P.el('div', 'screen classchange');
+page.appendChild(P.topRow(TEXT.head, null));
+
+const toLabel = at === 'promote' ? view.current.toLabel : null;
+const lead = P.el('p', 'cc-lead');
+lead.setAttribute('data-at', at || '');
+if (toLabel) {
+
+lead.setAttribute('data-to', view.current.to || '');
+TEXT.promoteTo(toLabel).forEach((line) => {
+const span = P.el('span', 'cc-lead-line', line);
+span.setAttribute('data-nowrap', '');
+lead.appendChild(span);
+});
+} else {
+lead.textContent = TEXT.at[at] || TEXT.atOther;
+lead.setAttribute('data-nowrap', '');
+}
+page.appendChild(lead);
+
+
+if (vacate) {
+const warn = P.el('div', 'cc-warn');
+warn.setAttribute('data-vacate', '');
+const title = (view.career && view.career.titleLabel) || TEXT.titleFallback;
+const main = P.el('p', 'cc-warn-main', TEXT.vacate(title));
+main.setAttribute('data-label', '');
+main.setAttribute('data-nowrap', '');
+warn.appendChild(main);
+const keep = P.el('p', 'cc-warn-sub', TEXT.vacateKeep);
+keep.setAttribute('data-nowrap', '');
+warn.appendChild(keep);
+page.appendChild(warn);
+}
+
+
+const facts = P.el('div', 'cc-facts');
+[
+[TEXT.effectHead, TEXT.times + shift.changeTrainingRate, TEXT.effectTail, 'effect'],
+left > 0 ? [TEXT.leftHead, TEXT.leftValue(left, max), '', 'left'] : ['', TEXT.noneLeft, '', 'left'],
+].forEach(([head, v, tail, attr]) => {
+const row = P.el('p', 'cc-fact');
+row.setAttribute('data-label', '');
+row.setAttribute('data-nowrap', '');
+if (head) row.appendChild(global.document.createTextNode(head));
+const val = P.el('span', 'cc-fact-value', v);
+val.setAttribute('data-' + attr, '');
+row.appendChild(val);
+if (tail) row.appendChild(global.document.createTextNode(tail));
+facts.appendChild(row);
+});
+page.appendChild(facts);
+
+
+const list = P.el('div', 'wc-list cc-list');
+const armable = [];
+(view.choices || []).forEach((c) => {
+const isCurrent = c.key === view.boxer.weightClass;
+const open = !isCurrent && left > 0 && !!game.find({ type: 'chooseWeightClass', weightClass: c.key });
+if (!open) {
+const card = P.el('div', 'wc-card cc-card is-static' + (isCurrent ? ' is-current' : ' is-locked'));
+if (isCurrent) card.setAttribute('data-current', '');
+else card.setAttribute('aria-disabled', 'true');
+W.fillCard(P, config, card, c, { compact: true, current: isCurrent ? TEXT.current : null });
+list.appendChild(card);
+return;
+}
+const card = P.button('btn-sub wc-card cc-card');
+card.setAttribute('data-action', 'chooseWeightClass');
+const pen = W.fillCard(P, config, card, c, { compact: true });
+const penText = pen.textContent;
+if (!vacate) {
+card.addEventListener('click', () => game.send({ type: 'chooseWeightClass', weightClass: c.key }));
+} else {
+
+card.setAttribute('data-confirm', '');
+const disarm = () => {
+card.removeAttribute('data-armed');
+pen.textContent = penText;
+};
+armable.push({ card, disarm });
+card.addEventListener('click', () => {
+if (!card.hasAttribute('data-armed')) {
+armable.forEach((x) => x.disarm());
+card.setAttribute('data-armed', '');
+pen.textContent = TEXT.armed;
+return;
+}
+disarm();
+game.send({ type: 'chooseWeightClass', weightClass: c.key });
+});
+}
+list.appendChild(card);
+});
+page.appendChild(list);
+
+page.appendChild(P.el('div', 'screen-fill'));
+
+const cancel = P.button('btn-primary cc-cancel', TEXT.cancel, () => game.send({ type: 'cancel' }));
+cancel.setAttribute('data-primary', '');
+cancel.setAttribute('data-action', 'cancel');
+cancel.setAttribute('data-label', '');
+page.appendChild(cancel);
+
+root.appendChild(page);
+}
+
+ui.registerScreen('classchange', { render, presets: ui.presets ? ui.presets.names('classchange') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-classchange.js
 </script>
 </body>
 </html>

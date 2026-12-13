@@ -282,6 +282,28 @@
       },
     },
     {
+      // 昇格のときの階級の変更（接待。ライト級で始め、ジムは町ジム。プロ転向のときは変えずに進め、昇格まで）。
+      // 昇格先が A級（8〜10回戦）のもの＝昇格先の級名（view.current.toLabel）がいちばん長いもの
+      screen: 'classchange',
+      preset: 'promote',
+      seed: 10,
+      mode: 'easy',
+      steps: TO_WEIGHT.concat([
+        { type: 'chooseWeightClass', weightClass: 'light' },
+        { type: 'chooseSeniors', ids: [] },
+        { type: 'chooseGym', gym: 'town' },
+        { repeat: advance(), until: (view) => classChangeAt(view, 'promote'), max: 200 },
+      ]),
+      stop: { phase: 'classChange' },
+      expect: (view) => {
+        if (!classChangeAt(view, 'promote')) return '昇格のときの階級の変更でない';
+        if (view.current.to !== 'a') return '昇格先が A級でない';
+        if (!view.current.toLabel) return '昇格先の級名（view.current.toLabel）がない';
+        if (!(view.current.left > 0)) return '階級を変える回数が残っていない';
+        return true;
+      },
+    },
+    {
       // 王座を返上して階級を変えるとき（超接待。ライト級で国内王座を獲り、王座を獲ったあとの選択で「階級を変える」）
       screen: 'classchange',
       preset: 'vacate',

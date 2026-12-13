@@ -37,15 +37,18 @@
     return bad.length ? bad.join(' / ') : { ok: true, detail: got.length + '枚、いまは ' + view.boxer.weightClassLabel };
   }, SCREEN);
 
-  // 練習への影響（config.classShift.changeTrainingRate）と残りの回数。「変えない」が主ボタンでいちばん下（cancel）
+  // 練習への影響（config.classShift.changeTrainingRate）と残りの回数（view.current.left・max をそのまま。画面で引き算しない）。
+  // 「変えない」が主ボタンでいちばん下（cancel）
   ui.registerSelfTest('階級の変更：練習への影響と残りの回数、「変えない」が主ボタンでいちばん下', function (ctx) {
     var T = ui.classchangeText;
     var view = ui.game.view();
     var shift = Dopa.config.classShift;
     var bad = [];
     if (q(ctx.root, '[data-effect]') !== T.times + shift.changeTrainingRate) bad.push('練習への影響が「' + q(ctx.root, '[data-effect]') + '」');
-    var left = Math.max(0, shift.maxChanges - view.career.classChanges);
-    var wantLeft = left > 0 ? T.leftValue(left, shift.maxChanges) : T.noneLeft;
+    var cur = view.current || {};
+    if (!Number.isInteger(cur.left) || cur.left < 0) bad.push('view.current.left が「' + cur.left + '」');
+    if (!Number.isInteger(cur.max) || cur.max < 1) bad.push('view.current.max が「' + cur.max + '」');
+    var wantLeft = cur.left > 0 ? T.leftValue(cur.left, cur.max) : T.noneLeft;
     if (q(ctx.root, '[data-left]') !== wantLeft) bad.push('残りの回数が「' + q(ctx.root, '[data-left]') + '」（求めるのは「' + wantLeft + '」）');
     var primary = ctx.root.querySelector('[data-primary]');
     if (!primary || primary.getAttribute('data-action') !== 'cancel') bad.push('主ボタンが「変えない」でない');
@@ -54,6 +57,26 @@
     var low = buttons.reduce(function (a, b) { return !a || b.getBoundingClientRect().bottom > a.getBoundingClientRect().bottom ? b : a; }, null);
     if (low !== primary) bad.push('いちばん下のボタンが「変えない」でない');
     return bad.length ? bad.join(' / ') : { ok: true, detail: text(primary) + '、' + wantLeft };
+  }, SCREEN);
+
+  // どの時点の変更かの文（view.current.at）。昇格のときは昇格先の級名（view.current.toLabel）が入り、ほかのときは入らない
+  ui.registerSelfTest('階級の変更：どの時点の変更かの文と、昇格のときの昇格先の級名', function (ctx) {
+    var T = ui.classchangeText;
+    var cur = ui.game.view().current || {};
+    var bad = [];
+    var lead = ctx.root.querySelector('.cc-lead');
+    if (!lead) return '見出しの文（.cc-lead）がない';
+    if (lead.getAttribute('data-at') !== (cur.at || '')) bad.push('data-at が ' + lead.getAttribute('data-at') + '（view は ' + cur.at + '）');
+    var want;
+    if (cur.at === 'promote') {
+      if (!cur.toLabel) bad.push('昇格なのに view.current.toLabel がない');
+      want = cur.toLabel ? T.promoteTo(cur.toLabel).join('') : T.at.promote;
+    } else {
+      if (cur.toLabel !== undefined) bad.push(cur.at + ' なのに view.current.toLabel がある');
+      want = T.at[cur.at] || T.atOther;
+    }
+    if (text(lead) !== want) bad.push('文が「' + text(lead) + '」（求めるのは「' + want + '」）');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: want };
   }, SCREEN);
 
   // 王座の返上を伴うとき（view.current.at が titleVacate）だけ、注意が出ていて、階級のボタンが2回押し（data-confirm）

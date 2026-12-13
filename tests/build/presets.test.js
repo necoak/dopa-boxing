@@ -48,6 +48,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'weight:single',
     'classchange',
     'classchange:vacate',
+    'classchange:promote',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -56,7 +57,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('mode')), ['drawn', 'locked']);
   assert.deepEqual(plain(P.names('create')), ['filled']);
   assert.deepEqual(plain(P.names('weight')), ['single']);
-  assert.deepEqual(plain(P.names('classchange')), ['vacate']);
+  assert.deepEqual(plain(P.names('classchange')), ['promote', 'vacate']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -164,7 +165,11 @@ test('見本ごとの中身（見本の表の「状態」）', () => {
   const vacate = run('classchange', 'vacate');
   assert.equal(vacate.view.current.at, 'titleVacate', 'classchange:vacate は王座を返上して階級を変えるとき');
   assert.ok(vacate.view.career.title, 'classchange:vacate は王座を持っている');
-  assert.ok(vacate.view.career.classChanges < Dopa.config.classShift.maxChanges, 'classchange:vacate は階級を変える回数が残っている');
+  assert.ok(vacate.view.current.left > 0, 'classchange:vacate は階級を変える回数が残っている');
+  const promote = run('classchange', 'promote');
+  assert.equal(promote.view.current.at, 'promote', 'classchange:promote は昇格のとき');
+  assert.equal(promote.view.current.to, 'a', 'classchange:promote は昇格先が A級（級名がいちばん長い）');
+  assert.ok(promote.view.current.toLabel, 'classchange:promote に昇格先の級名（toLabel）がある');
 });
 
 test('はじかれる操作のある見本は例外になる（狙った局面に届かない見本を作らない）', () => {

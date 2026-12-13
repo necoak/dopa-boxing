@@ -1,7 +1,8 @@
 'use strict';
 // 階級の変更の画面（T-205。企画書5節「階級の変更」、12節「防衛と、王座を獲ったあとの選択」）。プレイ中の画面（360×560 にも収める）。
 // 上の行は見出しだけ（局面 classChange に back はない）。どの時点の変更か（view.current.at：プロ転向・昇格・王座の返上）、
-// 王座の返上を伴うときはその注意、変えた期の練習への影響（Dopa.config.classShift.changeTrainingRate）と変えられる残りの回数、
+// 昇格のときは昇格先の級（view.current.toLabel）、王座の返上を伴うときはその注意、
+// 変えた期の練習への影響（Dopa.config.classShift.changeTrainingRate）と変えられる残りの回数（view.current.left・max）、
 // 階級のカード（view.choices の順＝軽い順。いまの階級に印）、いちばん下に「変えない」（cancel。主ボタン）。
 //
 // - いまと違う階級のカードを押すと変わる（chooseWeightClass）。王座の返上を伴うとき（view.current.at が titleVacate）だけ
@@ -23,6 +24,8 @@
       titleVacate: '王座を返上して、階級を変えられます',
     },
     atOther: '階級を変えられます',
+    // 昇格先の級名（view.current.toLabel）があるときは2行に分ける（「A級（8〜10回戦）」まで入れると幅320で1行に入らない）
+    promoteTo: (label) => [label + 'への昇格にあわせて、', '階級を変えられます'],
     vacate: (title) => '階級を変えると、' + title + 'を返上します',
     vacateKeep: '「変えない」なら王座はそのまま',
     titleFallback: '王座',
@@ -51,16 +54,28 @@
     const at = view.current && view.current.at;
     const vacate = at === 'titleVacate';
     const shift = config.classShift;
-    // 変えられる残り：1プレイの上限（config）から、これまでに変えた回数（view.career.classChanges）を引いたもの
-    const used = view.career ? view.career.classChanges : 0;
-    const left = Math.max(0, shift.maxChanges - used);
+    // 変えられる残りの回数と1プレイの上限は、エンジンの view.current.left・max をそのまま出す（画面で引き算しない。K5）
+    const left = view.current.left;
+    const max = view.current.max;
 
     const page = P.el('div', 'screen classchange');
     page.appendChild(P.topRow(TEXT.head, null));
 
-    const lead = P.el('p', 'cc-lead', TEXT.at[at] || TEXT.atOther);
+    const toLabel = at === 'promote' ? view.current.toLabel : null;
+    const lead = P.el('p', 'cc-lead');
     lead.setAttribute('data-at', at || '');
-    lead.setAttribute('data-nowrap', '');
+    if (toLabel) {
+      // 昇格先の級名入り（2行。それぞれ1行で見せる）
+      lead.setAttribute('data-to', view.current.to || '');
+      TEXT.promoteTo(toLabel).forEach((line) => {
+        const span = P.el('span', 'cc-lead-line', line);
+        span.setAttribute('data-nowrap', '');
+        lead.appendChild(span);
+      });
+    } else {
+      lead.textContent = TEXT.at[at] || TEXT.atOther;
+      lead.setAttribute('data-nowrap', '');
+    }
     page.appendChild(lead);
 
     // 王座の返上を伴うときの注意
@@ -82,7 +97,7 @@
     const facts = P.el('div', 'cc-facts');
     [
       [TEXT.effectHead, TEXT.times + shift.changeTrainingRate, TEXT.effectTail, 'effect'],
-      left > 0 ? [TEXT.leftHead, TEXT.leftValue(left, shift.maxChanges), '', 'left'] : ['', TEXT.noneLeft, '', 'left'],
+      left > 0 ? [TEXT.leftHead, TEXT.leftValue(left, max), '', 'left'] : ['', TEXT.noneLeft, '', 'left'],
     ].forEach(([head, v, tail, attr]) => {
       const row = P.el('p', 'cc-fact');
       row.setAttribute('data-label', '');

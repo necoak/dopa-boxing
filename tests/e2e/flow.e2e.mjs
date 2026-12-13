@@ -11,12 +11,12 @@
 // ページは ?seed=N で開き、同じ道を通るようにする（T-203 の完了条件2）。自己テスト（?selftest）は起動のときだけ走るので付けない
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { PAGE, guard, waitReady } from './support.mjs';
+import { PAGE, guard, pathOf, waitReady } from './support.mjs';
 
 const SEED = 1;
 
 // 主ボタンを押し続けて通る画面（あとの回はここを伸ばす）
-const WALK = ['title', 'mode', 'create', 'created', 'pending:weightClass'];
+const WALK = ['title', 'mode', 'create', 'created', 'weight', 'pending:seniors'];
 
 // 押してから次の画面が描かれるまで待つ長さと、歩く歩数の上限（終わらない流れで止まらないように）
 const MOVE_MS = 10_000;
@@ -371,11 +371,11 @@ test('T-204 create', async ({ app, browser }) => {
   expect.soft(kept.value).toBe(name);
   expect.soft(kept.selected).toEqual([other]);
 
-  // 決め直して「次へ」→ 次の局面（いまは階級選択の「準備中」）
+  // 決め直して「次へ」→ 次の局面（T-205 から階級選択の画面）
   await decide(browser, '2回目');
   expect.soft((await game(browser)).name).toBe(name);
   const next = await press(browser, '#app [data-action="next"]');
-  expect.soft(next && next.at).toBe('pending:weightClass');
+  expect.soft(next && next.at).toBe('weight');
 
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
@@ -591,6 +591,271 @@ test('T-204 mode after draw', async ({ app, browser }) => {
   expect.soft(last.reels).toEqual(spent.reels);
   expect.soft(last.left).toBe(0);
   expect.soft((await shownCreated(browser)).reroll).toBe(null);
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// ---- T-205：階級選択と、階級の変更 ----
+
+// 見本の画面を開く（?screen=…&preset=…。自己テストは付けない：自己テストがボタンを押した跡を残さないように）
+async function openPreset(app, browser, screen, preset = null) {
+  await app.open(pathOf({ screen, preset }, { selftest: false }));
+  await waitReady(browser);
+  const w = await where(browser);
+  expect.soft(w.at, `${screen}:${preset} を開いた`).toBe(screen);
+  expect.soft(w.preset, `${screen}:${preset} を開いた`).toBe(preset);
+  return w;
+}
+
+// いまの進行のうち、階級に関わるもの（state と view から。画面が読むのと同じ値）
+async function career(browser) {
+  return browser.evaluate(() => {
+    const g = globalThis.Dopa.ui.game;
+    const s = g.state;
+    const v = g.view();
+    return {
+      phase: s.phase,
+      at: v.current && v.current.at ? v.current.at : null,
+      weightClass: s.boxer ? s.boxer.weightClass : null,
+      classChanges: s.career ? s.career.classChanges : null,
+      title: s.career && s.career.title ? s.career.title : null,
+      classChangeTerm: !!(s.pending && s.pending.classChangeTerm),
+      boxer: s.boxer ? JSON.stringify(s.boxer) : null,
+    };
+  });
+}
+
+// 押す前の state を取っておく（あとで、エンジンに同じ操作を直に渡した結果と比べる）
+const keepState = (browser) => browser.evaluate(() => { window.__t205state = globalThis.Dopa.ui.game.state; return true; });
+const sameState = (browser) => browser.evaluate(() => globalThis.Dopa.ui.game.state === window.__t205state);
+// 取っておいた state に action を直に渡した結果が、いまの state と同じか（画面がその操作だけを送ったか）
+const sameAsEngine = (browser, action) => browser.evaluate((a) => {
+  const out = globalThis.Dopa.engine.apply(window.__t205state, a);
+  return JSON.stringify(out.state) === JSON.stringify(globalThis.Dopa.ui.game.state);
+}, action);
+
+// 階級のカード（画面の順）と、view.choices のうち選べるもの（エンジンの順）
+async function weightCards(browser) {
+  return browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const g = globalThis.Dopa.ui.game;
+    const choices = (g.view().choices || []);
+    return {
+      shown: [...app.querySelectorAll('[data-class]')].map((n) => ({
+        key: n.getAttribute('data-class'),
+        tag: n.tagName,
+        action: n.getAttribute('data-action'),
+        primary: n.hasAttribute('data-primary'),
+        confirm: n.hasAttribute('data-confirm'),
+        armed: n.hasAttribute('data-armed'),
+        current: n.hasAttribute('data-current'),
+        penalty: (n.querySelector('[data-penalty]') || {}).textContent || null,
+      })),
+      choices: choices.map((c) => ({ key: c.key, fit: c.fit })),
+      choosable: g.actions().filter((a) => a.type === 'chooseWeightClass').map((a) => a.weightClass),
+      lastIsPrimary: (() => {
+        const page = app.firstElementChild;
+        const last = page ? [...page.querySelectorAll('button')].pop() : null;
+        return !!last && last.hasAttribute('data-primary');
+      })(),
+    };
+  });
+}
+
+// title → … → created →「次へ」→ weight
+async function toWeight(app, browser) {
+  await toCreate(app, browser);
+  await decide(browser, '階級選択の手前');
+  const w = await press(browser, '#app [data-action="next"]');
+  expect.soft(w && w.at, '抽選の結果の「次へ」のあと').toBe('weight');
+  return w;
+}
+
+// T-205 の完了条件1・2・3：weight のカードは view.choices の順で、主ボタンは適性のうち軽いほう。
+// カードを押すとその階級に決まって次の局面（先輩選択。いまは「準備中」）へ。「戻る」→ created
+test('T-205 weight', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await toWeight(app, browser);
+  const first = await weightCards(browser);
+  const keys = first.choices.map((c) => c.key);
+  expect.soft(first.shown.map((c) => c.key)).toEqual(keys);
+  expect.soft(first.choosable).toEqual(keys);
+  expect.soft(first.shown.every((c) => c.tag === 'BUTTON' && c.action === 'chooseWeightClass')).toBe(true);
+  const lightestFit = first.choices.find((c) => c.fit);
+  expect.soft(first.shown.filter((c) => c.primary).map((c) => c.key)).toEqual([lightestFit && lightestFit.key]);
+
+  // 「戻る」→ created（state は抽選の結果の局面に戻る）。もう一度「次へ」→ weight
+  const back = await press(browser, '#app [data-action="back"]');
+  expect.soft(back && back.at).toBe('created');
+  expect.soft((await career(browser)).phase).toBe('created');
+  const again = await press(browser, '#app [data-action="next"]');
+  expect.soft(again && again.at).toBe('weight');
+
+  // どのカードを押しても、その階級に決まって次の局面へ（1回押し）
+  for (const key of keys) {
+    await toWeight(app, browser);
+    await keepState(browser);
+    const next = await press(browser, `#app [data-action="chooseWeightClass"][data-class="${key}"]`);
+    expect.soft(next && next.at, key).toBe('pending:seniors');
+    const c = await career(browser);
+    expect.soft(c.phase, key).toBe('seniors');
+    expect.soft(c.weightClass, key).toBe(key);
+    expect.soft(await sameAsEngine(browser, { type: 'chooseWeightClass', weightClass: key }), key).toBe(true);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-205 の完了条件3：見本 weight:single（選べる階級が2つ）でも、カードを押すと次の局面へ。「戻る」→ created
+test('T-205 weight single', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'weight', 'single');
+  const cards = await weightCards(browser);
+  expect.soft(cards.shown.map((c) => c.key)).toEqual(cards.choices.map((c) => c.key));
+  expect.soft(cards.shown.length).toBe(2);
+  const fit = cards.choices.filter((c) => c.fit).map((c) => c.key);
+  expect.soft(cards.shown.filter((c) => c.primary).map((c) => c.key)).toEqual(fit.slice(0, 1));
+
+  const back = await press(browser, '#app [data-action="back"]');
+  expect.soft(back && back.at).toBe('created');
+
+  for (const { key } of cards.choices) {
+    await openPreset(app, browser, 'weight', 'single');
+    const next = await press(browser, `#app [data-action="chooseWeightClass"][data-class="${key}"]`);
+    expect.soft(next && next.at, key).toBe('pending:seniors');
+    expect.soft((await career(browser)).weightClass, key).toBe(key);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// classchange の「変えない」：何も失わない（階級・変えた回数・王座・練習の倍率がそのまま。エンジンの cancel と同じ）
+async function cancelKeepsAll(browser, label) {
+  const before = await career(browser);
+  await keepState(browser);
+  const next = await press(browser, '#app [data-action="cancel"]');
+  expect.soft(next && next.at, `${label}: 「変えない」で次の局面へ`).not.toBe('classchange');
+  const after = await career(browser);
+  expect.soft(after.phase, label).not.toBe('classChange');
+  expect.soft(after.weightClass, label).toBe(before.weightClass);
+  expect.soft(after.classChanges, label).toBe(before.classChanges);
+  expect.soft(after.title, label).toBe(before.title);
+  expect.soft(after.classChangeTerm, label).toBe(false);
+  expect.soft(after.boxer, label).toBe(before.boxer);
+  expect.soft(await sameAsEngine(browser, { type: 'cancel' }), label).toBe(true);
+}
+
+// いまの階級のカード（押せない札）を押しても何も起きない
+async function currentCardDoesNothing(browser, label) {
+  await keepState(browser);
+  await markPainted(browser);
+  await browser.locator('#app [data-current]').tap({ position: { x: 24, y: 16 } });
+  expect.soft(await waitPainted(browser, 500), `${label}: いまの階級を押すと描き直した`).toBe(null);
+  expect.soft(await sameState(browser), `${label}: いまの階級を押すと state が変わった`).toBe(true);
+}
+
+// T-205 の完了条件4・5（王座の返上を伴わないとき）：プロ転向と昇格の階級の変更。いまの階級は押せない札。
+// いまと違う階級を押すと1回で変わる（2回押しでない）。「変えない」は主ボタンでいちばん下、何も失わない
+test('T-205 classchange', async ({ app, browser }) => {
+  const net = await guard(browser);
+  for (const preset of [null, 'promote']) {
+    const label = preset || 'プロ転向';
+    await openPreset(app, browser, 'classchange', preset);
+    const start = await career(browser);
+    expect.soft(start.at, label).toBe(preset ? 'promote' : 'proDebut');
+    const cards = await weightCards(browser);
+    expect.soft(cards.shown.map((c) => c.key), label).toEqual(cards.choices.map((c) => c.key));
+    expect.soft(cards.shown.filter((c) => c.current).map((c) => c.key), label).toEqual([start.weightClass]);
+    expect.soft(cards.lastIsPrimary, `${label}: いちばん下が主ボタン`).toBe(true);
+    for (const c of cards.shown) {
+      const isCurrent = c.key === start.weightClass;
+      expect.soft(c.tag, `${label}: ${c.key}`).toBe(isCurrent ? 'DIV' : 'BUTTON');
+      expect.soft(c.confirm, `${label}: ${c.key} が2回押し`).toBe(false);
+      expect.soft(c.primary, `${label}: ${c.key}`).toBe(false);
+    }
+
+    await currentCardDoesNothing(browser, label);
+
+    // いまと違う階級を押すと、1回で変わる
+    const others = cards.shown.filter((c) => c.key !== start.weightClass).map((c) => c.key);
+    expect.soft(others.length, label).toBeGreaterThan(0);
+    for (const key of others) {
+      await openPreset(app, browser, 'classchange', preset);
+      await keepState(browser);
+      const next = await press(browser, `#app [data-action="chooseWeightClass"][data-class="${key}"]`);
+      expect.soft(next && next.at, `${label}: ${key}`).not.toBe('classchange');
+      const c = await career(browser);
+      expect.soft(c.phase, `${label}: ${key}`).not.toBe('classChange');
+      expect.soft(c.weightClass, `${label}: ${key}`).toBe(key);
+      expect.soft(c.classChanges, `${label}: ${key}`).toBe(start.classChanges + 1);
+      expect.soft(c.classChangeTerm, `${label}: ${key}`).toBe(true);
+      expect.soft(await sameAsEngine(browser, { type: 'chooseWeightClass', weightClass: key }), `${label}: ${key}`).toBe(true);
+    }
+
+    // 「変えない」は何も失わない
+    await openPreset(app, browser, 'classchange', preset);
+    await cancelKeepsAll(browser, `${label}: 変えない`);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-205 の完了条件5（王座の返上を伴うとき）：カードは2回押し。1回目は描き直さず確かめの見た目になり、state は変わらない。
+// ほかのカードを押すと確かめが移る。2回目で階級が変わり、王座を返上する。「変えない」は王座も階級も残す
+test('T-205 classchange vacate', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'classchange', 'vacate');
+  const start = await career(browser);
+  expect.soft(start.at).toBe('titleVacate');
+  expect.soft(typeof start.title === 'string' && start.title.length > 0, `王座: ${start.title}`).toBe(true);
+  const armedText = await browser.evaluate(() => globalThis.Dopa.ui.classchangeText.armed);
+  const cards = await weightCards(browser);
+  expect.soft(cards.lastIsPrimary, 'いちばん下が主ボタン').toBe(true);
+  const others = cards.shown.filter((c) => c.key !== start.weightClass);
+  expect.soft(others.length).toBeGreaterThan(1);
+  for (const c of others) expect.soft(c.confirm, `${c.key} が2回押しでない`).toBe(true);
+
+  await currentCardDoesNothing(browser, '王座の返上');
+
+  const [a, b] = others.map((c) => c.key);
+  const sel = (key) => `#app [data-action="chooseWeightClass"][data-class="${key}"]`;
+  const tapOnce = async (key, label) => {
+    await markPainted(browser);
+    await browser.locator(sel(key)).tap();
+    expect.soft(await waitPainted(browser, 500), `${label}: 1回目で描き直した`).toBe(null);
+    expect.soft(await sameState(browser), `${label}: 1回目で state が変わった`).toBe(true);
+  };
+
+  // 1回目：a が確かめの見た目になる（カードの下の1行が確かめの文に替わる）
+  await keepState(browser);
+  await tapOnce(a, `${a} の1回目`);
+  let now = await weightCards(browser);
+  expect.soft(now.shown.filter((c) => c.armed).map((c) => c.key)).toEqual([a]);
+  expect.soft(now.shown.find((c) => c.key === a).penalty).toBe(armedText);
+
+  // ほかのカード b を押す：確かめが b に移り、a はもとの1行に戻る
+  await tapOnce(b, `${b} の1回目`);
+  now = await weightCards(browser);
+  expect.soft(now.shown.filter((c) => c.armed).map((c) => c.key)).toEqual([b]);
+  expect.soft(now.shown.find((c) => c.key === a).penalty).toBe(cards.shown.find((c) => c.key === a).penalty);
+  expect.soft((await career(browser)).title).toBe(start.title);
+
+  // b の2回目：階級が変わり、王座を返上する
+  const next = await press(browser, sel(b));
+  expect.soft(next && next.at).not.toBe('classchange');
+  const changed = await career(browser);
+  expect.soft(changed.weightClass).toBe(b);
+  expect.soft(changed.classChanges).toBe(start.classChanges + 1);
+  expect.soft(changed.title).toBe(null);
+  expect.soft(await sameAsEngine(browser, { type: 'chooseWeightClass', weightClass: b })).toBe(true);
+
+  // 「変えない」は何も失わない（王座も残る）
+  await openPreset(app, browser, 'classchange', 'vacate');
+  await cancelKeepsAll(browser, '王座の返上: 変えない');
 
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
