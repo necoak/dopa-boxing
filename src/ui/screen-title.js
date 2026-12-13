@@ -3,9 +3,11 @@
 // ロゴ、「ドーパミン・ボクシング」、選手名鑑、遊び方、（前回と同じ設定で）、はじめる、版の表示。
 // 「はじめる」が主ボタンで、いちばん下に置く（企画書 V1）。
 //
-// M2 の T-201 では、ボタンの行き先をつながない（押しても何も起きない）。行き先は T-203（モード選択）、
-// T-216（選手名鑑）、T-217（遊び方）でつなぐ。「前回と同じ設定で」は、M2 では見本 returning の中だけで出し、
+// 「はじめる」は T-203 でつないだ：進行（src/ui/game.js）が新しい state を作り、モード選択へ移る。
+// 「選手名鑑」「遊び方」はまだつながない（押しても何も起きない）。行き先は T-216（選手名鑑）、T-217（遊び方）でつなぐ。
+// 「前回と同じ設定で」は、M2 では見本 returning の中だけで出し（押しても何も起きない）、
 // 本物の読み込み（localStorage の dopaken.v1.last）は M3 の T-302 で足す。
+// ボタンの文字は「ラベル」なので data-label を付ける（自己テスト「ラベルと項目名が13px以上（U6）」が見る。見た目は変わらない）。
 // 版の表示は Dopa.config.version から出す（画面のコードに版の数を書かない）。
 
 (function (global) {
@@ -33,6 +35,7 @@
     const b = el('button', 'btn ' + cls, LABEL[key]);
     b.type = 'button';
     b.setAttribute('data-action', key);
+    b.setAttribute('data-label', '');
     return b;
   }
 
@@ -82,6 +85,8 @@
     if (returning) menu.appendChild(button('btn-again', 'again'));
     const start = button('btn-primary', 'start');
     start.setAttribute('data-primary', '');
+    // 進行（src/ui/game.js）が新しい state を作り、その phase（mode）の画面へ移る
+    if (ctx.game) start.addEventListener('click', () => ctx.game.start());
     menu.appendChild(start);
     page.appendChild(menu);
 

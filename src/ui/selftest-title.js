@@ -1,4 +1,4 @@
-// タイトルの画面だけの自己テスト（T-201）。検査用の1枚（dist/index.test.html）にだけ入る。
+// タイトルの画面だけの自己テスト（T-201。T-203 で「はじめる」をつないだのに合わせて直した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 登録口は src/ui/testapi.js、走らせる仕組みと全画面に共通の項目は src/ui/selftest.js。
 (function () {
   'use strict';
@@ -73,22 +73,34 @@
     return true;
   }, SCREEN);
 
-  // ボタンの行き先はまだつながない（T-201）。押しても画面は変わらず、例外も出ない。
-  // 押したあとに描き直されていないこと（#app の中身が同じ要素のまま）と、画面名が変わらないことを見る
-  ui.registerSelfTest('タイトル：押しても画面が変わらない（T-201）', function (ctx) {
+  // 「はじめる」は T-203 でつないだ（押すとモード選択へ移る。e2e の流れのテストが確かめる。ここで押すと撮る画面が変わるので押さない）。
+  // 「選手名鑑」「遊び方」（T-216・T-217 でつなぐ）と「前回と同じ設定で」（M3 の T-302）は、まだつながない：
+  // 押しても画面は変わらず、例外も出ない。押したあとに描き直されていないこと（#app の中身が同じ要素のまま）と、画面名が変わらないことを見る
+  ui.registerSelfTest('タイトル：「はじめる」のほかは押しても画面が変わらない', function (ctx) {
+    var L = ui.titleLabels;
     var before = ctx.root.firstElementChild;
     var screen = ctx.root.getAttribute('data-screen');
+    var targets = buttons(ctx.root).filter(function (b) { return text(b) !== L.start; });
     var errors = [];
     var onError = function (e) { errors.push(e.message || String(e)); };
     window.addEventListener('error', onError);
     try {
-      buttons(ctx.root).forEach(function (b) { b.click(); });
+      targets.forEach(function (b) { b.click(); });
     } finally {
       window.removeEventListener('error', onError);
     }
     if (errors.length) return '例外: ' + errors.join(' / ');
     if (ctx.root.firstElementChild !== before) return '押したら #app の中身が変わった';
     if (ctx.root.getAttribute('data-screen') !== screen) return '押したら画面が ' + ctx.root.getAttribute('data-screen') + ' になった';
-    return { ok: true, detail: buttons(ctx.root).length + '個を押した' };
+    return { ok: true, detail: targets.map(text).join('・') + ' を押した' };
+  }, SCREEN);
+
+  // 「はじめる」が進行につながっている（押さずに確かめる：進行 Dopa.ui.game があり、いまは state を持っていない）
+  ui.registerSelfTest('タイトル：進行がある（「はじめる」の行き先）', function () {
+    var game = ui.game;
+    if (!game || typeof game.start !== 'function') return '進行（Dopa.ui.game.start）がありません';
+    if (game.state) return 'タイトルなのに進行が state を持っている（phase ' + game.state.phase + '）';
+    if (!ui.hasScreen('mode')) return '行き先の画面 mode が登録されていません';
+    return { ok: true, detail: 'game.start と mode 画面がある' };
   }, SCREEN);
 })();

@@ -1,7 +1,7 @@
 /* タイトルの画面（T-201）。
    上にロゴ（リングの絵と「ドパ拳」）、下にボタン。主ボタン「はじめる」をいちばん下に置く（企画書 V1）。
    色は base.css の変数だけを使う（明るめの配色。企画書17節「色」）。
-   ボタンの共通の形（.btn）は、あとの画面でも使う。 */
+   ボタンの共通の形（.btn・.btn-primary・.btn-sub）は src/styles/common.css にある（T-203 で移した。D-075）。 */
 
 /* 画面の入れ物を縦に並べ、ボタンを下に寄せる */
 #app[data-screen="title"] {
@@ -104,56 +104,8 @@
   color: var(--ink-weak);
 }
 
-/* ---- ボタンの共通の形（あとの画面でも使う） ---- */
-.btn {
-  display: block;
-  width: 100%;
-  min-height: var(--tap-min);
-  margin: 0;
-  padding: 10px 12px;
-  border: 2px solid var(--line);
-  border-radius: 10px;
-  background: var(--canvas);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-.btn:active { transform: translateY(1px); }
-
-.btn:focus-visible {
-  outline: 3px solid var(--blue);
-  outline-offset: 2px;
-}
-
-.btn-sub {
-  color: var(--ink);
-  border-color: var(--line);
-}
-
+/* 「前回と同じ設定で」（タイトルだけの形。共通の .btn は src/styles/common.css） */
 .btn-again {
   border-color: var(--blue);
   color: var(--blue);
-}
-
-/* 主ボタン（data-primary）：赤コーナーの色で大きく。白い文字は #c0304a に対して 5.4:1 */
-.btn-primary {
-  min-height: 56px;
-  border-color: var(--red);
-  background: var(--red);
-  color: #ffffff;
-  font-size: var(--fs-head);
-  letter-spacing: 0.1em;
-  box-shadow: 0 3px 0 #8e2236;
-}
-
-.btn-primary:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #8e2236;
 }

@@ -6,7 +6,7 @@
 // 画面の足し方（あとのタスクはこの形に合わせる）
 //   src/ui/screen-画面名.js で
 //     Dopa.ui.registerScreen('画面名', {
-//       render: function (root, ctx) { ... },   // root は #app。ctx は { screen, preset, params, config }
+//       render: function (root, ctx) { ... },   // root は #app。ctx は { screen, preset, params, config, game }
 //       presets: ['見本名', ...],               // 名前のある見本（?screen=画面名&preset=見本名）。なければ省く
 //     });
 //   を呼ぶ。src/ui/order.json では、このファイルより後ろに置く（起動は DOMContentLoaded で行うので、
@@ -18,6 +18,13 @@
 //   見本（?preset=）が登録済みなら <html data-preset="見本名"> を立てる（tools/shot.mjs と e2e が読む）。
 //   描き終えたら <html data-ready="1">、例外なら data-ready="error" と data-error。
 //   ?selftest のときは、描画で例外が出ても自己テストを走らせる（ui.runSelfTest。src/ui/selftest.js）。
+//
+// 起動のあとの画面の移り変わり（T-203）
+//   ボタンから別の画面へ移るときは ui.show(画面名) を呼ぶ（進行 src/ui/game.js が、エンジンの phase から画面名を決めて呼ぶ）。
+//   URL は変えない。移った先では <html data-preset> を外し、#app[data-screen] を移った先の名前にする。
+//   まだ画面のない局面の「準備中」の受け皿は ui.showPending(局面の名前, render)。#app[data-screen="pending"] と
+//   #app[data-screen-unknown="局面の名前"] を立てる（docs/api.md 9節。listScreens() には入れない。T-217 で消す）。
+//   自己テストは起動のときだけ走る（移ったあとには走らない）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -57,11 +64,34 @@
     }
   }
 
+  // #app の中身を描き直す。screen は #app[data-screen] に立てる名前、unknown は data-screen-unknown に立てる値（なければ null）、
+  // preset は <html data-preset> に立てる見本名（なければ null）、draw は描く関数（root, ctx）
+  function paint(root, screen, unknown, preset, draw) {
+    const html = doc.documentElement;
+    root.textContent = '';
+    root.setAttribute('data-screen', screen);
+    if (unknown === null) root.removeAttribute('data-screen-unknown');
+    else root.setAttribute('data-screen-unknown', unknown);
+    if (preset) html.setAttribute('data-preset', preset);
+    else html.removeAttribute('data-preset');
+    try {
+      if (typeof draw !== 'function') throw new Error('画面が登録されていません: ' + screen);
+      draw(root, { screen, preset, params: ui.params || {}, config: Dopa.config, game: ui.game || null });
+      html.setAttribute('data-ready', '1');
+      html.removeAttribute('data-error');
+      return null;
+    } catch (e) {
+      html.setAttribute('data-ready', 'error');
+      html.setAttribute('data-error', String(e && e.message ? e.message : e));
+      return e;
+    }
+  }
+
+  // 起動のときの描画（URL の引数から画面と見本を選ぶ）
   function render() {
     if (!doc) return;
     const root = doc.getElementById('app');
     if (!root) return;
-    const html = doc.documentElement;
     const q = params();
 
     // 自己テストに渡す URL の引数（src/ui/testapi.js の ctx.params）
@@ -73,27 +103,37 @@
     const def = defs[screen];
     const preset = def && ui.params.preset && def.presets.indexOf(ui.params.preset) >= 0 ? ui.params.preset : null;
 
-    root.textContent = '';
-    root.setAttribute('data-screen', screen);
-    if (known) root.removeAttribute('data-screen-unknown');
-    else root.setAttribute('data-screen-unknown', want);
-    if (preset) html.setAttribute('data-preset', preset);
-    else html.removeAttribute('data-preset');
-
-    let failure = null;
-    try {
-      if (!def) throw new Error('画面が登録されていません: ' + screen);
-      def.render(root, { screen, preset, params: ui.params, config: Dopa.config });
-      html.setAttribute('data-ready', '1');
-    } catch (e) {
-      html.setAttribute('data-ready', 'error');
-      html.setAttribute('data-error', String(e && e.message ? e.message : e));
-      failure = e;
-    }
+    const failure = paint(root, screen, known ? null : want, preset, def && def.render);
     // 画面の描画で例外が出ても自己テストは走らせ、結果を DOM に残す（src/ui/selftest.js。検査用の1枚にだけ入る）
     if (ui.params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
     if (failure) throw failure;
   }
+
+  function appRoot() {
+    const root = doc ? doc.getElementById('app') : null;
+    if (!root) throw new Error('#app がありません');
+    return root;
+  }
+
+  // 起動のあとに、登録された画面へ移る（見本なし）。知らない名前は例外（進行の書き違いを隠さない）
+  ui.show = function (name) {
+    if (!Object.prototype.hasOwnProperty.call(defs, name)) throw new Error('ui.show: 登録されていない画面です: ' + name);
+    const root = appRoot();
+    const failure = paint(root, name, null, null, defs[name].render);
+    if (global.scrollTo) global.scrollTo(0, 0);
+    if (failure) throw failure;
+  };
+
+  // 画面が登録されているか（進行が「準備中」の受け皿を出すかを決めるのに使う）
+  ui.hasScreen = (name) => Object.prototype.hasOwnProperty.call(defs, name);
+
+  // まだ画面のない局面の「準備中」の受け皿（M2 の途中だけ。T-217 で消す）。phase は局面の名前、draw は描く関数
+  ui.showPending = function (phase, draw) {
+    const root = appRoot();
+    const failure = paint(root, 'pending', String(phase), null, draw);
+    if (global.scrollTo) global.scrollTo(0, 0);
+    if (failure) throw failure;
+  };
 
   ui.render = render;
 

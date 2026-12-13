@@ -10,8 +10,14 @@
 /* ---- src/styles/base.css ---- */
 :root{--bg:#f2f4f7;--canvas:#ffffff;--ink:#1b2430;--ink-weak:#4d5a68;--line:#c9d2dc;--red:#c0304a;--blue:#1f5fa8;--gold:#a8730a;--win:#1d7a4b;--lose:#8a3b3b;--fs-min:12px;--fs-label:13px;--fs-body:15px;--fs-head:20px;--tap-min:44px;--app-max:430px}*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:var(--fs-body);line-height:1.5;-webkit-text-size-adjust:100%}body{overflow-x:hidden}#app{max-width:var(--app-max);margin:0 auto;min-height:100vh;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.noscript{margin:24px 16px;font-size:var(--fs-body)}@media (prefers-reduced-motion:reduce){*{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important}}
 
+/* ---- src/styles/common.css ---- */
+.btn{display:block;width:100%;min-height:var(--tap-min);margin:0;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.3;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.btn:active{transform:translateY(1px)}.btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.btn-sub{color:var(--ink);border-color:var(--line)}.btn-primary{min-height:56px;border-color:var(--red);background:var(--red);color:#ffffff;font-size:var(--fs-head);letter-spacing:0.1em;box-shadow:0 3px 0 #8e2236}.btn-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #8e2236}#app[data-screen]:not([data-screen="title"]){display:flex;flex-direction:column}.screen{flex:1;display:flex;flex-direction:column;padding:8px 12px 12px}.screen-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;min-height:var(--tap-min)}.screen-head{margin:0;text-align:center;font-size:var(--fs-head);font-weight:800;line-height:1.3;white-space:nowrap}.screen-top-spacer{width:72px}.btn-back{width:72px;padding:8px 6px;font-size:var(--fs-label)}.screen-lead{margin:8px 0 0;text-align:center;font-size:var(--fs-label);color:var(--ink-weak)}.screen-fill{flex:1;min-height:8px}.pending-body{margin:24px 0 0;text-align:center}.pending-text{margin:8px 0 0;font-size:var(--fs-body);color:var(--ink-weak)}.pending-phase{margin:8px 0 0;font-size:var(--fs-label);color:var(--ink-weak)}
+
 /* ---- src/styles/title.css ---- */
-#app[data-screen="title"]{display:flex;flex-direction:column}.title{flex:1;display:flex;flex-direction:column;padding:24px 16px 12px;background:radial-gradient(ellipse 80% 45% at 50% 0%,#fff7dc 0%,rgba(255,247,220,0) 100%),var(--canvas)}.title-hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0}.title-logo{position:relative;width:100%;max-width:300px}.title-ring{display:block;width:100%;height:auto}.title-light{fill:#fff3c4}.title-apron{fill:var(--ink)}.title-canvas{fill:#eef1f5}.title-rope{stroke-width:4;stroke-linecap:round}.title-rope-red{stroke:var(--red)}.title-rope-white{stroke:var(--line)}.title-rope-blue{stroke:var(--blue)}.title-post-red{fill:var(--red)}.title-post-blue{fill:var(--blue)}.title-name{position:absolute;left:0;right:0;top:50%;transform:translateY(-62%);margin:0;font-size:56px;font-weight:900;line-height:1.1;letter-spacing:0.06em;color:var(--ink);text-shadow:-3px -3px 0 var(--canvas),0 -3px 0 var(--canvas),3px -3px 0 var(--canvas),-3px 0 0 var(--canvas),3px 0 0 var(--canvas),-3px 3px 0 var(--canvas),0 3px 0 var(--canvas),3px 3px 0 var(--canvas)}.title-sub{margin:12px 0 0;font-size:var(--fs-body);font-weight:700;letter-spacing:0.12em;color:var(--ink-weak)}.title-menu{display:flex;flex-direction:column;gap:10px;margin-top:16px}.title-row{display:flex;gap:10px}.title-row .btn{flex:1 1 0;min-width:0}.title-ver{margin:10px 0 0;text-align:center;font-size:var(--fs-min);color:var(--ink-weak)}.btn{display:block;width:100%;min-height:var(--tap-min);margin:0;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.3;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.btn:active{transform:translateY(1px)}.btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.btn-sub{color:var(--ink);border-color:var(--line)}.btn-again{border-color:var(--blue);color:var(--blue)}.btn-primary{min-height:56px;border-color:var(--red);background:var(--red);color:#ffffff;font-size:var(--fs-head);letter-spacing:0.1em;box-shadow:0 3px 0 #8e2236}.btn-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #8e2236}
+#app[data-screen="title"]{display:flex;flex-direction:column}.title{flex:1;display:flex;flex-direction:column;padding:24px 16px 12px;background:radial-gradient(ellipse 80% 45% at 50% 0%,#fff7dc 0%,rgba(255,247,220,0) 100%),var(--canvas)}.title-hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0}.title-logo{position:relative;width:100%;max-width:300px}.title-ring{display:block;width:100%;height:auto}.title-light{fill:#fff3c4}.title-apron{fill:var(--ink)}.title-canvas{fill:#eef1f5}.title-rope{stroke-width:4;stroke-linecap:round}.title-rope-red{stroke:var(--red)}.title-rope-white{stroke:var(--line)}.title-rope-blue{stroke:var(--blue)}.title-post-red{fill:var(--red)}.title-post-blue{fill:var(--blue)}.title-name{position:absolute;left:0;right:0;top:50%;transform:translateY(-62%);margin:0;font-size:56px;font-weight:900;line-height:1.1;letter-spacing:0.06em;color:var(--ink);text-shadow:-3px -3px 0 var(--canvas),0 -3px 0 var(--canvas),3px -3px 0 var(--canvas),-3px 0 0 var(--canvas),3px 0 0 var(--canvas),-3px 3px 0 var(--canvas),0 3px 0 var(--canvas),3px 3px 0 var(--canvas)}.title-sub{margin:12px 0 0;font-size:var(--fs-body);font-weight:700;letter-spacing:0.12em;color:var(--ink-weak)}.title-menu{display:flex;flex-direction:column;gap:10px;margin-top:16px}.title-row{display:flex;gap:10px}.title-row .btn{flex:1 1 0;min-width:0}.title-ver{margin:10px 0 0;text-align:center;font-size:var(--fs-min);color:var(--ink-weak)}.btn-again{border-color:var(--blue);color:var(--blue)}
+
+/* ---- src/styles/mode.css ---- */
+.mode-list{display:flex;flex-direction:column;gap:10px}.mode-choice{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:76px;padding:10px 14px;text-align:left;letter-spacing:normal}.mode-choice-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.mode-choice-label{font-size:22px;font-weight:800;line-height:1.2;white-space:nowrap}.mode-choice-rate{font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap}.mode-choice-note{display:block;font-size:var(--fs-label);font-weight:500;line-height:1.4;white-space:nowrap}.btn-sub .mode-choice-rate,.btn-sub .mode-choice-note{color:var(--ink-weak)}@media (max-width:359px){.mode-choice{padding-left:12px;padding-right:12px}.mode-choice-note{font-size:var(--fs-min)}}
 </style>
 </head>
 <body>
@@ -4934,6 +4940,13 @@ tests.push({ name: String(name), fn: fn, screen: opts && opts.screen ? String(op
 
 
 
+
+
+
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -4972,11 +4985,34 @@ return new global.URLSearchParams('');
 }
 }
 
+
+
+function paint(root, screen, unknown, preset, draw) {
+const html = doc.documentElement;
+root.textContent = '';
+root.setAttribute('data-screen', screen);
+if (unknown === null) root.removeAttribute('data-screen-unknown');
+else root.setAttribute('data-screen-unknown', unknown);
+if (preset) html.setAttribute('data-preset', preset);
+else html.removeAttribute('data-preset');
+try {
+if (typeof draw !== 'function') throw new Error('画面が登録されていません: ' + screen);
+draw(root, { screen, preset, params: ui.params || {}, config: Dopa.config, game: ui.game || null });
+html.setAttribute('data-ready', '1');
+html.removeAttribute('data-error');
+return null;
+} catch (e) {
+html.setAttribute('data-ready', 'error');
+html.setAttribute('data-error', String(e && e.message ? e.message : e));
+return e;
+}
+}
+
+
 function render() {
 if (!doc) return;
 const root = doc.getElementById('app');
 if (!root) return;
-const html = doc.documentElement;
 const q = params();
 
 
@@ -4988,27 +5024,37 @@ const screen = known ? want : HOME;
 const def = defs[screen];
 const preset = def && ui.params.preset && def.presets.indexOf(ui.params.preset) >= 0 ? ui.params.preset : null;
 
-root.textContent = '';
-root.setAttribute('data-screen', screen);
-if (known) root.removeAttribute('data-screen-unknown');
-else root.setAttribute('data-screen-unknown', want);
-if (preset) html.setAttribute('data-preset', preset);
-else html.removeAttribute('data-preset');
-
-let failure = null;
-try {
-if (!def) throw new Error('画面が登録されていません: ' + screen);
-def.render(root, { screen, preset, params: ui.params, config: Dopa.config });
-html.setAttribute('data-ready', '1');
-} catch (e) {
-html.setAttribute('data-ready', 'error');
-html.setAttribute('data-error', String(e && e.message ? e.message : e));
-failure = e;
-}
+const failure = paint(root, screen, known ? null : want, preset, def && def.render);
 
 if (ui.params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
 if (failure) throw failure;
 }
+
+function appRoot() {
+const root = doc ? doc.getElementById('app') : null;
+if (!root) throw new Error('#app がありません');
+return root;
+}
+
+
+ui.show = function (name) {
+if (!Object.prototype.hasOwnProperty.call(defs, name)) throw new Error('ui.show: 登録されていない画面です: ' + name);
+const root = appRoot();
+const failure = paint(root, name, null, null, defs[name].render);
+if (global.scrollTo) global.scrollTo(0, 0);
+if (failure) throw failure;
+};
+
+
+ui.hasScreen = (name) => Object.prototype.hasOwnProperty.call(defs, name);
+
+
+ui.showPending = function (phase, draw) {
+const root = appRoot();
+const failure = paint(root, 'pending', String(phase), null, draw);
+if (global.scrollTo) global.scrollTo(0, 0);
+if (failure) throw failure;
+};
 
 ui.render = render;
 
@@ -5020,8 +5066,228 @@ else global.setTimeout(render, 0);
 //# sourceURL=src/ui/app.js
 </script>
 <script>
+/* ---- src/ui/game.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+const doc = global.document;
+
+
+const SCREEN_OF = {
+mode: 'mode',
+create: 'create',
+created: 'created',
+weightClass: 'weight',
+seniors: 'seniors',
+gym: 'gym',
+rankAnnounce: 'gymrank',
+term: 'practice',
+proTest: 'protest',
+promote: 'promote',
+titleChoice: 'titlechoice',
+advice: 'advice',
+injury: 'injury',
+milestone: 'milestone',
+classChange: 'classchange',
+transfer: 'transfer',
+result: 'result',
+};
+
+
+function freshSeed() {
+try {
+if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+return global.crypto.getRandomValues(new Uint32Array(1))[0];
+}
+} catch (e) {
+
+}
+return Math.floor(Math.random() * 0x100000000) >>> 0;
+}
+
+
+function seedParam() {
+const raw = ui.params && typeof ui.params.seed === 'string' ? ui.params.seed.trim() : '';
+if (!/^-?\d+$/.test(raw)) return null;
+const n = Number(raw);
+return Number.isSafeInteger(n) ? n : null;
+}
+
+function engine() {
+if (!Dopa.engine || typeof Dopa.engine.create !== 'function') throw new Error('エンジン（Dopa.engine）が読めていません');
+return Dopa.engine;
+}
+
+
+function same(a, b) {
+if (Array.isArray(a) || Array.isArray(b)) {
+return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
+}
+return a === b;
+}
+
+function matches(action, match) {
+return Object.keys(match).every((k) => same(action[k], match[k]));
+}
+
+const game = {
+state: null,
+seed: null,
+events: [],
+
+
+newState() {
+const fixed = seedParam();
+game.seed = fixed === null ? freshSeed() : fixed;
+game.state = engine().create({ seed: game.seed });
+game.events = [];
+return game.state;
+},
+
+ensure() {
+if (!game.state) game.newState();
+return game.state;
+},
+
+start() {
+game.newState();
+game.go();
+},
+
+view() {
+return engine().view(game.ensure());
+},
+
+actions() {
+return engine().actions(game.ensure());
+},
+
+find(match) {
+const list = game.actions();
+for (const a of list) if (matches(a, match)) return a;
+return null;
+},
+
+send(action) {
+const out = engine().apply(game.ensure(), action);
+const events = (out && out.events) || [];
+const rejected = events.find((e) => e && e.type === 'rejected');
+if (rejected) return { ok: false, reason: rejected.reason, events };
+game.state = out.state;
+game.events = events;
+game.go();
+return { ok: true, events };
+},
+
+back() {
+if (game.state && game.find({ type: 'back' })) return game.send({ type: 'back' });
+game.toTitle();
+return { ok: true, events: [] };
+},
+
+toTitle() {
+game.state = null;
+game.seed = null;
+game.events = [];
+ui.show('title');
+},
+
+screenOf(phase) {
+return Object.prototype.hasOwnProperty.call(SCREEN_OF, phase) ? SCREEN_OF[phase] : null;
+},
+
+go() {
+const phase = game.ensure().phase;
+const screen = game.screenOf(phase);
+if (screen && ui.hasScreen(screen)) ui.show(screen);
+else ui.showPending(phase, drawPending);
+},
+};
+
+ui.game = game;
+
+
+
+function el(tag, cls, text) {
+const node = doc.createElement(tag);
+if (cls) node.className = cls;
+if (text !== undefined) node.textContent = text;
+return node;
+}
+
+function button(cls, text, onClick) {
+const b = el('button', 'btn ' + cls, text);
+b.type = 'button';
+b.addEventListener('click', onClick);
+return b;
+}
+
+function drawPending(root) {
+const phase = game.ensure().phase;
+const page = el('div', 'screen pending');
+
+const top = el('div', 'screen-top');
+if (game.find({ type: 'back' })) {
+const back = button('btn-sub btn-back', '戻る', () => game.back());
+back.setAttribute('data-action', 'back');
+top.appendChild(back);
+} else {
+top.appendChild(el('span', 'screen-top-spacer'));
+}
+top.appendChild(el('h1', 'screen-head', '準備中'));
+top.appendChild(el('span', 'screen-top-spacer'));
+page.appendChild(top);
+
+const body = el('div', 'pending-body');
+body.appendChild(el('p', 'pending-text', 'この画面はまだ作っていません'));
+const name = el('p', 'pending-phase', '局面：' + phase);
+name.setAttribute('data-phase', phase);
+body.appendChild(name);
+page.appendChild(body);
+
+page.appendChild(el('div', 'screen-fill'));
+const home = button('btn-primary', 'タイトルへ', () => game.toTitle());
+home.setAttribute('data-primary', '');
+home.setAttribute('data-action', 'title');
+page.appendChild(home);
+
+root.appendChild(page);
+}
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/game.js
+</script>
+<script>
 /* ---- src/ui/screen-title.js ---- */
 'use strict';
+
+
 
 
 
@@ -5056,6 +5322,7 @@ function button(cls, key) {
 const b = el('button', 'btn ' + cls, LABEL[key]);
 b.type = 'button';
 b.setAttribute('data-action', key);
+b.setAttribute('data-label', '');
 return b;
 }
 
@@ -5105,6 +5372,8 @@ menu.appendChild(row);
 if (returning) menu.appendChild(button('btn-again', 'again'));
 const start = button('btn-primary', 'start');
 start.setAttribute('data-primary', '');
+
+if (ctx.game) start.addEventListener('click', () => ctx.game.start());
 menu.appendChild(start);
 page.appendChild(menu);
 
@@ -5118,6 +5387,115 @@ root.appendChild(page);
 ui.registerScreen('title', { render, presets: ['returning'] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-title.js
+</script>
+<script>
+/* ---- src/ui/screen-mode.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+const doc = global.document;
+
+const TEXT = {
+head: 'モード選択',
+lead: '難しさを選んでください',
+back: '戻る',
+rate: '経験値 ×',
+};
+ui.modeText = TEXT;
+
+
+function formatRate(rate) {
+return Number.isInteger(rate) ? rate.toFixed(1) : String(rate);
+}
+ui.formatRate = formatRate;
+
+function el(tag, cls, text) {
+const node = doc.createElement(tag);
+if (cls) node.className = cls;
+if (text !== undefined) node.textContent = text;
+return node;
+}
+
+function choiceButton(choice, primary, game) {
+const b = el('button', 'btn mode-choice ' + (primary ? 'btn-primary' : 'btn-sub'));
+b.type = 'button';
+b.setAttribute('data-action', 'chooseMode');
+b.setAttribute('data-mode', choice.key);
+if (primary) b.setAttribute('data-primary', '');
+
+const top = el('span', 'mode-choice-top');
+const label = el('span', 'mode-choice-label', choice.label);
+label.setAttribute('data-label', '');
+label.setAttribute('data-nowrap', '');
+top.appendChild(label);
+const rate = el('span', 'mode-choice-rate', TEXT.rate + formatRate(choice.growthRate));
+rate.setAttribute('data-label', '');
+rate.setAttribute('data-nowrap', '');
+rate.setAttribute('data-rate', '');
+top.appendChild(rate);
+b.appendChild(top);
+
+const note = el('span', 'mode-choice-note', choice.note);
+note.setAttribute('data-nowrap', '');
+note.setAttribute('data-note', '');
+b.appendChild(note);
+
+b.addEventListener('click', () => game.send({ type: 'chooseMode', mode: choice.key }));
+return b;
+}
+
+function render(root, ctx) {
+const game = ctx.game;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+
+game.ensure();
+const view = game.view();
+if (view.phase !== 'mode') throw new Error('モード選択の局面ではありません: ' + view.phase);
+
+const page = el('div', 'screen mode');
+
+const top = el('div', 'screen-top');
+const back = el('button', 'btn btn-sub btn-back', TEXT.back);
+back.type = 'button';
+back.setAttribute('data-action', 'back');
+back.setAttribute('data-label', '');
+back.addEventListener('click', () => game.back());
+top.appendChild(back);
+top.appendChild(el('h1', 'screen-head', TEXT.head));
+top.appendChild(el('span', 'screen-top-spacer'));
+page.appendChild(top);
+
+page.appendChild(el('p', 'screen-lead', TEXT.lead));
+page.appendChild(el('div', 'screen-fill'));
+
+
+const choices = (view.choices || []).filter((c) => game.find({ type: 'chooseMode', mode: c.key }));
+const list = el('div', 'mode-list');
+choices
+.map((c, i) => choiceButton(c, i === 0, game))
+.reverse()
+.forEach((b) => list.appendChild(b));
+page.appendChild(list);
+
+root.appendChild(page);
+}
+
+ui.registerScreen('mode', { render });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-mode.js
 </script>
 </body>
 </html>

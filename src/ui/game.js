@@ -1,0 +1,214 @@
+'use strict';
+// ゲームの進行（T-203）。エンジンの状態を1か所で持ち、画面からの操作をエンジンに渡し、返った phase で画面を選ぶ。
+// UI はゲームのルールを持たない（CLAUDE.md「コードの決まり」）。ここで使うエンジンの名前は docs/api.md 2節・3節の
+// Dopa.engine.create / apply / view / actions だけ（K5）。確率・判定・倍率をここで計算しない。
+//
+// 使い方（画面のファイルから。Dopa.ui.game。registerScreen の ctx.game も同じもの）
+//   game.start()            新しい state を作り（シードは下）、その phase の画面へ移る（title の「はじめる」）
+//   game.ensure()           state がなければ作る（?screen=画面 で直接開いたとき、画面の render から呼ぶ）。移らない
+//   game.view()             Dopa.engine.view(state)
+//   game.actions()          Dopa.engine.actions(state)。画面は、ここにある操作のボタンだけを出す
+//   game.find(match)        actions のうち、match（{ type, mode など }）の項目がすべて同じ最初の操作。なければ null
+//   game.send(action)       Dopa.engine.apply に渡す。rejected が返ったら state も画面も変えず、例外も console.error も出さずに
+//                           { ok: false, reason, events } を返す。通ったら state を替えて、新しい phase の画面へ移り、
+//                           { ok: true, events } を返す（events は game.events にも残す。あとの画面が演出に使う）
+//   game.back()             「戻る」。actions に back があればエンジンに渡す。なければ（モード選択 = 始めるまでの最初の画面）
+//                           state を捨ててタイトルへ（企画書17節「始めるまでの『戻る』」：タイトル → モード選択 → …）
+//   game.toTitle()          state を捨ててタイトルへ。次に「はじめる」を押すと新しい state（引き直しの回数も 0 に戻る。docs/api.md 5節）
+//   game.screenOf(phase)    phase → 画面名（docs/api.md 4節の表）。表にない phase は null
+//   game.go()               いまの phase の画面へ移る。画面がまだなければ「準備中」の受け皿（下）
+//
+// シード（T-203 の完了条件2）：?seed=N（整数）があればそれ。なければ start / ensure で state を作るたびに新しく作る。
+// 整数でない ?seed= は、ないものとして扱う。
+//
+// 「準備中」の受け皿（T-203 の完了条件4。M2 の途中だけ。T-217 で消す）：phase に対応する画面がまだ登録されていなければ、
+// #app[data-screen="pending"][data-screen-unknown="局面の名前"] を立てて「準備中」を出す（src/ui/app.js の ui.showPending）。
+// listScreens() には入れない。「戻る」（actions に back があるときだけ）と「タイトルへ」（主ボタン）を出す。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+  const doc = global.document;
+
+  // phase → 画面名（docs/api.md 4節の表。docs/backlog.md M2「画面の名前」）
+  const SCREEN_OF = {
+    mode: 'mode',
+    create: 'create',
+    created: 'created',
+    weightClass: 'weight',
+    seniors: 'seniors',
+    gym: 'gym',
+    rankAnnounce: 'gymrank',
+    term: 'practice',
+    proTest: 'protest',
+    promote: 'promote',
+    titleChoice: 'titlechoice',
+    advice: 'advice',
+    injury: 'injury',
+    milestone: 'milestone',
+    classChange: 'classchange',
+    transfer: 'transfer',
+    result: 'result',
+  };
+
+  // 起動のたびに作るシード（32ビットの符号なし整数）。乱数はここで1回だけ使い、エンジンには seed として渡す
+  function freshSeed() {
+    try {
+      if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+        return global.crypto.getRandomValues(new Uint32Array(1))[0];
+      }
+    } catch (e) {
+      // 使えなければ下へ
+    }
+    return Math.floor(Math.random() * 0x100000000) >>> 0;
+  }
+
+  // ?seed=N（整数）を読む。なければ null
+  function seedParam() {
+    const raw = ui.params && typeof ui.params.seed === 'string' ? ui.params.seed.trim() : '';
+    if (!/^-?\d+$/.test(raw)) return null;
+    const n = Number(raw);
+    return Number.isSafeInteger(n) ? n : null;
+  }
+
+  function engine() {
+    if (!Dopa.engine || typeof Dopa.engine.create !== 'function') throw new Error('エンジン（Dopa.engine）が読めていません');
+    return Dopa.engine;
+  }
+
+  // match の項目がすべて action と同じか（ids のような配列は中身で比べる）
+  function same(a, b) {
+    if (Array.isArray(a) || Array.isArray(b)) {
+      return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
+    }
+    return a === b;
+  }
+
+  function matches(action, match) {
+    return Object.keys(match).every((k) => same(action[k], match[k]));
+  }
+
+  const game = {
+    state: null,
+    seed: null,
+    events: [],
+
+    // 新しい state を作る（シードは ?seed= か、作るたびに新しく）
+    newState() {
+      const fixed = seedParam();
+      game.seed = fixed === null ? freshSeed() : fixed;
+      game.state = engine().create({ seed: game.seed });
+      game.events = [];
+      return game.state;
+    },
+
+    ensure() {
+      if (!game.state) game.newState();
+      return game.state;
+    },
+
+    start() {
+      game.newState();
+      game.go();
+    },
+
+    view() {
+      return engine().view(game.ensure());
+    },
+
+    actions() {
+      return engine().actions(game.ensure());
+    },
+
+    find(match) {
+      const list = game.actions();
+      for (const a of list) if (matches(a, match)) return a;
+      return null;
+    },
+
+    send(action) {
+      const out = engine().apply(game.ensure(), action);
+      const events = (out && out.events) || [];
+      const rejected = events.find((e) => e && e.type === 'rejected');
+      if (rejected) return { ok: false, reason: rejected.reason, events };
+      game.state = out.state;
+      game.events = events;
+      game.go();
+      return { ok: true, events };
+    },
+
+    back() {
+      if (game.state && game.find({ type: 'back' })) return game.send({ type: 'back' });
+      game.toTitle();
+      return { ok: true, events: [] };
+    },
+
+    toTitle() {
+      game.state = null;
+      game.seed = null;
+      game.events = [];
+      ui.show('title');
+    },
+
+    screenOf(phase) {
+      return Object.prototype.hasOwnProperty.call(SCREEN_OF, phase) ? SCREEN_OF[phase] : null;
+    },
+
+    go() {
+      const phase = game.ensure().phase;
+      const screen = game.screenOf(phase);
+      if (screen && ui.hasScreen(screen)) ui.show(screen);
+      else ui.showPending(phase, drawPending);
+    },
+  };
+
+  ui.game = game;
+
+  // ---- 「準備中」の受け皿（M2 の途中だけ。T-217 で消す） ----
+
+  function el(tag, cls, text) {
+    const node = doc.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function button(cls, text, onClick) {
+    const b = el('button', 'btn ' + cls, text);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function drawPending(root) {
+    const phase = game.ensure().phase;
+    const page = el('div', 'screen pending');
+
+    const top = el('div', 'screen-top');
+    if (game.find({ type: 'back' })) {
+      const back = button('btn-sub btn-back', '戻る', () => game.back());
+      back.setAttribute('data-action', 'back');
+      top.appendChild(back);
+    } else {
+      top.appendChild(el('span', 'screen-top-spacer'));
+    }
+    top.appendChild(el('h1', 'screen-head', '準備中'));
+    top.appendChild(el('span', 'screen-top-spacer'));
+    page.appendChild(top);
+
+    const body = el('div', 'pending-body');
+    body.appendChild(el('p', 'pending-text', 'この画面はまだ作っていません'));
+    const name = el('p', 'pending-phase', '局面：' + phase);
+    name.setAttribute('data-phase', phase);
+    body.appendChild(name);
+    page.appendChild(body);
+
+    page.appendChild(el('div', 'screen-fill'));
+    const home = button('btn-primary', 'タイトルへ', () => game.toTitle());
+    home.setAttribute('data-primary', '');
+    home.setAttribute('data-action', 'title');
+    page.appendChild(home);
+
+    root.appendChild(page);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

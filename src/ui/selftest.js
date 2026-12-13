@@ -11,7 +11,11 @@
 // このファイルは検査用の1枚（dist/index.test.html）にだけ入り、登録された項目（ui.selfTests）を走らせる。
 //
 // 画面側の目印
-//   data-primary        : その画面でふつうに進む主ボタン
+//   data-primary        : その画面でふつうに進む主ボタン。どの画面にもちょうど1つ（T-203。K7）
+//   data-label          : ラベルと項目名（能力名、カードの見出し、ボタンの文字など）。13px（--fs-label）以上（T-203。企画書 U6）。
+//                         ボタン（button, [role="button"]）がじかに持つ文字は、目印がなくてもラベルとして見る。
+//                         ボタンの中を分けて描くとき（モード名と説明など）は、ラベルの部分に data-label を付ける。
+//                         説明・注記（12px でよいもの）には付けない
 //   data-confirm        : 2回押しのボタン（引退する・勇退する・返上する・削除など取り返せない選択）。いちばん下には置かない（企画書 V1）
 //   data-nowrap         : 1行で見せる文字（能力名など）。折れたら不合格
 //   data-name           : 選手の名前。"clip" は末尾を「…」で省いてよい小さな枠
@@ -313,6 +317,61 @@
       if (size + 0.01 < min) bad.push(describe(node) + ' ' + size + 'px');
     }
     return listResult(bad, count + '個、最小 ' + min + 'px');
+  });
+
+  // 主ボタン（K7。T-203）：見えている [data-primary] がちょうど1つ
+  ui.primaryProblems = function (root) {
+    var nodes = root ? root.querySelectorAll('[data-primary]') : [];
+    var shown = [];
+    for (var i = 0; i < nodes.length; i++) if (isVisible(nodes[i])) shown.push(nodes[i]);
+    if (shown.length === 1) return [];
+    if (shown.length === 0) return ['主ボタン（data-primary）がない'];
+    return ['主ボタン（data-primary）が ' + shown.length + '個: ' + shown.map(describe).join(' / ')];
+  };
+
+  ui.registerSelfTest('主ボタンがちょうど1つ', function (ctx) {
+    var problems = ui.primaryProblems(ctx.root);
+    if (problems.length) return listResult(problems, '');
+    var node = ctx.root.querySelector('[data-primary]');
+    return { ok: true, detail: '「' + (node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20) + '」' };
+  });
+
+  // ラベルと項目名の大きさ（企画書 U6。T-203）：最小は CSS の --fs-label（13px）。
+  // 見るもの：[data-label] の要素（文字を持つもの）と、ボタン（button, [role="button"]）がじかに持つ文字
+  function fsLabel() {
+    var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-label'));
+    return isFinite(v) && v > 0 ? v : null;
+  }
+
+  function ownText(node) {
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3 && c.nodeValue.trim()) return true;
+    }
+    return false;
+  }
+
+  ui.labelProblems = function (root, min) {
+    var bad = [];
+    var count = 0;
+    if (!root) return { bad: bad, count: count };
+    var nodes = root.querySelectorAll('[data-label], ' + BTN_SELECTOR);
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var marked = node.hasAttribute('data-label');
+      if (marked ? !(node.textContent || '').trim() : !ownText(node)) continue;
+      if (!isVisible(node)) continue;
+      count++;
+      var size = parseFloat(getComputedStyle(node).fontSize);
+      if (size + 0.01 < min) bad.push(describe(node) + ' ' + size + 'px');
+    }
+    return { bad: bad, count: count };
+  };
+
+  ui.registerSelfTest('ラベルと項目名が13px以上（U6）', function (ctx) {
+    var min = fsLabel();
+    if (min === null) return 'CSS 変数 --fs-label が読めません';
+    var r = ui.labelProblems(ctx.root, min);
+    return listResult(r.bad, r.count + '個、最小 ' + min + 'px');
   });
 
   // ---- 実行 ----

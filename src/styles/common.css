@@ -1,0 +1,130 @@
+/* 全画面に共通の部品（T-203。D-075）。
+   base.css（色・字の大きさ・タップの最小の変数と土台）のすぐ後ろ、画面ごとの CSS（title.css など）より前に置く
+   （src/styles/order.json）。画面ごとの CSS は、ここの形を上書きしてよい。
+   - ボタンの共通の形（.btn・.btn-primary・.btn-sub）。T-201 では title.css にあったものを、形を変えずに移した
+     （title の基準画像が1画素も変わらないこと。T-203 の完了条件7）
+   - 画面の入れ物（.screen）、上の行（.screen-top）と「戻る」（.btn-back）
+   - まだ画面のない局面の「準備中」の受け皿（.pending。M2 の途中だけ。T-217 で消す） */
+
+/* ---- ボタンの共通の形 ---- */
+.btn {
+  display: block;
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.btn:active { transform: translateY(1px); }
+
+.btn:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.btn-sub {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+/* 主ボタン（data-primary）：赤コーナーの色で大きく。白い文字は #c0304a に対して 5.4:1 */
+.btn-primary {
+  min-height: 56px;
+  border-color: var(--red);
+  background: var(--red);
+  color: #ffffff;
+  font-size: var(--fs-head);
+  letter-spacing: 0.1em;
+  box-shadow: 0 3px 0 #8e2236;
+}
+
+.btn-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8e2236;
+}
+
+/* ---- 画面の入れ物 ---- */
+/* 上の行・中身・下のボタンを縦に並べ、ボタンを画面の下に寄せる（企画書 V1：主ボタンはいちばん下） */
+#app[data-screen]:not([data-screen="title"]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px 12px;
+}
+
+/* 上の行：左に「戻る」、まん中に画面の見出し */
+.screen-top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-min);
+}
+
+.screen-head {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 上の行の右の空き（見出しをまん中に置くため、「戻る」と同じ幅を取る） */
+.screen-top-spacer {
+  width: 72px;
+}
+
+.btn-back {
+  width: 72px;
+  padding: 8px 6px;
+  font-size: var(--fs-label);
+}
+
+.screen-lead {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: var(--fs-label);
+  color: var(--ink-weak);
+}
+
+/* 中身と下のボタンのあいだの空き（ボタンを下に寄せる） */
+.screen-fill {
+  flex: 1;
+  min-height: 8px;
+}
+
+/* ---- 「準備中」の受け皿（M2 の途中だけ。T-217 で消す） ---- */
+.pending-body {
+  margin: 24px 0 0;
+  text-align: center;
+}
+
+.pending-text {
+  margin: 8px 0 0;
+  font-size: var(--fs-body);
+  color: var(--ink-weak);
+}
+
+.pending-phase {
+  margin: 8px 0 0;
+  font-size: var(--fs-label);
+  color: var(--ink-weak);
+}

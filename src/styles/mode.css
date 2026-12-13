@@ -1,0 +1,67 @@
+/* モード選択の画面（T-203）。
+   上の行に「戻る」と見出し、下に大きなボタン3つ（上から 超接待・接待・通常。主ボタン「通常」がいちばん下。企画書 V1）。
+   ボタンの共通の形（.btn・.btn-primary・.btn-sub）と画面の入れ物（.screen・.screen-top）は src/styles/common.css。 */
+
+.mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* モードのボタン：1行目にモード名と経験値の倍率、2行目に1行の説明 */
+.mode-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 76px;
+  padding: 10px 14px;
+  text-align: left;
+  letter-spacing: normal;
+}
+
+.mode-choice-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mode-choice-label {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.mode-choice-rate {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.mode-choice-note {
+  display: block;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.btn-sub .mode-choice-rate,
+.btn-sub .mode-choice-note {
+  color: var(--ink-weak);
+}
+
+/* 幅320pxの端末：説明（いちばん長いもので21文字）を1行に収めるため、説明だけ最小の大きさにする
+   （説明は「ラベルと項目名」ではないので 12px でよい。企画書 U6） */
+@media (max-width: 359px) {
+  .mode-choice {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .mode-choice-note {
+    font-size: var(--fs-min);
+  }
+}

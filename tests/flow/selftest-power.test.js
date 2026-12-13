@@ -41,6 +41,10 @@ const CASES = [
   { key: 'tap43', item: 'タップ領域が最小値以上', what: '42×42px のボタン（最小44pxの、誤差1pxの外）', js: "add('button', 'position:absolute;left:0;top:0;width:42px;height:42px;opacity:0;border:0;padding:0')" },
   { key: 'font', item: '文字が最小の大きさ以上（U6）', what: '11px の文字（最小は12px）', js: "add('span', 'position:absolute;left:0;top:0;font-size:11px;color:transparent', null, 'あ')" },
   { key: 'confirm', item: 'いちばん下のボタンが主ボタン（V1）', what: 'いちばん下に2回押しのボタン', js: "add('button', 'position:fixed;left:0;bottom:0;width:100px;height:48px;opacity:0;border:0;padding:0', { 'data-confirm': '' })" },
+  { key: 'primary2', item: '主ボタンがちょうど1つ', what: '主ボタンが2つ目（data-primary を持つ見える要素を足す）', js: "add('button', 'position:absolute;left:0;top:0;width:48px;height:48px;opacity:0;border:0;padding:0', { 'data-primary': '' })" },
+  { key: 'primary0', item: '主ボタンがちょうど1つ', what: '主ボタンが0個（data-primary を外す）', js: "Array.prototype.forEach.call(app.querySelectorAll('[data-primary]'), function (n) { n.removeAttribute('data-primary'); })" },
+  { key: 'label12', item: 'ラベルと項目名が13px以上（U6）', what: '12px の data-label（最小の12pxは超えるが、ラベルの13pxに足りない）', js: "add('span', 'position:absolute;left:0;top:0;font-size:12px;color:transparent', { 'data-label': '' }, 'あ')" },
+  { key: 'btn12', item: 'ラベルと項目名が13px以上（U6）', what: 'ボタンがじかに持つ12px の文字（data-label なし）', js: "add('button', 'position:absolute;left:0;top:0;width:48px;height:48px;font-size:12px;color:transparent;border:0;padding:0', null, 'あ')" },
   { key: 'nowrap', item: '1行の文字が折れていない', what: '折れた data-nowrap', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-nowrap': '' }, 'ああああああああ')" },
   { key: 'name', item: '名前が1行で枠に収まる', what: '2行になった data-name', js: "add('div', 'position:absolute;left:0;top:0;width:2em;font-size:16px;color:transparent', { 'data-name': '' }, 'ああああああああ')" },
 ];
