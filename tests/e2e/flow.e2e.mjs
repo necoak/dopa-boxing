@@ -27,7 +27,8 @@ const SEED = 1;
 // classchange（階級の変更）→ プロの練習と試合 → promote（昇格）→ milestone → 練習と試合が続き、advice（引退勧告）に着く。
 // 知らせの3画面は主ボタン「次へ」で次の画面へ進む（T-212 の完了条件2。'T-212 notice next' でも1画面ずつ見る）
 // T-214 から：advice の主ボタンは「断って続ける」、titlechoice（王座を獲ったあとの選択）の主ボタンは「防衛戦に出る」。
-// シード1は、王座に挑む試合（止まる試合。STOP_FIGHTS 回）で国内王座を獲り、防衛と勧告を断り続けて、「準備中」の result に着く
+// シード1は、王座に挑む試合（止まる試合。STOP_FIGHTS 回）で国内王座を獲り、防衛と勧告を断り続けて、年齢上限の引退で結果カード（result。T-215）に着く。
+// 結果カードの主ボタン「もう一度遊ぶ」は mode へ戻るので、歩くのは result に着いたところで止める（END_SCREENS）
 const WALK = ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym', 'gymrank', 'practice', 'fight', 'gymrank',
   'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'practice', 'fight', 'practice', 'fight',
   'milestone', 'protest', 'milestone', 'classchange', 'practice', 'fight', 'promote', 'milestone',
@@ -37,7 +38,9 @@ const WALK = ['title', 'mode', 'create', 'created', 'weight', 'seniors', 'gym', 
   'practice', 'fight', 'advice', 'practice', 'fight', 'titlechoice', 'practice', 'fight', 'advice', 'practice', 'fight',
   'practice', 'fight', 'advice', 'practice', 'fight', 'titlechoice', 'practice', 'fight', 'advice', 'practice', 'fight',
   'practice', 'fight', 'promote', 'practice', 'fight', 'milestone', 'advice', 'practice', 'fight', 'advice', 'practice', 'fight',
-  'pending:result'];
+  'result'];
+// 歩くのを止める画面（「準備中」に着いたときも止める）
+const END_SCREENS = ['result'];
 // 主ボタン「次へ」で進めた、王座に挑む試合（.screen[data-challenge]。T-211 の完了条件4）の数。ほかの試合はタップなしで進む
 const STOP_FIGHTS = 3;
 const WAIT_SCREENS = ['gymrank'];
@@ -140,7 +143,7 @@ test('flow walk', async ({ app, browser }) => {
   const notes = [];
   let autoFights = 0;
   const stopFights = [];
-  for (let step = 0; step < MAX_STEPS && !path[path.length - 1].startsWith('pending:'); step++) {
+  for (let step = 0; step < MAX_STEPS && !END_SCREENS.includes(path[path.length - 1]) && !path[path.length - 1].startsWith('pending:'); step++) {
     const here = await where(browser);
     if (here.ready !== '1') {
       notes.push(`${here.at}: 描けていない（data-ready=${here.ready}、${here.error}）`);
@@ -191,21 +194,26 @@ test('flow walk', async ({ app, browser }) => {
   expect.soft(autoFights, 'タップなしで進んだ試合の数').toBe(WALK.filter((x) => x === 'fight').length - STOP_FIGHTS);
   expect.soft(stopFights.length, `「次へ」で進めた試合の数（${stopFights}）`).toBe(STOP_FIGHTS);
   expect.soft(stopFights.filter((x) => !x.endsWith(':challenge')), '「次へ」で進めた試合のうち、王座に挑む試合でないもの').toEqual([]);
-  // 着いた「準備中」の印（T-203 の完了条件4）
+  // 着いた結果カードの印（T-215 から。それまでは「準備中」）
   const end = await where(browser);
   expect.soft(end.ready).toBe('1');
   expect.soft(end.preset).toBe(null);
-  // 着いた局面と終わり方（T-214 から。断り続けた選手の結果）
+  expect.soft(end.unknown, '「準備中」でない').toBe(null);
+  // 着いた局面と終わり方（T-214 から。断り続けた選手の結果。年齢上限の引退は勇退の画面を通らない：T-215 の完了条件1・6）
   expect.soft(await browser.evaluate(() => {
     const s = globalThis.Dopa.ui.game.state;
     return `${s.phase}/${s.result ? s.result.ending : null}`;
   }), '着いた局面と終わり方').toBe('result/ageLimit');
-  // 「準備中」の主ボタン「タイトルへ」→ title（T-203 の完了条件4。T-204 から、着く「準備中」が先へ動いたのでここで見る）
-  if (end.at && end.at.startsWith('pending:')) {
-    const home = await press(browser, '#app [data-primary]');
-    expect.soft(home && home.at).toBe('title');
-    expect.soft(home && home.unknown).toBe(null);
-    expect.soft(await browser.evaluate(() => globalThis.Dopa.ui.game.state)).toBe(null);
+  // 結果カードの主ボタン「もう一度遊ぶ」→ mode（新しいゲーム。T-215 の完了条件5）
+  if (end.at === 'result') {
+    const before = await browser.evaluate(() => { window.__walkEnd = globalThis.Dopa.ui.game.state; return true; });
+    expect.soft(before).toBe(true);
+    const again = await press(browser, '#app [data-primary]');
+    expect.soft(again && again.at, '「もう一度遊ぶ」のあと').toBe('mode');
+    expect.soft(await browser.evaluate(() => {
+      const s = globalThis.Dopa.ui.game.state;
+      return { phase: s ? s.phase : null, fresh: !!s && s !== window.__walkEnd, result: !!(s && s.result) };
+    }), '「もう一度遊ぶ」のあとの state（新しいゲーム）').toEqual({ phase: 'mode', fresh: true, result: false });
   }
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
@@ -1883,7 +1891,7 @@ test('T-209 band undefeated', async ({ app, browser }) => {
 
 // T-209 の完了条件5【動き】：「自分でやめる」は actions に quit があるときだけ出る。上の段（帯の中、リールとスピンより上）。
 // 2回押し：1回目は「本当に／やめる」に替わるだけ（画面は描き直さず、state も変わらない）。2回目で quit を1回送り、
-// 結果カード（T-215 までは「準備中」の data-screen-unknown="result"。ending が quit）へ。
+// 結果カード（T-215 から result。勇退の画面は通らない。ending が quit）へ。
 // 止まったリールを見せている間は、押しても何もしない（確かめの見た目にもならず、state も変わらない）
 test('T-209 quit', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -1924,11 +1932,11 @@ test('T-209 quit', async ({ app, browser }) => {
   expect.soft(b.text, '1回目の文字').toBe('本当に\nやめる');
   expect.soft(b.at).toBe('practice');
 
-  // 2回目：quit を1回送って、結果カード（いまは「準備中」）へ
+  // 2回目：quit を1回送って、結果カード（T-215）へ
   const next = await press(browser, '#app [data-action="quit"]');
-  expect.soft(next && next.at, '2回目のあと').toBe('pending:result');
+  expect.soft(next && next.at, '2回目のあと').toBe('result');
   b = await bandNow(browser);
-  expect.soft(b.unknown, '結果カードの「準備中」').toBe('result');
+  expect.soft(b.unknown, '「準備中」でない').toBe(null);
   expect.soft(b.phase).toBe('result');
   expect.soft(b.ending, 'ending が quit').toBe('quit');
   expect.soft(await sameAsEngine(browser, { type: 'quit' }), '2回目で quit を1回').toBe(true);
@@ -2487,7 +2495,7 @@ test('T-212 notice next', async ({ app, browser }) => {
 // T-212 の完了条件3【動き】：protest:fail は「あきらめる」（上の段、2回押し）と「もう一度受ける」（主ボタン、いちばん下）。
 // 「もう一度受ける」→ answer yes を1回送り、もう1期（練習の画面、局面 term）。
 // 「あきらめる」→ 1回目は確かめの見た目だけ（描き直さず、state も変わらない）。2回目で answer no を1回送り、
-// 結果カード（T-215 までは「準備中」の data-screen-unknown="result"）へ
+// 結果カード（T-215 から result）へ
 test('T-212 protest fail', async ({ app, browser }) => {
   const net = await guard(browser);
 
@@ -2523,11 +2531,11 @@ test('T-212 protest fail', async ({ app, browser }) => {
   expect.soft(n.giveup && n.giveup.text, '1回目の文字').toBe('もう一度押すと引退');
   expect.soft(n.at).toBe('protest');
 
-  // 2回目：answer no を1回送って、結果カード（いまは「準備中」）へ
+  // 2回目：answer no を1回送って、結果カード（T-215）へ
   const end = await press(browser, '#app [data-action="giveup"]');
-  expect.soft(end && end.at, '2回目のあと').toBe('pending:result');
+  expect.soft(end && end.at, '2回目のあと').toBe('result');
   n = await noticeNow(browser);
-  expect.soft(n.unknown, '結果カードの「準備中」').toBe('result');
+  expect.soft(n.unknown, '「準備中」でない').toBe(null);
   expect.soft(n.phase).toBe('result');
   expect.soft(await sameAsEngine(browser, { type: 'answer', yes: false }), '2回目で answer no を1回').toBe(true);
 
@@ -2573,11 +2581,14 @@ async function screenNow(browser, sub) {
 }
 
 // 取っておいた state に action を直に渡したときの局面の画面（画面名。画面がなければ 'pending:局面'）。
-// 押したあとに着くべき所を、エンジンと進行の表（game.screenOf）から決める
+// 押したあとに着くべき所を、エンジンと進行の表（game.screenOf）から決める。勇退（retired の ending が honorable）で
+// 局面が result になるときは、結果カードの前の勇退の画面（honor。T-215 の完了条件1）
 const expectedAfter = (browser, action) => browser.evaluate((a) => {
   const g = globalThis.Dopa.ui.game;
   const out = globalThis.Dopa.engine.apply(window.__t205state, a);
   const phase = out.state.phase;
+  const honorable = out.events.some((e) => e && e.type === 'retired' && e.ending === 'honorable');
+  if (phase === 'result' && honorable && globalThis.Dopa.ui.hasScreen('honor')) return 'honor';
   const screen = g.screenOf(phase);
   return screen && globalThis.Dopa.ui.hasScreen(screen) ? screen : `pending:${phase}`;
 }, action);
@@ -2685,7 +2696,7 @@ test('T-213 injury next', async ({ app, browser }) => {
 });
 
 // T-213 の完了条件2【動き】（見本から）：injury:stop は局面 result のまま「ドクターストップ」を出す。「次へ」は操作を送らず
-// （state は変わらない）、結果カード（T-215 までは「準備中」の result）へ。もう一度 go() しても怪我の知らせに戻らない（1回だけ）
+// （state は変わらない）、結果カード（T-215 から result。勇退の画面は通らない）へ。もう一度 go() しても怪我の知らせに戻らない（1回だけ）
 test('T-213 doctor stop preset', async ({ app, browser }) => {
   const net = await guard(browser);
   await openPreset(app, browser, 'injury', 'stop');
@@ -2701,20 +2712,20 @@ test('T-213 doctor stop preset', async ({ app, browser }) => {
   expectNoConcrete(s.text, await concreteWords(browser), 'injury:stop');
   await keepState(browser);
   const end = await press(browser, '#app [data-primary]');
-  expect.soft(end && end.at, '「次へ」のあと').toBe('pending:result');
+  expect.soft(end && end.at, '「次へ」のあと').toBe('result');
   s = await screenNow(browser);
-  expect.soft(s.unknown, '結果カードの「準備中」').toBe('result');
+  expect.soft(s.unknown, '「準備中」でない').toBe(null);
   expect.soft(await sameState(browser), '「次へ」で state は変わらない（操作を送らない）').toBe(true);
   expect.soft(s.stopSeen, 'game.stopSeen にいまの state').toBe(true);
   await browser.evaluate(() => { globalThis.Dopa.ui.game.go(); return true; });
   s = await screenNow(browser);
-  expect.soft(s.unknown, 'もう一度 go() しても結果カードのまま').toBe('result');
+  expect.soft(s.at, 'もう一度 go() しても結果カードのまま').toBe('result');
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
 });
 
 // T-213 の完了条件2【動き】（本物の流れ）：injury:stop の見本の道で、重傷になるスピンの手前の練習から「スピン」を押すと、
-// 止まったリール → 試合 → 怪我の知らせ（ドクターストップ）と進み、「次へ」で結果カード（「準備中」の result）へ
+// 止まったリール → 試合 → 怪我の知らせ（ドクターストップ）と進み、「次へ」で結果カード（result）へ
 test('T-213 doctor stop flow', async ({ app, browser }) => {
   const net = await guard(browser);
   await openPreset(app, browser, 'practice');
@@ -2734,9 +2745,9 @@ test('T-213 doctor stop flow', async ({ app, browser }) => {
   expect.soft(await sameAsEngine(browser, { type: 'spin' }), 'ここまでに spin を1回だけ').toBe(true);
   expectNoConcrete(s.text, await concreteWords(browser), '流れの injury:stop');
   const end = await press(browser, '#app [data-primary]');
-  expect.soft(end && end.at, '「次へ」のあと').toBe('pending:result');
+  expect.soft(end && end.at, '「次へ」のあと').toBe('result');
   s = await screenNow(browser);
-  expect.soft(s.unknown).toBe('result');
+  expect.soft(s.unknown).toBe(null);
   expect.soft(s.ending).toBe('doctorStop');
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
@@ -2896,9 +2907,21 @@ async function pressAndSee(browser, selector, action, label) {
 
 const byAction = (s, a) => s.buttons.find((b) => b.action === a) || null;
 
+// 勇退の画面（honor。T-215 の完了条件1）で、主ボタン「次へ」を押す：操作は送らず（state は変わらない）、結果カードへ
+async function honorNext(browser, label) {
+  await keepState(browser);
+  let s = await choiceNow(browser);
+  expect.soft(s.buttons.map((b) => `${b.action}:${b.primary}`), `${label}：勇退の画面のボタン`).toEqual(['next:true']);
+  const next = await press(browser, '#app [data-primary]');
+  expect.soft(next && next.at, `${label}：勇退の画面の「次へ」のあと`).toBe('result');
+  expect.soft(await sameState(browser), `${label}：「次へ」で state は変わらない`).toBe(true);
+  s = await choiceNow(browser);
+  return s;
+}
+
 // T-214 の完了条件1・2・3【動き】：titlechoice。並び（上の段：返上して上へ・階級を変える・勇退する、いちばん下：防衛戦に出る）、
 // 勝率の目安が2つ並ぶ。防衛 → 次の期。返上して上へ（2回押し）→ 次の期が王座戦。階級を変える（1回押し）→ classchange。
-// 勇退する（2回押し）→ 勇退の画面（T-215 までは「準備中」の result）。2回押しは、1つを確かめにするとほかは元に戻る
+// 勇退する（2回押し）→ 勇退の画面（honor。T-215）→「次へ」→ 結果カード。2回押しは、1つを確かめにするとほかは元に戻る
 test('T-214 titlechoice', async ({ app, browser }) => {
   const net = await guard(browser);
 
@@ -2957,8 +2980,9 @@ test('T-214 titlechoice', async ({ app, browser }) => {
   s = await armOnce(browser, 'retire', '勇退する');
   expect.soft(byAction(s, 'retire'), '勇退する：確かめの見た目').toMatchObject({ armed: true, text: 'もう一度押すと勇退' });
   s = await pressAndSee(browser, '#app [data-action="retire"]', { type: 'titleAction', choice: 'retire' }, '勇退する（2回目）');
-  expect.soft(s.at, '勇退のあと（T-215 までは「準備中」）').toBe('pending:result');
+  expect.soft(s.at, '勇退のあと').toBe('honor');
   expect.soft(s.ending, '終わり方').toBe('honorable');
+  s = await honorNext(browser, '勇退する');
 
   // titlechoice:confirm：開いた時点で「勇退する」が確かめの見た目。押すと1回で送る
   await openPreset(app, browser, 'titlechoice', 'confirm');
@@ -2966,8 +2990,9 @@ test('T-214 titlechoice', async ({ app, browser }) => {
   expect.soft(byAction(s, 'retire'), 'confirm：勇退するが確かめの見た目').toMatchObject({ armed: true, text: 'もう一度押すと勇退' });
   expect.soft(byAction(s, 'moveUp'), 'confirm：返上して上へは元のまま').toMatchObject({ armed: false });
   s = await pressAndSee(browser, '#app [data-action="retire"]', { type: 'titleAction', choice: 'retire' }, 'confirm の勇退する');
-  expect.soft(s.at).toBe('pending:result');
+  expect.soft(s.at).toBe('honor');
   expect.soft(s.ending).toBe('honorable');
+  s = await honorNext(browser, 'confirm の勇退する');
 
   // titlechoice:three：勇退の条件を満たさない王者。選択肢3つで「勇退する」がない
   await openPreset(app, browser, 'titlechoice', 'three');
@@ -3000,8 +3025,8 @@ test('T-214 titlechoice flow', async ({ app, browser }) => {
 });
 
 // T-214 の完了条件4・5・6【動き】：advice。「引退する」は上の段で2回押し、「断って続ける」が主ボタンでいちばん下。
-// 見込みは view.current.chance の「目安 N%」。断る → 次の画面（3回目＝advice:last は結果カード。T-215 までは「準備中」）。
-// 引退する → 結果カード（王者への勧告では勇退）。advice:last の主ボタン「断ってジムを離れる」は1回押し（PO の決定。K7 の例外）
+// 見込みは view.current.chance の「目安 N%」。断る → 次の画面（3回目＝advice:last は結果カード）。
+// 引退する → 結果カード（王者への勧告では勇退：勇退の画面 → 結果カード。T-215）。advice:last の主ボタン「断ってジムを離れる」は1回押し（PO の決定。K7 の例外）
 test('T-214 advice', async ({ app, browser }) => {
   const net = await guard(browser);
 
@@ -3024,7 +3049,7 @@ test('T-214 advice', async ({ app, browser }) => {
   s = await armOnce(browser, 'retire', '引退する');
   expect.soft(byAction(s, 'retire'), '引退する：確かめの見た目').toMatchObject({ armed: true, text: 'もう一度押すと引退' });
   s = await pressAndSee(browser, '#app [data-action="retire"]', { type: 'answer', yes: true }, '引退する（2回目）');
-  expect.soft(s.at, '引退のあと（T-215 までは「準備中」）').toBe('pending:result');
+  expect.soft(s.at, '引退のあと（勇退の画面を通らない）').toBe('result');
   expect.soft(s.phase).toBe('result');
   expect.soft(s.ending === 'honorable', '王者でない勧告の引退が勇退になった').toBe(false);
 
@@ -3037,7 +3062,7 @@ test('T-214 advice', async ({ app, browser }) => {
   expect.soft(byAction(s, 'refuse'), 'last：主ボタン').toMatchObject({ text: '断ってジムを離れる' });
   expect.soft(s.text.includes('次に断ると、ジムを離れて引退になります'), 'last：ジムを離れる知らせ').toBe(true);
   s = await pressAndSee(browser, '#app [data-primary]', { type: 'answer', yes: false }, 'last：断ってジムを離れる（1回押し）');
-  expect.soft(s.at, 'last：3回目に断ったあと（T-215 までは「準備中」）').toBe('pending:result');
+  expect.soft(s.at, 'last：3回目に断ったあと（ジムを離れる。勇退の画面を通らない）').toBe('result');
   expect.soft(s.phase).toBe('result');
 
   // 見込みが2期続けて低い：言い切る
@@ -3061,8 +3086,106 @@ test('T-214 advice', async ({ app, browser }) => {
   s = await armOnce(browser, 'retire', 'champion：引退する');
   expect.soft(byAction(s, 'retire'), 'champion：確かめの見た目').toMatchObject({ armed: true, text: 'もう一度押すと勇退' });
   s = await pressAndSee(browser, '#app [data-action="retire"]', { type: 'answer', yes: true }, 'champion：引退する（2回目）');
-  expect.soft(s.at, 'champion：引退のあと（勇退の画面。T-215 までは「準備中」）').toBe('pending:result');
+  expect.soft(s.at, 'champion：引退のあと（勇退の画面）').toBe('honor');
   expect.soft(s.ending, 'champion：終わり方').toBe('honorable');
+  s = await honorNext(browser, 'champion：引退する');
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// ---- T-215：勇退と、結果カード ----
+
+const RESULT_PRESETS = [null, 'plain', 'stop', 'protest', 'long'];
+
+// 結果カードの様子：ボタン（画面の順）、中身（.rc-body）が縦に動くか、ボタンが表示領域の中に見えているか
+async function resultNow(browser) {
+  return browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const page = app.querySelector(':scope > .screen');
+    const g = globalThis.Dopa.ui.game;
+    const body = page ? page.querySelector('.rc-body') : null;
+    const buttons = page ? [...page.querySelectorAll('button')] : [];
+    const rect = (n) => n.getBoundingClientRect();
+    const seen = () => buttons.every((b) => {
+      const r = rect(b);
+      return r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth
+        && (!body || r.top >= rect(body).bottom - 1);
+    });
+    const out = {
+      at: app.getAttribute('data-screen'),
+      phase: g.state ? g.state.phase : null,
+      buttons: buttons.map((b) => `${b.getAttribute('data-action')}:${b.hasAttribute('data-primary')}`),
+      titleAbove: buttons.length === 2 ? rect(buttons[0]).bottom <= rect(buttons[1]).top : false,
+      bodyScrolls: !!body && ['auto', 'scroll'].includes(getComputedStyle(body).overflowY),
+      bodyLonger: !!body && body.scrollHeight > body.clientHeight,
+      seenTop: seen(),
+    };
+    if (body) body.scrollTop = body.scrollHeight;
+    out.moved = !!body && body.scrollTop > 0;
+    out.seenBottom = seen();
+    out.pageScrolled = window.scrollY !== 0 || document.scrollingElement.scrollTop !== 0;
+    return out;
+  });
+}
+
+// T-215 の完了条件1【動き】（見本から）：honor は勇退の局面 result で出る。主ボタン「次へ」がいちばん下に1つ。押すと操作を送らず
+// （state は変わらない）結果カードへ。もう一度 go() しても勇退の画面に戻らない（1回だけ）
+test('T-215 honor', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'honor');
+  let s = await choiceNow(browser);
+  expect.soft(s.phase, '局面').toBe('result');
+  expect.soft(s.ending, '終わり方').toBe('honorable');
+  expect.soft(s.primaries).toBe(1);
+  s = await honorNext(browser, 'honor');
+  expect.soft(s.at).toBe('result');
+  expect.soft(await browser.evaluate(() => {
+    const g = globalThis.Dopa.ui.game;
+    return g.honorSeen !== null && g.honorSeen === g.state;
+  }), 'game.honorSeen にいまの state').toBe(true);
+  await browser.evaluate(() => { globalThis.Dopa.ui.game.go(); return true; });
+  expect.soft((await where(browser)).at, 'もう一度 go() しても結果カードのまま').toBe('result');
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-215 の完了条件2・5【動き】：結果カードのボタンは2つ。「タイトルへ」が上の段、「もう一度遊ぶ」が主ボタンでいちばん下。
+// 中身（.rc-body）は縦に動き、いちばん下まで動かしてもボタン2つは表示領域の中に見えたまま（ページ自体は動かない）。
+// 「タイトルへ」は1回押し（PO の決定）で title（state を捨てる）。「もう一度遊ぶ」は mode（新しいゲーム）
+test('T-215 result buttons', async ({ app, browser }) => {
+  const net = await guard(browser);
+  for (const preset of RESULT_PRESETS) {
+    const key = `result:${preset}`;
+    await openPreset(app, browser, 'result', preset);
+    const r = await resultNow(browser);
+    expect.soft(r.phase, `${key}: 局面`).toBe('result');
+    expect.soft(r.buttons, `${key}: ボタン（上の段が「タイトルへ」、いちばん下が主ボタン「もう一度遊ぶ」）`).toEqual(['title:false', 'again:true']);
+    expect.soft(r.titleAbove, `${key}: 「タイトルへ」が上の段`).toBe(true);
+    expect.soft(r.bodyScrolls, `${key}: 中身が縦に動く（overflow-y）`).toBe(true);
+    expect.soft(r.bodyLonger, `${key}: 中身が1画面に入りきらない（下のほうは動かして見る）`).toBe(true);
+    expect.soft(r.moved, `${key}: 中身を動かせた`).toBe(true);
+    expect.soft(r.seenTop, `${key}: 開いたときボタンが見えている`).toBe(true);
+    expect.soft(r.seenBottom, `${key}: 中身をいちばん下まで動かしてもボタンが見えている`).toBe(true);
+    expect.soft(r.pageScrolled, `${key}: ページ自体は動かない`).toBe(false);
+  }
+
+  // 「タイトルへ」：1回押しで title（state を捨てる）
+  await openPreset(app, browser, 'result');
+  const home = await press(browser, '#app [data-action="title"]');
+  expect.soft(home && home.at, '「タイトルへ」のあと').toBe('title');
+  expect.soft(await browser.evaluate(() => globalThis.Dopa.ui.game.state), '「タイトルへ」のあとの state').toBe(null);
+
+  // 「もう一度遊ぶ」：mode（新しいゲーム）
+  await openPreset(app, browser, 'result', 'stop');
+  await keepState(browser);
+  const again = await press(browser, '#app [data-action="again"]');
+  expect.soft(again && again.at, '「もう一度遊ぶ」のあと').toBe('mode');
+  expect.soft(await browser.evaluate(() => {
+    const g = globalThis.Dopa.ui.game;
+    const s = g.state;
+    return { phase: s ? s.phase : null, fresh: !!s && s !== window.__t205state, result: !!(s && s.result), honorSeen: g.honorSeen, stopSeen: g.stopSeen };
+  }), '「もう一度遊ぶ」のあとの state（新しいゲーム）').toEqual({ phase: 'mode', fresh: true, result: false, honorSeen: null, stopSeen: null });
 
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);

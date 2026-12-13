@@ -75,6 +75,12 @@
 
 /* ---- src/styles/advice.css ---- */
 .adv-speech{margin:10px 0 0}.adv-who{margin:0 0 9px 4px;font-size:var(--fs-label);font-weight:800;color:var(--ink-weak);white-space:nowrap}.adv-said{position:relative;margin:0;padding:9px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--canvas);font-size:var(--fs-body);font-weight:700;line-height:1.5}.adv-said::before{content:'';position:absolute;top:-8px;left:18px;width:12px;height:12px;border-top:2px solid var(--ink);border-left:2px solid var(--ink);background:var(--canvas);transform:rotate(45deg)}.advice[data-champion] .adv-said{border-color:var(--gold)}.advice[data-champion] .adv-said::before{border-color:var(--gold)}.adv-reason{margin:8px 0 0;font-size:var(--fs-label);color:var(--ink-weak);line-height:1.5}.advice .notice-facts{margin-top:10px}.adv-hopeless{margin:8px 0 0;padding:6px 8px;border:2px solid var(--lose);border-radius:10px;background:#f6eded;color:var(--lose);text-align:center;font-size:var(--fs-body);font-weight:900;white-space:nowrap}.adv-leaves{color:var(--red);font-weight:800}.adv-retire{margin:0 0 10px}.adv-retire[data-armed]{border-color:var(--red);color:var(--red)}
+
+/* ---- src/styles/honor.css ---- */
+.honor-name{margin:14px 0 0;text-align:center;font-size:var(--fs-head);font-weight:800;line-height:1.3;white-space:nowrap}.honor .notice-stamp{margin-top:8px;padding:6px 40px;font-size:40px}.notice-stamp-honor{border-color:var(--gold);background:#fbf3e2;color:var(--gold);box-shadow:0 0 0 4px #fbf3e2,0 0 0 6px #e6cf9c}.honor .notice-facts{margin-top:16px;border-color:#e6cf9c}
+
+/* ---- src/styles/result.css ---- */
+#app[data-screen="result"]{height:100vh;height:100dvh;min-height:0;overflow:hidden}.screen.result{min-height:0}.rc-body{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:4px 0 0;padding:0 2px 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.rc-head{margin:8px 0 0;padding:8px 10px 10px;border:2px solid var(--ink);border-radius:12px;background:#fafbfc}.rc-marks{display:flex;align-items:center;gap:6px;min-height:22px}.rc-marks-fill{flex:1}.rc-nick{color:var(--gold);font-size:var(--fs-body);font-weight:900;letter-spacing:0.06em;white-space:nowrap}.rc-name{margin:0;font-size:24px;font-weight:900;line-height:1.3;white-space:nowrap}.rc-end{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0}.rc-stamp{padding:2px 12px;border:2px solid var(--ink-weak);border-radius:8px;color:var(--ink);font-size:var(--fs-body);font-weight:900;white-space:nowrap}.rc-stamp-honorable{border-color:var(--gold);background:#fbf3e2;color:var(--gold)}.rc-stamp-doctorStop{border-color:var(--ink);background:none}.rc-saved{color:var(--win);font-size:var(--fs-label);font-weight:800;white-space:nowrap}.rc-saved.is-not{color:var(--ink-weak)}.rc-chip{display:inline-block;padding:1px 8px;border:1px solid var(--line);border-radius:999px;background:var(--canvas);font-size:var(--fs-label);font-weight:700;line-height:1.5;white-space:nowrap}.rc-mark-mode{border-color:var(--blue);background:#eef3fa;color:var(--blue)}.rc-mark-genius{border-color:var(--gold);background:#f4d27a;color:#4a3300}.rc-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 0}.rc-title{padding:2px 10px;border:2px solid var(--gold);border-radius:6px;background:#fbf3e2;color:#6e4b06;font-weight:800}.rc-perk.is-rare{border-color:var(--gold);background:#fbf3e2}.rc-perk.is-minus{border-color:#c9a3a3;background:#f8eeee;color:var(--lose)}.rc-step{padding:0 7px;font-size:var(--fs-min)}.rc-step.is-title{border-color:var(--gold);background:#fbf3e2;color:#6e4b06}.rc-step.is-unranked{color:var(--ink-weak)}.rc-step-arrow{color:var(--ink-weak);font-size:var(--fs-min)}.rc-sec{margin:12px 0 0}.rc-sec-head{margin:0;padding:0 0 2px;border-bottom:2px solid var(--ink);font-size:var(--fs-label);font-weight:800;letter-spacing:0.06em;white-space:nowrap}.rc-facts{margin:0}.rc-fact{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #e3e8ee}.rc-fact dt{flex:none;font-size:var(--fs-label);font-weight:700;color:var(--ink-weak);white-space:nowrap}.rc-fact dd{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 6px;min-width:0;margin:0;text-align:right;font-size:var(--fs-body);font-weight:800}.rc-fact-item{white-space:nowrap}.rc-none{margin:4px 0 0;font-size:var(--fs-label);color:var(--ink-weak)}.rc-total{display:flex;align-items:baseline;gap:8px;margin:4px 0 0}.rc-total-label{font-size:var(--fs-label);font-weight:700;color:var(--ink-weak)}.rc-total-value{font-size:24px;font-weight:900;line-height:1.2}.rc-rank{display:inline-block;min-width:22px;padding:0 4px;border-radius:4px;background:#e3e8ee;font-size:var(--fs-label);font-weight:900;text-align:center}.rc-rank-S{background:#f4d27a}.rc-rank-A{background:#f6c1ca}.rc-rank-B{background:#bcd3ef}.rc-abilities{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:4px 0 0;padding:0;list-style:none}.rc-ab{display:flex;align-items:baseline;gap:6px;padding:2px 0;border-bottom:1px solid #e3e8ee}.rc-ab-name{flex:1;min-width:0;font-size:var(--fs-label);font-weight:700;white-space:nowrap}.rc-ab-value{font-size:var(--fs-body);font-weight:800}.rc-fights{margin:4px 0 0;padding:0;list-style:none}.rc-fight{display:flex;justify-content:space-between;gap:8px;padding:3px 0 3px 8px;border-left:3px solid var(--line);border-bottom:1px solid #e3e8ee;font-size:var(--fs-label)}.rc-fight.is-win{border-left-color:var(--win)}.rc-fight.is-loss{border-left-color:var(--lose)}.rc-fight-kind{font-weight:700;white-space:nowrap}.rc-fight-result{font-weight:800;white-space:nowrap}.rc-fight.is-loss .rc-fight-result{color:var(--lose)}.rc-actions{display:flex;flex-direction:column;gap:8px;margin:8px 0 0}.rc-title[data-title="regret"]{border-color:var(--ink-weak);background:none;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -5212,6 +5218,9 @@ else global.setTimeout(render, 0);
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5288,6 +5297,7 @@ showing: null,
 fightShowing: null,
 practiceDetail: false,
 stopSeen: null,
+honorSeen: null,
 
 
 newState() {
@@ -5303,6 +5313,7 @@ game.showing = null;
 game.fightShowing = null;
 game.practiceDetail = false;
 game.stopSeen = null;
+game.honorSeen = null;
 return game.state;
 },
 
@@ -5348,6 +5359,7 @@ game.showing = null;
 game.fightShowing = null;
 game.practiceDetail = false;
 game.stopSeen = null;
+game.honorSeen = null;
 if (!(opts && opts.stay)) game.go();
 return { ok: true, events };
 },
@@ -5377,6 +5389,7 @@ game.showing = null;
 game.fightShowing = null;
 game.practiceDetail = false;
 game.stopSeen = null;
+game.honorSeen = null;
 ui.show('title');
 },
 
@@ -5389,6 +5402,11 @@ const phase = game.ensure().phase;
 
 if (phase === 'result' && game.stopSeen !== game.state && ui.hasScreen('injury') && ui.injuryText && ui.injuryText.stopOf(game.events)) {
 ui.show('injury');
+return;
+}
+
+if (phase === 'result' && game.honorSeen !== game.state && ui.hasScreen('honor') && ui.honorText && ui.honorText.honorOf(game.events)) {
+ui.show('honor');
 return;
 }
 const screen = game.screenOf(phase);
@@ -5452,6 +5470,9 @@ root.appendChild(page);
 <script>
 /* ---- src/ui/presets.js ---- */
 'use strict';
+
+
+
 
 
 
@@ -5824,6 +5845,46 @@ function isStop(events) {
 const injury = (events || []).filter((e) => e && e.type === 'injury' && e.effect === 'retire')[0];
 const retired = eventOf(events, 'retired');
 return !!injury && injury.at === 'fight' && !!eventOf(events, 'fightResult') && !!retired && retired.ending === 'doctorStop';
+}
+
+
+
+function endRecipe(screen, preset, seed, gym, pick, until, opts) {
+const o = opts || {};
+const step = pick || advance();
+return {
+screen,
+preset,
+seed,
+mode: o.mode || 'normal',
+steps: TO_GYM.concat([{ type: 'chooseGym', gym }, { repeat: step, until: (view) => view.phase === 'result', max: o.max || 400 }]),
+stop: { phase: 'result' },
+expect: (view, events) => (!!view.result && until(view.result, view, events)) || '狙った状態でない',
+};
+}
+
+
+const retireWhenAble = advance({ titleChoice: 'retire' });
+
+
+function acceptTransfer(view, actions, state) {
+return view.phase === 'transfer' ? { type: 'answer', yes: true } : advance()(view, actions, state);
+}
+
+
+function acceptAdvice(view, actions, state) {
+return view.phase === 'advice' ? { type: 'answer', yes: true } : advance()(view, actions, state);
+}
+
+
+function titleKeys() {
+return ((Dopa.config.career || {}).titles || []).map((t) => t.key);
+}
+
+
+function retiredEnding(events) {
+const r = eventOf(events, 'retired');
+return r ? r.ending : null;
 }
 
 
@@ -6361,6 +6422,36 @@ noticeRecipe('advice', 'champion', 2, 'nomad', 'advice', (c) => {
 
 return c.champion === true && c.refusals === 0 && c.leavesIfRefused === false;
 }),
+
+endRecipe('honor', null, 1, 'town', retireWhenAble, (r, view, events) => {
+
+return r.ending === 'honorable' && retiredEnding(events) === 'honorable' && titleKeys().indexOf(r.bestTitle) >= 0;
+}),
+endRecipe('result', null, 1, 'town', retireWhenAble, (r, view, events) => {
+
+return r.ending === 'honorable' && retiredEnding(events) === 'honorable' && titleKeys().indexOf(r.bestTitle) >= 0 && r.titles.length > 0;
+}),
+endRecipe('result', 'plain', 20, 'spirit', acceptAdvice, (r) => {
+
+return r.ending === 'advised' && titleKeys().indexOf(r.bestTitle) < 0 && r.defenses === 0;
+}),
+endRecipe('result', 'stop', 23, 'town', null, (r, view, events) => {
+
+return r.ending === 'doctorStop' && isStop(events) && r.saved === false && r.titles.some((t) => t.key === 'regret');
+}),
+endRecipe('result', 'protest', 14, 'nomad', null, (r, view, events) => {
+
+const ev = eventOf(events, 'proTestResult');
+return r.ending === 'proTestFailed' && r.record.fights === 0 && !!ev && ev.passed === false && ev.attempts === 3;
+}),
+Object.assign(
+endRecipe('result', 'long', 21, 'nomad', acceptTransfer, (r) => {
+
+
+return !!r.nickname && r.titles.length === 3 && r.perks.length >= 3 && r.gymHistory.length >= 2 && r.genius === true && r.mode === 'veryEasy' && r.name === LONG_NAME;
+}, { mode: 'veryEasy' }),
+{ longName: true }
+),
 ];
 
 
@@ -6390,7 +6481,8 @@ return a;
 }
 
 function run(recipe, options) {
-const opts = options || {};
+const opts = Object.assign({}, options);
+if (recipe.longName) opts.longName = true;
 const E = engine();
 const saved = typeof recipe.saved === 'function' ? recipe.saved() : recipe.saved || null;
 let state = E.create(saved ? { seed: recipe.seed, saved } : { seed: recipe.seed });
@@ -6469,6 +6561,7 @@ game.showing = null;
 game.fightShowing = null;
 game.practiceDetail = out.detail;
 game.stopSeen = null;
+game.honorSeen = null;
 return true;
 }
 
@@ -10777,6 +10870,440 @@ root.appendChild(page);
 ui.registerScreen('advice', { render, presets: ui.presets ? ui.presets.names('advice') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-advice.js
+</script>
+<script>
+/* ---- src/ui/screen-honor.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '勇退',
+lead: '王者のまま、自分の足でリングを去ります',
+best: '最高位',
+record: '通算の戦績',
+defenses: '通算の防衛',
+times: (n) => n + '回',
+age: '引退時の年齢',
+ageOf: (n) => n + '歳',
+title: (label) => '称号「' + label + '」が贈られます',
+next: '次へ',
+};
+
+
+function recordText(rec) {
+const r = rec || {};
+return (r.w || 0) + '勝' + (r.l || 0) + '敗' + (r.d || 0) + '分（' + (r.ko || 0) + 'KO）';
+}
+
+
+function honorOf(events) {
+return (events || []).filter((e) => e && e.type === 'retired' && e.ending === 'honorable')[0] || null;
+}
+
+ui.honorText = { TEXT, honorOf, recordText };
+
+function render(root, ctx) {
+const P = ui.parts;
+const N = ui.notice;
+const game = ctx.game;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+const res = view.result;
+const retired = honorOf(game.events);
+if (view.phase !== 'result' || !res || view.ending !== 'honorable') throw new Error('勇退の局面ではありません: ' + view.phase + ' / ' + view.ending);
+
+const page = P.el('div', 'screen notice honor');
+page.appendChild(P.topRow(TEXT.head, null));
+
+const name = P.el('p', 'honor-name', res.name);
+name.setAttribute('data-name', '');
+page.appendChild(name);
+page.appendChild(N.stamp(P, retired ? retired.label : res.endingLabel, 'honor'));
+const lead = P.el('p', 'notice-lead', TEXT.lead);
+lead.setAttribute('data-nowrap', '');
+page.appendChild(lead);
+
+page.appendChild(
+N.facts(P, [
+{ key: 'best', head: TEXT.best, value: res.bestTitleLabel },
+{ key: 'record', head: TEXT.record, value: recordText(res.record) },
+{ key: 'defenses', head: TEXT.defenses, value: TEXT.times(res.defenses) },
+{ key: 'age', head: TEXT.age, value: TEXT.ageOf(res.age) },
+])
+);
+const title = (res.titles || []).filter((t) => t && t.key === 'honorable')[0];
+if (title) page.appendChild(N.note(P, TEXT.title(title.label), 'title'));
+
+page.appendChild(P.el('div', 'screen-fill'));
+const at = game.state;
+const next = P.button('btn-primary honor-next', TEXT.next, () => {
+game.honorSeen = at;
+game.go();
+});
+next.setAttribute('data-primary', '');
+next.setAttribute('data-action', 'next');
+next.setAttribute('data-label', '');
+page.appendChild(next);
+root.appendChild(page);
+}
+
+ui.registerScreen('honor', { render, presets: ui.presets ? ui.presets.names('honor') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-honor.js
+</script>
+<script>
+/* ---- src/ui/screen-result.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '結果カード',
+saved: '選手名鑑に残ります',
+notSaved: '選手名鑑には残りません',
+genius: '天才型',
+career: '経歴',
+style: 'スタイル',
+weightClass: '階級',
+gym: 'ジム',
+age: '引退時の年齢',
+ageOf: (n) => n + '歳',
+record: '通算戦績',
+best: '最高位',
+defenses: '通算の防衛',
+times: (n) => n + '回',
+mode: '作成モード',
+titles: '称号',
+protest: 'プロテスト',
+protestTotal: '最後の総合',
+protestNeed: '合格に必要な総合',
+protestAttempts: '受けた回数',
+abilities: '能力',
+total: '総合',
+perks: '特殊能力',
+none: 'なし',
+talent: '素質',
+growth: '成長型',
+geniusYes: 'あり',
+ranking: 'ランキングの推移',
+unranked: '圏外',
+rankPos: (n) => n + '位',
+titleFights: '王座戦と防衛戦',
+rounds: (n) => n + 'R',
+toTitle: 'タイトルへ',
+again: 'もう一度遊ぶ',
+};
+
+function find(list, key) {
+return (list || []).filter((x) => x && x.key === key)[0] || null;
+}
+
+function label(list, key) {
+const d = find(list, key);
+return d ? d.label : String(key);
+}
+
+function recordText(rec) {
+return ui.honorText ? ui.honorText.recordText(rec) : '';
+}
+
+
+function protestOf(config, res, events) {
+if (!res || res.ending !== 'proTestFailed') return null;
+const ev = (events || []).filter((e) => e && e.type === 'proTestResult' && e.passed === false).pop() || null;
+const mode = find(config.modes, res.mode);
+return {
+total: ev && typeof ev.total === 'number' ? ev.total : res.total,
+need: ev && typeof ev.need === 'number' ? ev.need : mode ? mode.proTestTotal : null,
+attempts: ev && typeof ev.attempts === 'number' ? ev.attempts : null,
+};
+}
+
+
+function modeMark(config, res) {
+const first = (config.modes || [])[0];
+return !!res && !!first && res.mode !== first.key;
+}
+
+
+function rankSteps(config, res) {
+return (res.rankHistory || []).map((r) => {
+if (r.title) return { kind: 'title', text: label((config.career || {}).titles, r.title) };
+if (!r.pos) return { kind: 'unranked', text: TEXT.unranked };
+return { kind: 'rank', text: TEXT.rankPos(r.pos) };
+});
+}
+
+
+function titleFights(res) {
+return (res.fights || []).filter((f) => f && f.titleAtStake);
+}
+
+ui.resultText = { TEXT, protestOf, modeMark, rankSteps, titleFights };
+
+
+
+function section(P, key, head) {
+const s = P.el('section', 'rc-sec');
+s.setAttribute('data-sec', key);
+const h = P.el('h2', 'rc-sec-head', head);
+h.setAttribute('data-label', '');
+h.setAttribute('data-nowrap', '');
+s.appendChild(h);
+return s;
+}
+
+
+function facts(P, rows) {
+const list = P.el('dl', 'rc-facts');
+rows.forEach((r) => {
+const row = P.el('div', 'rc-fact');
+row.setAttribute('data-fact', r.key);
+const dt = P.el('dt', '', r.head);
+dt.setAttribute('data-label', '');
+dt.setAttribute('data-nowrap', '');
+row.appendChild(dt);
+const dd = P.el('dd', '');
+const items = Array.isArray(r.value) ? r.value : [r.value];
+items.forEach((v, i) => {
+const span = P.el('span', 'rc-fact-item', (i > 0 ? '→ ' : '') + v);
+span.setAttribute('data-nowrap', '');
+dd.appendChild(span);
+});
+row.appendChild(dd);
+list.appendChild(row);
+});
+return list;
+}
+
+function chip(P, cls, text, attr, value) {
+const c = P.el('span', 'rc-chip ' + cls, text);
+c.setAttribute('data-nowrap', '');
+if (attr) c.setAttribute(attr, value);
+return c;
+}
+
+function head(P, config, res) {
+const box = P.el('div', 'rc-head');
+const marks = P.el('div', 'rc-marks');
+if (res.nickname) {
+const nick = P.el('span', 'rc-nick', '“' + res.nickname + '”');
+nick.setAttribute('data-nickname', '');
+nick.setAttribute('data-nowrap', '');
+marks.appendChild(nick);
+}
+marks.appendChild(P.el('span', 'rc-marks-fill'));
+if (modeMark(config, res)) marks.appendChild(chip(P, 'rc-mark rc-mark-mode', label(config.modes, res.mode), 'data-mark', 'mode'));
+if (res.genius) marks.appendChild(chip(P, 'rc-mark rc-mark-genius', TEXT.genius, 'data-mark', 'genius'));
+if (marks.children.length > 1) box.appendChild(marks);
+
+const name = P.el('p', 'rc-name', res.name);
+name.setAttribute('data-name', '');
+box.appendChild(name);
+
+const end = P.el('div', 'rc-end');
+const stamp = P.el('span', 'rc-stamp rc-stamp-' + res.ending, res.endingLabel);
+stamp.setAttribute('data-ending', res.ending);
+stamp.setAttribute('data-label', '');
+stamp.setAttribute('data-nowrap', '');
+end.appendChild(stamp);
+const saved = P.el('span', 'rc-saved' + (res.saved ? '' : ' is-not'), res.saved ? TEXT.saved : TEXT.notSaved);
+saved.setAttribute('data-saved', res.saved ? 'yes' : 'no');
+saved.setAttribute('data-nowrap', '');
+end.appendChild(saved);
+box.appendChild(end);
+return box;
+}
+
+function careerRows(config, res) {
+const classes = (res.classHistory && res.classHistory.length ? res.classHistory : [res.weightClass]).map((k) => label(config.weightClasses, k));
+const gyms = (res.gymHistory && res.gymHistory.length ? res.gymHistory : [res.gym]).map((g) => g.name);
+return [
+{ key: 'style', head: TEXT.style, value: res.styleLabel },
+{ key: 'class', head: TEXT.weightClass, value: classes },
+{ key: 'gym', head: TEXT.gym, value: gyms },
+{ key: 'age', head: TEXT.age, value: TEXT.ageOf(res.age) },
+{ key: 'record', head: TEXT.record, value: recordText(res.record) },
+{ key: 'best', head: TEXT.best, value: res.bestTitleLabel },
+{ key: 'defenses', head: TEXT.defenses, value: TEXT.times(res.defenses) },
+{ key: 'mode', head: TEXT.mode, value: label(config.modes, res.mode) },
+];
+}
+
+function abilities(P, res) {
+const s = section(P, 'abilities', TEXT.abilities);
+const total = P.el('p', 'rc-total');
+total.setAttribute('data-total', '');
+const tl = P.el('span', 'rc-total-label', TEXT.total);
+tl.setAttribute('data-label', '');
+total.appendChild(tl);
+total.appendChild(P.el('span', 'rc-total-value', String(res.total)));
+total.appendChild(P.el('span', 'rc-rank rc-rank-' + res.totalRank, res.totalRank));
+s.appendChild(total);
+const grid = P.el('ul', 'rc-abilities');
+(res.abilities || []).forEach((a) => {
+const li = P.el('li', 'rc-ab');
+li.setAttribute('data-ability', a.key);
+const n = P.el('span', 'rc-ab-name', a.label);
+n.setAttribute('data-label', '');
+n.setAttribute('data-nowrap', '');
+li.appendChild(n);
+li.appendChild(P.el('span', 'rc-ab-value', String(a.value)));
+li.appendChild(P.el('span', 'rc-rank rc-rank-' + a.rank, a.rank));
+grid.appendChild(li);
+});
+s.appendChild(grid);
+return s;
+}
+
+function chips(P, list, cls, attr) {
+const row = P.el('div', 'rc-chips');
+list.forEach((x) => row.appendChild(chip(P, cls + (x.kind ? ' is-' + x.kind : ''), x.text, attr, x.key || x.kind || '')));
+return row;
+}
+
+function render(root, ctx) {
+const P = ui.parts;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+const res = view.result;
+if (view.phase !== 'result' || !res) throw new Error('結果カードの局面ではありません: ' + view.phase);
+
+const page = P.el('div', 'screen result');
+page.appendChild(P.topRow(TEXT.head, null));
+
+const body = P.el('div', 'scroll rc-body');
+body.setAttribute('data-ending', res.ending);
+body.appendChild(head(P, config, res));
+
+const career = section(P, 'career', TEXT.career);
+career.appendChild(facts(P, careerRows(config, res)));
+body.appendChild(career);
+
+if (res.titles && res.titles.length) {
+const t = section(P, 'titles', TEXT.titles);
+t.appendChild(chips(P, res.titles.map((x) => ({ key: x.key, text: x.label })), 'rc-title', 'data-title'));
+body.appendChild(t);
+}
+
+const pt = protestOf(config, res, game.events);
+if (pt) {
+const s = section(P, 'protest', TEXT.protest);
+const rows = [{ key: 'protestTotal', head: TEXT.protestTotal, value: String(pt.total) }];
+if (pt.need !== null && pt.need !== undefined) rows.push({ key: 'protestNeed', head: TEXT.protestNeed, value: String(pt.need) });
+if (pt.attempts !== null) rows.push({ key: 'protestAttempts', head: TEXT.protestAttempts, value: TEXT.times(pt.attempts) });
+s.appendChild(facts(P, rows));
+body.appendChild(s);
+}
+
+body.appendChild(abilities(P, res));
+
+const perks = section(P, 'perks', TEXT.perks);
+if (res.perks && res.perks.length) perks.appendChild(chips(P, res.perks.map((p) => ({ key: p.key, kind: p.kind, text: p.label })), 'rc-perk', 'data-perk'));
+else perks.appendChild(P.el('p', 'rc-none', TEXT.none));
+body.appendChild(perks);
+
+const talent = section(P, 'talent', TEXT.talent);
+talent.appendChild(
+facts(P, [
+{ key: 'growth', head: TEXT.growth, value: res.growthTypeLabel },
+{ key: 'genius', head: TEXT.genius, value: res.genius ? TEXT.geniusYes : TEXT.none },
+])
+);
+body.appendChild(talent);
+
+const ranking = section(P, 'ranking', TEXT.ranking);
+const steps = rankSteps(config, res);
+if (steps.length) {
+const row = P.el('div', 'rc-chips rc-steps');
+steps.forEach((x, i) => {
+if (i > 0) row.appendChild(P.el('span', 'rc-step-arrow', '→'));
+row.appendChild(chip(P, 'rc-step is-' + x.kind, x.text, 'data-step', x.kind));
+});
+ranking.appendChild(row);
+} else ranking.appendChild(P.el('p', 'rc-none', TEXT.none));
+body.appendChild(ranking);
+
+const tf = section(P, 'titleFights', TEXT.titleFights);
+const fights = titleFights(res);
+if (fights.length) {
+const list = P.el('ol', 'rc-fights');
+fights.forEach((f) => {
+const outcome = ui.fightText ? ui.fightText.outcomeOf(f.result) : 'draw';
+const li = P.el('li', 'rc-fight is-' + outcome);
+li.setAttribute('data-fight', f.kind);
+const k = P.el('span', 'rc-fight-kind', f.label);
+k.setAttribute('data-nowrap', '');
+li.appendChild(k);
+const r = P.el('span', 'rc-fight-result', f.resultLabel + ' ' + TEXT.rounds(f.rounds));
+r.setAttribute('data-nowrap', '');
+li.appendChild(r);
+list.appendChild(li);
+});
+tf.appendChild(list);
+} else tf.appendChild(P.el('p', 'rc-none', TEXT.none));
+body.appendChild(tf);
+
+page.appendChild(body);
+
+const actions = P.el('div', 'rc-actions');
+const home = P.button('btn-sub rc-title-btn', TEXT.toTitle, () => game.toTitle());
+home.setAttribute('data-action', 'title');
+home.setAttribute('data-label', '');
+actions.appendChild(home);
+const again = P.button('btn-primary rc-again', TEXT.again, () => {
+if (game.find({ type: 'finish' })) game.send({ type: 'finish' }, { stay: true });
+game.start();
+});
+again.setAttribute('data-primary', '');
+again.setAttribute('data-action', 'again');
+again.setAttribute('data-label', '');
+actions.appendChild(again);
+page.appendChild(actions);
+root.appendChild(page);
+}
+
+ui.registerScreen('result', { render, presets: ui.presets ? ui.presets.names('result') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-result.js
 </script>
 </body>
 </html>
