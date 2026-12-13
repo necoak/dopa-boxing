@@ -524,7 +524,9 @@
       if (done || !wrap.isConnected) return;
       done = true;
       if (cancel) cancel();
+      // 試合のある期は試合の画面へ。試合のない期にドクターストップになったら、怪我の知らせ（injury:stop の形。T-213）へ
       if (eventOf(data.events, 'fightStarted')) game.proceed(data, { screen: 'fight' });
+      else if (game.doctorStop(data.events)) game.proceed(data, { screen: 'injury' });
       else game.proceed(data);
     }
 

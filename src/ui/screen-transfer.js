@@ -1,0 +1,141 @@
+'use strict';
+// ジムの移籍の話の画面（企画書6節「ジムの移籍」「ジム選択の画面」・17節。画面一覧には行がない。T-213）。
+// プレイ中の画面（360×560 でも1画面に収める）。知らせの画面の形（Dopa.ui.parts.notice。見出し・中身・上の段・いちばん下に主ボタン）。
+// 中身は view.current（待ち行列の先頭のデータ。エンジンの局面 transfer）：{ at, gym, label, name }。
+//   - 選手の1行：名前と、いまのジム（view.gym.name）
+//   - 話が来たわけ（view.current.at。proDebut はプロ転向、classA は A級への昇格）
+//   - 誘ってきたジムのカード（押せない）：名前（view.current.name）、種類（view.current.label）、ひとこと（config.gyms の note）、
+//     ★4項目（項目の名前と並びは config.gymStars、★の数は config.gyms の stars。練習の★がないジムは config.gyms の trainingNote）。
+//     ★の数の上限は config.gyms の★の最大（ジム選択の画面と同じ）
+//   - 項目の表：移った期の練習の伸び（config.gymTransfer.trainingRate）、序列（誘ってきたジムが序列のある
+//     ジム〔config.gyms の hasRank〕なら「決め直し」、ないなら「なし」）、断ったら（何も失わない）
+//   - ボタン：「断って残る」（主ボタン、いちばん下。answer no）。「移籍する」（上の段、2回押し。parts.confirmGroup。answer yes）。
+//     1回目で構えて、上の注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
+// 【動き】どちらを押しても game.act で次の画面へ進む（待ち行列の次の画面か、次の期の練習）。タップなしでは進まない。
+//
+// 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
+// 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+
+  function findKey(list, key) {
+    for (const x of list || []) if (x.key === key) return x;
+    return null;
+  }
+
+  // ★の数の上限（config.gyms の★の最大。画面に数を書かない。ジム選択の画面と同じ）
+  function starMax(config) {
+    let max = 0;
+    for (const g of config.gyms) for (const k of Object.keys(g.stars || {})) if (g.stars[k] > max) max = g.stars[k];
+    return max;
+  }
+
+  // 倍率の書き方（0.8 → 「×0.8」。小数2桁まで。見せ方の丸めだけ）
+  function times(rate) {
+    return '×' + String(Number(Number(rate).toFixed(2)));
+  }
+
+  // 話が来たわけ（view.current.at）
+  function reasonText(at) {
+    if (at === 'proDebut') return 'プロ転向を聞きつけて、誘いが来た';
+    if (at === 'classA') return '昇格を聞きつけて、誘いが来た';
+    return 'ほかのジムから誘いが来た';
+  }
+
+  // 誘ってきたジムのカード（押せない）
+  function gymCard(config, c, def) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const max = starMax(config);
+    const stars = el('div', { class: 'tr-stars', 'data-stars': '' });
+    const own = (def && def.stars) || {};
+    for (const item of config.gymStars) {
+      if (!(item.key in own)) continue;
+      const n = own[item.key];
+      const value =
+        n === null
+          ? el('span', { class: 'tr-star-word', 'data-star-word': '', 'data-nowrap': '', text: (def && def.trainingNote) || '—' })
+          : el('span', { class: 'tr-star-value', 'data-star-count': String(n), 'data-nowrap': '', 'aria-label': n + '/' + max }, [
+              el('span', { class: 'tr-star-on', text: '★'.repeat(n) }),
+              el('span', { class: 'tr-star-off', text: '★'.repeat(Math.max(0, max - n)) }),
+            ]);
+      stars.appendChild(el('div', { class: 'tr-star', 'data-star': item.key }, [label(item.label, { class: 'tr-star-name', 'data-nowrap': '' }), value]));
+    }
+    return el('div', { class: 'tr-card tr-card-' + (c.gym || ''), 'data-offer': c.gym || '' }, [
+      el('div', { class: 'tr-top' }, [
+        el('span', { class: 'tr-name', 'data-gym-name': '', 'data-nowrap': '', text: c.name || '' }),
+        label(c.label || '', { class: 'tr-kind', 'data-kind': '', 'data-nowrap': '' }),
+      ]),
+      el('p', { class: 'tr-note', 'data-note': '', text: (def && def.note) || '' }),
+      stars,
+    ]);
+  }
+
+  function render(root, data, ctx) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const game = ui.game;
+    const config = ctx.config;
+    const view = data.view;
+    const c = view.current || {};
+    const def = findKey(config.gyms, c.gym);
+
+    const lead = [
+      el('span', { class: 'nt-who', 'data-name': '', text: (view.boxer && view.boxer.name) || '' }),
+      el('span', { class: 'nt-where tr-current', 'data-current-gym': (view.gym && view.gym.key) || '', 'data-nowrap': '', text: 'いま ' + ((view.gym && view.gym.name) || '') }),
+    ];
+
+    const fact = (name, value, attrs) =>
+      el('div', { class: 'nt-fact' }, [label(name, { class: 'nt-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'nt-fact-value', 'data-nowrap': '', text: value }, attrs || {}))]);
+
+    const facts = [
+      fact('移った期の練習の伸び', times(config.gymTransfer.trainingRate), { 'data-training-rate': String(config.gymTransfer.trainingRate) }),
+      fact('序列', def && def.hasRank ? '決め直し' : 'なし', { 'data-rank-reset': def && def.hasRank ? 'yes' : 'no' }),
+      fact('断ったら', '何も失わない', { 'data-refuse-note': '' }),
+    ];
+
+    const body = [
+      el('p', { class: 'tr-reason', 'data-reason': c.at || '', text: reasonText(c.at) }),
+      gymCard(config, c, def),
+      el('div', { class: 'nt-facts tr-facts', 'data-facts': '' }, facts),
+    ];
+
+    const go = game.find(data, (a) => a.type === 'answer' && a.yes === true);
+    const stay = game.find(data, (a) => a.type === 'answer' && a.yes === false);
+
+    const upper = [];
+    if (go) {
+      const note = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '', text: '移ると元のジムには戻れない。2回押して決める' });
+      const button = el('button', { type: 'button', class: 'nt-sub', 'data-action': 'transfer' }, [el('span', { 'data-nowrap': '', text: '移籍する' })]);
+      // 2回押しの組。1回目で構えて注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
+      const group = ui.parts.confirmGroup(() => {
+        note.textContent = 'もう一度押すと、' + (c.name || '') + 'に移る';
+        note.setAttribute('data-armed-text', '');
+      });
+      group.add(button, () => game.act(data, go), true);
+      upper.push(note, button);
+    }
+
+    const n = ui.parts.notice({
+      name: 'transfer',
+      title: '移籍の話',
+      lead: lead,
+      body: body,
+      upper: upper,
+      primaryText: '断って残る',
+      primaryAction: 'stay',
+    });
+    n.primary.addEventListener('click', () => {
+      if (stay) game.act(data, stay);
+    });
+    root.appendChild(n.wrap);
+  }
+
+  ui.addScreen('transfer', {
+    data: ui.presets.defaultFor('transfer'),
+    presets: ui.presets.forScreen('transfer'),
+    render: render,
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

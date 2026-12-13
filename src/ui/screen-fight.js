@@ -28,6 +28,8 @@
 //     見せている途中に「次へ」を押すと、待たずにすぐ進む（1回だけ。二重に進まない）。.fi の data-auto
 //   - 王座に挑む試合（国内・環太平洋・世界の王座戦。fightStarted.kind が config.career.titles の fight のどれか）：結果を出したところで
 //     止まり、「次へ」（主ボタン）で進む（docs/backlog.md M2 の PM が決めたこと8）。.fi の data-stop
+//   - 試合のあとにドクターストップになった期（Dopa.ui.game.doctorStop(data.events)）は、本来の局面（result）の前に
+//     同じ状態とイベントのまま injury の画面（injury:stop の形）へ寄り道する（T-213。game.proceed(data, { screen: 'injury' })）
 //   - 自動で進むのは、進行が画面を移して描いたとき（Dopa.ui.game.live(data)）だけ。?screen= で直接開いた見本は止まったまま（K3）
 //   - ラウンドが進む動き・光・振動は M4。M2 は結果まで出そろった止まった見た目
 //
@@ -297,7 +299,9 @@
       if (done || !wrap.isConnected) return;
       done = true;
       if (cancel) cancel();
-      game.proceed(data);
+      // 試合のあとにドクターストップになったら、結果カードの前に怪我の知らせ（injury:stop の形。T-213）を挟む
+      if (game.doctorStop(data.events)) game.proceed(data, { screen: 'injury' });
+      else game.proceed(data);
     }
     primary.addEventListener('click', go);
     root.appendChild(wrap);

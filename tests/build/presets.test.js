@@ -884,3 +884,79 @@ test('T-212 の見本：protest・exempt・fail、promote・ranked・challenge�
   // 件数がいちばん多い見本（既定の milestone は1件）
   assert.ok(count > 1, '件数がいちばん多い見本');
 });
+
+test('T-213 の見本：injury は重い怪我の知らせ、stop は KO負けのあとのドクターストップ、transfer はプロ転向の移籍の話（本物のエンジンで、シードと操作の並びから）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['injury', 'injury:stop', 'transfer']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const get = (screen, preset) => {
+    const b = P.build(screen, preset, { seed: SEED });
+    assert.equal(b.draft, null, `${screen}:${preset}：画面だけの状態はない`);
+    const v = Dopa.engine.view(b.state);
+    return { b, v, c: v.current, actions: plain(Dopa.engine.actions(b.state)) };
+  };
+
+  // injury：重い怪我（mid）の知らせ。プロのランカーで王座がなく、次の期は試合がない。言い方は config の label（部位の言い方は note にだけある）
+  let x = get('injury', null);
+  assert.equal(x.v.phase, 'injury');
+  assert.equal(x.c.severity, 'mid');
+  const mid = C.injury.severity.find((r) => r.key === 'mid');
+  assert.equal(x.c.label, mid.label, '言い方は config.injury.severity の label');
+  assert.equal(x.c.label, '重い怪我');
+  assert.notEqual(x.c.note, x.c.label, '部位の言い方（note）は label と別');
+  assert.notEqual(x.v.career.classKey, 'highschool');
+  assert.equal(x.v.career.ranked, true);
+  assert.equal(x.v.career.title, null);
+  assert.equal(x.v.condition.noFight, 'injury', '次の期は試合がない');
+  assert.equal(x.v.condition.injury.trainingRate, mid.trainingRate, '次の期の練習の伸びは config の重い怪我の倍率');
+  assert.ok(mid.rankDelta < 0, '重い怪我はランキングが下がる（config）');
+  assert.deepEqual(x.actions, [{ type: 'next' }]);
+  assert.equal(Dopa.ui.game.doctorStop(x.b.events), null, '重い怪我はドクターストップではない');
+
+  // injury:stop：ドクターストップ。局面 injury に入らずに引退する（局面は result）。KO負けの試合のあとに出た
+  x = get('injury', 'stop');
+  assert.equal(x.v.phase, 'result');
+  assert.equal(x.v.ending, 'doctorStop');
+  const stop = Dopa.ui.game.doctorStop(x.b.events);
+  assert.ok(stop, 'イベントにドクターストップがある（game.doctorStop）');
+  assert.equal(stop.severity, 'severe');
+  assert.equal(stop.label, C.injury.severity.find((r) => r.key === 'severe').label);
+  assert.equal(stop.label, 'ドクターストップ');
+  assert.equal(stop.at, 'fight', '試合のあと');
+  assert.equal(x.b.events.find((e) => e.type === 'fightResult').result, 'koLoss');
+  assert.ok(x.b.events.some((e) => e.type === 'fightStarted'), '試合の画面を経てから怪我の知らせに寄り道する期');
+  const retired = x.b.events.find((e) => e.type === 'retired');
+  assert.ok(retired && retired.ending === 'doctorStop' && retired.saved === false, '名鑑に残らない引退');
+  assert.equal(C.career.endings.find((e) => e.key === 'doctorStop').saved, false);
+
+  // transfer：プロ転向のときの移籍の話。誘ってきたのは序列のある金満ジム。answer の yes・no がある
+  x = get('transfer', null);
+  assert.equal(x.v.phase, 'transfer');
+  assert.equal(x.c.at, 'proDebut');
+  assert.equal(x.c.gym, 'rich');
+  const def = C.gyms.find((g) => g.key === x.c.gym);
+  assert.equal(x.c.label, def.label);
+  assert.ok(x.c.name, '誘ってきたジムの名前がある');
+  assert.equal(def.hasRank, true, '序列のあるジム（序列が決め直しになる）');
+  assert.notEqual(x.v.gym.key, x.c.gym, 'いまのジムとは別のジム');
+  assert.deepEqual(x.actions, [{ type: 'answer', yes: true }, { type: 'answer', yes: false }]);
+  // 断る（answer no）と、ジムは変わらない。移籍する（answer yes）と、誘ってきたジムに移り、次の期の練習に移籍の倍率がかかる
+  const no = Dopa.engine.apply(x.b.state, { type: 'answer', yes: false });
+  assert.equal(no.state.gym.key, x.v.gym.key);
+  const yes = Dopa.engine.apply(x.b.state, { type: 'answer', yes: true });
+  assert.equal(Dopa.engine.view(yes.state).gym.key, x.c.gym);
+  assert.ok(yes.events.some((e) => e.type === 'transferred'));
+  assert.equal(Dopa.engine.view(yes.state).condition.transfer.trainingRate, C.gymTransfer.trainingRate);
+});
+
+test('T-213：game.doctorStop はイベントにある事実（injury の effect が retire）だけを見る', () => {
+  const Dopa = load();
+  const g = Dopa.ui.game;
+  assert.equal(g.doctorStop([]), null);
+  assert.equal(g.doctorStop(undefined), null);
+  assert.equal(g.doctorStop([{ type: 'injury', severity: 'mid', effect: 'noFight' }]), null);
+  const ev = { type: 'injury', severity: 'severe', effect: 'retire' };
+  assert.equal(g.doctorStop([{ type: 'fightResult' }, ev, { type: 'retired' }]), ev);
+});

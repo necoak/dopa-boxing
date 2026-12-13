@@ -23,6 +23,9 @@
 //   Dopa.ui.game.proceed(data)      data の状態とイベントのまま、その局面の画面へ移る（T-208。act の opts.screen で寄り道した
 //                                   画面から、本来の局面の画面へ進む。エンジンの操作はかけない。新しい data は draft を持たない）
 //   Dopa.ui.game.find(data, test)   data.actions から test(action) に合う操作を1つ探す（なければ null）
+//   Dopa.ui.game.doctorStop(events) events の中のドクターストップ（injury のイベントで effect が 'retire'）を返す（なければ null）。
+//                                   T-213。ドクターストップは局面 injury に入らずに引退する（局面は result）ので、spin のあとに
+//                                   寄り道する画面（practice の止まったリール・fight）が、これを見て injury の画面（injury:stop の形）を挟む
 //   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
 //   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）
 //   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
@@ -195,6 +198,12 @@
     return { ok: true };
   }
 
+  // ドクターストップのイベント（T-213）。イベントにある事実を見るだけ（重さから引退かを判定し直さない）
+  function doctorStop(events) {
+    for (const ev of events || []) if (ev && ev.type === 'injury' && ev.effect === 'retire') return ev;
+    return null;
+  }
+
   function preview(data, action) {
     const res = engine().apply(data.state, action);
     return rejectedOf(res.events) ? null : engine().view(res.state);
@@ -223,6 +232,7 @@
     act: act,
     proceed: proceed,
     find: find,
+    doctorStop: doctorStop,
     preview: preview,
     begin: begin,
     toTitle: toTitle,

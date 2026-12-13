@@ -1,0 +1,143 @@
+/* ジムの移籍の話の画面（T-213。src/ui/screen-transfer.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
+   話が来たわけの1行、誘ってきたジムのカード（押せない。ジム選択のカードと同じ並び：名前と種類の札、ひとこと、★4項目）、項目の表。
+   上の段に「移籍する」（2回押し）と注意の文、いちばん下に「断って残る」。動きはない（M4）。 */
+
+.nt-transfer {
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, #eef4fb 0%, var(--canvas) 70%);
+}
+
+.nt-transfer .nt-body {
+  gap: 8px;
+}
+
+.tr-reason {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* 誘ってきたジムのカード（押せない） */
+.tr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 12px 8px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+}
+
+.tr-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tr-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* ジムの種類の札（ジム選択の画面と同じ色。白い文字に対して 4.5:1 以上） */
+.tr-kind {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.tr-card-town .tr-kind { background: var(--blue); }
+.tr-card-rich .tr-kind { background: #8a5e08; }
+.tr-card-spirit .tr-kind { background: var(--red); }
+.tr-card-science .tr-kind { background: var(--win); }
+.tr-card-nomad .tr-kind { background: #6a4c93; }
+
+.tr-note {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.35;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* ★4項目：4つの列。項目名の下に★ */
+.tr-stars {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: start;
+  column-gap: 14px;
+  padding: 2px 0 0;
+}
+
+.tr-star {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tr-star-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.tr-star-value {
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.tr-star-on { color: var(--gold); }
+.tr-star-off { color: var(--line); }
+
+.tr-star-word {
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.tr-facts .nt-fact {
+  padding: 5px 2px;
+}
+
+/* 上の段の注意の文。構えて文が替わっても高さが変わらないよう2行ぶんを取る */
+.tr-confirm-note {
+  min-height: calc(var(--fs-label) * 1.45 * 2);
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+.tr-confirm-note[data-armed-text] {
+  color: var(--lose);
+  font-weight: 700;
+}
+
+@media (max-width: 340px) {
+  .tr-card { padding-left: 10px; padding-right: 10px; }
+  .tr-stars { column-gap: 10px; }
+}

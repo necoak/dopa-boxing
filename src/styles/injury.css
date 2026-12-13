@@ -1,0 +1,99 @@
+/* 怪我の知らせの画面（T-213。src/ui/screen-injury.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
+   重い怪我：まん中に怪我の言い方の札（落ち着いた青灰色）、その下に効き方の表と回復力の1行。
+   ドクターストップ：飾りのない静かな見た目（企画書9節「専用の静かな演出」）。背景も札も無彩色で、主ボタンも赤コーナーの色にしない。
+   動きはない（M4）。 */
+
+.nt-injury {
+  background: var(--canvas);
+}
+
+/* 怪我の言い方の札 */
+.ij-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 12px 12px;
+  border: 2px solid #8a98a8;
+  border-radius: 14px;
+  background: #f3f5f8;
+  text-align: center;
+}
+
+.ij-intro {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ij-label {
+  color: var(--lose);
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* 回復力の役割の1行 */
+.ij-recovery {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
+/* ドクターストップ：静かな見た目 */
+.nt-injury.nt-tone-stop {
+  background: var(--bg);
+}
+
+.ij-badge-stop {
+  padding: 22px 12px 20px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--canvas);
+}
+
+.ij-badge-stop .ij-label {
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.ij-stop {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+.ij-stop-line {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+.nt-injury.nt-tone-stop .nt-next {
+  border-color: var(--ink-weak);
+  background: var(--ink-weak);
+  letter-spacing: 0.06em;
+}
+
+.nt-injury.nt-tone-stop .nt-next:active {
+  background: var(--ink);
+}
+
+@media (max-width: 340px) {
+  .ij-label { font-size: 30px; }
+  .ij-badge-stop .ij-label { font-size: 26px; }
+}
+
+.ij-now {
+  white-space: nowrap;
+}

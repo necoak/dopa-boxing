@@ -904,4 +904,34 @@
       return true;
     },
   });
+
+  // ---- 知らせ（2）：怪我の知らせ injury・移籍の話 transfer（T-213）----
+  // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
+  // どの見本も、ファイター・先輩なし・町ジムで advance（上。移籍の話は断る）で進め、狙った状態に初めて着いたところで止める。
+
+  // 重い怪我（mid）の知らせ。プロのランカーで、次の期は試合がない（fight の見本と同じ選手。シード2・ミドル級。24歳秋、A級、ランキング3位）
+  define('injury', null, toNotice(2, 'middle', 'injury', (c, view) =>
+    (c.severity === 'mid' && view.career.classKey !== 'highschool' && view.career.ranked && !view.career.title && view.condition.noFight === 'injury') ||
+    'プロのランカーの重い怪我（次の期は試合なし）ではありません', 40));
+
+  // ドクターストップ（severe）。KO負けの試合のあとに出た（シード23・ミニマム級。22歳春、A級）。
+  // ドクターストップは局面 injury に入らずに引退する（局面は result）。画面は spin のイベント（injury の effect が retire）から
+  // injury の画面を描く（進行では、試合の画面のあとに Dopa.ui.game.doctorStop を見て寄り道する）。止める条件は局面ではなくイベント
+  const doctorStopOf = (events) => (events || []).filter((ev) => ev.type === 'injury' && ev.effect === 'retire')[0] || null;
+  const stopShowcase = (view, events) => {
+    const hurt = doctorStopOf(events);
+    const result = fightResultOf(events);
+    return view.phase === 'result' && view.ending === 'doctorStop' && !!hurt && hurt.at === 'fight' && !!result && result.result === 'koLoss';
+  };
+  define('injury', 'stop', {
+    seed: 23,
+    mode: 'normal',
+    steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: (view, events) => view.phase === 'result' || stopShowcase(view, events), max: 60 }]),
+    until: stopShowcase,
+    expect: (view, events) => stopShowcase(view, events) || 'KO負けの試合のあとのドクターストップではありません',
+  });
+
+  // 移籍の話（プロ転向のとき）。誘ってきたのは序列のある金満ジム（シード1・ライト級。19歳春）
+  define('transfer', null, toNotice(1, 'light', 'transfer', (c) =>
+    (c.at === 'proDebut' && c.gym === 'rich') || 'プロ転向のときの金満ジムからの移籍の話ではありません', 20));
 })(typeof globalThis !== 'undefined' ? globalThis : this);
