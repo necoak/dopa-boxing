@@ -76,3 +76,25 @@ test('選手作成で持った特殊能力は、view.perks と view.gacha の pe
   }
   assert.ok(seenKinds.has('talent'), '400人のうちに通常の特殊能力を持った選手がいない（テストの前提が崩れた）');
 });
+
+// 企画書 U9・K9：画面に内部の点数（評価・試合力）と「ライン」という言葉を出さない（T-205 の回の小さな直し）。
+// note は画面にそのまま出るので、通常・レア・マイナスのどれにも入っていないことを確かめる
+test('特殊能力の note に「評価」「試合力」「ライン」が入っていない（企画書 K9）', () => {
+  const banned = ['評価', '試合力', 'ライン'];
+  const all = config.perks.talents.concat(config.perks.rare, config.perks.minus);
+  assert.ok(all.length >= 7 + 9 + 5, '特殊能力の数が想定より少ない（テストの前提が崩れた）');
+  for (const def of all) {
+    for (const word of banned) {
+      assert.ok(!def.note.includes(word), def.key + ' の note「' + def.note + '」に「' + word + '」が入っている');
+    }
+  }
+});
+
+test('言い換えた note は、既存でいちばん長い note（ガラスの拳、21文字）より長くない', () => {
+  const limit = Dopa.perk.get('glassHands').note.length;
+  assert.strictEqual(limit, 21);
+  for (const key of ['bigStage', 'chokeUp', 'headliner']) {
+    const note = Dopa.perk.get(key).note;
+    assert.ok(note.length <= limit, key + ' の note が長すぎる（' + note.length + ' > ' + limit + '）');
+  }
+});

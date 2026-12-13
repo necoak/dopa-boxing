@@ -485,20 +485,22 @@
       { key: 'talentToughness', label: '頑健の才', ability: 'toughness', evaluation: 0.5, note: 'タフネスの大きな伸びが出やすい' },
       { key: 'talentRecovery', label: '快復の才', ability: 'recovery', evaluation: 0.5, note: '回復力の大きな伸びが出やすい' },
     ],
+    // レア・マイナスの note も画面にそのまま出す。内部の点数の言葉（評価・試合力・ライン）は使わない（企画書 U9・K9）。
+    // 数値の効果は effect が正。企画書10節の表は作り手向けの説明なので、そちらの言い方とは違ってよい
     rare: [
       { key: 'trainingDemon', label: '練習の鬼', evaluation: 1, effect: { noneTierRate: 0.5 }, note: '伸びなしの確率が半分' },
-      { key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で試合力+4' },
+      { key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で力を出しやすい' },
       { key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: 'KO負けとTKO負けの確率が半分' },
       { key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: 'KO勝ちの確率が1.5倍' },
       { key: 'zoneBody', label: 'ゾーン体質', evaluation: 1, effect: { zoneRate: 2 }, note: 'ドパゾーンに入る確率が2倍' },
       { key: 'noCeiling', label: '伸びしろ無限', evaluation: 1, effect: { ignoreHalfGrowth: true }, note: '能力80以上でも伸びが半分にならない' },
       { key: 'weightMaster', label: '減量の達人', evaluation: 0.5, effect: { noDownPenalty: true }, note: '階級を下げるペナルティがなくなる' },
-      { key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 }, note: 'マッチメイクが1.4倍。評価がさらに+2' },
+      { key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 }, note: '大きな試合の声がかかりやすく、昇格も早い' },
       { key: 'gymFace', label: 'ジムの看板', evaluation: 1, effect: { seniorBonus: 0.02 }, note: '先輩になったとき、成長ボーナスが+2%' },
     ],
     minus: [
       { key: 'glassHands', label: 'ガラスの拳', evaluation: -1, effect: { handInjuryRate: 0.08 }, note: '毎期8%で手を痛め、次の期の試合がなくなる' },
-      { key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で試合力−4' },
+      { key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で力を出しにくい' },
       { key: 'wildSwing', label: '大振り', evaluation: -1, effect: { koWinRate: 1.3, koLossRate: 1.5 }, note: 'KO勝ちが1.3倍、KO負けが1.5倍' },
       { key: 'fragile', label: '傷つきやすい', evaluation: -1, effect: { injuryRate: 1.5 }, note: '怪我の抽選が1.5倍' },
       { key: 'weightTrouble', label: '減量苦', evaluation: -1, effect: { downPenaltyMultiplier: 2 }, note: '階級を下げるペナルティが2倍' },
