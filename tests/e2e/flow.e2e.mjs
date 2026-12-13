@@ -3570,3 +3570,374 @@ test('T-216 book full', async ({ app, browser }) => {
   expect.soft(await problems(browser)).toEqual([]);
   expect(net).toEqual([]);
 });
+
+// ---- T-220：保存がいっぱい ----
+
+const card220 = (id) => `#app [data-savefull-list] [data-boxer="${id}"]`;
+
+// いまの保存がいっぱいの画面（カードは画面の順）と、確かめの見た目、進行の game.savefull、画面が残した値（ui.savefullStats）、
+// ページの中で数えた Dopa.save.replace の呼び出し（window.__sfReplace。spyReplace で入れる）
+async function sfNow(browser) {
+  return browser.evaluate(() => {
+    const D = globalThis.Dopa;
+    const app = document.getElementById('app');
+    const list = app.querySelector('[data-savefull-list]');
+    const shown = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
+    const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : null);
+    const g = D.ui.game;
+    const sf = g.savefull;
+    const name = app.querySelector('[data-remove-name]');
+    const skip = app.querySelector('[data-action="skip"]');
+    const fresh = app.querySelector('[data-fresh] [data-boxer]');
+    return {
+      at: app.getAttribute('data-screen'),
+      view: app.getAttribute('data-savefull-view'),
+      order: list ? [...list.querySelectorAll('[data-boxer]')].map((n) => n.getAttribute('data-boxer')) : [],
+      armedCards: [...app.querySelectorAll('[data-savefull-list] [data-boxer][data-armed]')].map((n) => n.getAttribute('data-boxer')),
+      removeName: name && shown(name) && app.contains(name) ? txt(name) : null,
+      info: txt(app.querySelector('[data-pick-info]')),
+      full: txt(app.querySelector('[data-full] [data-label]')),
+      freshId: fresh ? fresh.getAttribute('data-boxer') : null,
+      skipArmed: !!skip && skip.hasAttribute('data-armed'),
+      skipText: txt(skip),
+      skipNote: shown(app.querySelector('[data-skip-note]')),
+      primary: (() => { const p = app.querySelectorAll('[data-primary]'); return p.length === 1 ? { text: p[0].textContent.trim(), action: p[0].getAttribute('data-action') } : p.length; })(),
+      state: sf ? { view: sf.view, armed: sf.armed, skipOn: sf.skip, recordId: sf.record ? sf.record.id : null } : null,
+      saved: (g.saved || []).map((r) => r.id),
+      names: Object.fromEntries((g.saved || []).map((r) => [r.id, r.name])),
+      maxBoxers: D.config.storage.maxBoxers,
+      stats: D.ui.savefullStats ? { ...D.ui.savefullStats, result: D.ui.savefullStats.result ? { ...D.ui.savefullStats.result } : null } : null,
+      replaceSpy: window.__sfReplace ? window.__sfReplace.slice() : null,
+    };
+  });
+}
+
+// Dopa.save.replace を包んで、呼ばれた回数と結果（新しい名鑑の id の並び）をページの中に残す
+const spyReplace = (browser) => browser.evaluate(() => {
+  const S = globalThis.Dopa.save;
+  const orig = S.__sfOrig || S.replace;
+  S.__sfOrig = orig;
+  window.__sfReplace = [];
+  S.replace = function (records, record, removeId) {
+    const out = orig.apply(this, arguments);
+    window.__sfReplace.push({ removeId, addedId: record ? record.id : null, ok: !!(out && out.ok), ids: out && out.records ? out.records.map((r) => r.id) : null });
+    return out;
+  };
+  return true;
+});
+
+// ページの中で、いまの名鑑と新しい選手に Dopa.save.replace（包む前のもの）を当てた結果
+const wantReplace = (browser, id) => browser.evaluate((rid) => {
+  const D = globalThis.Dopa;
+  const g = D.ui.game;
+  const out = (D.save.__sfOrig || D.save.replace)(g.saved, g.savefull.record, rid);
+  return { ok: !!out.ok, reason: out.reason, count: out.records.length, removedId: out.removed ? out.removed.id : null, addedId: g.savefull.record.id, ids: out.records.map((r) => r.id) };
+}, id);
+
+// カードを1回押す（確かめの見た目にするだけ。#app の中身〔画面〕は替わらない）
+async function armCard(browser, id, label, { atCenter = false } = {}) {
+  await markPainted(browser);
+  if (atCenter) await tapAtCenter(browser, card220(id));
+  else await browser.locator(card220(id)).tap();
+  expect.soft(await waitPainted(browser, 300), `${label}: カードの1回目で画面ごと描き直した`).toBe(null);
+  return sfNow(browser);
+}
+
+// T-220 の完了条件2・4：入口の形。「消す選手を選ぶ」→ 一覧。カードの1回目で確かめの見た目（消す選手の名前が出る）、ほかを押すと移る、
+// 2回目で title へ。そのとき Dopa.save.replace は1回だけで、結果がページの中で replace を当てたものと同じ。M2 では保存しない。
+// 見本 savefull:confirm は作成日のいちばん新しい選手が確かめの見た目。一覧の主ボタン「選ばずに戻る」で入口へ戻れる
+test('T-220 savefull pick', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'savefull');
+  const keys0 = await storageKeys(browser);
+  const e = await sfNow(browser);
+  expect.soft(e.view, '見本 savefull は入口').toBe('entry');
+  expect.soft(e.full, '上限に達していることが config の人数で出る').toBe(`名鑑が上限の${e.maxBoxers}人に達しています`);
+  expect.soft(e.saved.length, '名鑑は上限の人数').toBe(e.maxBoxers);
+  expect.soft(e.freshId, '新しい選手のカードが出ている').toBe(e.state && e.state.recordId);
+  expect.soft(e.saved.includes(e.freshId), '新しい選手は名鑑にいない').toBe(false);
+  expect.soft(e.primary, '入口の主ボタン').toEqual({ text: '消す選手を選ぶ', action: 'pick' });
+  const pos = await browser.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    const btns = [...document.querySelectorAll('#app button')].map((b) => b.getBoundingClientRect().bottom);
+    return { skipBottom: r('#app [data-action="skip"]').bottom, go: r('#app [data-primary]').bottom, lowest: Math.max(...btns), innerHeight };
+  });
+  expect.soft(pos.go, '「消す選手を選ぶ」がいちばん下').toBe(pos.lowest);
+  expect.soft(pos.skipBottom < pos.go, '「保存しないで終える」は上の段').toBe(true);
+  expect.soft(pos.go <= pos.innerHeight, '主ボタンが画面の中').toBe(true);
+  const saved0 = e.saved;
+
+  // 一覧へ
+  let w = await press(browser, '#app [data-primary]');
+  expect.soft(w && w.at, '「消す選手を選ぶ」のあとも savefull').toBe('savefull');
+  let s = await sfNow(browser);
+  expect.soft(s.view, '一覧が開く').toBe('list');
+  expect.soft(s.order.length, '一覧は上限の人数').toBe(s.maxBoxers);
+  expect.soft([...s.order].sort(), '一覧は名鑑の選手').toEqual([...saved0].sort());
+  expect.soft(s.armedCards, '開いたときは確かめの見た目がない').toEqual([]);
+  expect.soft(s.removeName, '開いたときは消す選手の名前を出さない').toBe(null);
+  expect.soft(s.primary, '一覧の主ボタン').toEqual({ text: '選ばずに戻る', action: 'back' });
+  expect.soft(s.stats.view).toBe('list');
+  expect.soft(s.stats.listRenders, '初めて描くとき、一覧を並べるのは1度').toBe(1);
+  expect.soft(s.stats.replaceCalls).toBe(0);
+  await spyReplace(browser);
+  const [a, b] = [s.order[1], s.order[5]];
+
+  // 1回目：確かめの見た目。消す選手の名前が出る。一覧は描き直さない
+  s = await armCard(browser, a, '1人目の1回目');
+  expect.soft(s.armedCards, '1回目で確かめの見た目').toEqual([a]);
+  expect.soft(s.state.armed).toBe(a);
+  expect.soft(s.removeName, '消す選手の名前が出る').toBe(s.names[a]);
+  expect.soft(s.at).toBe('savefull');
+  expect.soft(s.stats.lastOp).toBe('arm');
+  expect.soft(s.stats.listRenders, '確かめで一覧は描き直さない').toBe(1);
+  expect.soft(s.replaceSpy, '1回目では replace を呼ばない').toEqual([]);
+
+  // ほかのカード：確かめが移る
+  s = await armCard(browser, b, '2人目の1回目');
+  expect.soft(s.armedCards, 'ほかを押すと確かめが移る').toEqual([b]);
+  expect.soft(s.removeName).toBe(s.names[b]);
+  expect.soft(s.replaceSpy).toEqual([]);
+
+  // 2回目：決まって title へ
+  const want = await wantReplace(browser, b);
+  expect.soft(want.ok, 'ページの中で replace を当てると成り立つ').toBe(true);
+  w = await press(browser, card220(b));
+  expect.soft(w && w.at, '2回目で title へ').toBe('title');
+  s = await sfNow(browser);
+  expect.soft(s.replaceSpy && s.replaceSpy.length, 'Dopa.save.replace は1回だけ').toBe(1);
+  expect.soft(s.replaceSpy && s.replaceSpy[0], '画面が呼んだ replace の結果が、ページの中で当てたものと同じ').toEqual({ removeId: b, addedId: want.addedId, ok: true, ids: want.ids });
+  expect.soft(s.stats.replaceCalls).toBe(1);
+  expect.soft(s.stats.lastOp).toBe('replace');
+  expect.soft(s.stats.result, 'ui.savefullStats.result').toEqual({ ok: true, reason: null, count: s.maxBoxers, removedId: b, addedId: want.addedId });
+  expect.soft(s.saved, 'M2 では保存しない（game.saved は変わらない）').toEqual(saved0);
+  expect.soft(await storageKeys(browser), 'M2 では保存しない（localStorage は変わらない）').toEqual(keys0);
+
+  // 見本 savefull:confirm：作成日のいちばん新しい選手（最初の並びの先頭）が確かめの見た目。ほかを押すと移る。一覧から入口へ戻れる
+  await openPreset(app, browser, 'savefull', 'confirm');
+  const c = await sfNow(browser);
+  expect.soft(c.view).toBe('list');
+  expect.soft(c.armedCards, 'savefull:confirm は先頭が確かめの見た目').toEqual([c.order[0]]);
+  expect.soft(c.removeName).toBe(c.names[c.order[0]]);
+  s = await armCard(browser, c.order[3], 'savefull:confirm でほかのカード');
+  expect.soft(s.armedCards).toEqual([c.order[3]]);
+  expect.soft(s.removeName).toBe(s.names[c.order[3]]);
+  w = await press(browser, '#app [data-primary]');
+  expect.soft(w && w.at, '「選ばずに戻る」のあとも savefull').toBe('savefull');
+  s = await sfNow(browser);
+  expect.soft(s.view, '「選ばずに戻る」で入口へ').toBe('entry');
+  expect.soft(s.state && s.state.armed, '戻ると確かめは外れる').toBe(null);
+  expect.soft(s.primary).toEqual({ text: '消す選手を選ぶ', action: 'pick' });
+  expect.soft(s.stats.replaceCalls, '戻るだけでは replace を呼ばない').toBe(0);
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// T-220 の完了条件5：「保存しないで終える」は2回押し。1回目は確かめの見た目になるだけ（画面も名鑑も変わらない）、2回目で title へ。
+// 見本 savefull:skip は1回押した形で、もう1回で title へ
+test('T-220 savefull skip', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'savefull');
+  await spyReplace(browser);
+  const keys0 = await storageKeys(browser);
+  const e = await sfNow(browser);
+  expect.soft(e.skipArmed).toBe(false);
+  expect.soft(e.skipNote, '押す前は「名鑑に残りません」を出さない').toBe(false);
+  expect.soft(e.skipText).toBe('保存しないで終える');
+
+  await markPainted(browser);
+  await browser.locator('#app [data-action="skip"]').tap();
+  expect.soft(await waitPainted(browser, 300), '1回目で画面ごと描き直した').toBe(null);
+  const s = await sfNow(browser);
+  expect.soft(s.at, '1回目では移らない').toBe('savefull');
+  expect.soft(s.view).toBe('entry');
+  expect.soft(s.skipArmed, '1回目で確かめの見た目').toBe(true);
+  expect.soft(s.skipNote, '新しい選手が名鑑に残らないことが出る').toBe(true);
+  expect.soft(s.state.skipOn).toBe(true);
+  expect.soft(s.saved, '1回目では名鑑は変わらない').toEqual(e.saved);
+  expect.soft(s.primary).toEqual(e.primary);
+  const w = await press(browser, '#app [data-action="skip"]');
+  expect.soft(w && w.at, '2回目で title へ').toBe('title');
+  const t = await sfNow(browser);
+  expect.soft(t.replaceSpy, '終えるときは replace を呼ばない').toEqual([]);
+  expect.soft(t.saved, 'M2 では保存しない').toEqual(e.saved);
+  expect.soft(await storageKeys(browser), 'localStorage は変わらない').toEqual(keys0);
+
+  await openPreset(app, browser, 'savefull', 'skip');
+  const k = await sfNow(browser);
+  expect.soft(k.skipArmed, 'savefull:skip は確かめの見た目').toBe(true);
+  expect.soft(k.skipNote).toBe(true);
+  const w2 = await press(browser, '#app [data-action="skip"]');
+  expect.soft(w2 && w2.at, 'savefull:skip からもう1回で title へ').toBe('title');
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});
+
+// savefull:list の形：動かない所（知らせ・並べ替え・主ボタン）の位置と、一覧の動き、最後のカード、確かめのカードと消す選手の名前
+async function sfLayout(browser, armedId = null) {
+  return browser.evaluate((aid) => {
+    const app = document.getElementById('app');
+    const box = (el) => {
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return { top: Math.round(b.top * 10) / 10, bottom: Math.round(b.bottom * 10) / 10 };
+    };
+    const inView = (el) => { const b = el && el.getBoundingClientRect(); return !!b && b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; };
+    const list = app.querySelector('[data-savefull-list]');
+    const cards = list.querySelectorAll('[data-boxer]');
+    const last = cards[cards.length - 1];
+    const lr = list.getBoundingClientRect();
+    const cr = last.getBoundingClientRect();
+    const hit = document.elementFromPoint((cr.left + cr.right) / 2, (cr.top + cr.bottom) / 2);
+    const armed = aid ? list.querySelector(`[data-boxer="${aid}"]`) : null;
+    const name = app.querySelector('[data-remove-name]');
+    return {
+      innerHeight,
+      pageScroll: document.scrollingElement.scrollHeight - innerHeight,
+      fixed: { info: box(app.querySelector('[data-pick-info]')), sort: box(app.querySelector('[data-sort-bar]')), go: box(app.querySelector('[data-primary]')) },
+      scrollTop: list.scrollTop,
+      maxScroll: list.scrollHeight - list.clientHeight,
+      lastId: last.getAttribute('data-boxer'),
+      lastInList: cr.top >= lr.top - 0.5 && cr.bottom <= lr.bottom + 0.5,
+      lastHit: !!hit && last.contains(hit),
+      armedStill: armed ? armed.hasAttribute('data-armed') : null,
+      nameInView: !!name && app.contains(name) && inView(name),
+      name: name && app.contains(name) ? name.textContent.trim() : null,
+    };
+  }, armedId);
+}
+
+// 一覧の上で指を回して（ホイール）上か下の端まで動かす（scrollBook と同じやり方）
+async function scrollSf(browser, to) {
+  const c = await browser.evaluate(() => {
+    const b = document.querySelector('#app [data-savefull-list]').getBoundingClientRect();
+    return { x: Math.round((b.left + b.right) / 2), y: Math.round((b.top + b.bottom) / 2) };
+  });
+  await browser.mouse.move(c.x, c.y);
+  const read = () => browser.evaluate(() => {
+    const l = document.querySelector('#app [data-savefull-list]');
+    return { top: l.scrollTop, max: l.scrollHeight - l.clientHeight };
+  });
+  const settled = async () => {
+    let last = await read();
+    for (let same = 0, i = 0; same < 3 && i < 40; i++) {
+      await new Promise((res) => setTimeout(res, 50));
+      const r = await read();
+      same = r.top === last.top && r.max === last.max ? same + 1 : 0;
+      last = r;
+    }
+    return last;
+  };
+  let r = await settled();
+  for (let i = 0; i < 300; i++) {
+    if (to === 'bottom' ? r.top >= r.max - 1 : r.top <= 0) break;
+    await browser.mouse.wheel(0, to === 'top' ? -1500 : 1500);
+    r = await settled();
+  }
+  return r;
+}
+
+// T-220 の完了条件3・7・8：savefull:list（200人）。並べ替えは4つで最初は作成日の新しい順、押し直すと逆。一覧だけが中で縦に動き、
+// 知らせ・並べ替え・主ボタンは動かない。一番下まで動かすと最後のカードが見えて押せる。確かめの見た目にしたカードと消す選手の名前は、
+// 一覧を動かしても見える。初めて描く・並べ替え1回・確かめの1回の時間が、ページの中で測ってそれぞれ500ms以内（測った値は出力に残す）
+test('T-220 savefull list', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await openPreset(app, browser, 'savefull', 'list');
+  await spyReplace(browser);
+  const s0 = await sfNow(browser);
+  expect.soft(s0.view).toBe('list');
+  expect.soft(s0.order.length, '上限の人数').toBe(s0.maxBoxers);
+  expect.soft(s0.maxBoxers).toBe(200);
+  expect.soft(s0.stats && s0.stats.cards).toBe(200);
+  expect.soft(s0.stats && s0.stats.listRenders, '初めて描くとき、一覧を並べるのは1度').toBe(1);
+  const times = { firstMs: round(s0.stats && s0.stats.firstMs) };
+  const sort0 = await browser.evaluate(() => ({
+    keys: [...document.querySelectorAll('#app [data-sort-bar] [data-sort]')].map((b) => b.getAttribute('data-sort')),
+    on: [...document.querySelectorAll('#app [data-sort-bar] [aria-pressed="true"]')].map((b) => `${b.getAttribute('data-sort')}-${b.getAttribute('data-dir')}`),
+  }));
+  expect.soft(sort0.keys, '並べ替えは4つ').toEqual(['rank', 'best', 'defenses', 'created']);
+  expect.soft(sort0.on, '最初は作成日の新しい順').toEqual(['created-desc']);
+  const created = await browser.evaluate(() => {
+    const rec = Object.fromEntries((globalThis.Dopa.ui.game.saved || []).map((r) => [r.id, r]));
+    return [...document.querySelectorAll('#app [data-savefull-list] [data-boxer]')].map((n) => rec[n.getAttribute('data-boxer')].createdAt);
+  });
+  expect.soft(ordered(created, true), '最初の並びが作成日の新しい順').toBe(true);
+
+  const a = await sfLayout(browser);
+  expect.soft(a.pageScroll, 'ページ全体は動かない').toBeLessThanOrEqual(0);
+  expect.soft(a.maxScroll, '一覧が中で縦に動く').toBeGreaterThan(0);
+  for (const [k, b] of Object.entries(a.fixed)) {
+    expect.soft(b && b.top >= 0 && b.bottom <= a.innerHeight, `${k} が画面の中に見えている（${JSON.stringify(b)}）`).toBe(true);
+  }
+
+  // 並べ替え1回（評価）と押し直し（逆の順）
+  await markPainted(browser);
+  await browser.locator('#app [data-sort-bar] [data-sort="rank"]').tap();
+  expect.soft(await waitPainted(browser, 300), '並べ替えで画面ごと描き直した').toBe(null);
+  let s = await sfNow(browser);
+  expect.soft(s.stats.lastOp).toBe('sort');
+  expect.soft(s.stats.listRenders, '並べ替えで一覧を並べるのは1度').toBe(2);
+  expect.soft(s.order, '並べ替えで順が変わる').not.toEqual(s0.order);
+  expect.soft([...s.order].sort()).toEqual([...s0.order].sort());
+  times.sortMs = round(s.stats.lastMs);
+  const rankDesc = s.order;
+  await browser.locator('#app [data-sort-bar] [data-sort="rank"]').tap();
+  s = await sfNow(browser);
+  expect.soft(s.order, '押し直すと逆の順').toEqual([...rankDesc].reverse());
+  times.sortAgainMs = round(s.stats.lastMs);
+  await browser.locator('#app [data-sort-bar] [data-sort="created"]').tap();
+  s = await sfNow(browser);
+  expect.soft(s.order, '作成日に戻すと最初の並び').toEqual(s0.order);
+
+  // 一番下まで動かす：動かない所はそのまま。最後のカードが一覧の中に見え、その場所で押せる
+  const bottom = await scrollSf(browser, 'bottom');
+  expect.soft(bottom.top, '一番下まで動いた').toBeGreaterThanOrEqual(bottom.max - 1);
+  const b = await sfLayout(browser);
+  expect.soft(b.fixed, '一覧を動かしても、知らせ・並べ替え・主ボタンは動かない').toEqual(a.fixed);
+  expect.soft(b.lastId).toBe(s0.order[s0.order.length - 1]);
+  expect.soft(b.lastInList, '最後のカードが一覧の中に見えている').toBe(true);
+  expect.soft(b.lastHit, '最後のカードの真ん中を押すと、そのカードに当たる').toBe(true);
+
+  s = await armCard(browser, b.lastId, '最後のカードの1回目', { atCenter: true });
+  expect.soft(s.armedCards, '最後のカードが確かめの見た目').toEqual([b.lastId]);
+  expect.soft(s.removeName).toBe(s.names[b.lastId]);
+  expect.soft(s.stats.lastOp).toBe('arm');
+  expect.soft(s.stats.listRenders, '確かめで一覧は描き直さない').toBe(4);
+  times.armMs = round(s.stats.lastMs);
+  const armedAt = await sfLayout(browser, b.lastId);
+  expect.soft(armedAt.nameInView, '確かめのとき、消す選手の名前が画面の中に見えている').toBe(true);
+  expect.soft(armedAt.fixed.go, '確かめでも主ボタンは同じ所').toEqual(a.fixed.go);
+
+  // 一覧を上の端まで動かしても、確かめの見た目と消す選手の名前は見える
+  const top = await scrollSf(browser, 'top');
+  expect.soft(top.top, '上の端まで動いた').toBeLessThanOrEqual(0);
+  const c = await sfLayout(browser, b.lastId);
+  expect.soft(c.armedStill, '動かしたあとも確かめの見た目のまま').toBe(true);
+  expect.soft(c.nameInView, '消す選手の名前が画面の中に見えている').toBe(true);
+  expect.soft(c.name).toBe(s.names[b.lastId]);
+  expect.soft(c.fixed, '確かめのまま一覧を動かしても、知らせ・並べ替え・主ボタンは動かない').toEqual(armedAt.fixed);
+  expect.soft((await sfNow(browser)).replaceSpy, 'ここまで replace を呼ばない').toEqual([]);
+
+  // ページの中で、カードの1回目（click）の前後を performance.now() で測る（画面が残す値とは別に）
+  const other = s0.order[2];
+  times.clickArmMs = await browser.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const t = performance.now();
+    el.click();
+    void document.getElementById('app').offsetHeight;
+    return Math.round((performance.now() - t) * 10) / 10;
+  }, card220(other));
+  s = await sfNow(browser);
+  expect.soft(s.armedCards, 'click の1回目で確かめが移る').toEqual([other]);
+
+  const dims = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  console.log(`T-220 時間 ${browser.name} ${dims}: ${JSON.stringify(times)}`);
+  for (const [k, v] of Object.entries(times)) {
+    expect.soft(typeof v === 'number' && v >= 0 && v <= LIMIT_MS, `${k} = ${v}ms（${LIMIT_MS}ms 以内）`).toBe(true);
+  }
+
+  expect.soft(await problems(browser)).toEqual([]);
+  expect(net).toEqual([]);
+});

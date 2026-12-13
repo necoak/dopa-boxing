@@ -290,5 +290,21 @@
  {
   "screen": "book",
   "preset": "delete"
+ },
+ {
+  "screen": "savefull",
+  "preset": null
+ },
+ {
+  "screen": "savefull",
+  "preset": "list"
+ },
+ {
+  "screen": "savefull",
+  "preset": "confirm"
+ },
+ {
+  "screen": "savefull",
+  "preset": "skip"
  }
 ]
