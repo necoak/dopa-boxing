@@ -85,6 +85,9 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'promote:challenge',
     'milestone',
     'milestone:many',
+    'injury',
+    'injury:stop',
+    'transfer',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -102,6 +105,8 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('protest')), ['exempt', 'fail']);
   assert.deepEqual(plain(P.names('promote')), ['ranked', 'challenge']);
   assert.deepEqual(plain(P.names('milestone')), ['many']);
+  assert.deepEqual(plain(P.names('injury')), ['stop']);
+  assert.deepEqual(plain(P.names('transfer')), []);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -580,4 +585,58 @@ test('知らせ（1）の言い方（T-212）：config の key の全部に言�
   }
   // 特殊能力は全部 config から引ける
   for (const list of ['talents', 'rare', 'minus']) for (const d of C.perks[list]) assert.equal(ui.notice.perkDef(C, d.key).label, d.label);
+});
+
+test('知らせ（2）の見本（T-213）：怪我の知らせ（中傷・ドクターストップ）、移籍の話', () => {
+  const run = (screen, preset) => P.run(P.find(screen, preset));
+  const C = Dopa.config;
+  // 中傷：次の期は試合がなく、練習が下がり、ランカーなのでランキングが下がる
+  const mid = run('injury', null);
+  assert.equal(mid.state.phase, 'injury');
+  assert.equal(mid.view.current.severity, 'mid');
+  const cond = mid.view.condition.filter((c) => c.key === 'injury')[0];
+  assert.ok(cond, 'view.condition に怪我がある');
+  assert.equal(cond.noFight, true, '次の期は試合がない');
+  assert.ok(cond.trainingRate < 1, '次の期の練習が下がる');
+  assert.equal(mid.view.career.ranked, true, 'ランカー（ランキングの行が出る）');
+  assert.ok(mid.events.some((e) => e.type === 'injury' && e.at === 'fight' && e.severity === 'mid'), '試合のあとの中傷');
+  assert.deepEqual(plain(Dopa.engine.actions(mid.state)), [{ type: 'next' }]);
+  // 重傷：試合のあとの重傷で、その場で引退（局面 result）。保存されない
+  const stop = run('injury', 'stop');
+  assert.equal(stop.state.phase, 'result');
+  assert.equal(stop.view.ending, 'doctorStop');
+  const inj = stop.events.filter((e) => e.type === 'injury' && e.effect === 'retire')[0];
+  assert.ok(inj && inj.at === 'fight', '試合のあとの重傷');
+  const retired = stop.events.filter((e) => e.type === 'retired')[0];
+  assert.equal(retired.ending, 'doctorStop');
+  assert.equal(retired.saved, false, '名鑑に残らない');
+  // 移籍の話：プロ転向のとき。どちらを答えても次へ進む
+  const tr = run('transfer', null);
+  assert.equal(tr.state.phase, 'transfer');
+  assert.equal(tr.view.current.at, 'proDebut');
+  assert.ok(C.gyms.some((g) => g.key === tr.view.current.gym && g.label === tr.view.current.label), '誘ってきたジムの種類が config にある');
+  assert.ok(tr.view.current.gym !== tr.view.gym.key, '別のジムからの誘い');
+  for (const yes of [true, false]) {
+    const out = Dopa.engine.apply(tr.state, { type: 'answer', yes });
+    assert.ok(!out.events.some((e) => e.type === 'rejected'), 'answer ' + yes + ' が通る');
+    assert.notEqual(out.state.phase, 'transfer', 'answer ' + yes + ' で次の画面へ');
+  }
+});
+
+test('知らせ（2）の言い方（T-213）：怪我の具体的な言い方を持たず、移籍の節目の全部に言い方がある', () => {
+  const sandbox = { console, Dopa: { config: Dopa.config, ui: { registerScreen() {}, presets: { names: () => [] } } } };
+  sandbox.globalThis = sandbox;
+  const context = vm.createContext(sandbox);
+  for (const f of ['parts.js', 'notice.js', 'screen-injury.js', 'screen-transfer.js']) {
+    vm.runInContext(fs.readFileSync(path.join(UI_DIR, f), 'utf8'), context, { filename: f });
+  }
+  const ui = sandbox.Dopa.ui;
+  const C = Dopa.config;
+  for (const at of C.gymTransfer.offerAt) assert.ok(ui.transferText.TEXT.lead[at], at + ' の言い方');
+  // 画面の言い方に、config.injury.labels の具体的な言い方（部位など）が入っていない（CLAUDE.md、PO の決定）
+  const words = JSON.stringify(plain(ui.injuryText.TEXT.stop)) + Object.values(ui.injuryText.TEXT).filter((v) => typeof v === 'string').join('');
+  for (const w of Object.values(C.injury.labels)) assert.ok(!words.includes(w), w + ' が画面の言い方にある');
+  const src = fs.readFileSync(path.join(UI_DIR, 'screen-injury.js'), 'utf8');
+  const code = src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  assert.ok(!/\b(current|cur|injury|e)\.note\b/.test(code), 'screen-injury.js が怪我の note を読んでいる');
 });

@@ -359,6 +359,13 @@
     return recipe;
   }
 
+  // 試合のあとの重傷で、ドクターストップになったスピンのイベントか（T-213。injury:stop）
+  function isStop(events) {
+    const injury = (events || []).filter((e) => e && e.type === 'injury' && e.effect === 'retire')[0];
+    const retired = eventOf(events, 'retired');
+    return !!injury && injury.at === 'fight' && !!eventOf(events, 'fightResult') && !!retired && retired.ending === 'doctorStop';
+  }
+
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
   const RECIPES = [
     {
@@ -840,6 +847,27 @@
       // 先輩3人を連れた選手の、克服・開眼・継承がそろった節目（シード36：高校卒業。3件）
       return c.overcome.length > 0 && c.gained.length > 0 && c.inherited.length > 0;
     }, { seniors: 3, max: 400 }),
+    // ---- 知らせ（2）：怪我の知らせ、移籍の話（T-213） ----
+    // 怪我の言い方は重さ（label）だけを見る。具体的な言い方（note）は画面に出さない（CLAUDE.md、PO の決定）
+    noticeRecipe('injury', null, 2, 'town', 'injury', (c, view) => {
+      // 中傷（シード2：A級のランカーが試合のあとに中傷。次の期は試合がなく、ランキングが1つ下がる。行がいちばん多い）
+      const cond = (view.condition || []).filter((x) => x.key === 'injury')[0];
+      return c.severity === 'mid' && !!cond && cond.noFight === true && !!view.career && view.career.ranked === true;
+    }),
+    {
+      // 重傷（シード23：ランカーとの試合で KO負けしたあとの重傷で、ドクターストップ。局面はその場で result になる）
+      screen: 'injury',
+      preset: 'stop',
+      seed: 23,
+      mode: 'normal',
+      steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance(), until: (view, state, events) => isStop(events), max: 200 }]),
+      stop: { phase: 'result' },
+      expect: (view, events) => (isStop(events) && view.ending === 'doctorStop') || 'ドクターストップでない',
+    },
+    noticeRecipe('transfer', null, 1, 'town', 'transfer', (c) => {
+      // プロ転向のときの移籍の話（シード1：金満ジムから誘い）
+      return c.at === 'proDebut' && !!c.gym && !!c.name;
+    }),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -946,6 +974,7 @@
     game.showing = null;
     game.fightShowing = null;
     game.practiceDetail = out.detail;
+    game.stopSeen = null;
     return true;
   }
 

@@ -164,6 +164,9 @@
 
   ui.gymCards = { TEXT, STAR_KEYS, starMax, pct, rate, trainingKind, chanceText, primaryOf, ordered };
 
+  // 移籍の話の画面（T-213。src/ui/screen-transfer.js）が、誘ってきたジムの★4項目を同じ形で出すのに使う
+  ui.gymText = { TEXT, STAR_KEYS, gymDef, starMax, starRow };
+
   function render(root, ctx) {
     const P = ui.parts;
     const game = ctx.game;

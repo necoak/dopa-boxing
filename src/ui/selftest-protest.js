@@ -54,7 +54,7 @@
     var btns = ctx.root.querySelectorAll('button');
     if (ctx.root.querySelector('[data-action="back"]')) bad.push('「戻る」が出ている');
     if (btns[btns.length - 1] !== p) bad.push('主ボタンがいちばん下でない');
-    if (!cur.passed && cur.ask) {
+    if (!cur.passed) {
       if (!p || p.getAttribute('data-action') !== 'retake') bad.push('主ボタンが「もう一度受ける」でない');
       var give = ctx.root.querySelector('[data-action="giveup"]');
       if (!give || !give.hasAttribute('data-confirm')) bad.push('「あきらめる」が2回押しでない');

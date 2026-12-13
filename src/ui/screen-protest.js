@@ -8,9 +8,9 @@
 //   - 免除（exempt）：「免除」、アマの実績（current.license を config.amateur.stages の license と突き合わせた段の label。
 //     全国優勝2回の A級は config.amateur.twoNationalWinsLicense）、始まる級
 //   - 不合格（passed が false）：「不合格」、総合と合格に必要な総合（current.total・need）、何回目か（attempts／maxAttempts）
-//     - current.ask（受け直せる）：「あきらめる」（上の段、2回押し。answer no → 結果カード）、「もう一度受ける」（主ボタン、
-//       いちばん下。answer yes → もう1期。完了条件3）
-//     - ask でない（受けられる回数を使い切った）：ここで引退することを出し、「次へ」（主ボタン。next → 結果カード）
+//     「あきらめる」（上の段、2回押し。answer no → 結果カード）、「もう一度受ける」（主ボタン、いちばん下。answer yes → もう1期。
+//     完了条件3）。エンジンは受けられる回数を使い切った不合格ではこの局面を出さず、その場で結果カードにする（不合格の局面は
+//     いつも current.ask が true）。3回目の不合格の総合と回数は、結果カード（T-215）が出す
 // - 「次へ」は next（完了条件2）。どの操作も actions にあるときだけボタンを出す
 
 (function (global) {
@@ -24,7 +24,6 @@
       pass: 'プロのライセンスを取りました',
       exempt: 'アマの実績で、テストが免除になりました',
       fail: '総合が合格に届きませんでした',
-      last: '受けられる回数を使い切りました',
     },
     total: '総合',
     need: '合格に必要な総合',
@@ -35,7 +34,6 @@
     start: 'スタート',
     startFrom: (label) => label + 'から',
     retake: '受け直す期は、練習だけで試合はありません',
-    retire: 'ここで引退します',
     giveUp: 'あきらめる',
     giveUpArmed: 'もう一度押すと引退',
     again: 'もう一度受ける',
@@ -79,7 +77,7 @@
     page.appendChild(P.topRow(TEXT.head, null));
 
     page.appendChild(N.stamp(P, TEXT.verdict[kind], kind));
-    const lead = P.el('p', 'notice-lead', kind === 'fail' && !cur.ask ? TEXT.lead.last : TEXT.lead[kind]);
+    const lead = P.el('p', 'notice-lead', TEXT.lead[kind]);
     lead.setAttribute('data-nowrap', '');
     page.appendChild(lead);
 
@@ -99,11 +97,11 @@
     }
     page.appendChild(N.facts(P, rows));
 
-    if (kind === 'fail') page.appendChild(N.note(P, cur.ask ? TEXT.retake : TEXT.retire, cur.ask ? 'retake' : 'retire'));
+    if (kind === 'fail') page.appendChild(N.note(P, TEXT.retake, 'retake'));
 
     page.appendChild(P.el('div', 'screen-fill'));
 
-    if (kind === 'fail' && cur.ask) {
+    if (kind === 'fail') {
       if (game.find({ type: 'answer', yes: false })) {
         const give = P.confirmButton('btn-sub protest-giveup', TEXT.giveUp, TEXT.giveUpArmed, () => game.send({ type: 'answer', yes: false }));
         give.setAttribute('data-action', 'giveup');

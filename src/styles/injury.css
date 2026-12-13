@@ -1,0 +1,44 @@
+/* 怪我の知らせの画面（T-213）。形は notice.css。
+   中傷：くすんだ赤の札。重傷（ドクターストップ）：飾りのない静かな見た目（札に枠も地の色もつけず、色は本文の色だけ） */
+
+.injury .notice-stamp {
+  margin-top: 18px;
+  padding: 6px 36px;
+  font-size: 40px;
+}
+
+.notice-stamp-injury {
+  border-color: var(--lose);
+  background: #f8eeee;
+  color: var(--lose);
+}
+
+.injury-stop .notice-stamp-stop {
+  margin-top: 28px;
+  padding: 6px 0;
+  border-color: transparent;
+  background: none;
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.injury-stop .notice-lead {
+  margin-top: 14px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.injury-stop .notice-facts {
+  margin-top: 22px;
+  border-width: 1px;
+}
+
+.injury-stop .notice-fact dd {
+  font-weight: 600;
+}
+
+.injury-stop .notice-note {
+  margin-top: 14px;
+}

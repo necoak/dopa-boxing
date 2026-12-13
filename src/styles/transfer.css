@@ -1,0 +1,30 @@
+/* 移籍の話の画面（T-213）。形は notice.css。誘ってきたジムのカード（ジム選択のカードと同じ中身。押せない箱）。
+   「移籍する」は主ボタンの上の段（2回押し） */
+
+.transfer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 12px 0 0;
+  padding: 8px 10px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.transfer-gym-note {
+  margin: 0;
+}
+
+.transfer .notice-facts {
+  margin-top: 10px;
+}
+
+.transfer-go {
+  margin: 0 0 10px;
+}
+
+.transfer-go[data-armed] {
+  border-color: var(--red);
+  color: var(--red);
+}
