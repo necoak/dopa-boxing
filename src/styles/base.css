@@ -60,24 +60,6 @@ body {
   font-size: var(--fs-body);
 }
 
-/* 準備中の表示（M0。M2 で本物の画面に差し替える） */
-.boot {
-  padding: 24px 16px;
-  text-align: center;
-}
-
-.boot h1 {
-  margin: 0 0 4px;
-  font-size: 28px;
-  letter-spacing: 0.08em;
-}
-
-.boot p {
-  margin: 4px 0;
-  color: var(--ink-weak);
-  font-size: var(--fs-label);
-}
-
 /* 動きを減らす設定では演出を短くする（品質ゲートの「画面」で見る） */
 @media (prefers-reduced-motion: reduce) {
   * {

@@ -1,0 +1,94 @@
+// タイトルの画面だけの自己テスト（T-201）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 登録口は src/ui/testapi.js、走らせる仕組みと全画面に共通の項目は src/ui/selftest.js。
+(function () {
+  'use strict';
+  var Dopa = (globalThis.Dopa = globalThis.Dopa || {});
+  var ui = (Dopa.ui = Dopa.ui || {});
+  var SCREEN = { screen: 'title' };
+
+  function text(node) {
+    return (node.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function buttons(root) {
+    return Array.prototype.slice.call(root.querySelectorAll('button'));
+  }
+
+  function find(root, label) {
+    return buttons(root).filter(function (b) { return text(b) === label; });
+  }
+
+  // 出るはずのボタンが1つずつある。「前回と同じ設定で」は見本 returning のときだけ
+  ui.registerSelfTest('タイトル：ボタンがそろっている', function (ctx) {
+    var L = ui.titleLabels;
+    if (!L) return 'ui.titleLabels がありません';
+    var returning = ctx.params && ctx.params.preset === 'returning';
+    var want = [L.book, L.howto, L.start];
+    if (returning) want.push(L.again);
+    var bad = [];
+    want.forEach(function (label) {
+      var n = find(ctx.root, label).length;
+      if (n !== 1) bad.push('「' + label + '」が ' + n + '個');
+    });
+    if (!returning && find(ctx.root, L.again).length !== 0) bad.push('見本 returning でないのに「' + L.again + '」がある');
+    var total = buttons(ctx.root).length;
+    if (total !== want.length) bad.push('ボタンが ' + total + '個（求めるのは ' + want.length + '個）');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: want.join('・') };
+  }, SCREEN);
+
+  // 主ボタンはちょうど1つで「はじめる」。いちばん下にあり、見本 returning では「前回と同じ設定で」がすぐ上にある
+  ui.registerSelfTest('タイトル：「はじめる」が主ボタンでいちばん下', function (ctx) {
+    var L = ui.titleLabels;
+    var primary = ctx.root.querySelectorAll('[data-primary]');
+    if (primary.length !== 1) return '主ボタン（data-primary）が ' + primary.length + '個';
+    if (text(primary[0]) !== L.start) return '主ボタンが「' + text(primary[0]) + '」';
+    var list = buttons(ctx.root).map(function (b) { return { b: b, r: b.getBoundingClientRect() }; });
+    list.sort(function (a, c) { return a.r.bottom - c.r.bottom; });
+    var last = list[list.length - 1];
+    if (last.b !== primary[0]) return 'いちばん下が「' + text(last.b) + '」';
+    if (list.length > 1 && list[list.length - 2].r.bottom > last.r.top + 1) return '「' + L.start + '」と上のボタンが重なっている';
+    if (ctx.params && ctx.params.preset === 'returning') {
+      var above = list[list.length - 2];
+      if (!above || text(above.b) !== L.again) return '「' + L.start + '」のすぐ上が「' + (above ? text(above.b) : 'なし') + '」';
+    }
+    return { ok: true, detail: '下から ' + list.slice().reverse().map(function (x) { return text(x.b); }).join('・') };
+  }, SCREEN);
+
+  // 版の表示が config と同じ（画面のコードに版の数を書かない）
+  ui.registerSelfTest('タイトル：版の表示が config と同じ', function (ctx) {
+    var v = Dopa.config && Dopa.config.version;
+    if (!v) return 'Dopa.config.version がありません';
+    var node = ctx.root.querySelector('[data-version]');
+    if (!node) return '版の表示（data-version）がありません';
+    var want = 'ver ' + v;
+    return text(node) === want || '版の表示が「' + text(node) + '」（求めるのは「' + want + '」）';
+  }, SCREEN);
+
+  // ロゴと副題
+  ui.registerSelfTest('タイトル：ロゴと副題がある', function (ctx) {
+    var h1 = ctx.root.querySelector('h1');
+    if (!h1 || text(h1) !== 'ドパ拳') return 'ロゴ「ドパ拳」がありません';
+    var sub = ctx.root.querySelector('.title-sub');
+    if (!sub || text(sub) !== 'ドーパミン・ボクシング') return '副題「ドーパミン・ボクシング」がありません';
+    return true;
+  }, SCREEN);
+
+  // ボタンの行き先はまだつながない（T-201）。押しても画面は変わらず、例外も出ない。
+  // 押したあとに描き直されていないこと（#app の中身が同じ要素のまま）と、画面名が変わらないことを見る
+  ui.registerSelfTest('タイトル：押しても画面が変わらない（T-201）', function (ctx) {
+    var before = ctx.root.firstElementChild;
+    var screen = ctx.root.getAttribute('data-screen');
+    var errors = [];
+    var onError = function (e) { errors.push(e.message || String(e)); };
+    window.addEventListener('error', onError);
+    try {
+      buttons(ctx.root).forEach(function (b) { b.click(); });
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    if (errors.length) return '例外: ' + errors.join(' / ');
+    if (ctx.root.firstElementChild !== before) return '押したら #app の中身が変わった';
+    if (ctx.root.getAttribute('data-screen') !== screen) return '押したら画面が ' + ctx.root.getAttribute('data-screen') + ' になった';
+    return { ok: true, detail: buttons(ctx.root).length + '個を押した' };
+  }, SCREEN);
+})();

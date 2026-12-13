@@ -1,0 +1,104 @@
+'use strict';
+// ドパ拳の画面の入口（T-201。M0 の仮置き boot.js を置き換えた）。
+// 画面の登録、URL の引数の読み取り、起動、docs/api.md 9節「画面の約束」を受け持つ。
+// UI はゲームのルールを持たない（CLAUDE.md「コードの決まり」）。ここではエンジンに触らない。
+//
+// 画面の足し方（あとのタスクはこの形に合わせる）
+//   src/ui/screen-画面名.js で
+//     Dopa.ui.registerScreen('画面名', {
+//       render: function (root, ctx) { ... },   // root は #app。ctx は { screen, preset, params, config }
+//       presets: ['見本名', ...],               // 名前のある見本（?screen=画面名&preset=見本名）。なければ省く
+//     });
+//   を呼ぶ。src/ui/order.json では、このファイルより後ろに置く（起動は DOMContentLoaded で行うので、
+//   それまでに登録が済んでいればよい）。画面の見た目は src/styles/画面名.css に置く。
+//   画面だけの自己テストは src/ui/selftest-画面名.js（検査用の1枚にだけ入る）。
+//
+// 起動の流れ
+//   ?screen= がなければ title。知らない ?screen= は title を出して #app[data-screen-unknown] を立てる。
+//   見本（?preset=）が登録済みなら <html data-preset="見本名"> を立てる（tools/shot.mjs と e2e が読む）。
+//   描き終えたら <html data-ready="1">、例外なら data-ready="error" と data-error。
+//   ?selftest のときは、描画で例外が出ても自己テストを走らせる（ui.runSelfTest。src/ui/selftest.js）。
+
+(function (global) {
+  const Dopa = (global.Dopa = global.Dopa || {});
+  const ui = (Dopa.ui = Dopa.ui || {});
+  const doc = global.document;
+
+  // ?screen= がないとき、知らない名前が来たときに出す画面
+  const HOME = 'title';
+
+  // 登録された画面（登録の順に並ぶ。listScreens() はこの順）
+  const order = [];
+  const defs = {};
+
+  ui.registerScreen = function (name, def) {
+    if (!name || !def || typeof def.render !== 'function') throw new Error('registerScreen: 名前と render が要ります: ' + name);
+    if (defs[name]) throw new Error('registerScreen: 同じ名前の画面がもうあります: ' + name);
+    defs[name] = { render: def.render, presets: Array.isArray(def.presets) ? def.presets.slice() : [] };
+    order.push(name);
+  };
+
+  // 撮れる画面の名前（docs/api.md 9節）
+  ui.listScreens = () => order.slice();
+
+  // 見本の一覧（{ screen, preset }。docs/api.md 9節）。画面ごとに登録の順
+  ui.listPresets = () => {
+    const out = [];
+    for (const name of order) for (const preset of defs[name].presets) out.push({ screen: name, preset });
+    return out;
+  };
+
+  // URL の引数（docs/api.md「URL の引数」）
+  function params() {
+    try {
+      return new global.URLSearchParams(global.location ? global.location.search : '');
+    } catch (e) {
+      return new global.URLSearchParams('');
+    }
+  }
+
+  function render() {
+    if (!doc) return;
+    const root = doc.getElementById('app');
+    if (!root) return;
+    const html = doc.documentElement;
+    const q = params();
+
+    // 自己テストに渡す URL の引数（src/ui/testapi.js の ctx.params）
+    ui.params = { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest') };
+
+    const want = ui.params.screen || HOME;
+    const known = Object.prototype.hasOwnProperty.call(defs, want);
+    const screen = known ? want : HOME;
+    const def = defs[screen];
+    const preset = def && ui.params.preset && def.presets.indexOf(ui.params.preset) >= 0 ? ui.params.preset : null;
+
+    root.textContent = '';
+    root.setAttribute('data-screen', screen);
+    if (known) root.removeAttribute('data-screen-unknown');
+    else root.setAttribute('data-screen-unknown', want);
+    if (preset) html.setAttribute('data-preset', preset);
+    else html.removeAttribute('data-preset');
+
+    let failure = null;
+    try {
+      if (!def) throw new Error('画面が登録されていません: ' + screen);
+      def.render(root, { screen, preset, params: ui.params, config: Dopa.config });
+      html.setAttribute('data-ready', '1');
+    } catch (e) {
+      html.setAttribute('data-ready', 'error');
+      html.setAttribute('data-error', String(e && e.message ? e.message : e));
+      failure = e;
+    }
+    // 画面の描画で例外が出ても自己テストは走らせ、結果を DOM に残す（src/ui/selftest.js。検査用の1枚にだけ入る）
+    if (ui.params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
+    if (failure) throw failure;
+  }
+
+  ui.render = render;
+
+  if (doc) {
+    if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', render, { once: true });
+    else global.setTimeout(render, 0);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

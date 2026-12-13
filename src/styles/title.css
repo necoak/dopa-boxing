@@ -1,0 +1,159 @@
+/* タイトルの画面（T-201）。
+   上にロゴ（リングの絵と「ドパ拳」）、下にボタン。主ボタン「はじめる」をいちばん下に置く（企画書 V1）。
+   色は base.css の変数だけを使う（明るめの配色。企画書17節「色」）。
+   ボタンの共通の形（.btn）は、あとの画面でも使う。 */
+
+/* 画面の入れ物を縦に並べ、ボタンを下に寄せる */
+#app[data-screen="title"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 16px 12px;
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 0%, #fff7dc 0%, rgba(255, 247, 220, 0) 100%),
+    var(--canvas);
+}
+
+.title-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 0;
+}
+
+.title-logo {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+}
+
+.title-ring {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.title-light { fill: #fff3c4; }
+.title-apron { fill: var(--ink); }
+.title-canvas { fill: #eef1f5; }
+.title-rope { stroke-width: 4; stroke-linecap: round; }
+.title-rope-red { stroke: var(--red); }
+.title-rope-white { stroke: var(--line); }
+.title-rope-blue { stroke: var(--blue); }
+.title-post-red { fill: var(--red); }
+.title-post-blue { fill: var(--blue); }
+
+/* ロゴの文字はリングの絵に重ねる */
+.title-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-62%);
+  margin: 0;
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  /* 白い縁取り（8方向）でロープの上でも読めるようにする */
+  text-shadow:
+    -3px -3px 0 var(--canvas), 0 -3px 0 var(--canvas), 3px -3px 0 var(--canvas),
+    -3px 0 0 var(--canvas), 3px 0 0 var(--canvas),
+    -3px 3px 0 var(--canvas), 0 3px 0 var(--canvas), 3px 3px 0 var(--canvas);
+}
+
+.title-sub {
+  margin: 12px 0 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ink-weak);
+}
+
+/* ボタンの並び（上から 選手名鑑・遊び方 → 前回と同じ設定で → はじめる） */
+.title-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.title-row {
+  display: flex;
+  gap: 10px;
+}
+
+.title-row .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.title-ver {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+}
+
+/* ---- ボタンの共通の形（あとの画面でも使う） ---- */
+.btn {
+  display: block;
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.btn:active { transform: translateY(1px); }
+
+.btn:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.btn-sub {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.btn-again {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+/* 主ボタン（data-primary）：赤コーナーの色で大きく。白い文字は #c0304a に対して 5.4:1 */
+.btn-primary {
+  min-height: 56px;
+  border-color: var(--red);
+  background: var(--red);
+  color: #ffffff;
+  font-size: var(--fs-head);
+  letter-spacing: 0.1em;
+  box-shadow: 0 3px 0 #8e2236;
+}
+
+.btn-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8e2236;
+}
