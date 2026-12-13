@@ -367,11 +367,33 @@
     // 【動き】押して開く・もう一度押して閉じる・閉じるボタンで閉じる。最後に元の見た目に戻す
     var state = ui.game.state;
     function isOpen() { return !panel.hasAttribute('hidden'); }
+    // 押す所のうち、ほかの物（内訳の板など）に隠れている高さ（px）：左右のまん中の縦の線の上を1pxごとに押してみる
+    // （上下の端の1pxに満たない端数の行と、画面の外の行は数えない）
+    function coveredPx(el) {
+      var b = el.getBoundingClientRect();
+      var x = Math.round((b.left + b.right) / 2);
+      var n = 0;
+      for (var y = Math.ceil(b.top); y < Math.floor(b.bottom); y++) {
+        if (y < 0 || y >= window.innerHeight) continue;
+        var hit = document.elementFromPoint(x, y);
+        if (!hit || !el.contains(hit)) n++;
+      }
+      return n;
+    }
+    var closeBtn = panel.querySelector('[data-action="detail-close"]');
     if (open) btn.click();
     if (isOpen()) bad.push('開いているときに「伸び×」を押しても閉じない');
+    var hidClosed = coveredPx(btn);
+    if (hidClosed) bad.push('閉じているとき「伸び×」の押す所が ' + hidClosed + 'px 隠れている');
     btn.click();
     if (!isOpen()) bad.push('「伸び×」を押しても開かない');
     else if (panel.getBoundingClientRect().height <= 0) bad.push('開いた内訳が見えない');
+    else {
+      var hidOpen = coveredPx(btn);
+      if (hidOpen) bad.push('内訳を開くと「伸び×」の押す所が ' + hidOpen + 'px 隠れる（内訳の板の下）');
+      var hidClose = coveredPx(closeBtn);
+      if (hidClose) bad.push('「閉じる」の押す所が ' + hidClose + 'px 隠れている');
+    }
     btn.click();
     if (isOpen()) bad.push('もう一度押しても閉じない');
     btn.click();

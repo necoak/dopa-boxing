@@ -257,11 +257,13 @@
   white-space: nowrap;
 }
 
-/* 「伸び×」：押すと内訳が開くボタン。見た目は22pxの札で、上下の負の余白でタップ域を44pxにする（段の高さを増やさない） */
+/* 「伸び×」：押すと内訳が開くボタン。見た目は22pxの札で、上下の負の余白でタップ域を44pxにする（段の高さを増やさない）。
+   タップ域の上の端はリールの枠の下の端にかかるので、重なり順を内訳の板（.practice-detail の z-index 2）より上にする
+   （内訳を開いても押す所の44pxが隠れない。タップ域は透明なので、板の見た目は変わらない） */
 .practice-rate {
   flex: none;
   position: relative;
-  z-index: 1;
+  z-index: 3;
   display: flex;
   align-items: center;
   width: auto;
