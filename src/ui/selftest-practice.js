@@ -1,4 +1,4 @@
-// 練習の画面だけの自己テスト（T-208・T-209）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 練習の画面だけの自己テスト（T-208・T-209・T-210）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 画面の値は進行（Dopa.ui.game）の view と最後のイベント（game.events）と Dopa.config から取り、数をここに書かない。
 (function () {
   'use strict';
@@ -200,8 +200,14 @@
         }
         if (reel.getAttribute('data-tier') !== ev.tier) bad.push(key + ' の役の格が ' + reel.getAttribute('data-tier'));
         if (q(reel, '.preel-metric-label') !== ev.metric.label) bad.push(key + ' の指標名が違う');
-        if (q(reel, '[data-metric]') !== ev.metric.text) bad.push(key + ' の計測の数字が「' + q(reel, '[data-metric]') + '」');
         if (q(reel, '.preel-growth-num') !== R.growthText(ev.growth)) bad.push(key + ' の伸びが違う');
+        if (ev.metric.text === null) {
+          // 計測のない期（T-210 の完了条件1。企画書 V6）：数字を出さず、「自主練」と役の格の名前と印
+          if (reel.querySelector('[data-metric]')) bad.push(key + ' は計測のない期なのに計測の数字がある');
+          if (q(reel, '[data-tier-label]') !== (ev.metric.tierLabel || '') + (ev.metric.mark || '')) bad.push(key + ' の役の格の名前と印が「' + q(reel, '[data-tier-label]') + '」');
+          return;
+        }
+        if (q(reel, '[data-metric]') !== ev.metric.text) bad.push(key + ' の計測の数字が「' + q(reel, '[data-metric]') + '」');
         if ((q(reel, '[data-mark]') || '') !== (ev.metric.mark || '')) bad.push(key + ' の印が違う');
       });
     });
@@ -228,7 +234,7 @@
     var v = ui.game.view();
     var result = R.spinResult(ui.game.events);
     var bad = [];
-    var rate = q(ctx.root, '[data-growth-total]');
+    var rate = q(ctx.root, '[data-growth-total] .practice-rate-face');
     if (result.detail) {
       if (rate !== R.TEXT.rate + R.rateText(result.detail.parts.total)) bad.push('「伸び×」が「' + rate + '」（parts.total は ' + result.detail.parts.total + '）');
     } else if (rate !== null) {
@@ -248,6 +254,133 @@
     });
     if (ctx.params.preset === 'stopped' && withDelta === 0) bad.push('practice:stopped に前の期からの差がない');
     return bad.length ? bad.join(' / ') : { ok: true, detail: (rate || '伸び× なし') + '、差のある能力 ' + withDelta };
+  }, SCREEN);
+
+  // ---- T-210：リールまわりの状態 ----
+
+  // 計測のない期（完了条件1）：見本 practice:buried・practice:nofight は7本とも計測の数字がなく「自主練」と役の格
+  ui.registerSelfTest('練習：計測のない期は「自主練」と役の格（V6）', function (ctx) {
+    var result = ui.practiceText.spinResult(ui.game.events);
+    var keys = Object.keys(result.reels);
+    var none = keys.filter(function (k) { return result.reels[k].metric.text === null; });
+    var bad = [];
+    var shown = ctx.root.querySelectorAll('.preel[data-no-metric]').length;
+    if (shown !== none.length) bad.push('計測のないリールが ' + shown + '本（イベントは ' + none.length + '本）');
+    var label = (Dopa.config.reelMetrics || {}).noMetricLabel;
+    none.forEach(function (k) {
+      var reel = ctx.root.querySelector('.preel[data-ability="' + k + '"]');
+      if (reel && q(reel, '[data-metric-label]') !== label) bad.push(k + ' に「' + label + '」がない');
+    });
+    var preset = ctx.params.preset;
+    if ((preset === 'buried' || preset === 'nofight') && (none.length !== keys.length || keys.length === 0)) bad.push('practice:' + preset + ' に計測の数字が出ている');
+    if (preset === 'buried') {
+      if (!ctx.root.querySelector('.preel[data-no-metric] [data-tier-label]') || !/！/.test(text(ctx.root.querySelector('.practice-reels')))) bad.push('practice:buried に役の格の名前と印（「特大！」など）がない');
+      if (ctx.root.querySelector('[data-nofight]')) bad.push('practice:buried に「試合なし」が出ている（試合のあった埋もれの期のはず）');
+    }
+    if (preset === 'stopped' && none.length) bad.push('practice:stopped に計測のないリールがある');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: '計測なし ' + none.length + '本 / ' + keys.length + '本' };
+  }, SCREEN);
+
+  // ドパゾーン（完了条件2）：view.zone.active のときだけ、札「ドパゾーン」とリールの枠の色
+  ui.registerSelfTest('練習：ドパゾーン中の印', function (ctx) {
+    var T = ui.practiceText.TEXT;
+    var active = !!ui.game.view().zone.active;
+    var chip = ctx.root.querySelector('.pnote-zone[data-zone]');
+    var reels = ctx.root.querySelector('.practice-reels');
+    var bad = [];
+    if (active && (!chip || text(chip) !== T.zone)) bad.push('ドパゾーン中なのに「' + T.zone + '」の札がない');
+    if (!active && chip) bad.push('ドパゾーンの外なのに札がある');
+    if (reels && active !== reels.hasAttribute('data-zone')) bad.push('リールの枠の印（data-zone）が view と合わない');
+    if (active && reels && getComputedStyle(reels).boxShadow === 'none') bad.push('ドパゾーン中なのにリールの枠の見た目が変わらない');
+    if ((ctx.params.preset === 'zone' || ctx.params.preset === 'lottery') && !active) bad.push('practice:' + ctx.params.preset + ' がドパゾーン中でない');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: active ? 'ゾーン中' : 'ゾーンの外' };
+  }, SCREEN);
+
+  // 試合なし（完了条件4）と出稽古ジムの当たり年（完了条件5）：スピンが返したイベントのとおり
+  ui.registerSelfTest('練習：試合なしと理由、出稽古ジムの当たり年', function (ctx) {
+    var R = ui.practiceText;
+    var T = R.TEXT;
+    var result = R.spinResult(ui.game.events);
+    var bad = [];
+    var nf = ctx.root.querySelector('[data-nofight]');
+    if (result.noFight) {
+      if (!nf) bad.push('fightResult が noFight なのに「' + T.noFight + '」がない');
+      else {
+        if (q(nf, '.pnote-nofight-head') !== T.noFight) bad.push('「' + T.noFight + '」の札がない');
+        var why = T.noFightReason[result.noFight.reason];
+        if (!why || q(nf, '.pnote-reason') !== why) bad.push('理由が「' + q(nf, '.pnote-reason') + '」（reason は ' + result.noFight.reason + '）');
+      }
+    } else if (nf) {
+      bad.push('試合のあった期に「' + T.noFight + '」がある');
+    }
+    var lt = ctx.root.querySelector('[data-lottery]');
+    if (result.lottery) {
+      var want = T.lotteryRate(T.lottery[result.lottery.key] || result.lottery.label, R.rateText(result.lottery.training));
+      if (!lt || text(lt) !== want) bad.push('当たり年が「' + (lt ? text(lt) : '') + '」（イベントからは「' + want + '」）');
+    } else if (lt) {
+      bad.push('出稽古ジムの当たり年のない期に知らせがある');
+    }
+    var preset = ctx.params.preset;
+    if (preset === 'nofight' && !nf) bad.push('practice:nofight に「' + T.noFight + '」がない');
+    if (preset === 'lottery' && (!lt || lt.getAttribute('data-lottery') !== 'jackpot' || text(lt).indexOf(T.lottery.jackpot) < 0)) bad.push('practice:lottery に「' + T.lottery.jackpot + '」の知らせがない');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: (nf ? text(nf) : '試合なしでない') + '、' + (lt ? text(lt) : '当たり年なし') };
+  }, SCREEN);
+
+  // 伸びの内訳（完了条件3）：parts のうち 1.0 でないものと合計。成長型が判明する前は成長型の行が「？」。
+  // 「伸び×」を押すと開き、もう一度押すか「閉じる」で閉じる（確かめたあと、開いていた／閉じていた見た目に戻す）
+  ui.registerSelfTest('練習：「伸び×」を押すと内訳（1.0 でない倍率と合計）が開き、閉じられる', function (ctx) {
+    var R = ui.practiceText;
+    var T = R.TEXT;
+    var v = ui.game.view();
+    var result = R.spinResult(ui.game.events);
+    var btn = ctx.root.querySelector('[data-action="detail"]');
+    var panel = ctx.root.querySelector('[data-detail]');
+    var bad = [];
+    if (!result.detail) {
+      if (btn || panel) bad.push('スピンの前に「伸び×」か内訳がある');
+      return bad.length ? bad.join(' / ') : { ok: true, detail: 'スピンの前（内訳なし）' };
+    }
+    if (!btn || !panel) return '「伸び×」のボタンか内訳がない';
+    var parts = result.detail.parts;
+    var known = v.boxer.growthType !== null;
+    var want = Object.keys(parts).filter(function (k) { return k !== 'total' && (parts[k] !== 1 || (k === 'growthType' && !known)); });
+    var rows = panel.querySelectorAll('.pdetail-rows [data-part]');
+    var got = Array.prototype.map.call(rows, function (n) { return n.getAttribute('data-part'); });
+    if (got.slice().sort().join(',') !== want.slice().sort().join(',')) bad.push('内訳の行が ' + got.join(',') + '（1.0 でないものは ' + want.join(',') + '）');
+    Array.prototype.forEach.call(rows, function (n) {
+      var k = n.getAttribute('data-part');
+      var wantVal = k === 'growthType' && !known ? T.unknown : R.timesText(parts[k]);
+      if (q(n, '[data-part-value]') !== wantVal) bad.push(k + ' の倍率が「' + q(n, '[data-part-value]') + '」（' + wantVal + '）');
+      if (!q(n, '.pdetail-name')) bad.push(k + ' に行の名前がない');
+    });
+    if (q(panel, '[data-part="total"] [data-part-value]') !== R.timesText(parts.total)) bad.push('合計が違う');
+    if (!panel.querySelector('[data-action="detail-close"]')) bad.push('閉じるボタンがない');
+    // 開いているかは game.practiceDetail のとおり
+    var open = !panel.hasAttribute('hidden');
+    if (open !== !!ui.game.practiceDetail) bad.push('内訳の開け閉めが game.practiceDetail と合わない');
+    if (btn.getAttribute('aria-expanded') !== (open ? 'true' : 'false')) bad.push('「伸び×」の aria-expanded が開け閉めと合わない');
+    var preset = ctx.params.preset;
+    if ((preset === 'detail' || preset === 'detail-unknown') && !open) bad.push('practice:' + preset + ' で内訳が開いていない');
+    if (preset !== 'detail' && preset !== 'detail-unknown' && open) bad.push('内訳を開いていない見本で内訳が開いている');
+    if (preset === 'detail-unknown' && (known || !panel.querySelector('[data-part="growthType"] .is-unknown'))) bad.push('practice:detail-unknown の成長型の行が「？」でない');
+    if (preset === 'detail' && !known) bad.push('practice:detail の成長型が判明していない');
+    // 【動き】押して開く・もう一度押して閉じる・閉じるボタンで閉じる。最後に元の見た目に戻す
+    var state = ui.game.state;
+    function isOpen() { return !panel.hasAttribute('hidden'); }
+    if (open) btn.click();
+    if (isOpen()) bad.push('開いているときに「伸び×」を押しても閉じない');
+    btn.click();
+    if (!isOpen()) bad.push('「伸び×」を押しても開かない');
+    else if (panel.getBoundingClientRect().height <= 0) bad.push('開いた内訳が見えない');
+    btn.click();
+    if (isOpen()) bad.push('もう一度押しても閉じない');
+    btn.click();
+    panel.querySelector('[data-action="detail-close"]').click();
+    if (isOpen()) bad.push('「閉じる」を押しても閉じない');
+    if (open) btn.click();
+    if (isOpen() !== open) bad.push('元の見た目に戻らない');
+    if (ui.game.state !== state) bad.push('開け閉めで state が変わった');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: got.length + '行（' + got.join(',') + '）、合計 ' + R.timesText(parts.total) + (open ? '、開いている' : '') };
   }, SCREEN);
 
   // 「スピン」が主ボタンでいちばん下。?screen= で開いたときは自動で進まない（K3）。内部の点数を出さない（U9）

@@ -48,6 +48,9 @@
 //   picks: (view) => [id, ...]  先輩選択の画面で、もう選んである先輩（エンジンの外の、画面だけの状態。seniors:three）。
 //                               run の戻り値の picks、load で進行の game.seniorPicks に入る
 //
+//   detail: true                練習の画面で、「伸び×」の内訳を開いた見た目（画面だけの状態。practice:detail。T-210）。
+//                               run の戻り値の detail、load で進行の game.practiceDetail に入る
+//
 //   armed: 'rich'               ジム選択の画面で、1回押して確かめの見た目になっているジム（画面だけの状態。gym:confirm。T-207）。
 //                               run の戻り値の armed、load で進行の game.gymArmed に入る
 //
@@ -266,18 +269,47 @@
   // practice:undefeated の「5戦以上」（見本の表の言い方。ゲームの数値ではない）
   const UNDEFEATED_FIGHTS = 5;
 
-  // 練習の見本（T-209）：町ジム、advance() でキャリアを進め、局面 term で until が true になった最初の期で止める
-  function termRecipe(preset, seed, until) {
-    return {
+  // 練習の見本（T-209）：町ジム、advance() でキャリアを進め、局面 term で until が true になった最初の期で止める。
+  // opts（T-210）：gym（入るジム。省けば町ジム）、mode（省けば通常）、seniors（先輩の人数。保存した選手の見本からボーナスの
+  // 高い順に選ぶ。省けば先輩なし）、detail（「伸び×」の内訳を開いた見た目にする。画面だけの状態。進行の game.practiceDetail に入る）
+  function termRecipe(preset, seed, until, opts) {
+    const o = opts || {};
+    const seniors = o.seniors || 0;
+    const toGym = seniors
+      ? TO_WEIGHT.concat([fitClass, (view) => ({ type: 'chooseSeniors', ids: byBonus(view).slice(0, seniors) })])
+      : TO_GYM;
+    const recipe = {
       screen: 'practice',
       preset,
       seed,
-      mode: 'normal',
-      steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance(), until: (view, state, events) => view.phase === 'term' && until(view, state, events), max: 200 }]),
+      mode: o.mode || 'normal',
+      steps: toGym.concat([{ type: 'chooseGym', gym: o.gym || 'town' }, { repeat: advance(), until: (view, state, events) => view.phase === 'term' && until(view, state, events), max: 200 }]),
       stop: { phase: 'term' },
       expect: (view, events, state) => until(view, state, events) || '狙った状態でない',
     };
+    if (seniors) recipe.saved = () => savedBoxers(seniors);
+    if (o.detail) recipe.detail = true;
+    return recipe;
   }
+
+  // 最後の操作のイベントのうち、type が同じ最初のもの
+  function eventOf(events, type) {
+    return (events || []).filter((e) => e && e.type === type)[0] || null;
+  }
+
+  function stoppedReels(events) {
+    return (events || []).filter((e) => e && e.type === 'reelStopped');
+  }
+
+  // 伸びの倍率の内訳（growthDetail の parts）のうち、1.0 でないものの名前（total を除く）
+  function partsOff(events) {
+    const d = eventOf(events, 'growthDetail');
+    if (!d || !d.parts) return [];
+    return Object.keys(d.parts).filter((k) => k !== 'total' && d.parts[k] !== 1);
+  }
+
+  // practice:detail の「内訳の行がいちばん多い」の数（見本の言い方。ゲームの数値ではない）
+  const DETAIL_ROWS = 7;
 
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
   const RECIPES = [
@@ -661,6 +693,52 @@
       return view.career.classKey !== 'highschool' && view.condition.length === 1 &&
         view.condition[0].key === 'injury' && view.condition[0].severity === 'light';
     }),
+    // ---- 練習（3）：リールまわりの状態（T-210） ----
+    // どれも advance() でキャリアを進め、条件に当てはまった最初のスピンの直後（局面 term）で止める
+    termRecipe('buried', 3, (view, state, events) => {
+      // 金満ジムで埋もれの期のスピンの直後（プロ）。試合はあった（試合なしの期と分ける）。7本とも計測の数字がなく、
+      // 大以上の役（印つき）を1本以上含む（シード3：特大が出る）
+      const reels = stoppedReels(events);
+      const fight = eventOf(events, 'fightResult');
+      return view.career.classKey !== 'highschool' && reels.length > 0 && reels.every((r) => r.metric && r.metric.text === null) &&
+        !!fight && fight.result !== 'noFight' && reels.some((r) => !!r.metric.mark);
+    }, { gym: 'rich' }),
+    termRecipe('zone', 2, (view, state, events) => {
+      // ドパゾーン中のプロのスピンの直後（出稽古ジムの当たり年ではない。シード2：入った期で、超特大が出る）
+      return view.career.classKey !== 'highschool' && view.zone.active && hasStopped(events) && !eventOf(events, 'gymLottery') &&
+        stoppedReels(events).some((r) => !!r.metric.mark);
+    }),
+    termRecipe('detail', 8, (view, state, events) => {
+      // プロの選手のスピンの直後で、伸びの倍率の内訳に 1.0 でない行がいちばん多い（成長型・ジムと序列・先輩・モード・怪我・
+      // 年齢・信頼の7行。接待、先輩3人）。成長型は判明している。「伸び×」を押して内訳を開いた見た目（detail）
+      return view.career.classKey !== 'highschool' && view.boxer.growthType !== null && partsOff(events).length >= DETAIL_ROWS;
+    }, { mode: 'easy', seniors: 3, detail: true }),
+    {
+      // 高1春の最初のスピンの直後（成長型がまだ判明していない）。内訳を開いた見た目。成長型の行は「？」
+      // （T-210 で足した見本。practice と同じ選手）
+      screen: 'practice',
+      preset: 'detail-unknown',
+      seed: 8,
+      mode: 'normal',
+      steps: TO_GYM.concat([{ type: 'chooseGym', gym: 'town' }, { type: 'next' }, { type: 'spin' }]),
+      stop: { phase: 'term' },
+      detail: true,
+      expect: (view, events) => {
+        if (view.boxer.growthType !== null) return '成長型が判明している';
+        if (!eventOf(events, 'growthDetail')) return 'スピンの直後でない';
+        return true;
+      },
+    },
+    termRecipe('nofight', 7, (view, state, events) => {
+      // 試合が組まれなかった期のスピンの直後（シード7：中傷の次の期で、怪我で休んだ）
+      const fight = eventOf(events, 'fightResult');
+      return !!fight && fight.result === 'noFight' && hasStopped(events);
+    }),
+    termRecipe('lottery', 3, (view, state, events) => {
+      // 出稽古ジムの大当たりの期のスピンの直後（大当たりなので、ドパゾーンにも入る）
+      const lottery = eventOf(events, 'gymLottery');
+      return !!lottery && lottery.key === 'jackpot' && hasStopped(events);
+    }, { gym: 'nomad' }),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -733,7 +811,7 @@
     }
     const view = E.view(state);
     const picks = typeof recipe.picks === 'function' ? recipe.picks(view, state) : null;
-    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: recipe.armed || null };
+    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks, armed: recipe.armed || null, detail: !!recipe.detail };
   }
 
   function check(recipe, out) {
@@ -765,6 +843,7 @@
     game.seniorPicks = out.picks ? out.picks.slice() : null;
     game.gymArmed = out.armed;
     game.showing = null;
+    game.practiceDetail = out.detail;
     return true;
   }
 

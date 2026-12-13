@@ -448,7 +448,7 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | 宿題（PO、2026-12-13。T-205 の回に含める） | K8：能力名・項目名が12px のままの所を13px（`--fs-label`）にして `data-label` を付ける（T-204 の qa が見つけた：`create` のスタイルの「+5 パンチ力・タフネス」、`created` の「リーチ 166cm」、特殊能力の種類の札「レア・特殊能力・マイナス」）。dev-ui が T-205 と一緒に直す。`create`・`created` 系の基準画像は T-205 の検証で e2e が更新する。`created:perks` が 360×560 で7px はみ出すのは、created が 560 の画面でないのでそのまま（PO） | dev-ui | 完了（T-205 で） |
 | 宿題（PO、2026-12-13） | `src/ui/selftest-weight.js` の「適性でないのにペナルティなし」は、減量の達人を持つ選手の正しい表示を不合格にする（T-205 の qa が見つけた。いまは見本にないので通る）。減量の達人のときはペナルティがないのが正しい形に直す。次に dev-ui を起動するときに一緒に | dev-ui | 完了（T-206 で） |
 | 宿題（PO、2026-12-13） | `docs/api.md` 7節に、局面 classChange の `view.current` の `left`・`max`・`toLabel`（T-205 で dev-engine が足した）を書く。次に PM を起動するときに | pm | 未着手 |
-| 宿題（PO、2026-12-13。T-206 の dev-ui が挙げた） | エンジン：局面 seniors の `view.choices` に戦績 `record`・作成日 `createdAt`・最高位の表示名 `bestTitleLabel`・特殊能力の label を足す（いま画面が `game.saved` から引き、「国内ランカー」などの言い方を画面が持っている。record.js にも同じ言い方が直書き）。あわせて state の `setupHistory` の写しが局面ごとに `savedList` を丸ごと持つ件（200人で約77万文字）を軽くする。PM が api.md 8節に作成日 `createdAt`（ISO 24文字、UI が足す）を書く。T-216 の前までに（dev-engine → dev-ui の差し替え）。T-207 で足した分：ジムの序列の立場の表示名（エース・二番手・埋もれ）も config か view に（いま画面が持っている）。画面の演出の時間（gymrank が自動で進むまでの 1800ms など）はいま CSS 変数 `--gymrank-auto`。config に置くかを PM が決める。T-209 で足した分：view.condition の hand・retake・classChange・transfer の label（いま画面が「拳の不調」「受け直し」「階級変更」「移籍」を持っている。「拳の不調」は具体的な傷病名ではないので PO が可とした）。api.md 7節に、画面が使っているのに書かれていない view の名前（boxer.agingLabel・weightClassLabel、career.titleLabel・ranked・bestStreak、record.fights）を書く | dev-engine・pm | 未着手 |
+| 宿題（PO、2026-12-13。T-206 の dev-ui が挙げた） | エンジン：局面 seniors の `view.choices` に戦績 `record`・作成日 `createdAt`・最高位の表示名 `bestTitleLabel`・特殊能力の label を足す（いま画面が `game.saved` から引き、「国内ランカー」などの言い方を画面が持っている。record.js にも同じ言い方が直書き）。あわせて state の `setupHistory` の写しが局面ごとに `savedList` を丸ごと持つ件（200人で約77万文字）を軽くする。PM が api.md 8節に作成日 `createdAt`（ISO 24文字、UI が足す）を書く。T-216 の前までに（dev-engine → dev-ui の差し替え）。T-207 で足した分：ジムの序列の立場の表示名（エース・二番手・埋もれ）も config か view に（いま画面が持っている）。画面の演出の時間（gymrank が自動で進むまでの 1800ms など）はいま CSS 変数 `--gymrank-auto`。config に置くかを PM が決める。T-209 で足した分：view.condition の hand・retake・classChange・transfer の label（いま画面が「拳の不調」「受け直し」「階級変更」「移籍」を持っている。「拳の不調」は具体的な傷病名ではないので PO が可とした）。api.md 7節に、画面が使っているのに書かれていない view の名前（boxer.agingLabel・weightClassLabel、career.titleLabel・ranked・bestStreak、record.fights）を書く | T-210 で足した分：growthDetail の parts の key の表示名（成長型、ジムと序列、先輩、モード、怪我、階級変更、移籍、年齢、信頼）、出稽古ジムの当たり年の短い名前（大当たり・ふつう・外れ）、fightResult の noFight の reason（buried・injury・hand・retake）の言い方を config に。PM：api.md 6節の growthDetail の説明（「ゾーン、半減、上限」が parts にない）を直す。M5 で見る：成長型が判明する前でも parts.total に成長型の倍率が入っていて、割り算で型が推せる（PO は小さい漏れとして M2 では直さない） | dev-engine・pm | 未着手 |
 | T-203 | 進行の土台（エンジンの状態を持つ、phase で画面を選ぶ）とモード選択 | dev-ui | 完了 |
 | T-204 | 見本の仕組みと、選手作成（入力・抽選の結果） | dev-ui | 完了 |
 | T-205 | 階級選択と、階級の変更 | dev-ui | 完了 |
@@ -678,6 +678,9 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | `practice:detail` | プロの選手が「伸び×」を押して内訳を開いた | 内訳の行（ジムと序列、成長型、年齢など）と合計。閉じるボタン |
 | `practice:nofight` | 試合が組まれなかった期のスピンの直後 | 「今期は試合なし」と理由 |
 | `practice:lottery` | 出稽古ジムの大当たりの期 | 当たり年の知らせ（「大当たり」と練習の倍率） |
+| `practice:detail-unknown` | 成長型が判明する前（高1秋）に内訳を開いた（PO が足した、2026-12-13。完了条件3 の「？」は高校の期にしか出ないため） | 成長型の行が「？」。閉じるボタン |
+
+- PO の決定（2026-12-13）：完了条件4 の言い方は「今期は試合なし」ではなく「試合なし」＋理由にする（スピンのあと帯は次の期へ進むので、「今期」はこれから回す期と紛れる。帯の「今期は試合なし」は次の期の予告としてそのまま）
 
 #### T-211 試合（dev-ui）
 

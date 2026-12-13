@@ -13,7 +13,26 @@
 // - 「自分でやめる」（T-209 の完了条件5）：actions に quit があるときだけ。上の帯の1・2行目の右（画面のいちばん上の段。
 //   いちばん下の「スピン」から離す。K7）に置き、2回押し（parts.confirmButton）。2回目で quit を送り、結果カード
 //   （T-215 までは「準備中」）へ。2行の文字（「自分で／やめる」）にして、帯の高さをほとんど増やさない
-// - 「伸び×」（完了条件4）：growthDetail の parts.total。押して開く内訳は T-210
+// - 「伸び×」（完了条件4）：growthDetail の parts.total。押すと内訳が開く（T-210 の完了条件3。下）
+//
+// T-210（リールまわりの状態。企画書2節「リールの見せ方」「ドパゾーン」、6節「出稽古ジムの当たり年」、7節、17節の U4・V6）
+// - 計測のない期（reelStopped の metric.text が null。埋もれの期と試合のない期）：計測の数字を出さず、小さな字で metric.label
+//   （「自主練」）、大きな字の所に役の格の名前（metric.tierLabel）と印（metric.mark）を出す（例「自主練 特大！」）。伸びは出す
+// - 「伸び×」の段（リールと能力一覧のあいだ）の左に、その期の知らせを札で並べる（どれも帯の高さを増やさない。
+//   収まらないときだけ2行に折れる）：
+//     ドパゾーン（view.zone.active）    「ドパゾーン」の札。あわせてリールの枠の色を変える（.practice-reels[data-zone]）
+//     出稽古ジムの当たり年（gymLottery） 「大当たり 練習×1.8」など。当たり年の名前は TEXT.lottery（config にない。報告に書いた）、
+//                                       倍率は gymLottery の training。くわしい言い方（label）は title に入れる
+//     試合なし（fightResult の result が noFight） 「試合なし」の札と理由（TEXT.noFightReason。reason から引く）。
+//       帯の「今期は試合なし」（view.condition の noFight。これから回す期の知らせ）と分けるため、こちらには「今期」を付けない
+//       （スピンが返したイベントは、帯が次の期に進んだあとも前の期の結果としてリールのまわりに残るので、「今期」と書くと
+//       これから回す期のことに読めてしまう。リール・「伸び×」と同じく、直前のスピンの結果として出す）
+// - 「伸び×」はボタン（data-action="detail"）。見た目は22pxの札のまま、上下の負の余白でタップ域を44px にする（段の高さを
+//   増やさない。360×560 に収めるため）。押すと内訳がリールの上に重なって開き（.practice-detail）、もう一度押すか「閉じる」で
+//   閉じる。開いているかは進行の game.practiceDetail（画面だけの状態。見本 practice:detail が入れる。スピンで閉じる）。
+//   内訳の行は growthDetail の parts のうち 1.0 でないもの（並びは TEXT.partOrder）と合計（parts.total）。
+//   成長型が判明する前（view.boxer.growthType が null）は、成長型の行をいつも出し、倍率の代わりに「？」を出す
+//   （1.0 のときだけ行を消すと、消えたことで成長型が分かってしまうため）。行の名前は TEXT.parts（config にない。報告に書いた）
 // - 能力一覧（完了条件5）：view.abilities の value・rank・delta（差が 0 なら出さない）。delta が負の能力には DOWN の印
 //   （T-209 の完了条件3）を、差の上に重ねて出す
 // - スピン（完了条件6）：spin を送り（game.send の stay。画面はまだ移らない）、止まったリールを見せる。
@@ -40,6 +59,27 @@
     // 帯の右に2行で置く（幅320で帯の1・2行目と並べて収めるため）。2回目を押すまで何も起きない
     quit: '自分で\nやめる',
     quitArmed: '本当に\nやめる',
+    // T-210
+    zone: 'ドパゾーン',
+    noFight: '試合なし',
+    noFightReason: { buried: '埋もれで組まれず', injury: '怪我で休養', hand: BAND.condition.hand + 'で休養', retake: 'プロテストの受け直し' },
+    lottery: { jackpot: '大当たり', normal: 'ふつう', miss: '外れ' },
+    lotteryRate: (name, r) => name + ' 練習×' + r,
+    detailHead: '伸びの内訳',
+    detailClose: '閉じる',
+    detailTotal: '合計',
+    partOrder: ['growthType', 'gym', 'seniors', 'mode', 'injury', 'classChange', 'transfer', 'age', 'trust'],
+    parts: {
+      growthType: '成長型',
+      gym: 'ジムと序列',
+      seniors: '先輩',
+      mode: 'モード',
+      injury: '怪我',
+      classChange: '階級変更',
+      transfer: '移籍',
+      age: '年齢',
+      trust: '信頼',
+    },
   };
 
   // 伸び（+N）。表示のためだけに小数1桁で丸める（整数なら小数を付けない）
@@ -58,16 +98,44 @@
     return d > 0 ? '+' + d : '−' + Math.abs(d);
   }
 
-  // 最後の操作が返したイベントから、能力ごとの reelStopped と growthDetail を引く
+  // 最後の操作が返したイベントから、能力ごとの reelStopped と growthDetail、出稽古ジムの当たり年（gymLottery）、
+  // 試合のない期（fightResult の result が noFight）を引く
   function spinResult(events) {
     const reels = {};
     let detail = null;
+    let lottery = null;
+    let noFight = null;
     (events || []).forEach((e) => {
       if (!e) return;
       if (e.type === 'reelStopped') reels[e.ability] = e;
       if (e.type === 'growthDetail') detail = e;
+      if (e.type === 'gymLottery') lottery = e;
+      if (e.type === 'fightResult' && e.result === 'noFight') noFight = e;
     });
-    return { reels, detail, stopped: Object.keys(reels).length > 0 };
+    return { reels, detail, lottery, noFight, stopped: Object.keys(reels).length > 0 };
+  }
+
+  // 内訳の行（T-210 の完了条件3）：parts のうち 1.0 でないもの（TEXT.partOrder の並び。知らない名前は後ろに）。
+  // 成長型が判明する前（growthKnown が false）は、成長型の行をいつも出し、値を null（「？」）にする
+  function detailRows(parts, growthKnown) {
+    const p = parts || {};
+    const keys = TEXT.partOrder.concat(Object.keys(p).filter((k) => k !== 'total' && TEXT.partOrder.indexOf(k) < 0));
+    const rows = [];
+    keys.forEach((k) => {
+      if (typeof p[k] !== 'number') return;
+      if (k === 'growthType' && !growthKnown) {
+        rows.push({ key: k, label: TEXT.parts[k], value: null });
+        return;
+      }
+      if (p[k] === 1) return;
+      rows.push({ key: k, label: TEXT.parts[k] || k, value: p[k] });
+    });
+    return rows;
+  }
+
+  // 倍率の表示（「×1.1」。値が null なら「？」）
+  function timesText(v) {
+    return v === null ? TEXT.unknown : '×' + rateText(v);
   }
 
   // 指標名を、句の境目でだけ折れるように入れる（T-208 の qa の気づき「サンドバッ／グ衝撃値」）。
@@ -114,7 +182,7 @@
     return node;
   }
 
-  ui.practiceText = { TEXT, growthText, rateText, deltaText, spinResult, phraseBreaks };
+  ui.practiceText = { TEXT, growthText, rateText, deltaText, spinResult, phraseBreaks, detailRows, timesText };
 
   function render(root, ctx) {
     const P = ui.parts;
@@ -165,7 +233,22 @@
         name.setAttribute('data-label', '');
         name.setAttribute('data-nowrap', '');
         reel.appendChild(name);
-        if (ev && ev.metric) {
+        if (ev && ev.metric && ev.metric.text === null) {
+          // 計測のない期（埋もれ・試合のない期。企画書 V6）：「自主練」と役の格の名前と印。伸びは出す
+          reel.setAttribute('data-no-metric', '');
+          const lb = P.el('span', 'preel-metric-label', ev.metric.label);
+          lb.setAttribute('data-metric-label', '');
+          reel.appendChild(lb);
+          const tier = P.el('span', 'preel-metric preel-tier', (ev.metric.tierLabel || '') + (ev.metric.mark || ''));
+          tier.setAttribute('data-tier-label', '');
+          tier.setAttribute('data-nowrap', '');
+          reel.appendChild(tier);
+          const gr = P.el('span', 'preel-growth');
+          gr.setAttribute('data-growth', '');
+          gr.setAttribute('data-nowrap', '');
+          gr.appendChild(P.el('span', 'preel-growth-num', growthText(ev.growth)));
+          reel.appendChild(gr);
+        } else if (ev && ev.metric) {
           reel.appendChild(fillPhrases(P.el('span', 'preel-metric-label'), ev.metric.label));
           const num = P.el('span', 'preel-metric', ev.metric.text);
           num.setAttribute('data-metric', '');
@@ -193,16 +276,108 @@
       });
       reels.appendChild(line);
     });
+    // ドパゾーン中（T-210 の完了条件2）：リールの枠の色を変える（札は下の段）
+    const zone = !!(view.zone && view.zone.active);
+    if (zone) reels.setAttribute('data-zone', '');
     page.appendChild(reels);
 
-    // ---- 「伸び×」（スピンのあとだけ） ----
+    // ---- 「伸び×」の段：左にその期の知らせ（ドパゾーン・当たり年・試合なし）、右に「伸び×」（スピンのあとだけ） ----
     const rateRow = P.el('div', 'practice-rate-row');
+    const notes = P.el('div', 'practice-notes');
+    if (zone) {
+      const z = P.el('span', 'pnote pnote-zone', TEXT.zone);
+      z.setAttribute('data-zone', '');
+      z.setAttribute('data-label', '');
+      z.setAttribute('data-nowrap', '');
+      notes.appendChild(z);
+    }
+    if (result.lottery) {
+      const name = TEXT.lottery[result.lottery.key] || result.lottery.label;
+      const lt = P.el('span', 'pnote pnote-lottery', TEXT.lotteryRate(name, rateText(result.lottery.training)));
+      lt.setAttribute('data-lottery', result.lottery.key);
+      lt.setAttribute('data-label', '');
+      lt.setAttribute('data-nowrap', '');
+      lt.title = result.lottery.label || '';
+      notes.appendChild(lt);
+    }
+    if (result.noFight) {
+      const nf = P.el('span', 'pnote-nofight');
+      nf.setAttribute('data-nofight', result.noFight.reason || '');
+      nf.setAttribute('data-nowrap', '');
+      const chip = P.el('span', 'pnote pnote-nofight-head', TEXT.noFight);
+      chip.setAttribute('data-label', '');
+      nf.appendChild(chip);
+      const why = TEXT.noFightReason[result.noFight.reason];
+      if (why) nf.appendChild(P.el('span', 'pnote-reason', why));
+      notes.appendChild(nf);
+    }
+    rateRow.appendChild(notes);
+
+    let detailPanel = null;
     if (result.detail && result.detail.parts && typeof result.detail.parts.total === 'number') {
-      const rate = P.el('span', 'practice-rate', TEXT.rate + rateText(result.detail.parts.total));
-      rate.setAttribute('data-growth-total', String(result.detail.parts.total));
-      rate.setAttribute('data-label', '');
-      rate.setAttribute('data-nowrap', '');
+      const parts = result.detail.parts;
+      const rate = P.button('practice-rate', '');
+      rate.setAttribute('data-action', 'detail');
+      rate.setAttribute('data-growth-total', String(parts.total));
+      rate.setAttribute('aria-haspopup', 'true');
+      const face = P.el('span', 'practice-rate-face', TEXT.rate + rateText(parts.total));
+      face.setAttribute('data-label', '');
+      face.setAttribute('data-nowrap', '');
+      rate.appendChild(face);
       rateRow.appendChild(rate);
+
+      // 内訳（リールの上に重ねる。開いていないときは hidden）
+      detailPanel = P.el('div', 'practice-detail');
+      detailPanel.setAttribute('data-detail', '');
+      detailPanel.setAttribute('role', 'dialog');
+      const head = P.el('div', 'pdetail-head');
+      const ttl = P.el('span', 'pdetail-title', TEXT.detailHead);
+      ttl.setAttribute('data-label', '');
+      ttl.setAttribute('data-nowrap', '');
+      head.appendChild(ttl);
+      const close = P.button('btn-sub pdetail-close', TEXT.detailClose);
+      close.setAttribute('data-action', 'detail-close');
+      head.appendChild(close);
+      detailPanel.appendChild(head);
+      const list = P.el('div', 'pdetail-rows');
+      detailRows(parts, view.boxer && view.boxer.growthType !== null && view.boxer.growthType !== undefined).forEach((r) => {
+        const row = P.el('div', 'pdetail-row');
+        row.setAttribute('data-part', r.key);
+        const n = P.el('span', 'pdetail-name', r.label);
+        n.setAttribute('data-label', '');
+        n.setAttribute('data-nowrap', '');
+        row.appendChild(n);
+        const val = P.el('span', 'pdetail-value' + (r.value === null ? ' is-unknown' : ''), timesText(r.value));
+        val.setAttribute('data-part-value', '');
+        val.setAttribute('data-nowrap', '');
+        row.appendChild(val);
+        list.appendChild(row);
+      });
+      detailPanel.appendChild(list);
+      const total = P.el('div', 'pdetail-row pdetail-total');
+      total.setAttribute('data-part', 'total');
+      const tn = P.el('span', 'pdetail-name', TEXT.detailTotal);
+      tn.setAttribute('data-label', '');
+      tn.setAttribute('data-nowrap', '');
+      total.appendChild(tn);
+      const tv = P.el('span', 'pdetail-value', timesText(parts.total));
+      tv.setAttribute('data-part-value', '');
+      tv.setAttribute('data-nowrap', '');
+      total.appendChild(tv);
+      detailPanel.appendChild(total);
+      reels.appendChild(detailPanel);
+
+      const setOpen = (open) => {
+        game.practiceDetail = !!open;
+        if (open) detailPanel.removeAttribute('hidden');
+        else detailPanel.setAttribute('hidden', '');
+        rate.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) reels.setAttribute('data-detail-open', '');
+        else reels.removeAttribute('data-detail-open');
+      };
+      rate.addEventListener('click', () => setOpen(detailPanel.hasAttribute('hidden')));
+      close.addEventListener('click', () => setOpen(false));
+      setOpen(!!game.practiceDetail);
     }
     page.appendChild(rateRow);
 

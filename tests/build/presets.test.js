@@ -66,6 +66,12 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'practice:undefeated',
     'practice:decline',
     'practice:hurt',
+    'practice:buried',
+    'practice:zone',
+    'practice:detail',
+    'practice:detail-unknown',
+    'practice:nofight',
+    'practice:lottery',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -78,7 +84,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('seniors')), ['three', 'full']);
   assert.deepEqual(plain(P.names('gym')), ['special', 'confirm', 'town-confirm']);
   assert.deepEqual(plain(P.names('gymrank')), ['second', 'buried']);
-  assert.deepEqual(plain(P.names('practice')), ['stopped', 'ranker', 'champion', 'undefeated', 'decline', 'hurt']);
+  assert.deepEqual(plain(P.names('practice')), ['stopped', 'ranker', 'champion', 'undefeated', 'decline', 'hurt', 'buried', 'zone', 'detail', 'detail-unknown', 'nofight', 'lottery']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -393,10 +399,93 @@ test('練習の見本（T-209）：ランカー・王者・無敗・劣化・軽
   assert.equal(hurt.view.condition[0].note, undefined, '怪我の具体的な言い方は view にない');
 });
 
-test('練習の指標名の折れる所（T-208 の qa の気づき）：字の種類が変わる所で、語の途中では折らない', () => {
-  const sandbox = { console, Dopa: { ui: { registerScreen() {}, band: { TEXT: {} } } } };
+// 練習の画面のファイル（DOM に触らない部分 ui.practiceText）を読む。帯の言い方（band.js）を先に読む
+function loadPracticeText() {
+  const sandbox = { console, Dopa: { ui: { registerScreen() {} } } };
   sandbox.globalThis = sandbox;
-  vm.runInContext(fs.readFileSync(path.join(UI_DIR, 'screen-practice.js'), 'utf8'), vm.createContext(sandbox));
+  const context = vm.createContext(sandbox);
+  for (const name of ['band.js', 'screen-practice.js']) {
+    vm.runInContext(fs.readFileSync(path.join(UI_DIR, name), 'utf8'), context, { filename: name });
+  }
+  return sandbox.Dopa.ui.practiceText;
+}
+
+test('練習の見本（T-210）：埋もれ・ドパゾーン・内訳・試合なし・当たり年', () => {
+  const run = (preset) => P.run(P.find('practice', preset));
+  const reelsOf = (out) => out.events.filter((e) => e.type === 'reelStopped');
+  const eventOf = (out, type) => out.events.find((e) => e.type === type) || null;
+
+  const buried = run('buried');
+  assert.equal(buried.view.phase, 'term');
+  assert.notEqual(buried.view.career.classKey, 'highschool', 'practice:buried はプロ');
+  assert.equal(buried.view.gym.key, 'rich', 'practice:buried は金満ジム');
+  assert.equal(reelsOf(buried).length, Dopa.config.abilityKeys.length, 'practice:buried はスピンの直後');
+  assert.ok(reelsOf(buried).every((r) => r.metric.text === null && r.metric.label === Dopa.config.reelMetrics.noMetricLabel), '7本とも計測の数字がなく「自主練」');
+  assert.ok(reelsOf(buried).some((r) => r.metric.mark), '印のつく役（大以上）を含む');
+  assert.notEqual(eventOf(buried, 'fightResult').result, 'noFight', 'practice:buried は試合のあった埋もれの期（試合なしと分ける）');
+  assert.ok(reelsOf(buried).some((r) => r.growth > 0), '伸びが出ている');
+
+  const zone = run('zone');
+  assert.equal(zone.view.zone.active, true, 'practice:zone はドパゾーン中');
+  assert.notEqual(zone.view.career.classKey, 'highschool');
+  assert.equal(reelsOf(zone).length, Dopa.config.abilityKeys.length, 'practice:zone はスピンの直後');
+  assert.equal(eventOf(zone, 'gymLottery'), null, 'practice:zone は出稽古ジムの大当たりではない');
+
+  const detail = run('detail');
+  assert.equal(detail.detail, true, 'practice:detail は内訳を開いた見た目');
+  assert.notEqual(detail.view.career.classKey, 'highschool', 'practice:detail はプロ');
+  assert.notEqual(detail.view.boxer.growthType, null, 'practice:detail は成長型が判明している');
+  const parts = eventOf(detail, 'growthDetail').parts;
+  const off = Object.keys(parts).filter((k) => k !== 'total' && parts[k] !== 1);
+  assert.ok(off.length >= 7, '内訳の行が7行以上: ' + off.join(','));
+  for (const k of ['growthType', 'gym', 'age']) assert.ok(off.includes(k), '内訳に ' + k + ' の行がある');
+
+  const unknown = run('detail-unknown');
+  assert.equal(unknown.detail, true);
+  assert.equal(unknown.view.boxer.growthType, null, 'practice:detail-unknown は成長型が判明する前');
+  assert.ok(eventOf(unknown, 'growthDetail'), 'practice:detail-unknown はスピンの直後');
+  assert.equal(run('stopped').detail, false, 'ほかの見本は内訳を閉じている');
+
+  const nofight = run('nofight');
+  const nf = eventOf(nofight, 'fightResult');
+  assert.equal(nf.result, 'noFight', 'practice:nofight は試合が組まれなかった期');
+  assert.ok(nf.reason, '理由がある');
+  assert.ok(reelsOf(nofight).every((r) => r.metric.text === null), '試合のない期は計測の数字を出さない（企画書 V6）');
+
+  const lottery = run('lottery');
+  assert.equal(lottery.view.gym.key, 'nomad', 'practice:lottery は出稽古ジム');
+  const lt = eventOf(lottery, 'gymLottery');
+  assert.equal(lt.key, 'jackpot', 'practice:lottery は大当たりの期');
+  assert.ok(lt.training > 1, '練習の倍率が上がる');
+  assert.equal(reelsOf(lottery).length, Dopa.config.abilityKeys.length, 'practice:lottery はスピンの直後');
+});
+
+test('練習の伸びの内訳の行（T-210 の完了条件3）：1.0 でないものだけ。成長型が判明する前は成長型の行が「？」', () => {
+  const R = loadPracticeText();
+  const parts = { growthType: 1.0, gym: 1.1, seniors: 1, mode: 1, injury: 0.7, classChange: 1, transfer: 1, age: 1, trust: 1, total: 0.77 };
+  assert.deepEqual(plain(R.detailRows(parts, true).map((r) => r.key)), ['gym', 'injury'], '判明したあとは 1.0 の成長型を出さない');
+  const before = plain(R.detailRows(parts, false));
+  assert.deepEqual(before.map((r) => r.key), ['growthType', 'gym', 'injury'], '判明する前は 1.0 でも成長型の行を出す');
+  assert.equal(before[0].value, null);
+  assert.equal(R.timesText(null), R.TEXT.unknown, '値のない行は「？」');
+  assert.equal(R.timesText(1.1), '×1.1');
+  assert.equal(R.timesText(0.85), '×0.85');
+  // 知らない名前の倍率も落とさない（後ろに並べる）
+  assert.deepEqual(plain(R.detailRows({ gym: 1.1, extra: 0.9, total: 0.99 }, true).map((r) => r.key)), ['gym', 'extra']);
+  // 行の名前は全部の倍率にある
+  for (const k of R.TEXT.partOrder) assert.ok(R.TEXT.parts[k], k + ' の行の名前');
+  // 試合のない期の理由（engine の reason）と、当たり年の名前（config の nomad の lottery の key）は全部に言い方がある
+  for (const reason of ['buried', 'injury', 'hand', 'retake']) assert.ok(R.TEXT.noFightReason[reason], reason + ' の言い方');
+  const nomad = Dopa.config.gyms.find((g) => g.key === 'nomad');
+  for (const l of nomad.lottery) assert.ok(R.TEXT.lottery[l.key], l.key + ' の言い方');
+});
+
+test('練習の指標名の折れる所（T-208 の qa の気づき）：字の種類が変わる所で、語の途中では折らない', () => {
+  const sandbox = { console, Dopa: { ui: { registerScreen() {} } } };
+  sandbox.globalThis = sandbox;
+  const context = vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(UI_DIR, 'band.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(UI_DIR, 'screen-practice.js'), 'utf8'), context);
   const breaks = (t) => sandbox.Dopa.ui.practiceText.phraseBreaks(t).join('|');
   assert.equal(breaks('サンドバッグ衝撃値'), 'サンドバッグ|衝撃値');
   assert.equal(breaks('10秒間のパンチ数'), '10秒間の|パンチ数');
