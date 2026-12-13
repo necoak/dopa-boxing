@@ -10,7 +10,7 @@
 //   いちばん下：「防衛戦に出る」（主ボタン）。2回押しは、1つを確かめの見た目にすると、ほかの確かめは元に戻す
 // - 【動き】（完了条件3）：どの操作も titleAction を送り、進行（src/ui/game.js）が返った phase で画面を選ぶ。
 //   防衛 → 次の期（practice）。返上して上へ → 次の期（practice。その期が王座戦）。階級を変える → classchange。
-//   勇退 → result（T-215 で勇退の画面。いまは「準備中」）
+//   勇退 → result（結果カードの前に勇退の画面 honor。T-215）
 // - 見本 titlechoice:confirm は「勇退する」を1回押した見た目（進行の game.titleArmed に 'retire'。画面だけの状態）
 
 (function (global) {

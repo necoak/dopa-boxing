@@ -95,6 +95,12 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'advice:last',
     'advice:hopeless',
     'advice:champion',
+    'honor',
+    'result',
+    'result:plain',
+    'result:stop',
+    'result:protest',
+    'result:long',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -116,6 +122,8 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('transfer')), []);
   assert.deepEqual(plain(P.names('titlechoice')), ['three', 'confirm']);
   assert.deepEqual(plain(P.names('advice')), ['last', 'hopeless', 'champion']);
+  assert.deepEqual(plain(P.names('honor')), []);
+  assert.deepEqual(plain(P.names('result')), ['plain', 'stop', 'protest', 'long']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -754,4 +762,34 @@ test('引退勧告と王座の選択の言い方（T-214）：せりふは5種�
   assert.equal(ui.titlechoiceText.pct(0), '0%');
   assert.equal(ui.adviceText.rate(1), '1.0');
   assert.equal(ui.adviceText.rate(0.729), '0.73');
+});
+
+test('勇退と結果カードの見本（T-215）：終わり方ごとに狙った選手に届く', () => {
+  const get = (screen, preset) => P.run(P.find(screen, preset));
+  const titles = Dopa.config.career.titles.map((t) => t.key);
+  const honor = get('honor', null);
+  assert.equal(honor.view.ending, 'honorable');
+  assert.ok(honor.events.some((e) => e.type === 'retired' && e.ending === 'honorable'), '最後の操作に勇退の retired がある');
+  assert.ok(titles.includes(honor.view.result.bestTitle), '王座経験者');
+  const result = get('result', null);
+  assert.deepEqual(plain(result.state), plain(honor.state), 'result は honor と同じ選手（勇退の画面の「次へ」の先）');
+  const pl = get('result', 'plain');
+  assert.equal(pl.view.result.ending, 'advised');
+  assert.ok(!titles.includes(pl.view.result.bestTitle), '王座に届いていない');
+  const stop = get('result', 'stop');
+  assert.equal(stop.view.result.ending, 'doctorStop');
+  assert.equal(stop.view.result.saved, false);
+  assert.deepEqual(plain(stop.state), plain(get('injury', 'stop').state), 'injury:stop と同じ選手');
+  const pt = get('result', 'protest');
+  const ev = pt.events.filter((e) => e.type === 'proTestResult').pop();
+  assert.equal(pt.view.result.ending, 'proTestFailed');
+  assert.equal(ev.attempts, Dopa.config.career.proTest.maxAttempts, '受けられる回数を使い切った');
+  assert.equal(ev.total, pt.view.result.total, '最後の総合は view.result.total と同じ');
+  assert.equal(pt.view.result.record.fights, 0, 'プロの戦績がない');
+  const long = get('result', 'long');
+  const r = long.view.result;
+  assert.equal(r.name, P.LONG_NAME, '8文字の名前（?name=long がなくても）');
+  assert.ok(r.nickname && r.titles.length === Dopa.config.result.maxTitles && r.perks.length >= 3, '二つ名、称号3つ、特殊能力3つ以上');
+  assert.ok(r.gymHistory.length >= 2 || r.classHistory.length >= 2, '移籍か階級の変更の履歴');
+  assert.ok(r.genius && r.mode !== Dopa.config.modes[0].key, '天才型と作成モードの印が出る');
 });

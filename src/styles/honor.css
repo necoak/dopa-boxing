@@ -1,0 +1,28 @@
+/* 勇退の画面（T-215）。形は notice.css。金色の札（ベルト・王座の色）で、花道の静かな晴れやかさを出す */
+
+.honor-name {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: var(--fs-head);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.honor .notice-stamp {
+  margin-top: 8px;
+  padding: 6px 40px;
+  font-size: 40px;
+}
+
+.notice-stamp-honor {
+  border-color: var(--gold);
+  background: #fbf3e2;
+  color: var(--gold);
+  box-shadow: 0 0 0 4px #fbf3e2, 0 0 0 6px #e6cf9c;
+}
+
+.honor .notice-facts {
+  margin-top: 16px;
+  border-color: #e6cf9c;
+}

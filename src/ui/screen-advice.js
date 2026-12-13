@@ -15,7 +15,7 @@
 // - ボタン（完了条件4）：「引退する」（上の段、2回押し。answer yes）、「断って続ける」（主ボタン、いちばん下。answer no）。
 //   次に断るとジムを離れるときは、主ボタンの文字を「断ってジムを離れる」にする
 // - 【動き】（完了条件6）：進行（src/ui/game.js）が返った phase で画面を選ぶ。断る → 次の画面（3回目はジムを離れて result）。
-//   引退する → result（王者への勧告では ending が honorable。T-215 で勇退の画面。いまは「準備中」）
+//   引退する → result（王者への勧告では ending が honorable。結果カードの前に勇退の画面 honor。T-215）
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});

@@ -42,8 +42,11 @@
 //                           入れ、画面が開け閉めするたびに書く。捨てるときは showing と同じ（スピンで閉じる）
 //   game.stopSeen          ドクターストップの知らせ（怪我の知らせの画面の重傷の形。T-213）を見せ終えた state（エンジンの外の、画面だけの状態）。
 //                           局面が result で、最後の操作のイベントに ending が doctorStop の retired があれば、go() は結果カードの前に
-//                           怪我の知らせ（injury）を出す。その画面の「次へ」がこれにいまの state を入れて go() を呼ぶと、結果カードへ移る。
+//                           怪我の知らせ（injury）を出す。その画面の「次へ」がこれにいまの state を入れて go() を呼ぶと、結果カード（T-215）へ移る。
 //                           send・新しい state・タイトルへ戻るときに捨てる
+//   game.honorSeen         勇退の画面（T-215）を見せ終えた state（エンジンの外の、画面だけの状態）。局面が result で、最後の操作の
+//                           イベントに ending が honorable の retired があれば、go() は結果カードの前に勇退の画面（honor）を出す。
+//                           その画面の「次へ」がこれにいまの state を入れて go() を呼ぶと、結果カードへ移る。捨てるときは stopSeen と同じ
 //   game.peek(action)       action を試しにかけた state の view を返す（state は変えない。apply は渡した state を書き換えない）。
 //                           はじかれたら null。先輩選択の「合計 +N%」に使う（docs/api.md 7節 E3）
 //
@@ -133,6 +136,7 @@
     fightShowing: null,
     practiceDetail: false,
     stopSeen: null,
+    honorSeen: null,
 
     // 新しい state を作る（シードは ?seed= か、作るたびに新しく）
     newState() {
@@ -148,6 +152,7 @@
       game.fightShowing = null;
       game.practiceDetail = false;
       game.stopSeen = null;
+      game.honorSeen = null;
       return game.state;
     },
 
@@ -193,6 +198,7 @@
       game.fightShowing = null;
       game.practiceDetail = false;
       game.stopSeen = null;
+      game.honorSeen = null;
       if (!(opts && opts.stay)) game.go();
       return { ok: true, events };
     },
@@ -222,6 +228,7 @@
       game.fightShowing = null;
       game.practiceDetail = false;
       game.stopSeen = null;
+      game.honorSeen = null;
       ui.show('title');
     },
 
@@ -234,6 +241,11 @@
       // ドクターストップ（T-213）：結果カードの前に、怪我の知らせ（重傷の形）を1回だけ出す
       if (phase === 'result' && game.stopSeen !== game.state && ui.hasScreen('injury') && ui.injuryText && ui.injuryText.stopOf(game.events)) {
         ui.show('injury');
+        return;
+      }
+      // 勇退（T-215）：結果カードの前に、勇退の画面を1回だけ出す
+      if (phase === 'result' && game.honorSeen !== game.state && ui.hasScreen('honor') && ui.honorText && ui.honorText.honorOf(game.events)) {
+        ui.show('honor');
         return;
       }
       const screen = game.screenOf(phase);

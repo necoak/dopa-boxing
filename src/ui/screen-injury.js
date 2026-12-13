@@ -19,7 +19,7 @@
 //   結果カードの前にこの画面を出す（練習 → 試合の画面のあと）。飾りのない静かな見た目
 //   - 札：retired.label（「ドクターストップ」）。怪我の重さは injury イベントの label（「重傷」）
 //   - ここで引退になること、名鑑に残らないこと（retired.saved が false のとき）
-//   - 「次へ」：進行の game.stopSeen にいまの state を入れて game.go()（結果カードへ。いまは「準備中」）
+//   - 「次へ」：進行の game.stopSeen にいまの state を入れて game.go()（結果カードへ。T-215）
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});

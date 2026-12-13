@@ -1,0 +1,346 @@
+/* 結果カードの画面（T-215）。
+   画面の高さを表示領域に合わせ、中身（.rc-body。.scroll）だけを中で縦に動かす。上の行と下のボタン2つは動かない
+   （「縦」が○の画面。docs/backlog.md M2「画面の名前」）。経歴を能力より上に置く */
+
+#app[data-screen="result"] {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screen.result {
+  min-height: 0;
+}
+
+.rc-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  margin: 4px 0 0;
+  padding: 0 2px 10px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---- 名前と二つ名、印、終わり方 ---- */
+.rc-head {
+  margin: 8px 0 0;
+  padding: 8px 10px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fafbfc;
+}
+
+.rc-marks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.rc-marks-fill {
+  flex: 1;
+}
+
+.rc-nick {
+  color: var(--gold);
+  font-size: var(--fs-body);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.rc-name {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.rc-end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+}
+
+.rc-stamp {
+  padding: 2px 12px;
+  border: 2px solid var(--ink-weak);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.rc-stamp-honorable {
+  border-color: var(--gold);
+  background: #fbf3e2;
+  color: var(--gold);
+}
+
+.rc-stamp-doctorStop {
+  border-color: var(--ink);
+  background: none;
+}
+
+.rc-saved {
+  color: var(--win);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rc-saved.is-not {
+  color: var(--ink-weak);
+}
+
+/* ---- 札（印・称号・特殊能力・ランキング） ---- */
+.rc-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--canvas);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.rc-mark-mode {
+  border-color: var(--blue);
+  background: #eef3fa;
+  color: var(--blue);
+}
+
+.rc-mark-genius {
+  border-color: var(--gold);
+  background: #f4d27a;
+  color: #4a3300;
+}
+
+.rc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+
+.rc-title {
+  padding: 2px 10px;
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  background: #fbf3e2;
+  color: #6e4b06;
+  font-weight: 800;
+}
+
+.rc-perk.is-rare {
+  border-color: var(--gold);
+  background: #fbf3e2;
+}
+
+.rc-perk.is-minus {
+  border-color: #c9a3a3;
+  background: #f8eeee;
+  color: var(--lose);
+}
+
+.rc-step {
+  padding: 0 7px;
+  font-size: var(--fs-min);
+}
+
+.rc-step.is-title {
+  border-color: var(--gold);
+  background: #fbf3e2;
+  color: #6e4b06;
+}
+
+.rc-step.is-unranked {
+  color: var(--ink-weak);
+}
+
+.rc-step-arrow {
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+}
+
+/* ---- 節 ---- */
+.rc-sec {
+  margin: 12px 0 0;
+}
+
+.rc-sec-head {
+  margin: 0;
+  padding: 0 0 2px;
+  border-bottom: 2px solid var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.rc-facts {
+  margin: 0;
+}
+
+.rc-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px solid #e3e8ee;
+}
+
+.rc-fact dt {
+  flex: none;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.rc-fact dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 6px;
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+
+.rc-fact-item {
+  white-space: nowrap;
+}
+
+.rc-none {
+  margin: 4px 0 0;
+  font-size: var(--fs-label);
+  color: var(--ink-weak);
+}
+
+/* ---- 能力 ---- */
+.rc-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+
+.rc-total-label {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--ink-weak);
+}
+
+.rc-total-value {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.rc-rank {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #e3e8ee;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  text-align: center;
+}
+
+.rc-rank-S { background: #f4d27a; }
+.rc-rank-A { background: #f6c1ca; }
+.rc-rank-B { background: #bcd3ef; }
+
+.rc-abilities {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 12px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rc-ab {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px solid #e3e8ee;
+}
+
+.rc-ab-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rc-ab-value {
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+
+/* ---- 王座戦と防衛戦 ---- */
+.rc-fights {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rc-fight {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0 3px 8px;
+  border-left: 3px solid var(--line);
+  border-bottom: 1px solid #e3e8ee;
+  font-size: var(--fs-label);
+}
+
+.rc-fight.is-win { border-left-color: var(--win); }
+.rc-fight.is-loss { border-left-color: var(--lose); }
+
+.rc-fight-kind {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rc-fight-result {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rc-fight.is-loss .rc-fight-result { color: var(--lose); }
+
+/* ---- 下のボタン2つ（動かない）。上の段に「タイトルへ」、いちばん下に主ボタン ---- */
+.rc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+/* 称号「無念」（ドクターストップ）は飾らない（怪我の知らせの重傷と同じ、静かな見た目） */
+.rc-title[data-title="regret"] {
+  border-color: var(--ink-weak);
+  background: none;
+  color: var(--ink);
+}

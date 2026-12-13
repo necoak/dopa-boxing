@@ -56,6 +56,9 @@
 //                               王座を獲ったあとの選択の画面（T-214。titlechoice:confirm）では、1回押した選択肢の key（'retire'）で、
 //                               load で進行の game.titleArmed に入る
 //
+//   longName: true              名前をいつも LONG_NAME にする（?name=long がなくても。result:long。T-215）。
+//                               名前が空でなければ名前のための乱数は引かないので、シードの進み方は変わらない（docs/api.md 3節）
+//
 // 保存した選手の見本（T-206。docs/backlog.md T-206 の完了条件1・8。D-072）
 //   本物のエンジンを決まったシード（1, 2, 3, …）で引退まで回し、Dopa.save.toRecord で作る（手で書かない）。
 //   作成日（createdAt。ISO 形式の24文字。エンジンは時刻に触らないので UI が足す。M3 の T-302 と同じ形）は決まった日付で、
@@ -371,6 +374,46 @@
     const injury = (events || []).filter((e) => e && e.type === 'injury' && e.effect === 'retire')[0];
     const retired = eventOf(events, 'retired');
     return !!injury && injury.at === 'fight' && !!eventOf(events, 'fightResult') && !!retired && retired.ending === 'doctorStop';
+  }
+
+  // 引退まで進める見本（T-215。勇退と結果カード）：ジム gym に入り、操作を選ぶ関数 pick（省けば advance()）でキャリアを進め、
+  // 局面 result に届いたところで止める。until(view.result, view, events) が狙った状態か。opts.mode はモード（省けば通常）
+  function endRecipe(screen, preset, seed, gym, pick, until, opts) {
+    const o = opts || {};
+    const step = pick || advance();
+    return {
+      screen,
+      preset,
+      seed,
+      mode: o.mode || 'normal',
+      steps: TO_GYM.concat([{ type: 'chooseGym', gym }, { repeat: step, until: (view) => view.phase === 'result', max: o.max || 400 }]),
+      stop: { phase: 'result' },
+      expect: (view, events) => (!!view.result && until(view.result, view, events)) || '狙った状態でない',
+    };
+  }
+
+  // 勇退：王座を獲ったあとの選択で「勇退する」が出たら選ぶ（ほかは advance() と同じ）
+  const retireWhenAble = advance({ titleChoice: 'retire' });
+
+  // 移籍の話を受ける（ほかは advance() と同じ）
+  function acceptTransfer(view, actions, state) {
+    return view.phase === 'transfer' ? { type: 'answer', yes: true } : advance()(view, actions, state);
+  }
+
+  // 引退勧告を受ける（ほかは advance() と同じ）
+  function acceptAdvice(view, actions, state) {
+    return view.phase === 'advice' ? { type: 'answer', yes: true } : advance()(view, actions, state);
+  }
+
+  // 王座の言い方の key（config.career.titles）
+  function titleKeys() {
+    return ((Dopa.config.career || {}).titles || []).map((t) => t.key);
+  }
+
+  // 最後の操作のイベントの retired の ending
+  function retiredEnding(events) {
+    const r = eventOf(events, 'retired');
+    return r ? r.ending : null;
   }
 
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
@@ -908,6 +951,36 @@
       // 30歳を過ぎた王者への勧告（シード2・出稽古ジム）。理由は年齢と体、受ければ勇退、断ってもジムを離れない
       return c.champion === true && c.refusals === 0 && c.leavesIfRefused === false;
     }),
+    // ---- 勇退と、結果カード（T-215） ----
+    endRecipe('honor', null, 1, 'town', retireWhenAble, (r, view, events) => {
+      // 国内王者が勇退を選んだ（シード1・町ジム：titlechoice と同じ選手が「勇退する」を押した。防衛3回、27歳）
+      return r.ending === 'honorable' && retiredEnding(events) === 'honorable' && titleKeys().indexOf(r.bestTitle) >= 0;
+    }),
+    endRecipe('result', null, 1, 'town', retireWhenAble, (r, view, events) => {
+      // 王座経験者が勇退した（honor と同じ選手。勇退の画面の「次へ」の先）
+      return r.ending === 'honorable' && retiredEnding(events) === 'honorable' && titleKeys().indexOf(r.bestTitle) >= 0 && r.titles.length > 0;
+    }),
+    endRecipe('result', 'plain', 20, 'spirit', acceptAdvice, (r) => {
+      // 王座に届かず、引退勧告を受けた（シード20・根性ジム：advice と同じ選手が受けた。最高位は国内ランカー）
+      return r.ending === 'advised' && titleKeys().indexOf(r.bestTitle) < 0 && r.defenses === 0;
+    }),
+    endRecipe('result', 'stop', 23, 'town', null, (r, view, events) => {
+      // ドクターストップ（シード23：injury:stop と同じ選手。名鑑に残らない、称号「無念」）
+      return r.ending === 'doctorStop' && isStop(events) && r.saved === false && r.titles.some((t) => t.key === 'regret');
+    }),
+    endRecipe('result', 'protest', 14, 'nomad', null, (r, view, events) => {
+      // プロテストに3回届かなかった（シード14・出稽古ジム：受け直しを2回して3回目も不合格。プロの戦績なし）
+      const ev = eventOf(events, 'proTestResult');
+      return r.ending === 'proTestFailed' && r.record.fights === 0 && !!ev && ev.passed === false && ev.attempts === 3;
+    }),
+    Object.assign(
+      endRecipe('result', 'long', 21, 'nomad', acceptTransfer, (r) => {
+        // 8文字の名前、二つ名、称号3つ、特殊能力5つ、移籍の履歴（シード21・超接待・出稽古ジム・天才型：移籍の話を受け、
+        // 王座を防衛し続け、勧告を断って36歳の年齢上限まで。いちばん文字が多い）
+        return !!r.nickname && r.titles.length === 3 && r.perks.length >= 3 && r.gymHistory.length >= 2 && r.genius === true && r.mode === 'veryEasy' && r.name === LONG_NAME;
+      }, { mode: 'veryEasy' }),
+      { longName: true }
+    ),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -937,7 +1010,8 @@
   }
 
   function run(recipe, options) {
-    const opts = options || {};
+    const opts = Object.assign({}, options);
+    if (recipe.longName) opts.longName = true;
     const E = engine();
     const saved = typeof recipe.saved === 'function' ? recipe.saved() : recipe.saved || null;
     let state = E.create(saved ? { seed: recipe.seed, saved } : { seed: recipe.seed });
@@ -1016,6 +1090,7 @@
     game.fightShowing = null;
     game.practiceDetail = out.detail;
     game.stopSeen = null;
+    game.honorSeen = null;
     return true;
   }
 
