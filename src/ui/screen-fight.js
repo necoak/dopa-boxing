@@ -7,13 +7,13 @@
 //   titleLost をそのまま出す。数を計算し直さない（K5）。伸びは表示のためだけに丸め、能力ごとに違えば「最小〜最大」で出す
 //   - 種類：fightStarted.label（「6回戦」「国内王座戦」「防衛戦」。アマは大会名「拳聖旗」など）とラウンド数（rounds）。
 //     王座が懸かる試合（titleAtStake）は王座名（階級名つき。config.weightClasses と config.career.titles の label）
-//   - 相手（プロだけ）：名前、スタイル（styleLabel）、強さの言い方（opponent.strength。数字にしない）。防衛戦は「指名挑戦者」
+//   - 相手（プロだけ）：名前、スタイル（styleLabel）、強さの言い方（opponent.strength。数字にしない）。防衛戦は config.labels.defenseOpponent（「指名挑戦者」。L8）
 //   - ラウンドの行（プロだけ）：fightRound の round、own.punches（手数）、opponent.landed（被弾）、ダウン（own.down なら「自分」、
 //     opponent.down なら「相手」）。7本以上は2列（左が前半、右が後半）に分けて、12R でも 360×560 に収める
 //   - 結果：fightResult.label と、終わったラウンド（rounds）。通算の戦績（record）、ランキングの動き（王座の懸からない試合で
 //     rankAfter があるとき。rankDelta の向きで「上昇」「後退」「変わらず」）、伸び（growth）
 //   - 王座：titleWon は「新王者」、titleDefended は「N度目の防衛」、titleLost は「王座を失った」。王座戦に負けたときは「王座に届かず」
-//   - アマ：大会名、結果の段（fightResult.label）、ライセンスの知らせ（fightResult.license があるとき）、伸び。相手とラウンドの行はない
+//   - アマ：大会名、結果の段（fightResult.label）、ライセンスの知らせ（fightResult.license があるとき。言い方は config.labels.licenses。L7）、伸び。相手とラウンドの行はない
 //   - 内部の点数（試合力など）は出さない（K9。アマの fightResult.rounds の相手の数も出さない）
 // - 流れ（完了条件3・4）：練習の画面が、止まったリールを見せ終えたとき（src/ui/screen-practice.js の leave）、最後のスピンの
 //   イベントに試合（fightStarted）があれば、進行の game.fightShowing を立ててこの画面へ移る。試合のない期（noFight）は
@@ -34,7 +34,6 @@
     amateur: 'アマの大会',
     roundsOf: (n) => n + 'R',
     opponent: '相手',
-    challenger: '指名挑戦者',
     strength: '強さ',
     head: { round: 'R', punches: '手数', taken: '被弾', down: 'ダウン' },
     down: { own: '自分', opponent: '相手' },
@@ -52,9 +51,14 @@
     titleLost: '王座を失った',
     titleMissed: '王座に届かず',
     license: 'ライセンス',
-    licenses: { testExempt: 'プロテスト免除', classB: 'B級から始められる', classA: 'A級から始められる' },
     next: '次へ',
   };
+
+  // 画面に出す言い方の置き場（config.labels。docs/api.md 7節 L7・L8）
+  function labels() {
+    const c = Dopa.config;
+    return (c && c.labels) || {};
+  }
 
   // 勝ち・負け・分け（見た目の色を分けるだけ。fightResult.result の名前の終わりで見る）
   function outcomeOf(key) {
@@ -184,7 +188,7 @@
     if (!fight.amateur && s.opponent) {
       const opp = P.el('div', 'fight-opponent');
       opp.setAttribute('data-opponent', '');
-      const oh = P.el('span', 'fight-opp-head', fight.defense ? TEXT.challenger : TEXT.opponent);
+      const oh = P.el('span', 'fight-opp-head', fight.defense ? labels().defenseOpponent : TEXT.opponent);
       oh.setAttribute('data-label', '');
       oh.setAttribute('data-nowrap', '');
       if (fight.defense) oh.setAttribute('data-challenger', '');
@@ -298,7 +302,7 @@
       return dd;
     }
     if (fight.amateur) {
-      if (r.license) fact('license', TEXT.license, TEXT.licenses[r.license] || r.license, 'data-license');
+      if (r.license) fact('license', TEXT.license, (labels().licenses || {})[r.license] || r.license, 'data-license');
     } else if (r.record) {
       const rec = r.record;
       fact('record', TEXT.record, BAND.record(rec) + (rec.w > 0 ? ' ' + TEXT.ko(rec.ko || 0) : ''), 'data-record');

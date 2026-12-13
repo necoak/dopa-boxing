@@ -80,7 +80,13 @@
     var got = cards(ctx.root);
     var bad = [];
     if (got.length !== all.length) bad.push('カードが ' + got.length + '枚（view は ' + all.length + '人）');
-    var perks = C.perkTable(Dopa.config);
+    // 特殊能力の名前と最高位の名前は config から（画面は view.choices の perksDetail・bestTitleLabel を出す。L1・L18）
+    var perks = {};
+    ['talents', 'rare', 'minus'].forEach(function (kind) { (Dopa.config.perks[kind] || []).forEach(function (p) { perks[p.key] = p; }); });
+    function bestName(key) {
+      var t = Dopa.config.career.titles.filter(function (x) { return x.key === key; })[0];
+      return t ? t.label : Dopa.config.career.bestTitleLabels[key === 'ranked' ? 'ranked' : 'none'];
+    }
     var byId = {};
     got.forEach(function (n) { byId[n.getAttribute('data-senior')] = n; });
     all.forEach(function (it) {
@@ -89,10 +95,16 @@
       if (!n) { bad.push(c.id + ' のカードがない'); return; }
       if (q(n, '[data-name]') !== c.name) bad.push(c.id + ' の名前が違う');
       if (q(n, '[data-rank]') !== c.rank) bad.push(c.id + ' の評価ランクが違う');
-      if (q(n, '[data-best]') !== C.bestLabel(Dopa.config, c.bestTitle)) bad.push(c.id + ' の最高位が違う');
-      var r = it.rec && it.rec.record;
-      if (!r) bad.push(c.id + ' の保存の記録がない');
+      if (q(n, '[data-best]') !== bestName(c.bestTitle)) bad.push(c.id + ' の最高位が「' + q(n, '[data-best]') + '」');
+      if (c.bestTitleLabel !== bestName(c.bestTitle)) bad.push(c.id + ' の view の bestTitleLabel が config と違う');
+      // 戦績は view.choices の record。保存の記録（game.saved）とも同じであること（画面は保存の記録を引かない）
+      var r = c.record;
+      var sr = it.rec && it.rec.record;
+      if (!r) bad.push(c.id + ' の view に戦績がない');
       else if (q(n, '[data-record]') !== r.w + '勝' + r.l + '敗' + r.d + '分 ' + r.ko + 'KO') bad.push(c.id + ' の戦績が「' + q(n, '[data-record]') + '」');
+      if (!sr) bad.push(c.id + ' の保存の記録がない');
+      else if (r && [r.w, r.l, r.d, r.ko].join(',') !== [sr.w, sr.l, sr.d, sr.ko].join(',')) bad.push(c.id + ' の view の戦績が保存の記録と違う');
+      if ((it.rec && typeof it.rec.createdAt === 'string' ? it.rec.createdAt : null) !== c.createdAt) bad.push(c.id + ' の view の作成日が保存の記録と違う');
       var shown = Array.prototype.slice.call(n.querySelectorAll('[data-perk]')).map(function (p) { return p.getAttribute('data-perk') + '=' + text(p); });
       var want = (c.perks || []).map(function (k) { return k + '=' + (perks[k] ? perks[k].label : '?'); });
       if (shown.join(',') !== want.join(',')) bad.push(c.id + ' の特殊能力が ' + (shown.join(',') || 'なし'));

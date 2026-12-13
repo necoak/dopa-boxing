@@ -10,12 +10,11 @@
 //      通算戦績、最高位（bestTitleLabel）、通算の防衛の回数、作成モード
 //   4. 称号の小札（titles。あるときだけ）
 //   5. プロテストに届かなかった選手（ending が proTestFailed）だけ：プロテストの総合と受けた回数（PO の決定、2026-12-13）。
-//      総合は view.result.total（引退した期の総合 = 最後に受けたときの総合）。受けた回数と合格に必要な総合は、最後の操作の
-//      イベント proTestResult から読む（view.result にない。報告の「エンジンに足してほしいもの」）。イベントがなければ、
-//      合格に必要な総合は config.modes の proTestTotal、受けた回数は出さない
+//      どれも view.result.proTest（L16）から：総合（total。最後に受けたときの総合）、合格に必要な総合（need）、
+//      受けた回数（taken）。イベント proTestResult は読まない
 //   6. 能力：総合（total・totalRank）、全能力（abilities）
 //   7. 特殊能力（perks）、素質：成長型（growthTypeLabel）、天才型
-//   8. ランキングの推移（rankHistory。圏外・N位・王座）
+//   8. ランキングの推移（rankHistory。圏外（config.labels.unranked）・N位・王座）
 //   9. 王座戦と防衛戦の結果（fights のうち titleAtStake のあるもの）
 // ボタン：「タイトルへ」（上の段）→ title。「もう一度遊ぶ」（主ボタン、いちばん下）→ finish を送ってから新しいゲーム（mode）。完了条件5
 // 傷病名を出さない（ドクターストップは終わり方の札「ドクターストップ」と称号「無念」だけ。injuries は読まない。K9）
@@ -53,7 +52,6 @@
     growth: '成長型',
     geniusYes: 'あり',
     ranking: 'ランキングの推移',
-    unranked: '圏外',
     rankPos: (n) => n + '位',
     titleFights: '王座戦と防衛戦',
     rounds: (n) => n + 'R',
@@ -75,14 +73,13 @@
   }
 
   // プロテストに届かなかった選手の、総合・合格に必要な総合・受けた回数（PO の決定）。それ以外の終わり方は null
-  function protestOf(config, res, events) {
-    if (!res || res.ending !== 'proTestFailed') return null;
-    const ev = (events || []).filter((e) => e && e.type === 'proTestResult' && e.passed === false).pop() || null;
-    const mode = find(config.modes, res.mode);
+  function protestOf(res) {
+    if (!res || res.ending !== 'proTestFailed' || !res.proTest) return null;
+    const p = res.proTest;
     return {
-      total: ev && typeof ev.total === 'number' ? ev.total : res.total,
-      need: ev && typeof ev.need === 'number' ? ev.need : mode ? mode.proTestTotal : null,
-      attempts: ev && typeof ev.attempts === 'number' ? ev.attempts : null,
+      total: typeof p.total === 'number' ? p.total : res.total,
+      need: typeof p.need === 'number' ? p.need : null,
+      attempts: typeof p.taken === 'number' && p.taken > 0 ? p.taken : null,
     };
   }
 
@@ -96,7 +93,7 @@
   function rankSteps(config, res) {
     return (res.rankHistory || []).map((r) => {
       if (r.title) return { kind: 'title', text: label((config.career || {}).titles, r.title) };
-      if (!r.pos) return { kind: 'unranked', text: TEXT.unranked };
+      if (!r.pos) return { kind: 'unranked', text: (config.labels || {}).unranked };
       return { kind: 'rank', text: TEXT.rankPos(r.pos) };
     });
   }
@@ -256,7 +253,7 @@
       body.appendChild(t);
     }
 
-    const pt = protestOf(config, res, game.events);
+    const pt = protestOf(res);
     if (pt) {
       const s = section(P, 'protest', TEXT.protest);
       const rows = [{ key: 'protestTotal', head: TEXT.protestTotal, value: String(pt.total) }];

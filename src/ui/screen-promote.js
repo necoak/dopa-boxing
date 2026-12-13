@@ -6,7 +6,7 @@
 // - 中身は view.current（エンジンの enqueue('promote', …) のデータ）の kind で分ける。表示名は Dopa.config から引く（K5）
 //   - class（級の昇格）：current.from → current.to（config.career.classes の label）。次の試合（昇格先の級の fight →
 //     config.fight.kinds の label と rounds）
-//   - ranked（ランカー入り）：「国内ランカー」と順位（current.rankPos）。王座挑戦の声がかかる順位
+//   - ranked（ランカー入り）：「国内ランカー」（config.career.bestTitleLabels.ranked。L1）と順位（current.rankPos）。王座挑戦の声がかかる順位
 //     （config.career.ranking.challengeFrom）の1行
 //   - challenge（王座挑戦の声）：王座名（階級名つき。view.boxer.weightClass と current.title。階級名と王座の名前の2段）。次の期が王座戦になること
 //     （王座の fight → config.fight.kinds の label と rounds）。挑戦の抽選の確率（イベントの chance）は勝率ではないので出さない
@@ -23,7 +23,6 @@
       challenge: '王座挑戦の声がかかりました',
     },
     arrow: '↓',
-    ranker: '国内ランカー',
     rankPos: (n) => n + '位',
     nextFight: '次の試合',
     nextTerm: '次の期',
@@ -81,7 +80,7 @@
     }
     if (kind === 'ranked') {
       const badge = P.el('div', 'promote-ranked');
-      const name = P.el('p', 'promote-ranker', TEXT.ranker);
+      const name = P.el('p', 'promote-ranker', ((config.career || {}).bestTitleLabels || {}).ranked || '');
       name.setAttribute('data-ranker', '');
       name.setAttribute('data-label', '');
       name.setAttribute('data-nowrap', '');

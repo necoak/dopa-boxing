@@ -48,6 +48,7 @@
       if (q(ctx.root, '[data-fact="career"] dd') !== R.TEXT.stop.retire) bad.push('引退になることが出ていない');
       if (stop.retired.saved || q(ctx.root, '[data-fact="book"] dd') !== R.TEXT.stop.notSaved) bad.push('名鑑に残らないことが出ていない');
       if (ctx.root.querySelector('[data-note="recovery"]')) bad.push('重傷に回復力の1行が出ている');
+      if (q(ctx.root, '[data-note="stop"]') !== Dopa.config.labels.injury.stopNote) bad.push('結びの1行が config の言い方と違う');
     } else {
       var cur = view.current || {};
       if (p === 'stop') bad.push('injury:stop がドクターストップでない');
@@ -59,7 +60,8 @@
       });
       if (ctx.root.querySelectorAll('[data-fact]').length !== want.length) bad.push('効き方の行の数が違う');
       if (p === '' && (!ctx.root.querySelector('[data-fact="fight"]') || !ctx.root.querySelector('[data-fact="training"]'))) bad.push('次の期の試合と練習の行がない');
-      if (!ctx.root.querySelector('[data-note="recovery"]')) bad.push('回復力の1行がない');
+      if (q(ctx.root, '[data-note="recovery"]') !== Dopa.config.labels.injury.recovery) bad.push('回復力の1行が config の言い方と違う');
+      if (q(ctx.root, '.notice-lead') !== Dopa.config.labels.injury.lead) bad.push('導入の1行が config の言い方と違う');
     }
     return bad.length ? bad.join(' / ') : { ok: true, detail: stop ? 'ドクターストップ' : (view.current || {}).label };
   }, SCREEN);

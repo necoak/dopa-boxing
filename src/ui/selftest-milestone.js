@@ -10,6 +10,11 @@
     return (node.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
+  function q(root, sel) {
+    var n = root.querySelector(sel);
+    return n ? text(n) : null;
+  }
+
   // 克服・開眼・継承の行が、view.current の順と数のとおりで、種類ごとに札が違う。継承には先輩の名前。成長型は名前と時期ごとの倍率
   ui.registerSelfTest('節目のまとめ：克服・開眼・継承・成長型を見分けて出す', function (ctx) {
     var M = ui.milestoneText;
@@ -45,10 +50,21 @@
       if (!g) bad.push('成長型の判明が出ていない');
       else {
         if (text(g.querySelector('[data-growth-name]')) !== def.label) bad.push('成長型の名前が違う');
-        if (!text(g.querySelector('[data-growth-note]'))) bad.push('どの時期に伸びる型かの1行がない');
-        if (g.querySelectorAll('[data-stage]').length !== Object.keys(def.byStage).length) bad.push('時期ごとの倍率の数が違う');
+        // 1行は config.growthTypes の note、時期の名前と並びは config.labels.growthStages（L10）
+        if (text(g.querySelector('[data-growth-note]')) !== def.note) bad.push('どの時期に伸びる型かの1行が config の note と違う');
+        var stageNodes = g.querySelectorAll('[data-stage]');
+        if (stageNodes.length !== Object.keys(def.byStage).length) bad.push('時期ごとの倍率の数が違う');
+        var wantStages = Dopa.config.labels.growthStages.filter(function (st) { return typeof def.byStage[st.key] === 'number'; });
+        Array.prototype.forEach.call(stageNodes, function (n, i) {
+          var st = wantStages[i];
+          if (!st || n.getAttribute('data-stage') !== st.key || text(n.querySelector('.ms-stage-label')) !== st.label) bad.push((i + 1) + '番目の時期が config の並び・名前と違う');
+        });
       }
     } else if (g) bad.push('成長型が判明していないのに出ている');
+    // どの節目か（config.labels.milestones。L9）
+    var atName = Dopa.config.labels.milestones[cur.at];
+    var leadText = q(ctx.root, '.notice-lead');
+    if (atName ? leadText !== M.TEXT.lead(atName) : leadText !== M.TEXT.leadPlain) bad.push('節目の言い方が「' + leadText + '」');
     var p = ctx.params.preset || '';
     if (p === '' && (want.length !== 0 || !cur.growthType)) bad.push('milestone が成長型の判明だけでない');
     if (p === 'many') {

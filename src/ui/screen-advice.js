@@ -10,8 +10,9 @@
 //     断ったときの練習（current.trustRate → current.trustRateIfRefused）、次に断るとジムを離れるか（current.leavesIfRefused）
 //   - 王者への勧告：理由（current.note。年齢と体）、受ければ勇退になること（config.career.endings の honorable の label）、
 //     断ってもジムを離れないこと、断ったときの練習
-//   - 勧告の理由（current.reasons）は、ふつうの勧告では出さない（config の note に「評価」の語と、モードでずれる年齢の数が
-//     入るため。K9。報告の「エンジン・api.md に足してほしいもの」に書いた）
+//   - 勧告の理由（current.reasons）は、ふつうの勧告では出さない（画面に出せる言い方 config.career.advice.conditions の text は
+//     T-221 で足されたが、出すかは PO が決める。T-222 では出さない）
+//   - 決まった言い方（言い切り・ジムを離れない・次に断ると離れる）は config.labels.advice（L14）
 // - ボタン（完了条件4）：「引退する」（上の段、2回押し。answer yes）、「断って続ける」（主ボタン、いちばん下。answer no）。
 //   次に断るとジムを離れるときは、主ボタンの文字を「断ってジムを離れる」にする
 // - 【動き】（完了条件6）：進行（src/ui/game.js）が返った phase で画面を選ぶ。断る → 次の画面（3回目はジムを離れて result）。
@@ -58,7 +59,6 @@
     chanceValue: (p) => '目安 ' + p,
     percent: (p) => p + '%',
     under: '1%未満',
-    hopeless: 'もう挑戦の声はかからない',
     refusals: '断った回数',
     refusalsOf: (n, max) => n + '回／' + max + '回まで',
     refusalsPlain: (n) => n + '回',
@@ -66,8 +66,6 @@
     trustValue: (a, b) => '伸び ×' + a + ' → ×' + b,
     accept: '受けると',
     stay: '断っても',
-    stayValue: 'ジムは離れない',
-    leaves: '次に断ると、ジムを離れて引退になります',
     limit: (max) => max + '回断ると、ジムを離れて引退になります',
     retire: '引退する',
     retireArmed: 'もう一度押すと引退',
@@ -75,6 +73,12 @@
     refuse: '断って続ける',
     refuseLeave: '断ってジムを離れる',
   };
+
+  // 勧告の決まった言い方（config.labels.advice。docs/api.md 7節 L14）
+  function lines() {
+    const c = Dopa.config;
+    return (c && c.labels && c.labels.advice) || {};
+  }
 
   // 目安の%（表示のためだけに整数へ丸める。0 より大きく 1% に届かないときは「1%未満」）
   function pct(v) {
@@ -105,7 +109,7 @@
     if (cur.champion) {
       const end = ui.notice.find((config.career || {}).endings, 'honorable');
       out.push({ key: 'accept', head: TEXT.accept, value: end ? end.label : '' });
-      out.push({ key: 'stay', head: TEXT.stay, value: TEXT.stayValue });
+      out.push({ key: 'stay', head: TEXT.stay, value: lines().championStays });
       out.push(trust);
       out.push({ key: 'refusals', head: TEXT.refusals, value: TEXT.refusalsPlain(cur.refusals || 0) });
       return out;
@@ -160,7 +164,7 @@
     page.appendChild(N.facts(P, rows(config, view)));
 
     if (!champion && cur.hopeless) {
-      const h = P.el('p', 'adv-hopeless', TEXT.hopeless);
+      const h = P.el('p', 'adv-hopeless', lines().hopeless);
       h.setAttribute('data-hopeless', '');
       h.setAttribute('data-label', '');
       h.setAttribute('data-nowrap', '');
@@ -168,7 +172,7 @@
     }
     if (!champion) {
       if (cur.leavesIfRefused) {
-        const n = N.note(P, TEXT.leaves, 'leaves');
+        const n = N.note(P, lines().leavesNext, 'leaves');
         n.classList.add('adv-leaves');
         page.appendChild(n);
       } else if (typeof max === 'number') {

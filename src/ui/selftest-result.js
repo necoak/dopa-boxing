@@ -84,6 +84,10 @@
     var steps = all(root, '[data-step]').map(text);
     var wantSteps = R.rankSteps(cfg, r).map(function (s) { return s.text; });
     if (steps.join('|') !== wantSteps.join('|')) bad.push('ランキングの推移が ' + steps.length + '個（' + wantSteps.length + '）');
+    // 順位のない期は config.labels.unranked（「圏外」）
+    (r.rankHistory || []).forEach(function (h, i) {
+      if (!h.title && !h.pos && steps[i] !== cfg.labels.unranked) bad.push((i + 1) + '番目の推移が「' + steps[i] + '」（config は「' + cfg.labels.unranked + '」）');
+    });
     var fights = all(root, '[data-fight]');
     var wantFights = R.titleFights(r);
     if (fights.length !== wantFights.length) bad.push('王座戦と防衛戦が ' + fights.length + '個（' + wantFights.length + '）');
@@ -91,12 +95,14 @@
       if (fights[i] && (q(fights[i], '.rc-fight-kind') !== f.label || q(fights[i], '.rc-fight-result').indexOf(f.resultLabel) !== 0)) bad.push((i + 1) + '番目の試合が違う');
     });
     if (!wantFights.length && !root.querySelector('[data-sec="titleFights"] .rc-none')) bad.push('王座戦の「なし」がない');
-    var pt = R.protestOf(cfg, r, ui.game.events);
+    // プロテストの欄は view.result.proTest（L16）のとおり（プロテストに届かなかった選手だけ）
+    var pt = r.ending === 'proTestFailed' ? r.proTest : null;
     if (!!pt !== !!root.querySelector('[data-sec="protest"]')) bad.push('プロテストの節の有無が違う');
     if (pt) {
-      if (q(root, '[data-fact="protestTotal"] dd') !== String(pt.total)) bad.push('プロテストの総合が違う');
-      if (pt.attempts !== null && q(root, '[data-fact="protestAttempts"] dd') !== R.TEXT.times(pt.attempts)) bad.push('受けた回数が違う');
-      if ((ctx.params.preset || '') === 'protest' && pt.attempts === null) bad.push('result:protest に受けた回数がない');
+      if (q(root, '[data-fact="protestTotal"] dd') !== String(pt.total)) bad.push('プロテストの総合が違う（view.result.proTest.total は ' + pt.total + '）');
+      if (q(root, '[data-fact="protestNeed"] dd') !== String(pt.need)) bad.push('合格に必要な総合が違う（view.result.proTest.need は ' + pt.need + '）');
+      if (pt.taken > 0 && q(root, '[data-fact="protestAttempts"] dd') !== R.TEXT.times(pt.taken)) bad.push('受けた回数が違う（view.result.proTest.taken は ' + pt.taken + '）');
+      if ((ctx.params.preset || '') === 'protest' && !(pt.taken > 0)) bad.push('result:protest に受けた回数がない');
     }
     // 経歴が能力より上（完了条件2）
     var career = root.querySelector('[data-sec="career"]');

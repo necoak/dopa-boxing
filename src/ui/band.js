@@ -5,7 +5,9 @@
 //
 //   ui.band.render(view, opts)  帯の要素（header.practice-band）を返す。opts.aside があれば、その要素（練習の「自分でやめる」）を
 //                               1行目と2行目の右に置く（帯の高さをほとんど増やさずに、上の段に置くため。T-209 の完了条件5）
-//   ui.band.TEXT           言い方（自己テストが同じ言い方で比べる）
+//   ui.band.TEXT           言い方（自己テストが同じ言い方で比べる）。序列の立場と次の期に効いていることの言い方は持たない
+//                          （config の gymRank[立場].label と、view.condition の label。T-222。docs/api.md 7節 L2・L3・L15）
+//   ui.band.rankLabel(key) 序列の立場の名前（Dopa.config.gymRank[key].label。知らない立場なら null）
 //   ui.band.rows(view)     帯に出すもの（自己テストが読む。DOM に触らない）
 //
 // 行の並び（幅320で1行に収まるように分けた。出すものがない行は出さない。1行目と2行目は、右に opts.aside を置いても収まる長さ）
@@ -30,14 +32,23 @@
     rankPos: (n) => n + '位',
     title: (weightClassLabel, titleLabel) => (weightClassLabel ? weightClassLabel + ' ' : '') + titleLabel,
     defenses: (n) => '防衛' + n + '回',
-    rank: { ace: 'エース', second: '二番手', buried: '埋もれ' },
     stageHead: '距離',
     goalHead: '次の目標',
-    // 次の期に効いていること（view.condition の key）の言い方。怪我は view の label（軽傷・中傷）を使う
-    condition: { classChange: '階級変更', transfer: '移籍', hand: '拳の不調', retake: '受け直し' },
+    // 次の期に効いていることの言い方（config.labels.condition の写し。読むだけ。画面は view.condition の label を出す）
+    get condition() {
+      const c = Dopa.config;
+      return (c && c.labels && c.labels.condition) || {};
+    },
     trainingRate: (r) => '今期の練習×' + r,
     noFight: '今期は試合なし',
   };
+
+  // 序列の立場の名前（config.gymRank の label。L2）
+  function rankLabel(key) {
+    const c = Dopa.config;
+    const r = key && c && c.gymRank ? c.gymRank[key] : null;
+    return r && typeof r === 'object' && typeof r.label === 'string' ? r.label : null;
+  }
 
   // 戦績の数（record.fights があればそれ。なければ勝ち・負け・分けの和）
   function fights(r) {
@@ -55,7 +66,7 @@
     const label = boxer.label || '';
     const age = TEXT.age(boxer.age);
     const conditions = (view.condition || []).map((c) => {
-      const name = c.key === 'injury' ? c.label : TEXT.condition[c.key] || c.key;
+      const name = c.label || c.key;
       const notes = [];
       if (typeof c.trainingRate === 'number' && c.trainingRate !== 1) notes.push(TEXT.trainingRate(c.trainingRate));
       if (c.noFight) notes.push(TEXT.noFight);
@@ -67,7 +78,7 @@
       classLabel: career.classLabel,
       gymKind: gym.label,
       gymName: gym.name,
-      gymRank: gym.rank && TEXT.rank[gym.rank] ? gym.rank : null,
+      gymRank: rankLabel(gym.rank) ? gym.rank : null,
       record: TEXT.record(record),
       ko: record.w > 0 ? TEXT.ko(record.ko || 0) : null,
       streak: career.streak > 1 ? TEXT.streak(career.streak) : null,
@@ -133,7 +144,7 @@
     item(rGym, 'band-chip band-gym-kind', b.gymKind, 'data-gym-kind', true);
     item(rGym, 'band-item band-gym-name', b.gymName, 'data-gym-name');
     if (b.gymRank) {
-      const rk = item(rGym, 'band-chip band-rank rank-' + b.gymRank, TEXT.rank[b.gymRank], null, true);
+      const rk = item(rGym, 'band-chip band-rank rank-' + b.gymRank, rankLabel(b.gymRank), null, true);
       rk.setAttribute('data-gym-rank', b.gymRank);
     }
     band.appendChild(rGym);
@@ -186,5 +197,5 @@
     return band;
   }
 
-  ui.band = { TEXT, rows, render };
+  ui.band = { TEXT, rows, render, rankLabel };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

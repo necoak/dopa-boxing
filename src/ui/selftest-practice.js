@@ -39,7 +39,7 @@
     if (ageInLabel && age !== null) bad.push('期の呼び方に年齢が入っているのに、年齢を別に出している');
     if (!ageInLabel && age !== T.age(v.boxer.age)) bad.push('年齢が「' + age + '」（view は ' + v.boxer.age + '）');
     var rk = ctx.root.querySelector('[data-gym-rank]');
-    if (v.gym.rank && (!rk || text(rk) !== T.rank[v.gym.rank])) bad.push('序列が出ていない');
+    if (v.gym.rank && (!rk || text(rk) !== Dopa.config.gymRank[v.gym.rank].label)) bad.push('序列が出ていない');
     if (!v.gym.rank && rk) bad.push('序列のないジムに序列が出ている');
     if (!ctx.params.preset) {
       if (q(ctx.root, '[data-stage-label]') !== '圏外' || q(ctx.root, '[data-next-goal]') !== 'プロテスト') bad.push('practice の距離と次の目標が「圏外」「プロテスト」でない');
@@ -79,6 +79,10 @@
       if (cd.key === 'injury') {
         if (q(n, '.band-condition-name') !== cd.label) bad.push('怪我の言い方が「' + q(n, '.band-condition-name') + '」（view は「' + cd.label + '」）');
         if (typeof cd.trainingRate === 'number' && cd.trainingRate !== 1 && text(n).indexOf(B.trainingRate(cd.trainingRate)) < 0) bad.push('怪我の知らせに今期の練習の倍率がない');
+      } else {
+        // 怪我のほかは config.labels.condition の言い方（L3）
+        var wantCond = Dopa.config.labels.condition[cd.key];
+        if (q(n, '.band-condition-name') !== wantCond) bad.push(cd.key + ' の言い方が「' + q(n, '.band-condition-name') + '」（config は「' + wantCond + '」）');
       }
     });
     // 見本ごとに、見えるべきもの（docs/backlog.md T-209 の見本の表）
@@ -296,6 +300,12 @@
     return bad.length ? bad.join(' / ') : { ok: true, detail: active ? 'ゾーン中' : 'ゾーンの外' };
   }, SCREEN);
 
+  function jackpotShort() {
+    var nomad = Dopa.config.gyms.filter(function (g) { return g.key === 'nomad'; })[0];
+    var j = nomad ? nomad.lottery.filter(function (l) { return l.key === 'jackpot'; })[0] : null;
+    return j ? j.short : '(config に大当たりがない)';
+  }
+
   // 試合なし（完了条件4）と出稽古ジムの当たり年（完了条件5）：スピンが返したイベントのとおり
   ui.registerSelfTest('練習：試合なしと理由、出稽古ジムの当たり年', function (ctx) {
     var R = ui.practiceText;
@@ -307,7 +317,9 @@
       if (!nf) bad.push('fightResult が noFight なのに「' + T.noFight + '」がない');
       else {
         if (q(nf, '.pnote-nofight-head') !== T.noFight) bad.push('「' + T.noFight + '」の札がない');
-        var why = T.noFightReason[result.noFight.reason];
+        // 理由の言い方は config.labels.noFightReason（L6）。イベントの reasonLabel と同じであること
+        var why = Dopa.config.labels.noFightReason[result.noFight.reason];
+        if (result.noFight.reasonLabel !== why) bad.push('イベントの reasonLabel が config の言い方と違う');
         if (!why || q(nf, '.pnote-reason') !== why) bad.push('理由が「' + q(nf, '.pnote-reason') + '」（reason は ' + result.noFight.reason + '）');
       }
     } else if (nf) {
@@ -315,14 +327,18 @@
     }
     var lt = ctx.root.querySelector('[data-lottery]');
     if (result.lottery) {
-      var want = T.lotteryRate(T.lottery[result.lottery.key] || result.lottery.label, R.rateText(result.lottery.training));
+      // 当たり年の名前は config の出稽古ジムの lottery の short（L5）
+      var nomadLot = (Dopa.config.gyms.filter(function (g) { return g.key === 'nomad'; })[0] || {}).lottery || [];
+      var lotDef = nomadLot.filter(function (l) { return l.key === result.lottery.key; })[0];
+      var want = lotDef ? T.lotteryRate(lotDef.short, R.rateText(result.lottery.training)) : null;
+      if (!lotDef) bad.push('当たり年 ' + result.lottery.key + ' が config にない');
       if (!lt || text(lt) !== want) bad.push('当たり年が「' + (lt ? text(lt) : '') + '」（イベントからは「' + want + '」）');
     } else if (lt) {
       bad.push('出稽古ジムの当たり年のない期に知らせがある');
     }
     var preset = ctx.params.preset;
     if (preset === 'nofight' && !nf) bad.push('practice:nofight に「' + T.noFight + '」がない');
-    if (preset === 'lottery' && (!lt || lt.getAttribute('data-lottery') !== 'jackpot' || text(lt).indexOf(T.lottery.jackpot) < 0)) bad.push('practice:lottery に「' + T.lottery.jackpot + '」の知らせがない');
+    if (preset === 'lottery' && (!lt || lt.getAttribute('data-lottery') !== 'jackpot' || text(lt).indexOf(jackpotShort()) < 0)) bad.push('practice:lottery に「' + jackpotShort() + '」の知らせがない');
     return bad.length ? bad.join(' / ') : { ok: true, detail: (nf ? text(nf) : '試合なしでない') + '、' + (lt ? text(lt) : '当たり年なし') };
   }, SCREEN);
 
@@ -351,8 +367,15 @@
       var k = n.getAttribute('data-part');
       var wantVal = k === 'growthType' && !known ? T.unknown : R.timesText(parts[k]);
       if (q(n, '[data-part-value]') !== wantVal) bad.push(k + ' の倍率が「' + q(n, '[data-part-value]') + '」（' + wantVal + '）');
-      if (!q(n, '.pdetail-name')) bad.push(k + ' に行の名前がない');
+      // 行の名前は config.labels.growthParts（L4）
+      var wantName = Dopa.config.labels.growthParts[k];
+      if (!q(n, '.pdetail-name') || (wantName && q(n, '.pdetail-name') !== wantName)) bad.push(k + ' の行の名前が「' + q(n, '.pdetail-name') + '」（config は「' + wantName + '」）');
     });
+    // 行の並びは config.labels.growthPartOrder（L4）
+    var order = Dopa.config.labels.growthPartOrder;
+    var known2 = got.filter(function (k) { return order.indexOf(k) >= 0; });
+    var sorted = known2.slice().sort(function (x, y) { return order.indexOf(x) - order.indexOf(y); });
+    if (known2.join(',') !== sorted.join(',')) bad.push('内訳の並びが ' + known2.join(',') + '（config の並びは ' + sorted.join(',') + '）');
     if (q(panel, '[data-part="total"] [data-part-value]') !== R.timesText(parts.total)) bad.push('合計が違う');
     if (!panel.querySelector('[data-action="detail-close"]')) bad.push('閉じるボタンがない');
     // 開いているかは game.practiceDetail のとおり

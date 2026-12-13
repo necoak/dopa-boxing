@@ -4,14 +4,14 @@
 // あるときだけエンジンが入れる）。上の行は見出しだけ（「戻る」はない）。形は知らせの3画面で同じ（完了条件1）。
 //
 // - 中身は view.current（エンジンの enqueue('milestone', …) のデータ）をそのまま出す。表示名は Dopa.config から引く（K5）
-//   - どの節目か：current.at（言い方は下の TEXT.at。config に言い方がないので画面が持つ。報告に書いた）
+//   - どの節目か：current.at（言い方は config.labels.milestones。L9）
 //   - 行の並びはエンジンの抽選の順（克服 → 開眼 → 継承）。種類ごとに札の色と文字を変えて見分けられるようにする（完了条件4）
 //     - 克服（current.overcome）：消えたマイナス能力（config.perks.minus の label と note。名前に「消えた」、説明に打ち消し線）
 //     - 開眼（current.gained）：得た特殊能力（config.perks の talents・rare の label と note）
 //     - 継承（current.inherited）：得た特殊能力と、先輩の名前（row.from）
 //   - 成長型の判明（current.growthType）：成長型の名前（config.growthTypes の label）と、どの時期に伸びる型か
-//     （config.growthTypes の byStage の倍率を、時期ごとにそのまま並べる。1より上は赤、下は灰。1行の言い方は TEXT.growthNote。
-//     config に言い方がないので画面が持つ。報告に書いた）
+//     （config.growthTypes の byStage の倍率を、時期ごとにそのまま並べる。1より上は赤、下は灰。1行の言い方は config.growthTypes の note、
+//     時期の並びと名前は config.labels.growthStages。L10）
 // - 「次へ」は next（完了条件2）
 
 (function (global) {
@@ -20,32 +20,12 @@
 
   const TEXT = {
     head: '節目のまとめ',
-    at: {
-      highschoolEnd: '高校卒業',
-      proTestPass: 'プロテスト合格',
-      classB: 'B級昇格',
-      classA: 'A級昇格',
-      ranked: 'ランカー入り',
-      titleWin: '王座獲得',
-    },
     lead: (at) => at + 'の節目',
     leadPlain: '節目',
     tag: { overcome: '克服', gained: '開眼', inherited: '継承', growth: '成長型' },
     gone: '消えた',
     from: '先輩',
     growthHead: '成長型が分かりました',
-    growthNote: {
-      early: '高校で伸び、A級から伸びが落ちる型',
-      normal: 'C級・B級でいちばん伸びる型',
-      late: 'A級とランカーで巻き返す型',
-    },
-    // 時期（config.growthTypes の byStage の key）の並びと言い方
-    stages: [
-      { key: 'highschool', label: '高校' },
-      { key: 'cb', label: 'C級・B級' },
-      { key: 'a', label: 'A級' },
-      { key: 'ranked', label: 'ランカー' },
-    ],
     times: '×',
     next: '次へ',
   };
@@ -132,14 +112,14 @@
     name.setAttribute('data-label', '');
     name.setAttribute('data-nowrap', '');
     line.appendChild(name);
-    const note = P.el('span', 'ms-growth-note', TEXT.growthNote[key] || '');
+    const note = P.el('span', 'ms-growth-note', (def && def.note) || '');
     note.setAttribute('data-growth-note', '');
     note.setAttribute('data-nowrap', '');
     line.appendChild(note);
     box.appendChild(line);
     const by = (def && def.byStage) || {};
     const list = P.el('ul', 'ms-stages');
-    TEXT.stages.forEach((s) => {
+    ((config.labels && config.labels.growthStages) || []).forEach((s) => {
       if (typeof by[s.key] !== 'number') return;
       const li = P.el('li', 'ms-stage' + (by[s.key] > 1 ? ' is-up' : by[s.key] < 1 ? ' is-down' : ''));
       li.setAttribute('data-stage', s.key);
@@ -170,7 +150,7 @@
     page.setAttribute('data-at', String(cur.at));
     page.appendChild(P.topRow(TEXT.head, null));
 
-    const at = TEXT.at[cur.at];
+    const at = ((config.labels && config.labels.milestones) || {})[cur.at];
     const lead = P.el('p', 'notice-lead', at ? TEXT.lead(at) : TEXT.leadPlain);
     lead.setAttribute('data-nowrap', '');
     page.appendChild(lead);

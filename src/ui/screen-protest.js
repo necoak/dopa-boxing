@@ -6,7 +6,7 @@
 // - 中身は view.current（エンジンの enqueue('proTest', …) のデータ）をそのまま出す。表示名は Dopa.config から引く（K5）
 //   - 合格（passed・exempt でない）：「合格」、総合（current.total）、始まる級（current.startClass → config.career.classes の label）
 //   - 免除（exempt）：「免除」、アマの実績（current.license を config.amateur.stages の license と突き合わせた段の label。
-//     全国優勝2回の A級は config.amateur.twoNationalWinsLicense）、始まる級
+//     全国優勝2回の A級は config.amateur.twoNationalWinsLicense。言い方は config.labels.twoNationalWins）、始まる級
 //   - 不合格（passed が false）：「不合格」、総合と合格に必要な総合（current.total・need）、何回目か（attempts／maxAttempts）
 //     「あきらめる」（上の段、2回押し。answer no → 結果カード）、「もう一度受ける」（主ボタン、いちばん下。answer yes → もう1期。
 //     完了条件3）。エンジンは受けられる回数を使い切った不合格ではこの局面を出さず、その場で結果カードにする（不合格の局面は
@@ -30,7 +30,6 @@
     attempts: '受験',
     attemptsOf: (n, max) => n + '回目／' + max + '回まで',
     record: 'アマの実績',
-    twoWins: (label) => label + '2回',
     start: 'スタート',
     startFrom: (label) => label + 'から',
     retake: '受け直す期は、練習だけで試合はありません',
@@ -46,9 +45,8 @@
     const stage = (am.stages || []).filter((s) => s.license === license)[0];
     if (stage) return stage.label;
     if (license && license === am.twoNationalWinsLicense) {
-      // 全国優勝2回（いちばん上の段を2回）
-      const top = (am.stages || [])[(am.stages || []).length - 1];
-      return TEXT.twoWins(top ? top.label : '');
+      // 全国優勝2回（config.labels.twoNationalWins。L11）
+      return (config.labels && config.labels.twoNationalWins) || null;
     }
     return null;
   }

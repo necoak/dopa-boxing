@@ -27,7 +27,7 @@
       if (q(ctx.root, '[data-to]') !== N.classLabel(Dopa.config, cur.to)) bad.push('新しい級が違う');
     }
     if (cur.kind === 'ranked') {
-      if (q(ctx.root, '[data-ranker]') !== R.TEXT.ranker) bad.push('「国内ランカー」がない');
+      if (q(ctx.root, '[data-ranker]') !== Dopa.config.career.bestTitleLabels.ranked) bad.push('「' + Dopa.config.career.bestTitleLabels.ranked + '」がない');
       if (q(ctx.root, '[data-rank-pos]') !== R.TEXT.rankPos(cur.rankPos)) bad.push('順位が違う');
     }
     if (cur.kind === 'challenge') {

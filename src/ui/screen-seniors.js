@@ -3,10 +3,10 @@
 // 上の行に「戻る」（階級選択へ）。保存した選手のカードの一覧（view.choices）と並べ替え、選んだ先輩と「合計 +N%」、
 // いちばん下に主ボタン（選んでいなければ「先輩なしで進む」、選んでいれば人数を入れた言い方）。
 //
-// - カードの中身（完了条件2）：名前、評価ランク（view.choices の rank）、最高位（bestTitle。表示名は config の王座の label）、
-//   戦績（保存の記録 record の w・l・d・ko。view.choices にないので、進行が持つ保存の記録 game.saved を id で引く）、
-//   特殊能力（perks。表示名は config.perks の label）、相性（affinity・affinityLabel。倍率は config.seniors.affinity の rate）、
-//   相性をかけたあとのボーナス（bonus）。どれも view・保存の記録・config の値をそのまま出す（K5）
+// - カードの中身（完了条件2）：名前、評価ランク（view.choices の rank）、最高位（view.choices の bestTitleLabel）、
+//   戦績（view.choices の record の w・l・d・ko）、特殊能力（view.choices の perksDetail の label と kind）、
+//   相性（affinity・affinityLabel。倍率は config.seniors.affinity の rate）、相性をかけたあとのボーナス（bonus）。
+//   どれも view・config の値をそのまま出す（K5）。保存した選手の配列（game.saved）は id で引かない（T-222。docs/api.md 7節 L18）
 // - カードを押すと選ばれ、もう一度押すと外れる（完了条件3）。選べるのは config.seniors.max 人まで。上限まで選ぶと、ほかのカードは
 //   押せない見た目（aria-disabled）になり、押しても何も起きない
 // - 「合計 +N%」は view.seniorBonus をそのまま出す（docs/api.md 7節 E3）。選んでいるときは、進行の game.peek で chooseSeniors を
@@ -55,9 +55,6 @@
     draw: '分',
     ko: 'KO',
     noRecord: '—',
-    // 最高位の表示名（王座は config.career.titles の label。王座に届かなかった選手の言い方。企画書11節の表）
-    ranked: '国内ランカー',
-    none: 'ランカーに届かず',
     // 並べ替えのボタン
     sort: {
       rank: { label: '評価', desc: '高い順', asc: '低い順' },
@@ -87,27 +84,8 @@
     return ['none', 'ranked'].concat(((config.career && config.career.titles) || []).map((t) => t.key));
   }
 
-  function bestLabel(config, key) {
-    const t = ((config.career && config.career.titles) || []).filter((x) => x.key === key)[0];
-    if (t) return t.label;
-    return key === 'ranked' ? TEXT.ranked : TEXT.none;
-  }
-
   function isTitle(config, key) {
     return ((config.career && config.career.titles) || []).some((t) => t.key === key);
-  }
-
-  // 特殊能力のキー → { label, kind }（config.perks の配列ごと。kind は talents / rare / minus）
-  function perkTable(config) {
-    const out = {};
-    const perks = config.perks || {};
-    Object.keys(perks).forEach((kind) => {
-      if (!Array.isArray(perks[kind])) return;
-      perks[kind].forEach((p) => {
-        if (p && p.key) out[p.key] = { label: p.label, kind };
-      });
-    });
-    return out;
   }
 
   function affinityRate(config, key) {
@@ -115,13 +93,13 @@
     return a ? a.rate : null;
   }
 
-  function recordText(rec) {
-    const r = rec && rec.record;
+  // 戦績（view.choices の record）
+  function recordText(r) {
     if (!r) return TEXT.noRecord;
     return r.w + TEXT.win + r.l + TEXT.lose + r.d + TEXT.draw + ' ' + r.ko + TEXT.ko;
   }
 
-  // 並べ替えの5つ（比べる値は view.choices と保存の記録から）
+  // 並べ替えの5つ（比べる値は view.choices から）
   function sortKeys(config) {
     const ranks = (config.ranks || []).map((r) => r.rank);
     const best = bestOrder(config);
@@ -136,7 +114,7 @@
         return i < 0 ? null : i;
       }),
       def('defenses', (it) => it.choice.defenses || 0),
-      def('created', (it) => (it.rec && typeof it.rec.createdAt === 'string' ? it.rec.createdAt : null)),
+      def('created', (it) => (typeof it.choice.createdAt === 'string' ? it.choice.createdAt : null)),
       def('bonus', (it) => it.choice.bonus),
     ];
   }
@@ -153,7 +131,7 @@
     return box;
   }
 
-  function buildCard(P, config, perks, it, onPress) {
+  function buildCard(P, config, it, onPress) {
     const c = it.choice;
     const card = P.button('btn-sub sc-card' + (isTitle(config, c.bestTitle) ? ' is-champ' : ''), null, onPress);
     card.setAttribute('data-senior', c.id);
@@ -181,8 +159,8 @@
     const facts = P.el('span', 'sc-facts');
     const rank = fact(P, 'sc-rank rank-' + c.rank, TEXT.rank, c.rank, 'data-rank');
     facts.appendChild(rank);
-    facts.appendChild(fact(P, 'sc-best', TEXT.best, bestLabel(config, c.bestTitle), 'data-best'));
-    facts.appendChild(fact(P, 'sc-record', TEXT.record, recordText(it.rec), 'data-record'));
+    facts.appendChild(fact(P, 'sc-best', TEXT.best, c.bestTitleLabel, 'data-best'));
+    facts.appendChild(fact(P, 'sc-record', TEXT.record, recordText(c.record), 'data-record'));
     card.appendChild(facts);
 
     const aff = P.el('span', 'sc-affinity');
@@ -198,13 +176,12 @@
 
     const list = P.el('span', 'sc-perks');
     list.setAttribute('data-perks', '');
-    if (!c.perks || !c.perks.length) {
+    if (!c.perksDetail || !c.perksDetail.length) {
       list.appendChild(P.el('span', 'sc-perks-none', TEXT.perksNone));
     } else {
-      c.perks.forEach((key) => {
-        const p = perks[key] || { label: key, kind: '' };
+      c.perksDetail.forEach((p) => {
         const chip = P.el('span', 'sc-perk perk-' + p.kind, p.label);
-        chip.setAttribute('data-perk', key);
+        chip.setAttribute('data-perk', p.key);
         chip.setAttribute('data-nowrap', '');
         list.appendChild(chip);
       });
@@ -224,12 +201,7 @@
     if (view.phase !== 'seniors') throw new Error('先輩選択の局面ではありません: ' + view.phase);
     const max = config.seniors.max;
 
-    // 保存の記録（戦績と作成日）を id で引く
-    const recById = {};
-    (game.saved || []).forEach((r) => {
-      if (r && r.id) recById[r.id] = r;
-    });
-    const items = (view.choices || []).map((choice) => ({ choice, rec: recById[choice.id] || null }));
+    const items = (view.choices || []).map((choice) => ({ choice }));
     const itemById = {};
     items.forEach((it) => {
       itemById[it.choice.id] = it;
@@ -263,7 +235,6 @@
     }
 
     if (items.length) {
-      const perks = perkTable(config);
       bar = ui.sortBar.create({
         keys: sortKeys(config),
         initial: { key: 'bonus', desc: true },
@@ -281,7 +252,7 @@
       list = P.el('div', 'scroll seniors-list');
       list.setAttribute('data-senior-list', '');
       items.forEach((it) => {
-        cards[it.choice.id] = buildCard(P, config, perks, it, () => toggle(it.choice.id));
+        cards[it.choice.id] = buildCard(P, config, it, () => toggle(it.choice.id));
       });
       placeCards();
       page.appendChild(list);
@@ -389,7 +360,7 @@
     stats.firstMs = now() - started;
   }
 
-  ui.seniorsCards = { TEXT, pct, signedPct, bestLabel, recordText, perkTable, affinityRate, sortKeys };
+  ui.seniorsCards = { TEXT, pct, signedPct, recordText, affinityRate, sortKeys };
 
   ui.registerScreen('seniors', { render, presets: ui.presets ? ui.presets.names('seniors') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

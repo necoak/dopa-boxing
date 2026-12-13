@@ -36,6 +36,9 @@
     if (!ctx.root.querySelector('[data-fact="training"]')) bad.push('移った期の練習が下がることが出ていない');
     if (def.hasRank && !ctx.root.querySelector('[data-fact="rank"]')) bad.push('序列の決め直しが出ていない');
     if (!ctx.root.querySelector('[data-note="keep"]')) bad.push('断っても何も失わないことが出ていない');
+    // きっかけの言い方は config.labels.transferAt（L12）
+    var atName = Dopa.config.labels.transferAt[cur.at];
+    if (!atName || q(ctx.root, '.notice-lead') !== R.TEXT.lead(atName)) bad.push('きっかけが「' + q(ctx.root, '.notice-lead') + '」（config は「' + atName + '」）');
     if ((ctx.params.preset || '') === '' && cur.at !== 'proDebut') bad.push('transfer がプロ転向のときの話でない');
     var all = text(ctx.root);
     ['試合力', '評価', 'ライン'].forEach(function (w) { if (all.indexOf(w) >= 0) bad.push('「' + w + '」が出ている'); });

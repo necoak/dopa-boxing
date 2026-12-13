@@ -12,13 +12,14 @@
 //   - 効き方：view.condition（E4）の key 'injury' の要素から。次の期の試合（noFight が true なら「なし」。高校の期は
 //     アマの大会があるので false になり、行を出さない）、練習（trainingRate）
 //   - ランキング：ランカーなら（view.career.ranked）、config.injury.severity の rankDelta の分だけ後退したことと、いまの順位
-//   - 回復力が怪我を防ぐことの1行（言い方は画面が持つ。報告に書いた）
+//   - 回復力が怪我を防ぐことの1行（config.labels.injury.recovery。L13）。導入の1行は config.labels.injury.lead
 //   - 「次へ」は next
 // - 重傷（ドクターストップ。完了条件2）：エンジンは重傷でその場で引退させ、局面は result になる（docs/api.md 4節）。
 //   最後の操作のイベント（game.events）に retired（ending が doctorStop）があれば、進行（src/ui/game.js の go）が、
 //   結果カードの前にこの画面を出す（練習 → 試合の画面のあと）。飾りのない静かな見た目
 //   - 札：retired.label（「ドクターストップ」）。怪我の重さは injury イベントの label（「重傷」）
-//   - ここで引退になること、名鑑に残らないこと（retired.saved が false のとき）
+//   - 導入の「試合で／練習で」は injury イベントの at で選ぶ（下の TEXT.stop.lead）
+//   - ここで引退になること、名鑑に残らないこと（retired.saved が false のとき）。結びの1行は config.labels.injury.stopNote（L13）
 //   - 「次へ」：進行の game.stopSeen にいまの state を入れて game.go()（結果カードへ。T-215）
 
 (function (global) {
@@ -27,14 +28,12 @@
 
   const TEXT = {
     head: '怪我の知らせ',
-    lead: '次の期に響く怪我をしました',
     fight: '次の期の試合',
     fightNone: 'なし',
     training: '次の期の練習',
     trainingRate: (r) => '伸び ×' + r,
     ranking: 'ランキング',
     rankDown: (n, pos) => n + 'つ後退して' + pos + '位',
-    recovery: '回復力を上げるほど、怪我をしにくくなります',
     next: '次へ',
     stop: {
       lead: { fight: '試合で重い怪我を負いました', training: '練習で重い怪我を負いました' },
@@ -44,9 +43,14 @@
       retire: 'ここで引退',
       book: '選手名鑑',
       notSaved: '残りません',
-      note: '選手の体を守るための判断です',
     },
   };
+
+  // 怪我の知らせの決まった1行（config.labels.injury。docs/api.md 7節 L13）
+  function lines() {
+    const c = Dopa.config;
+    return (c && c.labels && c.labels.injury) || {};
+  }
 
   // 倍率（表示のためだけに小数2桁で丸める。1 は「1.0」）
   function rate(v) {
@@ -108,7 +112,7 @@
     rows.push({ key: 'career', head: TEXT.stop.career, value: TEXT.stop.retire });
     if (!stop.retired.saved) rows.push({ key: 'book', head: TEXT.stop.book, value: TEXT.stop.notSaved });
     page.appendChild(N.facts(P, rows));
-    page.appendChild(N.note(P, TEXT.stop.note, 'stop'));
+    page.appendChild(N.note(P, lines().stopNote, 'stop'));
 
     page.appendChild(P.el('div', 'screen-fill'));
     const at0 = game.state;
@@ -142,13 +146,13 @@
     page.appendChild(P.topRow(TEXT.head, null));
 
     page.appendChild(N.stamp(P, cur.label, 'injury'));
-    const lead = P.el('p', 'notice-lead', TEXT.lead);
+    const lead = P.el('p', 'notice-lead', lines().lead);
     lead.setAttribute('data-nowrap', '');
     page.appendChild(lead);
 
     const rows = midRows(config, view);
     if (rows.length) page.appendChild(N.facts(P, rows));
-    page.appendChild(N.note(P, TEXT.recovery, 'recovery'));
+    page.appendChild(N.note(P, lines().recovery, 'recovery'));
 
     page.appendChild(P.el('div', 'screen-fill'));
     page.appendChild(nextButton(P, 'injury-next', () => game.send({ type: 'next' })));

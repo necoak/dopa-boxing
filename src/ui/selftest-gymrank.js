@@ -21,7 +21,7 @@
     var view = ui.game.view();
     var rank = view.current && view.current.rank;
     var bad = [];
-    if (q(ctx.root, '[data-rank-label]') !== R.TEXT.rank[rank]) bad.push('立場の名前が「' + q(ctx.root, '[data-rank-label]') + '」（view は ' + rank + '）');
+    if (q(ctx.root, '[data-rank-label]') !== Dopa.config.gymRank[rank].label) bad.push('立場の名前が「' + q(ctx.root, '[data-rank-label]') + '」（view は ' + rank + '）');
     if (q(ctx.root, '[data-gym-name]') !== view.gym.name) bad.push('ジム名が違う');
     if (q(ctx.root, '[data-gym-kind]') !== view.gym.label) bad.push('ジムの種類が違う');
     if (q(ctx.root, '[data-effect="training"] dd') !== R.TEXT.times + R.rate(view.gym.trainingRate)) bad.push('練習の倍率が view.gym.trainingRate（' + view.gym.trainingRate + '）と違う');
@@ -33,7 +33,7 @@
     if (ctx.params.preset === 'buried' && nf === null) bad.push('gymrank:buried に試合が組まれない期の行がない');
     var all = text(ctx.root);
     ['試合力', '評価', 'ライン'].forEach(function (w) { if (all.indexOf(w) >= 0) bad.push('「' + w + '」が出ている'); });
-    return bad.length ? bad.join(' / ') : { ok: true, detail: R.TEXT.rank[rank] + '、練習 ×' + R.rate(view.gym.trainingRate) + (nf !== null ? '、試合なし ' + R.pct(nf) + '%' : '') };
+    return bad.length ? bad.join(' / ') : { ok: true, detail: Dopa.config.gymRank[rank].label + '、練習 ×' + R.rate(view.gym.trainingRate) + (nf !== null ? '、試合なし ' + R.pct(nf) + '%' : '') };
   }, SCREEN);
 
   // 「戻る」がない。主ボタンは「次へ」（next）。?screen= で開いたときは自動で進まない（K3：時間の印も残り時間の帯もない）

@@ -21,18 +21,18 @@
 // - 「伸び×」の段（リールと能力一覧のあいだ）の左に、その期の知らせを札で並べる（どれも帯の高さを増やさない。
 //   収まらないときだけ2行に折れる）：
 //     ドパゾーン（view.zone.active）    「ドパゾーン」の札。あわせてリールの枠の色を変える（.practice-reels[data-zone]）
-//     出稽古ジムの当たり年（gymLottery） 「大当たり 練習×1.8」など。当たり年の名前は TEXT.lottery（config にない。報告に書いた）、
+//     出稽古ジムの当たり年（gymLottery） 「大当たり 練習×1.8」など。当たり年の名前は gymLottery の short（config の nomad の lottery。L5）、
 //                                       倍率は gymLottery の training。くわしい言い方（label）は title に入れる
-//     試合なし（fightResult の result が noFight） 「試合なし」の札と理由（TEXT.noFightReason。reason から引く）。
+//     試合なし（fightResult の result が noFight） 「試合なし」の札と理由（fightResult の reasonLabel。L6）。
 //       帯の「今期は試合なし」（view.condition の noFight。これから回す期の知らせ）と分けるため、こちらには「今期」を付けない
 //       （スピンが返したイベントは、帯が次の期に進んだあとも前の期の結果としてリールのまわりに残るので、「今期」と書くと
 //       これから回す期のことに読めてしまう。リール・「伸び×」と同じく、直前のスピンの結果として出す）
 // - 「伸び×」はボタン（data-action="detail"）。見た目は22pxの札のまま、上下の負の余白でタップ域を44px にする（段の高さを
 //   増やさない。360×560 に収めるため）。押すと内訳がリールの上に重なって開き（.practice-detail）、もう一度押すか「閉じる」で
 //   閉じる。開いているかは進行の game.practiceDetail（画面だけの状態。見本 practice:detail が入れる。スピンで閉じる）。
-//   内訳の行は growthDetail の parts のうち 1.0 でないもの（並びは TEXT.partOrder）と合計（parts.total）。
+//   内訳の行は growthDetail の parts のうち 1.0 でないもの（並びは config.labels.growthPartOrder。L4）と合計（parts.total）。
 //   成長型が判明する前（view.boxer.growthType が null）は、成長型の行をいつも出し、倍率の代わりに「？」を出す
-//   （1.0 のときだけ行を消すと、消えたことで成長型が分かってしまうため）。行の名前は TEXT.parts（config にない。報告に書いた）
+//   （1.0 のときだけ行を消すと、消えたことで成長型が分かってしまうため）。行の名前は config.labels.growthParts（L4）
 // - 能力一覧（完了条件5）：view.abilities の value・rank・delta（差が 0 なら出さない）。delta が負の能力には DOWN の印
 //   （T-209 の完了条件3）を、差の上に重ねて出す
 // - スピン（完了条件6）：spin を送り（game.send の stay。画面はまだ移らない）、止まったリールを見せる。
@@ -52,7 +52,6 @@
   const TEXT = {
     age: BAND.age,
     record: BAND.record,
-    rank: BAND.rank,
     unknown: '？',
     rate: '伸び×',
     spin: 'スピン',
@@ -63,25 +62,17 @@
     // T-210
     zone: 'ドパゾーン',
     noFight: '試合なし',
-    noFightReason: { buried: '埋もれで組まれず', injury: '怪我で休養', hand: BAND.condition.hand + 'で休養', retake: 'プロテストの受け直し' },
-    lottery: { jackpot: '大当たり', normal: 'ふつう', miss: '外れ' },
     lotteryRate: (name, r) => name + ' 練習×' + r,
     detailHead: '伸びの内訳',
     detailClose: '閉じる',
     detailTotal: '合計',
-    partOrder: ['growthType', 'gym', 'seniors', 'mode', 'injury', 'classChange', 'transfer', 'age', 'trust'],
-    parts: {
-      growthType: '成長型',
-      gym: 'ジムと序列',
-      seniors: '先輩',
-      mode: 'モード',
-      injury: '怪我',
-      classChange: '階級変更',
-      transfer: '移籍',
-      age: '年齢',
-      trust: '信頼',
-    },
   };
+
+  // 画面に出す言い方の置き場（config.labels。docs/api.md 7節 L1〜L14）。読むのは描くときだけ
+  function labels() {
+    const c = Dopa.config;
+    return (c && c.labels) || {};
+  }
 
   // 伸び（+N）。表示のためだけに小数1桁で丸める（整数なら小数を付けない）
   function growthText(v) {
@@ -116,20 +107,22 @@
     return { reels, detail, lottery, noFight, stopped: Object.keys(reels).length > 0 };
   }
 
-  // 内訳の行（T-210 の完了条件3）：parts のうち 1.0 でないもの（TEXT.partOrder の並び。知らない名前は後ろに）。
+  // 内訳の行（T-210 の完了条件3）：parts のうち 1.0 でないもの（config.labels.growthPartOrder の並び。知らない名前は後ろに）。
   // 成長型が判明する前（growthKnown が false）は、成長型の行をいつも出し、値を null（「？」）にする
   function detailRows(parts, growthKnown) {
     const p = parts || {};
-    const keys = TEXT.partOrder.concat(Object.keys(p).filter((k) => k !== 'total' && TEXT.partOrder.indexOf(k) < 0));
+    const order = labels().growthPartOrder || [];
+    const names = labels().growthParts || {};
+    const keys = order.concat(Object.keys(p).filter((k) => k !== 'total' && order.indexOf(k) < 0));
     const rows = [];
     keys.forEach((k) => {
       if (typeof p[k] !== 'number') return;
       if (k === 'growthType' && !growthKnown) {
-        rows.push({ key: k, label: TEXT.parts[k], value: null });
+        rows.push({ key: k, label: names[k], value: null });
         return;
       }
       if (p[k] === 1) return;
-      rows.push({ key: k, label: TEXT.parts[k] || k, value: p[k] });
+      rows.push({ key: k, label: names[k] || k, value: p[k] });
     });
     return rows;
   }
@@ -293,7 +286,7 @@
       notes.appendChild(z);
     }
     if (result.lottery) {
-      const name = TEXT.lottery[result.lottery.key] || result.lottery.label;
+      const name = result.lottery.short || result.lottery.label;
       const lt = P.el('span', 'pnote pnote-lottery', TEXT.lotteryRate(name, rateText(result.lottery.training)));
       lt.setAttribute('data-lottery', result.lottery.key);
       lt.setAttribute('data-label', '');
@@ -308,7 +301,7 @@
       const chip = P.el('span', 'pnote pnote-nofight-head', TEXT.noFight);
       chip.setAttribute('data-label', '');
       nf.appendChild(chip);
-      const why = TEXT.noFightReason[result.noFight.reason];
+      const why = result.noFight.reasonLabel;
       if (why) nf.appendChild(P.el('span', 'pnote-reason', why));
       notes.appendChild(nf);
     }

@@ -511,12 +511,8 @@ test('練習の伸びの内訳の行（T-210 の完了条件3）：1.0 でない
   assert.equal(R.timesText(0.85), '×0.85');
   // 知らない名前の倍率も落とさない（後ろに並べる）
   assert.deepEqual(plain(R.detailRows({ gym: 1.1, extra: 0.9, total: 0.99 }, true).map((r) => r.key)), ['gym', 'extra']);
-  // 行の名前は全部の倍率にある
-  for (const k of R.TEXT.partOrder) assert.ok(R.TEXT.parts[k], k + ' の行の名前');
-  // 試合のない期の理由（engine の reason）と、当たり年の名前（config の nomad の lottery の key）は全部に言い方がある
-  for (const reason of ['buried', 'injury', 'hand', 'retake']) assert.ok(R.TEXT.noFightReason[reason], reason + ' の言い方');
-  const nomad = Dopa.config.gyms.find((g) => g.key === 'nomad');
-  for (const l of nomad.lottery) assert.ok(R.TEXT.lottery[l.key], l.key + ' の言い方');
+  // 行の名前・試合のない期の理由・当たり年の名前は画面が持たない（config.labels と config の lottery の short。T-222）
+  for (const k of ['parts', 'partOrder', 'noFightReason', 'lottery']) assert.equal(R.TEXT[k], undefined, 'TEXT.' + k + ' が画面に残っている');
 });
 
 test('練習の指標名の折れる所（T-208 の qa の気づき）：字の種類が変わる所で、語の途中では折らない', () => {
@@ -594,12 +590,8 @@ test('知らせ（1）の言い方（T-212）：config の key の全部に言�
   // 級と王座の試合の種類が config.fight.kinds にある
   for (const c of C.career.classes) assert.ok(ui.promoteText.fightText(C, c.fight), c.key + ' の試合');
   for (const t of C.career.titles) assert.ok(ui.promoteText.fightText(C, t.fight), t.key + ' の試合');
-  // 節目の種類、成長型、成長型の時期
-  for (const at of C.perks.milestones) assert.ok(ui.milestoneText.TEXT.at[at], at + ' の言い方');
-  for (const g of C.growthTypes) {
-    assert.ok(ui.milestoneText.TEXT.growthNote[g.key], g.key + ' の1行');
-    assert.deepEqual(plain(Object.keys(g.byStage).sort()), plain(ui.milestoneText.TEXT.stages.map((s) => s.key).sort()), g.key + ' の時期');
-  }
+  // 節目の種類、成長型、成長型の時期は画面が持たない（config.labels.milestones・growthTypes の note・labels.growthStages。T-222）
+  for (const k of ['at', 'growthNote', 'stages']) assert.equal(ui.milestoneText.TEXT[k], undefined, 'TEXT.' + k + ' が画面に残っている');
   // 特殊能力は全部 config から引ける
   for (const list of ['talents', 'rare', 'minus']) for (const d of C.perks[list]) assert.equal(ui.notice.perkDef(C, d.key).label, d.label);
 });
@@ -649,7 +641,8 @@ test('知らせ（2）の言い方（T-213）：怪我の具体的な言い方�
   }
   const ui = sandbox.Dopa.ui;
   const C = Dopa.config;
-  for (const at of C.gymTransfer.offerAt) assert.ok(ui.transferText.TEXT.lead[at], at + ' の言い方');
+  // 移籍のきっかけは config.labels.transferAt（T-222）。画面は文のひな形だけを持つ
+  for (const at of C.gymTransfer.offerAt) assert.equal(ui.transferText.TEXT.lead(C.labels.transferAt[at]), C.labels.transferAt[at] + 'を機に、移籍の誘いが来ました', at + ' の言い方');
   // 画面の言い方に、config.injury.labels の具体的な言い方（部位など）が入っていない（CLAUDE.md、PO の決定）
   const words = JSON.stringify(plain(ui.injuryText.TEXT.stop)) + Object.values(ui.injuryText.TEXT).filter((v) => typeof v === 'string').join('');
   for (const w of Object.values(C.injury.labels)) assert.ok(!words.includes(w), w + ' が画面の言い方にある');

@@ -3,7 +3,7 @@
 // 局面 rankAnnounce（序列のあるジムで、段階の最初の期と立場が変わった期だけ入る。docs/api.md 4節）。上の行は見出しだけ
 // （1期目が始まったあとの画面なので「戻る」は出さない。actions は next だけ）。
 //
-// - 中身（完了条件6）：ジム名と種類、立場の名前（view.current.rank）、その立場の練習と試合への効き方。
+// - 中身（完了条件6）：ジム名と種類、立場の名前（view.current.rank の config.gymRank の label。L2）、その立場の練習と試合への効き方。
 //   練習：view.gym.trainingRate（いまの立場での練習の伸びの倍率）。
 //   試合：config.gymRank[立場].opponentBonus の向きで言葉を選ぶ（相手を選べる／ふつう／不利な相手。点数は出さない。U9）。
 //   試合が組まれない期の目安：config.gymRank[立場].noFightRate があれば%で出す（埋もれ）。
@@ -21,7 +21,6 @@
   const TEXT = {
     head: '序列の発表',
     lead: 'ジムの中での立場が決まりました',
-    rank: { ace: 'エース', second: '二番手', buried: '埋もれ' },
     say: {
       ace: 'ジムの看板。いい練習といい相手が回ってくる',
       second: 'エースの背中を追う立場',
@@ -83,7 +82,8 @@
     const view = game.view();
     if (view.phase !== 'rankAnnounce') throw new Error('序列の発表の局面ではありません: ' + view.phase);
     const rank = view.current && view.current.rank;
-    if (!TEXT.rank[rank]) throw new Error('知らない立場です: ' + rank);
+    const rankName = ui.band.rankLabel(rank);
+    if (!rankName) throw new Error('知らない立場です: ' + rank);
     const gym = view.gym || {};
 
     const page = P.el('div', 'screen gymrank rank-' + rank);
@@ -107,7 +107,7 @@
     lead.setAttribute('data-nowrap', '');
     page.appendChild(lead);
 
-    const badge = P.el('p', 'gymrank-badge', TEXT.rank[rank]);
+    const badge = P.el('p', 'gymrank-badge', rankName);
     badge.setAttribute('data-rank-label', '');
     badge.setAttribute('data-label', '');
     badge.setAttribute('data-nowrap', '');

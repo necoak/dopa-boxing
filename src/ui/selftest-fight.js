@@ -31,7 +31,7 @@
       if (ctx.root.querySelector('[data-opponent]')) bad.push('アマなのに相手が出ている');
       if (ctx.root.querySelector('[data-round]')) bad.push('アマなのにラウンドの行がある');
       var lic = q(ctx.root, '[data-license]');
-      if (r.license && lic !== (F.TEXT.licenses[r.license] || r.license)) bad.push('ライセンスの知らせが「' + lic + '」');
+      if (r.license && lic !== Dopa.config.labels.licenses[r.license]) bad.push('ライセンスの知らせが「' + lic + '」');
       if (!r.license && lic !== null) bad.push('ライセンスがないのに知らせがある');
       if (ctx.params.preset === 'amateur' && !r.license) bad.push('fight:amateur にライセンスの知らせがない');
     } else {
@@ -92,8 +92,9 @@
       bad.push('王座の懸からない試合に王座名が出ている');
     }
     var ch = ctx.root.querySelector('[data-challenger]');
-    if (f.defense && !ch) bad.push('防衛戦に「' + F.TEXT.challenger + '」がない');
-    if (!f.defense && ch) bad.push('防衛戦でないのに「' + F.TEXT.challenger + '」がある');
+    var chName = Dopa.config.labels.defenseOpponent;
+    if (f.defense && (!ch || text(ch) !== chName)) bad.push('防衛戦に「' + chName + '」がない');
+    if (!f.defense && ch) bad.push('防衛戦でないのに「' + chName + '」がある');
     var p = ctx.params.preset;
     if (p === 'title-win' && (kind !== 'won' || !f.challenge)) bad.push('fight:title-win が王座戦の勝ちでない');
     if (p === 'defense' && (kind !== 'defended' || f.rounds.length !== f.started.rounds)) bad.push('fight:defense が全ラウンドの防衛でない');

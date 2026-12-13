@@ -4,7 +4,7 @@
 // 抽選で来ることがある）。上の行は見出しだけ（「戻る」はない）。形は知らせの画面と同じ（src/ui/notice.js）。
 //
 // - 中身は view.current（{ at, gym, label, name }）をそのまま出す。表示名と★は Dopa.config から引く（K5）
-//   - どの節目の話か：current.at（言い方は下の TEXT.lead。config に言い方がないので画面が持つ。報告に書いた）
+//   - どの節目の話か：current.at（きっかけの言い方は config.labels.transferAt。L12。文のひな形は下の TEXT.lead）
 //   - 誘ってきたジム：名前（current.name）、種類（current.label）、ひとこと（config.gyms の note）、
 //     ★4項目（config.gyms の stars。ジム選択の画面と同じ形。src/ui/screen-gym.js の ui.gymText.starRow）
 //   - いまのジム（view.gym の name）
@@ -20,10 +20,8 @@
 
   const TEXT = {
     head: '移籍の話',
-    lead: {
-      proDebut: 'プロ転向を機に、移籍の誘いが来ました',
-      classA: 'A級昇格を機に、移籍の誘いが来ました',
-    },
+    // きっかけの言い方は config.labels.transferAt（L12）。文のひな形だけを画面が持つ
+    lead: (at) => at + 'を機に、移籍の誘いが来ました',
     leadPlain: '移籍の誘いが来ました',
     now: 'いまのジム',
     training: '移った期の練習',
@@ -98,7 +96,8 @@
     page.setAttribute('data-at', String(cur.at));
     page.appendChild(P.topRow(TEXT.head, null));
 
-    const lead = P.el('p', 'notice-lead', TEXT.lead[cur.at] || TEXT.leadPlain);
+    const atName = ((config.labels && config.labels.transferAt) || {})[cur.at];
+    const lead = P.el('p', 'notice-lead', atName ? TEXT.lead(atName) : TEXT.leadPlain);
     lead.setAttribute('data-nowrap', '');
     page.appendChild(lead);
 

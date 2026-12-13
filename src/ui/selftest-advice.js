@@ -32,6 +32,11 @@
     if (hopeless !== !!cur.hopeless) bad.push('言い切りが view.current.hopeless と違う');
     var leaves = !!ctx.root.querySelector('[data-note="leaves"]');
     if (leaves !== !!cur.leavesIfRefused) bad.push('ジムを離れることの知らせが view.current.leavesIfRefused と違う');
+    // 決まった言い方は config.labels.advice（L14）
+    var AL = Dopa.config.labels.advice;
+    if (hopeless && q(ctx.root, '[data-hopeless]') !== AL.hopeless) bad.push('言い切りが config の言い方と違う');
+    if (leaves && q(ctx.root, '[data-note="leaves"]') !== AL.leavesNext) bad.push('ジムを離れることの知らせが config の言い方と違う');
+    if (cur.champion && q(ctx.root, '[data-fact="stay"] dd') !== AL.championStays) bad.push('「' + AL.championStays + '」が出ていない');
     if (cur.champion) {
       if (q(ctx.root, '[data-reason]') !== cur.note) bad.push('王者への勧告の理由が出ていない');
       if (!ctx.root.querySelector('[data-fact="accept"]') || !ctx.root.querySelector('[data-fact="stay"]')) bad.push('受ければ勇退・断っても離れないことが出ていない');
