@@ -1,0 +1,85 @@
+/* 引退勧告の画面（T-214）。形は notice.css。トレーナーのせりふ（吹き出し）、事実の行、言い切りの1行、
+   「引退する」は主ボタンの上の段（2回押し） */
+
+.adv-speech {
+  margin: 10px 0 0;
+}
+
+.adv-who {
+  margin: 0 0 9px 4px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.adv-said {
+  position: relative;
+  margin: 0;
+  padding: 9px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--canvas);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.adv-said::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 18px;
+  width: 12px;
+  height: 12px;
+  border-top: 2px solid var(--ink);
+  border-left: 2px solid var(--ink);
+  background: var(--canvas);
+  transform: rotate(45deg);
+}
+
+.advice[data-champion] .adv-said {
+  border-color: var(--gold);
+}
+
+.advice[data-champion] .adv-said::before {
+  border-color: var(--gold);
+}
+
+.adv-reason {
+  margin: 8px 0 0;
+  font-size: var(--fs-label);
+  color: var(--ink-weak);
+  line-height: 1.5;
+}
+
+.advice .notice-facts {
+  margin-top: 10px;
+}
+
+.adv-hopeless {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border: 2px solid var(--lose);
+  border-radius: 10px;
+  background: #f6eded;
+  color: var(--lose);
+  text-align: center;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.adv-leaves {
+  color: var(--red);
+  font-weight: 800;
+}
+
+.adv-retire {
+  margin: 0 0 10px;
+}
+
+.adv-retire[data-armed] {
+  border-color: var(--red);
+  color: var(--red);
+}

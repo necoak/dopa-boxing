@@ -52,7 +52,9 @@
 //                               run の戻り値の detail、load で進行の game.practiceDetail に入る
 //
 //   armed: 'rich'               ジム選択の画面で、1回押して確かめの見た目になっているジム（画面だけの状態。gym:confirm。T-207）。
-//                               run の戻り値の armed、load で進行の game.gymArmed に入る
+//                               run の戻り値の armed、load で進行の game.gymArmed に入る。
+//                               王座を獲ったあとの選択の画面（T-214。titlechoice:confirm）では、1回押した選択肢の key（'retire'）で、
+//                               load で進行の game.titleArmed に入る
 //
 // 保存した選手の見本（T-206。docs/backlog.md T-206 の完了条件1・8。D-072）
 //   本物のエンジンを決まったシード（1, 2, 3, …）で引退まで回し、Dopa.save.toRecord で作る（手で書かない）。
@@ -357,6 +359,11 @@
     };
     if (seniors) recipe.saved = () => savedBoxers(seniors);
     return recipe;
+  }
+
+  // 局面 titleChoice の選択肢の並び（T-214）
+  function tcKeys(view) {
+    return (view.choices || []).map((c) => c.key).join(',');
   }
 
   // 試合のあとの重傷で、ドクターストップになったスピンのイベントか（T-213。injury:stop）
@@ -868,6 +875,39 @@
       // プロ転向のときの移籍の話（シード1：金満ジムから誘い）
       return c.at === 'proDebut' && !!c.gym && !!c.name;
     }),
+    // ---- 王座を獲ったあとの選択、引退勧告（T-214） ----
+    // 王座を獲ったあとの選択は advance() で防衛を選び続け、引退勧告は断り続けて進める
+    noticeRecipe('titlechoice', null, 1, 'town', 'titleChoice', (c, view) => {
+      // 国内王者で、勇退の条件も満たす（シード1：防衛3回、27歳。選択肢4つ。最多）
+      return view.career.title === 'domestic' && tcKeys(view) === 'defend,moveUp,changeClass,retire';
+    }),
+    noticeRecipe('titlechoice', 'three', 1, 'town', 'titleChoice', (c, view) => {
+      // 勇退の条件を満たさない王者（シード1：王座を獲った期。fight:title-win の「次へ」の先と同じ）
+      return view.career.title === 'domestic' && tcKeys(view) === 'defend,moveUp,changeClass';
+    }),
+    Object.assign(
+      noticeRecipe('titlechoice', 'confirm', 1, 'town', 'titleChoice', (c, view) => {
+        // titlechoice と同じ選手で、「勇退する」を1回押した（armed：画面だけの状態。進行の game.titleArmed に入る）
+        return view.career.title === 'domestic' && tcKeys(view) === 'defend,moveUp,changeClass,retire';
+      }),
+      { armed: 'retire' }
+    ),
+    noticeRecipe('advice', null, 20, 'spirit', 'advice', (c) => {
+      // 1回目の勧告（シード20・根性ジム：見込み約20%。言い切らない）
+      return !c.champion && c.refusals === 0 && !c.hopeless && c.chance > 0 && !c.leavesIfRefused;
+    }),
+    noticeRecipe('advice', 'last', 26, 'rich', 'advice', (c) => {
+      // 2回断ったあとの勧告（シード26・金満ジム）。次に断るとジムを離れて引退
+      return !c.champion && c.refusals === 2 && c.leavesIfRefused === true && !c.hopeless;
+    }),
+    noticeRecipe('advice', 'hopeless', 4, 'science', 'advice', (c) => {
+      // 見込みが2期続けて低い（シード4・科学ジム）。「もう挑戦の声はかからない」と言い切る
+      return !c.champion && c.hopeless === true && c.refusals === 0;
+    }),
+    noticeRecipe('advice', 'champion', 2, 'nomad', 'advice', (c) => {
+      // 30歳を過ぎた王者への勧告（シード2・出稽古ジム）。理由は年齢と体、受ければ勇退、断ってもジムを離れない
+      return c.champion === true && c.refusals === 0 && c.leavesIfRefused === false;
+    }),
   ];
 
   // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
@@ -970,7 +1010,8 @@
     game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
     game.saved = out.saved;
     game.seniorPicks = out.picks ? out.picks.slice() : null;
-    game.gymArmed = out.armed;
+    game.gymArmed = recipe.screen === 'titlechoice' ? null : out.armed;
+    game.titleArmed = recipe.screen === 'titlechoice' ? out.armed : null;
     game.showing = null;
     game.fightShowing = null;
     game.practiceDetail = out.detail;

@@ -88,6 +88,13 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'injury',
     'injury:stop',
     'transfer',
+    'titlechoice',
+    'titlechoice:three',
+    'titlechoice:confirm',
+    'advice',
+    'advice:last',
+    'advice:hopeless',
+    'advice:champion',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -107,6 +114,8 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('milestone')), ['many']);
   assert.deepEqual(plain(P.names('injury')), ['stop']);
   assert.deepEqual(plain(P.names('transfer')), []);
+  assert.deepEqual(plain(P.names('titlechoice')), ['three', 'confirm']);
+  assert.deepEqual(plain(P.names('advice')), ['last', 'hopeless', 'champion']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -639,4 +648,110 @@ test('知らせ（2）の言い方（T-213）：怪我の具体的な言い方�
   const src = fs.readFileSync(path.join(UI_DIR, 'screen-injury.js'), 'utf8');
   const code = src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   assert.ok(!/\b(current|cur|injury|e)\.note\b/.test(code), 'screen-injury.js が怪我の note を読んでいる');
+});
+
+test('王座を獲ったあとの選択と引退勧告の見本（T-214）：狙った状態と、操作の行き先', () => {
+  const run = (screen, preset) => P.run(P.find(screen, preset));
+  const keys = (v) => plain(v.choices.map((c) => c.key));
+  const E = Dopa.engine;
+  const send = (state, action) => {
+    const out = E.apply(state, action);
+    assert.ok(!out.events.some((e) => e.type === 'rejected'), JSON.stringify(action) + ' がはじかれた');
+    return out;
+  };
+  // titlechoice：国内王者で、勇退の条件も満たす（選択肢4つ）。defend と moveUp に目安と相手の強さがある（E1）
+  const tc = run('titlechoice', null);
+  assert.equal(tc.state.phase, 'titleChoice');
+  assert.equal(tc.view.career.title, 'domestic');
+  assert.deepEqual(keys(tc.view), ['defend', 'moveUp', 'changeClass', 'retire']);
+  for (const k of ['defend', 'moveUp']) {
+    const c = tc.view.choices.find((x) => x.key === k);
+    assert.ok(c.chance >= 0 && c.chance <= 1, k + ' の目安');
+    assert.ok(Dopa.config.fight.strengthBands.some((b) => b.label === c.strength), k + ' の相手の強さ');
+  }
+  assert.equal(tc.armed, null);
+  // titlechoice:three：勇退がない。titlechoice:confirm：titlechoice と同じ選手で、勇退を1回押した
+  assert.deepEqual(keys(run('titlechoice', 'three').view), ['defend', 'moveUp', 'changeClass']);
+  const cf = run('titlechoice', 'confirm');
+  assert.deepEqual(plain(cf.view), plain(tc.view));
+  assert.equal(cf.armed, 'retire');
+  // 行き先（完了条件3）：防衛 → 次の期、返上して上へ → 次の期（その期が王座戦）、階級を変える → classChange、勇退 → result（honorable）
+  assert.equal(send(tc.state, { type: 'titleAction', choice: 'defend' }).state.phase, 'term');
+  const up = send(tc.state, { type: 'titleAction', choice: 'moveUp' });
+  assert.equal(up.state.phase, 'term');
+  assert.ok(up.events.some((e) => e.type === 'titleVacated' && e.to === 'pacific'), '上の王座へ');
+  const spun = send(up.state, { type: 'spin' });
+  const started = spun.events.find((e) => e.type === 'fightStarted');
+  assert.ok(started && started.kind === 'titlePacific' && started.titleAtStake === 'pacific', '次の期が上の王座戦');
+  assert.equal(send(tc.state, { type: 'titleAction', choice: 'changeClass' }).state.phase, 'classChange');
+  const honor = send(tc.state, { type: 'titleAction', choice: 'retire' });
+  assert.equal(honor.state.phase, 'result');
+  assert.equal(E.view(honor.state).ending, 'honorable');
+
+  // advice：1回目のふつうの勧告
+  const ad = run('advice', null);
+  assert.equal(ad.state.phase, 'advice');
+  const c0 = ad.view.current;
+  assert.equal(c0.refusals, 0);
+  assert.ok(!c0.champion && !c0.hopeless && !c0.leavesIfRefused);
+  assert.ok(c0.chance > 0 && c0.chance < 1);
+  assert.equal(c0.trustRate, 1);
+  assert.ok(c0.trustRateIfRefused < 1);
+  // 行き先（完了条件6）：断る → 次の画面（advice のまま止まらない）、引退する → result（advised）
+  assert.notEqual(send(ad.state, { type: 'answer', yes: false }).state.phase, 'advice');
+  const acc = send(ad.state, { type: 'answer', yes: true });
+  assert.equal(acc.state.phase, 'result');
+  assert.equal(E.view(acc.state).ending, 'advised');
+  // advice:last：2回断ったあと。次に断るとジムを離れて引退（result、gymLeft）
+  const last = run('advice', 'last');
+  assert.equal(last.view.current.refusals, 2);
+  assert.equal(last.view.current.leavesIfRefused, true);
+  const left = send(last.state, { type: 'answer', yes: false });
+  assert.equal(left.state.phase, 'result');
+  assert.equal(E.view(left.state).ending, 'gymLeft');
+  // advice:hopeless：言い切る
+  const hp = run('advice', 'hopeless');
+  assert.equal(hp.view.current.hopeless, true);
+  assert.ok(hp.view.current.chance < Dopa.config.career.advice.hopelessRate);
+  // advice:champion：王者への勧告。受ければ勇退、断ってもジムを離れない
+  const ch = run('advice', 'champion');
+  assert.equal(ch.view.current.champion, true);
+  assert.equal(ch.view.current.leavesIfRefused, false);
+  assert.ok(ch.view.career.title, '王座を保持している');
+  assert.ok(ch.view.boxer.age >= Dopa.config.career.championAdvice.age, '30歳を過ぎている');
+  const chAcc = send(ch.state, { type: 'answer', yes: true });
+  assert.equal(chAcc.state.phase, 'result');
+  assert.equal(E.view(chAcc.state).ending, 'honorable');
+  assert.notEqual(send(ch.state, { type: 'answer', yes: false }).state.phase, 'result', '王者は断ってもジムを離れない');
+  // せりふはジムの種類ごと（見本のジムが4種類に分かれる）
+  assert.deepEqual(plain([ad, last, hp, ch].map((o) => o.view.gym.key)), ['spirit', 'rich', 'science', 'nomad']);
+});
+
+test('引退勧告と王座の選択の言い方（T-214）：せりふは5種類のジムの全部にあり、数と内部の点数の語を含まない', () => {
+  const sandbox = { console, Dopa: { config: Dopa.config, ui: { registerScreen() {}, presets: { names: () => [] } } } };
+  sandbox.globalThis = sandbox;
+  const context = vm.createContext(sandbox);
+  for (const f of ['parts.js', 'notice.js', 'screen-titlechoice.js', 'screen-advice.js']) {
+    vm.runInContext(fs.readFileSync(path.join(UI_DIR, f), 'utf8'), context, { filename: f });
+  }
+  const ui = sandbox.Dopa.ui;
+  const C = Dopa.config;
+  for (const g of C.gyms) {
+    const l = ui.adviceText.LINES[g.key];
+    assert.ok(l && l.who && l.normal && l.champion, g.key + ' のせりふ');
+    for (const t of [l.who, l.normal, l.champion]) {
+      assert.ok(!/[0-9０-９]/.test(t), g.key + ' のせりふに数がある: ' + t);
+      for (const w of ['評価', '試合力', 'ライン']) assert.ok(!t.includes(w), g.key + ' のせりふに「' + w + '」');
+    }
+  }
+  const words = [ui.adviceText.TEXT, ui.titlechoiceText.TEXT]
+    .map((T) => Object.values(T).filter((v) => typeof v === 'string').join(''))
+    .join('');
+  for (const w of ['評価', '試合力', 'ライン']) assert.ok(!words.includes(w), '画面の言い方に「' + w + '」');
+  // %の目安は表示のために丸めるだけ
+  assert.equal(ui.titlechoiceText.pct(0.981), '98%');
+  assert.equal(ui.titlechoiceText.pct(0.002), '1%未満');
+  assert.equal(ui.titlechoiceText.pct(0), '0%');
+  assert.equal(ui.adviceText.rate(1), '1.0');
+  assert.equal(ui.adviceText.rate(0.729), '0.73');
 });

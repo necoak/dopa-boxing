@@ -1,0 +1,114 @@
+/* 王座を獲ったあとの選択の画面（T-214）。いまの王座の札、勝率の目安の2つの箱（並べる）、上の段のボタン（返上・階級・勇退）、
+   いちばん下の主ボタン（防衛戦に出る） */
+
+.tc-belt {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 3px solid var(--gold);
+  border-radius: 12px;
+  background: #fbf3e2;
+  text-align: center;
+}
+
+.tc-belt-name {
+  margin: 0;
+  color: var(--gold);
+  font-size: var(--fs-head);
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tc-belt-sub {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 2px 0 0;
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+
+.tc-belt-sub span {
+  white-space: nowrap;
+}
+
+.tc-age {
+  color: var(--ink-weak);
+  font-weight: 700;
+}
+
+.tc-odds {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+.tc-odd {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 8px 7px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.tc-odd-moveUp {
+  border-color: var(--blue);
+}
+
+.tc-odd p {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.tc-odd-head {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.tc-odd-rival,
+.tc-odd-chance {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.tc-odd-k {
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+}
+
+.tc-odd-strength {
+  font-size: var(--fs-label);
+  font-weight: 800;
+}
+
+.tc-odd-pct {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.tc-odd-moveUp .tc-odd-pct {
+  color: var(--blue);
+}
+
+.tc-note {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: var(--fs-min);
+  color: var(--ink-weak);
+  white-space: nowrap;
+}
+
+.tc-btn {
+  margin: 0 0 8px;
+}
+
+.tc-btn[data-armed] {
+  border-color: var(--red);
+  color: var(--red);
+}

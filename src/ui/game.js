@@ -30,6 +30,8 @@
 //                           （企画書17節「戻った先は、最初に来たときと同じ状態」）
 //   game.gymArmed           ジム選択の画面で、1回押して確かめの見た目になっているジムの種類（エンジンの外の、画面だけの状態。T-207）。
 //                           見本（gym:confirm）が入れ、画面が押すたびに書く。捨てるときは seniorPicks と同じ
+//   game.titleArmed         王座を獲ったあとの選択の画面で、1回押して確かめの見た目になっている選択肢の key（'moveUp' / 'retire'。
+//                           エンジンの外の、画面だけの状態。T-214）。見本（titlechoice:confirm）だけが入れる。捨てるときは gymArmed と同じ
 //   game.showing           練習の画面で、スピンのあと止まったリールを見せている state（エンジンの外の、画面だけの状態。T-208）。
 //                           見せ終えたら null に戻して game.go() で次の期（か止まる画面）へ移る。send・新しい state・タイトルへ戻るときに捨てる
 //   game.fightShowing      試合の画面を、練習のスピンの流れの中で見せている state（エンジンの外の、画面だけの状態。T-211）。
@@ -126,6 +128,7 @@
     saved: [],
     seniorPicks: null,
     gymArmed: null,
+    titleArmed: null,
     showing: null,
     fightShowing: null,
     practiceDetail: false,
@@ -140,6 +143,7 @@
       game.draft = null;
       game.seniorPicks = null;
       game.gymArmed = null;
+      game.titleArmed = null;
       game.showing = null;
       game.fightShowing = null;
       game.practiceDetail = false;
@@ -184,6 +188,7 @@
       game.events = events;
       game.seniorPicks = null;
       game.gymArmed = null;
+      game.titleArmed = null;
       game.showing = null;
       game.fightShowing = null;
       game.practiceDetail = false;
@@ -212,6 +217,7 @@
       game.draft = null;
       game.seniorPicks = null;
       game.gymArmed = null;
+      game.titleArmed = null;
       game.showing = null;
       game.fightShowing = null;
       game.practiceDetail = false;
