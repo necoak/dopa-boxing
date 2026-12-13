@@ -1,5 +1,5 @@
 'use strict';
-// 怪我の知らせの画面だけの自己テスト（T-213）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 怪我の知らせの画面だけの自己テスト（T-213。T-225 で、ランキングの行と導入の文の出し分けを足した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view。重い怪我は view.current・view.condition）と、ドクターストップは
 // data.events の injury のイベント（effect が 'retire'）、config。画面がそれをそのまま出しているかを見る。
@@ -48,7 +48,7 @@
   }, { screen: 'injury' });
 
   // 重い怪我の効き方：次の期の試合（view.condition.noFight）、練習の伸び（view.condition.injury.trainingRate）、
-  // ランキング（ランカーで王座のないとき、config のその重さの rankDelta）。回復力の1行（config.abilities の名前）
+  // ランキング（view.current.rankDelta が0でないときだけ。数と向きは rankDelta から。T-225）。回復力の1行（config.abilities の名前）
   // ドクターストップ：効き方の表はなく、引退と名鑑に残るか（config.career.endings の saved）
   ui.registerSelfTest('怪我の知らせ：効き方が view と config のとおり（ドクターストップは引退と名鑑）', function (ctx) {
     const s = stateOf();
@@ -78,16 +78,40 @@
       if (!training || Number(training.getAttribute('data-rate')) !== rate) return '練習の伸びが view.condition.injury.trainingRate と違います';
       if (text(training).indexOf(String(Number(Number(rate).toFixed(2)))) < 0) return '練習の伸びの数が「' + text(training) + '」';
     }
-    const row = findKey(Dopa.config.injury.severity, s.hurt.severity);
-    const career = view.career || {};
+    const delta = s.hurt.rankDelta;
+    if (typeof delta !== 'number') return 'view.current.rankDelta がありません';
     const ranking = effect('ranking');
-    const wantRanking = !!(row && row.rankDelta && career.ranked && !career.title);
-    if (wantRanking !== !!ranking) return 'ランキングの行の有無が違います（ランカー ' + career.ranked + '・rankDelta ' + (row && row.rankDelta) + '）';
-    if (ranking && text(ranking).indexOf(String(Math.abs(row.rankDelta))) < 0) return 'ランキングの行が「' + text(ranking) + '」';
+    if ((delta !== 0) !== !!ranking) return 'ランキングの行の有無が view.current.rankDelta（' + delta + '）と違います';
+    if (ranking) {
+      if (Number(ranking.getAttribute('data-rank-delta')) !== delta) return 'ランキングの行の目印が view.current.rankDelta と違います';
+      const want = Math.abs(delta) + (delta < 0 ? 'つ下がる' : 'つ上がる');
+      if (text(ranking) !== want) return 'ランキングの行が「' + text(ranking) + '」（view.current.rankDelta から「' + want + '」）';
+    }
+    // 動いたあとの順位（rankAfter）は出さない（D-073 の「王者のときは出さない」を、いつも出さない形で守る）
+    if (typeof s.hurt.rankAfter === 'number' && text(ctx.root).indexOf(s.hurt.rankAfter + '位') >= 0) return '動いたあとの順位（' + s.hurt.rankAfter + '位）が出ています';
     const ability = findKey(Dopa.config.abilities, 'recovery');
     const rec = ctx.root.querySelector('[data-recovery]');
     if (!ability || !rec || text(rec).indexOf(ability.label) !== 0) return '回復力の役割の1行がない（能力の名前は config.abilities）';
     return { ok: true, detail: [noFight, training, ranking].filter(Boolean).map(text).join('・') };
+  }, { screen: 'injury' });
+
+  // 導入の文：怪我をした時（重い怪我は view.current.at、ドクターストップはイベントの at）で出し分ける。
+  // 試合のあと（fight）と練習中（training）で違う文。at の値も目印 data-intro に出る（T-225）
+  ui.registerSelfTest('怪我の知らせ：導入の文が怪我をした時（at）で違う', function (ctx) {
+    const s = stateOf();
+    if (!s) return '画面の状態が読めません';
+    const at = s.hurt.at;
+    if (at !== 'fight' && at !== 'training') return '怪我をした時（at）が ' + at;
+    const node = ctx.root.querySelector('[data-intro]');
+    if (!node) return '導入の文がありません';
+    if (node.getAttribute('data-intro') !== at) return '導入の文の目印が ' + node.getAttribute('data-intro') + '（at は ' + at + '）';
+    const words = text(node);
+    if (!words) return '導入の文が空です';
+    // 試合のあとの文と練習中の文を取り違えていない（どちらの文にも、もう一方の時の言い方が入っていない）
+    const want = at === 'fight' ? '試合のあと' : '練習中';
+    const other = at === 'fight' ? '練習中' : '試合のあと';
+    if (words.indexOf(want) < 0 || words.indexOf(other) >= 0) return '導入の文が「' + words + '」（at は ' + at + '）';
+    return { ok: true, detail: at + '「' + words + '」' };
   }, { screen: 'injury' });
 
   // 主ボタン「次へ」がちょうど1つでいちばん下、「戻る」はない。重い怪我は actions に next がある

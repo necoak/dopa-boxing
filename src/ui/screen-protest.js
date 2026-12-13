@@ -11,8 +11,14 @@
 //       「あきらめる」（上の段、2回押し。parts.confirmGroup。answer no）。その先の引退の形は、試しにかけた先の view.ending
 //       （言い方と名鑑に残るかは config.career.endings の label・saved）。1回目で構えて、上の注意の文を替える（高さは変えない）
 //   - 聞かれていないとき：「次へ」（主ボタン、いちばん下。next）
+//   - 3回目の不合格（view.current の passed が偽で ask が偽。T-224 の E26・T-225。D-068 (2)・D-072）：聞かれていない不合格。
+//       受けた回数のあとに、ここで引退になることと名鑑に残るか（試しに next をかけた先の view.ending を config.career.endings の
+//       label・saved に当てる。「あきらめる」の注意の文と同じ言い方）。「次へ」（主ボタン）で next をかけ、結果カードへ
+//       （T-215 までは「準備中」）。「もう一度受ける」「あきらめる」は出さない（actions に answer がない）
 // 【動き】どのボタンも、押すと game.act で次の画面へ進む（合格・免除は節目のまとめか階級の変更、もう一度受けるは次の期の練習、
-//   あきらめるは結果カード）。タップなしでは進まない（知らせは読む画面なので止まる）
+//   「あきらめる」（2回目の押し）と3回目の不合格の「次へ」は結果カード）。タップなしでは進まない（知らせは読む画面なので止まる）。
+//   主ボタンと上の段のボタンは、1回押して操作をかけたら、画面が替わるまでもう一度押しても操作をかけない
+//   （injury の「次へ」と同じ形。rejected が返ったときは止めを外す。T-225）
 //
 // 言葉は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 合否の数（総合と、合格に要る総合）は出さない（企画書 U9 の「ライン」と内部の点数に当たるため。17節「合否の演出」）。
@@ -70,6 +76,33 @@
     const giveUp = game.find(data, (a) => a.type === 'answer' && a.yes === false);
     const next = game.find(data, (a) => a.type === 'next');
     const asking = !!(c.ask && retry && giveUp);
+    // 3回目の不合格（聞かれていない不合格。ここで引退になる）
+    const last = !c.passed && c.ask === false && !!next;
+
+    // 先へ進むのは1回だけ（主ボタンと上の段のボタンで共通。画面がもう入れ替わっていたら進まない。rejected なら止めを外す）
+    let done = false;
+    let wrap = null;
+    const go = (action) => {
+      if (done || !action || (wrap && !wrap.isConnected)) return;
+      done = true;
+      const res = game.act(data, action);
+      if (!res.ok) done = false;
+    };
+
+    if (last) {
+      // ここで引退：試しに next をかけた先の引退の形（view.ending）と、名鑑に残るか（config.career.endings の saved）
+      const afterNext = game.preview(data, next);
+      const ending = afterNext && findKey(config.career.endings, afterNext.ending);
+      const retireText = ending ? 'ここで引退：' + ending.label + '（' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）' : 'ここで引退';
+      body.push(
+        el('p', {
+          class: 'pt-note pt-note-retire',
+          'data-retire-note': (ending && ending.key) || '',
+          'data-saved': ending && ending.saved ? 'yes' : 'no',
+          text: retireText,
+        })
+      );
+    }
 
     const upper = [];
     let giveUpButton = null;
@@ -92,7 +125,7 @@
         note.textContent = 'もう一度押すと、あきらめて引退します';
         note.setAttribute('data-armed-text', '');
       });
-      group.add(giveUpButton, () => game.act(data, giveUp), true);
+      group.add(giveUpButton, () => go(giveUp), true);
       upper.push(note, giveUpButton);
     }
 
@@ -106,10 +139,10 @@
       primaryText: asking ? 'もう一度受ける' : '次へ',
       primaryAction: asking ? 'retry' : 'next',
     });
+    wrap = n.wrap;
+    n.wrap.setAttribute('data-protest-form', asking ? 'ask' : last ? 'last' : c.passed ? 'pass' : 'fail');
     const action = asking ? retry : next;
-    n.primary.addEventListener('click', () => {
-      if (action) game.act(data, action);
-    });
+    n.primary.addEventListener('click', () => go(action));
     root.appendChild(n.wrap);
   }
 

@@ -5,7 +5,7 @@
 //   - notice（重い怪我。エンジンの局面 injury）：中身は view.current（待ち行列の先頭のデータ）。
 //       怪我の言い方（view.current.label をそのまま。T-222 から「重い怪我」）を大きく、その下に効き方の表
 //       （次の期の試合：view.condition.noFight が 'injury' のとき「なし」／次の期の練習の伸び：view.condition.injury.trainingRate／
-//        ランキング：ランカーで王座のないとき、config.injury.severity のその重さの rankDelta から「Nつ下がる」）、
+//        ランキング：その怪我で実際に動いた順位の差 view.current.rankDelta が0でないときだけ「Nつ下がる」。T-225。D-069 (2)・D-073）、
 //       回復力の役割の1行（能力の名前は config.abilities の recovery の label。回復力が怪我の確率を下げるのは config.injury.recoveryFactor）。
 //       「次へ」（主ボタン、いちばん下）で next をかけて次の画面へ
 //   - stop（ドクターストップ。局面 injury に入らずに引退する。局面は result）：spin が返したイベント（injury で effect が 'retire'。
@@ -13,6 +13,10 @@
 //       config.career.endings に当てた saved）を出す。飾りのない静かな見た目（企画書9節「専用の静かな演出」）。
 //       「次へ」（主ボタン、いちばん下）で game.proceed(data)：同じ状態とイベントのまま本来の局面の画面（結果カード）へ
 //       （T-215 までは「準備中」）
+// 導入の文（札の上の1行）は、怪我をした時（重い怪我は view.current.at、ドクターストップはイベントの at）で出し分ける：
+//   'fight' 試合のあと／'training' 練習中（T-225。D-069 (2)）。at がなければ「診断の結果」。
+// 順位を出すのは view.current.rankDelta だけ（10位で動かないとき・ランカーでないとき・王者のときはエンジンが0にする）。
+// 動いたあとの順位（view.current.rankAfter）は出さない（D-073：王者のときに出さない約束。行を増やさないため、いつも出さない）。
 // 部位の言い方（view.current.note・イベントの note。config.injury.labels）は出さない（D-053・D-066）。傷病名を出さない。
 // 軽い怪我ではこの画面を出さない（帯だけ。エンジンが局面 injury を積まない。T-209 の practice の知らせ）。
 // 【動き】タップなしでは進まない（知らせは読む画面なので止まる）。
@@ -32,6 +36,13 @@
     return null;
   }
 
+  // 導入の文（怪我をした時。'fight' 試合のあと／'training' 練習中。なければ「診断の結果」）
+  function introOf(at) {
+    if (at === 'fight') return '試合のあとの診断';
+    if (at === 'training') return '練習中の診断';
+    return '診断の結果';
+  }
+
   // 倍率の書き方（0.5 → 「×0.5」。小数2桁まで。見せ方の丸めだけ）
   function times(rate) {
     return '×' + String(Number(Number(rate).toFixed(2)));
@@ -43,7 +54,6 @@
     const game = ui.game;
     const config = ctx.config;
     const view = data.view;
-    const career = view.career || {};
     const stopEvent = view.phase === 'injury' ? null : game.doctorStop(data.events);
     const stop = !!stopEvent;
     const hurt = stop ? stopEvent : view.current || {};
@@ -58,7 +68,7 @@
 
     // 怪我の言い方（重さの label だけ。部位の言い方は出さない）
     const badge = el('div', { class: 'ij-badge' + (stop ? ' ij-badge-stop' : ''), 'data-injury': hurt.severity || '' }, [
-      el('span', { class: 'ij-intro', 'data-nowrap': '', text: hurt.at === 'fight' ? '試合のあとの診断' : '診断の結果' }),
+      el('span', { class: 'ij-intro', 'data-intro': hurt.at || '', 'data-nowrap': '', text: introOf(hurt.at) }),
       el('span', { class: 'ij-label', 'data-injury-label': '', 'data-nowrap': '', text: hurt.label || '' }),
     ]);
     const body = [badge];
@@ -73,16 +83,16 @@
         ])
       );
     } else {
-      // 効き方：次の期の試合・練習（view.condition）と、ランキング（config のその重さの rankDelta。ランカーで王座のないとき）
+      // 効き方：次の期の試合・練習（view.condition）と、ランキング（実際に動いた順位の差 view.current.rankDelta。0なら行を出さない）
       const cond = view.condition || {};
       const facts = [];
       if (cond.noFight === 'injury') facts.push(fact('次の期の試合', 'なし', { 'data-effect': 'noFight' }));
       if (cond.injury && cond.injury.trainingRate !== undefined && cond.injury.trainingRate !== null) {
         facts.push(fact('次の期の練習の伸び', times(cond.injury.trainingRate), { 'data-effect': 'training', 'data-rate': String(cond.injury.trainingRate) }));
       }
-      const row = findKey(config.injury.severity, hurt.severity);
-      if (row && row.rankDelta && career.ranked && !career.title) {
-        facts.push(fact('ランキング', Math.abs(row.rankDelta) + 'つ下がる', { 'data-effect': 'ranking', 'data-rank-delta': String(row.rankDelta) }));
+      const delta = Number(hurt.rankDelta) || 0;
+      if (delta !== 0) {
+        facts.push(fact('ランキング', Math.abs(delta) + (delta < 0 ? 'つ下がる' : 'つ上がる'), { 'data-effect': 'ranking', 'data-rank-delta': String(delta) }));
       }
       if (facts.length) body.push(el('div', { class: 'nt-facts', 'data-facts': '' }, facts));
       // 回復力の役割（能力の名前は config.abilities。回復力が怪我の確率を下げるのは config.injury.recoveryFactor）

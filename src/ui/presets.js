@@ -869,6 +869,27 @@
   // 不合格で、もう一度受けるかを聞かれている（1回目。シード13・ライト級）
   define('protest', 'fail', toNotice(13, 'light', 'proTest', (c) => (!c.passed && c.ask === true && c.attempts === 1) || '1回目の不合格で、聞かれているところではありません', 20));
 
+  // 3回目の不合格（聞かれていない不合格。T-225。T-224 の E26）：ここで引退になる。操作は next だけで、その先は結果カード
+  // （シード278・ボクサーファイター・バンタム級・根性ジム。もう一度受けるを2回続けて、3回目に落ちた高校の次の期。
+  // 怪我・試合なし・序列の発表は重ならない。シードは T-224 の報告の候補から node で選んだ）
+  const lastProTest = (view) =>
+    (view.phase === 'proTest' && !view.current.passed && view.current.ask === false && view.current.attempts === view.current.maxAttempts) ||
+    '3回目の不合格（聞かれていない不合格）ではありません';
+  define('protest', 'last', {
+    seed: 278,
+    mode: 'normal',
+    steps: [
+      { type: 'createBoxer', style: 'boxerFighter' },
+      { type: 'next' },
+      { type: 'chooseWeightClass', weightClass: 'bantam' },
+      { type: 'chooseSeniors', ids: [] },
+      { type: 'chooseGym', gym: 'spirit' },
+      { repeat: advance, until: (view) => lastProTest(view) === true || view.phase === 'result', max: 30 },
+    ],
+    until: { phase: 'proTest' },
+    expect: lastProTest,
+  });
+
   // 級の昇格（C級 → B級）。fight の見本（title-win・defense）と同じ選手（シード2・ミドル級。20歳秋、3勝0敗 うち2KO）
   define('promote', null, toNotice(2, 'middle', 'promote', (c) => (c.kind === 'class' && c.from === 'c' && c.to === 'b') || 'C級からB級への昇格ではありません', 40));
   // 国内ランカー入り（10位から。同じ選手の21歳秋）
@@ -930,6 +951,13 @@
     until: stopShowcase,
     expect: (view, events) => stopShowcase(view, events) || 'KO負けの試合のあとのドクターストップではありません',
   });
+
+  // 練習中の重い怪我（T-225。導入の文が試合のあとと違う）。ランキング10位で、下がれないので順位は動かない（view.current.rankDelta が0。
+  // ランキングの行が出ない形。D-069 (2)）。次の期は試合がない（シード16・ライト級。20歳秋、A級。前の期の重い怪我で試合のなかった期に、練習中にまた重い怪我をした）
+  define('injury', 'training', toNotice(16, 'light', 'injury', (c, view) =>
+    (c.severity === 'mid' && c.at === 'training' && c.rankDelta === 0 && view.career.classKey !== 'highschool' && view.career.ranked && !view.career.title &&
+      view.condition.noFight === 'injury') ||
+    '練習中の重い怪我（10位で順位が動かない）ではありません', 40));
 
   // 移籍の話（プロ転向のとき）。誘ってきたのは序列のある金満ジム（シード1・ライト級。19歳春）
   define('transfer', null, toNotice(1, 'light', 'transfer', (c) =>

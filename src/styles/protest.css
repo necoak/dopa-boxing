@@ -67,3 +67,11 @@
   color: var(--lose);
   font-weight: 700;
 }
+
+/* 3回目の不合格：ここで引退になることと名鑑に残るか（T-225）。項目の表の下、落ち着いた文字色で中央に */
+.pt-note-retire {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  text-align: center;
+}

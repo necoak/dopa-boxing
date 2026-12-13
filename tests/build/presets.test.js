@@ -960,3 +960,58 @@ test('T-213：game.doctorStop はイベントにある事実（injury の effect
   const ev = { type: 'injury', severity: 'severe', effect: 'retire' };
   assert.equal(g.doctorStop([{ type: 'fightResult' }, ev, { type: 'retired' }]), ev);
 });
+
+test('T-225 の見本：injury:training は練習中の重い怪我（順位が動かない）、protest:last は3回目の不合格（本物のエンジンで、シードと操作の並びから）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['injury:training', 'protest:last']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  for (const longName of [false, true]) {
+    const get = (screen, preset) => {
+      const b = P.build(screen, preset, { seed: SEED, longName });
+      assert.equal(b.draft, null, `${screen}:${preset}：画面だけの状態はない`);
+      const v = Dopa.engine.view(b.state);
+      return { b, v, c: v.current, actions: plain(Dopa.engine.actions(b.state)) };
+    };
+
+    // injury:training：練習中（at が training）の重い怪我。10位のランカーで、下がれないので順位は動かない（rankDelta が0）
+    let x = get('injury', 'training');
+    assert.equal(x.v.phase, 'injury');
+    assert.equal(x.c.severity, 'mid');
+    assert.equal(x.c.label, C.injury.severity.find((r) => r.key === 'mid').label);
+    assert.equal(x.c.at, 'training', '練習中の怪我');
+    assert.equal(x.c.rankDelta, 0, '順位は動かない（ランキングの行が出ない形）');
+    assert.equal(x.v.career.ranked, true);
+    assert.equal(x.v.career.title, null);
+    assert.equal(x.c.rankAfter, x.v.career.ranking, '動いたあとの順位はいまの順位のまま');
+    assert.equal(x.v.condition.noFight, 'injury', '次の期は試合がない');
+    assert.deepEqual(x.actions, [{ type: 'next' }]);
+    assert.equal(Dopa.ui.game.doctorStop(x.b.events), null, 'ドクターストップではない');
+    const ev = x.b.events.find((e) => e.type === 'injury');
+    assert.ok(ev && ev.at === 'training' && ev.effect === 'noFight', 'この期のイベントに練習中の重い怪我がある');
+    // injury（試合のあと）とは導入の文の出し分けが違う。injury は順位が動く（rankDelta が負）
+    const fight = get('injury', null);
+    assert.equal(fight.c.at, 'fight');
+    assert.ok(fight.c.rankDelta < 0, 'injury は順位が下がる');
+
+    // protest:last：3回目の不合格。聞かれていない（ask が偽）、受けた回数は上限、操作は next だけ
+    x = get('protest', 'last');
+    assert.equal(x.v.phase, 'proTest');
+    assert.equal(x.c.passed, false);
+    assert.equal(x.c.ask, false);
+    assert.equal(x.c.attempts, x.c.maxAttempts);
+    assert.equal(x.c.maxAttempts, C.career.proTest.maxAttempts);
+    assert.deepEqual(x.actions, [{ type: 'next' }]);
+    assert.equal(x.v.ending, null, 'まだ引退していない');
+    assert.ok(!x.b.events.some((e) => e.type === 'retired'), '3回目に落ちた期のイベントに retired はない（E26）');
+    assert.ok(!x.b.events.some((e) => e.type === 'injury'), '怪我は重ならない');
+    // next の先は結果カード（局面 result）。引退の形はプロテストに通らなかった（名鑑に残る）
+    const next = Dopa.engine.apply(x.b.state, { type: 'next' });
+    assert.equal(next.state.phase, 'result');
+    assert.equal(Dopa.engine.view(next.state).ending, 'proTestFailed');
+    const retired = next.events.find((e) => e.type === 'retired');
+    assert.ok(retired && retired.ending === 'proTestFailed' && retired.saved === true, 'next で retired（名鑑に残る）');
+    assert.equal(C.career.endings.find((e) => e.key === 'proTestFailed').saved, true);
+  }
+});

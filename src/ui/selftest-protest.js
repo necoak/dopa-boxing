@@ -1,5 +1,5 @@
 'use strict';
-// プロテストの画面だけの自己テスト（T-212）。検査用の1枚（dist/index.test.html）にだけ入る。
+// プロテストの画面だけの自己テスト（T-212。T-225 で3回目の不合格の形を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view。view.current）と config。画面がそれをそのまま出しているかを見る。
 // DOM を書き換える確かめ（ボタンを押すなど）はしない（撮る画像が変わるため。押したときの動きは e2e が確かめる）。
@@ -99,6 +99,42 @@
     if (p.getAttribute('data-action') !== 'next' || text(p) !== '次へ') return '主ボタンが「' + text(p) + '」';
     if (!data.actions.some((a) => a.type === 'next')) return 'actions に next がありません';
     return { ok: true, detail: '主ボタン「次へ」' };
+  }, { screen: 'protest' });
+
+  // 3回目の不合格（view.current の passed が偽で ask が偽。T-225）：受けた回数が上限、ここで引退になることと名鑑に残るか
+  // （試しに next をかけた先の view.ending を config.career.endings に当てる）、主ボタン「次へ」だけ（もう一度受ける・あきらめるはない）。
+  // ほかの形では、引退の知らせの文がない
+  ui.registerSelfTest('プロテスト：3回目の不合格は引退の知らせと「次へ」だけ', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const c = data.view.current;
+    const wrap = ctx.root.querySelector('[data-protest-form]');
+    if (!wrap) return '形の目印（data-protest-form）がありません';
+    const last = !c.passed && c.ask === false;
+    const note = ctx.root.querySelector('[data-retire-note]');
+    if (!last) {
+      if (wrap.getAttribute('data-protest-form') === 'last') return '3回目の不合格ではないのに、形が last です';
+      if (note) return '3回目の不合格ではないのに、引退の知らせの文があります';
+      return { ok: true, detail: '3回目の不合格ではない（' + wrap.getAttribute('data-protest-form') + '）' };
+    }
+    if (wrap.getAttribute('data-protest-form') !== 'last') return '形が ' + wrap.getAttribute('data-protest-form') + '（3回目の不合格は last）';
+    if (c.attempts !== c.maxAttempts) return '受けた回数 ' + c.attempts + ' が上限 ' + c.maxAttempts + ' ではありません';
+    if (c.maxAttempts !== Dopa.config.career.proTest.maxAttempts) return '上限が config.career.proTest.maxAttempts と違います';
+    const types = data.actions.map((a) => a.type);
+    if (types.length !== 1 || types[0] !== 'next') return 'actions が next だけではありません: ' + types.join(',');
+    const after = ui.game.preview(data, data.actions[0]);
+    if (!after || after.phase !== 'result' || !after.ending) return '次へ の先が結果カード（局面 result）ではありません';
+    const ending = findKey(Dopa.config.career.endings, after.ending);
+    if (!ending) return '引退の形が config にありません: ' + after.ending;
+    if (!note || note.getAttribute('data-retire-note') !== ending.key) return '引退の知らせの目印が ' + (note && note.getAttribute('data-retire-note')) + '（次へ の先は ' + ending.key + '）';
+    if (text(note).indexOf('引退') < 0 || text(note).indexOf(ending.label) < 0) return '引退の知らせの文が「' + text(note) + '」（引退の形は ' + ending.label + '）';
+    if (note.getAttribute('data-saved') !== (ending.saved ? 'yes' : 'no')) return '名鑑に残るかが config.career.endings の saved と違います';
+    if (text(note).indexOf(ending.saved ? '名鑑に残る' : '名鑑に残らない') < 0) return '名鑑の文が「' + text(note) + '」';
+    if (ctx.root.querySelector('[data-action="give-up"]') || ctx.root.querySelector('[data-action="retry"]')) return 'もう一度受ける・あきらめるがあります';
+    if (ctx.root.querySelector('[data-confirm]')) return '2回押しのボタンがあります';
+    const p = ctx.root.querySelector('[data-primary]');
+    if (!p || p.getAttribute('data-action') !== 'next' || text(p) !== '次へ') return '主ボタンが「' + text(p) + '」';
+    return { ok: true, detail: text(note) };
   }, { screen: 'protest' });
 
   // 主ボタンがいちばん下、「戻る」はない
