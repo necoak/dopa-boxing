@@ -20,6 +20,13 @@
     return Array.prototype.slice.call(root.querySelectorAll('.weight-card[data-class]'));
   }
 
+  // view.choices の penalty が何も下げていないか（倍率がどれも1で、相手の強さの上乗せがない。どれも view の値）
+  function noPenalty(p) {
+    var x = p || {};
+    var one = function (v) { return typeof v !== 'number' || v === 1; };
+    return one(x.staminaToughnessRate) && one(x.injuryRate) && one(x.powerRate) && !(typeof x.opponentBonus === 'number' && x.opponentBonus > 0);
+  }
+
   // カードが view.choices の順（軽い順）で、階級名・上限体重・3つの違いの棒・適性の印・ずれのペナルティが出ている
   ui.registerSelfTest('階級選択：カードが view.choices の順で、中身がそろっている', function (ctx) {
     var W = ui.weightCards;
@@ -27,6 +34,7 @@
     var want = view.choices || [];
     var got = cards(ctx.root);
     var bad = [];
+    var free = [];
     if (!want.length || got.length !== want.length) bad.push('カードが ' + got.length + '枚（view は ' + want.length + '枚）');
     want.forEach(function (c, i) {
       var n = got[i];
@@ -41,9 +49,15 @@
       if (!!c.fit !== n.classList.contains('is-fit')) bad.push(c.key + ' の適性の見た目が違う');
       var pen = q(n, '[data-penalty]');
       if (pen !== W.penaltyText(Dopa.config, c).replace(/\s+/g, ' ').trim()) bad.push(c.key + ' のペナルティの1行が違う');
-      if (!c.fit && pen === W.TEXT.penaltyNone) bad.push(c.key + ' は適性でないのにペナルティが出ていない');
+      // 「ペナルティなし」と出すのは、view の penalty が何も下げていないときだけ（減量の達人の減量など。判定は view の値で、
+      // ルールを画面に書かない）。view が何か下げているのに「なし」と出ていたら不合格。逆も同じ
+      var none = noPenalty(c.penalty);
+      if (!none && pen === W.TEXT.penaltyNone) bad.push(c.key + ' は view にペナルティがあるのに「なし」と出ている');
+      if (none && pen !== W.TEXT.penaltyNone) bad.push(c.key + ' は view にペナルティがないのに「' + pen + '」と出ている');
+      if (!c.fit && none) free.push(c.key);
     });
-    return bad.length ? bad.join(' / ') : { ok: true, detail: got.length + '枚、適性 ' + want.filter(function (c) { return c.fit; }).length + '枚' };
+    var detail = got.length + '枚、適性 ' + want.filter(function (c) { return c.fit; }).length + '枚' + (free.length ? '、適性でなくペナルティなし ' + free.join('・') : '');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: detail };
   }, SCREEN);
 
   // 主ボタンは適性階級のカード（2つあるときは軽いほう）。カードはどれも actions にある chooseWeightClass

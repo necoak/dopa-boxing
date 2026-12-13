@@ -1,0 +1,45 @@
+/* 並べ替えのボタンの列（src/ui/sortbar.js。T-206 で作り、選手名鑑 T-216・保存がいっぱい T-220 が使い回す）。
+   5つのボタンを1列に並べる。どのボタンも文字が1行に収まる幅を取り（min-width: max-content）、残りを等しく分ける。
+   いまの並べ替えのボタンは青コーナーの色で、ラベルの下に向き（高い順・低い順など）を出す。幅320でも1列に収まる。 */
+
+.sort-bar {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+
+.sort-btn {
+  flex: 1 1 0;
+  min-width: max-content;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 2px 3px;
+  border-width: 1px;
+  border-radius: 8px;
+  line-height: 1.2;
+}
+
+.sort-label {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sort-dir {
+  font-size: var(--fs-min);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sort-dir:empty {
+  display: none;
+}
+
+.sort-btn.is-on {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}

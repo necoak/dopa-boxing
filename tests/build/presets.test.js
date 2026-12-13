@@ -49,6 +49,9 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
     'classchange',
     'classchange:vacate',
     'classchange:promote',
+    'seniors',
+    'seniors:three',
+    'seniors:full',
   ]) {
     assert.ok(names.includes(want), `見本 ${want} がない`);
   }
@@ -58,6 +61,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('create')), ['filled']);
   assert.deepEqual(plain(P.names('weight')), ['single']);
   assert.deepEqual(plain(P.names('classchange')), ['promote', 'vacate']);
+  assert.deepEqual(plain(P.names('seniors')), ['three', 'full']);
   for (const r of P.list()) {
     assert.ok(r.preset === null || /^[a-z][a-z-]*$/.test(r.preset), `見本名 ${r.preset} は英小文字とハイフンだけにする`);
     assert.ok(Number.isSafeInteger(r.seed), `${label(r)} のシードが整数でない`);
@@ -170,6 +174,67 @@ test('見本ごとの中身（見本の表の「状態」）', () => {
   assert.equal(promote.view.current.at, 'promote', 'classchange:promote は昇格のとき');
   assert.equal(promote.view.current.to, 'a', 'classchange:promote は昇格先が A級（級名がいちばん長い）');
   assert.ok(promote.view.current.toLabel, 'classchange:promote に昇格先の級名（toLabel）がある');
+});
+
+test('先輩選択の見本（T-206）：保存0人・5人のうち3人を選んだ・上限の200人', () => {
+  const run = (preset) => P.run(P.find('seniors', preset));
+  const max = Dopa.config.storage.maxBoxers;
+  const titles = Dopa.config.career.titles.map((t) => t.key);
+
+  const none = run(null);
+  assert.equal(none.view.phase, 'seniors');
+  assert.equal(none.view.choices.length, 0, 'seniors は保存0人');
+  assert.equal(none.view.seniorBonus, 0);
+  assert.equal(none.picks, null);
+  assert.ok(Dopa.engine.actions(none.state).some((a) => a.type === 'back'), '先輩選択から「戻る」で階級選択へ戻れる');
+
+  const three = run('three');
+  assert.equal(three.view.choices.length, 5, 'seniors:three は保存5人');
+  assert.equal(three.picks.length, Dopa.config.seniors.max, 'seniors:three は上限の3人を選んでいる');
+  assert.equal(new Set(three.picks).size, three.picks.length, '同じ先輩を2回選んでいる');
+  assert.deepEqual(plain(three.saved.map((r) => r.id)), plain(three.view.choices.map((c) => c.id)), '進行に渡す保存の記録と view の先輩が同じ');
+  const tried = Dopa.engine.apply(three.state, { type: 'chooseSeniors', ids: three.picks });
+  assert.ok(!tried.events.some((e) => e.type === 'rejected'), '選んだ3人で chooseSeniors がはじかれる');
+  assert.ok(Dopa.engine.view(tried.state).seniorBonus > 0, '3人を選んだ合計が0');
+
+  const full = run('full');
+  assert.equal(full.view.choices.length, max, 'seniors:full は上限の人数');
+  assert.ok(full.view.choices.some((c) => c.name === P.LONG_NAME), 'seniors:full に8文字の名前の選手がいない');
+  assert.ok(full.view.choices.some((c) => titles.includes(c.bestTitle)), 'seniors:full に王座経験者がいない');
+  assert.ok(full.view.choices.some((c) => !titles.includes(c.bestTitle)), 'seniors:full に王座なしの選手がいない');
+  assert.equal(full.picks, null, 'seniors:full は選んでいない');
+});
+
+test('保存した選手の見本（T-206 の完了条件1・8）：本物のエンジンで作り、作成日は決まった日付、何度呼んでも同じ', () => {
+  const max = Dopa.config.storage.maxBoxers;
+  const a = P.savedBoxers(max);
+  assert.equal(a.length, max);
+  assert.equal(new Set(a.map((r) => r.id)).size, max, 'id が重なっている');
+  for (const r of a) {
+    assert.ok(Dopa.save.isValid(r), r.id + ' が保存の形として正しくない');
+    assert.equal(typeof r.createdAt, 'string');
+    assert.equal(r.createdAt.length, 24, '作成日は ISO 形式の24文字');
+    assert.notEqual(r.ending, 'doctorStop');
+  }
+  const created = a.map((r) => r.createdAt);
+  assert.deepEqual(plain(created), plain(created.slice().sort()), '作成日が作った順（古い順）でない');
+  assert.equal(new Set(created).size, max, '作成日が重なっている');
+  // 作り直しても同じ（新しいコンテキストで作る）
+  const b = load().ui.presets.savedBoxers(max);
+  assert.deepEqual(plain(b), plain(a), '保存した選手の見本が毎回違う');
+  // 少なく求めると、同じ並びの先頭
+  assert.deepEqual(plain(P.savedBoxers(5)), plain(a.slice(0, 5)));
+});
+
+const DIST = path.join(ROOT, 'dist', 'index.html');
+test('保存した選手の見本は本番の1枚に埋め込まない（D-072。ページの中で作る）', { skip: !fs.existsSync(DIST) && 'dist/index.html がない（先にビルドする）' }, () => {
+  const max = Dopa.config.storage.maxBoxers;
+  const a = P.savedBoxers(max);
+  const html = fs.readFileSync(DIST, 'utf8');
+  for (const r of [a[0], a[max - 1]]) {
+    assert.ok(!html.includes(r.id), '本番の1枚に保存した選手の見本の id（' + r.id + '）が入っている');
+    assert.ok(!html.includes(r.createdAt), '本番の1枚に保存した選手の見本の作成日が入っている');
+  }
 });
 
 test('はじかれる操作のある見本は例外になる（狙った局面に届かない見本を作らない）', () => {

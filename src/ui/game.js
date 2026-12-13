@@ -21,6 +21,13 @@
 //   game.draft              選手作成の入力の書きかけ { name, style, suggest }（エンジンの外の、画面だけの状態。T-204）。
 //                           抽選の結果から「戻る」で入力に戻ったときに、入れていた名前と選んでいたスタイルを残すために持つ。
 //                           新しい state を作るとき（start / ensure）とタイトルへ戻るときに捨てる。suggest は次の「おまかせ」の n
+//   game.saved              先輩に選べる保存した選手（Dopa.engine.create の saved に渡す配列。T-206）。いまは見本だけが入れる
+//                           （localStorage から読むのは M3 の T-302）。先輩選択の画面が、戦績と作成日を出すのに id で引く
+//   game.seniorPicks        先輩選択の画面で選んでいる先輩の id の並び（エンジンの外の、画面だけの状態。T-206）。見本が入れ、
+//                           画面が選ぶたびに書く。操作が通ったとき（別の局面へ移る・戻る）、新しい state を作るとき、タイトルへ戻るときに捨てる
+//                           （企画書17節「戻った先は、最初に来たときと同じ状態」）
+//   game.peek(action)       action を試しにかけた state の view を返す（state は変えない。apply は渡した state を書き換えない）。
+//                           はじかれたら null。先輩選択の「合計 +N%」に使う（docs/api.md 7節 E3）
 //
 // 見本（T-204）：?screen=画面&preset=見本 で開いたときは、src/ui/presets.js の ui.presets.load が、決まったシードと
 // 操作の並びで作った state・events・draft をここに入れてから画面を描く（ensure() は state があれば作り直さない）。
@@ -100,14 +107,17 @@
     seed: null,
     events: [],
     draft: null,
+    saved: [],
+    seniorPicks: null,
 
     // 新しい state を作る（シードは ?seed= か、作るたびに新しく）
     newState() {
       const fixed = seedParam();
       game.seed = fixed === null ? freshSeed() : fixed;
-      game.state = engine().create({ seed: game.seed });
+      game.state = engine().create(game.saved && game.saved.length ? { seed: game.seed, saved: game.saved } : { seed: game.seed });
       game.events = [];
       game.draft = null;
+      game.seniorPicks = null;
       return game.state;
     },
 
@@ -146,8 +156,16 @@
       if (rejected) return { ok: false, reason: rejected.reason, events };
       game.state = out.state;
       game.events = events;
+      game.seniorPicks = null;
       game.go();
       return { ok: true, events };
+    },
+
+    peek(action) {
+      const out = engine().apply(game.ensure(), action);
+      const events = (out && out.events) || [];
+      if (events.some((e) => e && e.type === 'rejected')) return null;
+      return engine().view(out.state);
     },
 
     back() {
@@ -161,6 +179,7 @@
       game.seed = null;
       game.events = [];
       game.draft = null;
+      game.seniorPicks = null;
       ui.show('title');
     },
 

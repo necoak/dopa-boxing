@@ -38,6 +38,22 @@
 //   ui.presets.advance(opts)              キャリアを先へ進める操作を選ぶ関数（T-205）。steps の { repeat: advance(), until, max } に渡す。
 //                                         練習は spin、知らせは next、受け直しは受ける、移籍と勧告は断る、王座のあとは防衛、階級の変更は変えない。
 //                                         opts.titleChoice で王座を獲ったあとの選択を替える（classchange:vacate は 'changeClass'）
+//   ui.presets.lastLoadMs                 最後の load で見本を作るのにかかった時間（ms）
+//   ui.presets.savedBoxers(n)             保存した選手の見本 n 人（T-206。下の「保存した選手の見本」）。T-216・T-220 も使い回す
+//
+// 見本の行に足せるもの（T-206）
+//   saved: () => [...]          先輩に選べる選手を返す関数でもよい（一覧を作るときに200人を作らないため。run のときに呼ぶ）
+//   picks: (view) => [id, ...]  先輩選択の画面で、もう選んである先輩（エンジンの外の、画面だけの状態。seniors:three）。
+//                               run の戻り値の picks、load で進行の game.seniorPicks に入る
+//
+// 保存した選手の見本（T-206。docs/backlog.md T-206 の完了条件1・8。D-072）
+//   本物のエンジンを決まったシード（1, 2, 3, …）で引退まで回し、Dopa.save.toRecord で作る（手で書かない）。
+//   作成日（createdAt。ISO 形式の24文字。エンジンは時刻に触らないので UI が足す。M3 の T-302 と同じ形）は決まった日付で、
+//   作った順に1時間ずつ新しくする。ドクターストップ（保存しない引退）と、id が前の選手と同じものは飛ばす。
+//   200人を回すのは重い（node で約0.5秒）ので、ページの中で一度だけ作り、作った分を取っておいて使い回す
+//   （n 人を求められたら、足りない分だけ回す。seniors:three の5人なら5人分だけ）。本番の1枚には記録を埋め込まない。
+//   速くするため、3人に2人はプロになって自分でやめられるようになった期にやめ（短いキャリア）、3人に1人は勧告を受けるまで
+//   続ける（王座を獲る選手が出る）。モード・スタイル・階級・ジムはシードで回す。8文字の名前（LONG_NAME）の選手を1人入れる
 //
 // あとのタスクが見本を足すとき：RECIPES に1行足し、画面のファイルの registerScreen で presets: ui.presets.names('画面名') を渡す。
 // tests/build/presets.test.js が、全部の見本が止める条件と expect に届くかを確かめる（config を変えて届かなくなれば落ちる）。
@@ -107,6 +123,98 @@
 
   // 階級選択の手前まで（モード → 選手作成 → 抽選の結果 → 次へ）
   const TO_WEIGHT = [{ type: 'createBoxer', style: 'fighter' }, { type: 'next' }];
+
+  // ---- 保存した選手の見本（T-206） ----
+
+  // 作成日のもと（決まった日付）と、1人ごとにずらす幅（ミリ秒）
+  const POOL_CREATED_FROM = Date.UTC(2026, 10, 1, 9, 0, 0);
+  const POOL_CREATED_STEP = 60 * 60 * 1000;
+  // モードの並び（シードで回す。通常を多めにする）
+  const POOL_MODES = ['normal', 'normal', 'easy', 'normal', 'veryEasy'];
+  // 3人に1人（シードがこの数で割り切れる選手）は勧告を受けるまで続ける。ほかはやめられるようになった期にやめる
+  const POOL_FULL_EVERY = 3;
+  // 8文字の名前にする選手のシード（勧告まで続ける選手で、seniors:full の最初の並び〔ボーナスの高い順〕の上のほうに来るもの）
+  const POOL_LONG_NAME_SEED = 204;
+  // 回すシードの上限（ドクターストップと id の重なりを飛ばしても届くはずの数。届かなければ例外）
+  const POOL_SEED_LIMIT = 1000;
+  // 1人のキャリアの操作の上限（終わらないときは例外）
+  const POOL_STEP_LIMIT = 3000;
+
+  const pool = { records: [], ids: {}, seed: 0 };
+
+  function pick(list, seed) {
+    return list[seed % list.length];
+  }
+
+  // シード1つで、選手を作って引退まで回し、引退したときの state を返す
+  function retire(seed) {
+    const E = engine();
+    const styles = (Dopa.config.styles || []).map((s) => s.key);
+    const mode = pick(POOL_MODES, seed);
+    const full = seed % POOL_FULL_EVERY === 0;
+    let state = E.create({ seed, mode });
+    for (let i = 0; state.phase !== 'result'; i += 1) {
+      if (i >= POOL_STEP_LIMIT) throw new Error('保存した選手の見本：シード ' + seed + ' が引退まで届かない（局面 ' + state.phase + '）');
+      const actions = E.actions(state);
+      let a;
+      switch (state.phase) {
+        case 'mode':
+          a = { type: 'chooseMode', mode };
+          break;
+        case 'create':
+          a = { type: 'createBoxer', name: seed === POOL_LONG_NAME_SEED ? LONG_NAME : E.suggestName(state, 0), style: pick(styles, seed) };
+          break;
+        case 'weightClass':
+          a = { type: 'chooseWeightClass', weightClass: pick(E.view(state).choices.filter((c) => c.fit), seed).key };
+          break;
+        case 'seniors':
+          a = { type: 'chooseSeniors', ids: [] };
+          break;
+        case 'gym':
+          a = { type: 'chooseGym', gym: pick(E.view(state).choices, seed).key };
+          break;
+        case 'term':
+          a = !full && hasAction(actions, { type: 'quit' }) ? { type: 'quit' } : { type: 'spin' };
+          break;
+        case 'advice':
+          a = { type: 'answer', yes: true };
+          break;
+        default:
+          a = advance()(E.view(state), actions, state);
+      }
+      const out = E.apply(state, a);
+      const rejected = (out.events || []).filter((e) => e && e.type === 'rejected')[0];
+      if (rejected) throw new Error('保存した選手の見本：シード ' + seed + ' の ' + a.type + ' がはじかれた: ' + rejected.reason);
+      state = out.state;
+    }
+    return state;
+  }
+
+  // 保存した選手の見本 n 人（作った順。作成日の古い順）。作った分は取っておき、足りない分だけ回す
+  function savedBoxers(count) {
+    const want = Math.max(0, Math.floor(count) || 0);
+    while (pool.records.length < want) {
+      if (pool.seed >= POOL_SEED_LIMIT) throw new Error('保存した選手の見本：シード ' + POOL_SEED_LIMIT + ' 個で ' + want + '人に届かない');
+      pool.seed += 1;
+      const record = Dopa.save.toRecord(retire(pool.seed));
+      if (!record || pool.ids[record.id]) continue;
+      record.createdAt = new Date(POOL_CREATED_FROM + pool.records.length * POOL_CREATED_STEP).toISOString();
+      pool.ids[record.id] = true;
+      pool.records.push(record);
+    }
+    return pool.records.slice(0, want);
+  }
+
+  // 先輩選択の手前まで（階級はライト級。seed 1・通常・ファイターの適性階級）
+  const TO_SENIORS = TO_WEIGHT.concat([{ type: 'chooseWeightClass', weightClass: 'light' }]);
+
+  // ボーナスの高い順（同じなら view.choices の後ろのほうが先。画面の最初の並びと同じ考え方）の id
+  function byBonus(view) {
+    return (view.choices || [])
+      .map((c, i) => ({ c, i }))
+      .sort((a, b) => b.c.bonus - a.c.bonus || b.i - a.i)
+      .map((x) => x.c.id);
+  }
 
   // 見本の一覧。シードは、狙った状態に届くものを node でエンジンを回して探した（T-204 の報告に書いた）
   const RECIPES = [
@@ -322,7 +430,57 @@
         return true;
       },
     },
+    // ---- 先輩選択（T-206） ----
+    {
+      // 保存した選手が0人（先輩がまだいない）
+      screen: 'seniors',
+      preset: null,
+      seed: 1,
+      mode: 'normal',
+      steps: TO_SENIORS,
+      stop: { phase: 'seniors' },
+      expect: (view) => ((view.choices || []).length === 0 && view.seniorBonus === 0) || '先輩の候補がいる',
+    },
+    {
+      // 保存5人のうち3人を選んだ（ボーナスの高い順で1・2・4番目）
+      screen: 'seniors',
+      preset: 'three',
+      seed: 1,
+      mode: 'normal',
+      saved: () => savedBoxers(5),
+      steps: TO_SENIORS,
+      stop: { phase: 'seniors' },
+      picks: (view) => {
+        const ids = byBonus(view);
+        return [ids[0], ids[1], ids[3]];
+      },
+      expect: (view) => ((view.choices || []).length === 5 && view.boxer.weightClass === 'light') || '先輩の候補が5人でない',
+    },
+    {
+      // 保存が上限の200人（Dopa.config.storage.maxBoxers）。選んでいない。8文字の名前、王座経験者、王座なしの選手を含む
+      screen: 'seniors',
+      preset: 'full',
+      seed: 1,
+      mode: 'normal',
+      saved: () => savedBoxers(Dopa.config.storage.maxBoxers),
+      steps: TO_SENIORS,
+      stop: { phase: 'seniors' },
+      expect: (view) => {
+        const list = view.choices || [];
+        const titles = (Dopa.config.career.titles || []).map((t) => t.key);
+        if (list.length !== Dopa.config.storage.maxBoxers) return '先輩の候補が上限の人数でない: ' + list.length;
+        if (!list.some((c) => c.name === LONG_NAME)) return '8文字の名前の選手がいない';
+        if (!list.some((c) => titles.indexOf(c.bestTitle) >= 0)) return '王座経験者がいない';
+        if (!list.some((c) => titles.indexOf(c.bestTitle) < 0)) return '王座なしの選手がいない';
+        return true;
+      },
+    },
   ];
+
+  // 見本を作るのにかかった時間を測る（ui.presets.lastLoadMs。先輩選択の自己テストが報告に出す）
+  function clock() {
+    return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
+  }
 
   function key(screen, preset) {
     return screen + ':' + (preset || '');
@@ -348,7 +506,8 @@
   function run(recipe, options) {
     const opts = options || {};
     const E = engine();
-    let state = E.create(recipe.saved ? { seed: recipe.seed, saved: recipe.saved } : { seed: recipe.seed });
+    const saved = typeof recipe.saved === 'function' ? recipe.saved() : recipe.saved || null;
+    let state = E.create(saved ? { seed: recipe.seed, saved } : { seed: recipe.seed });
     let events = [];
     let draft = recipe.draft ? Object.assign({}, recipe.draft) : null;
     if (draft && opts.longName) draft.name = LONG_NAME;
@@ -382,7 +541,9 @@
         i += 1;
       }
     }
-    return { state, events, view: E.view(state), seed: recipe.seed, draft };
+    const view = E.view(state);
+    const picks = typeof recipe.picks === 'function' ? recipe.picks(view, state) : null;
+    return { state, events, view, seed: recipe.seed, draft, saved: saved ? saved.slice() : [], picks };
   }
 
   function check(recipe, out) {
@@ -401,19 +562,24 @@
     const game = ui.game;
     if (!recipe || !game) return false;
     const params = ui.params || {};
+    const started = clock();
     const out = run(recipe, { longName: params.name === 'long' });
+    ui.presets.lastLoadMs = clock() - started;
     const problem = check(recipe, out);
     if (problem) throw new Error('見本 ' + key(screen, preset) + ' が狙った状態に届いていない: ' + problem);
     game.state = out.state;
     game.seed = out.seed;
     game.events = out.events;
     game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
+    game.saved = out.saved;
+    game.seniorPicks = out.picks ? out.picks.slice() : null;
     return true;
   }
 
   ui.presets = {
     LONG_NAME,
     advance,
+    savedBoxers,
     list: () => RECIPES.slice(),
     names,
     find,

@@ -448,6 +448,7 @@ M2 の完了条件（`docs/dev-plan.md` 4節）：本物のエンジンで全画
 | 宿題（PO、2026-12-13。T-205 の回に含める） | K8：能力名・項目名が12px のままの所を13px（`--fs-label`）にして `data-label` を付ける（T-204 の qa が見つけた：`create` のスタイルの「+5 パンチ力・タフネス」、`created` の「リーチ 166cm」、特殊能力の種類の札「レア・特殊能力・マイナス」）。dev-ui が T-205 と一緒に直す。`create`・`created` 系の基準画像は T-205 の検証で e2e が更新する。`created:perks` が 360×560 で7px はみ出すのは、created が 560 の画面でないのでそのまま（PO） | dev-ui | 完了（T-205 で） |
 | 宿題（PO、2026-12-13） | `src/ui/selftest-weight.js` の「適性でないのにペナルティなし」は、減量の達人を持つ選手の正しい表示を不合格にする（T-205 の qa が見つけた。いまは見本にないので通る）。減量の達人のときはペナルティがないのが正しい形に直す。次に dev-ui を起動するときに一緒に | dev-ui | 未着手 |
 | 宿題（PO、2026-12-13） | `docs/api.md` 7節に、局面 classChange の `view.current` の `left`・`max`・`toLabel`（T-205 で dev-engine が足した）を書く。次に PM を起動するときに | pm | 未着手 |
+| 宿題（PO、2026-12-13。T-206 の dev-ui が挙げた） | エンジン：局面 seniors の `view.choices` に戦績 `record`・作成日 `createdAt`・最高位の表示名 `bestTitleLabel`・特殊能力の label を足す（いま画面が `game.saved` から引き、「国内ランカー」などの言い方を画面が持っている。record.js にも同じ言い方が直書き）。あわせて state の `setupHistory` の写しが局面ごとに `savedList` を丸ごと持つ件（200人で約77万文字）を軽くする。PM が api.md 8節に作成日 `createdAt`（ISO 24文字、UI が足す）を書く。T-216 の前までに（dev-engine → dev-ui の差し替え） | dev-engine・pm | 未着手 |
 | T-203 | 進行の土台（エンジンの状態を持つ、phase で画面を選ぶ）とモード選択 | dev-ui | 完了 |
 | T-204 | 見本の仕組みと、選手作成（入力・抽選の結果） | dev-ui | 完了 |
 | T-205 | 階級選択と、階級の変更 | dev-ui | 完了 |
