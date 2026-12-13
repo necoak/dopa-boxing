@@ -4,7 +4,7 @@
    - ボタンの共通の形（.btn・.btn-primary・.btn-sub）。T-201 では title.css にあったものを、形を変えずに移した
      （title の基準画像が1画素も変わらないこと。T-203 の完了条件7）
    - 画面の入れ物（.screen）、上の行（.screen-top）と「戻る」（.btn-back）
-   - まだ画面のない局面の「準備中」の受け皿（.pending。M2 の途中だけ。T-217 で消す） */
+   （M2 の途中の「準備中」の受け皿 .pending は、T-217 で消した） */
 
 /* ---- ボタンの共通の形 ---- */
 .btn {
@@ -109,22 +109,4 @@
 .screen-fill {
   flex: 1;
   min-height: 8px;
-}
-
-/* ---- 「準備中」の受け皿（M2 の途中だけ。T-217 で消す） ---- */
-.pending-body {
-  margin: 24px 0 0;
-  text-align: center;
-}
-
-.pending-text {
-  margin: 8px 0 0;
-  font-size: var(--fs-body);
-  color: var(--ink-weak);
-}
-
-.pending-phase {
-  margin: 8px 0 0;
-  font-size: var(--fs-label);
-  color: var(--ink-weak);
 }

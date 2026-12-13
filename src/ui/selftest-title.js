@@ -74,13 +74,14 @@
   }, SCREEN);
 
   // 「はじめる」は T-203、「選手名鑑」は T-216 でつないだ（押すとモード選択・選手名鑑へ移る。e2e の流れのテストが確かめる。
-  // ここで押すと撮る画面が変わるので押さない）。「遊び方」（T-217 でつなぐ）と「前回と同じ設定で」（M3 の T-302）は、まだつながない：
-  // 押しても画面は変わらず、例外も出ない。押したあとに描き直されていないこと（#app の中身が同じ要素のまま）と、画面名が変わらないことを見る
-  ui.registerSelfTest('タイトル：「はじめる」「選手名鑑」のほかは押しても画面が変わらない', function (ctx) {
+  // ここで押すと撮る画面が変わるので押さない）。「前回と同じ設定で」（M3 の T-302）は、まだつながない：
+  // 押しても画面は変わらず、例外も出ない。押したあとに描き直されていないこと（#app の中身が同じ要素のまま）と、画面名が変わらないことを見る。
+  // 「遊び方」（T-217 でつないだ）は、次の項目で ui.show を差し替えて確かめるので、ここでは押さない
+  ui.registerSelfTest('タイトル：「はじめる」「選手名鑑」「遊び方」のほかは押しても画面が変わらない', function (ctx) {
     var L = ui.titleLabels;
     var before = ctx.root.firstElementChild;
     var screen = ctx.root.getAttribute('data-screen');
-    var targets = buttons(ctx.root).filter(function (b) { return text(b) !== L.start && text(b) !== L.book; });
+    var targets = buttons(ctx.root).filter(function (b) { return text(b) !== L.start && text(b) !== L.book && text(b) !== L.howto; });
     var errors = [];
     var onError = function (e) { errors.push(e.message || String(e)); };
     window.addEventListener('error', onError);
@@ -92,7 +93,26 @@
     if (errors.length) return '例外: ' + errors.join(' / ');
     if (ctx.root.firstElementChild !== before) return '押したら #app の中身が変わった';
     if (ctx.root.getAttribute('data-screen') !== screen) return '押したら画面が ' + ctx.root.getAttribute('data-screen') + ' になった';
-    return { ok: true, detail: targets.map(text).join('・') + ' を押した' };
+    return { ok: true, detail: targets.length ? targets.map(text).join('・') + ' を押した' : '押すボタンなし' };
+  }, SCREEN);
+
+  // 「遊び方」を押すと howto へ移る（T-217）。ui.show を一時だけ差し替えて、移らずに行き先だけを見る（撮る画面を変えない）
+  ui.registerSelfTest('タイトル：「遊び方」の行き先が howto', function (ctx) {
+    var L = ui.titleLabels;
+    var b = find(ctx.root, L.howto)[0];
+    if (!b) return '「' + L.howto + '」がありません';
+    if (!ui.hasScreen('howto')) return '行き先の画面 howto が登録されていません';
+    var show = ui.show;
+    var calls = [];
+    ui.show = function (name) { calls.push(name); };
+    try {
+      b.click();
+    } finally {
+      ui.show = show;
+    }
+    if (calls.length !== 1 || calls[0] !== 'howto') return 'ui.show の呼び出しが [' + calls.join(', ') + ']（求めるのは [howto]）';
+    if (ctx.root.getAttribute('data-screen') !== 'title') return '押したら画面が ' + ctx.root.getAttribute('data-screen') + ' になった';
+    return { ok: true, detail: 'ui.show(howto)' };
   }, SCREEN);
 
   // 「はじめる」が進行につながっている（押さずに確かめる：進行 Dopa.ui.game があり、いまは state を持っていない）

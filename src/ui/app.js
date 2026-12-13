@@ -22,8 +22,8 @@
 // 起動のあとの画面の移り変わり（T-203）
 //   ボタンから別の画面へ移るときは ui.show(画面名) を呼ぶ（進行 src/ui/game.js が、エンジンの phase から画面名を決めて呼ぶ）。
 //   URL は変えない。移った先では <html data-preset> を外し、#app[data-screen] を移った先の名前にする。
-//   まだ画面のない局面の「準備中」の受け皿は ui.showPending(局面の名前, render)。#app[data-screen="pending"] と
-//   #app[data-screen-unknown="局面の名前"] を立てる（docs/api.md 9節。listScreens() には入れない。T-217 で消す）。
+//   ui.show(画面名, { unknown: 値 }) は、移った先の #app に data-screen-unknown="値" を立てる（進行が、画面のない局面に
+//   来たときに title へ戻して、その局面の名前を残すのに使う。src/ui/game.js の go()。T-217 で「準備中」の受け皿を消したあと）。
 //   自己テストは起動のときだけ走る（移ったあとには走らない）。
 //
 // 見本の仕組み（T-204）：起動のとき、src/ui/presets.js の ui.presets.load(画面, 見本) を描く前に呼ぶ。見本の一覧に
@@ -127,25 +127,19 @@
     return root;
   }
 
-  // 起動のあとに、登録された画面へ移る（見本なし）。知らない名前は例外（進行の書き違いを隠さない）
-  ui.show = function (name) {
+  // 起動のあとに、登録された画面へ移る（見本なし）。知らない名前は例外（進行の書き違いを隠さない）。
+  // opts.unknown があれば #app[data-screen-unknown] に立てる（画面のない局面に来たことを残す。e2e の流れのテストが読む）
+  ui.show = function (name, opts) {
     if (!Object.prototype.hasOwnProperty.call(defs, name)) throw new Error('ui.show: 登録されていない画面です: ' + name);
     const root = appRoot();
-    const failure = paint(root, name, null, null, defs[name].render);
+    const unknown = opts && opts.unknown !== undefined && opts.unknown !== null ? String(opts.unknown) : null;
+    const failure = paint(root, name, unknown, null, defs[name].render);
     if (global.scrollTo) global.scrollTo(0, 0);
     if (failure) throw failure;
   };
 
-  // 画面が登録されているか（進行が「準備中」の受け皿を出すかを決めるのに使う）
+  // 画面が登録されているか（進行が、局面の画面があるかを確かめるのに使う）
   ui.hasScreen = (name) => Object.prototype.hasOwnProperty.call(defs, name);
-
-  // まだ画面のない局面の「準備中」の受け皿（M2 の途中だけ。T-217 で消す）。phase は局面の名前、draw は描く関数
-  ui.showPending = function (phase, draw) {
-    const root = appRoot();
-    const failure = paint(root, 'pending', String(phase), null, draw);
-    if (global.scrollTo) global.scrollTo(0, 0);
-    if (failure) throw failure;
-  };
 
   ui.render = render;
 

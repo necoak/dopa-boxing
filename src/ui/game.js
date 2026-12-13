@@ -16,9 +16,10 @@
 //                           移るのは、画面が game.go() を呼んだとき）
 //   game.back()             「戻る」。actions に back があればエンジンに渡す。なければ（モード選択 = 始めるまでの最初の画面）
 //                           state を捨ててタイトルへ（企画書17節「始めるまでの『戻る』」：タイトル → モード選択 → …）
-//   game.toTitle()          state を捨ててタイトルへ。次に「はじめる」を押すと新しい state（引き直しの回数も 0 に戻る。docs/api.md 5節）
+//   game.toTitle()          state を捨ててタイトルへ。次に「はじめる」を押すと新しい state（引き直しの回数も 0 に戻る。docs/api.md 5節）。
+//                           game.toTitle({ unknown: 局面の名前 }) は、タイトルの #app に data-screen-unknown を立てる（go() の画面のない局面）
 //   game.screenOf(phase)    phase → 画面名（docs/api.md 4節の表）。表にない phase は null
-//   game.go()               いまの phase の画面へ移る。画面がまだなければ「準備中」の受け皿（下）
+//   game.go()               いまの phase の画面へ移る。画面のない phase（ありえない局面）なら下の「画面のない局面」
 //   game.suggestName(n)     Dopa.engine.suggestName(state, n)。選手作成の「おまかせ」（T-204。state も乱数も変えない）
 //   game.draft              選手作成の入力の書きかけ { name, style, suggest }（エンジンの外の、画面だけの状態。T-204）。
 //                           抽選の結果から「戻る」で入力に戻ったときに、入れていた名前と選んでいたスタイルを残すために持つ。
@@ -62,14 +63,15 @@
 // シード（T-203 の完了条件2）：?seed=N（整数）があればそれ。なければ start / ensure で state を作るたびに新しく作る。
 // 整数でない ?seed= は、ないものとして扱う。
 //
-// 「準備中」の受け皿（T-203 の完了条件4。M2 の途中だけ。T-217 で消す）：phase に対応する画面がまだ登録されていなければ、
-// #app[data-screen="pending"][data-screen-unknown="局面の名前"] を立てて「準備中」を出す（src/ui/app.js の ui.showPending）。
-// listScreens() には入れない。「戻る」（actions に back があるときだけ）と「タイトルへ」（主ボタン）を出す。
+// 画面のない局面（T-217。M2 の途中の「準備中」の受け皿は、全部の局面に画面がそろったので消した）：phase に対応する画面が
+// ないとき（エンジンに新しい局面が増えたのに画面の表 SCREEN_OF を足し忘れた、など。ふつうは起きない）は、例外にも console.error にも
+// せずに state を捨ててタイトルへ戻し（game.toTitle）、#app[data-screen-unknown="局面の名前"] を立てる（src/ui/app.js の
+// ui.show の opts.unknown）。遊ぶ人は詰まらずにやり直せ、e2e の流れのテスト（data-screen-unknown を見る）では落ちて分かる。
+// 戻った先が分かるよう、最後に来た画面のない局面の名前を game.lostPhase に残す（新しい state を作っても消さない）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
-  const doc = global.document;
 
   // phase → 画面名（docs/api.md 4節の表。docs/backlog.md M2「画面の名前」）
   const SCREEN_OF = {
@@ -228,7 +230,7 @@
       return { ok: true, events: [] };
     },
 
-    toTitle() {
+    toTitle(opts) {
       game.state = null;
       game.seed = null;
       game.events = [];
@@ -243,7 +245,7 @@
       game.practiceDetail = false;
       game.stopSeen = null;
       game.honorSeen = null;
-      ui.show('title');
+      ui.show('title', opts && opts.unknown ? { unknown: opts.unknown } : null);
     },
 
     screenOf(phase) {
@@ -263,58 +265,15 @@
         return;
       }
       const screen = game.screenOf(phase);
-      if (screen && ui.hasScreen(screen)) ui.show(screen);
-      else ui.showPending(phase, drawPending);
+      if (screen && ui.hasScreen(screen)) {
+        ui.show(screen);
+        return;
+      }
+      // 画面のない局面（上の「画面のない局面」）
+      game.lostPhase = String(phase);
+      game.toTitle({ unknown: game.lostPhase });
     },
   };
 
   ui.game = game;
-
-  // ---- 「準備中」の受け皿（M2 の途中だけ。T-217 で消す） ----
-
-  function el(tag, cls, text) {
-    const node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
-  function button(cls, text, onClick) {
-    const b = el('button', 'btn ' + cls, text);
-    b.type = 'button';
-    b.addEventListener('click', onClick);
-    return b;
-  }
-
-  function drawPending(root) {
-    const phase = game.ensure().phase;
-    const page = el('div', 'screen pending');
-
-    const top = el('div', 'screen-top');
-    if (game.find({ type: 'back' })) {
-      const back = button('btn-sub btn-back', '戻る', () => game.back());
-      back.setAttribute('data-action', 'back');
-      top.appendChild(back);
-    } else {
-      top.appendChild(el('span', 'screen-top-spacer'));
-    }
-    top.appendChild(el('h1', 'screen-head', '準備中'));
-    top.appendChild(el('span', 'screen-top-spacer'));
-    page.appendChild(top);
-
-    const body = el('div', 'pending-body');
-    body.appendChild(el('p', 'pending-text', 'この画面はまだ作っていません'));
-    const name = el('p', 'pending-phase', '局面：' + phase);
-    name.setAttribute('data-phase', phase);
-    body.appendChild(name);
-    page.appendChild(body);
-
-    page.appendChild(el('div', 'screen-fill'));
-    const home = button('btn-primary', 'タイトルへ', () => game.toTitle());
-    home.setAttribute('data-primary', '');
-    home.setAttribute('data-action', 'title');
-    page.appendChild(home);
-
-    root.appendChild(page);
-  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
