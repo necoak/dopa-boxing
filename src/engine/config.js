@@ -475,14 +475,15 @@
     max: 5, // 持てるのは5つまで
     talentBigMultiplier: 1.3, // 〇〇の才：その能力の大以上の確率
     // 通常（〇〇の才）。能力ごとに1種、計7種
+    // note は画面に出す説明。効果は talentBigMultiplier（その能力の大以上の確率が上がる）
     talents: [
-      { key: 'talentPower', label: '剛打の才', ability: 'power', evaluation: 0.5 },
-      { key: 'talentSpeed', label: '速打の才', ability: 'speed', evaluation: 0.5 },
-      { key: 'talentTechnique', label: '妙技の才', ability: 'technique', evaluation: 0.5 },
-      { key: 'talentDefense', label: '防護の才', ability: 'defense', evaluation: 0.5 },
-      { key: 'talentStamina', label: '持久の才', ability: 'stamina', evaluation: 0.5 },
-      { key: 'talentToughness', label: '頑健の才', ability: 'toughness', evaluation: 0.5 },
-      { key: 'talentRecovery', label: '快復の才', ability: 'recovery', evaluation: 0.5 },
+      { key: 'talentPower', label: '剛打の才', ability: 'power', evaluation: 0.5, note: 'パンチ力の大きな伸びが出やすい' },
+      { key: 'talentSpeed', label: '速打の才', ability: 'speed', evaluation: 0.5, note: 'スピードの大きな伸びが出やすい' },
+      { key: 'talentTechnique', label: '妙技の才', ability: 'technique', evaluation: 0.5, note: 'テクニックの大きな伸びが出やすい' },
+      { key: 'talentDefense', label: '防護の才', ability: 'defense', evaluation: 0.5, note: 'ディフェンスの大きな伸びが出やすい' },
+      { key: 'talentStamina', label: '持久の才', ability: 'stamina', evaluation: 0.5, note: 'スタミナの大きな伸びが出やすい' },
+      { key: 'talentToughness', label: '頑健の才', ability: 'toughness', evaluation: 0.5, note: 'タフネスの大きな伸びが出やすい' },
+      { key: 'talentRecovery', label: '快復の才', ability: 'recovery', evaluation: 0.5, note: '回復力の大きな伸びが出やすい' },
     ],
     rare: [
       { key: 'trainingDemon', label: '練習の鬼', evaluation: 1, effect: { noneTierRate: 0.5 }, note: '伸びなしの確率が半分' },

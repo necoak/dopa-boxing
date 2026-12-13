@@ -17,7 +17,13 @@
 #app[data-screen="title"]{display:flex;flex-direction:column}.title{flex:1;display:flex;flex-direction:column;padding:24px 16px 12px;background:radial-gradient(ellipse 80% 45% at 50% 0%,#fff7dc 0%,rgba(255,247,220,0) 100%),var(--canvas)}.title-hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0}.title-logo{position:relative;width:100%;max-width:300px}.title-ring{display:block;width:100%;height:auto}.title-light{fill:#fff3c4}.title-apron{fill:var(--ink)}.title-canvas{fill:#eef1f5}.title-rope{stroke-width:4;stroke-linecap:round}.title-rope-red{stroke:var(--red)}.title-rope-white{stroke:var(--line)}.title-rope-blue{stroke:var(--blue)}.title-post-red{fill:var(--red)}.title-post-blue{fill:var(--blue)}.title-name{position:absolute;left:0;right:0;top:50%;transform:translateY(-62%);margin:0;font-size:56px;font-weight:900;line-height:1.1;letter-spacing:0.06em;color:var(--ink);text-shadow:-3px -3px 0 var(--canvas),0 -3px 0 var(--canvas),3px -3px 0 var(--canvas),-3px 0 0 var(--canvas),3px 0 0 var(--canvas),-3px 3px 0 var(--canvas),0 3px 0 var(--canvas),3px 3px 0 var(--canvas)}.title-sub{margin:12px 0 0;font-size:var(--fs-body);font-weight:700;letter-spacing:0.12em;color:var(--ink-weak)}.title-menu{display:flex;flex-direction:column;gap:10px;margin-top:16px}.title-row{display:flex;gap:10px}.title-row .btn{flex:1 1 0;min-width:0}.title-ver{margin:10px 0 0;text-align:center;font-size:var(--fs-min);color:var(--ink-weak)}.btn-again{border-color:var(--blue);color:var(--blue)}
 
 /* ---- src/styles/mode.css ---- */
-.mode-list{display:flex;flex-direction:column;gap:10px}.mode-choice{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:76px;padding:10px 14px;text-align:left;letter-spacing:normal}.mode-choice-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.mode-choice-label{font-size:22px;font-weight:800;line-height:1.2;white-space:nowrap}.mode-choice-rate{font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap}.mode-choice-note{display:block;font-size:var(--fs-label);font-weight:500;line-height:1.4;white-space:nowrap}.btn-sub .mode-choice-rate,.btn-sub .mode-choice-note{color:var(--ink-weak)}@media (max-width:359px){.mode-choice{padding-left:12px;padding-right:12px}.mode-choice-note{font-size:var(--fs-min)}}
+.mode-list{display:flex;flex-direction:column;gap:10px}.mode-choice{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:76px;padding:10px 14px;text-align:left;letter-spacing:normal}.mode-choice-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.mode-choice-label{font-size:22px;font-weight:800;line-height:1.2;white-space:nowrap}.mode-choice-rate{font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap}.mode-choice-note{display:block;font-size:var(--fs-label);font-weight:500;line-height:1.4;white-space:nowrap}.btn-sub .mode-choice-rate,.btn-sub .mode-choice-note{color:var(--ink-weak)}@media (max-width:359px){.mode-choice{padding-left:12px;padding-right:12px}.mode-choice-note{font-size:var(--fs-min)}}.mode-choice-mark{display:block;font-size:var(--fs-min);font-weight:700;line-height:1.4;white-space:nowrap;color:var(--blue)}.btn-primary .mode-choice-mark{color:#ffffff}.mode-choice.is-locked{cursor:default;border-style:dashed;background:#eceff3;color:var(--ink-weak);box-shadow:none}.mode-choice.is-locked:active{transform:none}.mode-choice.is-locked .mode-choice-mark{color:var(--lose);white-space:normal}
+
+/* ---- src/styles/create.css ---- */
+.create-label{display:block;margin:12px 0 4px;font-size:var(--fs-label);font-weight:700;color:var(--ink-weak)}.create-name-row{display:flex;gap:8px}.create-input{flex:1;min-width:0;min-height:var(--tap-min);margin:0;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:18px;font-weight:700}.create-input:focus{outline:3px solid var(--blue);outline-offset:1px}.create-input::placeholder{color:#6b7785;font-weight:500;font-size:var(--fs-label)}.create-suggest{width:auto;flex:none;padding:8px 12px;font-size:var(--fs-label)}.create-styles{display:flex;flex-direction:column;gap:8px}.create-style{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;text-align:left;white-space:normal}.create-style-label{font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.create-style-note{font-size:var(--fs-min);font-weight:500;line-height:1.4;color:var(--ink-weak)}.create-style-bonus{font-size:var(--fs-min);font-weight:700;line-height:1.4;white-space:nowrap;color:var(--blue)}.create-style.is-selected{border-color:var(--blue);background:#eaf1fa;box-shadow:inset 0 0 0 1px var(--blue)}
+
+/* ---- src/styles/created.css ---- */
+.created-who{margin:4px 0 0}.created-name{margin:0;font-size:22px;font-weight:800;line-height:1.3;white-space:nowrap}.created-facts{display:grid;grid-template-columns:auto 1fr;column-gap:8px;margin:2px 0 0;font-size:var(--fs-label);line-height:1.5}.created-facts dt{color:var(--ink-weak);font-weight:700}.created-facts dd{margin:0;font-weight:700;white-space:nowrap}.created-reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 0}.reel{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 4px 5px;border:2px solid var(--line);border-radius:8px;background:#f7f9fb;text-align:center}.reel-label{font-size:var(--fs-label);font-weight:700;line-height:1.25;color:var(--ink-weak);white-space:nowrap}.reel-main{display:flex;align-items:baseline;justify-content:center;gap:4px;margin:2px 0 0;white-space:nowrap}.reel-value{font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.reel-unit{font-size:var(--fs-min);font-weight:700}.reel-rank{min-width:20px;padding:0 4px;border-radius:4px;background:var(--ink-weak);color:#ffffff;font-size:var(--fs-label);font-weight:800;line-height:1.4}.reel-sub{font-size:var(--fs-min);font-weight:700;line-height:1.3;white-space:nowrap}.reel-faces{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1}.reel-face{font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.reel-faces.is-many .reel-face{font-size:var(--fs-label)}.reel-face.face-none{color:var(--ink-weak)}.reel-face.face-minus{color:var(--lose)}.reel-face.face-perk{color:var(--blue)}.reel.is-gold{border-color:var(--gold);background:linear-gradient(180deg,#fff6d8 0%,#f6dc8c 100%);box-shadow:inset 0 0 0 1px #e9c45a}.reel.is-gold .reel-label{color:#6e4b06}.reel.is-gold .reel-face{color:#6e4b06}.created-perks{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}.created-perk{padding:4px 8px;border-left:4px solid var(--blue);background:#f2f6fb;border-radius:4px}.created-perk-top{display:flex;align-items:baseline;gap:6px}.created-perk-kind{font-size:var(--fs-min);font-weight:700;color:var(--blue);white-space:nowrap}.created-perk-name{font-size:var(--fs-label);font-weight:800;white-space:nowrap}.created-perk-note{display:block;font-size:var(--fs-min);line-height:1.4;color:var(--ink-weak);white-space:nowrap}.created-perk.kind-rare{border-left-color:var(--gold);background:#fbf4e2}.created-perk.kind-rare .created-perk-kind{color:#7a5408}.created-perk.kind-minus{border-left-color:var(--lose);background:#f9eeee}.created-perk.kind-minus .created-perk-kind,.created-perk.kind-minus .created-perk-name{color:var(--lose)}.created-reroll{margin:0 0 10px;font-size:var(--fs-label)}.created-reroll[data-armed]{border-color:var(--red);color:var(--red);background:#fdf0f2}.created-reroll-done{margin:0 0 10px;text-align:center;font-size:var(--fs-label);color:var(--ink-weak)}
 </style>
 </head>
 <body>
@@ -502,14 +508,15 @@ const perks = {
 max: 5,
 talentBigMultiplier: 1.3,
 
+
 talents: [
-{ key: 'talentPower', label: '剛打の才', ability: 'power', evaluation: 0.5 },
-{ key: 'talentSpeed', label: '速打の才', ability: 'speed', evaluation: 0.5 },
-{ key: 'talentTechnique', label: '妙技の才', ability: 'technique', evaluation: 0.5 },
-{ key: 'talentDefense', label: '防護の才', ability: 'defense', evaluation: 0.5 },
-{ key: 'talentStamina', label: '持久の才', ability: 'stamina', evaluation: 0.5 },
-{ key: 'talentToughness', label: '頑健の才', ability: 'toughness', evaluation: 0.5 },
-{ key: 'talentRecovery', label: '快復の才', ability: 'recovery', evaluation: 0.5 },
+{ key: 'talentPower', label: '剛打の才', ability: 'power', evaluation: 0.5, note: 'パンチ力の大きな伸びが出やすい' },
+{ key: 'talentSpeed', label: '速打の才', ability: 'speed', evaluation: 0.5, note: 'スピードの大きな伸びが出やすい' },
+{ key: 'talentTechnique', label: '妙技の才', ability: 'technique', evaluation: 0.5, note: 'テクニックの大きな伸びが出やすい' },
+{ key: 'talentDefense', label: '防護の才', ability: 'defense', evaluation: 0.5, note: 'ディフェンスの大きな伸びが出やすい' },
+{ key: 'talentStamina', label: '持久の才', ability: 'stamina', evaluation: 0.5, note: 'スタミナの大きな伸びが出やすい' },
+{ key: 'talentToughness', label: '頑健の才', ability: 'toughness', evaluation: 0.5, note: 'タフネスの大きな伸びが出やすい' },
+{ key: 'talentRecovery', label: '快復の才', ability: 'recovery', evaluation: 0.5, note: '回復力の大きな伸びが出やすい' },
 ],
 rare: [
 { key: 'trainingDemon', label: '練習の鬼', evaluation: 1, effect: { noneTierRate: 0.5 }, note: '伸びなしの確率が半分' },
@@ -4947,6 +4954,9 @@ tests.push({ name: String(name), fn: fn, screen: opts && opts.screen ? String(op
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5024,7 +5034,14 @@ const screen = known ? want : HOME;
 const def = defs[screen];
 const preset = def && ui.params.preset && def.presets.indexOf(ui.params.preset) >= 0 ? ui.params.preset : null;
 
-const failure = paint(root, screen, known ? null : want, preset, def && def.render);
+
+
+
+const draw = def && function (node, ctx) {
+if (ui.presets && typeof ui.presets.load === 'function') ui.presets.load(screen, preset);
+return def.render(node, ctx);
+};
+const failure = paint(root, screen, known ? null : want, preset, draw);
 
 if (ui.params.selftest && typeof ui.runSelfTest === 'function') ui.runSelfTest();
 if (failure) throw failure;
@@ -5068,6 +5085,13 @@ else global.setTimeout(render, 0);
 <script>
 /* ---- src/ui/game.js ---- */
 'use strict';
+
+
+
+
+
+
+
 
 
 
@@ -5161,6 +5185,7 @@ const game = {
 state: null,
 seed: null,
 events: [],
+draft: null,
 
 
 newState() {
@@ -5168,6 +5193,7 @@ const fixed = seedParam();
 game.seed = fixed === null ? freshSeed() : fixed;
 game.state = engine().create({ seed: game.seed });
 game.events = [];
+game.draft = null;
 return game.state;
 },
 
@@ -5187,6 +5213,10 @@ return engine().view(game.ensure());
 
 actions() {
 return engine().actions(game.ensure());
+},
+
+suggestName(n) {
+return engine().suggestName(game.ensure(), n);
 },
 
 find(match) {
@@ -5216,6 +5246,7 @@ toTitle() {
 game.state = null;
 game.seed = null;
 game.events = [];
+game.draft = null;
 ui.show('title');
 },
 
@@ -5282,6 +5313,367 @@ root.appendChild(page);
 }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/game.js
+</script>
+<script>
+/* ---- src/ui/presets.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+
+const LONG_NAME = '獅子堂院轟龍太郎';
+
+function engine() {
+if (!Dopa.engine || typeof Dopa.engine.create !== 'function') throw new Error('エンジン（Dopa.engine）が読めていません');
+return Dopa.engine;
+}
+
+function reels(view) {
+return view.gacha && Array.isArray(view.gacha.reels) ? view.gacha.reels : [];
+}
+
+function talent(view) {
+return reels(view).filter((r) => r.kind === 'talent')[0] || null;
+}
+
+function sameFaces(view, faces) {
+const t = talent(view);
+return !!t && t.faces.join(',') === faces.join(',');
+}
+
+function choice(view, key) {
+return (view.choices || []).filter((c) => c.key === key)[0] || null;
+}
+
+
+const RECIPES = [
+{
+screen: 'create',
+preset: null,
+seed: 1,
+mode: 'normal',
+steps: [],
+stop: { phase: 'create' },
+expect: (view) => (view.choices || []).length > 0 || 'スタイルの選択肢がない',
+},
+{
+screen: 'create',
+preset: 'filled',
+seed: 1,
+mode: 'normal',
+steps: [],
+stop: { phase: 'create' },
+draft: { name: LONG_NAME, style: 'boxerFighter' },
+expect: (view) => !!choice(view, 'boxerFighter') || 'スタイル boxerFighter がない',
+},
+{
+screen: 'created',
+preset: null,
+seed: 1,
+mode: 'normal',
+steps: [{ type: 'createBoxer', style: 'fighter' }],
+stop: { phase: 'created' },
+expect: (view) => {
+if (!sameFaces(view, ['none'])) return '素質の目が「なし」でない';
+if (view.reroll.used !== 0) return '引き直しを使っている';
+return true;
+},
+},
+{
+screen: 'created',
+preset: 'genius',
+seed: 724,
+mode: 'normal',
+steps: [{ type: 'createBoxer', style: 'fighter' }],
+stop: { phase: 'created' },
+expect: (view) => {
+const t = talent(view);
+if (!sameFaces(view, ['genius'])) return '素質の目が「天才型」でない';
+if (!t.gold) return '素質の目が金色でない';
+if (t.perks.length !== 1) return 'レアの特殊能力が1つでない';
+return true;
+},
+},
+{
+screen: 'created',
+preset: 'perks',
+seed: 14,
+mode: 'normal',
+steps: [{ type: 'createBoxer', name: LONG_NAME, style: 'fighter' }],
+stop: { phase: 'created' },
+expect: (view) => {
+if (!sameFaces(view, ['perk', 'minus'])) return '素質の目が「特殊能力」「マイナス能力」でない';
+if (talent(view).perks.length !== 2) return '特殊能力が2つでない';
+if (view.boxer.name !== LONG_NAME) return '名前が8文字の見本でない';
+return true;
+},
+},
+{
+screen: 'created',
+preset: 'rerolled',
+seed: 1,
+mode: 'normal',
+steps: [{ type: 'createBoxer', style: 'fighter' }, { type: 'reroll' }],
+stop: { phase: 'created' },
+expect: (view) => (view.reroll.used === 1 && view.reroll.left === view.reroll.max - 1) || '引き直しが1回でない',
+},
+{
+screen: 'created',
+preset: 'no-reroll',
+seed: 1,
+mode: 'normal',
+steps: [{ type: 'createBoxer', style: 'fighter' }, { repeat: { type: 'reroll' }, times: 3 }],
+stop: { phase: 'created' },
+expect: (view, events, state) => {
+if (view.reroll.left !== 0) return '引き直しが残っている';
+if (engine().actions(state).some((a) => a.type === 'reroll')) return 'actions に reroll がある';
+return true;
+},
+},
+{
+screen: 'mode',
+preset: 'drawn',
+seed: 1,
+mode: 'normal',
+steps: [{ type: 'createBoxer', style: 'fighter' }, { type: 'back' }, { type: 'back' }],
+stop: { phase: 'mode' },
+expect: (view) => {
+const n = choice(view, 'normal');
+if (!n || n.usesReroll || n.locked) return '通常に印がある';
+const others = (view.choices || []).filter((c) => c.key !== 'normal');
+if (!others.length || !others.every((c) => c.usesReroll && !c.locked)) return '接待・超接待が「引き直しを1回使う」でない';
+return true;
+},
+},
+{
+screen: 'mode',
+preset: 'locked',
+seed: 1,
+mode: 'veryEasy',
+steps: [
+{ type: 'createBoxer', style: 'fighter' },
+{ repeat: { type: 'reroll' }, times: 3 },
+{ type: 'back' },
+{ type: 'back' },
+],
+stop: { phase: 'mode' },
+expect: (view, events, state) => {
+const v = choice(view, 'veryEasy');
+if (!v || v.usesReroll || v.locked) return '超接待に印がある';
+const others = (view.choices || []).filter((c) => c.key !== 'veryEasy');
+if (!others.length || !others.every((c) => c.locked)) return '通常・接待が選べないになっていない';
+const modes = engine().actions(state).filter((a) => a.type === 'chooseMode').map((a) => a.mode);
+if (modes.join(',') !== 'veryEasy') return 'actions の chooseMode が超接待だけでない: ' + modes.join(',');
+return true;
+},
+},
+];
+
+function key(screen, preset) {
+return screen + ':' + (preset || '');
+}
+
+function find(screen, preset) {
+const want = key(screen, preset);
+return RECIPES.filter((r) => key(r.screen, r.preset) === want)[0] || null;
+}
+
+function names(screen) {
+return RECIPES.filter((r) => r.screen === screen && r.preset).map((r) => r.preset);
+}
+
+
+function fill(action, state, opts) {
+const a = Object.assign({}, action);
+if (a.type === 'createBoxer' && a.name === undefined) a.name = opts.longName ? LONG_NAME : engine().suggestName(state, 0);
+if (a.type === 'createBoxer' && opts.longName) a.name = LONG_NAME;
+return a;
+}
+
+function run(recipe, options) {
+const opts = options || {};
+const E = engine();
+let state = E.create(recipe.saved ? { seed: recipe.seed, saved: recipe.saved } : { seed: recipe.seed });
+let events = [];
+let draft = recipe.draft ? Object.assign({}, recipe.draft) : null;
+if (draft && opts.longName) draft.name = LONG_NAME;
+let count = 0;
+
+function apply(action) {
+const a = fill(action, state, opts);
+const out = E.apply(state, a);
+const rejected = (out.events || []).filter((e) => e && e.type === 'rejected')[0];
+count += 1;
+if (rejected) throw new Error('見本 ' + key(recipe.screen, recipe.preset) + ' の ' + count + '番目の操作 ' + a.type + ' がはじかれた: ' + rejected.reason);
+state = out.state;
+events = out.events || [];
+if (a.type === 'createBoxer') draft = { name: a.name, style: a.style };
+}
+
+if (recipe.mode && state.phase === 'mode') apply({ type: 'chooseMode', mode: recipe.mode });
+for (const step of recipe.steps || []) {
+if (!step.repeat) {
+apply(step);
+continue;
+}
+if (typeof step.until !== 'function') {
+for (let i = 0; i < step.times; i += 1) apply(step.repeat);
+continue;
+}
+let i = 0;
+while (!step.until(E.view(state), state)) {
+if (i >= step.max) throw new Error('見本 ' + key(recipe.screen, recipe.preset) + ' が ' + step.max + '回の操作で止める条件に届かない');
+apply(typeof step.repeat === 'function' ? step.repeat(E.view(state), E.actions(state), state) : step.repeat);
+i += 1;
+}
+}
+return { state, events, view: E.view(state), seed: recipe.seed, draft };
+}
+
+function check(recipe, out) {
+if (recipe.stop && recipe.stop.phase && out.state.phase !== recipe.stop.phase) {
+return '局面が ' + out.state.phase + '（止める条件は ' + recipe.stop.phase + '）';
+}
+if (typeof recipe.expect === 'function') {
+const r = recipe.expect(out.view, out.events, out.state);
+if (r !== true) return typeof r === 'string' ? r : '狙った状態でない';
+}
+return null;
+}
+
+function load(screen, preset) {
+const recipe = find(screen, preset);
+const game = ui.game;
+if (!recipe || !game) return false;
+const params = ui.params || {};
+const out = run(recipe, { longName: params.name === 'long' });
+const problem = check(recipe, out);
+if (problem) throw new Error('見本 ' + key(screen, preset) + ' が狙った状態に届いていない: ' + problem);
+game.state = out.state;
+game.seed = out.seed;
+game.events = out.events;
+game.draft = out.draft ? Object.assign({ suggest: 0 }, out.draft) : null;
+return true;
+}
+
+ui.presets = {
+LONG_NAME,
+list: () => RECIPES.slice(),
+names,
+find,
+run,
+check,
+load,
+};
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/presets.js
+</script>
+<script>
+/* ---- src/ui/parts.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+const doc = global.document;
+
+function el(tag, cls, text) {
+const node = doc.createElement(tag);
+if (cls) node.className = cls;
+if (text !== undefined && text !== null) node.textContent = text;
+return node;
+}
+
+function button(cls, text, onClick) {
+const b = el('button', 'btn ' + cls, text);
+b.type = 'button';
+if (onClick) b.addEventListener('click', onClick);
+return b;
+}
+
+function confirmButton(cls, text, armedText, onConfirm) {
+const b = button(cls, text);
+b.setAttribute('data-confirm', '');
+b.addEventListener('click', () => {
+if (!b.hasAttribute('data-armed')) {
+b.setAttribute('data-armed', '');
+b.textContent = armedText;
+return;
+}
+b.removeAttribute('data-armed');
+b.textContent = text;
+onConfirm();
+});
+return b;
+}
+
+function topRow(head, onBack) {
+const top = el('div', 'screen-top');
+if (onBack) {
+const back = button('btn-sub btn-back', '戻る', onBack);
+back.setAttribute('data-action', 'back');
+back.setAttribute('data-label', '');
+top.appendChild(back);
+} else {
+top.appendChild(el('span', 'screen-top-spacer'));
+}
+top.appendChild(el('h1', 'screen-head', head));
+top.appendChild(el('span', 'screen-top-spacer'));
+return top;
+}
+
+ui.parts = { el, button, confirmButton, topRow };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/parts.js
 </script>
 <script>
 /* ---- src/ui/screen-title.js ---- */
@@ -5403,6 +5795,10 @@ ui.registerScreen('title', { render, presets: ['returning'] });
 
 
 
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5413,6 +5809,8 @@ head: 'モード選択',
 lead: '難しさを選んでください',
 back: '戻る',
 rate: '経験値 ×',
+usesReroll: (left) => '選ぶと引き直しを1回使う（残り' + left + '回）',
+locked: '引き直しが残っていないので選べません',
 };
 ui.modeText = TEXT;
 
@@ -5429,10 +5827,17 @@ if (text !== undefined) node.textContent = text;
 return node;
 }
 
-function choiceButton(choice, primary, game) {
-const b = el('button', 'btn mode-choice ' + (primary ? 'btn-primary' : 'btn-sub'));
+
+function choiceButton(choice, primary, game, view) {
+const locked = !game.find({ type: 'chooseMode', mode: choice.key });
+const b = el(locked ? 'div' : 'button', 'btn mode-choice ' + (primary ? 'btn-primary' : 'btn-sub') + (locked ? ' is-locked' : ''));
+if (locked) {
+b.setAttribute('aria-disabled', 'true');
+b.setAttribute('data-locked', '');
+} else {
 b.type = 'button';
 b.setAttribute('data-action', 'chooseMode');
+}
 b.setAttribute('data-mode', choice.key);
 if (primary) b.setAttribute('data-primary', '');
 
@@ -5452,6 +5857,20 @@ const note = el('span', 'mode-choice-note', choice.note);
 note.setAttribute('data-nowrap', '');
 note.setAttribute('data-note', '');
 b.appendChild(note);
+
+
+if (locked) {
+const why = el('span', 'mode-choice-mark is-locked', TEXT.locked);
+why.setAttribute('data-mark', 'locked');
+b.appendChild(why);
+return b;
+}
+if (choice.usesReroll) {
+const mark = el('span', 'mode-choice-mark', TEXT.usesReroll(view.reroll.left));
+mark.setAttribute('data-mark', 'usesReroll');
+mark.setAttribute('data-nowrap', '');
+b.appendChild(mark);
+}
 
 b.addEventListener('click', () => game.send({ type: 'chooseMode', mode: choice.key }));
 return b;
@@ -5482,20 +5901,355 @@ page.appendChild(el('p', 'screen-lead', TEXT.lead));
 page.appendChild(el('div', 'screen-fill'));
 
 
-const choices = (view.choices || []).filter((c) => game.find({ type: 'chooseMode', mode: c.key }));
+
+const choices = view.choices || [];
+const open = choices.filter((c) => game.find({ type: 'chooseMode', mode: c.key }));
+const primary = open[0] || null;
 const list = el('div', 'mode-list');
 choices
-.map((c, i) => choiceButton(c, i === 0, game))
+.filter((c) => c !== primary)
 .reverse()
-.forEach((b) => list.appendChild(b));
+.concat(primary ? [primary] : [])
+.forEach((c) => list.appendChild(choiceButton(c, c === primary, game, view)));
 page.appendChild(list);
 
 root.appendChild(page);
 }
 
-ui.registerScreen('mode', { render });
+ui.registerScreen('mode', { render, presets: ui.presets ? ui.presets.names('mode') : [] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-mode.js
+</script>
+<script>
+/* ---- src/ui/screen-create.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '選手作成',
+name: '名前',
+placeholder: '空ならおまかせ',
+suggest: 'おまかせ',
+style: 'ファイトスタイル',
+decide: '決定',
+};
+ui.createText = TEXT;
+
+function abilityLabel(config, key) {
+const a = (config.abilities || []).filter((x) => x.key === key)[0];
+return a ? a.label : key;
+}
+
+function render(root, ctx) {
+const P = ui.parts;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+if (view.phase !== 'create') throw new Error('選手作成（入力）の局面ではありません: ' + view.phase);
+
+const styles = (view.choices || []).filter((c) => game.find({ type: 'createBoxer', style: c.key }));
+if (!styles.length) throw new Error('選べるスタイルがありません');
+const draft = (game.draft = game.draft || { name: '', style: null, suggest: 0 });
+if (!styles.some((c) => c.key === draft.style)) draft.style = styles[0].key;
+if (!draft.name && ctx.params && ctx.params.name === 'long' && ui.presets) draft.name = ui.presets.LONG_NAME;
+
+const page = P.el('div', 'screen create');
+page.appendChild(P.topRow(TEXT.head, () => game.back()));
+
+
+const nameBox = P.el('div', 'create-name');
+const nameLabel = P.el('label', 'create-label', TEXT.name);
+nameLabel.setAttribute('data-label', '');
+nameLabel.setAttribute('for', 'create-name-input');
+nameBox.appendChild(nameLabel);
+const row = P.el('div', 'create-name-row');
+const input = P.el('input', 'create-input');
+input.id = 'create-name-input';
+input.type = 'text';
+input.maxLength = config.create.nameMaxLength;
+input.autocomplete = 'off';
+input.spellcheck = false;
+input.placeholder = TEXT.placeholder;
+input.value = draft.name || '';
+input.setAttribute('data-name-input', '');
+input.addEventListener('input', () => {
+draft.name = input.value;
+});
+row.appendChild(input);
+const suggest = P.button('btn-sub create-suggest', TEXT.suggest, () => {
+const n = draft.suggest || 0;
+input.value = game.suggestName(n);
+draft.name = input.value;
+draft.suggest = n + 1;
+});
+suggest.setAttribute('data-action', 'suggestName');
+row.appendChild(suggest);
+nameBox.appendChild(row);
+page.appendChild(nameBox);
+
+
+const styleHead = P.el('p', 'create-label', TEXT.style);
+styleHead.setAttribute('data-label', '');
+page.appendChild(styleHead);
+const list = P.el('div', 'create-styles');
+list.setAttribute('role', 'group');
+const cards = [];
+styles.forEach((c) => {
+const b = P.button('btn-sub create-style');
+b.setAttribute('data-style', c.key);
+const label = P.el('span', 'create-style-label', c.label);
+label.setAttribute('data-label', '');
+label.setAttribute('data-nowrap', '');
+b.appendChild(label);
+const note = P.el('span', 'create-style-note', c.note);
+note.setAttribute('data-note', '');
+b.appendChild(note);
+const bonus = P.el('span', 'create-style-bonus', '+' + config.create.styleBonus + ' ' + (c.bonus || []).map((k) => abilityLabel(config, k)).join('・'));
+bonus.setAttribute('data-bonus', '');
+bonus.setAttribute('data-nowrap', '');
+b.appendChild(bonus);
+b.addEventListener('click', () => {
+draft.style = c.key;
+cards.forEach((x) => mark(x, x.getAttribute('data-style') === c.key));
+});
+cards.push(b);
+list.appendChild(b);
+});
+cards.forEach((x) => mark(x, x.getAttribute('data-style') === draft.style));
+page.appendChild(list);
+
+page.appendChild(P.el('div', 'screen-fill'));
+
+const decide = P.button('btn-primary', TEXT.decide, () => {
+game.send({ type: 'createBoxer', name: input.value, style: draft.style });
+});
+decide.setAttribute('data-primary', '');
+decide.setAttribute('data-action', 'createBoxer');
+decide.setAttribute('data-label', '');
+page.appendChild(decide);
+
+root.appendChild(page);
+}
+
+function mark(node, on) {
+node.setAttribute('aria-pressed', on ? 'true' : 'false');
+node.classList.toggle('is-selected', on);
+}
+
+ui.registerScreen('create', { render, presets: ui.presets ? ui.presets.names('create') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-create.js
+</script>
+<script>
+/* ---- src/ui/screen-created.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+const TEXT = {
+head: '抽選の結果',
+style: 'スタイル',
+fit: '適性階級',
+physique: '体格',
+talent: '素質',
+cm: 'cm',
+reach: 'リーチ',
+faces: { genius: '天才型', perk: '特殊能力', minus: 'マイナス能力', none: 'なし' },
+kinds: { rare: 'レア', talent: '特殊能力', minus: 'マイナス' },
+reroll: (left) => '引き直す（残り' + left + '回）',
+rerollArmed: 'もう一度押すと引き直す',
+rerollDone: '引き直しは使い切りました',
+next: '次へ',
+};
+ui.createdText = TEXT;
+
+function classLabel(config, key) {
+const c = (config.weightClasses || []).filter((x) => x.key === key)[0];
+return c ? c.label : key;
+}
+
+function cell(P, reel, label) {
+const box = P.el('div', 'reel reel-' + reel.kind + (reel.gold ? ' is-gold' : ''));
+box.setAttribute('data-reel', reel.key);
+if (reel.gold) box.setAttribute('data-gold', '');
+const head = P.el('span', 'reel-label', label);
+head.setAttribute('data-label', '');
+head.setAttribute('data-nowrap', '');
+box.appendChild(head);
+return box;
+}
+
+function physiqueCell(P, reel) {
+const box = cell(P, reel, TEXT.physique);
+const main = P.el('span', 'reel-main');
+main.setAttribute('data-nowrap', '');
+const h = P.el('span', 'reel-value', String(reel.height));
+h.setAttribute('data-height', '');
+main.appendChild(h);
+main.appendChild(P.el('span', 'reel-unit', TEXT.cm));
+box.appendChild(main);
+const sub = P.el('span', 'reel-sub', TEXT.reach + ' ' + reel.reach + TEXT.cm);
+sub.setAttribute('data-reach', '');
+sub.setAttribute('data-nowrap', '');
+box.appendChild(sub);
+return box;
+}
+
+function abilityCell(P, reel) {
+const box = cell(P, reel, reel.label);
+const main = P.el('span', 'reel-main');
+main.setAttribute('data-nowrap', '');
+const v = P.el('span', 'reel-value', String(reel.value));
+v.setAttribute('data-value', '');
+main.appendChild(v);
+const r = P.el('span', 'reel-rank rank-' + reel.rank, reel.rank);
+r.setAttribute('data-rank', '');
+main.appendChild(r);
+box.appendChild(main);
+return box;
+}
+
+function talentCell(P, reel) {
+const box = cell(P, reel, TEXT.talent);
+const faces = P.el('span', 'reel-faces' + (reel.faces.length > 1 ? ' is-many' : ''));
+reel.faces.forEach((f) => {
+const face = P.el('span', 'reel-face face-' + f, TEXT.faces[f] || f);
+face.setAttribute('data-face', f);
+face.setAttribute('data-nowrap', '');
+faces.appendChild(face);
+});
+box.appendChild(faces);
+return box;
+}
+
+function perkRow(P, perk) {
+const row = P.el('li', 'created-perk kind-' + perk.kind);
+row.setAttribute('data-perk', perk.key);
+const top = P.el('span', 'created-perk-top');
+const tag = P.el('span', 'created-perk-kind', TEXT.kinds[perk.kind] || '');
+top.appendChild(tag);
+const name = P.el('span', 'created-perk-name', perk.label);
+name.setAttribute('data-label', '');
+name.setAttribute('data-nowrap', '');
+top.appendChild(name);
+row.appendChild(top);
+if (perk.note) {
+const note = P.el('span', 'created-perk-note', perk.note);
+note.setAttribute('data-nowrap', '');
+row.appendChild(note);
+}
+return row;
+}
+
+function render(root, ctx) {
+const P = ui.parts;
+const game = ctx.game;
+const config = ctx.config;
+if (!game) throw new Error('進行（Dopa.ui.game）が読めていません');
+game.ensure();
+const view = game.view();
+if (view.phase !== 'created') throw new Error('選手作成（抽選の結果）の局面ではありません: ' + view.phase);
+const reels = view.gacha && Array.isArray(view.gacha.reels) ? view.gacha.reels : [];
+if (!reels.length) throw new Error('ガチャの目（view.gacha.reels）がありません');
+
+const page = P.el('div', 'screen created');
+page.appendChild(P.topRow(TEXT.head, () => game.back()));
+
+
+const who = P.el('div', 'created-who');
+const name = P.el('p', 'created-name', view.boxer.name);
+name.setAttribute('data-name', '');
+who.appendChild(name);
+const facts = P.el('dl', 'created-facts');
+[
+[TEXT.style, view.boxer.styleLabel, 'style'],
+[TEXT.fit, (view.boxer.fitClasses || []).map((k) => classLabel(config, k)).join('・'), 'fit'],
+].forEach(([k, v, attr]) => {
+const dt = P.el('dt', '', k);
+dt.setAttribute('data-label', '');
+facts.appendChild(dt);
+const dd = P.el('dd', '', v);
+dd.setAttribute('data-' + attr, '');
+dd.setAttribute('data-nowrap', '');
+facts.appendChild(dd);
+});
+who.appendChild(facts);
+page.appendChild(who);
+
+
+const grid = P.el('div', 'created-reels');
+reels.forEach((reel) => {
+if (reel.kind === 'physique') grid.appendChild(physiqueCell(P, reel));
+else if (reel.kind === 'talent') grid.appendChild(talentCell(P, reel));
+else grid.appendChild(abilityCell(P, reel));
+});
+page.appendChild(grid);
+
+
+const talent = reels.filter((r) => r.kind === 'talent')[0];
+const perks = talent && Array.isArray(talent.perks) ? talent.perks : [];
+if (perks.length) {
+const list = P.el('ul', 'created-perks');
+perks.forEach((p) => list.appendChild(perkRow(P, p)));
+page.appendChild(list);
+}
+
+page.appendChild(P.el('div', 'screen-fill'));
+
+
+if (game.find({ type: 'reroll' })) {
+const reroll = P.confirmButton('btn-sub created-reroll', TEXT.reroll(view.reroll.left), TEXT.rerollArmed, () => game.send({ type: 'reroll' }));
+reroll.setAttribute('data-action', 'reroll');
+reroll.setAttribute('data-label', '');
+page.appendChild(reroll);
+} else {
+const done = P.el('p', 'created-reroll-done', TEXT.rerollDone);
+done.setAttribute('data-reroll-done', '');
+page.appendChild(done);
+}
+
+const next = P.button('btn-primary created-next', TEXT.next, () => game.send({ type: 'next' }));
+next.setAttribute('data-primary', '');
+next.setAttribute('data-action', 'next');
+next.setAttribute('data-label', '');
+page.appendChild(next);
+
+root.appendChild(page);
+}
+
+ui.registerScreen('created', { render, presets: ui.presets ? ui.presets.names('created') : [] });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/screen-created.js
 </script>
 </body>
 </html>

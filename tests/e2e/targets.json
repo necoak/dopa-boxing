@@ -10,5 +10,41 @@
  {
   "screen": "mode",
   "preset": null
+ },
+ {
+  "screen": "mode",
+  "preset": "drawn"
+ },
+ {
+  "screen": "mode",
+  "preset": "locked"
+ },
+ {
+  "screen": "create",
+  "preset": null
+ },
+ {
+  "screen": "create",
+  "preset": "filled"
+ },
+ {
+  "screen": "created",
+  "preset": null
+ },
+ {
+  "screen": "created",
+  "preset": "genius"
+ },
+ {
+  "screen": "created",
+  "preset": "perks"
+ },
+ {
+  "screen": "created",
+  "preset": "rerolled"
+ },
+ {
+  "screen": "created",
+  "preset": "no-reroll"
  }
 ]
