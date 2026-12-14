@@ -400,7 +400,8 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   const context = vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
   const T = sandbox.Dopa.ui.timing;
-  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight']);
+  // T-401 で演出の場面 reels・zone を足した（docs/api.md 9節「待ち時間」の M4 の表）
+  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone']);
   const full = T.wait('gymrank');
   assert.ok(full > 0, '待ち時間がある');
   assert.throws(() => T.wait('nope'), /知らない場面/);
@@ -1231,3 +1232,85 @@ test('T-215 の見本：honor と result は勇退、plain は王座に届かな
     assert.equal(lg.r.genius, true);
   }
 });
+
+// ---- T-401 リールの止まり方とドパゾーン ----
+
+// 演出の場面 reels・zone の長さ（src/ui/timing.js。docs/backlog.md M4 の F2）：どれも動きを減らす設定の短い値を持ち、
+// ふつうの値より小さい。table() は表の値そのもの（倍率をかけない）。reelBeats() は特大以上を溜める拍の重み
+test('T-401：演出の場面 reels・zone は timing の1か所にあり、動きを減らす設定では短い（table() と reelBeats()）', () => {
+  const load = (reduce) => {
+    const sandbox = { console, setTimeout, clearTimeout };
+    if (reduce !== undefined) sandbox.matchMedia = (q) => ({ matches: reduce && /prefers-reduced-motion:\s*reduce/.test(q) });
+    sandbox.globalThis = sandbox;
+    const context = vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
+    return sandbox.Dopa.ui.timing;
+  };
+  const normal = load(false);
+  const reduced = load(true);
+  const table = plain(normal.table());
+  assert.deepEqual(Object.keys(table), plain(normal.names()), 'table() の場面は names() と同じ');
+  for (const name of ['reels', 'zone']) {
+    assert.ok(table[name].normal > 0, `${name} のふつうの値がある`);
+    assert.equal(typeof table[name].reduced, 'number', `${name} に動きを減らす設定の値がある`);
+    assert.ok(table[name].reduced >= 0 && table[name].reduced < table[name].normal, `${name} は動きを減らす設定で短い`);
+    assert.equal(normal.wait(name), table[name].normal);
+    assert.equal(reduced.wait(name), table[name].reduced);
+  }
+  // いまの場面の値は変えない（docs/api.md 9節「待ち時間」）
+  assert.deepEqual(table.gymrank, { normal: 1800, reduced: null });
+  assert.deepEqual(table.practice, { normal: 1600, reduced: 600 });
+  assert.deepEqual(table.fight, { normal: 2400, reduced: 900 });
+  // table() は倍率をかけない
+  normal.setScale(0);
+  assert.equal(normal.wait('reels'), 0);
+  assert.equal(plain(normal.table()).reels.normal, table.reels.normal);
+  const beats = plain(normal.reelBeats());
+  assert.ok(beats.plain > 0 && beats.huge >= beats.plain, '特大以上は溜める（拍が多いか同じ）');
+});
+
+// 演出の途中の見本（T-401）：practice:spinning・practice:big-stop は同じ期で、draft.fx の段 reels。
+// spinning は3本が止まったところ（3本とも大より下）、big-stop は超特大以上の1本が止まった瞬間（step はその1本まで）。
+// practice:zone-in はドパゾーンに入った期（zoneEnter）の段 zone。どれも止まったリールを見せているところ（draft.stopped）
+test('T-401 の見本：practice:spinning・practice:big-stop・practice:zone-in の draft.fx が狙った段と本数', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const at = (key) => C.reel.tiers.findIndex((t) => t.key === key);
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['practice:spinning', 'practice:big-stop', 'practice:zone-in']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const reelsOf = (b) => b.events.filter((ev) => ev.type === 'reelStopped');
+
+  const sp = P.build('practice', 'spinning', { seed: SEED });
+  const bs = P.build('practice', 'big-stop', { seed: SEED });
+  assert.deepEqual(plain(sp.draft), { stopped: true, fx: { stage: 'reels', step: 3 } });
+  assert.equal(bs.draft.stopped, true);
+  assert.equal(bs.draft.fx.stage, 'reels');
+  assert.deepEqual(plain(reelsOf(sp)), plain(reelsOf(bs)), 'spinning と big-stop は同じ期');
+  const rs = reelsOf(sp);
+  assert.deepEqual(plain(rs.map((r) => r.ability)), plain(C.abilityKeys), '止まる順は config.abilityKeys');
+  for (let i = 0; i < 3; i++) assert.ok(at(rs[i].tier) < at(C.reel.bigTierFrom), `spinning の${i + 1}本目は大より下`);
+  const step = bs.draft.fx.step;
+  assert.ok(step >= 1 && step <= C.abilityKeys.length - 1, `big-stop の step（${step}）は 1〜6`);
+  assert.ok(at(rs[step - 1].tier) >= at(C.reel.superFrom), 'big-stop の最後に止まった1本は超特大以上');
+  for (let i = 0; i < step - 1; i++) assert.ok(at(rs[i].tier) < at(C.reel.superFrom), 'それより前に超特大以上はない（その1本が目立つ）');
+  const v = Dopa.engine.view(sp.state);
+  assert.equal(v.phase, 'term');
+  assert.ok(!v.zone.active && !sp.events.some((ev) => ev.type === 'zoneEnter'), 'ゾーンの期ではない（段 zone を挟まない）');
+  assert.ok(rs.every((r) => r.metric && r.metric.text !== null), '計測が出る期');
+
+  const zi = P.build('practice', 'zone-in', { seed: SEED });
+  assert.deepEqual(plain(zi.draft), { stopped: true, fx: { stage: 'zone' } });
+  assert.ok(zi.events.some((ev) => ev.type === 'zoneEnter'), 'ドパゾーンに入った期');
+  assert.equal(reelsOf(zi).length, C.abilityKeys.length);
+  // practice:zone と同じ期
+  assert.deepEqual(plain(reelsOf(zi)), plain(reelsOf(P.build('practice', 'zone', { seed: SEED }))), 'practice:zone と同じ期');
+
+  // draft.fx は見本だけが持つ（ほかの practice の見本には書かない。F3）
+  for (const { key, screen, preset } of P.list()) {
+    if (['practice:spinning', 'practice:big-stop', 'practice:zone-in'].includes(key)) continue;
+    const b = P.build(screen, preset, { seed: SEED });
+    assert.ok(!(b.draft && b.draft.fx), `${key} に draft.fx がある`);
+  }
+});
+

@@ -2,7 +2,8 @@
 // 練習の画面だけの自己テスト（T-208。T-209 で上の帯の状態・怪我の知らせ・DOWN の印・「自分でやめる」を、
 // T-210 で計測のない期・ドパゾーン・伸びの内訳・試合なし・当たり年・1画面に収める詰め方を足した。T-223 で、内訳の行の名前を
 // config.growthParts、試合なしの理由を config.career.noFightLabels、当たり年の短い言い方を gymLottery の tag と突き合わせる形にし、
-// 内訳に添える行〔config.growthExtras〕の項目を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 内訳に添える行〔config.growthExtras〕の項目を足した。T-401 で、リールの演出の途中〔draft.fx・data-fx〕の項目を足し、
+// 回っているリール〔data-spin〕は止まったリールの項目から外した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view）・イベント（data.events）・config。画面がそれをそのまま出しているかを見る。
 
@@ -109,7 +110,16 @@
       return { ok: true, detail: 'スピンの前（止まっていない）' };
     }
     const tiers = {};
+    const fxStage = (q(ctx.root, '.pr[data-step]') || { getAttribute: () => null }).getAttribute('data-fx');
+    let spinning = 0;
     for (const n of reels) {
+      // 回っているリール（T-401。演出の途中だけ）：役の格・計測・伸び・印を出さない。数は演出の項目が見る
+      if (n.hasAttribute('data-spin')) {
+        if (!fxStage) return n.getAttribute('data-ability') + ' が回っているのに、演出の途中の目印（data-fx）がありません';
+        if (n.hasAttribute('data-tier') || n.querySelector('[data-metric], [data-metric-label], [data-growth], [data-mark], [data-tier-label]')) return n.getAttribute('data-ability') + ' は回っているのに、役の格か計測が出ています';
+        spinning++;
+        continue;
+      }
       const ev = evs[n.getAttribute('data-ability')];
       if (!ev) return n.getAttribute('data-ability') + ' の結果がありません';
       if (n.getAttribute('data-tier') !== ev.tier) return ev.ability + ' の役の格が ' + n.getAttribute('data-tier') + '（イベントは ' + ev.tier + '）';
@@ -125,7 +135,7 @@
     // 役の格ごとに見た目（色）が違う
     const looks = Object.keys(tiers).map((k) => tiers[k]);
     if (new Set(looks).size !== looks.length) return '役の格の見た目が重なっています: ' + JSON.stringify(tiers);
-    return { ok: true, detail: Object.keys(tiers).join(',') };
+    return { ok: true, detail: Object.keys(tiers).join(',') + (spinning ? '・回っている ' + spinning + '本' : '') };
   }, { screen: 'practice' });
 
   // 伸び×：growthDetail の parts.total（スピンの前は「×—」）
@@ -356,6 +366,7 @@
       const ev = evs[key];
       const n = q(ctx.root, '[data-reels] .pr-reel[data-ability="' + key + '"]');
       if (!n) return key + ' のリールがありません';
+      if (n.hasAttribute('data-spin')) continue; // 回っているリール（T-401。演出の途中）はまだ何も出さない
       const m = ev.metric;
       if (m.text !== null) {
         if (n.hasAttribute('data-no-metric') || q(n, '[data-tier-label]')) return key + '：計測のある期に役の格の名前が出ています';
@@ -606,5 +617,148 @@
     if (cls.length !== Number(level)) return '段の印が ' + cls.join(',') + '（data-fit は ' + level + '）';
     if (!before) return '段' + level + 'を外しても収まるのに詰めています';
     return { ok: true, detail: '段' + level + 'で収まった' };
+  }, { screen: 'practice' });
+
+  // ---- T-401 リールの止まり方とドパゾーン（docs/api.md 9節「演出（M4）」）----
+
+  const FX_STAGES = ['reels', 'zone'];
+  // 止まり方の分け方（画面の stopKind と同じ考え方。正は config.reel の境目）
+  const stopKindOf = (tier) => {
+    const tiers = Dopa.config.reel.tiers;
+    const at = (key) => tiers.findIndex((t) => t.key === key);
+    const i = at(tier);
+    if (i >= at(Dopa.config.reel.superFrom)) return 'super';
+    if (i >= at(Dopa.config.reel.hugeTierFrom)) return 'huge';
+    if (i >= at(Dopa.config.reel.bigTierFrom)) return 'big';
+    return 'plain';
+  };
+
+  // 演出の段：draft.fx の見本は data-fx が段の名前のまま立ち、段 reels は止まったリールの数が step（並びは config.abilityKeys の
+  // 先頭から）、段 zone は1本も止まっていない。draft.fx のない見本と既定の状態には data-fx も回っているリールもない（F1・F3）。
+  // 進行が描いた画面（live）は時間で段が進むので、data-fx の値が段の名前のどれかであることだけを見る
+  ui.registerSelfTest('練習：演出の段（data-fx）が draft.fx のまま、止まったリールの数が step（T-401）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const wrap = q(ctx.root, '.pr[data-step]');
+    if (!wrap) return 'data-step がありません';
+    const fx = data.draft && data.draft.fx;
+    const shown = wrap.getAttribute('data-fx');
+    const reels = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-reels] .pr-reel'));
+    const spinning = reels.filter((n) => n.hasAttribute('data-spin'));
+    const stoppedKeys = reels.filter((n) => n.hasAttribute('data-tier')).map((n) => n.getAttribute('data-ability'));
+    if (!fx) {
+      if (ui.game.live(data)) {
+        if (shown !== null && FX_STAGES.indexOf(shown) < 0) return '知らない段 ' + shown;
+        return { ok: true, detail: '進行が描いた画面' + (shown ? '（段 ' + shown + ' の途中）' : '') };
+      }
+      if (shown !== null) return 'draft.fx のない見本に data-fx="' + shown + '" があります';
+      if (wrap.hasAttribute('data-fx-live')) return 'draft.fx のない見本が動いています（data-fx-live）';
+      if (spinning.length) return 'draft.fx のない見本に回っているリールが ' + spinning.length + '本あります';
+      if (ctx.root.querySelector('[data-stop], [data-tease], [data-fx-pending], [data-fx-banner]')) return 'draft.fx のない見本に演出の途中の目印があります';
+      return { ok: true, detail: '演出なし（止まり終えた見た目）' };
+    }
+    if (shown !== fx.stage) return 'data-fx が ' + shown + '（draft.fx.stage は ' + fx.stage + '）';
+    if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('data-auto')) return '見本なのに動いています';
+    const order = Dopa.config.abilityKeys;
+    const evs = reelEvents(data);
+    if (Object.keys(evs).length !== order.length) return '止まったリールのイベントが ' + Object.keys(evs).length + '本';
+    const want = fx.stage === 'reels' ? Number(fx.step) || 0 : 0;
+    if (stoppedKeys.length !== want) return '止まったリールが ' + stoppedKeys.length + '本（step は ' + want + '）';
+    if (spinning.length !== order.length - want) return '回っているリールが ' + spinning.length + '本（' + (order.length - want) + '本のはず）';
+    if (stoppedKeys.slice().sort().join(',') !== order.slice(0, want).slice().sort().join(',')) return '止まったリールが ' + stoppedKeys.join(',') + '（決まった順の先頭 ' + order.slice(0, want).join(',') + ' のはず）';
+    // 回っているリールの能力は、差の欄を伏せる（data-fx-pending）。止まったリールの能力は伏せない
+    for (const key of order) {
+      const row = q(ctx.root, '[data-abilities] .pr-ab[data-ability="' + key + '"]');
+      if (!row) return key + ' の能力の行がありません';
+      const pending = order.indexOf(key) >= want;
+      if (row.hasAttribute('data-fx-pending') !== pending) return key + ' の差の欄の伏せ方が ' + row.hasAttribute('data-fx-pending') + '（回っている: ' + pending + '）';
+      if (pending && shownBox(q(row, '[data-delta]'))) return key + ' はまだ回っているのに、差の欄が見えています';
+    }
+    return { ok: true, detail: '段 ' + fx.stage + '・止まった ' + want + '本・回っている ' + spinning.length + '本' };
+  }, { screen: 'practice' });
+
+  // 止まり方：段 reels で最後に止まった1本に data-stop（役の格を config.reel の境目で分けた plain・big・huge・super）。
+  // ほかに data-stop があるのは、特大以上で先に止まったリールだけ。次に止まるリールが特大以上なら data-tease（予告）
+  ui.registerSelfTest('練習：止まった瞬間のリールに、役の格ごとの止まり方（T-401）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const fx = data.draft && data.draft.fx;
+    if (!fx || fx.stage !== 'reels') {
+      if (fx && ctx.root.querySelector('[data-stop]')) return '段 ' + fx.stage + ' に止まり方の目印があります';
+      return { ok: true, detail: fx ? '段 ' + fx.stage : '演出なし' };
+    }
+    const order = Dopa.config.abilityKeys;
+    const evs = reelEvents(data);
+    const step = Number(fx.step) || 0;
+    const got = [];
+    for (let i = 0; i < order.length; i++) {
+      const n = q(ctx.root, '[data-reels] .pr-reel[data-ability="' + order[i] + '"]');
+      const kind = stopKindOf(evs[order[i]].tier);
+      const big = kind === 'huge' || kind === 'super';
+      const mark = n.getAttribute('data-stop');
+      if (i < step) {
+        const want = i === step - 1 || big ? kind : null;
+        if (mark !== want) return order[i] + ' の止まり方が ' + mark + '（' + evs[order[i]].tier + ' は ' + want + ' のはず）';
+        if (mark) got.push(order[i] + ':' + mark);
+      } else {
+        if (mark !== null) return order[i] + ' は回っているのに止まり方の目印があります';
+        const tease = i === step && big;
+        if (n.hasAttribute('data-tease') !== tease) return order[i] + ' の予告の目印が ' + n.hasAttribute('data-tease') + '（' + tease + ' のはず）';
+      }
+    }
+    // 特大以上の止まり方は、窓のまわりが光る（outline か box-shadow があり、大より下の止まり方と見た目が違う）
+    for (const n of ctx.root.querySelectorAll('[data-stop="huge"], [data-stop="super"]')) {
+      const cs = getComputedStyle(q(n, '.pr-reel-window'));
+      if (cs.boxShadow === 'none' && cs.outlineStyle === 'none') return n.getAttribute('data-ability') + ' は特大以上なのに光っていません';
+    }
+    return { ok: true, detail: got.join('・') || '止まり方の目印なし' };
+  }, { screen: 'practice' });
+
+  // 演出の途中でも、リールの窓の大きさと位置は止まり終えた見た目と同じ：7本の窓の高さがそろい、段ごとに上端がそろい、
+  // 能力名が見えている。段 zone は「ドパゾーン」の大きな札（config.growthExtras の zone の label）がリールの範囲の中で読め、
+  // その期に zoneEnter がある
+  ui.registerSelfTest('練習：演出の途中でもリールの大きさと位置がそろい、ゾーンの札が読める（T-401）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const fx = data.draft && data.draft.fx;
+    const rows = ctx.root.querySelectorAll('[data-reels] .pr-reel-row');
+    const heights = [];
+    for (const row of rows) {
+      const tops = [];
+      for (const w of row.querySelectorAll('.pr-reel-window')) {
+        const r = w.getBoundingClientRect();
+        heights.push(Math.round(r.height * 10) / 10);
+        tops.push(Math.round(r.top * 10) / 10);
+      }
+      if (new Set(tops).size > 1) return '同じ段のリールの窓の上端がそろっていません（' + tops.join(',') + '）';
+    }
+    if (new Set(heights).size > 1) return 'リールの窓の高さがそろっていません（' + heights.join(',') + '）';
+    for (const n of ctx.root.querySelectorAll('[data-reels] .pr-reel-name')) if (!shownBox(n)) return 'リールの能力名が見えていません';
+    const banner = q(ctx.root, '[data-fx-banner]');
+    if (!fx || fx.stage !== 'zone') return banner ? '段 zone でないのに「' + text(banner) + '」の札があります' : { ok: true, detail: '窓の高さ ' + heights[0] + 'px' };
+    if (!(data.events || []).some((ev) => ev.type === 'zoneEnter')) return '段 zone なのに、その期に zoneEnter がありません';
+    const zoneWord = (Dopa.config.growthExtras.filter((x) => x.key === 'zone')[0] || {}).label;
+    if (!banner || text(banner) !== zoneWord || banner.getAttribute('data-fx-banner') !== 'zone') return 'ゾーンの札が「' + text(banner) + '」（' + zoneWord + ' のはず）';
+    const b = shownBox(banner);
+    const area = q(ctx.root, '[data-reels]').getBoundingClientRect();
+    if (!b) return 'ゾーンの札が見えていません';
+    if (b.left < area.left - 0.5 || b.right > area.right + 0.5 || b.top < area.top - 0.5 || b.bottom > area.bottom + 0.5) return 'ゾーンの札がリールの範囲からはみ出しています';
+    const word = q(banner, '.pr-zone-flash-word');
+    if (word && word.scrollWidth > word.clientWidth + 0.5) return 'ゾーンの札の文字が収まっていません';
+    return { ok: true, detail: '窓の高さ ' + heights[0] + 'px・' + text(banner) };
+  }, { screen: 'practice' });
+
+  // 長さは Dopa.ui.timing の場面 reels・zone（F2）：どちらも動きを減らす設定の値が、ふつうの値より短い
+  ui.registerSelfTest('練習：演出の長さは timing の reels・zone で、動きを減らす設定では短い（T-401）', function () {
+    const table = ui.timing.table();
+    const out = [];
+    for (const name of ['reels', 'zone']) {
+      const row = table[name];
+      if (!row) return 'timing に場面 ' + name + ' がありません';
+      if (!(row.normal > 0)) return name + ' のふつうの値が ' + row.normal;
+      if (typeof row.reduced !== 'number' || !(row.reduced >= 0 && row.reduced < row.normal)) return name + ' の動きを減らす設定の値が ' + row.reduced + '（' + row.normal + ' より短いはず）';
+      out.push(name + ' ' + row.normal + '/' + row.reduced + 'ms');
+    }
+    return { ok: true, detail: out.join('・') };
   }, { screen: 'practice' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

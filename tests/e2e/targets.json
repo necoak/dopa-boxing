@@ -160,6 +160,18 @@
   "preset": "crowded"
  },
  {
+  "screen": "practice",
+  "preset": "spinning"
+ },
+ {
+  "screen": "practice",
+  "preset": "big-stop"
+ },
+ {
+  "screen": "practice",
+  "preset": "zone-in"
+ },
+ {
   "screen": "fight",
   "preset": null
  },

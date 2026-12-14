@@ -52,6 +52,24 @@
 //     画面は移らない（画面だけの状態。見本は draft.detail で開いたところを描く）。止まったリールを見せているあいだに開いたら、
 //     タップなしで先へ進むのをやめる（data-auto が外れる。先へはスピンで進む）
 //
+// 【演出】リールの止まり方とドパゾーン（T-401。docs/api.md 9節「演出（M4）」、docs/backlog.md M4 の F1〜F9）
+//   - 動くのは、進行が描いた止まったリール（draft.stopped・game.live(data) が真・その期のイベントに reelStopped がある）だけ。
+//     ?screen= の見本・既定の状態・スピンの前の練習（前の期の結果が残っているもの）では動かない
+//   - 順：その期に zoneEnter があれば、先に段 zone（ゾーンに入る光。リールは7本とも回っている。「ドパゾーン」の大きな札）、
+//     続けて段 reels（7本が config.abilityKeys の並び〔上の段の左から〕に1本ずつ止まる）。演出の途中は .pr に data-fx="段"
+//   - 長さは Dopa.ui.timing の場面 zone・reels（画面と CSS に長さの数を書かない。CSS には JS から CSS 変数で渡す）。
+//     reels の長さを拍に分け、1本が止まるまでの拍の数は timing.reelBeats()（特大以上は溜めて長く）。最後の1本のあとに1拍
+//   - 止まり方は役の格で分ける（config.reel の bigTierFrom・hugeTierFrom・superFrom。画面に格の表を持たない）：
+//     止まった瞬間のリールに data-stop="plain" | "big" | "huge" | "super"（大より下・大以上・特大以上・超特大以上）。
+//     特大以上のリールは、止まる前の溜めの拍に data-tease（予告の光）、止まったあとは段 reels が終わるまで data-stop のまま光る
+//   - 回っているリールは data-spin（計測・伸び・印・役の格を出さない）。そのリールの能力の差の欄は止まるまで伏せる
+//     （能力一覧の行の data-fx-pending。高さと位置は変えない）
+//   - 演出の途中で「スピン」を押すと、すぐ次へ進む（1回だけ）。「伸び×」で内訳を開くと、演出を終えた見た目にして、
+//     タップなしで進むのをやめる。自動で進む待ち時間 practice は、演出が終わってから数える（data-auto は最初から立つ）
+//   - 動きを減らす設定では、演出の場面の長さが 0（timing）なので演出を出さず、止まり終えた見た目をすぐ描く（setScale(0) も同じ）
+//   - 見本は draft.fx（{ stage, step }）で、その段で止まった見た目を描く（時間で動かない。K3）。data-fx は立ったまま
+//   - 演出が終わった見た目は、演出のない描き方と同じ（F3）
+//
 // 言葉と数は view・イベント・config から取る（D-059。画面に言葉の表を持たない）。確率・倍率・合計を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }（draft.stopped があれば止まったリールを見せているところ、
 // draft.detail があれば伸びの内訳を開いたところ）。
@@ -257,6 +275,29 @@
     return el('div', { class: 'pr-notices', 'data-notices': '' }, items);
   }
 
+  // 止まり方（T-401）：役の格を config.reel の境目（bigTierFrom・hugeTierFrom・superFrom）と比べて分ける。
+  // 'super'（超特大以上）・'huge'（特大以上）・'big'（大以上）・'plain'（それより下）。画面に格の表を持たない
+  function stopKind(config, tier) {
+    const tiers = (config.reel && config.reel.tiers) || [];
+    const at = (key) => tiers.findIndex((t) => t.key === key);
+    const i = at(tier);
+    if (i < 0) return 'plain';
+    if (i >= at(config.reel.superFrom)) return 'super';
+    if (i >= at(config.reel.hugeTierFrom)) return 'huge';
+    if (i >= at(config.reel.bigTierFrom)) return 'big';
+    return 'plain';
+  }
+
+  // 回っているリール1本（T-401。演出の途中だけ）。計測・伸び・印・役の格は出さない（まだ止まっていない）
+  function spinningReel(view, key) {
+    const el = ui.parts.el;
+    const ab = abilityOf(view, key);
+    return el('div', { class: 'pr-reel pr-reel-spin', 'data-ability': key, 'data-spin': '' }, [
+      el('span', { class: 'pr-reel-name', 'data-label': '', 'data-nowrap': '', text: ab ? ab.label : key }),
+      el('div', { class: 'pr-reel-window' }, [el('span', { class: 'pr-reel-strip', 'aria-hidden': 'true' })]),
+    ]);
+  }
+
   // リール1本
   function reel(view, key, stopped) {
     const el = ui.parts.el;
@@ -288,6 +329,11 @@
     return el('div', attrs, [name, windowEl]);
   }
 
+  // 「ドパゾーン」の言葉（内訳に添える行と同じ config.growthExtras の zone の label。T-223）
+  function zoneWordOf(config) {
+    return ((config.growthExtras || []).filter((x) => x.key === 'zone')[0] || {}).label || '';
+  }
+
   function reels(view, config, spin) {
     const el = ui.parts.el;
     const rows = config.reelRows.map((keys, i) => {
@@ -310,7 +356,7 @@
     // 札の言葉は、内訳に添える行と同じ config.growthExtras の zone の label（T-223）
     if (view.zone && view.zone.active) {
       const terms = view.zone.terms || 0;
-      const zoneWord = ((config.growthExtras || []).filter((x) => x.key === 'zone')[0] || {}).label || '';
+      const zoneWord = zoneWordOf(config);
       rows[rows.length - 1].appendChild(
         el('span', { class: 'pr-zone-badge', 'data-zone': String(terms), 'data-label': '', 'data-nowrap': '', 'aria-label': zoneWord + ' ' + terms + '期目', text: zoneWord })
       );
@@ -407,6 +453,126 @@
     return el('section', { class: 'pr-abilities' + (down ? ' pr-has-down' : ''), 'data-abilities': '' }, items);
   }
 
+  // リールの演出（T-401）。止まり終えた見た目（reels() と abilities() が描いたもの）の上で、段ごとの見た目に切り替える。
+  // show(stage, step) で、その段で止まった見た目にする（見本はこれだけ。時間で動かない）。play() は進行が描いた画面で、
+  // Dopa.ui.timing の長さで段を進め、終わったら done() を呼ぶ。finish() は止まり終えた見た目に戻す（演出のない描き方と同じ DOM）。
+  // ゲームのルールは持たない（止まる順は config.abilityKeys、止まり方の分け方は config.reel の境目、長さは timing）
+  // 演出の長さを CSS へ渡す変数（1拍・ゾーンの光・回り始めから止まり終えるまで。src/styles/practice.css が読む）
+  const FX_VARS = ['--fx-beat', '--fx-zone', '--fx-spin'];
+
+  function reelFx(view, config, spin, wrap, reelsEl, abilitiesEl) {
+    const el = ui.parts.el;
+    const keys = (config.abilityKeys || []).filter((k) => spin.reels[k]);
+    const stoppedEls = {};
+    const spinEls = {};
+    for (const k of keys) stoppedEls[k] = reelsEl.querySelector('.pr-reel[data-ability="' + k + '"]');
+    let banner = null;
+    let timers = [];
+    let running = false;
+
+    const put = (key, spinning) => {
+      const now = spinning ? spinEls[key] || (spinEls[key] = spinningReel(view, key)) : stoppedEls[key];
+      const other = spinning ? stoppedEls[key] : spinEls[key];
+      if (other && other.parentNode) other.replaceWith(now);
+      now.removeAttribute('data-stop');
+      now.removeAttribute('data-tease');
+      const row = abilitiesEl.querySelector('.pr-ab[data-ability="' + key + '"]');
+      if (row) {
+        if (spinning) row.setAttribute('data-fx-pending', '');
+        else row.removeAttribute('data-fx-pending');
+      }
+      return now;
+    };
+    const isHuge = (key) => {
+      const kind = stopKind(config, spin.reels[key].tier);
+      return kind === 'huge' || kind === 'super';
+    };
+
+    function show(stage, step) {
+      const n = stage === 'reels' ? Math.max(0, Math.min(keys.length, Number(step) || 0)) : 0;
+      keys.forEach((key, i) => put(key, i >= n));
+      // 止まった瞬間のリール（その段で最後に止まった1本）に、格ごとの止まり方。特大以上のリールは、止まったあとも
+      // この段が終わるまで光ったまま（ほかのリールが止まっても消えない）
+      for (let i = 0; i < n; i++) {
+        if (i === n - 1 || isHuge(keys[i])) stoppedEls[keys[i]].setAttribute('data-stop', stopKind(config, spin.reels[keys[i]].tier));
+      }
+      // 次に止まるリールが特大以上なら、溜めの拍の予告の光
+      if (stage === 'reels' && n < keys.length && isHuge(keys[n])) spinEls[keys[n]].setAttribute('data-tease', '');
+      // ゾーンに入る光：リールのまわりを強く光らせ、「ドパゾーン」の大きな札を重ねる
+      if (stage === 'zone') {
+        reelsEl.classList.add('pr-reels-zone-in');
+        if (!banner) {
+          banner = el('div', { class: 'pr-zone-flash', 'data-fx-banner': 'zone', 'aria-hidden': 'true' }, [
+            el('span', { class: 'pr-zone-flash-word', 'data-nowrap': '', text: zoneWordOf(config) }),
+          ]);
+        }
+        if (!banner.parentNode) reelsEl.appendChild(banner);
+      } else {
+        reelsEl.classList.remove('pr-reels-zone-in');
+        if (banner && banner.parentNode) banner.remove();
+      }
+      wrap.setAttribute('data-fx', stage);
+    }
+
+    function stop() {
+      for (const id of timers) global.clearTimeout(id);
+      timers = [];
+      running = false;
+    }
+
+    function finish() {
+      stop();
+      keys.forEach((key) => put(key, false));
+      reelsEl.classList.remove('pr-reels-zone-in');
+      if (banner && banner.parentNode) banner.remove();
+      wrap.removeAttribute('data-fx');
+      wrap.removeAttribute('data-fx-live');
+      wrap.removeAttribute('style');
+    }
+
+    // 進行が描いた画面の演出。長さが 0（動きを減らす設定・setScale(0)）なら演出を出さずに false
+    function play(zoneFirst, done) {
+      const zoneMs = zoneFirst ? ui.timing.wait('zone') : 0;
+      const reelsMs = ui.timing.wait('reels');
+      if (!keys.length || (zoneMs <= 0 && reelsMs <= 0)) return false;
+      const beats = ui.timing.reelBeats();
+      const weights = keys.map((k) => (isHuge(k) ? beats.huge : beats.plain));
+      const totalBeats = weights.reduce((a, b) => a + b, 0) + beats.plain;
+      const beat = reelsMs / totalBeats;
+      running = true;
+      wrap.setAttribute('data-fx-live', '');
+      // style 属性の文字で渡す（CSSOM の wrap.style で書くと、外したあとにブラウザが空の style 属性を書き戻すことがある。
+      // 演出が終わった DOM を、演出のない描き方と同じにするため）
+      const lengths = [beat, zoneMs, zoneMs + reelsMs];
+      wrap.setAttribute('style', FX_VARS.map((name, i) => name + ': ' + lengths[i] + 'ms').join('; '));
+      const at = (ms, fn) => {
+        timers.push(
+          global.setTimeout(() => {
+            if (!running || !wrap.isConnected) return;
+            fn();
+          }, ms)
+        );
+      };
+      if (zoneMs > 0) show('zone');
+      if (reelsMs > 0) {
+        if (zoneMs > 0) at(zoneMs, () => show('reels', 0));
+        else show('reels', 0);
+        let t = 0;
+        keys.forEach((key, i) => {
+          t += weights[i];
+          at(zoneMs + t * beat, () => show('reels', i + 1));
+        });
+      }
+      at(zoneMs + reelsMs, () => {
+        finish();
+        done();
+      });
+      return true;
+    }
+
+    return { keys: keys, show: show, play: play, finish: finish, stop: stop, running: () => running };
+  }
+
   // 1画面に収まらないときだけ詰める（T-210）。帯の状態（T-209）と知らせ（怪我・試合なし・当たり年）が重なると、
   // 幅320・高さ568や幅360・高さ560で表示領域を越えることがある。描いたあとに高さを測り、越えていれば段1、
   // それでも越えていれば段2の詰め方（CSS の .pr-fit1・.pr-fit2）を付ける。収まっている画面には何も付けない（見た目は変わらない）。
@@ -451,7 +617,8 @@
     const reelsEl = reels(view, config, spin);
     // 能力一覧の入れ物（.pr-lower）は、リールとスピンのあいだの残りの高さを埋める。伸びの内訳（T-210）はこの上に重ねて開く
     // （画面の高さを変えない。「伸び×」とスピンは隠さない）
-    const lower = el('div', { class: 'pr-lower' }, [abilities(view, config)]);
+    const abilitiesEl = abilities(view, config);
+    const lower = el('div', { class: 'pr-lower' }, [abilitiesEl]);
     const wrap = el('div', { class: 'pr' + (stopped ? ' pr-is-stopped' : ''), 'data-step': stopped ? 'stopped' : 'ready' }, [
       bandEl,
       notices(view, config, data.events, stopped),
@@ -463,6 +630,11 @@
 
     let done = false;
     let cancel = null;
+
+    // 演出（T-401）：見本は draft.fx の段で止めて描く。進行が描いた止まったリールは、下で play() する
+    const fx = stopped ? reelFx(view, config, spin, wrap, reelsEl, abilitiesEl) : null;
+    const fxDraft = data.draft && data.draft.fx;
+    if (fx && fx.keys.length && fxDraft && (fxDraft.stage === 'reels' || fxDraft.stage === 'zone')) fx.show(fxDraft.stage, fxDraft.step);
 
     // 伸びの内訳（T-210）：「伸び×」を押すと開き、もう一度押すか「閉じる」で閉じる。開いているのは画面だけの状態
     // （見本は draft.detail で開いたところを描く）。止まったリールを見せているあいだに開いたら、タップなしで先へ進むのをやめる
@@ -477,8 +649,9 @@
         boostBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) wrap.setAttribute('data-detail-open', '');
         else wrap.removeAttribute('data-detail-open');
-        if (open && cancel) {
-          cancel();
+        if (open && fx && fx.running()) fx.finish();
+        if (open && (cancel || wrap.hasAttribute('data-auto'))) {
+          if (cancel) cancel();
           cancel = null;
           wrap.removeAttribute('data-auto');
         }
@@ -524,6 +697,7 @@
       if (done || !wrap.isConnected) return;
       done = true;
       if (cancel) cancel();
+      if (fx) fx.stop();
       // 試合のある期は試合の画面へ。試合のない期にドクターストップになったら、怪我の知らせ（injury:stop の形。T-213）へ
       if (eventOf(data.events, 'fightStarted')) game.proceed(data, { screen: 'fight' });
       else if (game.doctorStop(data.events)) game.proceed(data, { screen: 'injury' });
@@ -542,10 +716,16 @@
     root.appendChild(wrap);
     fitToScreen(wrap);
 
-    // 止まったリールを見せたら、タップなしで次へ（進行で来たときだけ。?screen= で開いた見本は止まったまま）
+    // 止まったリールを見せたら、タップなしで次へ（進行で来たときだけ。?screen= で開いた見本は止まったまま）。
+    // リールの演出（T-401）があるときは、演出が終わってから待ち時間 practice を数える（data-auto は最初から立てる）
     if (stopped && game.live(data) && !wrap.hasAttribute('data-detail-open')) {
       wrap.setAttribute('data-auto', '');
-      cancel = ui.timing.after('practice', afterStop);
+      const startWait = () => {
+        if (done || !wrap.isConnected || !wrap.hasAttribute('data-auto')) return;
+        cancel = ui.timing.after('practice', afterStop);
+      };
+      const played = !fxDraft && fx && fx.play(!!eventOf(data.events, 'zoneEnter'), startWait);
+      if (!played) startWait();
     }
   }
 

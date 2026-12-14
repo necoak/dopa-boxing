@@ -746,3 +746,175 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   .pr-fit1 { gap: 2px; }
   .pr-fit2 .pr-ab { line-height: 1.05; }
 }
+
+/* ---- リールの止まり方とドパゾーンの演出（T-401。src/ui/screen-practice.js の reelFx。docs/api.md 9節「演出（M4）」）----
+   演出の途中だけの見た目。止まり終えた見た目（data-fx のない .pr）には、ここの規則はどれも当たらない（F3）。
+   - 回っているリール（.pr-reel-spin・data-spin）：窓の中に、縦に流れる帯（ぶれた絵柄）。高さと位置は止まったリールと同じ
+   - 止まった瞬間のリール（data-stop）：役の格で止まり方を分ける（plain は印なし・big は赤い縁・huge は赤い光・super は金の光）。
+     縁と光は outline と box-shadow なので、リールの大きさと位置は変わらない
+   - 特大以上が止まる前の溜め（data-tease）：回っている窓の縁が金色になる（予告）
+   - ドパゾーンに入る光（.pr-reels-zone-in と「ドパゾーン」の大きな札 .pr-zone-flash）
+   - 回っているリールの能力の差の欄は、止まるまで伏せる（data-fx-pending。高さは変えない）
+   動き（keyframes）は進行が描いた画面だけ（.pr[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数
+   （--fx-beat：1拍、--fx-zone：ゾーンの光、--fx-spin：回り始めから止まり終えるまで）で受け取り、ここに長さの数を書かない。
+   見本（draft.fx）は動かない（K3）。動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+
+.pr-reels { position: relative; }
+
+.pr-reel-spin .pr-reel-window {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  border-color: var(--ink-weak);
+  background: var(--canvas);
+  box-shadow: inset 0 12px 10px -8px rgba(27, 36, 48, 0.35), inset 0 -12px 10px -8px rgba(27, 36, 48, 0.35);
+}
+
+/* ぶれた絵柄の帯（赤・白・金・青が縦に流れて見える。止めた見本では流れたところで止まって見える） */
+.pr-reel-strip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-image: repeating-linear-gradient(
+    180deg,
+    #ffffff 0,
+    #f6d7dd 6px,
+    #e7a3b0 11px,
+    #f6d7dd 16px,
+    #ffffff 22px,
+    #f3e3bd 28px,
+    #e2c27a 33px,
+    #f3e3bd 38px,
+    #ffffff 44px,
+    #d9e5f3 50px,
+    #a9c3e2 55px,
+    #d9e5f3 60px,
+    #ffffff 66px
+  );
+}
+
+/* 特大以上が止まる前の溜め（予告）：回っている窓の縁を金色にする */
+.pr-reel-spin[data-tease] .pr-reel-window {
+  border-color: var(--gold);
+  outline: 3px solid #f4c14a;
+  outline-offset: 1px;
+}
+
+/* 止まった瞬間のリール：その1本を前に出す（光が隣のリールの下に隠れないように） */
+.pr-reel[data-stop] { position: relative; z-index: 1; }
+
+.pr-reel[data-stop="big"] .pr-reel-window {
+  outline: 3px solid rgba(192, 48, 74, 0.45);
+  outline-offset: 1px;
+}
+
+.pr-reel[data-stop="huge"] .pr-reel-window {
+  outline: 3px solid #ffd27a;
+  outline-offset: 1px;
+  box-shadow: 0 0 10px 4px rgba(192, 48, 74, 0.7);
+}
+
+.pr-reel[data-stop="super"] .pr-reel-window {
+  outline: 3px solid #fff3c4;
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px #f4c14a, 0 0 18px 9px rgba(244, 193, 74, 0.9), inset 0 0 14px 2px rgba(255, 236, 170, 0.75);
+}
+/* 特大以上の止まったリールの能力名は札にして、光の上に出す（光で読みにくくならないように） */
+.pr-reel[data-stop="super"] .pr-reel-name,
+.pr-reel[data-stop="huge"] .pr-reel-name {
+  position: relative;
+  z-index: 1;
+  border-radius: 6px;
+  color: #ffffff;
+}
+.pr-reel[data-stop="huge"] .pr-reel-name { background: var(--red); }
+.pr-reel[data-stop="super"] .pr-reel-name { background: #7a5306; }
+
+/* 回っているリールの能力：差の欄を止まるまで伏せる（中身と高さはそのまま） */
+.pr-ab[data-fx-pending] .pr-ab-delta { visibility: hidden; }
+
+/* ドパゾーンに入る光：リールのまわりの光を強くし、「ドパゾーン」の大きな札を重ねる */
+.pr-reels.pr-reels-zone-in {
+  box-shadow: 0 0 0 3px #f4c14a, 0 0 22px 10px rgba(224, 122, 16, 0.75);
+}
+
+/* 札は左の3列の真ん中に置く（4列目の「ドパゾーン」の小さな札と「伸び×」を隠さない。列は4つで、すき間は4px） */
+.pr-zone-flash {
+  position: absolute;
+  top: 50%;
+  left: calc((100% - 12px) * 3 / 8 + 4px);
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  padding: 4px 18px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--red), #d0650a);
+  box-shadow: 0 0 0 3px #f4c14a, 0 0 20px 8px rgba(224, 122, 16, 0.8);
+  pointer-events: none;
+}
+
+.pr-zone-flash-word {
+  display: block;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* 幅320：札を少し小さくする（リールの幅に収める） */
+@media (max-width: 340px) {
+  .pr-zone-flash { padding: 3px 12px; }
+  .pr-zone-flash-word { font-size: 24px; }
+}
+
+/* ---- 動き（進行が描いた画面だけ）---- */
+.pr[data-fx-live] .pr-reel-strip {
+  animation: pr-fx-spin var(--fx-spin) linear 1 both;
+}
+.pr[data-fx-live] .pr-reel-spin[data-tease] .pr-reel-window {
+  animation: pr-fx-tease var(--fx-beat) ease-in-out 2 alternate;
+}
+.pr[data-fx-live] .pr-reel[data-stop] .pr-reel-window {
+  animation: pr-fx-stop var(--fx-beat) ease-out 1;
+}
+.pr[data-fx-live] .pr-reel[data-stop="huge"] .pr-reel-window,
+.pr[data-fx-live] .pr-reel[data-stop="super"] .pr-reel-window {
+  animation: pr-fx-stop-big var(--fx-beat) ease-out 1;
+}
+.pr[data-fx-live] .pr-zone-flash {
+  animation: pr-fx-zone var(--fx-zone) ease-out 1 both;
+}
+
+@keyframes pr-fx-spin {
+  from { background-position: 0 0; }
+  to { background-position: 0 2640px; }
+}
+
+@keyframes pr-fx-tease {
+  from { outline-color: #f4c14a; }
+  to { outline-color: #fff3c4; }
+}
+
+@keyframes pr-fx-stop {
+  0% { transform: translateY(-6px); }
+  60% { transform: translateY(2px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes pr-fx-stop-big {
+  0% { transform: translateY(-6px) scale(1); filter: brightness(1.6); }
+  50% { transform: translateY(1px) scale(1.06); filter: brightness(1.25); }
+  100% { transform: translateY(0) scale(1); filter: brightness(1); }
+}
+
+@keyframes pr-fx-zone {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  60% { transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}

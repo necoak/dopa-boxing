@@ -867,6 +867,42 @@
   // シード41・ミドル級・町ジム（31歳春、国内王者、下り坂）
   define('practice', 'crowded', toPracticeAt('town', 41, 'middle', crowdedShowcase, 80));
 
+  // ---- 練習 practice の演出の途中（T-401。docs/api.md 9節「演出（M4）」）----
+  // 演出の途中で止めた見た目は、書き付けの draft.fx（{ stage, step }）で描く（時間で動かない。K3）。
+  // spinning と big-stop は同じ期（同じ状態）の、止まった本数だけが違う2枚：プロの計測が出る期で、上の段の左から3本は
+  // 大より下の役（止まっても目立たない）、4本目から6本目のどこかに超特大以上の役がある。帯は practice:stopped と同じ形
+  // （ランカー・王座・年齢の印・ドパゾーン・怪我・当たり年なし、負けあり、劣化なし）。
+  // シード4・ミドル級・町ジム（22歳春、A級。小・小・中・中・超特大・小・大）
+  const firstFrom = (events, fromKey) => reelsOf(events).findIndex((r) => tierIndex(r.tier) >= tierIndex(fromKey));
+  const fxReelsShowcase = (view, events) => {
+    if (!stoppedPro(view, events)) return false;
+    const c = view.career;
+    if (c.ranked || c.title || c.record.l === 0 || view.boxer.agingLabel || view.zone.active || view.condition.injury) return false;
+    if (events.some((ev) => ev.type === 'gymLottery' || ev.type === 'zoneEnter' || ev.type === 'zoneContinue')) return false;
+    if (!view.abilities.every((ab) => ab.delta >= 0)) return false;
+    const big = firstFrom(events, Dopa.config.reel.bigTierFrom);
+    const sup = firstFrom(events, Dopa.config.reel.superFrom);
+    return big >= 3 && sup >= 3 && sup <= Dopa.config.abilityKeys.length - 2;
+  };
+  const fxReels = (draft) => ({
+    seed: 4,
+    mode: 'normal',
+    steps: toGym('middle').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: fxReelsShowcase, max: 80 }]),
+    until: { phase: 'term' },
+    draft: draft,
+    expect: (view, events) => fxReelsShowcase(view, events) || '左から3本が大より下で、4〜6本目に超特大以上がある期ではありません',
+  });
+  // 7本のうち左から3本が止まり、残りの4本が回っているところ（段 reels、3本目は目立たない止まり方）
+  define('practice', 'spinning', fxReels({ stopped: true, fx: { stage: 'reels', step: 3 } }));
+  // 超特大以上のリールが止まった瞬間（段 reels。その1本までが止まり、その1本が格ごとの止まり方で光る）
+  define('practice', 'big-stop', fxReels((view, events) => ({ stopped: true, fx: { stage: 'reels', step: firstFrom(events, Dopa.config.reel.superFrom) + 1 } })));
+  // ドパゾーンに入った期（zoneEnter）の、ゾーンに入る光の途中（段 zone。リールはまだ1本も止まっていない）。
+  // practice:zone と同じ期（シード14・ライト級・町ジム、25歳春、ドパゾーン1期目）
+  define('practice', 'zone-in', toPracticeAt('town', 14, 'light', zoneShowcase, 80, {
+    draft: { stopped: true, fx: { stage: 'zone' } },
+    expect: (view, events) => (zoneShowcase(view, events) && events.some((ev) => ev.type === 'zoneEnter')) || 'ドパゾーンに入った期のスピンの直後ではありません',
+  }));
+
   // ---- 試合 fight（T-211）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・先輩なし・町ジムで advance（上）で進め、狙った試合をした spin の直後（最後の操作が spin）で止める。

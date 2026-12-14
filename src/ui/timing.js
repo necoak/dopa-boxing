@@ -9,12 +9,21 @@
 //   Dopa.ui.timing.scale()           いまの倍率
 //   Dopa.ui.timing.names()           場面の名前の一覧
 //   Dopa.ui.timing.reduced()         動きを減らす設定（prefers-reduced-motion: reduce）か。node では false
+//   Dopa.ui.timing.table()           表の値そのもの { 場面: { normal, reduced } }（倍率をかけない。reduced がない場面は null。T-401）
+//   Dopa.ui.timing.reelBeats()       場面 reels の中の拍の重み { plain, huge }（1本が止まるまでの拍の数。T-401）
 //
 // 場面
 //   gymrank  : 序列の発表を出してから、次の局面へ進むまで（docs/backlog.md M2 の PM が決めたこと8。押せばすぐ進む）
 //   practice : 練習でスピンを押して止まったリールを見せてから、次の期（か止まる画面）へ進むまで（T-208。押せばすぐ進む）
 //   fight    : 試合の結果を見せてから、次の期（か止まる画面）へ進むまで（T-211。アマの大会・ふつうの試合・防衛戦。押せばすぐ進む。
 //              王座に挑む試合は自動で進まないので使わない）。ラウンドの行を読むので練習より長い
+//   --- 演出の場面（M4。docs/api.md 9節「演出（M4）」。画面と CSS に演出の長さの数を書かず、ここから渡す）---
+//   reels    : 止まったリールの7本が順に止まり終えるまで（T-401）。練習の待ち時間 practice は、このあとに数える。
+//              7本の止まる間（拍）は、この長さを拍の数で割ったもの。特大以上（config.reel.hugeTierFrom 以上）のリールは
+//              溜めて REEL_BEATS.huge 拍、ほかは REEL_BEATS.plain 拍で止まる。最後の1本のあとに1拍おいて終わる
+//   zone     : ドパゾーンに入った期（zoneEnter）の、ゾーンに入る光（T-401）。リールが止まり始める前に光る
+//              （ゾーンはその期の役の確率を変えるので、原因を先に見せる）
+//   演出の場面は、動きを減らす設定では 0（演出を出さず、止まり終えた見た目をすぐ描く）
 //
 // 動きを減らす設定のときは、REDUCED に値のある場面だけ短くする（T-208 の完了条件7。企画書「prefers-reduced-motion の
 // ときは演出を短くする」）。序列の発表は読む文があるので短くしない。試合（T-211）は短くする。倍率（setScale）は、どちらの値にもかける。
@@ -28,12 +37,25 @@
     gymrank: 1800,
     practice: 1600,
     fight: 2400,
+    // 演出（M4）
+    reels: 1400,
+    zone: 900,
   };
 
   // 動きを減らす設定のときの待ち時間（ミリ秒）。ない場面は WAITS のまま
   const REDUCED = {
     practice: 600,
     fight: 900,
+    // 演出（M4）：動きを減らす設定では出さない
+    reels: 0,
+    zone: 0,
+  };
+
+  // 場面 reels の中の拍の重み（1本が止まるまでの拍の数。見せ方の比で、ゲームの数値ではない）。
+  // plain：特大より下の役、huge：特大以上（config.reel.hugeTierFrom 以上）の役。特大以上は1拍溜めてから止める
+  const REEL_BEATS = {
+    plain: 1,
+    huge: 2,
   };
 
   function reduced() {
@@ -72,6 +94,14 @@
     factor = n;
   }
 
+  function table() {
+    const out = {};
+    for (const name of Object.keys(WAITS)) {
+      out[name] = { normal: WAITS[name], reduced: Object.prototype.hasOwnProperty.call(REDUCED, name) ? REDUCED[name] : null };
+    }
+    return out;
+  }
+
   ui.timing = {
     wait: wait,
     after: after,
@@ -79,5 +109,7 @@
     scale: () => factor,
     names: () => Object.keys(WAITS),
     reduced: reduced,
+    table: table,
+    reelBeats: () => ({ plain: REEL_BEATS.plain, huge: REEL_BEATS.huge }),
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
