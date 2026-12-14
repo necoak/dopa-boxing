@@ -4911,8 +4911,9 @@ test('flow result without honor', async ({ app, browser }) => {
     });
     expect.soft(res.bad, `${road.name}：結果カードの中身（view.result のまま）`).toEqual([]);
     const st = await selftestHere(browser);
-    // 結果カードだけの自己テストは5つ（T-308 で「ランキングの推移と王座戦・防衛戦の行に期の呼び方が出ている」が足されて4つから5つ）
-    expect.soft({ screen: st.screen, failed: st.failed, own: st.own }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 5 });
+    // 結果カードだけの自己テストは6つ（T-308 で「ランキングの推移と王座戦・防衛戦の行に期の呼び方が出ている」が足されて4つから5つ、
+    // T-302 で「保存できなかったときだけ、名鑑に残らないわけの1行（data.saveStatus）」が足されて6つ）
+    expect.soft({ screen: st.screen, failed: st.failed, own: st.own }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 6 });
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);
@@ -5392,7 +5393,7 @@ const expectedOrder = (browser, records, key) => browser.evaluate(({ records, ke
     .map((x) => x.r.id);
 }, { records, key });
 
-// localStorage の中身（M2 の名鑑の削除は画面の中だけ。保存には触らない）
+// localStorage の中身（?screen=book の見本の削除は画面の中だけ。?screen= のページは本物の保存に触らない。D-089。本物の保存の往復は storage.e2e.mjs）
 const storageOf = (browser) => browser.evaluate(() => {
   try {
     const out = {};
@@ -5505,7 +5506,7 @@ test('flow book sort', async ({ app, browser }) => {
 // - 構えてから並べ替えを押すと、構えが外れる（人数はそのまま）
 // - book:delete（紅林武を構えた見本）で構えたボタンを押すと、紅林武が消える
 // - 構えたボタンをページの中で続けて2回 click しても、消えるのは1人だけ
-// - どの操作のあとも localStorage は変わらない（M2 では画面の中だけ。保存は M3）
+// - どの操作のあとも localStorage は変わらない（見本は stored を持たないので画面の中だけで消す。?screen= のページは本物の保存に触らない。D-089）
 test('flow book delete', async ({ app, browser }) => {
   const net = await guard(browser);
   const problems = [];
@@ -5588,7 +5589,7 @@ test('flow book delete', async ({ app, browser }) => {
   expect.soft([...problems, ...net]).toEqual([]);
 });
 
-// T-216 の完了条件4・5【動き】：タイトルの「選手名鑑」→ book（M2 では保存がないので0人：選手がまだいないことの1行、人数0）。
+// T-216 の完了条件4・5【動き】：タイトルの「選手名鑑」→ book（どの開き方も保存が空なので0人：選手がまだいないことの1行、人数0。T-302 から本物の起動〔?screen= なし〕は本物の保存を読むが、テストごとに保存は空。保存のある名鑑は storage.e2e.mjs）。
 // 名鑑の主ボタン「タイトルへ戻る」→ title。行き来を2回繰り返せる。開き方ごとに：
 // - ?screen=title、?screen= なし（本物の起動）、?screen=title&preset=returning（見本の目印 <html data-preset> は名鑑へ移ると外れる）、
 //   知らない ?screen=zzz（title に立った data-screen-unknown は名鑑へ移ると外れる）

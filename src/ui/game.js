@@ -11,7 +11,9 @@
 //   - events  : この状態に来たときの操作が返したイベント（起動直後や見本の既定は []）
 //   - saved   : （あれば）create に渡した保存した選手（Dopa.save の記録の配列。T-206）。エンジンの view にない
 //               保存の中身（先輩のカードの戦績など）を画面が読む。act が次の画面の data へ持ち越す。
-//               M2 の本物の起動では保存を読まないのでない（M3 の T-302 で begin が保存を読んで入れる）
+//               begin が保存（Dopa.ui.storage.load）を読んで入れる（T-302。読めないときは空の配列）
+//   - saveStatus : （あれば）局面 result に着いたときの保存の結果（'saved' / 'seed' / 'failed'。保存しなかったら null）。T-302。
+//               act・proceed が次の画面の data へ持ち越す（honor → result）
 //   作るのは game.frame(state, events)。見本も同じ形で作る（T-204 の見本の仕組みはこれに合わせる）。
 //
 // 画面からの進め方
@@ -31,10 +33,13 @@
 //                                   （titlechoice の「勇退する」、王者への勧告を受けたとき）。honor の「次へ」は
 //                                   proceed(data, { screen: 'result' }) で結果カードへ
 //   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
-//   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）
+//   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）。
+//                                   保存した選手（Dopa.ui.storage.load の records）を create の saved と data.saved に渡す（T-302）
 //   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
-//   Dopa.ui.game.openOutside(name)  エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を既定の状態で開く（タイトルの「選手名鑑」「遊び方」）。
+//   Dopa.ui.game.openOutside(name, data)  エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を開く（タイトルの「選手名鑑」「遊び方」）。
+//                                   data を省けば既定の状態（def.data）。渡せばそれで開く（T-302。タイトルの「選手名鑑」は保存を読んだ data）。
 //                                   toTitle と同じく、エンジンの状態を手放し、起動が立てた目印を外してから開く
+//   Dopa.ui.game.fixedSeed()        ?seed= が使われるときのシード（整数）。なければ null（T-302。Dopa.ui.storage の noSave が見る）
 //   Dopa.ui.game.screenFor(phase)   局面に対応する画面名（docs/api.md 4節の表。画面がまだなくても名前は返す）
 //   Dopa.ui.game.current()          最後に frame で作った data（検査用）
 //   Dopa.ui.game.live(data)         進行が画面を移して描いた data か（act・begin で来た画面。T-207）。?screen= で直接開いた
@@ -47,6 +52,13 @@
 // ?screen= で直接開いた画面の既定の状態は、開くたびに同じ見た目にするため、?seed= がなければ PRESET_SEED を使う。
 //
 // どの局面にも画面がある（T-217 で「準備中」の受け皿を消した）。画面のない局面に進んだら、それは作りの誤りなので例外にする。
+//
+// 保存の時（T-302。docs/api.md 8節「保存の時と、画面への渡し方」）：act で局面 result に着き（かける前は result でない）、
+// かける前の data が game.live で、view.result.saved が真なら、その操作のあと1回だけ Dopa.save.toRecord(state) に
+// createdAt（Date.now()）を足して Dopa.ui.storage.add に渡す。結果は data.saveStatus。勇退で honor を挟んでも、
+// ドクターストップの寄り道（practice → fight → injury）を挟んでも、局面に着いた act のあとで保存し、proceed は保存しない
+// （saveStatus を持ち越すだけ）。?screen= で開いた見本と既定の状態（live でない data）から局面 result に着いた操作では保存しない。
+// 同じ id は Dopa.ui.storage.add が二重に保存しない。localStorage には触らない（触るのは Dopa.ui.storage だけ）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -143,11 +155,20 @@
     doc.documentElement.removeAttribute('data-preset');
   }
 
-  // 状態の局面の画面を描く。saved は前の data から持ち越す保存した選手（あれば）。
+  // 前の data から次の data へ持ち越すもの（保存した選手 saved。T-206。保存の結果 saveStatus。T-302）
+  function carryOf(data) {
+    const out = {};
+    if (data && data.saved) out.saved = data.saved;
+    if (data && data.saveStatus !== undefined) out.saveStatus = data.saveStatus;
+    return out;
+  }
+
+  // 状態の局面の画面を描く。carry は前の data から持ち越すもの（carryOf。保存した選手 saved と保存の結果 saveStatus）。
   // opts（act から。T-208）：screen があれば局面の画面の代わりにその画面へ、draft があれば data.draft に足す
-  function go(state, events, saved, opts) {
+  function go(state, events, carry, opts) {
     const data = frame(state, events);
-    if (saved) data.saved = saved;
+    if (carry && carry.saved) data.saved = carry.saved;
+    if (carry && carry.saveStatus !== undefined) data.saveStatus = carry.saveStatus;
     if (opts && opts.draft) data.draft = opts.draft;
     moved.add(data);
     let name = (opts && opts.screen) || screenFor(state.phase);
@@ -166,18 +187,45 @@
     return null;
   }
 
+  // 局面 result に着いたときの保存（T-302）。保存しなかったら null、したら Dopa.ui.storage.add の戻り値
+  function saveOnResult(before, state) {
+    if (!state || state.phase !== 'result') return null;
+    if (before.state && before.state.phase === 'result') return null; // もう着いていた（着いた操作のあとで1回だけ）
+    if (!moved.has(before)) return null; // ?screen= で開いた見本・既定の状態からは保存しない
+    let view;
+    try {
+      view = engine().view(state);
+    } catch (e) {
+      return null;
+    }
+    if (!view || !view.result || !view.result.saved) return null; // 名鑑に残らない引退（ドクターストップ）
+    let record = null;
+    try {
+      record = Dopa.save.toRecord(state);
+    } catch (e) {
+      record = null;
+    }
+    if (!record || !ui.storage) return 'failed';
+    record.createdAt = Date.now();
+    return ui.storage.add(record);
+  }
+
   function act(data, action, opts) {
     const res = engine().apply(data.state, action);
     const rejected = rejectedOf(res.events);
     if (rejected) return { ok: false, reason: rejected.reason };
-    go(res.state, res.events, data.saved, opts);
+    const carry = carryOf(data);
+    const status = saveOnResult(data, res.state);
+    if (status !== null) carry.saveStatus = status;
+    else if (res.state.phase === 'result' && carry.saveStatus === undefined) carry.saveStatus = null;
+    go(res.state, res.events, carry, opts);
     return { ok: true };
   }
 
   // 寄り道した画面（act の opts.screen）から、同じ状態とイベントのまま本来の局面の画面へ（T-208）。
   // opts（T-211）があれば、同じ状態とイベントのまま、もう1つ別の画面へ寄り道する（練習の止まったリール → 試合 fight）
   function proceed(data, opts) {
-    go(data.state, data.events, data.saved, opts);
+    go(data.state, data.events, carryOf(data), opts);
     return { ok: true };
   }
 
@@ -204,9 +252,21 @@
     return memos[name];
   }
 
+  // 保存した選手（Dopa.ui.storage.load の records。読めないときは空の配列。T-302）
+  function savedRecords() {
+    try {
+      const got = ui.storage ? ui.storage.load() : null;
+      return got && Array.isArray(got.records) ? got.records : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // 新しいゲームを作って最初の局面（mode）の画面へ。保存した選手を create の saved と data.saved に渡す（T-302）
   function begin() {
     memos = Object.create(null);
-    return go(fresh(false), []);
+    const saved = savedRecords();
+    return go(engine().create({ seed: seedFor(false), saved: saved }), [], { saved: saved });
   }
 
   function toTitle() {
@@ -216,13 +276,18 @@
     ui.open(TITLE);
   }
 
-  // エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を既定の状態（def.data）で開く。タイトルの「選手名鑑」「遊び方」から来る。
+  // エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を開く。タイトルの「選手名鑑」「遊び方」から来る。
+  // data を省けば既定の状態（def.data。?screen=book と同じ0人）、渡せばそれで開く（T-302。タイトルの「選手名鑑」は保存を読んだ data）。
   // toTitle と同じく、エンジンの状態を手放し、起動が立てた目印（見本・知らない画面）を外してから開く
-  function openOutside(name) {
+  function openOutside(name, data) {
     last = null;
     memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
-    ui.open(name);
+    if (data === undefined) ui.open(name);
+    else {
+      if (!ui.hasScreen(name)) throw new Error('画面が登録されていません: ' + name);
+      ui.show(name, data, null);
+    }
   }
 
   ui.game = {
@@ -239,6 +304,7 @@
     openOutside: openOutside,
     screenFor: screenFor,
     seedFor: seedFor,
+    fixedSeed: seedParam,
     current: () => last,
     live: (data) => !!data && typeof data === 'object' && moved.has(data),
     memo: memo,

@@ -272,6 +272,10 @@
   "preset": "long"
  },
  {
+  "screen": "result",
+  "preset": "not-saved"
+ },
+ {
   "screen": "book",
   "preset": null
  },
@@ -286,6 +290,10 @@
  {
   "screen": "book",
   "preset": "delete"
+ },
+ {
+  "screen": "book",
+  "preset": "no-storage"
  },
  {
   "screen": "howto",

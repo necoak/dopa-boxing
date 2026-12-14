@@ -171,6 +171,20 @@
 
 .res-saved[data-saved="yes"] { color: var(--win); }
 
+/* 名鑑に残る形なのに保存できなかったときの1行（T-302。data-save-note）。終わり方の行の下に横いっぱいで出す */
+.res-save-note {
+  flex: 1 1 100%;
+  margin: 2px 0 0;
+  padding: 3px 0 0 8px;
+  border-left: 3px solid var(--red);
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
 /* 見出しつきの区切り */
 .res-sec {
   display: flex;

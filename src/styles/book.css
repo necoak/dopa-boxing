@@ -188,6 +188,23 @@
 /* 0人の文は2つの文を別の行に（T-217）。行の中は、収まらなければ読点のあとで折る */
 .bk-empty-line { display: block; }
 
+/* ---- 保存が使えないときの1行（T-302。data-no-storage。0人の文の上） ---- */
+
+.bk-no-storage {
+  flex: 0 0 auto;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-left: 4px solid var(--red);
+  border-radius: 4px;
+  background: #fff4f5;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
 /* ---- カード ---- */
 
 .bk-card {

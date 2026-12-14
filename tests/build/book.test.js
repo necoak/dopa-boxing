@@ -25,10 +25,11 @@ function load() {
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
-test('T-216：名鑑の見本は some・full・delete の3つ（と既定の保存0人）', () => {
+test('T-216・T-302：名鑑の見本は some・full・delete・no-storage の4つ（と既定の保存0人）', () => {
   const Dopa = load();
-  assert.deepEqual(plain(Dopa.ui.presets.BOOK_PRESETS), ['some', 'full', 'delete']);
-  assert.deepEqual(plain(Dopa.ui.presets.bookData(null)), { records: [] }, '既定（?screen=book と M2 の本物の起動）は保存0人');
+  assert.deepEqual(plain(Dopa.ui.presets.BOOK_PRESETS), ['some', 'full', 'delete', 'no-storage']);
+  assert.deepEqual(plain(Dopa.ui.presets.bookData('no-storage')), { records: [], stored: false, unavailable: true }, '保存が使えない0人（T-302）');
+  assert.deepEqual(plain(Dopa.ui.presets.bookData(null)), { records: [] }, '既定（?screen=book）は保存0人で、stored を持たない（「削除」で保存に触らない）');
   assert.throws(() => Dopa.ui.presets.bookData('nope'), /名鑑の見本がありません/);
 });
 

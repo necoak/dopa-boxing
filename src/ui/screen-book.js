@@ -12,7 +12,8 @@
 //   5. 選手のカードの一覧：名前、王座経験者の印（最高位が王座のキー。config.career.titles）、評価のランクの札（保存の記録の rank）、
 //      終わり方（config.career.endings の label）、スタイルと階級、最高位（Dopa.save.bestTitleLabel）、防衛の回数、戦績、「削除」
 //   6. 主ボタン「タイトルへ戻る」（いちばん下）→ タイトル（Dopa.ui.game.toTitle。1回だけ）
-// 保存0人のときは、2〜5 の代わりに選手がまだいないことの1行だけを出す（M2 の本物の起動はこの形。保存の読み込みは M3 の T-302）。
+// 保存0人のときは、2〜5 の代わりに選手がまだいないことの1行だけを出す（?screen=book の既定はこの形）。
+// 保存が使えないとき（data.unavailable。T-302）は、その上に保存が使えないことの1行（config.storage.unavailableLabel。data-no-storage）。
 //
 // 並べ替え（どれも多い・高い・新しい順。同じなら作成日の新しい順、それも同じなら保存の順）：保存の記録の値をそのまま比べる。
 //   評価   : 保存の記録の rank を config.ranks の並び（上が高い）で比べる
@@ -23,12 +24,16 @@
 // 削除：カードごとの「削除」は2回押し（Dopa.ui.parts.confirmGroup。docs/backlog.md M2 の PM が決めたこと7）。
 //   1回目で構える（ボタンの文字が「もう一度で削除」に替わり、カードが赤い枠になる。高さは変わらない）。構えたボタンをもう一度押すと、
 //   その選手が一覧から消え、通算の記録と人数も消えたあとの記録で出し直す。ほかのカードの「削除」を押すと構えが移る。
-//   並べ替えを押すと構えは外れる。M2 では画面の中だけで消える（保存から消すのは M3。localStorage にはまだ触らない）。
+//   並べ替えを押すと構えは外れる。data.stored が真（タイトルから保存を読んで開いた。T-302）なら、消すときに
+//   Dopa.ui.storage.remove(id) で保存からも消す（false が返っても画面からは消す）。見本と既定の状態（stored がない）は画面の中だけで消す。
+//   localStorage には触らない（触るのは Dopa.ui.storage だけ）。
 //
-// 状態（data）：{ records: [保存の記録（Dopa.save.toRecord の形と createdAt）], draft: { armed, sort } | なし }
-//   既定（?screen=book）と本物の起動は保存0人。見本は src/ui/presets.js の bookData（記録は seniorRecords。本物のエンジンで作ったもの）。
+// 状態（data）：{ records: [保存の記録（Dopa.save.toRecord の形と createdAt）], draft: { armed, sort } | なし, stored, unavailable }
+//   既定（?screen=book）は保存0人。タイトルの「選手名鑑」は保存を読んだ data（読めたら { records, stored: true }、
+//   使えなければ { records: [], stored: false, unavailable: true }。docs/api.md 8節「名鑑の開き方」）。
+//   見本は src/ui/presets.js の bookData（記録は seniorRecords。本物のエンジンで作ったもの）。
 //   draft.armed は「削除」を1回押して構えた選手の id（book:delete）、draft.sort は並べ替えのキー（省けば評価）
-// 画面が持つ状態（いまの記録・並べ替え・構え）は Dopa.ui.book.current() で読める（自己テストが読む）。
+// 画面が持つ状態（いまの記録・並べ替え・構え・stored・unavailable）は Dopa.ui.book.current() で読める（自己テストが読む）。
 // 言葉と数は config と Dopa.save から取る（D-059）。内部の点数（評価の数・試合力）と「ライン」は出さない（K9。評価のランクの札は出す）。
 
 (function (global) {
@@ -97,10 +102,14 @@
     const max = config.storage.maxBoxers;
     const draft = (data && data.draft) || {};
 
+    const stored = !!(data && data.stored);
+    const unavailable = !!(data && data.unavailable);
     const st = {
       records: JSON.parse(JSON.stringify((data && data.records) || [])),
       sort: findKey(SORTS, draft.sort) ? draft.sort : DEFAULT_SORT,
       armed: draft.armed || null,
+      stored: stored, // 保存を読んで開いたか（真なら「削除」で保存からも消す。T-302）
+      unavailable: unavailable, // 保存が使えないか（真なら data-no-storage の1行。T-302）
     };
     current = st;
 
@@ -182,6 +191,8 @@
     }
 
     function remove(id) {
+      // 保存を読んで開いたときだけ、保存からも消す（T-302。消せなくても画面からは消す）
+      if (stored && ui.storage) ui.storage.remove(id);
       st.records = st.records.filter((r) => r.id !== id);
       st.armed = null;
       draw(true);
@@ -256,6 +267,8 @@
         if (st.armed && byId[st.armed]) group.arm(byId[st.armed]);
         else st.armed = null;
       } else {
+        // 保存が使えないときの1行（T-302。data-no-storage）。0人の文の上に出す
+        if (unavailable) body.push(el('p', { class: 'bk-no-storage', 'data-no-storage': '', text: config.storage.unavailableLabel }));
         // 2つの文を別の行に（T-217。word-break: auto-phrase の効かない WebKit で「が」が行頭に来ないように。文字はつないだまま）
         body.push(
           el('p', { class: 'bk-empty', 'data-empty': '' }, [

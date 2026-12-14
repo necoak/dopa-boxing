@@ -2,7 +2,7 @@
 // タイトルの画面（企画書17節「画面一覧」のタイトル。T-201）。
 // ロゴ、選手名鑑、遊び方、（前回の設定があるときだけ）前回と同じ設定で、はじめる（主ボタン、いちばん下）、版の表示。
 // ボタンの行き先：「はじめる」→ モード選択（T-203。新しいゲームを作る。src/ui/game.js）。
-// 「選手名鑑」→ 選手名鑑（T-216。Dopa.ui.game.openOutside('book')）。「遊び方」→ 遊び方（T-217。openOutside('howto')）。
+// 「選手名鑑」→ 選手名鑑（T-216。Dopa.ui.game.openOutside('book', data)。data は保存を読んだもの。T-302）。「遊び方」→ 遊び方（T-217。openOutside('howto')）。
 // どちらも1回だけ（名鑑と遊び方のどちらかへ移ったら、もう一方も効かない）。
 // 「前回と同じ設定で」（M3）はまだつながない（押しても何も起きない）。
 // 版の表示は Dopa.config.version から出す。
@@ -10,7 +10,7 @@
 //
 // 状態（data）：{ hasLast: 前回の設定があるか }
 // - 既定（?screen=title）：初めての人。前回の設定はない（PM が決めたこと4：押せないボタンを置かない）
-// - 見本 returning：前回の設定がある人。M2 では見本の中だけで、本物の読み込み（localStorage）は M3 の T-302
+// - 見本 returning：前回の設定がある人。見本の中だけ（前回の設定の本物の読み込み Dopa.ui.storage.readLast は T-309）
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -56,6 +56,12 @@
       el('p', { class: 'title-sub', 'data-nowrap': '', text: 'ドーパミン・ボクシング' }),
     ]);
 
+    // 選手名鑑は保存を読んだ data で開く（T-302。docs/api.md 8節「名鑑の開き方」）。読めたら { records, stored: true }、
+    // 使えなければ { records: [], stored: false, unavailable: true }。localStorage には触らない（触るのは Dopa.ui.storage だけ）
+    const bookData = () => {
+      const got = ui.storage ? ui.storage.load() : { records: [], ok: false };
+      return got.ok ? { records: got.records, stored: true } : { records: [], stored: false, unavailable: true };
+    };
     const book = button('選手名鑑', { 'data-action': 'book' });
     const howto = button('遊び方', { 'data-action': 'howto' });
     const menu = el('div', { class: 'title-menu' }, [el('div', { class: 'title-row' }, [book, howto])]);
@@ -71,7 +77,7 @@
     const leave = (name) => {
       if (leaving || !wrap.isConnected) return;
       leaving = true;
-      ui.game.openOutside(name);
+      ui.game.openOutside(name, name === 'book' ? bookData() : undefined);
     };
     book.addEventListener('click', () => leave('book'));
     howto.addEventListener('click', () => leave('howto'));

@@ -24,9 +24,11 @@
 //     draft: { name, style } | function (view, events) { return { ... }; },
 //                            // 省略可。画面だけが持つ入力（選手作成の入力欄、先輩選択の選びかけ ids など）。
 //                            // name に LONG を書くと8文字の名前。関数なら、止めたあとの view とイベントから作る（T-206）
+//     saveStatus: 'failed',  // 省略可。画面に渡す data.saveStatus（局面 result に着いたときの保存の結果。T-302。
+//                            // docs/api.md 8節）。見本は本物の保存をしないので、保存できなかった形を見せるときに書く
 //   });
 //
-// 作った結果：build(画面名, 見本名, opts) -> { state, events, draft, saved, steps }
+// 作った結果：build(画面名, 見本名, opts) -> { state, events, draft, saved, saveStatus, steps }
 //   - state  : 最後の操作のあとのエンジンの状態。events : 最後の操作が返したイベント（操作がなければ []）
 //   - saved  : create に渡した保存した選手（Dopa.save.toRecord の形の配列。なければ []）
 //   - 画面には frame(画面名, 見本名, ctx) で { state, view, actions, events }（src/ui/game.js の data。draft があれば足す。
@@ -160,7 +162,8 @@
       draft = Object.assign({}, typeof spec.draft === 'function' ? spec.draft(view, events) : spec.draft);
       if (draft.name === LONG) draft.name = longName(state);
     }
-    return { state: state, events: events, draft: draft, saved: saved, steps: count };
+    const saveStatus = spec.saveStatus !== undefined ? spec.saveStatus : null;
+    return { state: state, events: events, draft: draft, saved: saved, saveStatus: saveStatus, steps: count };
   }
 
   // 画面に渡す data（src/ui/game.js の { state, view, actions, events }。draft があれば足す）。ブラウザで画面のファイルが使う
@@ -170,6 +173,7 @@
     const data = ui.game.frame(built.state, built.events);
     if (built.draft) data.draft = built.draft;
     if (built.saved.length) data.saved = built.saved;
+    if (built.saveStatus !== null) data.saveStatus = built.saveStatus;
     return data;
   }
 
@@ -1015,7 +1019,7 @@
 
   // ---- 勇退 honor・結果カード result（T-215）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
-  // どれも引退して局面 result に着いたところ（結果カードの中身は view.result）。M2 では保存しない（M3）。
+  // どれも引退して局面 result に着いたところ（結果カードの中身は view.result）。見本は本物の保存をしない（live でないので進行も保存しない。T-302）。
   // 引退の操作を最後にかけた見本は、その操作のイベント（retired）を持つ（honor は勇退の retired を見て出す）
   const retiredOf = (events) => (events || []).filter((ev) => ev.type === 'retired')[0] || null;
   const endedAs = (ending, test, why) => (view, events) => {
@@ -1043,7 +1047,8 @@
   });
   define('honor', null, toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase));
   // 結果カードの既定：honor と同じ状態（王座経験者が勇退した。称号は勇退・国内王者など。二つ名あり）
-  define('result', null, toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase));
+  const resultDefault = toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase);
+  define('result', null, resultDefault);
   // 王座に届かず、引退勧告を受けた（advice:hopeless と同じ選手。シード5・ミドル級・金満ジム。26歳、最高位は国内ランカー、防衛0回）
   define(
     'result',
@@ -1117,18 +1122,25 @@
     }),
   });
 
+  // 保存できなかった結果カード（T-302。D-085 (3)）：result の既定と同じ選手（名鑑に残る形）で、data.saveStatus が 'failed'
+  // （保存が使えない・書けなかった）。終わり方の行は「名鑑に残る」のまま、その下に名鑑に残らないわけの1行が出る
+  define('result', 'not-saved', Object.assign({}, resultDefault, { saveStatus: 'failed' }));
+
   // ---- 選手名鑑 book（T-216）----
   // エンジンの局面のない画面（タイトルから開く）。画面の状態はエンジンの state ではなく、保存した選手の記録の配列
   // （Dopa.save.toRecord の形と、UI が足す createdAt）。記録は上の seniorRecords（本物のエンジンを引退まで回して作ったもの。
   // 手で書かない。作成日時は決まった日時）なので、上の define の表（エンジンの操作の並び）には入れず、ここで作る。
-  //   book        : 保存0人（M2 の本物の起動もこの形。保存の読み込みは M3 の T-302）
+  //   book        : 保存0人（?screen=book の既定。タイトルからは保存を読んだ data で開く。T-302）
   //   book:some   : 5人（seniorRecords(5)。先輩選択の seniors:three と同じ5人。王座経験者3人〔環太平洋1・国内2〕と王座なし2人）
   //   book:full   : 20人（上限 config.storage.maxBoxers。8文字の名前の選手を含む）
+  //   book:no-storage : 保存が使えない（T-302。D-085 (3)）。0人で、data.unavailable が真（保存が使えないことの1行が出る）。
+  //                 タイトルから開いて localStorage が使えなかったときと同じ形 { records: [], stored: false, unavailable: true }
   //   book:delete : book:some の5人で、1人の「削除」を1回押して構えたところ（draft.armed は構えた選手の id）。
   //                 構えるのは、名鑑の既定の並び（評価）で先頭に来る選手（BOOK_ARMED 番目。評価 S の3人のうち作成日がいちばん新しい）。
   //                 先頭に来ることは、名鑑の画面の自己テストが確かめる
-  // data の形：{ records: [記録], draft: { armed } | なし }。tests/build/book.test.js が node で確かめる
-  const BOOK_PRESETS = ['some', 'full', 'delete'];
+  // data の形：{ records: [記録], draft: { armed } | なし, stored, unavailable }（stored・unavailable は T-302。docs/api.md 8節
+  // 「名鑑の開き方」。見本と既定の状態は stored を持たないので、「削除」は画面の中だけで消える）。tests/build/book.test.js が node で確かめる
+  const BOOK_PRESETS = ['some', 'full', 'delete', 'no-storage'];
   const BOOK_ARMED = 4;
 
   function bookData(preset) {
@@ -1140,6 +1152,7 @@
       const records = seniorRecords(5);
       return { records: records, draft: { armed: records[BOOK_ARMED].id } };
     }
+    if (preset === 'no-storage') return { records: [], stored: false, unavailable: true };
     throw new Error('名鑑の見本がありません: ' + preset);
   }
 

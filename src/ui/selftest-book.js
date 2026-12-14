@@ -203,6 +203,29 @@
     return { ok: true, detail: text(note) + '、' + size(armed[0]) };
   }, { screen: 'book' });
 
+  // 保存が使えないときの1行（T-302）：data.unavailable が真のときだけ data-no-storage が1つあり、文は config.storage.unavailableLabel。
+  // 0人の文（data-empty）と一緒に出て、主ボタンや0人の文と重ならず、横にはみ出さない。見本 no-storage はこの形
+  ui.registerSelfTest('名鑑：保存が使えないときだけ、その1行（config.storage.unavailableLabel）', function (ctx) {
+    const st = stateOf();
+    if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
+    const notes = ctx.root.querySelectorAll('[data-no-storage]');
+    const isPreset = ctx.params && ctx.params.preset === 'no-storage';
+    if (isPreset && !(st.unavailable && !st.stored && st.records.length === 0)) return '見本 no-storage が「保存が使えない0人」の形ではありません';
+    if (!st.unavailable) return notes.length ? '保存が使えるのに data-no-storage があります' : { ok: true, detail: '保存は使える（1行なし）' };
+    if (notes.length !== 1) return 'data-no-storage が ' + notes.length + 'つ';
+    const label = Dopa.config.storage.unavailableLabel;
+    if (text(notes[0]) !== label) return '1行が「' + text(notes[0]) + '」（config は「' + label + '」）';
+    const empty = ctx.root.querySelector('[data-empty]');
+    if (!empty) return '0人の文（data-empty）がありません';
+    const n = notes[0].getBoundingClientRect();
+    const e = empty.getBoundingClientRect();
+    const p = ctx.root.querySelector('[data-primary]').getBoundingClientRect();
+    if (n.bottom > e.top + 1) return '1行が0人の文に重なっています';
+    if (n.bottom > p.top + 1) return '1行が主ボタンに重なっています';
+    if (notes[0].scrollWidth > notes[0].clientWidth + 1) return '1行が横にはみ出しています';
+    return { ok: true, detail: label };
+  }, { screen: 'book' });
+
   // 主ボタン：「タイトルへ戻る」で、いちばん下（ほかのどのボタンより下）。通算の記録とカードの外にある
   ui.registerSelfTest('名鑑：主ボタン「タイトルへ戻る」がいちばん下', function (ctx) {
     const primary = ctx.root.querySelectorAll('[data-primary]');
@@ -214,5 +237,12 @@
     const list = ctx.root.querySelector('.bk-list');
     if (list && list.getBoundingClientRect().bottom > r.top + 1) return 'カードの一覧が主ボタンに重なっています';
     return { ok: true, detail: '下端 ' + Math.round(r.bottom) + '／' + window.innerHeight };
+  }, { screen: 'book' });
+
+  // 自己テストのページ（?selftest）は本物の保存を読み書きしない（D-089。Dopa.ui.storage.kind が 'local' でない）
+  ui.registerSelfTest('名鑑：自己テストのページは本物の保存に触らない（D-089）', function () {
+    if (!ui.storage || typeof ui.storage.kind !== 'function') return 'Dopa.ui.storage.kind がありません';
+    const kind = ui.storage.kind();
+    return kind !== 'local' ? { ok: true, detail: kind } : '?selftest なのに本物の保存を読み書きする設定です';
   }, { screen: 'book' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

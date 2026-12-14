@@ -150,6 +150,34 @@
     return { ok: true, detail: '推移 ' + steps.length + '行（' + first(r.rankHistory) + '）・王座の試合 ' + rows.length + '行（' + first(fights) + '）' };
   }, { screen: 'result' });
 
+  // 保存できなかったときの1行（T-302）：view.result.saved が真で data.saveStatus が 'seed' か 'failed' のときだけ、
+  // data-save-note（値は saveStatus）が1つあり、文は config.storage.notSavedLabels のそのキーの言葉。終わり方の行は「名鑑に残る」のまま。
+  // 最初の1画面（カードの箱の見えている所）に入り、横にはみ出さない。'saved'・null（見本と既定の状態）では出ない
+  ui.registerSelfTest('結果カード：保存できなかったときだけ、名鑑に残らないわけの1行（data.saveStatus）', function (ctx) {
+    const data = ui.game.current();
+    const r = resultOf();
+    if (!data || !r) return '画面の状態（view.result）が読めません';
+    const status = data.saveStatus === undefined ? null : data.saveStatus;
+    if ([null, 'saved', 'seed', 'failed'].indexOf(status) < 0) return 'data.saveStatus が知らない値: ' + status;
+    const isPreset = ctx.params && ctx.params.preset === 'not-saved';
+    if (isPreset && !(status === 'failed' && r.saved)) return '見本 not-saved が「名鑑に残る形で saveStatus が failed」ではありません';
+    const want = r.saved && (status === 'seed' || status === 'failed');
+    const notes = ctx.root.querySelectorAll('[data-save-note]');
+    if (!want) return notes.length ? 'saveStatus が ' + status + '（名鑑に残る形: ' + r.saved + '）なのに data-save-note があります' : { ok: true, detail: 'saveStatus ' + status + '（1行なし）' };
+    if (notes.length !== 1) return 'data-save-note が ' + notes.length + 'つ';
+    const note = notes[0];
+    if (note.getAttribute('data-save-note') !== status) return 'data-save-note が「' + note.getAttribute('data-save-note') + '」（狙いは ' + status + '）';
+    const label = Dopa.config.storage.notSavedLabels[status];
+    if (!label || text(note) !== label) return '1行が「' + text(note) + '」（config は「' + label + '」）';
+    const saved = ctx.root.querySelector('[data-saved]');
+    if (!saved || saved.getAttribute('data-saved') !== 'yes') return '終わり方の行が「名鑑に残る」の形ではありません';
+    const box = ctx.root.querySelector('.scroll').getBoundingClientRect();
+    const n = note.getBoundingClientRect();
+    if (n.top < box.top - 1 || n.bottom > box.bottom + 1 || n.bottom > window.innerHeight) return '1行が最初の1画面に入っていません（bottom=' + Math.round(n.bottom) + '）';
+    if (note.scrollWidth > note.clientWidth + 1) return '1行が横にはみ出しています';
+    return { ok: true, detail: status + '：' + label };
+  }, { screen: 'result' });
+
   // 並びとボタン：経歴が能力より上。カードは中の箱（.scroll）で動き、ボタン2つは箱の外の下に見えたまま。
   // 主ボタン「もう一度遊ぶ」がいちばん下、「タイトルへ」はその上。2回押しのボタンはない
   ui.registerSelfTest('結果カード：経歴が能力より上、カードは中で動き、ボタン2つは下に見えたまま', function (ctx) {

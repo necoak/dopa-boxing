@@ -7,7 +7,10 @@
 // 並び（上から。経歴は能力より上。企画書17節）：
 //   1. 名前と二つ名（view.result.name・nickname）、評価のランクの札（view.result.seniorRank。名鑑・先輩選択と同じ札）、
 //      作成モード（view.result.mode を config.modes の label に）と天才型の印（view.result.genius のときだけ）
-//   2. 終わり方（view.result.endingLabel）と、名鑑に残るか（view.result.saved。M2 では実際の保存はしない。M3）
+//   2. 終わり方（view.result.endingLabel）と、名鑑に残るか（view.result.saved）。名鑑に残る形の選手なのに保存できなかったとき
+//      （data.saveStatus が 'seed'〔?seed= で保存しない〕か 'failed'〔保存が使えない・書けなかった〕。T-302）だけ、
+//      その下に名鑑に残らないわけの1行（config.storage.notSavedLabels のそのキーの言葉。data-save-note）。
+//      'saved'・null（保存できた・見本と既定の状態）は出さない。保存するのは進行（src/ui/game.js）で、この画面は結果を出すだけ
 //   3. 経歴：スタイル、階級（変更の履歴があれば「→」でつなぐ。階級名は config.weightClasses）、ジム（移籍の履歴があればジムの名前を
 //      「→」でつなぐ）、引退時の年齢、通算戦績（Dopa.ui.seniorCard.recordText）、最高位（view.result.bestTitleLabel）、通算の防衛の回数
 //   4. 称号の小札（view.result.titles の label。条件を満たしたものだけエンジンが入れる）
@@ -23,7 +26,8 @@
 // ボタン：
 //   「もう一度遊ぶ」（主ボタン、いちばん下）→ 新しいゲームのモード選択（Dopa.ui.game.begin。M2 の PM が決めたこと6）
 //   「タイトルへ」（上の段。1回押し）→ タイトル（Dopa.ui.game.toTitle）
-//   どちらも1回だけ（画面がもう入れ替わっていたら何もしない）。M2 では保存しない（M3 で finish と保存を足す）
+//   どちらも1回だけ（画面がもう入れ替わっていたら何もしない）。保存は局面 result に着いた操作のあとで進行がもう済ませている
+//   （T-302。ボタンを待たない）
 //
 // 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。内部の点数（試合力・評価の数）と「ライン」、傷病名は出さない（K9）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
@@ -102,6 +106,10 @@
       el('span', { class: 'res-end-label', 'data-ending-label': '', 'data-nowrap': '', text: r.endingLabel || '' }),
       el('span', { class: 'res-saved', 'data-saved': r.saved ? 'yes' : 'no', 'data-nowrap': '', text: r.saved ? 'この選手は名鑑に残る' : 'この選手は名鑑に残らない' }),
     ]);
+    // 名鑑に残る形の選手なのに保存できなかったときの1行（T-302。data-save-note。言葉は config.storage.notSavedLabels）
+    const saveStatus = data.saveStatus;
+    const notSaved = r.saved && (saveStatus === 'seed' || saveStatus === 'failed') ? config.storage.notSavedLabels[saveStatus] : '';
+    if (notSaved) end.appendChild(el('p', { class: 'res-save-note', 'data-save-note': saveStatus, text: notSaved }));
 
     // 3. 経歴（階級とジムは履歴があれば「→」でつなぐ）
     const classes = (r.classHistory && r.classHistory.length ? r.classHistory : [r.weightClass]).map((key) => {
