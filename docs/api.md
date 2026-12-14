@@ -1,6 +1,6 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-13（M2 の記録〔回41〕で PM が直した：6節の書き間違い〔王者の順位、防衛戦に負けたときの rankAfter、L16〕、7節に L14b〔labels.unranked〕、9節に T-216・T-220・T-217 の画面の約束〔bookArmed・savefull・lostPhase・show の unknown・toTitle の unknown・見本の行の armed の関数形と book・savefull、sortBar・boxerCard。showPending を消した〕。M2 の宿題の回で PM が追記：画面に出す言い方、view の足りない値、T-201〜T-215 の画面の約束。M2 の回3 で PM が追記：T-202 の E1〜E5、画面名、画面の登録口。T-173 で保存の上限を200人に。M1.6 の結果を実装に合わせて PM が追記。M1.6 の issue 対応で PM が追記。M1 で PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-14（M3 の計画で PM が追記：8節「M3 で足したもの」〔UI 側の読み書きの入口 `Dopa.ui.store`、控え、壊れたデータ、いつ書くか、前回の設定と効果音の設定の形〕、9節「M3 で足したもの」〔`game.savefull.dest`・`game.last`・`game.lastSendMs`・保存の知らせ・画面 `sim`〕、9.5節〔`Dopa.sim.batch`・`breakdown`、`config.simPage`〕。その前：2026-12-13 M2 の記録〔回41〕で PM が直した：6節の書き間違い〔王者の順位、防衛戦に負けたときの rankAfter、L16〕、7節に L14b〔labels.unranked〕、9節に T-216・T-220・T-217 の画面の約束〔bookArmed・savefull・lostPhase・show の unknown・toTitle の unknown・見本の行の armed の関数形と book・savefull、sortBar・boxerCard。showPending を消した〕。M2 の宿題の回で PM が追記：画面に出す言い方、view の足りない値、T-201〜T-215 の画面の約束。M2 の回3 で PM が追記：T-202 の E1〜E5、画面名、画面の登録口。T-173 で保存の上限を200人に。M1.6 の結果を実装に合わせて PM が追記。M1.6 の issue 対応で PM が追記。M1 で PM が追記。初版は M0 で PO が置いた）
 
 M2 で足したもの（PM。`docs/decisions.md` D-073〜D-075。M2 の回3）：入口 `Dopa.engine.suggestName`（3節。E5）、局面の表の画面名の列（4節）、view の `seniorBonus`（E3）・`condition`（E4）、局面 `titleChoice` の選択肢の `chance`・`strength`（E1）、局面 `advice` の `view.current` の `hopeless`・`trustRate`・`trustRateIfRefused`・`leavesIfRefused`（E2。7節）、`<html data-preset>` と画面の登録口 `Dopa.ui.registerScreen`（9節）。これも**足すだけ**で、消したもの・意味を変えたもの・乱数の引く順を変えたものはない。エンジン側（E1〜E5）を実装するのは T-202（`docs/backlog.md` M2）。9節の画面の登録口は T-201 で dev-ui が作ったものを写した。
 
@@ -34,7 +34,7 @@ M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury
 | `Dopa.rng` | シード付き乱数 | dev-engine |
 | `Dopa.engine` | 状態と操作 | dev-engine |
 | `Dopa.save` | 保存の形（文字列にする／読む） | dev-engine |
-| `Dopa.sim` | 多数回の自動プレイ（`?sim` と `tools/sim.mjs` が使う） | dev-engine |
+| `Dopa.sim` | 多数回の自動プレイ（`?sim` と `tools/sim.mjs` が使う。画面は `src/ui/screen-sim.js` から `batch`・`breakdown` だけ。9.5節、M3） | dev-engine |
 | `Dopa.ui` | 画面 | dev-ui |
 
 ## 3. エンジンの入口
@@ -436,6 +436,34 @@ Dopa.save.remove(records, id) -> { ok, records, removed, reason }
 - エンジンは `createdAt` を書き換えず、そのまま通す（局面 `seniors` の `view.choices` の `createdAt`。7節 L18）
 - T-221 で `toRecord` に足す項目：`bestTitleWeightClass`（7節 L17）、`proTest`（7節 L16）。どちらも、ない古い記録を `isValid` で落とさない（null として読む）。大きさの目安（1人4,000文字以下）は変えない
 
+### M3 で足したもの：保存の読み書き（UI 側。T-302・T-306・T-307。`docs/decisions.md` D-098〜D-100）
+
+localStorage にさわるのは `src/ui/store.js` の `Dopa.ui.store` だけ（エンジンは触らない。1節）。ほかの画面のファイルは `localStorage` を書かない。
+
+```js
+Dopa.ui.store.enabled() -> boolean           // この起動で読み書きするか。URL に ?seed=・?screen=・?sim のどれかがあれば false
+Dopa.ui.store.load() -> { records, status, broken, from }
+                                              // 起動のときに1回呼ぶ。status：'ok' / 'off'（読み書きしない起動）/ 'unavailable'（使えない）/ 'broken'（読めないデータがあった）
+                                              // broken：読めなかった件数（本体）。from：'main' / 'bak' / 'none'
+Dopa.ui.store.write(records) -> { ok, reason } // 名鑑を書く。reason：null / 'off' / 'unavailable' / 'failed'（例外。容量超えを含む）
+Dopa.ui.store.readLast() -> last | null       // 前回の設定。形が正しくなければ null
+Dopa.ui.store.writeLast(last) -> { ok, reason }
+Dopa.ui.store.readSound() -> boolean          // 効果音。既定は true（読めないときも true）。画面は M4 の T-403
+Dopa.ui.store.writeSound(on) -> { ok, reason }
+Dopa.ui.store.status                          // いまの状態（load の status。書けなかったあとは 'failed' にしてよい）
+Dopa.ui.store.stats -> { readMs, writeMs, chars }   // 最後の読み込み・書き込みの ms と文字数（e2e が読む）
+```
+
+- キーは `Dopa.config.storage` の `key`（本体）・`backupKey`（控え）・`lastKey`（前回の設定）・`soundKey`（効果音）。`src/ui/` にキーの文字を書かない
+- どの関数も例外を外へ出さない（`localStorage` を読むだけで例外になる環境を含む）。`enabled()` が false の起動では、localStorage を1度も読まず書かない（`load` は `{ records: [], status: 'off', broken: 0, from: 'none' }`、書く関数は `{ ok: false, reason: 'off' }`）
+- **読む**（D-099）：本体を `Dopa.save.parse`。`broken` が 0 ならそれ。1以上なら控えも読み、控えの `broken` が 0 で件数が本体の読めた件数より多ければ控え、そうでなければ本体の読めた分。上限（200人）を超えても切り捨てない
+- **書く**（D-099）：本体に `Dopa.save.serialize(records)` を書き、通ったら控えに同じ文字列を書く。本体で例外なら控えは書かず `failed`。起動のときに本体が読めなかった（`broken` が1以上）なら、その起動のあいだは控えを書き換えない。控えの書き込みだけが失敗したときは `ok: true`（本体は書けた）
+- **いつ書くか**（D-098）：(1) 上限でない引退は、結果カードに初めて着いたとき（勇退なら `honor` のあと）に `Dopa.save.add`。同じ選手を2回足さない（`duplicateId` は書かない）。(2) 上限のときは、`savefull` で入れ替え（`replace`）を決めたときだけ。「保存しないで終える」と、決める前に閉じたときは書かない。(3) 名鑑の削除（`remove`）を決めたとき。(4) 前回の設定は、1期目が始まったとき（`chooseGym` が通ったとき）。どれも、書けたときだけ `game.saved` を替える
+- 書けなかったとき・使えないとき・読めなかったときは、画面に1行の知らせ `[data-store-notice="failed" / "off" / "broken"]` を出す（9節）。使えないときは名鑑0人で遊べる（画面の中だけの名鑑は作らない）
+- **前回の設定の形**（`lastKey` に JSON。D-100）：`{ format: 1, mode, name, style, weightClass, gym, seniors: [id, ...] }`。`mode`・`style`・`weightClass`・`gym` は `Dopa.config` の `modes`・`styles`・`weightClasses`・`gyms` にある key、`name` は `Dopa.config.create.nameMaxLength` 文字以内の文字列、`seniors` は文字列の配列（`Dopa.config.seniors.max` 人まで）。どれかが違えば `readLast` は null
+- **効果音の設定の形**（`soundKey`）：文字列 `'on'` / `'off'`。それ以外は on
+- 記録の `createdAt`（M2 の宿題で足したもの）は、(1) では結果カードに着いたとき、(2) では `savefull` に入るときに UI が足す
+
 ## 9. 画面の約束（tools/shot.mjs と e2e と品質ゲートが読む）
 
 | 約束 | 中身 |
@@ -515,15 +543,29 @@ Dopa.ui.registerScreen(名前, {
 | `.scroll` | 中だけが縦に動く箱（`seniors`・`result` など。「縦」が○の画面）。箱の中の要素は「縦に1画面に収まる」で比べない |
 | `Dopa.ui.screenBusy`・`screenSettle` | 画面が分けて計算している途中／短い間だけ見た目が変わっている途中なら、終わると解決する Promise。自己テストはそれを待つ |
 
+### M3 で足したもの（画面の約束。T-302・T-306・T-307・T-305。`docs/decisions.md` D-098〜D-101）
+
+| 約束 | 中身 |
+| --- | --- |
+| `game.saved` | 起動のときに `Dopa.ui.store.load()` の `records` を入れる（読み書きしない起動では空のまま。見本は M2 のとおり見本が入れる）。書けたときだけ替わる（8節「M3 で足したもの」） |
+| `game.savefull` に足すもの | `dest`：結果カードで押したボタンの行き先 `'mode'`（もう一度遊ぶ）/ `'title'`（タイトルへ）。入れ替えか「保存しないで終える」を決めたら、ここへ進む（M2 の「いつも `title`」を変えた。T-306） |
+| `game.last` | 前回の設定（`store.readLast()` の値か null）。`title` の「前回と同じ設定で」、`weight`・`gym` の「前回」の印、`seniors` の最初の選択に使う（T-307）。見本は状態だけを入れる |
+| `game.lastSendMs` | 最後の `game.send` にかかった ms（e2e が読む。T-302） |
+| `[data-store-notice="off" / "broken" / "failed"]` | 保存の知らせの1行（使えない／読めなかった／書けなかった）。`title`・`result`・`book` と、`savefull` のあとの行き先に出る |
+| `[data-last]` | 「前回と同じ設定で」のときの、前回の階級・ジムのカードの印（T-307） |
+| 画面 `sim`（24個目） | `?sim` で開く結果の表（T-305。D-101）。`listScreens()` に入れ、見本 `sim:running` を持つ。`?screen=sim` は `Dopa.config.simPage.presetCount` 人・`presetSeed` で回した決まった表。縦に動いてよい画面。タイトルからはつながない |
+
+`?sim` の読み方：ほかに `?screen=` がなければ画面 `sim` を開き、`Dopa.config.simPage.count` 人を回す。`?screen=` があればそちらが先。`?sim` のときは保存を読み書きしない。
+
 ### URL の引数
 
 | 引数 | 中身 |
 | --- | --- |
 | `?screen=名前` | その画面を直接開く |
 | `?preset=名前` | その画面の見本 |
-| `?seed=N` | 乱数のシードを固定する（このとき保存しない） |
+| `?seed=N` | 乱数のシードを固定する（このとき保存を読まず書かない。M3 で `?screen=` と `?sim` も同じ。8節「M3 で足したもの」） |
 | `?selftest` | 画面内の自己テストを走らせる |
-| `?sim` | 同じエンジンで数万人分を回し、結果を出す |
+| `?sim` | 同じエンジンで数千人分を回し、結果の表を出す（画面 `sim`。M3 の T-305。保存を読み書きしない） |
 | `?name=long` | 選手の名前を8文字の見本にする（名前の折れの確認） |
 
 ## 9.5 バランス検証の入口（M1 で追加）
@@ -540,6 +582,20 @@ Dopa.sim.topShare(rows, p, test) -> ...  // 上位の帯での割合（I8 に使
 - `policy`：`'defend'`（防衛を続けて、勇退の条件を満たしたら勇退）／`'moveUp'`（必ず返上して上へ）／`'mixed'`（若いうちは上へ、年がいったら勇退）
 - `advice`：`'accept'`（勧告をすべて受ける）／`'refuse'`（3回とも断る）
 - ブラウザの `?sim` と `tools/sim.mjs` が同じこのコードを使う（`docs/dev-plan.md` 8節）
+
+### M3 で足したもの：`?sim` の画面のための入口（T-310。実装は dev-engine、使うのは T-305 の `src/ui/screen-sim.js`。D-101）
+
+```js
+Dopa.sim.batch({ seed, start, count }) -> [summary]   // start 番目から count 人分。i 人目は seed と i だけで決まる
+Dopa.sim.breakdown(rows) -> { total, byMode, byWeightClass, byGym }
+// total・各行：{ key, label, n, titleRate, worldRate, doctorStopRate, medianSpins }
+//   total の key は 'all'。率は 0〜1。label は config の言い方。byMode は config.modes の順、byWeightClass・byGym も config の順
+```
+
+- `batch` は、i 人目のモードを `config.modes` の順にくり返す（通常・接待・超接待・通常…）。ほかの options は `tools/sim.mjs` の基準の集合と同じ（先輩なし、`policy`・`advice` は基準の集合の値）。`start` を分けて回しても、まとめて回しても同じ行になる
+- 足すだけ：`playOne`・`many`・`stats`・`topShare` の結果と、乱数の引く順を変えない
+- `Dopa.config.simPage = { count, chunk, presetCount, presetSeed }`：ブラウザの `?sim` で回す人数、1かたまりの人数、見本（`?screen=sim`）で回す人数とシード。値は T-310 で dev-engine が測って決める（`presetCount` 人が node で2秒以内）
+- 画面（`src/ui/`）が使ってよい `Dopa.sim` の名前は `batch`・`breakdown` だけ（2節。`src/ui/screen-sim.js`・`selftest-sim.js` から）
 
 ## 10. 変えるとき
 
