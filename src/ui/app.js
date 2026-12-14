@@ -25,6 +25,8 @@
 
   // ?screen= がないとき・知らない画面名のときに出す画面
   const HOME = 'title';
+  // ?sim で開く画面（T-305。src/ui/screen-sim.js）
+  const SIM = 'sim';
 
   // 画面の一覧（登録した順。tools/shot.mjs と e2e が読む）
   const order = [];
@@ -58,7 +60,7 @@
     } catch (e) {
       q = new global.URLSearchParams('');
     }
-    return { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest') };
+    return { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest'), sim: q.has('sim') };
   }
 
   // 画面を1つ描く。root を空にして、#app[data-screen] を立ててから描く
@@ -78,7 +80,8 @@
 
     // 自己テストに渡す URL の引数（src/ui/testapi.js の ctx.params）
     const params = (ui.params = readParams());
-    const want = params.screen || HOME;
+    // ?sim（値は見ない。T-305）は ?sim の画面。?screen= もあれば ?screen= に従う（docs/api.md 9節「URL の引数」）
+    const want = params.screen || (params.sim ? SIM : HOME);
     const known = !!table[want];
     const screen = known ? want : HOME;
     if (known) root.removeAttribute('data-screen-unknown');

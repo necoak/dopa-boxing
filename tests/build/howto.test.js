@@ -1,7 +1,7 @@
 'use strict';
 // 遊び方の画面と、画面の登録の仕上げ（T-217。docs/backlog.md M2 の T-217 の完了条件2・4）。
 // UI のファイル（自己テストを除く。src/ui/order.json の順）とエンジンを document のない vm に読み込んで、
-//   - listScreens() が「画面の名前」の表（docs/backlog.md M2）の22個と同じ
+//   - listScreens() が「画面の名前」の表（docs/backlog.md M2 の22個と、M3 で足した sim。T-305 から23個）と同じ
 //   - エンジンのどの局面（docs/api.md 4節の表）にも、登録した画面がある（「準備中」の受け皿を消した）
 //   - 遊び方の中身（Dopa.ui.howto.model）が7つの節で、表の数字と名前を config から出している（config を変えると中身が変わる）
 // を確かめる。画面に出ているか（DOM）は、遊び方の画面の自己テスト（src/ui/selftest-howto.js）が見る。
@@ -28,16 +28,22 @@ function load() {
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
-// docs/backlog.md M2「画面の名前（22個）」の表の行（画面名と局面の欄）
+// docs/backlog.md M2「画面の名前（22個）」の表と、M3「画面の名前（M3 で足すもの）」の表（T-305 の sim）の行（画面名と局面の欄）
 function screenTable() {
   const md = fs.readFileSync(path.join(ROOT, 'docs', 'backlog.md'), 'utf8');
-  const at = md.indexOf('### 画面の名前');
-  assert.ok(at >= 0, 'docs/backlog.md に「画面の名前」の表がない');
   const rows = [];
-  for (const line of md.slice(at).split('\n').slice(1)) {
-    if (/^#/.test(line)) break;
-    const m = line.match(/^\| `([a-z]+)` \| [^|]* \| ([^|]*) \|/);
-    if (m) rows.push({ screen: m[1], phase: m[2].trim() });
+  for (const head of ['### 画面の名前（22個）', '### 画面の名前（M3 で足すもの）']) {
+    const at = md.indexOf(head);
+    assert.ok(at >= 0, `docs/backlog.md に「${head.slice(4)}」の表がない`);
+    let inTable = false;
+    for (const line of md.slice(at).split('\n').slice(1)) {
+      if (/^#/.test(line)) break;
+      // 見出しの下の最初の表だけを読む（M3 の節は、表のあとに同じ形の「見本の名前」の表が続く）
+      if (/^\|/.test(line)) inTable = true;
+      else if (inTable) break;
+      const m = line.match(/^\| `([a-z]+)` \| [^|]* \| ([^|]*) \|/);
+      if (m) rows.push({ screen: m[1], phase: m[2].trim() });
+    }
   }
   return rows;
 }
@@ -65,10 +71,11 @@ function allText(sections) {
   return JSON.stringify(plain(sections));
 }
 
-test('T-217：listScreens() が「画面の名前」の表の22個と同じ（足りない・余る画面がない）', () => {
+test('T-217・T-305：listScreens() が「画面の名前」の表の23個（M2 の22個と M3 の sim）と同じ（足りない・余る画面がない）', () => {
   const Dopa = load();
   const want = screenTable().map((r) => r.screen);
-  assert.equal(want.length, 22, '「画面の名前」の表が読めていない');
+  assert.equal(want.length, 23, '「画面の名前」の表が読めていない');
+  assert.ok(want.includes('sim'), 'M3 の「画面の名前」の表が読めていない');
   assert.deepEqual([...plain(Dopa.ui.listScreens())].sort(), [...want].sort());
   assert.ok(Dopa.ui.hasScreen('howto'));
 });

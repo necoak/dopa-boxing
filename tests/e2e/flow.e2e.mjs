@@ -54,7 +54,7 @@
 // （開き方4通り。見本の目印・知らない画面の目印は外れる）。二重押しは1回だけ（名鑑と合わせても1回）。一覧だけが中で縦に動き、「戻る」は下に見えたまま。
 // T-308：結果カードのランキングの推移の全部の札と王座戦・防衛戦の全部の行の頭に、期の呼び方が出ていて、view.result の termLabel と同じ、
 // e2e が期の番号から書いた値（docs/api.md 7節 E28）とも同じ、はみ出さない（幅320でも）。圏外の言い方は config.career.ranking.unrankedLabel。
-// 「準備中」の受け皿はもうない（listScreens() が「画面の名前」の表の22個、どの局面にも画面がある）。
+// 「準備中」の受け皿はもうない（listScreens() が「画面の名前」の表〔M2 の22個と M3 の sim。T-305〕の23個、どの局面にも画面がある）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る。flow result layout・flow t214 armed fit・flow book layout・flow howto layout は証拠の画像を attempt の screenshots/ に撮る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
@@ -6143,11 +6143,13 @@ test('flow howto layout', async ({ app, browser }) => {
 });
 
 // T-217 の完了条件4：「準備中」の受け皿を消した。
-// - listScreens() が docs/backlog.md M2「画面の名前」の表の22個と同じ（並びは問わない）
+// - listScreens() が docs/backlog.md M2「画面の名前」の表の22個と M3「画面の名前（M3 で足すもの）」の表の1個（sim。T-305）を合わせた23個と同じ（並びは問わない）
 // - docs/api.md 4節の表のどの局面（phase）にも、登録された画面がある（Dopa.ui.game.screenFor(phase) が listScreens() にある）
 // - 「準備中」の受け皿の見た目（.pending の CSS）が1枚に残っていない
 // （主ボタンだけで歩く流れのテストは、どのシードでも「準備中」#app[data-screen-unknown] に着かないことを、別に確かめている）
-const SCREEN_NAMES = ['title', 'mode', 'create', 'created', 'weight', 'classchange', 'seniors', 'gym', 'gymrank', 'practice', 'fight', 'protest', 'promote', 'milestone', 'injury', 'transfer', 'titlechoice', 'advice', 'honor', 'result', 'book', 'howto'];
+const SCREEN_NAMES_M2 = ['title', 'mode', 'create', 'created', 'weight', 'classchange', 'seniors', 'gym', 'gymrank', 'practice', 'fight', 'protest', 'promote', 'milestone', 'injury', 'transfer', 'titlechoice', 'advice', 'honor', 'result', 'book', 'howto'];
+const SCREEN_NAMES_M3 = ['sim'];
+const SCREEN_NAMES = [...SCREEN_NAMES_M2, ...SCREEN_NAMES_M3];
 const PHASES = ['mode', 'create', 'created', 'weightClass', 'seniors', 'gym', 'rankAnnounce', 'term', 'proTest', 'promote', 'titleChoice', 'advice', 'injury', 'milestone', 'classChange', 'transfer', 'result'];
 test('flow no pending', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -6173,8 +6175,9 @@ test('flow no pending', async ({ app, browser }) => {
       pendingEl: document.querySelectorAll('.pending').length,
     };
   }, PHASES);
-  expect.soft(r.screens.length, 'listScreens() の数').toBe(22);
-  expect.soft([...r.screens].sort(), 'listScreens()（「画面の名前」の表の22個）').toEqual([...SCREEN_NAMES].sort());
+  expect.soft({ m2: SCREEN_NAMES_M2.length, m3: SCREEN_NAMES_M3.length }, '「画面の名前」の表の数（M2 の表・M3 の表）').toEqual({ m2: 22, m3: 1 });
+  expect.soft(r.screens.length, 'listScreens() の数').toBe(23);
+  expect.soft([...r.screens].sort(), 'listScreens()（「画面の名前」の表の M2 の22個と M3 の1個）').toEqual([...SCREEN_NAMES].sort());
   expect.soft(r.noScreen, '画面のない局面').toEqual([]);
   expect.soft({ css: r.pendingCss, el: r.pendingEl }, '「準備中」の受け皿の見た目').toEqual({ css: [], el: 0 });
   expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);

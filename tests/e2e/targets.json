@@ -310,5 +310,13 @@
  {
   "screen": "howto",
   "preset": null
+ },
+ {
+  "screen": "sim",
+  "preset": null
+ },
+ {
+  "screen": "sim",
+  "preset": "done"
  }
 ]
