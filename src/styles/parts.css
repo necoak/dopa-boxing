@@ -184,3 +184,19 @@
 @media (max-width: 340px) {
   .nt { padding-left: 10px; padding-right: 10px; }
 }
+
+/* 「前回」の印の札（T-309。階級選択・先輩選択・ジム選択のカード。data-last-mark）。前回と同じものを選んだ印ではなく、
+   前回の設定の目印（選ぶのはプレイヤー）。青コーナーの色に白い文字（6.6:1）。どこに置くかは画面の CSS が決める
+   （weight・gym はカードの上の縁に重ね、seniors はスタイル・階級の行の右端）。高さは14px（カードの間の隙間に収める） */
+.last-mark {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 14px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}

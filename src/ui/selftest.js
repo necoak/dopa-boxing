@@ -296,6 +296,51 @@
     return bad;
   };
 
+  // 「前回」の印（T-309。weight・seniors・gym の画面の自己テストが使う。全画面に共通の項目ではない）。
+  // cards：カードの要素の配列、keyOf(card)：カードのキー、want：印があるべきキーの配列（画面の自己テストが data.last と view から作る）。
+  // 印のあるカード（[data-last]）が want とちょうど同じか、印のカードに札（[data-last-mark]、文字は「前回」）が1つだけあり、
+  // 印のないカードに札がないか、印のカードが選んだ状態・構えた状態（[data-selected]・[data-armed]・aria-pressed="true"）でないか、
+  // 札がカードの左右の内側にあり、ほかのカードとも others（列の見出しなど）とも重ならないか。問題の一覧を返す
+  ui.lastMarkProblems = function (cards, keyOf, want, others) {
+    var bad = [];
+    var got = [];
+    var marks = [];
+    cards.forEach(function (card) {
+      var key = keyOf(card);
+      var marked = card.hasAttribute('data-last');
+      var inner = card.querySelectorAll('[data-last-mark]');
+      if (marked) got.push(key);
+      if (marked !== (inner.length > 0)) bad.push(key + ' の印（data-last）と札の有無が合いません');
+      if (inner.length > 1) bad.push(key + ' に札が ' + inner.length + '個');
+      if (!marked) return;
+      var mark = inner[0];
+      if (mark && (mark.textContent || '').trim() !== '前回') bad.push(key + ' の札の文字が「' + (mark.textContent || '').trim() + '」');
+      if (card.hasAttribute('data-selected') || card.hasAttribute('data-armed') || card.getAttribute('aria-pressed') === 'true') bad.push(key + ' が選んだ状態か構えた状態です');
+      if (mark) marks.push({ key: key, card: card, mark: mark });
+    });
+    if (got.slice().sort().join(',') !== want.slice().sort().join(',')) bad.push('印のカードが [' + got.join(',') + ']（狙いは [' + want.join(',') + ']）');
+    var hit = function (a, b) {
+      return a.left < b.right - EPSILON_PX && b.left < a.right - EPSILON_PX && a.top < b.bottom - EPSILON_PX && b.top < a.bottom - EPSILON_PX;
+    };
+    marks.forEach(function (m) {
+      var r = m.mark.getBoundingClientRect();
+      var c = m.card.getBoundingClientRect();
+      if (!isVisible(m.mark) || r.width <= 0) bad.push(m.key + ' の札が見えません');
+      if (r.left < c.left - EPSILON_PX || r.right > c.right + EPSILON_PX) bad.push(m.key + ' の札がカードの左右からはみ出しています');
+      cards.concat(others || []).forEach(function (o) {
+        if (o === m.card || o.contains(m.mark) || !isVisible(o)) return;
+        if (hit(r, o.getBoundingClientRect())) bad.push(m.key + ' の札が ' + describe(o) + ' に重なっています');
+      });
+      // カードの中身（札のほかの子）とも重ならない
+      Array.prototype.forEach.call(m.card.querySelectorAll('*'), function (n) {
+        if (n === m.mark || m.mark.contains(n) || n.contains(m.mark) || !isVisible(n)) return;
+        if (!(n.firstChild && n.firstChild.nodeType === 3 && n.firstChild.nodeValue.trim())) return; // 文字を持つ要素だけ
+        if (hit(r, n.getBoundingClientRect())) bad.push(m.key + ' の札が ' + describe(n) + ' に重なっています');
+      });
+    });
+    return bad;
+  };
+
   ui.registerSelfTest('いちばん下のボタンが主ボタン（V1）', function (ctx) {
     var problems = ui.bottomActionProblems(ctx.root);
     if (problems.length) return listResult(problems, '');

@@ -3,14 +3,17 @@
 // ロゴ、選手名鑑、遊び方、（前回の設定があるときだけ）前回と同じ設定で、はじめる（主ボタン、いちばん下）、版の表示。
 // ボタンの行き先：「はじめる」→ モード選択（T-203。新しいゲームを作る。src/ui/game.js）。
 // 「選手名鑑」→ 選手名鑑（T-216。Dopa.ui.game.openOutside('book', data)。data は保存を読んだもの。T-302）。「遊び方」→ 遊び方（T-217。openOutside('howto')）。
-// どちらも1回だけ（名鑑と遊び方のどちらかへ移ったら、もう一方も効かない）。
-// 「前回と同じ設定で」（M3）はまだつながない（押しても何も起きない）。
+// 「前回と同じ設定で」→ Dopa.ui.game.beginLast(Dopa.ui.storage.readLast())（T-309。前回のモード・名前・スタイルで抽選の結果まで進む。
+// 前回の設定が読めない・形が違うときは「はじめる」と同じモード選択へ）。
+// 選手名鑑・遊び方・前回と同じ設定では1回だけ（どれかで移ったら、ほかも効かない）。主ボタンは「はじめる」のまま。
 // 版の表示は Dopa.config.version から出す。
 // 13px の目印（data-label。src/ui/parts.js）：ボタンの文字と版の表示。見た目は T-201 と同じ。
 //
 // 状態（data）：{ hasLast: 前回の設定があるか }
+// - ?screen= なしの起動と game.toTitle()：Dopa.ui.storage.readLast() が読めたときだけ hasLast が真（Dopa.ui.game.titleData。T-309）。
+//   読む先は Dopa.ui.storage が URL で決める（?seed= のページは読まないので出ない。?screen= などのページはそのページのメモリ。D-089）
 // - 既定（?screen=title）：初めての人。前回の設定はない（PM が決めたこと4：押せないボタンを置かない）
-// - 見本 returning：前回の設定がある人。見本の中だけ（前回の設定の本物の読み込み Dopa.ui.storage.readLast は T-309）
+// - 見本 returning：前回の設定がある人（見た目だけの見本。押したとき、ページのメモリに前回の設定がなければ「はじめる」と同じ。D-092）
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -65,7 +68,8 @@
     const book = button('選手名鑑', { 'data-action': 'book' });
     const howto = button('遊び方', { 'data-action': 'howto' });
     const menu = el('div', { class: 'title-menu' }, [el('div', { class: 'title-row' }, [book, howto])]);
-    if (data && data.hasLast) menu.appendChild(button('前回と同じ設定で', { 'data-action': 'last', class: 'title-btn title-btn-last' }));
+    const again = data && data.hasLast ? button('前回と同じ設定で', { 'data-action': 'last', class: 'title-btn title-btn-last' }) : null;
+    if (again) menu.appendChild(again);
     const start = button('はじめる', { 'data-action': 'start', 'data-primary': '', class: 'title-btn title-btn-primary' });
     start.addEventListener('click', () => ui.game.begin());
     menu.appendChild(start);
@@ -81,12 +85,22 @@
     };
     book.addEventListener('click', () => leave('book'));
     howto.addEventListener('click', () => leave('howto'));
+    // 前回と同じ設定で（T-309。1回だけ。押した時に読み直す。localStorage には触らない〔触るのは Dopa.ui.storage だけ〕）
+    if (again) {
+      again.addEventListener('click', () => {
+        if (leaving || !wrap.isConnected) return;
+        leaving = true;
+        ui.game.beginLast(ui.storage ? ui.storage.readLast() : null);
+      });
+    }
     root.appendChild(wrap);
   }
 
   ui.addScreen('title', {
-    data: function () {
-      return { hasLast: false };
+    // ?screen= なしの起動（知らない ?screen= で title を描くときは除く）は前回の設定を読む。?screen=title は初めての人（M2 のまま）
+    data: function (ctx) {
+      const screen = ctx && ctx.params ? ctx.params.screen : null;
+      return screen === null || screen === undefined ? ui.game.titleData() : { hasLast: false };
     },
     presets: {
       returning: function () {

@@ -210,3 +210,13 @@
   .gy-card[data-primary] { padding-left: 6px; }
   .gy-stars { column-gap: 10px; }
 }
+
+/* 「前回」の印（T-309。data.last のあるゲームだけ）：カードの上の縁に重ねた札。カードの外側（上の縁の上の6px。カードの間の隙間）と
+   カードの上の余白に収め、カードの高さと並び、ジム名の行の幅は変えない。左はジム名の頭にそろえる */
+.gy-card-last { position: relative; }
+
+.gy-last-mark {
+  position: absolute;
+  top: -8px;
+  left: 6px;
+}

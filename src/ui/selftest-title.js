@@ -11,7 +11,7 @@
   }
 
   // ボタンがそろっている：選手名鑑・遊び方・はじめる。はじめるが主ボタン（ちょうど1つ）で、いちばん下。
-  // 「前回と同じ設定で」は見本 returning のときだけあり、はじめるのすぐ上
+  // 「前回と同じ設定で」は見本 returning（と、?screen= なしで前回の設定が読めるとき）だけあり、はじめるのすぐ上
   ui.registerSelfTest('タイトル：ボタンがそろっている', function (ctx) {
     const buttons = Array.prototype.slice.call(ctx.root.querySelectorAll('button'));
     const names = buttons.map(label);
@@ -27,7 +27,9 @@
     for (const b of buttons) {
       if (b !== primary[0] && b.getBoundingClientRect().bottom > bottom + 1) return '「' + label(b) + '」が「はじめる」より下にあります';
     }
-    const wantLast = ctx.params && ctx.params.preset === 'returning';
+    // 見本 returning、または ?screen= なしの起動で前回の設定が読めるとき（T-309。Dopa.ui.game.titleData）
+    const noScreen = !ctx.params || ctx.params.screen === null || ctx.params.screen === undefined;
+    const wantLast = (ctx.params && ctx.params.preset === 'returning') || (noScreen && !!(ui.storage && ui.storage.readLast()));
     const last = names.indexOf('前回と同じ設定で');
     if (!wantLast) {
       if (last >= 0) return '前回の設定がないのに「前回と同じ設定で」があります';

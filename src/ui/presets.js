@@ -26,9 +26,12 @@
 //                            // name に LONG を書くと8文字の名前。関数なら、止めたあとの view とイベントから作る（T-206）
 //     saveStatus: 'failed',  // 省略可。画面に渡す data.saveStatus（局面 result に着いたときの保存の結果。T-302。
 //                            // docs/api.md 8節）。見本は本物の保存をしないので、保存できなかった形を見せるときに書く
+//     last: { mode, name, style, weightClass, gym, seniors } | function (view, events) { return { ... }; },
+//                            // 省略可。画面に渡す data.last（前回の設定。T-309。docs/api.md 8節）。「前回と同じ設定で」で始めた
+//                            // ゲームの形を見せるときに書く（weight:last・seniors:last・gym:last）。関数なら、止めたあとの view とイベントから作る
 //   });
 //
-// 作った結果：build(画面名, 見本名, opts) -> { state, events, draft, saved, saveStatus, steps }
+// 作った結果：build(画面名, 見本名, opts) -> { state, events, draft, saved, saveStatus, last, steps }（last は T-309。書き付けになければ null）
 //   - state  : 最後の操作のあとのエンジンの状態。events : 最後の操作が返したイベント（操作がなければ []）
 //   - saved  : create に渡した保存した選手（Dopa.save.toRecord の形の配列。なければ []）
 //   - 画面には frame(画面名, 見本名, ctx) で { state, view, actions, events }（src/ui/game.js の data。draft があれば足す。
@@ -163,7 +166,12 @@
       if (draft.name === LONG) draft.name = longName(state);
     }
     const saveStatus = spec.saveStatus !== undefined ? spec.saveStatus : null;
-    return { state: state, events: events, draft: draft, saved: saved, saveStatus: saveStatus, steps: count };
+    let last = null;
+    if (spec.last) {
+      last = Object.assign({}, typeof spec.last === 'function' ? spec.last(view, events) : spec.last);
+      if (Array.isArray(last.seniors)) last.seniors = last.seniors.slice();
+    }
+    return { state: state, events: events, draft: draft, saved: saved, saveStatus: saveStatus, last: last, steps: count };
   }
 
   // 画面に渡す data（src/ui/game.js の { state, view, actions, events }。draft があれば足す）。ブラウザで画面のファイルが使う
@@ -174,6 +182,7 @@
     if (built.draft) data.draft = built.draft;
     if (built.saved.length) data.saved = built.saved;
     if (built.saveStatus !== null) data.saveStatus = built.saveStatus;
+    if (built.last) data.last = built.last;
     return data;
   }
 
@@ -421,6 +430,20 @@
       (view.boxer.fitClasses.length === 1 && view.boxer.fitClasses[0] === 'middle' && view.choices.length === 2 && view.choices.filter((c) => c.fit).length === 1) ||
       '適性 ' + view.boxer.fitClasses.join('・') + '・カード ' + view.choices.length + '枚（狙いはミドル級だけ・カード2枚）',
   });
+  // 「前回と同じ設定で」で始めたゲーム（T-309。data.last）：weight と同じ選手で、前回の階級がウェルター級（適性のうち重いほう。
+  // 主ボタンのライト級ではないカード）。印はそのカード1枚にだけ付き、どのカードも選んだ状態ではない
+  define('weight', 'last', {
+    seed: 1,
+    mode: 'normal',
+    steps: [{ type: 'createBoxer', style: 'fighter' }, { type: 'next' }],
+    until: { phase: 'weightClass' },
+    last: (view) => ({ mode: view.mode, name: view.boxer.name, style: view.boxer.style, weightClass: 'welter', gym: 'town', seniors: [] }),
+    expect: (view) => {
+      const welter = view.choices.filter((c) => c.key === 'welter')[0];
+      const primary = view.choices.filter((c) => c.fit)[0];
+      return (view.choices.length === 4 && !!welter && welter.fit && primary && primary.key !== 'welter') || 'ウェルター級が、主ボタンでない適性のカードではありません';
+    },
+  });
 
   // プロ転向のとき（いまの階級はライト級。変えられる残りは上限のまま。カード4枚）
   define('classchange', null, {
@@ -493,6 +516,31 @@
       return true;
     },
   });
+  // 「前回と同じ設定で」で始めたゲーム（T-309。data.last）：seniors:full と同じ20人で、選んでいない（合計は0のまま）。
+  // 前回連れていった先輩は1人目（8文字の名前の環太平洋王者）と3人目と、もう保存にいない人（消えた先輩。印は付かない）
+  const LAST_GONE_SENIOR = 'gone-senior';
+  define('seniors', 'last', {
+    seed: 1,
+    mode: 'normal',
+    saved: () => seniorRecords(Dopa.config.storage.maxBoxers),
+    steps: SETUP_SENIORS,
+    until: { phase: 'seniors' },
+    last: (view) => ({
+      mode: view.mode,
+      name: view.boxer.name,
+      style: view.boxer.style,
+      weightClass: view.boxer.weightClass,
+      gym: 'town',
+      seniors: [view.choices[0].id, view.choices[2].id, LAST_GONE_SENIOR],
+    }),
+    expect: (view) => {
+      const max = Dopa.config.storage.maxBoxers;
+      if (view.choices.length !== max) return '保存した選手が ' + view.choices.length + '人（狙いは ' + max + '人）';
+      if (Array.from(view.choices[0].name).length !== Dopa.config.create.nameMaxLength) return '1人目が8文字の名前ではありません';
+      if (view.choices.some((c) => c.id === LAST_GONE_SENIOR)) return '消えた先輩の id が保存にいます';
+      return true;
+    },
+  });
 
   // ---- ジム選択 gym・序列の発表 gymrank（T-207）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
@@ -557,6 +605,20 @@
       if (keys !== 'nomad,rich,town') return '候補が ' + keys + '（狙いは町ジム・金満ジム・出稽古ジム）';
       if (!gymOf(view, 'town').needsConfirm || !gymOf(view, 'rich').needsConfirm) return '町ジムか金満ジムに確認が要りません';
       return gymOf(view, 'nomad').needsConfirm ? '出稽古ジムに確認が要ります' : true;
+    },
+  });
+  // 「前回と同じ設定で」で始めたゲーム（T-309。data.last）：gym と同じ候補で、前回のジムの種類が根性ジム（主ボタンでない、
+  // 確認の要らないカード）。2回押しの構えはない
+  define('gym', 'last', {
+    seed: GYM_TOWN_RICH.seed,
+    mode: 'normal',
+    steps: toGym(GYM_TOWN_RICH.weightClass),
+    until: { phase: 'gym' },
+    last: (view) => ({ mode: view.mode, name: view.boxer.name, style: view.boxer.style, weightClass: view.boxer.weightClass, gym: 'spirit', seniors: [] }),
+    expect: (view) => {
+      const town = expectTownRich(view);
+      if (town !== true) return town;
+      return gymOf(view, 'spirit').needsConfirm ? '根性ジムに確認が要ります' : true;
     },
   });
 

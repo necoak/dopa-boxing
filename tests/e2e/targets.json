@@ -40,6 +40,10 @@
   "preset": "single"
  },
  {
+  "screen": "weight",
+  "preset": "last"
+ },
+ {
   "screen": "classchange",
   "preset": null
  },
@@ -60,6 +64,10 @@
   "preset": "full"
  },
  {
+  "screen": "seniors",
+  "preset": "last"
+ },
+ {
   "screen": "gym",
   "preset": null
  },
@@ -74,6 +82,10 @@
  {
   "screen": "gym",
   "preset": "town-confirm"
+ },
+ {
+  "screen": "gym",
+  "preset": "last"
  },
  {
   "screen": "gymrank",

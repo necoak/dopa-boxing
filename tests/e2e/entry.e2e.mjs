@@ -2,7 +2,8 @@
 // - ?screen= なしで開くと title が出る。知らない ?screen=zzz は title を出して #app[data-screen-unknown="zzz"] を立てる
 // - タイトルのボタン：「はじめる」はモード選択（mode）へ移る（T-203）。「選手名鑑」は選手名鑑（book）へ移る（T-216。名鑑の中の動きは
 //   flow.e2e.mjs の flow book が見る）。「遊び方」は遊び方（howto）へ移る（T-217。中の動きは flow.e2e.mjs の flow howto が見る）。
-//   ほかのボタンはまだ行き先がなく、押しても画面は変わらない（前回と同じ設定では M3）。
+//   見本 title:returning の「前回と同じ設定で」は、ページのメモリに前回の設定がないので「はじめる」と同じ mode へ移る（T-309。D-092・D-093。
+//   前回の設定があるときの動きは last.e2e.mjs が見る）。ほかのボタンは押しても画面は変わらない。
 //   どれも例外も console.error も出ない
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る）
 import { test } from '@e2e-dev/web';
@@ -56,9 +57,10 @@ test('entry unknown screen', async ({ app, browser }) => {
   expect([...r.problems, ...net]).toEqual([]);
 });
 
-// 「はじめる」は mode へ、「選手名鑑」は book へ（T-216）、「遊び方」は howto へ移り（T-217）、ほかのボタンは押しても何も起きない。見本 returning で「前回と同じ設定で」も押す。
+// 「はじめる」は mode へ、「選手名鑑」は book へ（T-216）、「遊び方」は howto へ移り（T-217）、ほかのボタンは押しても何も起きない。
+// 見本 returning で「前回と同じ設定で」も押す（ページのメモリに前回の設定がないので mode へ。T-309）。
 // ボタンごとに開き直す（押す順に左右されない）。「はじめる」の先の流れは flow.e2e.mjs が見る
-const MOVES = { はじめる: 'mode', 選手名鑑: 'book', 遊び方: 'howto' };
+const MOVES = { はじめる: 'mode', 選手名鑑: 'book', 遊び方: 'howto', 前回と同じ設定で: 'mode' };
 for (const t of [{ name: 'entry title buttons', query: 'screen=title' }, { name: 'entry title-returning buttons', query: 'screen=title&preset=returning' }]) {
   test(t.name, async ({ app, browser, screen }) => {
     const net = await guard(browser);

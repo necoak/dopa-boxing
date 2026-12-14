@@ -144,4 +144,23 @@
     const shown = !!ctx.root.querySelector('[data-action="back"]');
     return hasBack === shown || '戻るの有無が出せる操作と違います（back ' + hasBack + '・出ている ' + shown + '）';
   }, { screen: 'gym' });
+
+  // 「前回」の印（T-309）：data.last があるときだけ、前回と同じ種類のジムのカードに印（候補に出なかった種類には付けない）。
+  // 印のカードは構えた状態にしない（見本 last は構えなし）。札はほかのカード・説明の行・カードの中の文字に重ならない
+  ui.registerSelfTest('ジム選択：「前回」の印は前回と同じ種類のジムのカードだけ（構えない）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const last = data.last || null;
+    const want = [];
+    if (last) for (const c of data.view.choices) if (c.key === last.gym && ui.game.find(data, (a) => a.type === 'chooseGym' && a.gym === c.key)) want.push(c.key);
+    if ((ctx.params && ctx.params.preset) === 'last') {
+      if (want.length !== 1) return '見本 last なのに印を付けるジムが ' + want.length + '枚';
+      if (ctx.root.querySelector('[data-armed]')) return '見本 last で構えたカードがあります';
+    } else if (last) return '見本 last でないのに data.last があります';
+    const cards = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-gym]'));
+    const others = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-lead], [data-action="back"]'));
+    const armed = data.draft && data.draft.armed;
+    const bad = ui.lastMarkProblems(cards.filter((n) => n.getAttribute('data-gym') !== armed), (n) => n.getAttribute('data-gym'), want.filter((k) => k !== armed), others);
+    return bad.length ? bad.join(' / ') : { ok: true, detail: want.length ? '印 ' + want.join(',') : '印なし（data.last なし）' };
+  }, { screen: 'gym' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

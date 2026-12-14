@@ -119,4 +119,25 @@
     if (ctx.root.querySelector('[data-total]')) return '0人なのに合計が出ています';
     return { ok: true, detail: text(empty) };
   }, { screen: 'seniors' });
+
+  // 「前回」の印（T-309）：data.last があるときだけ、前回連れていった先輩のうち、いまの候補にいる人のカードに印（消えた先輩には
+  // 付けない）。印のカードは選んだ状態にしない（見本 last は選びかけなし。合計は0のまま）。札はカードの中の文字に重ならない
+  ui.registerSelfTest('先輩選択：「前回」の印は前回の先輩のカードだけ（選んだ状態にしない）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const last = data.last || null;
+    const ids = last && Array.isArray(last.seniors) ? last.seniors : [];
+    const want = data.view.choices.filter((c) => ids.indexOf(c.id) >= 0).map((c) => c.id);
+    if ((ctx.params && ctx.params.preset) === 'last') {
+      if (want.length < 1) return '見本 last なのに印を付ける先輩がいません';
+      if (want.length === ids.length) return '見本 last に、消えた先輩（いまの候補にいない id）がありません';
+      if (ctx.root.querySelector('[data-senior][data-selected]')) return '見本 last で選んだカードがあります';
+      if (text(ctx.root.querySelector('[data-total]')) !== pct(0)) return '見本 last の合計が ' + text(ctx.root.querySelector('[data-total]'));
+    } else if (last) return '見本 last でないのに data.last があります';
+    const cards = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-senior]'));
+    // 選びかけの印は選んだ人だけに付く（印のカードは選びかけに入れない）。見本 three などの選びかけは別の項目が見る
+    const draft = data.draft && Array.isArray(data.draft.ids) ? data.draft.ids : [];
+    const bad = ui.lastMarkProblems(cards.filter((n) => draft.indexOf(n.getAttribute('data-senior')) < 0), (n) => n.getAttribute('data-senior'), want.filter((id) => draft.indexOf(id) < 0), []);
+    return bad.length ? bad.join(' / ') : { ok: true, detail: want.length ? '印 ' + want.length + '人（前回の ' + ids.length + '人のうち）' : '印なし（data.last なし）' };
+  }, { screen: 'seniors' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

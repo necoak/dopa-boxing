@@ -5,6 +5,10 @@
 // 適性の階級には「適性」の印。適性でない階級には「減量」「増量」の札と、ずれのペナルティ（何に何倍効くか）。
 // - 主ボタンは適性階級のカード（2つあるときは軽いほう）。カードを押すと chooseWeightClass をかけて次の局面（先輩選択）へ
 // - 「戻る」は画面の上の行で、back をかけて選手作成（抽選の結果）へ
+// - 「前回と同じ設定で」で始めたゲーム（data.last。T-309）では、前回の階級のカードに「前回」の印（data-last と、カードの上の縁に
+//   重ねた札）。印を付けるカードは Dopa.ui.game.lastMarks(data) が決める（選べない階級には付けない）。選ぶのはプレイヤー
+//   （印のカードを主ボタンにも、選んだ状態にもしない）。札はカードの外側の余白（カードの間の隙間と上の余白）に置くので、
+//   カードの高さと並びは変わらない
 //
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 // 出す値は view.choices と config から取る（画面で計算し直さない）。3つの違いの列の名前と順は config.weightClassTraits
@@ -113,6 +117,8 @@
     // 出せる操作（actions）にある階級だけ。主ボタンは適性のうち最初（軽い順なので軽いほう）
     const choices = view.choices.filter((c) => game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key));
     const primary = choices.filter((c) => c.fit)[0] || null;
+    // 「前回」の印（T-309）。data.last のないゲームと見本では空
+    const marks = game.lastMarks(data);
 
     const list = el('div', { class: 'wc-list' }, [columns(config)]);
     for (const c of choices) {
@@ -120,7 +126,14 @@
       const attrs = { type: 'button', class: 'wc-card' + (c.fit ? ' wc-card-fit' : '') + (c === primary ? ' wc-card-primary' : ''), 'data-weight': c.key, 'data-diff': String(c.diff) };
       if (c.fit) attrs['data-fit'] = '';
       if (c === primary) attrs['data-primary'] = '';
-      const card = el('button', attrs, cardBody(config, c, { kg: true }));
+      const marked = marks.indexOf(c.key) >= 0;
+      if (marked) {
+        attrs['data-last'] = '';
+        attrs.class += ' wc-card-last';
+      }
+      const body = cardBody(config, c, { kg: true });
+      if (marked) body.push(el('span', { class: 'last-mark wc-last-mark', 'data-last-mark': '', 'data-nowrap': '', text: '前回' }));
+      const card = el('button', attrs, body);
       card.addEventListener('click', () => game.act(data, action));
       list.appendChild(card);
     }

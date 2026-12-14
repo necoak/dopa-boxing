@@ -7,6 +7,9 @@
 // - 合計は、選んでいる組を chooseSeniors に試しにかけた先の view.seniorBonus（game.preview。docs/api.md 7節 E3）。画面で足したり上限をかけたりしない
 // - 主ボタン：選んでいなければ「先輩なしで進む」、選んでいれば「先輩N人と進む」。押すと chooseSeniors をかけて次の局面（ジム選択）へ
 // - 「戻る」は back をかけて階級選択へ
+// - 「前回と同じ設定で」で始めたゲーム（data.last。T-309）では、前回連れていった先輩のカードに「前回」の印（data-last と、
+//   スタイル・階級の行の右端の札）。印を付けるカードは Dopa.ui.game.lastMarks(data) が決める（消えた先輩には付けない）。
+//   選ぶのはプレイヤー（印のカードを選んだ状態にしない。合計も変えない）。札はスタイル・階級の行の高さに収め、カードの高さを変えない
 // - 保存した選手が0人でも出す（飛ばさない）。そのときは先輩がまだいないことの1行と、主ボタン「先輩なしで進む」だけ
 // - 選びかけは画面だけが持つ（エンジンには主ボタンで初めて渡す）。game.memo('seniors') に控え、ジム選択から戻ってきたときに出し直す。
 //   見本は data.draft.ids から始める（src/ui/presets.js の seniors:three）
@@ -69,8 +72,8 @@
 
   ui.seniorCard = { bestOf: bestOf, recordText: recordText, percent: percent, perkOf: perkOf, affinityOf: affinityOf, primaryText: primaryText };
 
-  // カード1枚
-  function card(config, choice) {
+  // カード1枚。marked なら「前回」の印（T-309）
+  function card(config, choice, marked) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const best = bestOf(config, choice.bestTitle, choice.bestTitleLabel);
@@ -87,7 +90,13 @@
 
     const styleDef = findKey(config.styles, choice.style);
     const classDef = findKey(config.weightClasses, choice.weightClass);
-    const meta = el('span', { class: 'sn-meta', 'data-meta': '', 'data-nowrap': '', text: (styleDef ? styleDef.label : choice.style) + '・' + (classDef ? classDef.label : choice.weightClass) });
+    const metaText = (styleDef ? styleDef.label : choice.style) + '・' + (classDef ? classDef.label : choice.weightClass);
+    const meta = marked
+      ? el('span', { class: 'sn-meta sn-meta-last' }, [
+          el('span', { class: 'sn-meta-text', 'data-meta': '', 'data-nowrap': '', text: metaText }),
+          el('span', { class: 'last-mark sn-last-mark', 'data-last-mark': '', 'data-nowrap': '', text: '前回' }),
+        ])
+      : el('span', { class: 'sn-meta', 'data-meta': '', 'data-nowrap': '', text: metaText });
 
     const fact = (name, value, attrs) =>
       el('span', { class: 'sn-fact' }, [label(name, { class: 'sn-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'sn-fact-value', 'data-nowrap': '', text: value }, attrs))]);
@@ -117,6 +126,7 @@
 
     const attrs = { type: 'button', class: 'sn-card' + (best.champion ? ' sn-card-champion' : ''), 'data-senior': choice.id, 'aria-pressed': 'false' };
     if (best.champion) attrs['data-champion'] = '';
+    if (marked) attrs['data-last'] = '';
     return el('button', attrs, [top, meta, facts, perks, bonus]);
   }
 
@@ -140,6 +150,8 @@
     // 選ぶ操作（出せる操作にあるときだけ主ボタンを働かせる）
     const choose = game.find(data, (a) => a.type === 'chooseSeniors');
     const choices = view.choices;
+    // 「前回」の印（T-309）。data.last のないゲームと見本では空
+    const marks = game.lastMarks(data);
     const known = {};
     for (const c of choices) known[c.id] = true;
 
@@ -161,7 +173,7 @@
     if (choices.length) {
       const list = el('div', { class: 'seniors-list scroll', 'data-list': '' });
       for (const c of choices) {
-        const node = card(config, c);
+        const node = card(config, c, marks.indexOf(c.id) >= 0);
         node.addEventListener('click', () => toggle(c.id));
         cards.push(node);
         list.appendChild(node);

@@ -122,4 +122,24 @@
     if (ctx.root.querySelector('[data-confirm]')) return '2回押しのボタンがあります（階級選択は取り返せる）';
     return { ok: true, detail: '主ボタンは ' + want.label };
   }, { screen: 'weight' });
+
+  // 「前回」の印（T-309）：data.last があるときだけ、前回の階級のカード1枚に印（選べない階級には付けない）。主ボタンは適性の
+  // 軽いほうのまま（印で主ボタンを動かさない）。札はほかのカード・列の見出し・カードの中の文字に重ならない。見本 last では印が1枚
+  ui.registerSelfTest('階級選択：「前回」の印は前回の階級のカードだけ（選んだ状態にしない）', function (ctx) {
+    const data = ui.game.current();
+    const view = viewOf();
+    if (!view || !data) return '画面の状態が読めません';
+    const last = data.last || null;
+    const want = [];
+    if (last) for (const c of view.choices) if (c.key === last.weightClass && ui.game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key)) want.push(c.key);
+    if ((ctx.params && ctx.params.preset) === 'last' && want.length !== 1) return '見本 last なのに印を付ける階級が ' + want.length + '枚';
+    if ((ctx.params && ctx.params.preset) !== 'last' && last) return '見本 last でないのに data.last があります';
+    const cards = cardsOf(ctx.root);
+    const others = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-column], [data-height], [data-reach]'));
+    const bad = ui.lastMarkProblems(cards, (n) => n.getAttribute('data-weight'), want, others);
+    const primary = ctx.root.querySelector('[data-primary]');
+    const fit = view.choices.filter((c) => c.fit && ui.game.find(data, (a) => a.type === 'chooseWeightClass' && a.weightClass === c.key))[0];
+    if (fit && (!primary || primary.getAttribute('data-weight') !== fit.key)) bad.push('主ボタンが適性の軽いほうではありません');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: want.length ? '印 ' + want.join(',') : '印なし（data.last なし）' };
+  }, { screen: 'weight' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

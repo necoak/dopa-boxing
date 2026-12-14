@@ -14,6 +14,9 @@
 //               begin が保存（Dopa.ui.storage.load）を読んで入れる（T-302。読めないときは空の配列）
 //   - saveStatus : （あれば）局面 result に着いたときの保存の結果（'saved' / 'seed' / 'failed'。保存しなかったら null）。T-302。
 //               act・proceed が次の画面の data へ持ち越す（honor → result）
+//   - last    : （あれば）前回の設定（{ mode, name, style, weightClass, gym, seniors }。T-309）。game.beginLast で始めたゲームだけが持ち、
+//               act・proceed が次の画面の data へ持ち越す。階級選択・先輩選択・ジム選択が「前回」の印を付けるのに読む（game.lastMarks）。
+//               見本は書き付けの last で渡す（src/ui/presets.js）
 //   作るのは game.frame(state, events)。見本も同じ形で作る（T-204 の見本の仕組みはこれに合わせる）。
 //
 // 画面からの進め方
@@ -35,7 +38,15 @@
 //   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
 //   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）。
 //                                   保存した選手（Dopa.ui.storage.load の records）を create の saved と data.saved に渡す（T-302）
-//   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）
+//   Dopa.ui.game.beginLast(last)    「前回と同じ設定で」（T-309）。新しいシードと保存した選手（begin と同じ）でゲームを作り、
+//                                   chooseMode（last.mode）と createBoxer（last.name・last.style）をかけて、抽選の結果（局面 created）の画面へ。
+//                                   data.last に last を入れる。last が null・形が違う（Dopa.ui.storage.cleanLast が null）・操作が rejected の
+//                                   ときは begin() と同じ（mode の画面。例外も console.error も出さない。D-092・D-093）
+//   Dopa.ui.game.lastOf(view)       その view から前回の設定（last の形）を作る（T-309。chooseGym のあとの view。作れなければ null）
+//   Dopa.ui.game.lastMarks(data)    その data の画面で「前回」の印を付けるカードのキーの配列（T-309。weightClass は階級のキー、
+//                                   seniors は先輩の id、gym はジムの種類のキー。data.last がない・ほかの局面なら []）
+//   Dopa.ui.game.titleData()        タイトルの data（{ hasLast }。Dopa.ui.storage.readLast() が読めたときだけ hasLast が真。T-309）
+//   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）。前回の設定を読んで描く（titleData。T-309）
 //   Dopa.ui.game.openOutside(name, data)  エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を開く（タイトルの「選手名鑑」「遊び方」）。
 //                                   data を省けば既定の状態（def.data）。渡せばそれで開く（T-302。タイトルの「選手名鑑」は保存を読んだ data）。
 //                                   toTitle と同じく、エンジンの状態を手放し、起動が立てた目印を外してから開く
@@ -59,6 +70,11 @@
 // ドクターストップの寄り道（practice → fight → injury）を挟んでも、局面に着いた act のあとで保存し、proceed は保存しない
 // （saveStatus を持ち越すだけ）。?screen= で開いた見本と既定の状態（live でない data）から局面 result に着いた操作では保存しない。
 // 同じ id は Dopa.ui.storage.add が二重に保存しない。localStorage には触らない（触るのは Dopa.ui.storage だけ）。
+//
+// 前回の設定を書く時（T-309。docs/api.md 8節「前回の設定を書く時」）：chooseGym が通った act のあと1回（ゲームを始めたとき）、
+// かける前の data が game.live のときだけ、その時の view から作った last（lastOf）を Dopa.ui.storage.writeLast に渡す。
+// ?screen= で開いた見本・既定の状態（gym:last など）からかけた chooseGym では書かない（saveOnResult と同じ決まり。D-092）。
+// 書く先は Dopa.ui.storage が URL で決める（何も付けない起動は本物、?screen= などはページのメモリ、?seed= は書かない。D-089）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -155,11 +171,12 @@
     doc.documentElement.removeAttribute('data-preset');
   }
 
-  // 前の data から次の data へ持ち越すもの（保存した選手 saved。T-206。保存の結果 saveStatus。T-302）
+  // 前の data から次の data へ持ち越すもの（保存した選手 saved。T-206。保存の結果 saveStatus。T-302。前回の設定 last。T-309）
   function carryOf(data) {
     const out = {};
     if (data && data.saved) out.saved = data.saved;
     if (data && data.saveStatus !== undefined) out.saveStatus = data.saveStatus;
+    if (data && data.last) out.last = data.last;
     return out;
   }
 
@@ -169,6 +186,7 @@
     const data = frame(state, events);
     if (carry && carry.saved) data.saved = carry.saved;
     if (carry && carry.saveStatus !== undefined) data.saveStatus = carry.saveStatus;
+    if (carry && carry.last) data.last = carry.last;
     if (opts && opts.draft) data.draft = opts.draft;
     moved.add(data);
     let name = (opts && opts.screen) || screenFor(state.phase);
@@ -210,10 +228,69 @@
     return ui.storage.add(record);
   }
 
+  // その view から前回の設定（docs/api.md 8節の last の形）を作る（T-309）。chooseGym のあとの view（選手・ジムが決まっている）。
+  // モードは view.mode、名前・スタイル・階級は view.boxer、ジムは種類のキー view.gym.key（ジムの名前ではない）、先輩は view.seniors の id。
+  // 作れなければ null
+  function lastOf(view) {
+    if (!view || !view.boxer || !view.gym) return null;
+    const seniors = [];
+    for (const s of view.seniors || []) if (s && typeof s.id === 'string') seniors.push(s.id);
+    return {
+      mode: view.mode,
+      name: view.boxer.name,
+      style: view.boxer.style,
+      weightClass: view.boxer.weightClass,
+      gym: view.gym.key,
+      seniors: seniors,
+    };
+  }
+
+  // chooseGym が通った act のあとに前回の設定を書く（T-309）。かける前の data が live のときだけ。書いたら writeLast の戻り値、
+  // 書かなかったら null
+  function writeLastOnStart(before, action, state) {
+    if (!action || action.type !== 'chooseGym') return null;
+    if (!moved.has(before)) return null; // ?screen= で開いた見本・既定の状態からは書かない
+    if (!ui.storage || typeof ui.storage.writeLast !== 'function') return null;
+    try {
+      const made = lastOf(engine().view(state));
+      return made ? ui.storage.writeLast(made) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // 「前回」の印を付けるカードのキー（T-309。docs/api.md 8節「「前回」の印」）。data.last があり、前回と同じものがいまの
+  // view.choices にあって、出せる操作（actions）にもあるときだけ。選んだ状態にするかどうかとは関係しない（選ぶのはプレイヤー）。
+  //   階級選択（weightClass）：last.weightClass の階級のキー（選べない階級には付けない）
+  //   先輩選択（seniors）：last.seniors の id のうち、いまの先輩の候補にいる人（消えた先輩には付けない）
+  //   ジム選択（gym）：last.gym の種類のキー（候補に出なかった種類には付けない）
+  // それ以外の局面と、data.last のない data は []
+  function lastMarks(data) {
+    const prev = data && data.last;
+    const view = data && data.view;
+    if (!prev || !view || !Array.isArray(view.choices)) return [];
+    const can = (test) => !!find(data, test);
+    const out = [];
+    if (view.phase === 'weightClass') {
+      for (const c of view.choices) {
+        if (c.key === prev.weightClass && can((a) => a.type === 'chooseWeightClass' && a.weightClass === c.key)) out.push(c.key);
+      }
+    } else if (view.phase === 'seniors') {
+      const ids = Array.isArray(prev.seniors) ? prev.seniors : [];
+      if (can((a) => a.type === 'chooseSeniors')) for (const c of view.choices) if (ids.indexOf(c.id) >= 0 && out.indexOf(c.id) < 0) out.push(c.id);
+    } else if (view.phase === 'gym') {
+      for (const c of view.choices) {
+        if (c.key === prev.gym && can((a) => a.type === 'chooseGym' && a.gym === c.key)) out.push(c.key);
+      }
+    }
+    return out;
+  }
+
   function act(data, action, opts) {
     const res = engine().apply(data.state, action);
     const rejected = rejectedOf(res.events);
     if (rejected) return { ok: false, reason: rejected.reason };
+    writeLastOnStart(data, action, res.state);
     const carry = carryOf(data);
     const status = saveOnResult(data, res.state);
     if (status !== null) carry.saveStatus = status;
@@ -269,11 +346,57 @@
     return go(engine().create({ seed: seedFor(false), saved: saved }), [], { saved: saved });
   }
 
+  // 前回の設定から始める（T-309。タイトルの「前回と同じ設定で」）。新しいシードと保存した選手（begin と同じ）でゲームを作り、
+  // 前回のモードを選び、前回の名前とスタイルで選手を作って、抽選の結果（局面 created）の画面へ。抽選は毎回やり直す（企画書3節）。
+  // last が null・形が違う・かけた操作が rejected のときは begin() と同じ（mode の画面。例外も console.error も出さない。D-092・D-093）
+  function beginLast(given) {
+    let clean = null;
+    try {
+      clean = ui.storage && typeof ui.storage.cleanLast === 'function' ? ui.storage.cleanLast(given) : null;
+    } catch (e) {
+      clean = null;
+    }
+    if (!clean) return begin();
+    const saved = savedRecords();
+    const e = engine();
+    let state = e.create({ seed: seedFor(false), saved: saved });
+    let events = [];
+    for (const action of [
+      { type: 'chooseMode', mode: clean.mode },
+      { type: 'createBoxer', name: clean.name, style: clean.style },
+    ]) {
+      const res = e.apply(state, action);
+      if (rejectedOf(res.events)) return begin();
+      state = res.state;
+      events = res.events;
+    }
+    if (state.phase !== 'created') return begin();
+    memos = Object.create(null);
+    // 抽選の結果から「戻る」で選手作成へ戻ったとき、前回の名前とスタイルを出し直す（screen-create.js の控え）
+    const create = memo('create');
+    create.name = clean.name;
+    create.style = clean.style;
+    return go(state, events, { saved: saved, last: clean });
+  }
+
+  // タイトルの data（T-309）。前回の設定が読めたときだけ hasLast が真（ボタン「前回と同じ設定で」が出る）。
+  // 読む先は Dopa.ui.storage が URL で決める（?seed= のページは読まないので出ない。D-089）
+  function titleData() {
+    let has = false;
+    try {
+      has = !!(ui.storage && typeof ui.storage.readLast === 'function' && ui.storage.readLast());
+    } catch (e) {
+      has = false;
+    }
+    return { hasLast: has };
+  }
+
   function toTitle() {
     last = null;
     memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
-    ui.open(TITLE);
+    if (!ui.hasScreen(TITLE)) throw new Error('画面が登録されていません: ' + TITLE);
+    ui.show(TITLE, titleData(), null);
   }
 
   // エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を開く。タイトルの「選手名鑑」「遊び方」から来る。
@@ -300,6 +423,10 @@
     honorable: honorable,
     preview: preview,
     begin: begin,
+    beginLast: beginLast,
+    lastOf: lastOf,
+    lastMarks: lastMarks,
+    titleData: titleData,
     toTitle: toTitle,
     openOutside: openOutside,
     screenFor: screenFor,

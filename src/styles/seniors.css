@@ -182,6 +182,18 @@
   white-space: nowrap;
 }
 
+/* 「前回」の印（T-309。data.last のあるゲームだけ）：スタイル・階級の行の右端の札。行の高さ（13px × 1.35）に収め、カードの高さを変えない */
+.sn-meta-last {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.35;
+}
+
+.sn-meta-text { white-space: nowrap; }
+
+.sn-last-mark { flex: 0 0 auto; margin-left: auto; }
+
 .sn-facts {
   display: flex;
   flex-wrap: wrap;

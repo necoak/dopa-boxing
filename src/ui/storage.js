@@ -10,6 +10,8 @@
 //   Dopa.ui.storage.writeLast(last) -> 'saved' | 'seed' | 'failed' dopaken.v1.last に書く（使うのは T-309）
 //   Dopa.ui.storage.create(backend, opts) -> 上の5つの口を持つ入れ物（テストと、ページの入れ物を作るため）
 //   Dopa.ui.storage.kind() -> 'local' | 'memory' | 'seed'          ページの入れ物がいま何を backend にしているか（D-089）
+//   Dopa.ui.storage.cleanLast(last) -> last | null                 last の形が正しければその写し、違えば null（T-309。
+//                                                                  readLast・writeLast と同じ検査。進行の game.beginLast が使う。読み書きはしない）
 //
 // ページの入れ物（Dopa.ui.storage）が読み書きする先は URL の引数で決める（D-089。docs/decisions.md）
 //   - URL に ?seed=・?screen=・?preset=・?selftest のどれも付かない本物の起動だけが、本物の localStorage を読み書きする（'local'）
@@ -250,4 +252,12 @@
   ui.storage = create(pageBackend, { noSave: () => kind() === 'seed' });
   // いまの backend の選び方（'local'・'memory'・'seed'）。テストと自己テストが見る
   ui.storage.kind = kind;
+  // last の形の検査（T-309）。readLast・writeLast と同じもの。読み書きはしない（game.beginLast が「形が違う」を見る）
+  ui.storage.cleanLast = function (last) {
+    try {
+      return cleanLast(last);
+    } catch (e) {
+      return null;
+    }
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

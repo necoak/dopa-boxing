@@ -35,6 +35,7 @@ const RETIRE_SEED = 1;
 const STOP_SEED = 9;
 const KEY = 'dopaken.v1';
 const BAK = 'dopaken.v1.bak';
+const LAST = 'dopaken.v1.last'; // 前回の設定（T-309。chooseGym のあとに書く。中身は last.e2e.mjs が見る）
 const MAX_STEPS = 400;
 const WAIT_MS = 5_000;
 
@@ -215,7 +216,8 @@ test('storage round trip', { timeout: 180_000 }, async ({ app, browser }) => {
   const id = r.boxerId;
   const name = r.boxerName;
   expect.soft(await realIds(browser), `${where}：結果カードに着いたあとの本物の ${KEY}`).toEqual({ ids: [id], broken: 0, createdAt: [true] });
-  expect.soft(Object.keys(await realStorage(browser)), `${where}：本物の localStorage のキー`).toEqual([KEY]);
+  // 本物の localStorage のキーは、名鑑の dopaken.v1 と、chooseGym のあとに書く前回の設定 dopaken.v1.last（T-309）だけ
+  expect.soft(Object.keys(await realStorage(browser)).sort(), `${where}：本物の localStorage のキー`).toEqual([KEY, LAST].sort());
 
   // タイトル →「選手名鑑」にその選手
   const t1 = await tap(browser, '#app [data-action="title"]:not([data-primary])', `${where}：結果カードの「タイトルへ」`);
@@ -496,7 +498,8 @@ test('storage once doctor stop', { timeout: 180_000 }, async ({ app, browser }) 
   expect.soft({ screen: r.screen, ending: r.ending, resultSaved: r.resultSaved, saveStatus: r.saveStatus, note: r.note }, `${where}：結果カード`).toEqual({
     screen: 'result', ending: 'doctorStop', resultSaved: 'no', saveStatus: null, note: null,
   });
-  expect.soft({ ...(await saves(browser)), storage: await realStorage(browser) }, `${where}：保存しない`).toEqual({ adds: [], writes: 0, storage: {} });
+  // 名鑑（dopaken.v1）には書かない。ゲームを始めたとき（chooseGym のあと）の前回の設定 dopaken.v1.last だけがある（T-309）
+  expect.soft({ ...(await saves(browser)), keys: Object.keys(await realStorage(browser)) }, `${where}：保存しない`).toEqual({ adds: [], writes: 0, keys: [LAST] });
   expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
 });
 

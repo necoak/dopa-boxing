@@ -12,6 +12,10 @@
 //   いちばん下で主ボタン（data-primary）。ほかのカードは view.choices の順で上に並べる
 // - 決めると chooseGym をかけて、序列のあるジムは序列の発表（gymrank）、ないジムは次の局面へ（進行が局面で画面を選ぶ）
 // - 「戻る」は back をかけて先輩選択へ（1期目が始まったら back がないので出ない）
+// - 「前回と同じ設定で」で始めたゲーム（data.last。T-309）では、前回と同じ種類のジムのカードに「前回」の印（data-last と、カードの
+//   上の縁に重ねた札）。印を付けるカードは Dopa.ui.game.lastMarks(data) が決める（候補に出なかった種類には付けない）。
+//   選ぶのはプレイヤー（印のカードを構えた状態にしない。主ボタンの決め方も変えない）。札はカードの外側の余白に置くので、
+//   カードの高さと並びは変わらない
 //
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 // gym:confirm は data.draft.armed（構えたカードのジムのキー）から始める。
@@ -142,10 +146,19 @@
 
     const list = el('div', { class: 'gy-list', 'data-list': '' });
     const byKey = {};
+    // 「前回」の印（T-309）。data.last のないゲームと見本では空
+    const marks = game.lastMarks(data);
     for (const c of ordered) {
       const attrs = { type: 'button', class: 'gy-card gy-card-' + c.key, 'data-gym': c.key, 'data-action': 'chooseGym' };
       if (c === bottom) attrs['data-primary'] = '';
-      const card = el('button', attrs, cardBody(config, c, max));
+      const marked = marks.indexOf(c.key) >= 0;
+      if (marked) {
+        attrs['data-last'] = '';
+        attrs.class += ' gy-card-last';
+      }
+      const body = cardBody(config, c, max);
+      if (marked) body.push(el('span', { class: 'last-mark gy-last-mark', 'data-last-mark': '', 'data-nowrap': '', text: '前回' }));
+      const card = el('button', attrs, body);
       const line = card.querySelector('[data-confirm-text]');
       if (line) notes.push(line);
       const action = game.find(data, (a) => a.type === 'chooseGym' && a.gym === c.key);
