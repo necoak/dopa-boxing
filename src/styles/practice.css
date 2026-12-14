@@ -292,10 +292,12 @@
   color: var(--ink-weak);
   font-size: var(--fs-min);
   line-height: 1.25;
-  /* 語の切れ目で折る（収まらない語は途中でも折る） */
-  word-break: auto-phrase;
+  /* 語の切れ目で折る（T-406：画面が指標名を語のまとまりの箱 .pr-metric-phrase に分け、箱と箱のあいだでだけ折る。
+     箱が1行の幅より長いときだけ箱の中で折れる） */
   overflow-wrap: anywhere;
 }
+.pr-metric-words { min-width: 0; max-width: 100%; }
+.pr-metric-phrase { display: inline-block; max-width: 100%; }
 
 .pr-metric {
   font-size: 20px;
@@ -356,6 +358,123 @@
 .pr-tier-dopa .pr-metric,
 .pr-tier-dopa .pr-growth,
 .pr-tier-dopa .pr-mark { color: #f4c14a; }
+
+/* ---- リールの絵柄（T-406。企画書2節「格が上がるほどグローブの数や光、炎が増える」、18節「絵柄は CSS と SVG」）----
+   止まったリールの窓の奥（文字の下）に敷く飾り（src/ui/screen-practice.js の reelArt）。部品はどの格にも全部あり、
+   どれを見せるかと色は、ここで役の格のキー（.pr-reel の data-tier）だけで決める。
+     伸びなし：中身のないグローブの輪郭が右に1つ（灰）
+     小：グローブ1つ（右下）　中：左右に1つずつ（青）　大：左右に2つずつ（赤）
+     特大：左右に2つずつ（白）と光の筋　超特大：左右に3つずつ（金）と光の筋と下の縁の炎
+     ドパ級：左右に3つずつ（金）と強い光の筋と大きな炎と上の角の星
+   絵は窓の中に収め（大きさと位置は変えない）、文字の下に描く（窓を isolation で重なりの単位にし、絵を z-index -1 に）。
+   炎と光の上の文字は、縁取りの影で読めるようにする */
+.pr-reel-window { position: relative; isolation: isolate; }
+
+.pr-reel-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.pr-reel-art svg { position: absolute; display: none; overflow: hidden; }
+.pr-art-glove { display: none; }
+
+/* グローブの列（左右の下の角。下から1つ目・2つ目・3つ目。右の列は左右を返す） */
+.pr-art-gloves { bottom: 2px; width: 12px; height: 43.5px; }
+.pr-art-left { left: 2px; }
+.pr-art-right { right: 2px; transform: scaleX(-1); }
+
+.pr-art-mitt,
+.pr-art-thumb,
+.pr-art-cuff { fill: var(--art-glove); stroke: var(--art-edge); stroke-width: 1; stroke-linejoin: round; }
+.pr-art-cuff { fill: var(--art-cuff); }
+.pr-art-knuckle,
+.pr-art-band { fill: none; stroke: var(--art-line); stroke-width: 1.2; stroke-linecap: round; }
+
+/* 下の縁の炎（超特大以上） */
+.pr-art-flames { left: 0; bottom: 0; width: 100%; height: 16px; }
+.pr-art-flame-outer { fill: #e0541a; }
+.pr-art-flame-inner { fill: #f4a51c; }
+
+/* 上の左右の角の星（ドパ級） */
+.pr-art-stars { display: none; }
+.pr-art-star { top: 3px; width: 10px; height: 10px; fill: #fff3c4; }
+.pr-art-star:first-child { left: 3px; }
+.pr-art-star:last-child { right: 3px; }
+
+/* 伸びなし：中身のないグローブの輪郭（右に1つ） */
+.pr-reel[data-tier="none"] .pr-art-right,
+.pr-reel[data-tier="none"] .pr-art-right [data-art-glove="1"] { display: block; }
+.pr-reel[data-tier="none"] .pr-reel-art { --art-glove: none; --art-cuff: none; --art-edge: #a7afb9; --art-line: #a7afb9; }
+.pr-reel[data-tier="none"] .pr-art-glove path { stroke-dasharray: 2 1.5; }
+
+/* 小：グローブ1つ（右下） */
+.pr-reel[data-tier="small"] .pr-art-right,
+.pr-reel[data-tier="small"] .pr-art-right [data-art-glove="1"] { display: block; }
+.pr-reel[data-tier="small"] .pr-reel-art { --art-glove: #e8a0ac; --art-cuff: #ffffff; --art-edge: #c46a7b; --art-line: #c46a7b; }
+
+/* 中：左右に1つずつ（青） */
+.pr-reel[data-tier="mid"] .pr-art-gloves,
+.pr-reel[data-tier="mid"] [data-art-glove="1"] { display: block; }
+.pr-reel[data-tier="mid"] .pr-reel-art { --art-glove: #6f9bd2; --art-cuff: #ffffff; --art-edge: #2f5f9c; --art-line: #2f5f9c; }
+
+/* 大：左右に2つずつ（赤） */
+.pr-reel[data-tier="big"] .pr-art-gloves,
+.pr-reel[data-tier="big"] [data-art-glove="1"],
+.pr-reel[data-tier="big"] [data-art-glove="2"] { display: block; }
+.pr-reel[data-tier="big"] .pr-reel-art { --art-glove: #e0566f; --art-cuff: #ffffff; --art-edge: #9c2238; --art-line: #9c2238; }
+
+/* 特大：左右に2つずつ（白）と光の筋 */
+.pr-reel[data-tier="huge"] .pr-art-gloves,
+.pr-reel[data-tier="huge"] [data-art-glove="1"],
+.pr-reel[data-tier="huge"] [data-art-glove="2"] { display: block; }
+.pr-reel[data-tier="huge"] .pr-reel-art {
+  --art-glove: #ffffff; --art-cuff: #ffd27a; --art-edge: #8f1d33; --art-line: #c0304a;
+  background-image:
+    radial-gradient(circle at 50% 58%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 62%),
+    repeating-conic-gradient(from 0deg at 50% 58%, rgba(255, 255, 255, 0.2) 0deg 9deg, rgba(255, 255, 255, 0) 9deg 22.5deg);
+}
+
+/* 超特大：左右に3つずつ（金）と光の筋と下の縁の炎 */
+.pr-reel[data-tier="superHuge"] .pr-art-gloves,
+.pr-reel[data-tier="superHuge"] .pr-art-flames,
+.pr-reel[data-tier="superHuge"] .pr-art-glove { display: block; }
+.pr-reel[data-tier="superHuge"] .pr-reel-art {
+  --art-glove: #f4c14a; --art-cuff: #ffffff; --art-edge: #4a3003; --art-line: #7a5306;
+  background-image:
+    radial-gradient(circle at 50% 58%, rgba(255, 228, 150, 0.42), rgba(255, 228, 150, 0) 62%),
+    repeating-conic-gradient(from 0deg at 50% 58%, rgba(255, 214, 110, 0.3) 0deg 9deg, rgba(255, 214, 110, 0) 9deg 22.5deg);
+}
+
+/* ドパ級：左右に3つずつ（金）と強い光の筋と大きな炎と上の角の星 */
+.pr-reel[data-tier="dopa"] .pr-art-gloves,
+.pr-reel[data-tier="dopa"] .pr-art-flames,
+.pr-reel[data-tier="dopa"] .pr-art-star,
+.pr-reel[data-tier="dopa"] .pr-art-glove { display: block; }
+.pr-reel[data-tier="dopa"] .pr-art-stars { display: block; }
+.pr-reel[data-tier="dopa"] .pr-art-flames { height: 24px; }
+.pr-reel[data-tier="dopa"] .pr-art-flame-outer { fill: #d0261a; }
+.pr-reel[data-tier="dopa"] .pr-art-flame-inner { fill: #f4c14a; }
+.pr-reel[data-tier="dopa"] .pr-reel-art {
+  --art-glove: #f4c14a; --art-cuff: #1b2430; --art-edge: #fff3c4; --art-line: #7a5306;
+  background-image:
+    radial-gradient(circle at 50% 55%, rgba(244, 193, 74, 0.5), rgba(244, 193, 74, 0) 65%),
+    repeating-conic-gradient(from 0deg at 50% 55%, rgba(244, 193, 74, 0.42) 0deg 10deg, rgba(244, 193, 74, 0) 10deg 20deg);
+}
+
+/* 光の筋と炎の上の文字：縁取りの影で読めるようにする */
+.pr-reel[data-tier="huge"] .pr-metric,
+.pr-reel[data-tier="huge"] .pr-growth,
+.pr-reel[data-tier="superHuge"] .pr-metric,
+.pr-reel[data-tier="superHuge"] .pr-growth,
+.pr-reel[data-tier="dopa"] .pr-metric,
+.pr-reel[data-tier="dopa"] .pr-growth { text-shadow: 0 0 3px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.6); }
 
 /* 計測のない期（埋もれ・試合のない期。T-210）：計測の数字の代わりに役の格の名前（「伸びなし」の4文字が幅320でも収まる大きさ） */
 .pr-metric-tier { font-size: 16px; }
@@ -715,6 +834,8 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   .pr-band { padding-left: 8px; padding-right: 8px; }
   .pr-reel-row { gap: 2px; }
   .pr-reel-name { letter-spacing: -0.06em; }
+  /* 指標名（T-406）：いちばん長い語のまとまり（「サンドバッグ」の6字）が1行に入るよう、窓の左右の余白まで使い、字の間を少し詰める */
+  .pr-metric-label { margin-left: -2px; margin-right: -2px; letter-spacing: -0.06em; }
   .pr-zone-badge { padding: 0 2px; letter-spacing: -0.06em; }
   .pr-abilities {
     grid-template-columns: minmax(0, 1fr);

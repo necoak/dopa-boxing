@@ -17,7 +17,8 @@
 //     抽選の中身の文）と試合なし（「今期は試合なし」と理由）もここ（notices の説明）。なければ高さを取らない
 //   リール7本（.pr-reels）：並びは config.reelRows（上段4本・下段3本）。能力名は view.abilities の label
 //     - 止まったリール：その期の reelStopped の metric（小さな字の指標名 label、大きな字の計測 text、印 mark）と伸び growth。
-//       役の格（tier）ごとに色が違う（data-tier。絵の作り込みは M4）
+//       役の格（tier）ごとに色と絵柄が違う（data-tier。絵柄は T-406：窓の奥にグローブ・光の筋・炎・星。reelArt の説明）。
+//       指標名は語のまとまりの箱に分け、語の途中で折らない（T-406。metricPhrases の説明）
 //     - 計測のない期（埋もれ・試合のない期。metric.text が null。T-210）：計測の数字の代わりに役の格の名前（metric.tierLabel）。
 //       指標名の欄は metric.label（「自主練」）。data-no-metric（企画書 V6）
 //     - まだ止まっていないリール（イベントに reelStopped がない）：「？」
@@ -288,6 +289,95 @@
     return 'plain';
   }
 
+  // 指標名の折れ（T-406。持ち越しの2）：指標名（config.reelMetrics の label と「自主練」）を語のまとまりの箱（.pr-metric-phrase。
+  // 箱の中では折れない）に分け、箱と箱のあいだでだけ折れるようにする（「スパーの被弾/率」の1字残り、幅320の「サンドバッ/グ衝撃値」、
+  // word-break: auto-phrase の効かない WebKit の「パン/チ数」「有効/打率」を防ぐ）。言葉の表は持たず、字の種類（漢字・カタカナ・
+  // ひらがな・数字）の切れ目だけで分ける：
+  //   - ひらがな（「の」「が」、送りがな）と記号は前の箱に付ける（「スパーの」「疲労が」）
+  //   - 数字は次の字と同じ箱にする（「10秒間の」）
+  //   - 1字だけの漢字は、前がカタカナか漢字なら前の箱に付ける（「パンチ数」の「数」を1字で残さない）
+  //   - 漢字1字と送りがなの箱のあとの漢字は、同じ箱に付ける（「打ち込み」）
+  //   - それ以外の字の種類の切れ目で箱を分ける（「サンドバッグ｜衝撃値」「スパーの｜被弾率」「疲労が｜抜けるまで」）
+  // 箱が1行の幅より長いときだけ、箱の中で折れる（.pr-metric-phrase の max-width）。見せ方だけで、ゲームのルールは持たない
+  function charKind(ch, prev) {
+    if (ch === 'ー' || ch === '々') return prev || 'kanji';
+    if (/\p{Script=Han}/u.test(ch)) return 'kanji';
+    if (/\p{Script=Katakana}/u.test(ch)) return 'kata';
+    if (/\p{Script=Hiragana}/u.test(ch)) return 'hira';
+    if (/[0-9０-９A-Za-zＡ-Ｚａ-ｚ]/.test(ch)) return 'alnum';
+    return 'other';
+  }
+
+  function metricPhrases(text) {
+    const runs = [];
+    let prev = null;
+    for (const ch of Array.from(String(text || ''))) {
+      const kind = charKind(ch, prev);
+      if (runs.length && runs[runs.length - 1].kind === kind) runs[runs.length - 1].text += ch;
+      else runs.push({ kind: kind, text: ch });
+      prev = kind;
+    }
+    const units = [];
+    let glue = false;
+    for (const run of runs) {
+      const last = units[units.length - 1];
+      let join = false;
+      if (last) {
+        const lastRun = last.runs[last.runs.length - 1];
+        if (glue || run.kind === 'hira' || run.kind === 'other') join = true;
+        else if (run.kind === 'kanji' && Array.from(run.text).length === 1 && (lastRun.kind === 'kata' || lastRun.kind === 'kanji')) join = true;
+        else if (run.kind === 'kanji' && last.runs.length === 2 && last.runs[0].kind === 'kanji' && Array.from(last.runs[0].text).length === 1 && lastRun.kind === 'hira') join = true;
+      }
+      if (join) {
+        last.text += run.text;
+        last.runs.push(run);
+      } else units.push({ text: run.text, runs: [run] });
+      glue = run.kind === 'alnum';
+    }
+    return units.map((u) => u.text);
+  }
+
+  // 指標名の欄（.pr-metric-label。data-metric-label）。中に語のまとまりの箱を並べる（textContent は指標名のまま）
+  function metricLabel(text) {
+    const el = ui.parts.el;
+    const words = metricPhrases(text).map((part) => el('span', { class: 'pr-metric-phrase', 'data-phrase': '', text: part }));
+    return el('span', { class: 'pr-metric-label', 'data-metric-label': '' }, [el('span', { class: 'pr-metric-words' }, words)]);
+  }
+
+  // リールの絵柄（T-406。企画書2節「リールの絵柄は、役の格がひと目でわかる絵にする（格が上がるほどグローブの数や光、炎が増える）」、
+  // 18節「絵柄は CSS と SVG」）。止まったリールの窓の奥（文字の下）に敷く飾り。読み上げない。
+  // 部品は役の格によらず同じものを全部置き、どれを見せるか・色・大きさは CSS が役の格のキー（.pr-reel の data-tier）だけで決める
+  // （画面に格の表を持たない。src/styles/practice.css の「リールの絵柄」）。部品の目印：
+  //   data-reel-art（絵の入れ物。光の筋は入れ物の背景）・data-art-part="gloves-left" | "gloves-right"（左右のグローブの列。
+  //   下から data-art-glove="1"〜"3"）・"flames"（下の縁の炎）・"stars"（上の左右の角の星）
+  // HTML の解析に任せて SVG の名前空間に入れる（名前空間の URL を成果物に書かない。tools/check.mjs。screen-title.js のリングと同じ）。
+  // グローブは 16×18 の枠の中の、こぶし（上）・親指（左）・手首の帯（下）
+  const GLOVE_SHAPE =
+    '<path class="pr-art-mitt" d="M3 8C3 3.6 5.4 1 8.6 1C12 1 14 3.4 14 7V10.6C14 12 13 13 11.6 13H5.4C4 13 3 12 3 10.6Z"/>' +
+    '<path class="pr-art-thumb" d="M4.4 7.4C2.4 6.9 1 8.1 1 9.7C1 11.3 2.3 12.3 4 12.1Z"/>' +
+    '<path class="pr-art-knuckle" d="M6 5.2C7.8 4.3 10.4 4.4 12 5.6"/>' +
+    '<path class="pr-art-cuff" d="M4.5 13H12.5V16.3C12.5 16.7 12.2 17 11.8 17H5.2C4.8 17 4.5 16.7 4.5 16.3Z"/>' +
+    '<path class="pr-art-band" d="M4.5 15H12.5"/>';
+  const GLOVE_COLUMN = [1, 2, 3].map((n) => '<g class="pr-art-glove" data-art-glove="' + n + '" transform="translate(0 ' + (3 - n) * 20 + ')">' + GLOVE_SHAPE + '</g>').join('');
+  const SVG_ATTRS = ' aria-hidden="true" focusable="false"';
+  const STAR = '<svg class="pr-art-star" viewBox="0 0 10 10"' + SVG_ATTRS + '><path d="M5 0L6.2 3.8L10 5L6.2 6.2L5 10L3.8 6.2L0 5L3.8 3.8Z"/></svg>';
+  const ART_HTML =
+    '<span class="pr-reel-art" data-reel-art="" aria-hidden="true">' +
+    '<svg class="pr-art-flames" data-art-part="flames" viewBox="0 0 40 12" preserveAspectRatio="none"' + SVG_ATTRS + '>' +
+    '<path class="pr-art-flame-outer" d="M0 12V7C2 8 3 5.5 3 3.5C5 5.5 6 6.5 7 4.5C8 2.5 7 1 8 0C10 3 12 4 12 7C13 6 14 5 14 3C16 5 17 7 18 6C19 5 19 3 20 1.5C22 4 23 6 23 8C24 7 26 6 26 3C28 5 29 7 30 6C31 5 32 3 32 0.5C34 4 35 6 35 8C36 7 37 6 38 4C39 6 40 7 40 7.5V12Z"/>' +
+    '<path class="pr-art-flame-inner" d="M0 12V10C2 10 4 8.5 4.5 7C6 8.5 7 9 8.5 6C10 8 11 9 12.5 9C14 9 15 7.5 16 6C17.5 8 19 9 20.5 6.5C22 8.5 23.5 9.5 25 9C26.5 8.5 27 7 28 6C29.5 8.5 31 9 32.5 7C34 9 36 9.5 37 8C38 9 39 10 40 10V12Z"/>' +
+    '</svg>' +
+    '<span class="pr-art-stars" data-art-part="stars">' + STAR + STAR + '</span>' +
+    '<svg class="pr-art-gloves pr-art-left" data-art-part="gloves-left" viewBox="0 0 16 58"' + SVG_ATTRS + '>' + GLOVE_COLUMN + '</svg>' +
+    '<svg class="pr-art-gloves pr-art-right" data-art-part="gloves-right" viewBox="0 0 16 58"' + SVG_ATTRS + '>' + GLOVE_COLUMN + '</svg>' +
+    '</span>';
+
+  function reelArt() {
+    const holder = global.document.createElement('div');
+    holder.innerHTML = ART_HTML;
+    return holder.firstChild;
+  }
+
   // 回っているリール1本（T-401。演出の途中だけ）。計測・伸び・印・役の格は出さない（まだ止まっていない）
   function spinningReel(view, key) {
     const el = ui.parts.el;
@@ -316,7 +406,8 @@
       const noMetric = m.text === null || m.text === undefined;
       if (noMetric) attrs['data-no-metric'] = '';
       windowEl = el('div', { class: 'pr-reel-window' }, [
-        el('span', { class: 'pr-metric-label', 'data-metric-label': '', text: m.label || '' }),
+        reelArt(),
+        metricLabel(m.label || ''),
         noMetric
           ? el('span', { class: 'pr-metric pr-metric-tier', 'data-tier-label': '', 'data-nowrap': '', text: m.tierLabel || '' })
           : el('span', { class: 'pr-metric', 'data-metric': '', 'data-nowrap': '', text: m.text }),
