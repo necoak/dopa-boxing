@@ -121,6 +121,19 @@ failed: '保存できなかったため、名鑑に残らない',
 },
 
 unavailableLabel: 'ブラウザの保存が使えないため、選手を名鑑に残せない',
+
+
+deleteFailedLabel: '保存から消せなかったため、名鑑を開き直すとこの選手が戻る',
+};
+
+
+
+
+
+const sound = {
+label: '音と振動',
+states: { on: 'あり', off: 'なし' },
+initial: 'on',
 };
 
 
@@ -617,14 +630,16 @@ downRateMax: 0.25,
 
 
 
+
+
 results: [
-{ key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win' },
-{ key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win' },
-{ key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8, outcome: 'win' },
-{ key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0, outcome: 'draw' },
-{ key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2, outcome: 'loss' },
-{ key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0, outcome: 'loss' },
-{ key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0, outcome: 'loss' },
+{ key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win', ko: true },
+{ key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win', ko: true },
+{ key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8, outcome: 'win', ko: false },
+{ key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0, outcome: 'draw', ko: false },
+{ key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2, outcome: 'loss', ko: false },
+{ key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0, outcome: 'loss', ko: true },
+{ key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0, outcome: 'loss', ko: true },
 ],
 };
 
@@ -1015,6 +1030,7 @@ titles: [
 Dopa.config = {
 version,
 storage,
+sound,
 ranks,
 abilities,
 abilityKeys,

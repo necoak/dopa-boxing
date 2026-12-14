@@ -31,6 +31,19 @@
     },
     // 名鑑で、ブラウザの保存が使えないときの1行（名鑑の data-no-storage）
     unavailableLabel: 'ブラウザの保存が使えないため、選手を名鑑に残せない',
+    // 名鑑の「削除」で保存への書き込みが失敗したときの1行（docs/api.md 7節 E33。T-414。PO の決定 D-100 (5)。
+    // PM が決めた新しい言葉。D-104 (7)・D-105 (4)）。名鑑の data-delete-failed が出す
+    deleteFailedLabel: '保存から消せなかったため、名鑑を開き直すとこの選手が戻る',
+  };
+
+  // 音と振動の設定（企画書18節「実装方針とMVPスコープ」の dopaken.v1.sound。docs/api.md 7節 E32。T-414。PO の決定 D-100 (2)(3)。
+  // 言葉は PM が決めた。D-104 (7)・D-105 (4)）。label は設定の名前（タイトルの切り替えの文字）、
+  // states は保存する値（'on'・'off'。保存のキーは storage.soundKey）ごとの言い方、
+  // initial は保存がない・読めないときの値（既定は「あり」）
+  const sound = {
+    label: '音と振動',
+    states: { on: 'あり', off: 'なし' },
+    initial: 'on',
   };
 
   // =========================================================================
@@ -524,17 +537,19 @@
     // 結果ごとの伸び（試合の growth を掛ける前）、ランキングの動き、怪我の倍率。
     // outcome は勝ち負けの印 win・loss・draw（docs/api.md 7節 E22。T-224。画面が結果の色を決めるのに引く。
     // fightResult のイベントには入れない）
+    // ko はその結果が KO（TKO を含む）で決まったかの印（docs/api.md 7節 E34。T-414。D-104 (4)・D-105 (3)）。
+    // 画面が「KO勝ちの光」（ko が真で outcome が win）を結果のキーの表を持たずに決めるのに引く。エンジンは使わない
     // growth は T-117 で下げた（企画書の +4/+2/+1 では、毎期1戦 × 20期で総合が上限に届く）。
     // rankDelta は T-117 で上げた（10位から3位以内まで上がるのに時間がかかりすぎ、
     // 王座戦が28歳より後になって I12・I15 が外れた）
     results: [
-      { key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win' },
-      { key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win' },
-      { key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8, outcome: 'win' },
-      { key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0, outcome: 'draw' },
-      { key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2, outcome: 'loss' },
-      { key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0, outcome: 'loss' },
-      { key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0, outcome: 'loss' },
+      { key: 'koWin', label: 'KO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win', ko: true },
+      { key: 'tkoWin', label: 'TKO勝ち', growth: 1.2, rankDelta: 3, injuryRate: 0.5, outcome: 'win', ko: true },
+      { key: 'decisionWin', label: '判定勝ち', growth: 0.6, rankDelta: 2, injuryRate: 0.8, outcome: 'win', ko: false },
+      { key: 'draw', label: 'ドロー', growth: 0.3, rankDelta: 0, injuryRate: 1.0, outcome: 'draw', ko: false },
+      { key: 'decisionLoss', label: '判定負け', growth: 0.3, rankDelta: -1, injuryRate: 1.2, outcome: 'loss', ko: false },
+      { key: 'tkoLoss', label: 'TKO負け', growth: 0, rankDelta: -3, injuryRate: 2.0, outcome: 'loss', ko: true },
+      { key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0, outcome: 'loss', ko: true },
     ],
   };
 
@@ -925,6 +940,7 @@
   Dopa.config = {
     version,
     storage,
+    sound,
     ranks,
     abilities,
     abilityKeys,
