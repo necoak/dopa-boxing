@@ -102,6 +102,12 @@
   color: var(--ink-weak);
 }
 
+/* 書けなかったとき（T-306）：「選手名鑑に残ります」の所に保存の知らせ（.store-notice。common.css）。終わり方の札の横か下に収める */
+.rc-end .rc-store-failed {
+  padding: 2px 8px;
+  text-align: left;
+}
+
 /* ---- 札（印・称号・特殊能力・ランキング） ---- */
 .rc-chip {
   display: inline-block;

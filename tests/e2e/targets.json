@@ -288,6 +288,10 @@
   "preset": "long"
  },
  {
+  "screen": "result",
+  "preset": "store-failed"
+ },
+ {
   "screen": "book",
   "preset": null
  },

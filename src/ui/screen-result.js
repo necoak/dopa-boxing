@@ -17,6 +17,10 @@
 //   8. ランキングの推移（rankHistory。圏外（config.labels.unranked）・N位・王座）
 //   9. 王座戦と防衛戦の結果（fights のうち titleAtStake のあるもの）
 // ボタン：「タイトルへ」（上の段）→ title。「もう一度遊ぶ」（主ボタン、いちばん下）→ finish を送ってから新しいゲーム（mode）。完了条件5
+// 引退の保存（T-306）：描くたびに game.storeResult()（src/ui/game.js）を呼ぶ。いまの state で1回目だけ名鑑に足して書く（上限でない、
+// 保存する引退、読み書きする起動のとき）。書けなかったら（outcome 'failed'）「選手名鑑に残ります」の所を保存の知らせ
+// [data-store-notice="failed"]（「保存できませんでした（名鑑は前のまま）」。文は src/ui/store.js の ui.storeNotice.TEXT）にする。
+// 2つのボタンは game.leaveResult(行き先) を呼ぶ：名鑑が上限なら savefull へ（行き先を game.savefull.dest に）、そうでなければ行き先へ
 // 傷病名を出さない（ドクターストップは終わり方の札「ドクターストップ」と称号「無念」だけ。injuries は読まない。K9）
 
 (function (global) {
@@ -147,7 +151,7 @@
     return c;
   }
 
-  function head(P, config, res) {
+  function head(P, config, res, failed) {
     const box = P.el('div', 'rc-head');
     const marks = P.el('div', 'rc-marks');
     if (res.nickname) {
@@ -171,10 +175,16 @@
     stamp.setAttribute('data-label', '');
     stamp.setAttribute('data-nowrap', '');
     end.appendChild(stamp);
-    const saved = P.el('span', 'rc-saved' + (res.saved ? '' : ' is-not'), res.saved ? TEXT.saved : TEXT.notSaved);
-    saved.setAttribute('data-saved', res.saved ? 'yes' : 'no');
-    saved.setAttribute('data-nowrap', '');
-    end.appendChild(saved);
+    if (failed && ui.storeNotice) {
+      const n = ui.storeNotice.build('failed');
+      n.classList.add('rc-store-failed');
+      end.appendChild(n);
+    } else {
+      const saved = P.el('span', 'rc-saved' + (res.saved ? '' : ' is-not'), res.saved ? TEXT.saved : TEXT.notSaved);
+      saved.setAttribute('data-saved', res.saved ? 'yes' : 'no');
+      saved.setAttribute('data-nowrap', '');
+      end.appendChild(saved);
+    }
     box.appendChild(end);
     return box;
   }
@@ -235,13 +245,14 @@
     const view = game.view();
     const res = view.result;
     if (view.phase !== 'result' || !res) throw new Error('結果カードの局面ではありません: ' + view.phase);
+    const stored = game.storeResult();
 
     const page = P.el('div', 'screen result');
     page.appendChild(P.topRow(TEXT.head, null));
 
     const body = P.el('div', 'scroll rc-body');
     body.setAttribute('data-ending', res.ending);
-    body.appendChild(head(P, config, res));
+    body.appendChild(head(P, config, res, stored.outcome === 'failed'));
 
     const career = section(P, 'career', TEXT.career);
     career.appendChild(facts(P, careerRows(config, res)));
@@ -314,14 +325,11 @@
     page.appendChild(body);
 
     const actions = P.el('div', 'rc-actions');
-    const home = P.button('btn-sub rc-title-btn', TEXT.toTitle, () => game.toTitle());
+    const home = P.button('btn-sub rc-title-btn', TEXT.toTitle, () => game.leaveResult('title'));
     home.setAttribute('data-action', 'title');
     home.setAttribute('data-label', '');
     actions.appendChild(home);
-    const again = P.button('btn-primary rc-again', TEXT.again, () => {
-      if (game.find({ type: 'finish' })) game.send({ type: 'finish' }, { stay: true });
-      game.start();
-    });
+    const again = P.button('btn-primary rc-again', TEXT.again, () => game.leaveResult('mode'));
     again.setAttribute('data-primary', '');
     again.setAttribute('data-action', 'again');
     again.setAttribute('data-label', '');

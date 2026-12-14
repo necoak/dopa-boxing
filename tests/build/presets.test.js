@@ -132,7 +132,7 @@ test('見本の一覧：T-204 の見本（docs/backlog.md の見本の表）が�
   assert.deepEqual(plain(P.names('titlechoice')), ['three', 'confirm']);
   assert.deepEqual(plain(P.names('advice')), ['last', 'hopeless', 'champion']);
   assert.deepEqual(plain(P.names('honor')), []);
-  assert.deepEqual(plain(P.names('result')), ['plain', 'stop', 'protest', 'long']);
+  assert.deepEqual(plain(P.names('result')), ['plain', 'stop', 'protest', 'long', 'store-failed']);
   assert.deepEqual(plain(P.names('book')), ['some', 'full', 'delete']);
   assert.deepEqual(plain(P.names('savefull')), ['list', 'confirm', 'skip']);
   for (const r of P.list()) {

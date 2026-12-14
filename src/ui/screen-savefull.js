@@ -1,6 +1,7 @@
 'use strict';
 // 保存がいっぱいの画面（T-220。企画書12節「引退」の保存の行〔上限のときの入れ替え〕、17節「画面一覧」の保存がいっぱい。D-063・D-072）。
-// 保存が上限のまま引退したときだけ、結果カードのあとに出す（いまは見本から開くだけ。結果カードからつなぐのは M3 の T-306）。
+// 保存が上限のまま引退したときだけ、結果カードのあとに出す（T-306：結果カードの「もう一度遊ぶ」「タイトルへ」から。
+// どちらを押したかは game.savefull.dest〔'mode' / 'title'〕。見本から開いたときは dest がなく、title とみる）。
 //
 // 画面は2つの形（進行の game.savefull.view）：
 //   'entry' 入口：見出し、名鑑が上限（Dopa.config.storage.maxBoxers 人）に達していることの知らせ、新しい選手の要点（カードの部品
@@ -10,10 +11,13 @@
 //           button。data-confirm）、いちばん下に主ボタン「選ばずに戻る」（入口へ）
 //
 // - カードは2回押し：1回目でそのカードが確かめの見た目（data-armed。ほかのカードの確かめは外れる）になり、知らせに消す選手の名前が出る。
-//   2回目で決まる：新しい名鑑は Dopa.save.replace（画面で配列を組み替えない。1回だけ呼ぶ）。いまは保存しない（game.saved も
-//   localStorage も書き換えない。書くのは M3 の T-306 で、Dopa.ui.store.write〔src/ui/store.js。T-302〕を使う）。
-//   決まったら title へ（game.toTitle。T-306 で結果カードで押した行き先に変える）
-// - 「保存しないで終える」は2回押し：1回目は確かめの見た目（新しい選手が名鑑に残らないこと）になるだけ。2回目で title へ
+//   2回目で決まる（T-306。game.decideSavefull〔src/ui/game.js〕）：新しい名鑑は Dopa.save.replace（画面で配列を組み替えない。1回だけ呼ぶ）。
+//   それを Dopa.ui.store.write（src/ui/store.js。本体と控え）で書き、書けたときだけ game.saved を替え、行き先へ進む
+//   （'mode' はもう一度遊ぶ、'title' はタイトル）。書けなかったら行き先の画面の上に [data-store-notice="failed"] の1行。
+//   読み書きしない起動（見本・?screen=。store.write が 'off'）では書かず、game.saved も替えずに行き先へ（M2 と同じ見た目と動き）
+// - 「保存しないで終える」は2回押し：1回目は確かめの見た目（新しい選手が名鑑に残らないこと）になるだけ。2回目で何も書かずに行き先へ
+//   （game.skipSavefull）
+// - 書くのは「決めたとき」だけ。入口・一覧・確かめの見た目では書かない（決める前に閉じたら、前の名鑑のまま。企画書12節）
 // - 一覧（.scroll）だけが中で縦に動き、知らせ・並べ替え・主ボタンは動かない（完了条件7）
 // - 重くしない（完了条件8）：カードは一覧を開いたときに1度だけ作り、id で取っておく。並べ替えは並べ直すだけ（一覧の描き直しは
 //   1回の操作で1度）。確かめの見た目は、前のカードと押したカードの2枚と知らせだけを塗り替える（一覧は描き直さない）
@@ -22,7 +26,8 @@
 //   firstMs：初めて描くのにかかった時間（ms。render の始めから、#app に入れて配置を計算し終えるまで。入口と一覧のそれぞれで測る）。
 //   lastMs・lastOp：最後の操作（'sort' / 'arm' / 'replace'）にかかった時間。listRenders：一覧を並べた回数（最初の1回を含む）。
 //   cards：いまのカードの枚数。replaceCalls：この画面が Dopa.save.replace を呼んだ回数。
-//   result：決まったときの { ok, reason, count, removedId, addedId }（M2 では画面の外に書かない。e2e が確かめに使う）
+//   result：決まったときの { ok, reason, count, removedId, addedId, write }（write は store.write の答え：'ok' / 'off' / 'unavailable' /
+//   'failed'。e2e が確かめに使う）
 // ui.savefullCtl.redraw()：いまの game.savefull と game.saved で描き直す（入口と一覧の切り替えと、自己テストが元に戻すのに使う）
 
 (function (global) {
@@ -55,7 +60,7 @@
 
   function stateOf(game) {
     const s = (game && game.savefull) || {};
-    return { record: s.record || null, view: s.view === 'list' ? 'list' : 'entry', armed: s.armed || null, skip: !!s.skip };
+    return { record: s.record || null, view: s.view === 'list' ? 'list' : 'entry', armed: s.armed || null, skip: !!s.skip, dest: s.dest === 'mode' ? 'mode' : 'title' };
   }
 
   function write(game, patch) {
@@ -78,8 +83,9 @@
     render(root, { config: Dopa.config, game: ui.game || null });
   }
 
-  function toTitle(game) {
-    if (game && typeof game.toTitle === 'function') game.toTitle();
+  // 「保存しないで終える」の2回目：何も書かずに行き先へ（T-306）
+  function skipOut(game) {
+    if (game && typeof game.skipSavefull === 'function') game.skipSavefull();
     else ui.show('title');
   }
 
@@ -119,7 +125,7 @@
         return;
       }
       write(game, { skip: false });
-      toTitle(game);
+      skipOut(game);
     });
     skip.setAttribute('data-confirm', '');
     skip.setAttribute('data-action', 'skip');
@@ -268,10 +274,11 @@
         stats.lastMs = now() - t;
         return;
       }
-      // 2回目で決まる（新しい名鑑は Dopa.save.replace。M2 では保存しない）
-      const out = save.replace(records, st.record, id);
+      // 2回目で決まる（T-306。game.decideSavefull：Dopa.save.replace の名鑑を書き、行き先へ進む）。先に確かめを外しておく
+      write(game, { armed: null });
       stats.replaceCalls += 1;
       stats.lastOp = 'replace';
+      const out = game.decideSavefull(id);
       stats.lastMs = now() - t;
       stats.result = {
         ok: !!(out && out.ok),
@@ -279,10 +286,9 @@
         count: out && out.records ? out.records.length : null,
         removedId: out && out.removed ? out.removed.id : null,
         addedId: st.record ? st.record.id : null,
+        write: out ? out.write : null,
       };
-      if (!out || !out.ok) return;
-      write(game, { armed: null });
-      toTitle(game);
+      if (!out || !out.ok) write(game, { armed: id });
     }
 
     records.forEach((r) => {

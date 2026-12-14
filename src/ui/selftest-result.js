@@ -36,7 +36,10 @@
     if (r.nickname ? q(root, '[data-nickname]') !== '“' + r.nickname + '”' : root.querySelector('[data-nickname]')) bad.push('二つ名が違う');
     if (q(root, '[data-ending]:not(.rc-body)') !== r.endingLabel) bad.push('終わり方が「' + q(root, '.rc-stamp') + '」');
     var saved = root.querySelector('[data-saved]');
-    if (!saved || saved.getAttribute('data-saved') !== (r.saved ? 'yes' : 'no') || text(saved) !== (r.saved ? R.TEXT.saved : R.TEXT.notSaved)) bad.push('名鑑に残るかどうかが違う');
+    var failed = !!ui.game.stored && ui.game.stored.outcome === 'failed';
+    if (failed) {
+      if (saved) bad.push('書けなかったのに「' + text(saved) + '」が出ている');
+    } else if (!saved || saved.getAttribute('data-saved') !== (r.saved ? 'yes' : 'no') || text(saved) !== (r.saved ? R.TEXT.saved : R.TEXT.notSaved)) bad.push('名鑑に残るかどうかが違う');
     var markMode = !!root.querySelector('[data-mark="mode"]');
     if (markMode !== R.modeMark(cfg, r)) bad.push('作成モードの印が違う');
     if (markMode && q(root, '[data-mark="mode"]') !== find(cfg.modes, r.mode).label) bad.push('作成モードの印の言い方が違う');
@@ -110,6 +113,26 @@
     if (!career || !ab || !(career.compareDocumentPosition(ab) & Node.DOCUMENT_POSITION_FOLLOWING)) bad.push('経歴が能力より上にない');
     ['abilities', 'perks', 'talent', 'ranking', 'titleFights'].forEach(function (k) { if (!root.querySelector('[data-sec="' + k + '"]')) bad.push('節 ' + k + ' がない'); });
     return bad.length ? bad.join(' / ') : { ok: true, detail: '能力' + abs.length + '、特殊能力' + perks.length + '、推移' + steps.length + '、王座戦' + fights.length + (pt ? '、プロテスト' : '') };
+  }, SCREEN);
+
+  // 引退の保存（T-306）：書けなかったとき（見本 store-failed）だけ、終わり方の所に [data-store-notice="failed"] が1つ（文は ui.storeNotice.TEXT）。
+  // ほかの見本と ?screen=result では出ない。見本と ?screen= は読み書きしない（game.stored の outcome は 'off' か、見本が入れた 'failed'）
+  ui.registerSelfTest('結果カード：書けなかったときの知らせ', function (ctx) {
+    var root = ctx.root;
+    var bad = [];
+    var preset = ctx.params.preset || '';
+    var stored = ui.game.stored || {};
+    var notices = all(root, '[data-store-notice]');
+    var want = preset === 'store-failed';
+    if (want !== (stored.outcome === 'failed')) bad.push('game.stored の outcome が ' + stored.outcome);
+    if (!want && stored.outcome !== 'off') bad.push('見本で読み書きした（outcome ' + stored.outcome + '）');
+    if (want) {
+      var n = root.querySelector('.rc-end [data-store-notice="failed"]');
+      if (notices.length !== 1 || !n) bad.push('終わり方の所に知らせがない（' + notices.length + '個）');
+      else if (text(n).replace(/ /g, '') !== ui.storeNotice.TEXT.failed.join('')) bad.push('知らせが「' + text(n) + '」');
+      if (root.querySelector('[data-saved]')) bad.push('「選手名鑑に残ります」が残っている');
+    } else if (notices.length) bad.push('知らせが出ている（' + notices[0].getAttribute('data-store-notice') + '）');
+    return bad.length ? bad.join(' / ') : { ok: true, detail: want ? '書けなかった：知らせ1つ' : '知らせなし' };
   }, SCREEN);
 
   // 傷病名・内部の点数を出さない（K9）。ドクターストップは「ドクターストップ」と「無念」だけ

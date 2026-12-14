@@ -29,6 +29,8 @@
 //   ui.storeNotice.build(kind, text) <p class="store-notice" data-store-notice="kind" role="status"> を返す。
 //                                   text を省くと下の TEXT[kind]。text は文字か、折れてよい所で分けた文字の配列（かたまりごとに折れる）
 //   ui.storeNotice.TEXT             { off, broken, failed }（文字の配列）
+//   ui.storeNotice.place(kind)      いま描いてある画面（#app）に知らせの1行を差し込む（T-306。savefull のあとの行き先）。
+//                                   タイトルはメニューの先頭、ほかの画面は上の行（.screen-top）の下。同じ種類がもうあれば足さない
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -290,9 +292,25 @@
     return p;
   }
 
+  function place(kind) {
+    const doc = global.document;
+    const root = doc ? doc.getElementById('app') : null;
+    if (!root) return null;
+    const had = root.querySelector('[data-store-notice="' + kind + '"]');
+    if (had) return had;
+    const node = build(kind);
+    const menu = root.querySelector('.title-menu');
+    const top = root.querySelector('.screen-top');
+    if (menu) menu.insertBefore(node, menu.firstChild);
+    else if (top && top.parentNode) top.parentNode.insertBefore(node, top.nextSibling);
+    else (root.firstElementChild || root).insertBefore(node, (root.firstElementChild || root).firstChild);
+    return node;
+  }
+
   ui.storeNotice = {
     TEXT,
     kindOf: (status) => (status === 'unavailable' ? 'off' : status === 'broken' ? 'broken' : null),
     build,
+    place,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

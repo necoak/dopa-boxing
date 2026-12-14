@@ -154,6 +154,34 @@
     return { ok: true, detail: before.skip ? '確かめの見た目から2回目で title' : '1回目は確かめだけ、2回目で title' };
   }, SCREEN);
 
+  // 行き先（T-306）：結果カードの「もう一度遊ぶ」から来たとき（game.savefull.dest が 'mode'）は、「保存しないで終える」の2回目で
+  // title ではなく新しいゲーム（game.start）へ進む。見本は dest を持たない（title とみる。上の項目）。書かない（見本は読み書きしない起動）
+  ui.registerSelfTest('保存がいっぱい：行き先が mode なら新しいゲームへ', function (ctx) {
+    if (isList()) return { ok: true, detail: '一覧' };
+    var before = copy(sf());
+    var savedLen = records().length;
+    var game = ui.game;
+    var start = game.start;
+    var starts = 0;
+    var bad = [];
+    try {
+      game.savefull = Object.assign({}, before, { dest: 'mode', skip: true });
+      ui.savefullCtl.redraw();
+      var skip = document.getElementById('app').querySelector('[data-action="skip"]');
+      game.start = function () { starts += 1; };
+      var n = counting(function () { skip.click(); });
+      if (starts !== 1) bad.push('2回目で game.start を ' + starts + '回');
+      if (n.toTitle) bad.push('行き先が mode なのに title へ進んだ');
+      if (n.replace) bad.push('replace を呼んだ');
+      if (records().length !== savedLen) bad.push('game.saved が変わった');
+    } finally {
+      game.start = start;
+      restore(before);
+    }
+    if (bad.length) return bad.join(' / ');
+    return { ok: true, detail: '2回目で game.start 1回' };
+  }, SCREEN);
+
   // 入口 → 一覧 → 入口（完了条件4・5）
   ui.registerSelfTest('保存がいっぱい：入口と一覧を行き来できる', function (ctx) {
     var before = copy(sf());

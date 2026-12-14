@@ -68,6 +68,9 @@
 //                               1回押したカードの id。load で進行の game.savefull（{ record, view, armed, skip }）に入る。
 //                               book と同じく、名鑑の人数と形は book: { count, check } で見る。局面 mode のまま止める
 //
+//   stored: 'failed'            結果カードの、引退の保存の答え（T-306。result:store-failed）。load で進行の game.stored
+//                               （{ state, outcome }。src/ui/game.js の storeResult）に入る。状態だけで、localStorage には触らない
+//
 //   longName: true              名前をいつも LONG_NAME にする（?name=long がなくても。result:long。T-215）。
 //                               名前が空でなければ名前のための乱数は引かないので、シードの進み方は変わらない（docs/api.md 3節）
 //
@@ -1073,6 +1076,14 @@
       }, { mode: 'veryEasy' }),
       { longName: true }
     ),
+    // 保存する引退で、書き込みに失敗した（T-306）：result と同じ選手。進行の game.stored に「書けなかった」の状態だけを入れる
+    // （localStorage には触らない。見本と ?screen= は読み書きしない）
+    Object.assign(
+      endRecipe('result', 'store-failed', 1, 'town', retireWhenAble, (r, view, events) => {
+        return r.ending === 'honorable' && r.saved === true && retiredEnding(events) === 'honorable' && titleKeys().indexOf(r.bestTitle) >= 0 && r.titles.length > 0;
+      }),
+      { stored: 'failed' }
+    ),
     // ---- 選手名鑑（T-216） ----
     // 名鑑の画面はエンジンの局面を使わない（局面 mode のまま止める）。名鑑の中身は保存した選手の見本（savedBoxers。本物のエンジンで作る）。
     // 進行の game.saved に入り、画面はそれを描く
@@ -1211,6 +1222,7 @@
     game.gymArmed = recipe.screen === 'titlechoice' || recipe.screen === 'book' || recipe.screen === 'savefull' ? null : out.armed;
     game.savefull = recipe.savefull ? { record: out.fresh, view: recipe.savefull.view, armed: out.armed, skip: recipe.savefull.skip } : null;
     game.bookArmed = recipe.screen === 'book' ? out.armed : null;
+    game.stored = recipe.stored ? { state: out.state, outcome: recipe.stored } : null;
     game.titleArmed = recipe.screen === 'titlechoice' ? out.armed : null;
     game.showing = null;
     game.fightShowing = null;

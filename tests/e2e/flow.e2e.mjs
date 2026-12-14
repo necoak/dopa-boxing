@@ -3709,9 +3709,10 @@ test('T-220 savefull pick', async ({ app, browser }) => {
   expect.soft(s.replaceSpy && s.replaceSpy[0], '画面が呼んだ replace の結果が、ページの中で当てたものと同じ').toEqual({ removeId: b, addedId: want.addedId, ok: true, ids: want.ids });
   expect.soft(s.stats.replaceCalls).toBe(1);
   expect.soft(s.stats.lastOp).toBe('replace');
-  expect.soft(s.stats.result, 'ui.savefullStats.result').toEqual({ ok: true, reason: null, count: s.maxBoxers, removedId: b, addedId: want.addedId });
-  expect.soft(s.saved, 'M2 では保存しない（game.saved は変わらない）').toEqual(saved0);
-  expect.soft(await storageKeys(browser), 'M2 では保存しない（localStorage は変わらない）').toEqual(keys0);
+  // T-306 で result に write（store.write の答え）が足された。見本（?screen=）は読み書きしない起動なので 'off'
+  expect.soft(s.stats.result, 'ui.savefullStats.result').toEqual({ ok: true, reason: null, count: s.maxBoxers, removedId: b, addedId: want.addedId, write: 'off' });
+  expect.soft(s.saved, '見本では保存しない（game.saved は変わらない。T-306 でも読み書きしない起動では同じ）').toEqual(saved0);
+  expect.soft(await storageKeys(browser), '見本では保存しない（localStorage は変わらない）').toEqual(keys0);
 
   // 見本 savefull:confirm：作成日のいちばん新しい選手（最初の並びの先頭）が確かめの見た目。ほかを押すと移る。一覧から入口へ戻れる
   await openPreset(app, browser, 'savefull', 'confirm');

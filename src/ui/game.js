@@ -39,8 +39,9 @@
 //                           T-216）。見本（book:delete）が入れ、画面が押すたびに書く。捨てるときは gymArmed と同じ
 //   game.savefull           保存がいっぱいの画面の状態（エンジンの外の、画面だけの状態。T-220）：{ record（新しく引退した選手の記録）,
 //                           view（'entry' 入口 / 'list' 一覧）, armed（一覧で1回押したカードの id か null）, skip（「保存しないで終える」を
-//                           1回押したか） }。いまは見本（savefull:*）だけが入れる（結果カードからつなぐのは M3 の T-306）。
+//                           1回押したか） }。見本（savefull:*）と、結果カードの2つのボタン（名鑑が上限のとき。T-306）が入れる。
 //                           画面が押すたびに書く。捨てるときは gymArmed と同じ
+//                           M3 の T-306 で dest（結果カードで押したボタンの行き先 'mode' / 'title'）を足した。下の「引退の保存」
 //   game.titleArmed         王座を獲ったあとの選択の画面で、1回押して確かめの見た目になっている選択肢の key（'moveUp' / 'retire'。
 //                           エンジンの外の、画面だけの状態。T-214）。見本（titlechoice:confirm）だけが入れる。捨てるときは gymArmed と同じ
 //   game.showing           練習の画面で、スピンのあと止まったリールを見せている state（エンジンの外の、画面だけの状態。T-208）。
@@ -60,6 +61,27 @@
 //                           その画面の「次へ」がこれにいまの state を入れて go() を呼ぶと、結果カードへ移る。捨てるときは stopSeen と同じ
 //   game.peek(action)       action を試しにかけた state の view を返す（state は変えない。apply は渡した state を書き換えない）。
 //                           はじかれたら null。先輩選択の「合計 +N%」に使う（docs/api.md 7節 E3）
+//
+// 引退の保存（T-306。docs/api.md 8節「M3 で足したもの」の「いつ書くか」、D-098）。ルールは Dopa.save（toRecord・isFull・add・replace）、
+// 読み書きは Dopa.ui.store（src/ui/store.js）。ここは呼ぶ順を決めるだけで、名鑑の配列を組み替えない
+//   game.storeResult()      結果カードが描くたびに呼ぶ。いまの state で1回目だけ動き、2回目からは前の答えを返す（同じ選手を2回足さない）。
+//                           読み書きしない起動（store.enabled() が false。?seed= など）・保存しない引退（view.result.saved が false）では
+//                           何もしない。名鑑が上限（Dopa.save.isFull）なら書かずに 'full'。そうでなければ Dopa.save.add の名鑑を
+//                           store.write で書き、書けたときだけ game.saved を替える。答えは game.stored = { state, outcome } に残す。
+//                           outcome：'saved'（書けた）/ 'failed'（書けなかった。使えないときも）/ 'full'（上限。書かない）/
+//                           'off'（読み書きしない起動）/ 'none'（保存しない引退。add が通らなかったときも）
+//   game.stored             上の答え（エンジンの外の、画面だけの状態）。見本 result:store-failed は状態だけを入れる（{ state, outcome: 'failed' }）。
+//                           新しい state を作るとき・タイトルへ戻るときに捨てる
+//   game.retireRecord()     いまの state の記録（Dopa.save.toRecord に createdAt を足したもの）。保存しない引退なら null
+//   game.leaveResult(dest)  結果カードの「もう一度遊ぶ」（dest 'mode'）・「タイトルへ」（dest 'title'）。storeResult が 'full' なら、
+//                           game.savefull に { record, view: 'entry', armed: null, skip: false, dest } を入れて savefull へ。
+//                           そうでなければ行き先へ（game.goTo）
+//   game.decideSavefull(id) 保存がいっぱいの一覧で2回押したとき：Dopa.save.replace の名鑑を store.write で書き、書けたときだけ game.saved を
+//                           替え、行き先へ進む（書けなかったら行き先の画面に [data-store-notice="failed"]）。
+//                           返り値 { ok, reason, records, removed, write }（replace が通らなければ進まない。write は書いた答えの reason か 'ok'）
+//   game.skipSavefull()     「保存しないで終える」の2回目：何も書かずに行き先へ進む
+//   game.goTo(dest, notice) 行き先へ進む。'mode' は finish が送れれば送ってから game.start()、ほかは game.toTitle()。
+//                           notice があれば、移った先の画面に保存の知らせの1行（ui.storeNotice.place）
 //
 // 見本（T-204）：?screen=画面&preset=見本 で開いたときは、src/ui/presets.js の ui.presets.load が、決まったシードと
 // 操作の並びで作った state・events・draft をここに入れてから画面を描く（ensure() は state があれば作り直さない）。
@@ -150,6 +172,7 @@
     gymArmed: null,
     bookArmed: null,
     savefull: null,
+    stored: null,
     titleArmed: null,
     showing: null,
     fightShowing: null,
@@ -168,6 +191,7 @@
       game.gymArmed = null;
       game.bookArmed = null;
       game.savefull = null;
+      game.stored = null;
       game.titleArmed = null;
       game.showing = null;
       game.fightShowing = null;
@@ -253,6 +277,7 @@
       game.gymArmed = null;
       game.bookArmed = null;
       game.savefull = null;
+      game.stored = null;
       game.titleArmed = null;
       game.showing = null;
       game.fightShowing = null;
@@ -260,6 +285,77 @@
       game.stopSeen = null;
       game.honorSeen = null;
       ui.show('title', opts && opts.unknown ? { unknown: opts.unknown } : null);
+    },
+
+    retireRecord() {
+      const st = game.ensure();
+      const base = st.phase === 'result' ? Dopa.save.toRecord(st) : null;
+      if (!base) return null;
+      return Object.assign({}, base, { createdAt: new Date().toISOString() });
+    },
+
+    storeResult() {
+      const st = game.ensure();
+      if (game.stored && game.stored.state === st) return game.stored;
+      const out = { state: st, outcome: 'none' };
+      game.stored = out;
+      const store = ui.store;
+      if (!store || !store.enabled()) {
+        out.outcome = 'off';
+        return out;
+      }
+      const res = st.phase === 'result' ? engine().view(st).result : null;
+      if (!res || !res.saved) return out;
+      const saved = Array.isArray(game.saved) ? game.saved : [];
+      if (Dopa.save.isFull(saved)) {
+        out.outcome = 'full';
+        return out;
+      }
+      const record = game.retireRecord();
+      const added = record ? Dopa.save.add(saved, record) : null;
+      if (!added || !added.ok) return out;
+      const written = store.write(added.records);
+      if (written.ok) {
+        game.saved = added.records;
+        out.outcome = 'saved';
+      } else out.outcome = written.reason === 'off' ? 'off' : 'failed';
+      return out;
+    },
+
+    leaveResult(dest) {
+      const to = dest === 'mode' ? 'mode' : 'title';
+      if (game.storeResult().outcome === 'full') {
+        const record = game.retireRecord();
+        if (record) {
+          game.savefull = { record, view: 'entry', armed: null, skip: false, dest: to };
+          ui.show('savefull');
+          return;
+        }
+      }
+      game.goTo(to, null);
+    },
+
+    decideSavefull(removeId) {
+      const sf = game.savefull || {};
+      const before = Array.isArray(game.saved) ? game.saved : [];
+      const out = Dopa.save.replace(before, sf.record || null, removeId);
+      if (!out || !out.ok) return { ok: false, reason: out ? out.reason : null, records: null, removed: null, write: null };
+      const written = ui.store ? ui.store.write(out.records) : { ok: false, reason: 'off' };
+      if (written.ok) game.saved = out.records;
+      game.goTo(sf.dest, !written.ok && written.reason !== 'off' ? 'failed' : null);
+      return { ok: true, reason: null, records: out.records, removed: out.removed, write: written.ok ? 'ok' : written.reason };
+    },
+
+    skipSavefull() {
+      game.goTo((game.savefull || {}).dest, null);
+    },
+
+    goTo(dest, notice) {
+      if (dest === 'mode') {
+        if (game.state && game.find({ type: 'finish' })) game.send({ type: 'finish' }, { stay: true });
+        game.start();
+      } else game.toTitle();
+      if (notice && ui.storeNotice && typeof ui.storeNotice.place === 'function') ui.storeNotice.place(notice);
     },
 
     screenOf(phase) {

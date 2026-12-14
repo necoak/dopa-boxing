@@ -1111,6 +1111,8 @@ M3 の完了条件（`docs/dev-plan.md` 4節）：通しプレイの自動テス
 | T-303 | 通しプレイの自動テスト1万回（`tests/flow/`。ランダムな操作、不変条件、保存の往復） | qa | 完了 |
 | T-306 | 引退の保存：上限でなければ結果カードに着いたときに `add` して書く。上限なら結果カードのボタンから `savefull` を出し、入れ替え・保存しないで終えるを書いて、押した行き先（`mode`・`title`）へ進む。書けなかったときの知らせ | dev-ui | 作業中 |
 | 宿題（PO、2026-12-14。T-303 の検証の qa が挙げた） | `tests/flow/through.test.js` の replace の所に「消した id が名鑑にいない・残りの id が変わらない」の確かめを足す（壊しで隣の人を消しても通しは落ちなかった。`tests/engine/save.test.js` は落とす）。T-309 の qa が足す | qa | 未着手 |
+| 宿題（PO、2026-12-14。T-306 の dev-ui が挙げた） | `docs/api.md` 9節「M3 で足したもの」に書く：`game.stored`・`storeResult`・`leaveResult`・`decideSavefull`・`skipSavefull`・`goTo`・`retireRecord`、`ui.storeNotice.place`、見本の行の項目 `stored`、`savefullStats.result.write`。あわせて `docs/decisions.md` に PO の決定を書く：localStorage が使えない端末（store の状態が unavailable）でも、保存する引退の結果カードには「保存できませんでした（名鑑は前のまま）」を出す（名鑑の削除の知らせと同じ扱い。タイトルの1行と食い違わない）。次に PM を起動するときに | pm | 未着手 |
+| 宿題（PO、2026-12-14。回8 の中断） | T-306 の回8（e2e）は、利用の上限で途中で止まった（上限が戻るのは 2026-12-18 23時 UTC）。退避コミット「T-306（途中）」に、dev-ui の実装（合格前）と、e2e が途中まで書いたもの（`tests/e2e/flow.e2e.mjs`・`store.e2e.mjs`・`targets.json` の変更、`result:store-failed` の基準画像4枚。**画像はまだ誰も目で見ていない**）が入っている。次のセッションは、新しい e2e を回8 からやり直させる（途中のテストを読み直し、画像を目で見て、`npm run e2e` の全部）。そのあと回9 の qa | e2e | 未着手 |
 | T-307 | 「前回と同じ設定で」：`dopaken.v1.last` を書き、タイトルから1回で抽選の結果（`created`）まで進む。抽選は毎回やり直す。先輩は選んだ状態で、階級・ジムは「前回」の印 | dev-ui | 未着手 |
 | T-310 | `?sim` の画面のためにエンジンに足す：`Dopa.sim.batch`・`Dopa.sim.breakdown`、`config.simPage`（足すだけ。乱数の引く順と sim の表を変えない） | dev-engine | 未着手 |
 | T-305 | `?sim` の画面 `sim`（24個目の画面。`?sim` で開き、数千人分を分けて回して、モード別・階級別・ジム別の表を出す） | dev-ui | 未着手 |
