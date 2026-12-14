@@ -54,6 +54,26 @@
     return { ok: true, detail: '下から ' + list.slice().reverse().map(function (x) { return text(x.b); }).join('・') };
   }, SCREEN);
 
+  // 保存の知らせ（T-302）：見本 store-off は [data-store-notice="off"]、store-broken は "broken" が1つ、ほかの見本と ?screen=title
+  // には出ない（見本と ?screen= は保存を読まない）。文字は ui.storeNotice.TEXT のとおり。ボタンより上にあり、横にはみ出さない
+  ui.registerSelfTest('タイトル：保存の知らせ', function (ctx) {
+    var preset = ctx.params && ctx.params.preset;
+    var want = preset === 'store-off' ? 'off' : preset === 'store-broken' ? 'broken' : null;
+    var notes = ctx.root.querySelectorAll('[data-store-notice]');
+    if (!want) return notes.length ? '知らせが出ている（' + notes[0].getAttribute('data-store-notice') + '）' : { ok: true, detail: '知らせなし' };
+    if (notes.length !== 1) return '知らせが ' + notes.length + '個';
+    var n = notes[0];
+    if (n.getAttribute('data-store-notice') !== want) return '知らせの種類が ' + n.getAttribute('data-store-notice') + '（求めるのは ' + want + '）';
+    var words = ui.storeNotice.TEXT[want].join('');
+    if (text(n) !== words) return '知らせが「' + text(n) + '」';
+    var r = n.getBoundingClientRect();
+    var first = buttons(ctx.root)[0];
+    if (first && r.bottom > first.getBoundingClientRect().top + 1) return '知らせがボタンに重なる・ボタンより下にある';
+    var page = ctx.root.getBoundingClientRect();
+    if (r.left < page.left - 1 || r.right > page.right + 1) return '知らせが横にはみ出す';
+    return { ok: true, detail: want + '「' + words + '」' };
+  }, SCREEN);
+
   // 版の表示が config と同じ（画面のコードに版の数を書かない）
   ui.registerSelfTest('タイトル：版の表示が config と同じ', function (ctx) {
     var v = Dopa.config && Dopa.config.version;
@@ -74,7 +94,7 @@
   }, SCREEN);
 
   // 「はじめる」は T-203、「選手名鑑」は T-216 でつないだ（押すとモード選択・選手名鑑へ移る。e2e の流れのテストが確かめる。
-  // ここで押すと撮る画面が変わるので押さない）。「前回と同じ設定で」（M3 の T-302）は、まだつながない：
+  // ここで押すと撮る画面が変わるので押さない）。「前回と同じ設定で」（M3 の T-307）は、まだつながない：
   // 押しても画面は変わらず、例外も出ない。押したあとに描き直されていないこと（#app の中身が同じ要素のまま）と、画面名が変わらないことを見る。
   // 「遊び方」（T-217 でつないだ）は、次の項目で ui.show を差し替えて確かめるので、ここでは押さない
   ui.registerSelfTest('タイトル：「はじめる」「選手名鑑」「遊び方」のほかは押しても画面が変わらない', function (ctx) {

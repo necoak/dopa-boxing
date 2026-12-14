@@ -32,6 +32,11 @@
     return nodes.map(function (n) { return n.getAttribute('data-boxer'); });
   }
 
+  // 記録の配列の id
+  function rids(list) {
+    return (list || []).map(function (r) { return r.id; });
+  }
+
   function keyDef(key) {
     return ui.sortBar.boxerKeys(Dopa.config, function (r) { return r; }).filter(function (k) { return k.key === key; })[0];
   }
@@ -234,7 +239,7 @@
 
   // 削除（完了条件3・7）：1回目で確かめの見た目（ほかの確かめは外れる）、2回目で消える。消したあとの一覧は Dopa.save.remove の records
   // と同じ並び。1回の操作で一覧の描き直しは1度、remove・summary は1回ずつ、500ms以内。通算の記録も消したあとの summary になる。
-  // game.saved は書き換えない（M2 は画面の中だけ）。試したあと、元の名鑑と確かめの見た目で描き直す（ui.bookCtl.redraw）
+  // game.saved は書き換えない（見本は読み書きしない起動なので画面の中だけ。T-302）。試したあと、元の名鑑と確かめの見た目で描き直す（ui.bookCtl.redraw）
   ui.registerSelfTest('選手名鑑：削除は2回押しで、消したあとの一覧は Dopa.save.remove のとおり', function (ctx) {
     if (!some(ctx.root)) return { ok: true, detail: '0人（消す選手がいない）' };
     var stats = ui.bookStats;
@@ -277,7 +282,7 @@
       if (q(ctx.root, '[data-sum="record"]') !== ui.honorText.recordText(Dopa.save.summary(want).record)) bad.push('消したあとの通算戦績が summary と違う');
       var full = ctx.root.querySelector('[data-full]');
       if (full && full.hidden !== !Dopa.save.isFull(want)) bad.push('消したあとの上限の知らせが isFull と合わない');
-      if (ui.game.saved.length !== savedBefore.length) bad.push('game.saved を書き換えた（M2 は画面の中だけ）');
+      if (ui.game.saved.length !== savedBefore.length) bad.push('game.saved を書き換えた（読み書きしない起動は画面の中だけ）');
       detail = '1枚消して ' + got.length + '人、描き直し ' + Math.round(stats.lastMs * 10) / 10 + 'ms';
     } finally {
       ui.game.saved = savedBefore;
@@ -288,6 +293,68 @@
     if (cards(ctx.root).length !== list.length) bad.push('元の名鑑に戻らない');
     if (bad.length) return bad.slice(0, 5).join(' / ');
     return { ok: true, detail: detail };
+  }, SCREEN);
+
+  // 削除を保存する（T-302 の完了条件5）：Dopa.ui.store.write をこの項目のあいだだけ差し替えて、書けたとき・書けなかったときを試す。
+  // 書けた：write に Dopa.save.remove の records が1回渡り、game.saved がそれに替わり、カードが消え、知らせは出ない。
+  // 書けなかった（'failed'）：game.saved は前のまま、カードも消えず、確かめの見た目も外れ、[data-store-notice="failed"] が1つ出る。
+  // 試したあと、元の名鑑と確かめの見た目で描き直す
+  ui.registerSelfTest('選手名鑑：削除は書けたときだけ名鑑を替え、書けなければ知らせを出す', function (ctx) {
+    if (!some(ctx.root)) return { ok: true, detail: '0人（消す選手がいない）' };
+    if (!ui.store || typeof ui.store.write !== 'function') return 'Dopa.ui.store.write がありません';
+    var store = ui.store;
+    var write = store.write;
+    var list = records();
+    var savedBefore = list.slice();
+    var armedBefore = ui.game.bookArmed;
+    var firstMs = ui.bookStats.firstMs;
+    var bad = [];
+    var calls = [];
+    function pressTwice(card) {
+      var del = card.querySelector('[data-delete]');
+      if (!del.hasAttribute('data-armed')) del.click();
+      del.click();
+    }
+    try {
+      // 書けた
+      store.write = function (recs) { calls.push(recs); return { ok: true, reason: null }; };
+      var a = cards(ctx.root)[0];
+      var idA = a.getAttribute('data-boxer');
+      var want = Dopa.save.remove(list, idA).records;
+      pressTwice(a);
+      if (calls.length !== 1) bad.push('書けたとき write を ' + calls.length + '回呼んだ');
+      else if (rids(calls[0]).join(',') !== rids(want).join(',')) bad.push('write に渡した名鑑が Dopa.save.remove の records と違う');
+      if (rids(ui.game.saved).join(',') !== rids(want).join(',')) bad.push('書けたのに game.saved が替わらない');
+      if (ids(cards(ctx.root)).indexOf(idA) >= 0) bad.push('書けたのにカードが消えない');
+      if (ctx.root.querySelector('[data-store-notice]')) bad.push('書けたのに知らせが出た');
+      // 書けなかった
+      ui.game.saved = savedBefore.slice();
+      ui.game.bookArmed = null;
+      ui.bookCtl.redraw();
+      calls = [];
+      store.write = function (recs) { calls.push(recs); return { ok: false, reason: 'failed' }; };
+      var b = cards(ctx.root)[0];
+      var idB = b.getAttribute('data-boxer');
+      pressTwice(b);
+      if (calls.length !== 1) bad.push('書けなかったとき write を ' + calls.length + '回呼んだ');
+      if (ui.game.saved.length !== savedBefore.length || rids(ui.game.saved).join(',') !== rids(savedBefore).join(',')) bad.push('書けなかったのに game.saved が替わった');
+      if (ids(cards(ctx.root)).indexOf(idB) < 0) bad.push('書けなかったのにカードが消えた');
+      if (b.querySelector('[data-delete][data-armed]')) bad.push('書けなかったあと確かめの見た目のまま');
+      var notes = ctx.root.querySelectorAll('[data-store-notice]');
+      if (notes.length !== 1 || notes[0].getAttribute('data-store-notice') !== 'failed') bad.push('[data-store-notice="failed"] が ' + notes.length + '個');
+      else if (text(notes[0]) !== ui.bookText.failed.join('')) bad.push('知らせが「' + text(notes[0]) + '」');
+      if (ui.bookStats.lastOp !== 'deleteFailed') bad.push('lastOp が ' + ui.bookStats.lastOp);
+    } finally {
+      store.write = write;
+      ui.game.saved = savedBefore;
+      ui.game.bookArmed = armedBefore;
+      ui.bookCtl.redraw();
+      ui.bookStats.firstMs = Math.max(ui.bookStats.firstMs, firstMs);
+    }
+    if (cards(ctx.root).length !== list.length) bad.push('元の名鑑に戻らない');
+    if (ctx.root.querySelector('[data-store-notice]')) bad.push('描き直しても知らせが残った');
+    if (bad.length) return bad.slice(0, 5).join(' / ');
+    return { ok: true, detail: '書けた：1人消えた／書けなかった：前のまま・知らせ' };
   }, SCREEN);
 
   // 見本 book:delete：「削除」を1回押したカードが確かめの見た目（game.bookArmed）

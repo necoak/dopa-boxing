@@ -100,6 +100,13 @@
     // 自己テストに渡す URL の引数（src/ui/testapi.js の ctx.params）
     ui.params = { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest') };
 
+    // 保存の読み込み（T-302。src/ui/store.js）：起動のときに1回だけ。読んだ名鑑を進行の game.saved に入れる。
+    // 読み書きしない起動（?seed=・?screen= など）では localStorage に触らず、game.saved は空のまま（見本は下の presets.load が入れる）
+    if (ui.store && ui.store.status === null) {
+      const loaded = ui.store.load();
+      if (ui.game && loaded.status !== 'off') ui.game.saved = loaded.records;
+    }
+
     const want = ui.params.screen || HOME;
     const known = Object.prototype.hasOwnProperty.call(defs, want);
     const screen = known ? want : HOME;

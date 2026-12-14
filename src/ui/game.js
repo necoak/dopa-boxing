@@ -24,8 +24,12 @@
 //   game.draft              選手作成の入力の書きかけ { name, style, suggest }（エンジンの外の、画面だけの状態。T-204）。
 //                           抽選の結果から「戻る」で入力に戻ったときに、入れていた名前と選んでいたスタイルを残すために持つ。
 //                           新しい state を作るとき（start / ensure）とタイトルへ戻るときに捨てる。suggest は次の「おまかせ」の n
-//   game.saved              先輩に選べる保存した選手（Dopa.engine.create の saved に渡す配列。T-206）。いまは見本だけが入れる
-//                           （localStorage から読むのは M3 の T-302）。先輩選択の画面が、戦績と作成日を出すのに id で引く
+//   game.saved              保存した選手の名鑑（Dopa.engine.create の saved に渡す配列。T-206）。起動のときに src/ui/app.js が
+//                           Dopa.ui.store.load() の records を入れる（T-302。読み書きしない起動 ?seed=・?screen= などでは空のまま。
+//                           見本は src/ui/presets.js が見本の名鑑を入れる）。書けたときだけ替わる（名鑑の削除。T-302）。
+//                           選手名鑑・保存がいっぱいの画面はこれをそのまま描く。先輩選択の画面は view.choices を描き、戦績と作成日を
+//                           出すのにこれを id で引く。新しい state を作るとき・タイトルへ戻るときも捨てない
+//   game.lastSendMs         最後の game.send にかかった ms（エンジンの apply と、次の画面を描き終えるまで。e2e が読む。T-302）
 //   game.seniorPicks        先輩選択の画面で選んでいる先輩の id の並び（エンジンの外の、画面だけの状態。T-206）。見本が入れ、
 //                           画面が選ぶたびに書く。操作が通ったとき（別の局面へ移る・戻る）、新しい state を作るとき、タイトルへ戻るときに捨てる
 //                           （企画書17節「戻った先は、最初に来たときと同じ状態」）
@@ -35,7 +39,7 @@
 //                           T-216）。見本（book:delete）が入れ、画面が押すたびに書く。捨てるときは gymArmed と同じ
 //   game.savefull           保存がいっぱいの画面の状態（エンジンの外の、画面だけの状態。T-220）：{ record（新しく引退した選手の記録）,
 //                           view（'entry' 入口 / 'list' 一覧）, armed（一覧で1回押したカードの id か null）, skip（「保存しないで終える」を
-//                           1回押したか） }。M2 では見本（savefull:*）だけが入れる（結果カードからつなぐのは M3 の T-302）。
+//                           1回押したか） }。いまは見本（savefull:*）だけが入れる（結果カードからつなぐのは M3 の T-306）。
 //                           画面が押すたびに書く。捨てるときは gymArmed と同じ
 //   game.titleArmed         王座を獲ったあとの選択の画面で、1回押して確かめの見た目になっている選択肢の key（'moveUp' / 'retire'。
 //                           エンジンの外の、画面だけの状態。T-214）。見本（titlechoice:confirm）だけが入れる。捨てるときは gymArmed と同じ
@@ -94,6 +98,10 @@
     result: 'result',
   };
 
+  function clock() {
+    return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
+  }
+
   // 起動のたびに作るシード（32ビットの符号なし整数）。乱数はここで1回だけ使い、エンジンには seed として渡す
   function freshSeed() {
     try {
@@ -137,6 +145,7 @@
     events: [],
     draft: null,
     saved: [],
+    lastSendMs: null,
     seniorPicks: null,
     gymArmed: null,
     bookArmed: null,
@@ -197,10 +206,14 @@
     },
 
     send(action, opts) {
+      const started = clock();
       const out = engine().apply(game.ensure(), action);
       const events = (out && out.events) || [];
       const rejected = events.find((e) => e && e.type === 'rejected');
-      if (rejected) return { ok: false, reason: rejected.reason, events };
+      if (rejected) {
+        game.lastSendMs = clock() - started;
+        return { ok: false, reason: rejected.reason, events };
+      }
       game.state = out.state;
       game.events = events;
       game.seniorPicks = null;
@@ -214,6 +227,7 @@
       game.stopSeen = null;
       game.honorSeen = null;
       if (!(opts && opts.stay)) game.go();
+      game.lastSendMs = clock() - started;
       return { ok: true, events };
     },
 

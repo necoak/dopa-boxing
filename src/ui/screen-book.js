@@ -4,19 +4,22 @@
 // 並べ替え4つ（評価・最高位・防衛回数・作成日。部品は src/ui/sortbar.js の ui.sortBar.boxerKeys）、選手のカードの一覧
 // （部品は src/ui/boxercard.js）、いちばん下に主ボタン「タイトルへ戻る」（game.toTitle）。
 //
-// - 名鑑の中身は進行の game.saved（保存した選手の配列。M2 は見本だけが入れる。本物の起動では0人。M3 の T-302 で localStorage から）
+// - 名鑑の中身は進行の game.saved（保存した選手の配列。起動のときに Dopa.ui.store.load() で読んだもの。T-302。見本は見本の名鑑）
 // - 最初の順は作成日の新しい順。同じボタンをもう一度押すと逆の順（完了条件2。D-072）
 // - 「削除」はカードごとの2回押し（data-confirm。完了条件3）。1回目でそのカードが確かめの見た目になり（data-armed。ほかのカードの
 //   確かめは外れる）、2回目で消える。消したあとの一覧は Dopa.save.remove の records（画面で配列を組み替えない。T-171）。
-//   M2 では画面の中だけで、game.saved も localStorage も書き換えない（保存は M3 の T-302）。確かめの見た目のカードの id は
-//   進行の game.bookArmed に書く（見本 book:delete が入れる）
+//   2回目で Dopa.ui.store.write に消したあとの名鑑を渡し（T-302。本体と控えに書く）、書けたときだけ game.saved を替えてカードを消す。
+//   書けなかったら（例外・使えない）、game.saved も localStorage も前のまま、カードも消さず、上の行の下に1行の知らせ
+//   （[data-store-notice="failed"]。部品は src/ui/store.js の ui.storeNotice）。読み書きしない起動（見本・?screen=・?seed=。
+//   store.write が reason 'off'）では、M2 のとおり画面の中だけで消し、game.saved は書き換えない（自己テストが描き直して元に戻せる）。
+//   確かめの見た目のカードの id は進行の game.bookArmed に書く（見本 book:delete が入れる）
 // - 一覧（.scroll）だけが中で縦に動き、通算の記録・並べ替え・主ボタンは動かない（完了条件6）
 // - 重くしない（完了条件7）：カードは最初に1度だけ作り、id で取っておく。並べ替えと削除は、作ってあるカードを並べ直すだけ
 //   （一覧の描き直しは1回の操作で1度）。Dopa.save.summary は初めて描くときと削除のときに1回ずつ、Dopa.save.remove は削除のときに1回
 //
 // ui.bookStats = { firstMs, lastMs, lastOp, listRenders, cards, summaryCalls, removeCalls }（自己テストと e2e が読む）
 //   firstMs：初めて描くのにかかった時間（ms。render の始めから、#app に入れて配置を計算し終えるまで）。
-//   lastMs・lastOp：最後の操作（'sort' / 'arm' / 'delete'）にかかった時間。listRenders：一覧を並べた回数（最初の1回を含む）。
+//   lastMs・lastOp：最後の操作（'sort' / 'arm' / 'delete' / 'deleteFailed'〔書けなかった。T-302〕）にかかった時間。listRenders：一覧を並べた回数（最初の1回を含む）。
 //   cards：いまのカードの枚数。summaryCalls・removeCalls：この画面が Dopa.save.summary・remove を呼んだ回数
 // ui.bookCtl.redraw()：いまの game.saved と game.bookArmed で描き直す（自己テストが、削除を試したあと元に戻すのに使う）
 
@@ -44,6 +47,7 @@
     // 説明の1行は、読点のあとでだけ折れる（幅320 で「残り／ます」と語の途中で折れないように。T-220 の回の宿題）
     emptyNote: ['ドクターストップ以外で引退した選手が、', 'ここに残ります'],
     del: '削除',
+    failed: ['削除を保存できませんでした', '（名鑑は前のまま）'],
     delArmed: ['もう一度', '押すと削除'],
     back: 'タイトルへ戻る',
   };
@@ -87,6 +91,14 @@
 
     const page = P.el('div', 'screen book');
     page.appendChild(P.topRow(TEXT.head));
+
+    // 削除を書けなかったときの知らせ（T-302）。書けなかったときだけ出す
+    let failNotice = null;
+    function showFailed() {
+      if (failNotice) return;
+      failNotice = ui.storeNotice.build('failed', TEXT.failed);
+      page.insertBefore(failNotice, page.children[1] || null);
+    }
 
     // ---- 通算の記録 ----
     const head = P.el('div', 'bk-summary');
@@ -238,6 +250,18 @@
       if (game) game.bookArmed = null;
       if (!out || !out.ok) {
         paintArmed(id, false);
+        return;
+      }
+      // 本体と控えに書く（T-302）。書けたときだけ game.saved を替える。読み書きしない起動（'off'）は画面の中だけ
+      const written = ui.store ? ui.store.write(out.records) : { ok: false, reason: 'off' };
+      if (written.ok) {
+        if (game) game.saved = out.records;
+      } else if (written.reason !== 'off') {
+        paintArmed(id, false);
+        showFailed();
+        flush();
+        stats.lastOp = 'deleteFailed';
+        stats.lastMs = now() - t;
         return;
       }
       records = out.records;

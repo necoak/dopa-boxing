@@ -110,3 +110,24 @@
   flex: 1;
   min-height: 8px;
 }
+
+/* 保存の知らせの1行（T-302。src/ui/store.js の ui.storeNotice。title・book、T-306 の result と行き先も使う）。
+   [data-store-notice="off"]（使えない）/ "broken"（読めなかった）/ "failed"（書けなかった）。
+   文字は折れてよい所で分けたかたまり（.store-notice-chunk）ごとに折れる（幅320 で語の途中で折れないように） */
+.store-notice {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--lose);
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: #fbf1f1;
+  color: var(--lose);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.store-notice-chunk {
+  display: inline-block;
+}

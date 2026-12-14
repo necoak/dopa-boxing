@@ -1106,6 +1106,7 @@ M3 の完了条件（`docs/dev-plan.md` 4節）：通しプレイの自動テス
 
 | ID | 内容 | 担当 | 状態 |
 | --- | --- | --- | --- |
+| 宿題（PO、2026-12-14。T-302 の dev-ui が挙げた） | `docs/api.md` 8節に足す：`enabled()` は `?preset=`・`?selftest` でも false、node から使う入口 `Dopa.ui.createStore({ storage, search, config?, save? })`、load の前の `store.status` は null、知らせの部品 `ui.storeNotice`（build・kindOf・TEXT）。次に PM を起動するときに | pm | 未着手 |
 | T-302 | 保存の読み書きの土台：`src/ui/store.js`（`dopaken.v1`、控え `.bak`、壊れたデータ、使えないとき、`?seed=`・`?screen=`・`?sim` では読み書きしない、前回の設定と効果音の設定のキー）。起動で名鑑を読み、`game.saved`（名鑑・先輩選択・称号）を本物にする。名鑑の削除を書く。タイトルに保存の知らせ | dev-ui | 作業中 |
 | T-303 | 通しプレイの自動テスト1万回（`tests/flow/`。ランダムな操作、不変条件、保存の往復） | qa | 未着手 |
 | T-306 | 引退の保存：上限でなければ結果カードに着いたときに `add` して書く。上限なら結果カードのボタンから `savefull` を出し、入れ替え・保存しないで終えるを書いて、押した行き先（`mode`・`title`）へ進む。書けなかったときの知らせ | dev-ui | 未着手 |

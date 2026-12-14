@@ -5,8 +5,11 @@
 //
 // 「はじめる」は T-203 でつないだ：進行（src/ui/game.js）が新しい state を作り、モード選択へ移る。
 // 「選手名鑑」は T-216 でつないだ：選手名鑑（book）へ移る。「遊び方」は T-217 でつないだ：遊び方（howto）へ移る。
-// 「前回と同じ設定で」は、M2 では見本 returning の中だけで出し（押しても何も起きない）、
-// 本物の読み込み（localStorage の dopaken.v1.last）は M3 の T-302 で足す。
+// 「前回と同じ設定で」は、いまは見本 returning の中だけで出し（押しても何も起きない）、
+// 本物の読み込み（Dopa.ui.store.readLast()）とつなぐのは M3 の T-307。
+// 保存の知らせ（T-302）：localStorage が使えない・読めないデータがあったときは、ボタンの上に1行（[data-store-notice="off" / "broken"]。
+// 部品は src/ui/store.js の ui.storeNotice）。種類は Dopa.ui.store.status から。見本 store-off・store-broken は localStorage を
+// 読まず、起動のときに状態（store.status）だけを入れる（見本と ?screen= では store は読み書きしない）。
 // ボタンの文字は「ラベル」なので data-label を付ける（自己テスト「ラベルと項目名が13px以上（U6）」が見る。見た目は変わらない）。
 // 版の表示は Dopa.config.version から出す（画面のコードに版の数を書かない）。
 
@@ -23,6 +26,9 @@
     start: 'はじめる',
   };
   ui.titleLabels = LABEL;
+
+  // 保存の知らせの見本 → store.status（T-302）
+  const PRESET_STATUS = { 'store-off': 'unavailable', 'store-broken': 'broken' };
 
   function el(tag, cls, text) {
     const node = doc.createElement(tag);
@@ -62,8 +68,11 @@
   function render(root, ctx) {
     const config = ctx.config;
     if (!config || !config.version) throw new Error('config が読めていません（Dopa.config.version）');
-    // 前回の設定がある人の見た目。M2 では見本 returning のときだけ（本物の読み込みは M3）
+    // 前回の設定がある人の見た目。いまは見本 returning のときだけ（本物の読み込みは M3 の T-307）
     const returning = ctx.preset === 'returning';
+    // 保存の知らせの見本（T-302）：状態だけを入れる
+    if (ctx.boot && PRESET_STATUS[ctx.preset] && ui.store) ui.store.status = PRESET_STATUS[ctx.preset];
+    const notice = ui.store && ui.storeNotice ? ui.storeNotice.kindOf(ui.store.status) : null;
 
     const page = el('div', 'title');
 
@@ -78,6 +87,7 @@
 
     const menu = el('nav', 'title-menu');
     menu.setAttribute('aria-label', 'メニュー');
+    if (notice) menu.appendChild(ui.storeNotice.build(notice));
     const row = el('div', 'title-row');
     const book = button('btn-sub', 'book');
     // 選手名鑑へ（T-216）。名鑑の中身は進行の game.saved（M2 の本物の起動では0人）
@@ -103,5 +113,5 @@
     root.appendChild(page);
   }
 
-  ui.registerScreen('title', { render, presets: ['returning'] });
+  ui.registerScreen('title', { render, presets: ['returning', 'store-off', 'store-broken'] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
