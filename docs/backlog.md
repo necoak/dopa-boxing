@@ -1033,6 +1033,8 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（回24）【2026-12-14 に PO が足した。T-309 の qa の申し送り】 | api.md に T-309 で入った口を書く：`game.lastOf`・`game.lastMarks`・`game.titleData`・`game.beginLast` の実物、`Dopa.ui.storage.cleanLast`、自己テストの共通の道具 `ui.lastMarkProblems`、見本の書き付けの `last`、toTitle が `ui.show('title', titleData())` で描くこと |
 | M4（見た目の仕上げ）【2026-12-14 に PO が足した。T-305 の qa の申し送り】 | `?sim` の画面：(1) WebKit の sim:done で「環太平／洋王座」「…通らなかっ／た」と語の途中で折れる（見出しに切れ目を足す、長い名前に折り方を足す）。(2) 5000人で約43秒、20000人で約3分かかる（node の測り）。小分けの人数を増やす、進み具合に残り時間を出すかを検討する。(3) 回す前の進み具合の棒が空と分かりにくい。dev-ui。device-check の24 |
 | PM（回24）【2026-12-14 に PO が足した。T-305 の qa の申し送り】 | api.md 9節「`?sim` の画面」の「まだない」を済んだ形に。`Dopa.ui.sim` の `PRESET_COUNT`・`SEED0`・`POLICY`・`CHUNK`・`format`・`run`・`current`・`data`、目印（`data-sim-count`・`data-sim-progress`〔`data-sim-done`・`data-sim-total`・`data-sim-progress-text`〕・`data-sim-state`・`data-sim-list`・`data-sim-empty`・`data-sim-table`・`data-sim-row`・`data-sim-cell`・`data-sim-endings`）、見本 `sim:done` は各40人、K5 で `screen-sim.js` だけが `Dopa.sim.many`・`stats` を使える（D-095） |
+| M4（見た目の仕上げ）【2026-12-14 に PO が足した。T-310 の qa の申し送り。D-096 (2)】 | 結果カードで保存できなかったとき（`saveStatus` が `failed`・`seed`）は、緑の「この選手は名鑑に残る」を出さない（赤い帯の1行だけにする）。基準画像 result-not-saved が変わる。dev-ui |
+| M5（T-501・T-502）【2026-12-14 に PO が足した。T-310 の qa の申し送り】 | (1) I12 の中央値21（上限22）と I13 の中央値26（下限26）が範囲の端（T-501 の調整で見る）。(2) 保存の上限20人を超えても保存し続け、数百人で容量に当たると「保存できなかった」になる（ふつうは届かない。T-502 で上限の扱いを見直すか決める）。(3) 企画書15節の「王座獲得数」の言い方を D-096 (3) にそろえる（T-502） |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -1105,7 +1107,7 @@ T-305 のあと `listScreens()` は23個。いまある「22個」を数える�
 | T-304 | 保存まわりの e2e（往復、古い・壊れた保存データ、localStorage が使えないとき、`?seed=`）。T-302 の検証の回で e2e が書く | e2e | 完了 |
 | T-309 | 「前回と同じ設定で」 | dev-ui | 完了 |
 | T-305 | `?sim` の画面 | dev-ui | 完了 |
-| T-310 | M3 の総合検証（M3 の完了条件との突き合わせ） | qa | 作業中 |
+| T-310 | M3 の総合検証（M3 の完了条件との突き合わせ） | qa | 完了 |
 
 ### タスクごとの完了条件（回4 で、PO の返事 D-085 を写して決めた。D-087）
 
