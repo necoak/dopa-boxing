@@ -337,10 +337,15 @@
     return units.map((u) => u.text);
   }
 
-  // 指標名の欄（.pr-metric-label。data-metric-label）。中に語のまとまりの箱を並べる（textContent は指標名のまま）
+  // 指標名の欄（.pr-metric-label。data-metric-label）。中に語のまとまりの箱（data-phrase）を並べ、箱と箱のあいだに
+  // 折れてよい所の印 <wbr> を置く（どのブラウザでも箱のあいだで折れるように。textContent は指標名のまま）
   function metricLabel(text) {
     const el = ui.parts.el;
-    const words = metricPhrases(text).map((part) => el('span', { class: 'pr-metric-phrase', 'data-phrase': '', text: part }));
+    const words = [];
+    metricPhrases(text).forEach((part, i) => {
+      if (i) words.push(el('wbr'));
+      words.push(el('span', { class: 'pr-metric-phrase', 'data-phrase': '', text: part }));
+    });
     return el('span', { class: 'pr-metric-label', 'data-metric-label': '' }, [el('span', { class: 'pr-metric-words' }, words)]);
   }
 

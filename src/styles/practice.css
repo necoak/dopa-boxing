@@ -368,7 +368,7 @@
      ドパ級：左右に3つずつ（金）と強い光の筋と大きな炎と上の角の星
    絵は窓の中に収め（大きさと位置は変えない）、文字の下に描く（窓を isolation で重なりの単位にし、絵を z-index -1 に）。
    炎と光の上の文字は、縁取りの影で読めるようにする */
-.pr-reel-window { position: relative; isolation: isolate; }
+.pr-reel[data-tier] .pr-reel-window { position: relative; isolation: isolate; }
 
 .pr-reel-art {
   position: absolute;
@@ -458,23 +458,41 @@
 .pr-reel[data-tier="dopa"] .pr-art-star,
 .pr-reel[data-tier="dopa"] .pr-art-glove { display: block; }
 .pr-reel[data-tier="dopa"] .pr-art-stars { display: block; }
-.pr-reel[data-tier="dopa"] .pr-art-flames { height: 24px; }
+.pr-reel[data-tier="dopa"] .pr-art-flames { height: 22px; }
 .pr-reel[data-tier="dopa"] .pr-art-flame-outer { fill: #d0261a; }
-.pr-reel[data-tier="dopa"] .pr-art-flame-inner { fill: #f4c14a; }
+.pr-reel[data-tier="dopa"] .pr-art-flame-inner { fill: #f07a12; }
 .pr-reel[data-tier="dopa"] .pr-reel-art {
   --art-glove: #f4c14a; --art-cuff: #1b2430; --art-edge: #fff3c4; --art-line: #7a5306;
   background-image:
-    radial-gradient(circle at 50% 55%, rgba(244, 193, 74, 0.5), rgba(244, 193, 74, 0) 65%),
-    repeating-conic-gradient(from 0deg at 50% 55%, rgba(244, 193, 74, 0.42) 0deg 10deg, rgba(244, 193, 74, 0) 10deg 20deg);
+    radial-gradient(circle at 50% 55%, rgba(244, 193, 74, 0.42), rgba(244, 193, 74, 0) 65%),
+    repeating-conic-gradient(from 0deg at 50% 55%, rgba(244, 193, 74, 0.32) 0deg 10deg, rgba(244, 193, 74, 0) 10deg 20deg);
 }
 
 /* 光の筋と炎の上の文字：縁取りの影で読めるようにする */
+.pr-reel[data-tier="huge"] .pr-metric-label,
 .pr-reel[data-tier="huge"] .pr-metric,
 .pr-reel[data-tier="huge"] .pr-growth,
+.pr-reel[data-tier="superHuge"] .pr-metric-label,
 .pr-reel[data-tier="superHuge"] .pr-metric,
 .pr-reel[data-tier="superHuge"] .pr-growth,
+.pr-reel[data-tier="dopa"] .pr-metric-label,
 .pr-reel[data-tier="dopa"] .pr-metric,
 .pr-reel[data-tier="dopa"] .pr-growth { text-shadow: 0 0 3px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.6); }
+
+/* 明るい窓の格（伸びなし〜大）：伸びの行が長い（「+13.9！！」）と窓の端のグローブに重なるので、文字のまわりを窓の地の色で
+   ふちどり、文字をグローブより手前に見せる（色は各格の窓の地と同じ） */
+.pr-reel[data-tier="none"] { --art-halo: var(--bg); }
+.pr-reel[data-tier="small"] { --art-halo: var(--canvas); }
+.pr-reel[data-tier="mid"] { --art-halo: #eef4fb; }
+.pr-reel[data-tier="big"] { --art-halo: #fdeef1; }
+.pr-reel[data-tier="none"] .pr-metric,
+.pr-reel[data-tier="none"] .pr-growth,
+.pr-reel[data-tier="small"] .pr-metric,
+.pr-reel[data-tier="small"] .pr-growth,
+.pr-reel[data-tier="mid"] .pr-metric,
+.pr-reel[data-tier="mid"] .pr-growth,
+.pr-reel[data-tier="big"] .pr-metric,
+.pr-reel[data-tier="big"] .pr-growth { text-shadow: 0 0 2px var(--art-halo), 0 0 2px var(--art-halo), 0 0 1px var(--art-halo); }
 
 /* 計測のない期（埋もれ・試合のない期。T-210）：計測の数字の代わりに役の格の名前（「伸びなし」の4文字が幅320でも収まる大きさ） */
 .pr-metric-tier { font-size: 16px; }
@@ -836,6 +854,10 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   .pr-reel-name { letter-spacing: -0.06em; }
   /* 指標名（T-406）：いちばん長い語のまとまり（「サンドバッグ」の6字）が1行に入るよう、窓の左右の余白まで使い、字の間を少し詰める */
   .pr-metric-label { margin-left: -2px; margin-right: -2px; letter-spacing: -0.06em; }
+  /* リールの絵柄（T-406）：窓が細いので、グローブを小さくして窓の端に寄せる（伸びの行との重なりを減らす） */
+  .pr-art-gloves { bottom: 1px; width: 10px; height: 36.25px; }
+  .pr-art-left { left: 1px; }
+  .pr-art-right { right: 1px; }
   .pr-zone-badge { padding: 0 2px; letter-spacing: -0.06em; }
   .pr-abilities {
     grid-template-columns: minmax(0, 1fr);

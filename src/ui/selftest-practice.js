@@ -138,6 +138,98 @@
     return { ok: true, detail: Object.keys(tiers).join(',') + (spinning ? '・回っている ' + spinning + '本' : '') };
   }, { screen: 'practice' });
 
+  // リールの絵柄（T-406）：止まったリールの全部に格の絵（data-reel-art）があり、窓の中に収まり、読み上げない。
+  // 絵の印（見えているグローブの数・炎・星・光の筋・グローブの色）は役の格だけで決まり（同じ格なら同じ）、格が違えば違う。
+  // 役の格のキーは config.reel.tiers のどれか
+  function artVisible(node) {
+    if (!node) return false;
+    for (let n = node; n && n.nodeType === 1; n = n.parentNode) {
+      if (getComputedStyle(n).display === 'none') return false;
+      if (n.hasAttribute && n.hasAttribute('data-reel-art')) break;
+    }
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function artSignature(art) {
+    const gloves = Array.prototype.filter.call(art.querySelectorAll('.pr-art-glove'), artVisible);
+    const fill = gloves.length ? getComputedStyle(q(gloves[0], '.pr-art-mitt')).fill + '・' + getComputedStyle(q(gloves[0], '.pr-art-cuff')).fill : '-';
+    const dashed = gloves.length ? getComputedStyle(q(gloves[0], '.pr-art-mitt')).strokeDasharray : '-';
+    return [
+      'グローブ' + gloves.length,
+      '炎' + (artVisible(q(art, '[data-art-part="flames"]')) ? 1 : 0),
+      '星' + Array.prototype.filter.call(art.querySelectorAll('[data-art-part="stars"] .pr-art-star'), artVisible).length,
+      '光' + (getComputedStyle(art).backgroundImage !== 'none' ? 1 : 0),
+      fill + (dashed && dashed !== 'none' ? '・点線' : ''),
+    ].join('/');
+  }
+
+  ui.registerSelfTest('練習：止まったリールの全部に役の格の絵があり、格が違えば絵の印が違う（T-406）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const tierKeys = Dopa.config.reel.tiers.map((t) => t.key);
+    const byTier = {};
+    let count = 0;
+    for (const n of ctx.root.querySelectorAll('[data-reels] .pr-reel')) {
+      const art = q(n, '[data-reel-art]');
+      if (!n.hasAttribute('data-tier')) {
+        if (art) return n.getAttribute('data-ability') + ' は止まっていないのに絵があります';
+        continue;
+      }
+      const tier = n.getAttribute('data-tier');
+      if (tierKeys.indexOf(tier) < 0) return n.getAttribute('data-ability') + ' の役の格 ' + tier + ' が config.reel.tiers にありません';
+      if (!art) return n.getAttribute('data-ability') + '（' + tier + '）に絵がありません';
+      if (art.getAttribute('aria-hidden') !== 'true') return n.getAttribute('data-ability') + ' の絵が読み上げの対象です';
+      const win = q(n, '.pr-reel-window').getBoundingClientRect();
+      for (const part of art.querySelectorAll('[data-art-part]')) {
+        if (!artVisible(part)) continue;
+        const r = part.getBoundingClientRect();
+        if (r.left < win.left - 0.5 || r.right > win.right + 0.5 || r.top < win.top - 0.5 || r.bottom > win.bottom + 0.5) return n.getAttribute('data-ability') + ' の絵（' + part.getAttribute('data-art-part') + '）が窓からはみ出しています';
+      }
+      const sig = artSignature(art);
+      if (/^グローブ0\/炎0\/星0\/光0\//.test(sig)) return n.getAttribute('data-ability') + '（' + tier + '）の絵が見えていません';
+      if (byTier[tier] && byTier[tier] !== sig) return tier + ' の絵が格の中でそろっていません（' + byTier[tier] + ' と ' + sig + '）';
+      byTier[tier] = sig;
+      count++;
+    }
+    if (!count) return { ok: true, detail: '止まったリールなし' };
+    const sigs = Object.keys(byTier).map((k) => byTier[k]);
+    if (new Set(sigs).size !== sigs.length) return '格の違うリールで絵の印が同じです: ' + JSON.stringify(byTier);
+    return { ok: true, detail: count + '本・' + Object.keys(byTier).map((k) => k + '=' + byTier[k].split('/').slice(0, 4).join('')).join('、') };
+  }, { screen: 'practice' });
+
+  // 指標名の折れ（T-406。持ち越しの2）：指標名（data-metric-label）は語のまとまりの箱（data-phrase）に分かれ、箱をつなぐと
+  // 指標名のまま。どの箱も1行に収まり（語の途中で折れない）、欄の高さからはみ出さない（2行まで）
+  function lineCount(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const tops = [];
+    for (const r of range.getClientRects()) {
+      if (r.width < 0.5) continue;
+      if (!tops.some((t) => Math.abs(t - r.top) < 2)) tops.push(r.top);
+    }
+    return tops.length;
+  }
+
+  ui.registerSelfTest('練習：指標名が語の途中で折れない（T-406）', function (ctx) {
+    const labels = ctx.root.querySelectorAll('[data-reels] [data-metric-label]');
+    if (!labels.length) return { ok: true, detail: '指標名なし' };
+    const shown = [];
+    for (const label of labels) {
+      const name = text(label);
+      const phrases = label.querySelectorAll('[data-phrase]');
+      if (!phrases.length) return '指標名「' + name + '」が語のまとまりに分かれていません';
+      const joined = Array.prototype.map.call(phrases, (p) => p.textContent).join('');
+      if (joined !== label.textContent) return '指標名「' + name + '」の語のまとまりをつなぐと「' + joined + '」';
+      for (const p of phrases) {
+        if (lineCount(p) !== 1) return '指標名「' + name + '」が語の途中（「' + p.textContent + '」）で折れています';
+      }
+      if (label.scrollHeight > label.clientHeight + 1) return '指標名「' + name + '」が欄の高さからはみ出しています（' + label.scrollHeight + 'px／' + label.clientHeight + 'px）';
+      shown.push(Array.prototype.map.call(phrases, (p) => p.textContent).join('|'));
+    }
+    return { ok: true, detail: shown.join('、') };
+  }, { screen: 'practice' });
+
   // 伸び×：growthDetail の parts.total（スピンの前は「×—」）
   ui.registerSelfTest('練習：伸び× が growthDetail の合計', function (ctx) {
     const data = dataOf();
