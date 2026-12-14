@@ -11,7 +11,7 @@
 :root{--bg:#f2f4f7;--canvas:#ffffff;--ink:#1b2430;--ink-weak:#4d5a68;--line:#c9d2dc;--red:#c0304a;--blue:#1f5fa8;--gold:#a8730a;--win:#1d7a4b;--lose:#8a3b3b;--fs-min:12px;--fs-label:13px;--fs-body:15px;--fs-head:20px;--tap-min:44px;--app-max:430px}*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:var(--fs-body);line-height:1.5;-webkit-text-size-adjust:100%}body{overflow-x:hidden}#app{max-width:var(--app-max);margin:0 auto;min-height:100vh;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.noscript{margin:24px 16px;font-size:var(--fs-body)}@media (prefers-reduced-motion:reduce){*{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important}}
 
 /* ---- src/styles/common.css ---- */
-.btn{display:block;width:100%;min-height:var(--tap-min);margin:0;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.3;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.btn:active{transform:translateY(1px)}.btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.btn-sub{color:var(--ink);border-color:var(--line)}.btn-primary{min-height:56px;border-color:var(--red);background:var(--red);color:#ffffff;font-size:var(--fs-head);letter-spacing:0.1em;box-shadow:0 3px 0 #8e2236}.btn-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #8e2236}#app[data-screen]:not([data-screen="title"]){display:flex;flex-direction:column}.screen{flex:1;display:flex;flex-direction:column;padding:8px 12px 12px}.screen-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;min-height:var(--tap-min)}.screen-head{margin:0;text-align:center;font-size:var(--fs-head);font-weight:800;line-height:1.3;white-space:nowrap}.screen-top-spacer{width:72px}.btn-back{width:72px;padding:8px 6px;font-size:var(--fs-label)}.screen-lead{margin:8px 0 0;text-align:center;font-size:var(--fs-label);color:var(--ink-weak)}.screen-fill{flex:1;min-height:8px}
+.btn{display:block;width:100%;min-height:var(--tap-min);margin:0;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:700;line-height:1.3;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.btn:active{transform:translateY(1px)}.btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.btn-sub{color:var(--ink);border-color:var(--line)}.btn-primary{min-height:56px;border-color:var(--red);background:var(--red);color:#ffffff;font-size:var(--fs-head);letter-spacing:0.1em;box-shadow:0 3px 0 #8e2236}.btn-primary:active{transform:translateY(2px);box-shadow:0 1px 0 #8e2236}#app[data-screen]:not([data-screen="title"]){display:flex;flex-direction:column}.screen{flex:1;display:flex;flex-direction:column;padding:8px 12px 12px}.screen-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;min-height:var(--tap-min)}.screen-head{margin:0;text-align:center;font-size:var(--fs-head);font-weight:800;line-height:1.3;white-space:nowrap}.screen-top-spacer{width:72px}.btn-back{width:72px;padding:8px 6px;font-size:var(--fs-label)}.screen-lead{margin:8px 0 0;text-align:center;font-size:var(--fs-label);color:var(--ink-weak)}.screen-fill{flex:1;min-height:8px}.store-notice{margin:0;padding:6px 10px;border:1px solid var(--lose);border-left-width:4px;border-radius:6px;background:#fbf1f1;color:var(--lose);font-size:var(--fs-label);font-weight:700;line-height:1.4;text-align:center}.store-notice-chunk{display:inline-block}
 
 /* ---- src/styles/sortbar.css ---- */
 .sort-bar{display:flex;gap:4px;margin:6px 0 0}.sort-btn{flex:1 1 0;min-width:max-content;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:var(--tap-min);padding:2px 3px;border-width:1px;border-radius:8px;line-height:1.2}.sort-label{font-size:var(--fs-label);font-weight:700;white-space:nowrap}.sort-dir{font-size:var(--fs-min);font-weight:700;white-space:nowrap}.sort-dir:empty{display:none}.sort-btn.is-on{border-color:var(--blue);background:var(--blue);color:#ffffff}
@@ -5279,6 +5279,13 @@ const q = params();
 
 ui.params = { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest') };
 
+
+
+if (ui.store && ui.store.status === null) {
+const loaded = ui.store.load();
+if (ui.game && loaded.status !== 'off') ui.game.saved = loaded.records;
+}
+
 const want = ui.params.screen || HOME;
 const known = Object.prototype.hasOwnProperty.call(defs, want);
 const screen = known ? want : HOME;
@@ -5402,6 +5409,10 @@ else global.setTimeout(render, 0);
 
 
 
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5426,6 +5437,10 @@ classChange: 'classchange',
 transfer: 'transfer',
 result: 'result',
 };
+
+function clock() {
+return global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now();
+}
 
 
 function freshSeed() {
@@ -5470,6 +5485,7 @@ seed: null,
 events: [],
 draft: null,
 saved: [],
+lastSendMs: null,
 seniorPicks: null,
 gymArmed: null,
 bookArmed: null,
@@ -5530,10 +5546,14 @@ return null;
 },
 
 send(action, opts) {
+const started = clock();
 const out = engine().apply(game.ensure(), action);
 const events = (out && out.events) || [];
 const rejected = events.find((e) => e && e.type === 'rejected');
-if (rejected) return { ok: false, reason: rejected.reason, events };
+if (rejected) {
+game.lastSendMs = clock() - started;
+return { ok: false, reason: rejected.reason, events };
+}
 game.state = out.state;
 game.events = events;
 game.seniorPicks = null;
@@ -5547,6 +5567,7 @@ game.practiceDetail = false;
 game.stopSeen = null;
 game.honorSeen = null;
 if (!(opts && opts.stay)) game.go();
+game.lastSendMs = clock() - started;
 return { ok: true, events };
 },
 
@@ -5611,6 +5632,308 @@ game.toTitle({ unknown: game.lostPhase });
 ui.game = game;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/game.js
+</script>
+<script>
+/* ---- src/ui/store.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const ui = (Dopa.ui = Dopa.ui || {});
+
+
+const QUIET_PARAMS = ['seed', 'screen', 'sim', 'preset', 'selftest'];
+
+function clock() {
+try {
+if (global.performance && typeof global.performance.now === 'function') return global.performance.now();
+} catch (e) {
+
+}
+return Date.now();
+}
+
+
+function quiet(search) {
+const text = String(search || '').replace(/^\?/, '');
+if (!text) return false;
+return text.split('&').some((part) => {
+let name = part.split('=')[0];
+try {
+name = decodeURIComponent(name.replace(/\+/g, ' '));
+} catch (e) {
+
+}
+return QUIET_PARAMS.indexOf(name) >= 0;
+});
+}
+
+function keysOf(list) {
+return (list || []).map((x) => x && x.key);
+}
+
+function createStore(opts) {
+const o = opts || {};
+const conf = () => o.config || Dopa.config;
+const saveApi = () => o.save || Dopa.save;
+const keys = () => (conf() || {}).storage || {};
+
+
+function area() {
+try {
+const s = typeof o.storage === 'function' ? o.storage() : o.storage;
+return s && typeof s.getItem === 'function' && typeof s.setItem === 'function' ? s : null;
+} catch (e) {
+return null;
+}
+}
+
+let on = null;
+let lockBackup = false;
+
+const store = {
+status: null,
+stats: { readMs: null, writeMs: null, chars: 0 },
+
+enabled() {
+if (on === null) {
+let search = '';
+try {
+search = typeof o.search === 'function' ? o.search() : o.search || '';
+} catch (e) {
+search = '';
+}
+on = !quiet(search);
+}
+return on;
+},
+
+load() {
+if (!store.enabled()) {
+store.status = 'off';
+return { records: [], status: 'off', broken: 0, from: 'none' };
+}
+const started = clock();
+const done = (out, chars) => {
+store.status = out.status;
+store.stats.readMs = clock() - started;
+store.stats.chars = chars;
+return out;
+};
+const unavailable = () => done({ records: [], status: 'unavailable', broken: 0, from: 'none' }, 0);
+const s = area();
+if (!s) return unavailable();
+const k = keys();
+let main;
+try {
+main = s.getItem(k.key);
+} catch (e) {
+return unavailable();
+}
+
+if (main === null || main === undefined) {
+try {
+s.setItem(k.key, '');
+s.removeItem(k.key);
+} catch (e) {
+return unavailable();
+}
+main = null;
+}
+let a;
+try {
+a = saveApi().parse(main);
+} catch (e) {
+a = { records: [], broken: 1 };
+}
+if (!a.broken) {
+return done({ records: a.records, status: 'ok', broken: 0, from: main ? 'main' : 'none' }, main ? main.length : 0);
+}
+
+lockBackup = true;
+let bak = null;
+try {
+bak = s.getItem(k.backupKey);
+} catch (e) {
+bak = null;
+}
+let b = { records: [], broken: 1 };
+if (typeof bak === 'string' && bak) {
+try {
+b = saveApi().parse(bak);
+} catch (e) {
+b = { records: [], broken: 1 };
+}
+}
+if (!b.broken && b.records.length > a.records.length) {
+return done({ records: b.records, status: 'broken', broken: a.broken, from: 'bak' }, bak.length);
+}
+return done({ records: a.records, status: 'broken', broken: a.broken, from: 'main' }, main ? main.length : 0);
+},
+
+write(records) {
+if (!store.enabled()) return { ok: false, reason: 'off' };
+if (store.status === 'unavailable') return { ok: false, reason: 'unavailable' };
+const s = area();
+if (!s) return { ok: false, reason: 'unavailable' };
+const started = clock();
+const k = keys();
+let text;
+try {
+text = saveApi().serialize(records || []);
+s.setItem(k.key, text);
+} catch (e) {
+store.stats.writeMs = clock() - started;
+return { ok: false, reason: 'failed' };
+}
+if (!lockBackup) {
+try {
+s.setItem(k.backupKey, text);
+} catch (e) {
+
+}
+}
+store.stats.writeMs = clock() - started;
+store.stats.chars = text.length;
+return { ok: true, reason: null };
+},
+
+readLast() {
+if (!store.enabled() || store.status === 'unavailable') return null;
+const s = area();
+if (!s) return null;
+try {
+return store.checkLast(JSON.parse(s.getItem(keys().lastKey)));
+} catch (e) {
+return null;
+}
+},
+
+writeLast(last) {
+if (!store.enabled()) return { ok: false, reason: 'off' };
+if (store.status === 'unavailable') return { ok: false, reason: 'unavailable' };
+const s = area();
+if (!s) return { ok: false, reason: 'unavailable' };
+try {
+const l = last || {};
+const row = { format: 1, mode: l.mode, name: l.name, style: l.style, weightClass: l.weightClass, gym: l.gym, seniors: Array.isArray(l.seniors) ? l.seniors.slice() : [] };
+s.setItem(keys().lastKey, JSON.stringify(row));
+return { ok: true, reason: null };
+} catch (e) {
+return { ok: false, reason: 'failed' };
+}
+},
+
+
+checkLast(v) {
+const c = conf() || {};
+if (!v || typeof v !== 'object' || Array.isArray(v) || v.format !== 1) return null;
+if (keysOf(c.modes).indexOf(v.mode) < 0) return null;
+if (keysOf(c.styles).indexOf(v.style) < 0) return null;
+if (keysOf(c.weightClasses).indexOf(v.weightClass) < 0) return null;
+if (keysOf(c.gyms).indexOf(v.gym) < 0) return null;
+const max = ((c.create || {}).nameMaxLength) || 0;
+if (typeof v.name !== 'string' || !v.name.trim() || Array.from(v.name).length > max) return null;
+const seniorsMax = ((c.seniors || {}).max) || 0;
+if (!Array.isArray(v.seniors) || v.seniors.length > seniorsMax || v.seniors.some((id) => typeof id !== 'string' || !id)) return null;
+return { format: 1, mode: v.mode, name: v.name, style: v.style, weightClass: v.weightClass, gym: v.gym, seniors: v.seniors.slice() };
+},
+
+readSound() {
+if (!store.enabled() || store.status === 'unavailable') return true;
+const s = area();
+if (!s) return true;
+try {
+return s.getItem(keys().soundKey) !== 'off';
+} catch (e) {
+return true;
+}
+},
+
+writeSound(value) {
+if (!store.enabled()) return { ok: false, reason: 'off' };
+if (store.status === 'unavailable') return { ok: false, reason: 'unavailable' };
+const s = area();
+if (!s) return { ok: false, reason: 'unavailable' };
+try {
+s.setItem(keys().soundKey, value ? 'on' : 'off');
+return { ok: true, reason: null };
+} catch (e) {
+return { ok: false, reason: 'failed' };
+}
+},
+};
+return store;
+}
+
+ui.createStore = createStore;
+
+
+ui.store = createStore({
+storage: () => global.localStorage,
+search: () => (global.location ? global.location.search : ''),
+});
+
+
+const TEXT = {
+off: ['この端末では選手を保存できません', '（遊ぶことはできます）'],
+broken: ['保存データの一部が読めませんでした'],
+failed: ['保存できませんでした', '（名鑑は前のまま）'],
+};
+
+function build(kind, text) {
+const doc = global.document;
+const p = doc.createElement('p');
+p.className = 'store-notice';
+p.setAttribute('data-store-notice', kind);
+p.setAttribute('role', 'status');
+const chunks = text === undefined || text === null ? TEXT[kind] || [] : Array.isArray(text) ? text : [text];
+chunks.forEach((t) => {
+const s = doc.createElement('span');
+s.className = 'store-notice-chunk';
+s.textContent = t;
+p.appendChild(s);
+});
+return p;
+}
+
+ui.storeNotice = {
+TEXT,
+kindOf: (status) => (status === 'unavailable' ? 'off' : status === 'broken' ? 'broken' : null),
+build,
+};
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/ui/store.js
 </script>
 <script>
 /* ---- src/ui/presets.js ---- */
@@ -7478,6 +7801,9 @@ ui.boxerCard = { TEXT, build, isChampion, bestLabel, endingLabel, recordText, da
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -7491,6 +7817,9 @@ again: '前回と同じ設定で',
 start: 'はじめる',
 };
 ui.titleLabels = LABEL;
+
+
+const PRESET_STATUS = { 'store-off': 'unavailable', 'store-broken': 'broken' };
 
 function el(tag, cls, text) {
 const node = doc.createElement(tag);
@@ -7533,6 +7862,9 @@ if (!config || !config.version) throw new Error('config が読めていません
 
 const returning = ctx.preset === 'returning';
 
+if (ctx.boot && PRESET_STATUS[ctx.preset] && ui.store) ui.store.status = PRESET_STATUS[ctx.preset];
+const notice = ui.store && ui.storeNotice ? ui.storeNotice.kindOf(ui.store.status) : null;
+
 const page = el('div', 'title');
 
 const hero = el('header', 'title-hero');
@@ -7546,6 +7878,7 @@ page.appendChild(hero);
 
 const menu = el('nav', 'title-menu');
 menu.setAttribute('aria-label', 'メニュー');
+if (notice) menu.appendChild(ui.storeNotice.build(notice));
 const row = el('div', 'title-row');
 const book = button('btn-sub', 'book');
 
@@ -7571,7 +7904,7 @@ page.appendChild(ver);
 root.appendChild(page);
 }
 
-ui.registerScreen('title', { render, presets: ['returning'] });
+ui.registerScreen('title', { render, presets: ['returning', 'store-off', 'store-broken'] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/ui/screen-title.js
 </script>
@@ -11725,6 +12058,9 @@ ui.registerScreen('result', { render, presets: ui.presets ? ui.presets.names('re
 
 
 
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -11749,6 +12085,7 @@ empty: 'まだ選手がいません',
 
 emptyNote: ['ドクターストップ以外で引退した選手が、', 'ここに残ります'],
 del: '削除',
+failed: ['削除を保存できませんでした', '（名鑑は前のまま）'],
 delArmed: ['もう一度', '押すと削除'],
 back: 'タイトルへ戻る',
 };
@@ -11792,6 +12129,14 @@ ui.bookStats = stats;
 
 const page = P.el('div', 'screen book');
 page.appendChild(P.topRow(TEXT.head));
+
+
+let failNotice = null;
+function showFailed() {
+if (failNotice) return;
+failNotice = ui.storeNotice.build('failed', TEXT.failed);
+page.insertBefore(failNotice, page.children[1] || null);
+}
 
 
 const head = P.el('div', 'bk-summary');
@@ -11945,6 +12290,18 @@ if (!out || !out.ok) {
 paintArmed(id, false);
 return;
 }
+
+const written = ui.store ? ui.store.write(out.records) : { ok: false, reason: 'off' };
+if (written.ok) {
+if (game) game.saved = out.records;
+} else if (written.reason !== 'off') {
+paintArmed(id, false);
+showFailed();
+flush();
+stats.lastOp = 'deleteFailed';
+stats.lastMs = now() - t;
+return;
+}
 records = out.records;
 delete cards[id];
 delete dels[id];
@@ -11990,6 +12347,7 @@ ui.registerScreen('book', { render, presets: ui.presets ? ui.presets.names('book
 <script>
 /* ---- src/ui/screen-savefull.js ---- */
 'use strict';
+
 
 
 

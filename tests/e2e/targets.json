@@ -8,6 +8,14 @@
   "preset": "returning"
  },
  {
+  "screen": "title",
+  "preset": "store-off"
+ },
+ {
+  "screen": "title",
+  "preset": "store-broken"
+ },
+ {
   "screen": "mode",
   "preset": null
  },
