@@ -1,6 +1,6 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-14（M3 の記録〔M3 の割り当て表の回24〕で PM が、T-309・T-305 で入ったものを書き、M3 の書きぶりを済んだ形にした。D-097。その前に、M3 の T-302 のあと、T-309 の前に PM が宿題を片付けた：T-307・T-308・T-302 で入ったものを済んだ形に、PO の決定 D-089 を 8節・9節に写した。D-090〜D-092。その前に、2026-12-13 に M3 の割り当て表の回4 で PM が追記。M2 の記録〔割り当て表の回55〕で PM が追記。T-226 のあと、T-213 のあと、T-210 のあと、T-207 のあと、T-203 のあと、M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-14（M4 の割り当て表の回4 で PM が、M4 の約束を書いた：T-405 で入ったものを済んだ形に、7節に E32〜E34〔T-414〕、8節に音と振動の設定の口〔T-403〕、9節に演出・効果音と振動・押しっぱなし・`parts.phrases`・名鑑の削除の失敗の1行・新しい見本と目印。足すだけ。D-103。その前に、M3 の記録〔M3 の割り当て表の回24〕で PM が、T-309・T-305 で入ったものを書き、M3 の書きぶりを済んだ形にした。D-097。その前に、M3 の T-302 のあと、T-309 の前に PM が宿題を片付けた：T-307・T-308・T-302 で入ったものを済んだ形に、PO の決定 D-089 を 8節・9節に写した。D-090〜D-092。その前に、2026-12-13 に M3 の割り当て表の回4 で PM が追記。M2 の記録〔割り当て表の回55〕で PM が追記。T-226 のあと、T-213 のあと、T-210 のあと、T-207 のあと、T-203 のあと、M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた）
 
 M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
@@ -70,6 +70,14 @@ M3 の記録（割り当て表の回24。M3 を閉じたあと）で書いたも
 - 書き方の直し：9節「画面の登録」の読み込みの順に `storage.js`（T-302 から `timing.js` と `game.js` のあいだ）と、画面のファイルの最後が `screen-sim.js` であること。「画面を移すとき」のタイトルの描き方（T-309 から `titleData()` で描く）
 
 **消したもの・意味を変えたものはない**（T-309・T-305 は回4 の約束どおりに作られ、qa が約束と照らして合格を出している。`docs/qa/log.md` の 2026-12-14 の T-309・T-305 の行。D-095 (1) の K5 の例外は PO の決定で、`src/ui/` のほかのファイルが `Dopa.sim` を使えないことは変わらない）。
+
+M4 で足すもの（M4 の割り当て表の回4 で書いた。PM 承認。`docs/decisions.md` D-103。PO の返事 D-100 を受けて書いた。**T-405 の分は実装済み。ほかはまだ実装していない**。実装のタスクを各項目に書いた）：
+
+- T-405 で入ったもの（実装は済んでいる）：9節 result の `data-saved` は終わり方の行 `.res-end[data-ending]` に置く。保存できなかった（`saveStatus` が `'seed'`・`'failed'`）ときは緑の「この選手は名鑑に残る」を出さず `data-save-note` の1行だけ（D-096 (2)）。8節 `data.saveStatus` の書き足し
+- エンジン（config）に足すもの（7節の「M4 で足すもの」の E32〜E34。T-414 で実装する）：音と振動の設定の言い方と既定 `config.sound`、名鑑の削除の失敗の1行 `config.storage.deleteFailedLabel`、試合の結果が KO（TKO を含む）で決まったかの印 `config.fight.results[].ko`。**乱数・イベント・state・view は変えない**
+- 画面の側に入れるもの（8節の「音と振動の設定」、9節の「演出（M4）」「効果音と振動」「押しっぱなし」と目印・見本の足し）：演出の段 `data.draft.fx` と目印 `data-fx`、`Dopa.ui.timing` の演出の場面・`wait(name, opts)` の `hold`・`HOLD_RATE`・`table()`（T-401〜T-409・T-404）、`Dopa.ui.sound`（`src/ui/sound.js`。T-403）、`Dopa.ui.storage.readSound`・`writeSound`（T-403）、タイトルの data の `sound` と切り替え `data-action="sound"`（T-403）、`game.holding()`（T-404）、`parts.phrases`（T-410）、名鑑の `data-delete-failed` と `Dopa.ui.book.current()` の `deleteFailed`・見本 `book:delete-failed`（T-415）、演出の見本15個（各タスク）
+
+**消したもの・意味を変えたものはない**（E32〜E34 は config に足すだけ。`config.fight.results` の行には項目 `ko` を足すだけで、ほかの項目と行の並びは変えない。`game.titleData()` の戻り値と `Dopa.ui.timing.wait` の引数は足すだけで、省いたときの動きは今と同じ。演出は「演出が終わった見た目は今と同じ」〔9節「演出（M4）」〕なので、`draft.fx` のない見本の見た目は変わらない。見た目を変える見本は `docs/backlog.md` M4 の各タスクに書いた）。
 
 エンジン（`src/engine/`）とUI（`src/ui/`）が同時に作れるように、両者の境目を決めます。M2 はこの約束に沿った仮のエンジンで画面を作り、M3 で本物とつなぎます。（→ M1 でエンジンが先にできたので、M2 から本物のエンジンで画面を作る。`docs/decisions.md` D-048 (3)）
 
@@ -451,6 +459,21 @@ Dopa.record.withTermLabels(rows) -> rows       // src/engine/record.js。履歴�
 - E27 の3つの項目は、名鑑の1人あたりの記録を大きくする（全試合の行が入るため）。上限 `config.storage.maxBoxers` 人を超えても保存する決まり（8節）なので、localStorage の容量を超えたときは書き込みが例外になり、`Dopa.ui.storage.add` が `'failed'` を返す（8節「保存の読み書き」）。**測った値（T-307・T-303 の qa。D-088）**：`serialize` の文字数は1人あたり中央値約4,700字・最大約9,200字（M2 の形は約800字）、上限20人で最大約177,000字（UTF-8 で約20万バイト）。ブラウザの保存の容量の目安（約5MB）より十分小さいので、上限20人と3つの項目はこのまま（PO の決定 D-088）
 - `Dopa.save.toRecord` の `gymHistory`・`inherited` の行は、いまは state と同じオブジェクト（配列だけの浅い写し）。E27 の約束の外で実害はないが、M5 で行も写す形にする（D-088。`docs/backlog.md` の宿題の表）
 
+### M4 で足すもの（E32〜E34。T-414 で実装する。T-403・T-415・T-402 が画面で使う。D-100・D-103）
+
+M4 の画面が使う言葉と印のうち、キーごとに決まったもの（D-059）を config に置く。演出で出す見せ方の文（「KO」の大きな文字、ベルトの場面の添え書きなど）は、M4 でも画面が持つ（PO の決定 D-100 (8) と同じ扱い。キーで引く言葉〔役の格・王座・結果・立場の名前〕は今ある config の `label` を使う）。
+
+どれも足すだけ。**乱数を引かない。乱数の進み方・イベント・state・view は変えない**（足すのは config だけ）。E32・E33 は新しい言葉（いまの画面にない。PM が決めた。D-104。PO が変えてよい）。
+
+| # | 足すもの | 中身 | 画面の切り替え |
+| --- | --- | --- | --- |
+| E32 | `config.sound` | 音と振動の設定（企画書18節 `dopaken.v1.sound`。PO の決定 D-100 (2)(3)：タイトルに切り替えを1つ、既定は「あり」）。`{ label: '音と振動', states: { on: 'あり', off: 'なし' }, initial: 'on' }`。`label` は設定の名前（タイトルの切り替えの文字）、`states` は保存する値（`'on'`・`'off'`。8節「音と振動の設定」）ごとの言い方、`initial` は保存がない・読めないときの値 | T-403：タイトルの切り替え（9節 title の `data-action="sound"`）と `Dopa.ui.sound` の既定 |
+| E33 | `config.storage.deleteFailedLabel` | 名鑑の「削除」で保存への書き込みが失敗したときの1行（PO の決定 D-100 (5)）：「保存から消せなかったため、名鑑を開き直すとこの選手が戻る」。`notSavedLabels`・`unavailableLabel`（E30）と同じ所に置く | T-415：名鑑の `data-delete-failed`（9節 book） |
+| E34 | `config.fight.results` の全部の行に `ko` | その結果が KO（TKO を含む）で決まったか（真偽値）。`koWin`・`tkoWin`・`tkoLoss`・`koLoss` が `true`、`decisionWin`・`draw`・`decisionLoss` が `false`。ほかの項目（`key`・`label`・`growth`・`rankDelta`・`injuryRate`・`outcome`）と行の並びは変えない | T-402：「KO勝ちの光」は `fightResult.result` の行の `ko` が真で `outcome` が `'win'` のとき（企画書8節。画面に結果のキーの表を持たない）。アマの大会（`config.amateur.stages`）には足さない（光らない） |
+
+- 3つとも config の読み取りだけで使う（K5）。`config.fight.results` を読むいまの画面（fight・result の色分け〔`outcome`〕と、その自己テスト）の見た目と合否は変わらない
+- 演出で新しくキーで引く言葉が要ると分かったら、画面の担当が「エンジンに足してほしいもの」として報告し、PM がここに足して dev-engine のタスクにする（D-059）
+
 ### view.result（結果カード。M1 の T-114 で入った形を、M2 の記録で実物に合わせて書いた）
 
 局面が `result` のとき（引退したとき）に入る。エンジンが引退の時に1回だけ作り（`src/engine/record.js` の `toResult`）、`state.result` にも同じものが入る。画面（`result`・`honor`）は値をそのまま出し、年齢・順位・戦績を足し引きしない（ドクターストップで引退した期は `view.boxer.term` が進まないので、`view.boxer` からは作らない。T-215）。
@@ -500,7 +523,7 @@ Dopa.save.bestTitleLabel(key) -> string     // 画面が呼んでよい口（T-2
 - `Dopa.record` は 2節の表にない（エンジンの内部）。画面（`src/ui/`）は呼ばない（K5。`tests/static/ui-engine-use.test.js`）
 
 - 保存するのは、ドクターストップ以外で引退した選手（企画書「引退」）
-- キーは `dopaken.v1`。効果音の設定は `dopaken.v1.sound`、前回の設定は `dopaken.v1.last`、控えは `dopaken.v1.bak`（キーの名前は `config.storage`。効果音の設定を使うのは M4 の T-403。D-085 (4)）
+- キーは `dopaken.v1`。効果音の設定は `dopaken.v1.sound`、前回の設定は `dopaken.v1.last`、控えは `dopaken.v1.bak`（キーの名前は `config.storage`。効果音の設定を使うのは M4 の T-403。D-085 (4)。読み書きの口は下の「M4 で足すもの」の「音と振動の設定」）
 - 読み書きは UI 側で必ず try/catch に包む。使えなくても遊べる（`CLAUDE.md`）
 - `?seed=` 付きの URL で開いたときは、本物の保存を読まず、書かない（M3 の T-302 から。前回の設定も同じ）。`?screen=`・`?preset=`・`?selftest` のときは、本物の代わりにそのページの中だけの入れ物（メモリ）を読み書きする。URL に何も付けない起動だけが本物の localStorage を読み書きする（PO の決定 D-089。下の「保存の読み書き」の「読み書きする先」）
 - 保存の記録の `createdAt`：作成日時（ミリ秒の整数。M2 の T-206 で追加）。エンジンは時刻に触らないので、**UI が `toRecord` の結果に足す**。エンジンは書かない（`serialize`・`parse` はほかの項目と同じく残す。`isValid`・`summary` は見ない）。名鑑の「作成日」の並べ替え（T-216）が使う。M2 の見本では決まった日時（`Dopa.ui.presets.seniorRecords`）、本物の保存では進行が保存の時に `Date.now()` を足す（M3 の T-302 から。下の「保存の時」）
@@ -571,13 +594,31 @@ Dopa.ui.storage.cleanLast(last) -> last | null          // last の形の検査�
 
 - **`game.begin()`**（T-302）：`Dopa.ui.storage.load()` の `records` を `Dopa.engine.create` の `saved` と `data.saved` に渡す（先輩選択に保存した選手が出る。結果カードの称号「最高総合更新」「連勝記録更新」は保存した選手の記録と比べる。M3 の持ち越しの7）。読めないときは空の配列。読む先は上の `kind()`（`?seed=` のページは0人、`?screen=` などのページはそのページのメモリ）
 - **保存の時**（T-302）：`game.act` で局面 `result` に着き（かける前の局面は `result` でない）、かける前の `data` が `game.live(data)` で真で、`view.result.saved` が真なら、その操作のあと1回だけ、`Dopa.save.toRecord(state)` に `createdAt`（`Date.now()`。8節の上）を足して `Dopa.ui.storage.add` に渡す。勇退で `honor` を挟むときも、ドクターストップの寄り道を挟む道でも、局面 `result` に着いた `act` のあとで保存し、`game.proceed` は保存しない（`saveStatus` を持ち越すだけ）。「次へ」「もう一度遊ぶ」「タイトルへ」を待たない（結果カードでタブを閉じても残る。D-084 (4)）。`?screen=` で開いた見本と既定の状態（`live` でない `data`）から局面 `result` に着いた操作では保存しない。書く先は上の `kind()`
-- **`data.saveStatus`**（T-302）：上の `add` の戻り値（`'saved'`・`'seed'`・`'failed'` のどれか）。進行が局面 `result` の `data` に入れ、同じ状態のまま移る画面（`honor` → `result`）へ持ち越す。保存しなかったとき（見本・既定の状態、名鑑に残らない引退〔ドクターストップ〕）は `null`。結果カードは、`view.result.saved` が真で `saveStatus` が `'seed'` か `'failed'` のときだけ、名鑑に残らないわけの1行を出す（目印は 9節 result の `data-save-note`）。`'saved'` と `null` は今の見た目のまま。見本は書き付けの `saveStatus` で渡す（9節「見本の仕組み」。`result:not-saved` は `'failed'`）
-- **名鑑の開き方**（T-302）：`game.openOutside(name, data)` の `data` は省略できる（省けば今までどおり `def.data`。**`?screen=book` の既定は0人のまま**。K3）。タイトルの「選手名鑑」は、`load()` の結果から作った data で開く：`ok` が真なら `{ records, stored: true }`、偽なら `{ records: [], stored: false, unavailable: true }`（`?seed=` のページは `ok` が真の0人なので `stored: true` の0人）。名鑑の「削除」の2回目は、`data.stored` が真のときだけ `Dopa.ui.storage.remove(id)` も呼ぶ（見本と既定の状態では、今までどおり画面の中だけで消す。`remove` が `false` でも画面からは消す。知らせはない。知らせるかは M4）。`data.unavailable` が真なら、保存が使えないことの1行を出す（目印は 9節 book の `data-no-storage`）。名鑑の画面が持つ状態は `Dopa.ui.book.current()` の `stored`・`unavailable` で読める（9節の表）
+- **`data.saveStatus`**（T-302）：上の `add` の戻り値（`'saved'`・`'seed'`・`'failed'` のどれか）。進行が局面 `result` の `data` に入れ、同じ状態のまま移る画面（`honor` → `result`）へ持ち越す。保存しなかったとき（見本・既定の状態、名鑑に残らない引退〔ドクターストップ〕）は `null`。結果カードは、`view.result.saved` が真で `saveStatus` が `'seed'` か `'failed'` のときだけ、名鑑に残らないわけの1行を出す（目印は 9節 result の `data-save-note`）。**このときは「この選手は名鑑に残る」の文の代わりに、その1行だけを出す**（M4 の T-405。PO の決定 D-096 (2)。それまでは両方が並んでいた）。`'saved'` と `null` は今の見た目のまま。見本は書き付けの `saveStatus` で渡す（9節「見本の仕組み」。`result:not-saved` は `'failed'`）
+- **名鑑の開き方**（T-302）：`game.openOutside(name, data)` の `data` は省略できる（省けば今までどおり `def.data`。**`?screen=book` の既定は0人のまま**。K3）。タイトルの「選手名鑑」は、`load()` の結果から作った data で開く：`ok` が真なら `{ records, stored: true }`、偽なら `{ records: [], stored: false, unavailable: true }`（`?seed=` のページは `ok` が真の0人なので `stored: true` の0人）。名鑑の「削除」の2回目は、`data.stored` が真のときだけ `Dopa.ui.storage.remove(id)` も呼ぶ（見本と既定の状態では、今までどおり画面の中だけで消す。`remove` が `false` でも画面からは消す。M3 では知らせがなかった。**M4 の T-415 から、`false` のときは名鑑の上に1行 `data-delete-failed` で知らせる**〔PO の決定 D-100 (5)。文は 7節 E33〕）。`data.unavailable` が真なら、保存が使えないことの1行を出す（目印は 9節 book の `data-no-storage`）。名鑑の画面が持つ状態は `Dopa.ui.book.current()` の `stored`・`unavailable` で読める（9節の表）
 - **前回の設定を書く時**（T-309）：`chooseGym` が通った `act` のあと1回（ゲームを始めたとき。そのあとの局面は `rankAnnounce` か `term`）、`Dopa.ui.storage.writeLast(last)`。値は、その時の `view` から `game.lastOf(view)` で作る（`view.mode`、`view.boxer` の `name`・`style`・`weightClass`、ジムの種類のキー `view.gym.key`、連れていく先輩の id `view.seniors[].id`。作れなければ書かない）。保存の時と同じく、かける前の `data` が `game.live` で真のときだけ書く（`?screen=` で開いた見本・既定の状態〔`gym:last` など〕からかけた `chooseGym` では書かない。D-092）。書く先は上の `kind()`：何も付けない起動は本物、`?screen=`・`?preset=`・`?selftest` のページはそのページのメモリ、`?seed=` では書かない（`writeLast` が `'seed'` を返す）
 - **`game.beginLast(last)`**（T-309）：タイトルの「前回と同じ設定で」。新しいシード（`begin` と同じ決まり）と保存した選手（`begin` と同じ）でゲームを作り、`{ type: 'chooseMode', mode: last.mode }` と `{ type: 'createBoxer', name: last.name, style: last.style }` をかけて、局面 `created` の画面へ移る（抽選は毎回やり直す。企画書3節）。かけた操作が `rejected` のとき、2つをかけても局面が `created` でないとき、`last` が `null` か形が違う（`Dopa.ui.storage.cleanLast(last)` が `null`）ときは、`begin()` と同じ最初の局面（`mode`）の画面へ移る（例外も `console.error` も出さない。D-092・D-093）。局面 `created` に着いたときは、画面だけが持つ入力の控え `game.memo('create')` に前回の名前とスタイルを入れる（抽選の結果から「戻る」で選手作成に戻ると、入力欄に前回の名前とスタイルが入っている）
 - **`data.last`**（T-309）：`beginLast` で始めたゲームでは、進行が `data.last` に `last` を入れ、`act`・`proceed` が次の画面の `data` へ持ち越す（`data.saved`・`data.saveStatus` と同じ）。`begin()` で始めたゲームは持たない（PM が決めた。D-087）。見本（`weight:last`・`seniors:last`・`gym:last`）は書き付けで `data.last` を渡す（書き付けの項目 `last`。T-309 で決まった。9節「見本の仕組み」）
 - **「前回」の印**（T-309）：階級選択（`weight`）・先輩選択（`seniors`）・ジム選択（`gym`）は、`data.last` があり、前回と同じものがいまの `view.choices` にあり、それを選ぶ操作が `actions` にもあるときだけ、そのカードに印を付ける（どのカードかは `game.lastMarks(data)` が決める。9節「画面の進行」）（階級は `last.weightClass`、先輩は `last.seniors` の id、ジムは `last.gym` の種類のキー）。選んだ状態にはしない（選ぶのはプレイヤー。D-085 (2)）。消えた先輩、候補に出なかったジムの種類、選べない階級には付けない（目印は 9節の `data-last`）
 - **タイトルの「前回と同じ設定で」**（T-309）：`?screen=` なしの起動と `game.toTitle()` でタイトルを描くときは、`readLast()` が読めたときだけ `hasLast: true` にする（ボタンが出る）。読む先は上の `kind()`（`?seed=` のページは読まないので出ない。`?selftest` だけのページや `?screen=` などのページから `toTitle()` で戻ったタイトルは、そのページのメモリに書いた前回の設定があるときだけ出る）。タイトルの data は `game.titleData()`（`{ hasLast }`）が作り、`toTitle()` は `Dopa.ui.show('title', game.titleData(), null)` で描く。`?screen=title` の既定は `hasLast: false`、見本 `title:returning` は `hasLast: true`（M2 のまま。見た目を変えない）。押したら `game.beginLast(Dopa.ui.storage.readLast())`（見本 `title:returning` で押したとき、ページのメモリに前回の設定がなければ `readLast()` は `null` なので、`begin()` と同じ `mode` の画面へ。例外を出さない。D-092）
+
+### M4 で足すもの（音と振動の設定。T-403 で実装する。D-100 (2)(3)・D-103）
+
+#### 音と振動の設定（`dopaken.v1.sound`。`Dopa.ui.storage` に口を足す）
+
+効果音と振動を出すかの設定（1つの切り替えで両方。PO の決定 D-100 (3)）。読み書きは、ほかの保存と同じく `Dopa.ui.storage` の1か所（localStorage に触るのは `src/ui/storage.js` だけ。`tests/static/ui-storage-only.test.js`）。設定をページの中で持って使うのは `Dopa.ui.sound`（9節「効果音と振動」）で、画面と進行はこの2つの口を直接呼ばない。
+
+```js
+Dopa.ui.storage.readSound() -> 'on' | 'off' | null               // dopaken.v1.sound を読む（T-403）
+Dopa.ui.storage.writeSound(value) -> 'saved' | 'seed' | 'failed' // dopaken.v1.sound に書く（T-403）
+```
+
+- 保存する中身は文字の `'on'` か `'off'`（JSON にしない。キーの名前は `config.storage.soundKey`）。値の言い方と既定は `config.sound`（7節 E32）
+- `readSound()`：`'on'`・`'off'` ならそれを返す。ない・ほかの値・使えない・例外のときは `null`（`Dopa.ui.sound` は `null` なら `config.sound.initial` を使う）
+- `writeSound(value)`：`noSave`（`kind()` が `'seed'`）なら書かずに `'seed'`。`value` が `'on'`・`'off'` でなければ書かずに `'failed'`。書けたら `'saved'`、使えない・例外なら `'failed'`
+- 読み書きする先は、ほかの保存と同じ `kind()`（8節「読み書きする先」。D-089）：何も付けない起動は本物、`?screen=`・`?preset=`・`?selftest` のページはそのページのメモリ、`?seed=` のページは**読まず**（`readSound()` は `null`）**書かない**（`'seed'`）。`?seed=` のページでも、タイトルの切り替えはそのページの中では効く（`Dopa.ui.sound` が持つ。読み直すと既定に戻る）
+- `create(backend, opts)` が返す入れ物も `readSound`・`writeSound` を持つ（テストのため。`tests/build/storage.test.js` などで試す）
+- どの口も例外を外へ出さず、`console.error` も出さない（使えなくても遊べる。`CLAUDE.md`）
 
 ## 9. 画面の約束（tools/shot.mjs と e2e と品質ゲートが読む）
 
@@ -602,11 +643,12 @@ Dopa.ui.storage.cleanLast(last) -> last | null          // last の形の検査�
 | `Dopa.ui.game` | 画面の進行（M2 の T-203 で追加。下の「画面の進行」） |
 | `Dopa.ui.parts` | 画面に共通の部品（M2 の T-203 で追加。下の「共通の部品」） |
 | `Dopa.ui.presets` | 見本の仕組み（M2 の T-204 で追加。下の「見本の仕組み」） |
-| `Dopa.ui.timing` | 画面の待ち時間（M2 の T-207 で追加。下の「待ち時間」） |
+| `Dopa.ui.timing` | 画面の待ち時間（M2 の T-207 で追加。下の「待ち時間」）。M4 で演出の場面、`wait(name, opts)` の `hold`、`HOLD_RATE`、`table()` を足す（T-401〜T-409・T-404。下の「待ち時間」の「M4 で足すもの」と「演出（M4）」） |
 | `Dopa.ui.weightCard`・`Dopa.ui.seniorCard` | 画面どうしで使い回す部品（M2 の T-205・T-206 で追加。下の「画面どうしの部品」） |
-| `Dopa.ui.book` | 選手名鑑の口（M2 の T-216 で追加。`src/ui/screen-book.js`）。`SORTS`（並べ替えのキーとボタンの言い方 `[{ key, label }]`：`rank` 評価・`best` 最高位・`defenses` 防衛回数・`created` 作成日。表示の並びもこの順）、`DEFAULT_SORT`（`'rank'`）、`order(records, key)`（並べ替えた写しを返す。どれも多い・高い・新しい順、同じなら作成日の新しい順、それも同じなら元の順。最高位の上下は2人を `Dopa.save.summary` にかけて決め、画面に最高位の順の表を持たない）、`current()`（いま描いている名鑑の状態 `{ records, sort, armed, stored, unavailable }`。自己テストが読む。`stored`〔保存を読んで開いたか。真なら「削除」で保存からも消す〕と `unavailable`〔保存が使えないか。真なら `data-no-storage` の1行〕は M3 の T-302 で足した） |
+| `Dopa.ui.book` | 選手名鑑の口（M2 の T-216 で追加。`src/ui/screen-book.js`）。`SORTS`（並べ替えのキーとボタンの言い方 `[{ key, label }]`：`rank` 評価・`best` 最高位・`defenses` 防衛回数・`created` 作成日。表示の並びもこの順）、`DEFAULT_SORT`（`'rank'`）、`order(records, key)`（並べ替えた写しを返す。どれも多い・高い・新しい順、同じなら作成日の新しい順、それも同じなら元の順。最高位の上下は2人を `Dopa.save.summary` にかけて決め、画面に最高位の順の表を持たない）、`current()`（いま描いている名鑑の状態 `{ records, sort, armed, stored, unavailable }`。自己テストが読む。`stored`〔保存を読んで開いたか。真なら「削除」で保存からも消す〕と `unavailable`〔保存が使えないか。真なら `data-no-storage` の1行〕は M3 の T-302 で足した。M4 の T-415 で `deleteFailed`〔保存から消せなかった削除があったか。真なら `data-delete-failed` の1行〕を足す） |
 | `Dopa.ui.howto` | 遊び方の口（M2 の T-217 で追加。`src/ui/screen-howto.js`）。`model(config)`：中身の形（節の配列 `[{ key, title, blocks }]`）を返す。DOM に触らず node からも読める（`tests/build/howto.test.js`）。表の数と名前はどれも config から引く（下の「画面ごとの目印」の howto） |
-| `Dopa.ui.storage` | 保存の読み書きの1か所（M3 の T-302 で入れた。`src/ui/storage.js`）。`load`・`add`・`remove`・`readLast`・`writeLast`・`create`・`kind`。8節の「保存の読み書き」と「読み書きする先」（D-089） |
+| `Dopa.ui.storage` | 保存の読み書きの1か所（M3 の T-302 で入れた。`src/ui/storage.js`）。`load`・`add`・`remove`・`readLast`・`writeLast`・`create`・`kind`。8節の「保存の読み書き」と「読み書きする先」（D-089）。M4 の T-403 で `readSound`・`writeSound` を足す（8節「音と振動の設定」） |
+| `Dopa.ui.sound` | 効果音と振動の1か所（M4 の T-403 で入れる。`src/ui/sound.js`）。下の「効果音と振動」 |
 | `Dopa.ui.sim` | `?sim` の画面の口（M3 の T-305 で入れた。`src/ui/screen-sim.js`）。`COUNTS`・`DEFAULT_COUNT`・`PRESET_COUNT`・`SEED0`・`POLICY`・`CHUNK`・`tables`・`format`・`run`・`current`・`data`。下の「`?sim` の画面」 |
 
 ### 画面の登録（`src/ui/app.js`。M2 の T-201 で追加）
@@ -627,8 +669,8 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest, si
 - `data` と見本の関数は、開くたびに同じ状態を返す（時刻・固定していない乱数を使わない）。`data` がなければ `render` に `null` を渡す
 - `show` と `open` は `data-screen` だけを立て直す。`data-ready`・`data-preset`・`data-screen-unknown`・`data-preset-unknown` は、起動（`Dopa.ui.start`。読み込みが終わったあと1回）が立てたまま。進行（`Dopa.ui.game`）が画面を移すときは、進行が `data-preset`・`data-preset-unknown`・`data-screen-unknown` を外してから描く（下の「画面の進行」）
 - `params` の `screen`・`preset`・`seed`・`name` は URL の文字列そのまま（ないときは `null`。`seed` も数にしていない）、`selftest` と `sim` は真偽値（引数があれば値を見ずに真）。自己テストの `ctx.params` にも同じものが渡る
-- 画面のファイルは `src/ui/screen-画面名.js`、画面の自己テストは `src/ui/selftest-画面名.js`、CSS は `src/styles/画面名.css`（D-051）。進行は `src/ui/game.js`、共通の部品は `src/ui/parts.js` と `src/styles/parts.css`（T-203。D-057）、見本の仕組みは `src/ui/presets.js`（T-204）、待ち時間は `src/ui/timing.js`（T-207。D-058）
-- 読み込みの順は `src/ui/order.json`：`testapi.js` → `selftest.js` → `app.js` → `parts.js` → `timing.js` → `storage.js`（M3 の T-302 から） → `game.js` → `presets.js` → 画面のファイル（`screen-*.js`。いまは `screen-sim.js` が最後） → 画面の自己テスト（`selftest-*.js`）。画面のファイルどうしでは、部品を出す画面が先（`screen-weight.js` が `screen-classchange.js` より先）。CSS は `src/styles/order.json`：`base.css` → `parts.css` → 画面の CSS
+- 画面のファイルは `src/ui/screen-画面名.js`、画面の自己テストは `src/ui/selftest-画面名.js`、CSS は `src/styles/画面名.css`（D-051）。進行は `src/ui/game.js`、共通の部品は `src/ui/parts.js` と `src/styles/parts.css`（T-203。D-057）、見本の仕組みは `src/ui/presets.js`（T-204）、待ち時間は `src/ui/timing.js`（T-207。D-058）、効果音と振動は `src/ui/sound.js`（M4 の T-403）
+- 読み込みの順は `src/ui/order.json`：`testapi.js` → `selftest.js` → `app.js` → `parts.js` → `timing.js` → `storage.js`（M3 の T-302 から） → `sound.js`（M4 の T-403 から） → `game.js` → `presets.js` → 画面のファイル（`screen-*.js`。いまは `screen-sim.js` が最後） → 画面の自己テスト（`selftest-*.js`）。画面のファイルどうしでは、部品を出す画面が先（`screen-weight.js` が `screen-classchange.js` より先）。CSS は `src/styles/order.json`：`base.css` → `parts.css` → 画面の CSS
 
 ### 画面の進行（`src/ui/game.js`。M2 の T-203 で追加）
 
@@ -656,6 +698,9 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest, si
 //              act・proceed が次の画面の data へ持ち越す（honor → result）。見本は書き付けの saveStatus で渡す
 // last       : 前回の設定（{ mode, name, style, weightClass, gym, seniors }。game.beginLast で始めたゲームだけ。act・proceed が持ち越す）。
 //              T-309 で入れた。階級選択・先輩選択・ジム選択が「前回」の印に読む（game.lastMarks）。見本は書き付けの last で渡す
+// --- M4 で足すもの（下の「演出（M4）」）---
+// draft.fx   : 見本だけが持つ、演出の段 { stage, step }（演出の途中で止めた見た目を描く。step は省略可）。進行は入れない
+//              （進行が描いた画面は、演出を動かして、終わった見た目に着く）。practice は draft.stopped と一緒に書く
 ```
 
 | 口 | 中身 |
@@ -671,7 +716,8 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest, si
 | `game.beginLast(last)` | 「前回と同じ設定で」（M3 の T-309 で入れた）。前回のモード・名前・スタイルで抽選の結果（局面 `created`）まで進め、`data.last` に `last` を入れる。`last` が `null`・形が違う（`Dopa.ui.storage.cleanLast` が `null`）・操作が `rejected`・`created` に着かないときは `begin()` と同じ（例外を出さない）。8節「保存の時と、画面への渡し方」 |
 | `game.lastOf(view)` | その `view` から前回の設定（8節の `last` の形）を作る（M3 の T-309 で追加）。`chooseGym` のあとの view を渡す（`view.mode`、`view.boxer` の `name`・`style`・`weightClass`、`view.gym.key`、`view.seniors[].id`）。`view.boxer` か `view.gym` がなければ `null`。進行が前回の設定を書くときに使う |
 | `game.lastMarks(data)` | その `data` の画面で「前回」の印を付けるカードのキーの配列（M3 の T-309 で追加）。局面 `weightClass` は階級のキー、`seniors` は先輩の id、`gym` はジムの種類のキー。`data.last` があり、前回と同じものが `view.choices` にあって、それを選ぶ操作が `actions` にもあるものだけ（消えた先輩・選べない階級・候補に出なかったジムの種類には付けない）。`data.last` がない・ほかの局面なら `[]`。weight・seniors・gym の画面が使う |
-| `game.titleData()` | タイトルの data `{ hasLast }`（M3 の T-309 で追加）。`Dopa.ui.storage.readLast()` が読めたときだけ `hasLast` が真（読む先は 8節の `kind()`）。`toTitle()` と、`?screen=` なしで起動したタイトル（`title` の `def.data`）が使う |
+| `game.titleData()` | タイトルの data `{ hasLast }`（M3 の T-309 で追加）。`Dopa.ui.storage.readLast()` が読めたときだけ `hasLast` が真（読む先は 8節の `kind()`）。`toTitle()` と、`?screen=` なしで起動したタイトル（`title` の `def.data`）が使う。M4 の T-403 で `sound`（`'on'`・`'off'`。`Dopa.ui.sound.enabled()` が真なら `'on'`）を足す（`{ hasLast, sound }`。下の「効果音と振動」） |
+| `game.holding()` | 練習の「スピン」が押しっぱなしになっているか（M4 の T-404 で入れる。下の「押しっぱなし」）。押しっぱなしのあいだ、進行は自動で進む待ち時間を `Dopa.ui.timing.wait(name, { hold: true })` で数え、次の期の練習に着いたら続けて回す |
 | `game.toTitle()` | エンジンの外へ出て、`title` を開く（`game.current()` は `null` に戻る）。M3 の T-309 から、`Dopa.ui.show('title', game.titleData(), null)` で描く（前回の設定が読めれば「前回と同じ設定で」が出る。M2 は既定の状態 `def.data`）。局面に `back` がない画面の「戻る」（`mode`）、結果カードの「タイトルへ」、名鑑の「タイトルへ戻る」、遊び方の「戻る」 |
 | `game.openOutside(name)` | エンジンの外の画面（`book`・`howto`）を既定の状態（`def.data`）で開く（M2 の T-216 で追加、T-217 で howto も）。`toTitle` と同じく、エンジンの状態を手放し（`game.current()` は `null`）、`memo` を空にし、起動が立てた目印（`data-preset`・`data-preset-unknown`・`data-screen-unknown`）を外してから開く。タイトルの「選手名鑑」「遊び方」が使う。M3 の T-302 で、省略できる2つ目の引数 `data` を足した（`openOutside(name, data)`。渡せば `def.data` の代わりにそれで開く〔`Dopa.ui.show(name, data, null)`。登録のない名前は例外〕。タイトルの「選手名鑑」は保存を読んだ data を渡す。8節「保存の時と、画面への渡し方」） |
 | `game.screenFor(phase)` | 局面に対応する画面名（4節の表。画面がまだ登録されていなくても名前を返す。知らない局面は `null`） |
@@ -698,6 +744,8 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest, si
 
 - 止まったリールと、王座に挑む試合以外の試合は、待ち時間（下の「待ち時間」の `practice`・`fight`）のあとタップなしで進む。押せばすぐ進む（1回だけ。二重に進まない）。王座に挑む試合は結果で止まり、「次へ」で進む
 - 自動で進むのは `game.live(data)` が真のときだけ（`?screen=` で開いた見本は止まったまま。K3）
+- M4 から（T-401・T-402・T-407・T-408）：止まったリール・試合・序列の発表は、画面の演出（下の「演出（M4）」）が終わってから、待ち時間（`practice`・`fight`・`gymrank`）を数える。演出の途中で押してもすぐ進む（1回だけ）
+- M4 の T-404 から：「スピン」の押しっぱなしで、この寄り道を止める画面まで続けて進む（下の「押しっぱなし」）。1期＝1タップは変わらない（押しっぱなしは、押し始めの1タップで何期も進む）
 
 ### 共通の部品（`src/ui/parts.js`。M2 の T-203 で追加）
 
@@ -712,6 +760,7 @@ Dopa.ui.params                     // { screen, preset, seed, name, selftest, si
 | `parts.confirmGroup(onArm)` | 2回押しの組（M2 の T-207 で追加。T-205 の階級の変更の中から出した。いま使っている画面：gym・classchange・practice〔自分でやめる〕・protest〔あきらめる〕・transfer〔移籍する〕、T-214 から titlechoice〔返上して上へ・勇退する〕と advice〔引退する〕、T-216 から book〔削除〕）。下の「2回押し」 |
 | `parts.notice(opts)` | 知らせの画面の形（M2 の T-212 で追加。protest・promote・milestone・injury・transfer、T-214 から titlechoice・advice、T-215 から honor が使う）。下の「知らせの画面の形」 |
 | `parts.keyLabel(labels, key)` | キーごとに決まった言葉の表（config の `reasonLabels`・`introLabels` など。D-059・7節 E30）から `key` の言葉を引く（M3 の T-308 で追加。D-090）。`key` がない（`undefined`・`null`）・`'none'`・表に自分の項目として持っていない値（`toString`・`__proto__` なども）のときは表の `none` の言葉、表に `none` がなければ空文字（表そのものがないときも空文字）。ゲームのルールは持たない（引くだけ）。いま使っている画面：transfer（`config.gymTransfer.reasonLabels`）と injury（`config.injury.introLabels`）。protest の札は `none` のない表 `config.career.proTest.resultLabels` を `data-result` のキーで直接引く |
+| `parts.phrases(text, attrs)` | 説明の文を、読点・句点（「、」「。」）のあとで区切った折れない箱（`.phrase`。`display:inline-block` などで箱の中では折れない）に分けた `span` を返す（M4 の T-410 で入れる。持ち越しの3）。箱と箱のあいだでだけ折れる。箱が1行の幅より長いときは箱の中で折れてよい。`attrs` は外側の `span` の属性（`text` は使わない）。advice の `.ad-phrase`（T-217）と同じ考え方で、advice を共通の部品に替えるのは基準画像が変わらないときだけ。使う画面：T-410 から howto・sim、T-411 から gym・seniors、T-412 から protest・injury |
 
 #### 2回押し（`parts.confirmGroup`。M2 の T-205 で入り、T-207 で共通の部品にした。D-058）
 
@@ -762,7 +811,7 @@ Dopa.ui.presets.LONG                                          // draft.name に�
 Dopa.ui.presets.seniorRecords(n) -> [record]                  // 見本の「保存した選手」（下）
 Dopa.ui.presets.SENIOR_PLANS                                  // その作り方の表
 Dopa.ui.presets.bookData(見本名 | null) -> { records, draft?, stored?, unavailable? }  // 名鑑の見本の data（M2 の T-216 で追加。下）
-Dopa.ui.presets.BOOK_PRESETS                                  // 名鑑の名前のある見本 ['some', 'full', 'delete', 'no-storage']（no-storage は M3 の T-302 で足した）
+Dopa.ui.presets.BOOK_PRESETS                                  // 名鑑の名前のある見本 ['some', 'full', 'delete', 'no-storage']（no-storage は M3 の T-302 で足した。M4 の T-415 で 'delete-failed' を足す）
 ```
 
 書き付けの形：
@@ -776,13 +825,14 @@ Dopa.ui.presets.BOOK_PRESETS                                  // 名鑑の名前
 | `until` | 止める条件。`{ phase: '局面' }` か `(view, events) => 真偽`。最後に着いていなければ例外 |
 | `expect` | 省略可。狙った状態か（`(view, events) => true \| '理由'`）。違えば例外 |
 | `longName` | 省略可。真なら選手の名前を8文字にする（`?name=long` と同じ。名前はいつも渡すので、乱数の進み方は変わらない） |
-| `draft` | 省略可。画面だけが持つ入力（`data.draft`）。オブジェクトか、`(view, events) => オブジェクト`。`name` に `LONG` を書くと8文字の名前 |
+| `draft` | 省略可。画面だけが持つ入力（`data.draft`）。オブジェクトか、`(view, events) => オブジェクト`。`name` に `LONG` を書くと8文字の名前。M4 から、演出の途中の見本は `fx: { stage, step }` を書く（下の「演出（M4）」） |
 | `saveStatus` | 省略可（M3 の T-302 で追加）。画面に渡す `data.saveStatus`（8節「保存の時と、画面への渡し方」）。見本は本物の保存をしないので、保存できなかった形を見せるときに書く（`result:not-saved` は `result` の既定と同じ書き付けに `saveStatus: 'failed'`） |
 | `last` | 省略可（M3 の T-309 で追加）。画面に渡す `data.last`（前回の設定。8節の `last` の形）。オブジェクトか、`(view, events) => オブジェクト`（止めたあとの view とイベントから作る）。作るたびに写しを渡す（`seniors` の配列も写す）。「前回と同じ設定で」で始めたゲームの形を見せるときに書く：`weight:last`（`weight` と同じ選手で前回の階級がウェルター級）、`seniors:last`（`seniors:full` と同じ20人で、前回の先輩が1人目〔8文字の名前〕・3人目と、もう保存にいない id〔消えた先輩。印が付かないことを見本で見せる。D-094 (3)〕）、`gym:last`（`gym` と同じ候補で前回のジムの種類が根性ジム） |
 
 - 時刻・固定していない乱数を使わない。同じ書き付けとシードなら、何度作っても同じ状態（K3）
 - 見本の「保存した選手」：`seniorRecords(n)` は、`SENIOR_PLANS`（決まったシード・スタイル・進め方の表）で本物のエンジンを引退まで回し、`Dopa.save.toRecord` で作った記録の先頭 n 件（上限 `config.storage.maxBoxers`）。作成日時 `createdAt`（8節）は決まった日時を1件ごとに1日ずつ進めたもの。1ページの中では1回だけ作って控え、呼ぶたびに写しを返す。先輩選択（T-206）と名鑑（T-216）が同じものを使う
-- 名鑑の見本（T-216）：名鑑はエンジンの局面のない画面なので、上の書き付け（エンジンの操作の並び）には入れず、`bookData` で作る。data の形は `{ records: [保存の記録], draft: { armed, sort } | なし }`（`draft.sort` は並べ替えのキー。省けば評価）。`book`（既定）は0人、`book:some` は `seniorRecords(5)`（王座経験者3人と王座なし2人）、`book:full` は上限の `config.storage.maxBoxers` 人（8文字の名前を含む）、`book:delete` は `book:some` の5人で、既定の並びの先頭の選手を構えたところ、`book:no-storage`（M3 の T-302）は `{ records: [], stored: false, unavailable: true }`（保存が使えないときの0人）。`stored`・`unavailable` は 8節「名鑑の開き方」
+- 名鑑の見本（T-216）：名鑑はエンジンの局面のない画面なので、上の書き付け（エンジンの操作の並び）には入れず、`bookData` で作る。data の形は `{ records: [保存の記録], draft: { armed, sort } | なし }`（`draft.sort` は並べ替えのキー。省けば評価）。`book`（既定）は0人、`book:some` は `seniorRecords(5)`（王座経験者3人と王座なし2人）、`book:full` は上限の `config.storage.maxBoxers` 人（8文字の名前を含む）、`book:delete` は `book:some` の5人で、既定の並びの先頭の選手を構えたところ、`book:no-storage`（M3 の T-302）は `{ records: [], stored: false, unavailable: true }`（保存が使えないときの0人）。`stored`・`unavailable` は 8節「名鑑の開き方」。`book:delete-failed`（M4 の T-415）は、`book:some` の5人から既定の並びの先頭の1人を消した4人と、削除の失敗の1行（`draft: { deleteFailed: true }`）
+- 演出の途中の見本（M4）：書き付けの `draft` に `fx: { stage, step }` を書く（下の「演出（M4）」の表の15個）。`fx` のない見本は、演出が終わった見た目
 - バランスの値を動かすと、見本のシードが別の状態に着くことがある（そのときは `tests/build/presets.test.js` が落ちる。シードを探し直す。`docs/backlog.md` M2 の申し送り）
 
 #### 待ち時間（`src/ui/timing.js`。M2 の T-207 で追加。D-058）
@@ -803,6 +853,37 @@ Dopa.ui.timing.reduced() -> 真偽         // 動きを減らす設定（prefers
 - **e2e は `setScale` で待ち時間を短く・長くして確かめる**（例：`page.evaluate(() => Dopa.ui.timing.setScale(0))`）
 - 自動で進むのは、`game.live(data)` が真のときだけ（上の「画面の進行」）
 
+M4 で足すもの（T-401〜T-409 が演出の場面を、T-404 が `hold` を足す。D-103。**演出の長さも、このファイルの1か所に置く**。画面のファイルと CSS のファイルに演出の長さの数を書かない。CSS のアニメーションの長さは、この値を JS から CSS 変数などで渡す）：
+
+```js
+Dopa.ui.timing.wait(name, opts) -> ミリ秒       // opts は省略可。{ hold: true } なら押しっぱなしの倍率 HOLD_RATE もかける（T-404）
+Dopa.ui.timing.after(name, fn, opts) -> cancel  // opts は wait と同じ（T-404）
+Dopa.ui.timing.HOLD_RATE                        // 0.5（押しっぱなしのあいだの待ち時間の倍率。PO の決定 D-100 (4)）
+Dopa.ui.timing.table() -> { 場面: { normal, reduced } }  // 表の値そのもの（倍率をかけない。reduced がない場面は null）。テストが読む
+```
+
+- 演出の場面（どれも動きを減らす設定の短い値 `reduced` を持ち、`reduced` は `normal` より小さい。0 でもよい。M4 の完了条件「`prefers-reduced-motion` で演出が短くなる」。値は各タスクの dev-ui が決めて報告し、M4 の記録で PM がここに書く）：
+
+| 場面 | 画面 | タスク | 長さの中身 |
+| --- | --- | --- | --- |
+| `reels` | practice | T-401 | 7本が順に止まり終えるまで |
+| `zone` | practice | T-401 | ドパゾーンに入る光 |
+| `round` | fight | T-402 | ラウンドの行が1行出る間隔（行の数だけ続く） |
+| `ko` | fight | T-402 | KO勝ちの光 |
+| `belt` | fight | T-407 | ベルトを巻く場面 |
+| `defended` | fight | T-407 | 防衛の演出 |
+| `draw` | created | T-408 | 体格と初期能力が出終えるまで |
+| `genius` | created | T-408 | 天才型の金色 |
+| `announce` | gymrank | T-408 | 立場の札が出るまで（`gymrank` の待ち時間は、このあとに数える） |
+| `inherit` | milestone | T-408 | 継承の瞬間 |
+| `doctorStop` | injury | T-409 | ドクターストップの静かな演出 |
+| `honor` | honor | T-409 | 勇退の花道 |
+| `reveal` | protest | T-409 | 合否の札が出るまで |
+| `rise` | promote | T-409 | 昇格の札が上がるまで |
+
+- `hold` をかける場面は `practice`・`fight`（D-100 (4)）。同じ道の演出の場面（`reels`・`zone`・`round`・`ko`・`defended`・`announce`）にもかけるかは T-404 の dev-ui が決めて報告する（PM がここに書く）。`hold` がない・偽なら今と同じ値
+- いまの場面（`gymrank`・`practice`・`fight`）の値と、動きを減らす設定の扱い（序列の発表は短くしない）は変えない
+
 #### 画面どうしの部品（M2 の T-205・T-206 で追加。D-058）
 
 ある画面のファイルが出し、ほかの画面も使う部品。ゲームのルールは持たない。出す画面のファイルを、使う画面より先に読み込む（`src/ui/order.json`）。
@@ -811,6 +892,66 @@ Dopa.ui.timing.reduced() -> 真偽         // 動きを減らす設定（prefers
 | --- | --- | --- |
 | `Dopa.ui.weightCard` | `screen-weight.js`（`screen-classchange.js` も使う） | 階級のカードの中身。`columns(config)`（列の見出し。列の名前と順は `config.weightClassTraits`。T-221 で `columns()` と `METERS` から替わった）、`body(config, choice, { kg, current })`（階級名・札・3つの違いのバー〔列は `config.weightClassTraits`〕・ずれのペナルティ）、`penaltyText(config, choice)`、`koText(rate)`、`position(config, key, value)`（全階級の中の位置 0〜1） |
 | `Dopa.ui.seniorCard` | `screen-seniors.js`（名鑑 T-216 が `bestOf`・`recordText`、勇退 honor と結果カード result〔T-215〕が `recordText` を使う） | 先輩のカードの言い方。`bestOf(config, key, label)`（`{ label, champion }`。`label` は呼ぶ側が渡す最高位の表示名〔先輩選択は `view.choices[].bestTitleLabel`、名鑑は `Dopa.save.bestTitleLabel(key)`〕、`champion` は `key` が王座か。T-221 で引数が替わった）、`recordText(record)`（N勝N敗N分 NKO）、`percent(rate)`、`perkOf(config, key)`、`affinityOf(config, choice)`、`primaryText(count)` |
+
+### 演出（M4。T-401・T-402・T-407・T-408・T-409。D-100・D-103・D-104）
+
+M4 の完了条件（`docs/dev-plan.md` 4節）「各演出の状態のスクリーンショットがある」「`prefers-reduced-motion` で演出が短くなる」「1期＝1タップが成り立っている」を、K3（見本は動かない）と e2e の許容0画素のまま満たすための決まり。演出のタスクの完了条件は `docs/backlog.md` M4 の「演出のタスクの共通の決まり（F1〜F9）」。
+
+- **演出が終わった見た目は、今の見た目と同じ**：`draft.fx` のない見本と既定の状態は、演出が終わった見た目を描く（いまの基準画像のまま。見た目を変えるのは `docs/backlog.md` M4 の割り当て表の「見た目を変える画面」に書いたものだけ）
+- **演出の段 `data.draft.fx`**：見本だけが持つ `{ stage, step }`（`stage` は段の名前〔下の表〕、`step` は段の中の進み〔省略可。表に書いたものだけ使う〕）。画面はこれを読み、その段で止まった見た目を描く（時間で動かない。K3）。見本の書き付けの `draft` に書く（9節「見本の仕組み」。practice は `draft: { stopped: true, fx: {…} }`）。進行（`game.act`・`proceed`）は `fx` を入れない
+- **目印 `data-fx="段の名前"`**：画面の入れ物（`#app` の直下の、画面の外側の要素）に、演出の途中を見せているあいだ立てる。`draft.fx` の見本では立ったまま、進行が描いた画面では演出が終わったら外す。演出のない画面と、演出が終わった画面には立たない
+- **動くのは進行が描いた画面だけ**：演出を動かすのは、`game.live(data)` が真で、その画面に来た操作のイベント（`data.events`）に、下の表の「きっかけ」があるときだけ。`?screen=` で開いた見本と既定の状態、「戻る」で戻ってきた画面（きっかけのイベントがない）では動かない。終わらない動き（無限のアニメーション）を入れない
+- **長さ**：`Dopa.ui.timing` の演出の場面（上の「待ち時間」の M4 の表）。動きを減らす設定（`timing.reduced()`）では短い値。`setScale(0)` なら次の一巡りで終わる（e2e が使う）
+- **押したとき**：タップなしで進む画面（止まったリール、王座に挑む試合以外の試合、序列の発表）では、演出の途中で押すとすぐ次へ進む（1回だけ。二重に進まない）。止まる画面（王座に挑む試合と、知らせの画面）では、演出の途中で押すと演出を終えた見た目にして `data-fx` を外すだけで、画面は移らない（次の1回で進む）。押しっぱなし（下）のあいだは、止まる画面で止まる
+- **自動で進む待ち時間は、演出が終わってから数える**（上の「1期＝1タップの寄り道」）
+- **音と振動**：演出の区切りで `Dopa.ui.sound.play(名前)` を呼ぶ（下の「効果音と振動」。T-401・T-402・T-407 の分は T-403 がつなぐ。T-408・T-409 は自分でつなぐ）。振動は KO勝ちと王座戦の勝利だけ
+- 画面のゲームのルールは増やさない：何を見せるかはイベントと config で決まっている（`docs/backlog.md` M4 の持ち越しの18）。演出の順と長さだけを画面が持つ。足りない事実があれば「エンジンに足してほしいもの」
+
+| 画面 | きっかけ（`data.events` の中） | 段（`draft.fx.stage`。`step`） | 場面（`timing`） | 演出の途中の見本 | タスク |
+| --- | --- | --- | --- | --- | --- |
+| `practice` | `reelStopped`（止まったリール `draft.stopped`）・`zoneEnter` | `reels`（`step`＝止まったリールの本数 0〜6）・`zone` | `reels`・`zone` | `practice:spinning`（`reels`、3本が目安）・`practice:big-stop`（`reels`、特大以上が止まった瞬間）・`practice:zone-in`（`zone`） | T-401 |
+| `fight` | `fightRound`・`fightResult`（KO勝ちの光は `config.fight.results` の行の `ko` が真で `outcome` が `'win'`。7節 E34） | `rounds`（`step`＝出たラウンドの行の数）・`ko` | `round`・`ko` | `fight:rounds`（2R まで）・`fight:ko-win` | T-402 |
+| `fight` | `titleWon`・`titleDefended` | `belt`・`defended` | `belt`・`defended` | `fight:belt`・`fight:defended` | T-407 |
+| `created` | `boxerCreated` | `draw`（`step`＝出た項目の数）・`genius` | `draw`・`genius` | `created:drawing`・`created:genius-gold` | T-408 |
+| `gymrank` | `rankAnnounced` | `announce` | `announce` | `gymrank:announce` | T-408 |
+| `milestone` | `perkInherited` | `inherit` | `inherit` | `milestone:inherit` | T-408 |
+| `injury`（ドクターストップの形） | `injury`（`effect: 'retire'`） | `doctorStop` | `doctorStop` | `injury:stop-fade` | T-409 |
+| `honor` | `retired`（`ending: 'honorable'`） | `honor` | `honor` | `honor:walk` | T-409 |
+| `protest` | `proTestResult` | `reveal` | `reveal` | `protest:reveal` | T-409 |
+| `promote` | `promoted`・`challengeOffered`（promote の画面が読んでいるイベント） | `rise` | `rise` | `promote:rise` | T-409 |
+
+- 演出の中の要素の目印（光の層、ベルトの絵、似顔の絵など）は、各タスクの dev-ui が決めて報告し、M4 の記録で PM がこの表のあとに書く
+- 王座戦の勝利が KO 勝ちでもあるときは、ベルトの場面を優先する（光とベルトが重なって読めなくならない）。王座を失った（`titleLost`）ときは光らせず、ベルトを出さない
+
+### 効果音と振動（`src/ui/sound.js`、`Dopa.ui.sound`。M4 の T-403 で入れる。D-100 (2)(3)・D-103）
+
+企画書18節「効果音は Web Audio でその場で鳴らす」、8節「KO勝ちと王座戦の勝利で…対応端末では振動させる」。効果音と振動の入口は、この1か所（PM が決めたこと〔M4〕の7）。外部の音のファイル、`<audio>`、data URL の音を使わない。音の高さ・長さ・振動の型は `sound.js` の中に置く（見せ方の値で、ゲームの数値ではない。`Dopa.ui.timing` と同じ扱い）。読み込みの順は `storage.js` のあと、`game.js` の前。
+
+```js
+Dopa.ui.sound.NAMES -> [名前]                 // 効果音の名前の一覧（どの名前をどこで鳴らすかは T-403 の dev-ui が決めて報告し、PM が下に書く）
+Dopa.ui.sound.enabled() -> 真偽                // いまの設定（音と振動。ページの中で1つ）。読み込みのとき Dopa.ui.storage.readSound() で決める（null なら config.sound.initial）
+Dopa.ui.sound.setEnabled(on) -> 'saved' | 'seed' | 'failed'  // 設定を変え、Dopa.ui.storage.writeSound に書く（戻り値はその結果）。書けなくてもページの中の設定は変わる
+Dopa.ui.sound.play(name)                       // 効果音を1つ鳴らす。鳴らせないときは何もしない（例外も console.error も出さない。知らない名前だけは例外）
+Dopa.ui.sound.vibrate(name)                    // 振動（'ko'：KO勝ち、'title'：王座戦の勝利 の2つだけ。ほかの名前は例外）
+Dopa.ui.sound.trace() -> [{ type, name, result }]  // 検査用：読み込みからの play・vibrate の記録の写し（type は 'sound'・'vibrate'）。時刻は入れない
+```
+
+- `result`：`'played'`（鳴らした・`navigator.vibrate` に渡した）、`'off'`（設定が「なし」）、`'locked'`（最初のタップの前）、`'unsupported'`（Web Audio・`navigator.vibrate` がない、作るのに失敗した）
+- **設定が「なし」なら、音を作らず（AudioContext を作らない）、振動もしない**（PO の決定 D-100 (3)：1つの切り替えで両方）
+- **最初のタップより前は鳴らさない**：`navigator.userActivation` があればその `hasBeenActive` が偽のあいだ、なければページで最初の `pointerdown`・`keydown` の前は、AudioContext を作らず `'locked'`（ブラウザの決まり。e2e の `guard` はこれを「操作なし」に固定する。対照は `guard({ active: true })`）。AudioContext は鳴らせるようになって最初に鳴らすときに1つだけ作る
+- 振動は `navigator.vibrate` があるときだけ。KO勝ち（7節 E34）と王座戦の勝利（`titleWon`）だけで呼ぶ（企画書8節）
+- 画面と進行は、演出の区切りと主ボタンで `play` を呼ぶだけ（鳴らすかは `sound.js` が決める）。ゲームのルールは持たない
+- タイトルの切り替え（9節 title の目印）：data の `sound`（`'on'`・`'off'`）を出し、押すと表示と逆の値で `setEnabled` を呼んで切り替えの見た目だけを替える（画面を移さない）。`?screen=title` の既定と見本 `title:returning` は `sound: config.sound.initial`、見本 `title:sound-off` は `sound: 'off'`（見本は開くたびに同じ。K3）。`?screen=` なしの起動と `toTitle()` は `game.titleData()` の `sound`
+
+### 押しっぱなし（M4 の T-404。企画書17節「押し続けると次の期も続けて回る」・V2「押し続けの連続は試合を越える」。D-100 (4)・D-103）
+
+- **押した瞬間に回る**：練習の「スピン」は押し始め（`pointerdown`）で回す。1回押して離すのは今と同じ1期（`click` で2回目を回さない。二重に回らない）
+- **押しっぱなし**：指が「スピン」に触れたまま（`game.holding()` が真）のあいだ、止まったリール → 試合（アマの大会・ふつうの試合・防衛戦）→ 序列の発表 → 次の期の練習、と自動で進み、次の期の練習に着いたら、タップなしで続けて回す
+- **待ち時間は半分**：押しっぱなしのあいだ、自動で進む待ち時間は `Dopa.ui.timing.wait(name, { hold: true })`（`practice`・`fight` に `HOLD_RATE` 0.5。上の「待ち時間」）
+- **必ず止まる**：次に描く画面が、練習・試合（王座に挑むもの以外）・序列の発表のどれでもないとき（止まる局面：プロテスト・昇格・王座を獲ったあとの選択・引退勧告・節目のまとめ・重い怪我・移籍の話・階級の変更・ドクターストップ・勇退・結果カード）と、王座に挑む試合（`data-stop`）では止まる。止まった画面では、押しっぱなしの指を離すまで（離したときも）その画面のボタンを押したことにしない
+- **離す**：`pointerup`・`pointercancel`、指が「スピン」の外へ出る、ページが隠れる・フォーカスを失う、のどれかで押しっぱなしは終わる。いまの期の寄り道（止まったリールの自動で進む待ち）は今のまま続き、次の期の練習は「スピン」の前（`data-step="ready"`）で止まる
+- `?screen=` の見本では、押しっぱなしでも先へ進まない（K3）
+- 長押しで出るメニュー・文字の選択・画面のスクロールが起きないようにする（`touch-action`・`user-select`・`-webkit-touch-callout` など。実機の手ざわりは device-check）
 
 ### 画面側の目印（自己テストが読む）
 
@@ -832,7 +973,7 @@ Dopa.ui.timing.reduced() -> 真偽         // 動きを減らす設定（prefers
 - 見るのは、見えていて押せるボタン（`button`・`[role="button"]`）のうち、表示領域に入っているもの。そのうち、いちばん下の行にあるものが `data-confirm` なら不合格（主ボタン自身は数えない）
 - `.scroll` の箱の中のボタンは、箱の枠で切って見る（T-216）：箱の外にはみ出して丸ごと隠れているもの（箱の下の主ボタンの裏にあって指が届かないもの）は数えない。一部が見えていれば、見えている部分の下端で比べる
 - 箱で切るのは、箱が本当に中身を切っているときだけ（T-217）：箱の計算された `overflow-y` が `visible` なら切らない（`.scroll` は目印のクラスで、overflow は各画面の CSS が持つため）。ボタンから箱までの祖先に `position:fixed` があれば切らない。`position:absolute` なら、基準の祖先（`position` が `static` でないいちばん近い祖先）が箱そのものか箱の中にあるときだけ切る
-- 検出力のテスト：`tests/flow/selftest-power.test.js`（title）と `tests/flow/selftest-power-scroll.test.js`（book:some。箱の中の「削除」がいちばん下になる、箱の外の最下段の2回押し、`.scroll` の中の `position:fixed` の2回押し、overflow が効いていない `.scroll`）。`position:absolute` の枝の検出のテストは M4 の宿題（`docs/backlog.md` M4 の持ち越し）
+- 検出力のテスト：`tests/flow/selftest-power.test.js`（title）と `tests/flow/selftest-power-scroll.test.js`（book:some。箱の中の「削除」がいちばん下になる、箱の外の最下段の2回押し、`.scroll` の中の `position:fixed` の2回押し、overflow が効いていない `.scroll`）。`position:absolute` の枝の検出のテストは M4 の T-416 で qa が足す（`docs/backlog.md` M4 の持ち越しの6）
 
 「前回」の印の自己テストの共通の道具（`src/ui/selftest.js`。M3 の T-309 で追加。検査用の1枚にだけ入る。全画面に共通の項目ではなく、weight・seniors・gym の画面の自己テストが呼ぶ）：
 
@@ -877,14 +1018,17 @@ Dopa.ui.timing.reduced() -> 真偽         // 動きを減らす設定（prefers
 | `titlechoice` | lead の `data-term`。いまの王座 `data-title="王座のキー"`・`data-title-name`（階級名つき。`view.boxer.weightClassLabel` と `view.career.titleLabel`）・`data-defenses="通算の防衛の回数"`。目安の入れ物 `data-odds-list`、1つずつ `data-odds="defend" \| "moveUp"`（moveUp は `view.choices` にあるときだけ。`data-up-title="挑む王座のキー"`）、`data-opponent-role`（`config.fight.kinds` の `defense` の行の `opponentLabel`。E20）・`data-strength`（`defend.strength`）・`data-chance`（E1 の `chance` そのもの。文字は%に丸め、0 と 1 の端は「1%未満」「99%超」）。上の段：注意の文 `data-confirm-note`（2回押しのボタンのあるものだけを言う。構えると文が替わり `data-armed-text`。勇退は試しにかけた先の `view.ending` を `config.career.endings` に当てて、引退の形と名鑑に残るかを言う）、入れ物 `data-subs`、ボタン `data-action="move-up" \| "change-class" \| "retire"`・`data-choice="選択肢のキー"`（move-up と retire は2回押し、change-class は1回押し。どれも `view.choices` と `actions` にあるときだけ）。主ボタン「防衛戦に出る」`data-action="defend"`。操作をかけるのは1回だけ | T-214。注意の文の出し分けは T-217 |
 | `advice` | `.nt` の `data-advice-form="champion" \| "last" \| "hopeless" \| "normal"`（王者への勧告／今回断るとジムを離れる／言い切り／ふつう。この順で決める）。lead の `data-term`。せりふ：`data-bubble`、話す人 `data-speaker="ジムの種類のキー"`・`data-gym-name`、`data-line="normal" \| "champion"`（せりふの文は画面が持つ。ジムの種類ごと×ふつうと王者。数と内部の点数の言葉は入れない）、言い切り `data-hopeless`（`view.current.hopeless` のときだけ）。理由：入れ物 `data-reasons`、1つずつ `data-reason="理由のキー"`・`data-reason-text`（`config.career.advice.conditions` の `note`。王者への勧告は `view.current.note`）。事実 `data-facts`：王者でないときは `data-chance`（`view.current.chance`）、王者のときは `data-accept-ending`・`data-saved`（試しに受けた先の `view.ending` を `config.career.endings` に当てる）。`data-refusals`・`data-max-refusals`（王者は空）。今回断るとジムを離れるときは `data-leaves="yes"`、そうでなければ `data-trust-rate`（`trustRateIfRefused`）・`data-trust-now`（`trustRate`）、王者はさらに `data-leaves="no"`。上の段：`data-accept-note="引退の形のキー"`（構えると文が替わり `data-armed-text`）、「引退する」`data-action="retire"`（2回押し。`answer` の `yes: true`）。主ボタン `data-action="refuse"`（`yes: false`。今回断るとジムを離れるときの文字は「断ってジムを離れる」）。せりふと理由の文は、読点・句点のあとで区切った折れない箱（`.ad-phrase`）に分ける（言葉の途中で折れないように。見せ方だけ。T-217）。操作をかけるのは1回だけ | T-214。理由の文の区切りは T-217 |
 | `honor` | `.nt` は tone `gold`。見出しは `view.result.endingLabel`。lead の `data-name`・`data-term`。札 `data-honor="引退の形のキー"`・`data-farewell`（花道の文。画面が持つ）・`data-ending-label`。事実 `data-facts`：`data-best="最高位のキー"`・`data-record`・`data-defenses`・`data-age`（どれも `view.result` の値そのまま）。主ボタン「次へ」`data-action="next"`（`game.proceed(data, { screen: 'result' })`。1回だけ） | T-215 |
-| `result` | 中だけが縦に動く箱 `data-card`（`.scroll`）。下の行 `data-foot`：「タイトルへ」`data-action="title"`（上の段。`game.toTitle()`）、主ボタン「もう一度遊ぶ」`data-action="again"`（`game.begin()`）。どちらか1回だけ。名前 `data-name`・二つ名 `data-nickname="二つ名"`（ないときは `data-no-nickname`）・作成モード `data-mode="モードのキー"`・天才型 `data-genius`（そのときだけ）・評価ランク `data-senior-rank`。終わり方 `data-ending="引退の形のキー"`・`data-ending-label`・`data-saved="yes" \| "no"`（`view.result.saved`。M2 は実際には保存しない）。経歴 `data-career`（階級の履歴が2つ以上なら `data-class-history="数"`、移籍があれば `data-gym-history="数"`）、行 `data-fact="style" \| "weight" \| "gym" \| "age" \| "record" \| "best" \| "defenses"`・値 `data-fact-value`（階級とジムの履歴は名前ごとの折れない箱 `.res-chip`。T-217）。称号 `data-honors`・`data-badges="数"`・`data-badge="称号のキー"`（なければ `data-badge-none`）。ここまでが最初の1画面（390×844）。下は箱を動かして読む：能力 `data-abilities="数"`・`data-total`・`data-ability="能力のキー"`・`data-rank`・`data-value`、特殊能力 `data-perks="数"`・`data-perk`・`data-kind`（なければ `data-perk-none`）、素質 `data-nature`（`data-fact="growth" \| "genius"`）、ランキングの推移 `data-rank-history="行の数"`・行 `data-step="何番目か"`・`data-pos="順位"`（そのまま出す。0 は圏外で `config.career.ranking.stages` の先頭の言葉）・王座のある行は `data-title`、王座戦と防衛戦 `data-title-fights="数"`・行 `data-title-fight`・`data-kind`・`data-result`・`data-tone`（config の `outcome`。fight と同じ）（なければ `data-fight-none`）。注意：`data-step` は practice の `.pr` の `data-step` と名前が同じで意味が違う | T-215。見出しの言い方（特殊能力・成長型）と `.res-chip` は T-217 |
+| `result` | 中だけが縦に動く箱 `data-card`（`.scroll`）。下の行 `data-foot`：「タイトルへ」`data-action="title"`（上の段。`game.toTitle()`）、主ボタン「もう一度遊ぶ」`data-action="again"`（`game.begin()`）。どちらか1回だけ。名前 `data-name`・二つ名 `data-nickname="二つ名"`（ないときは `data-no-nickname`）・作成モード `data-mode="モードのキー"`・天才型 `data-genius`（そのときだけ）・評価ランク `data-senior-rank`。終わり方 `data-ending="引退の形のキー"`・`data-ending-label`・`data-saved="yes" \| "no"`（`view.result.saved`。M2 は実際には保存しない。M4 の T-405 から、`data-saved` は終わり方の行 `.res-end[data-ending]` に置く〔それまでは緑の文 `.res-saved` に付いていた。意味は変えていない〕）。経歴 `data-career`（階級の履歴が2つ以上なら `data-class-history="数"`、移籍があれば `data-gym-history="数"`）、行 `data-fact="style" \| "weight" \| "gym" \| "age" \| "record" \| "best" \| "defenses"`・値 `data-fact-value`（階級とジムの履歴は名前ごとの折れない箱 `.res-chip`。T-217）。称号 `data-honors`・`data-badges="数"`・`data-badge="称号のキー"`（なければ `data-badge-none`）。ここまでが最初の1画面（390×844）。下は箱を動かして読む：能力 `data-abilities="数"`・`data-total`・`data-ability="能力のキー"`・`data-rank`・`data-value`、特殊能力 `data-perks="数"`・`data-perk`・`data-kind`（なければ `data-perk-none`）、素質 `data-nature`（`data-fact="growth" \| "genius"`）、ランキングの推移 `data-rank-history="行の数"`・行 `data-step="何番目か"`・`data-pos="順位"`（そのまま出す。0 は圏外で `config.career.ranking.stages` の先頭の言葉）・王座のある行は `data-title`、王座戦と防衛戦 `data-title-fights="数"`・行 `data-title-fight`・`data-kind`・`data-result`・`data-tone`（config の `outcome`。fight と同じ）（なければ `data-fight-none`）。注意：`data-step` は practice の `.pr` の `data-step` と名前が同じで意味が違う | T-215。見出しの言い方（特殊能力・成長型）と `.res-chip` は T-217 |
 | `book` | `.book` の `data-boxers="人数"`・`data-sorted="並べ替えのキー"`。0人：`data-empty`（2つの文を別の行に。T-217）。1人以上：通算の記録 `data-summary`、1つずつ `data-sum="titleHolders" \| "bestTitle" \| "defenses" \| "record" \| "bestTotal" \| "bestStreak" \| "honorable"`・`data-sum-value`（値は `Dopa.save.summary` そのまま。最高位は `data-best`）。上限の知らせ `data-full`（`config.storage.maxBoxers` 人以上のとき）。並べ替え：`data-count="人数"`、ボタン `data-action="sort"`・`data-sort="キー"`（`Dopa.ui.book.SORTS`）・選んでいるものに `data-sort-active` と `aria-pressed="true"`。一覧 `data-list`（`.scroll`）、カード `data-boxer="選手の id"`（王座経験者は `data-champion` と印 `data-champion-mark`）、`data-name`・`data-rank`（評価ランク）・`data-ending`・`data-meta`（スタイルと階級）・`data-fact="best" \| "defenses" \| "record"`（`data-best`・`data-defenses`・`data-record`）、「削除」`data-action="delete"`・`data-delete="選手の id"`（2回押し。構えるとカードに `data-armed-card`、ボタンの「もう一度で削除」に `data-armed-text`。並べ替えを押すと構えは外れる。M2 は画面の中だけで消す）。主ボタン「タイトルへ戻る」`data-action="title"`（1回だけ） | T-216。0人の文の行分けは T-217 |
 | `howto` | `.howto` の `data-sections="節の数"`（7）。中だけが縦に動く一覧 `data-list`（`.scroll`）。節 `data-section="roles" \| "rates" \| "perks" \| "weight" \| "gyms" \| "injury" \| "save"`（企画書17節の順）、見出し `data-heading`・`data-heading-text`。地の文 `data-text`（目立たせる文は `"key"`）。表 `data-table="roles" \| "rates" \| "injury"`、行 `data-row="config のキー"`、セル `data-cell="列の番号"`。特殊能力 `data-perk-groups`・`data-perk-group="種類のキー"`・`data-perk`・`data-kind`・`data-perk-name`・`data-perk-note`。階級 `data-weights`・`data-weight="階級のキー"`・`data-kg`・`data-meter="列のキー"`・`data-value`（階級選択と同じ `Dopa.ui.weightCard` の目盛り）。ジム `data-gyms`・`data-gym="ジムのキー"`・`data-stars`・`data-star`・`data-star-count`（練習の★がないジムは `data-star-word`）・`data-gym-note`。中身は `Dopa.ui.howto.model(config)`（表の数と名前は config から。地の文のつなぎの言葉は画面が持つ。D-078 (7)）。主ボタン「戻る」`data-action="title"`（1回だけ） | T-217 |
-| `result`（M3 の T-302 で足した） | 名鑑に残らないわけの1行 `data-save-note="seed" \| "failed"`（`view.result.saved` が真で、`data.saveStatus` が `'seed'`〔`?seed=` で保存しない〕か `'failed'`〔保存が使えない・書けなかった〕のときだけ。`data-saved="yes"` はそのまま〔名鑑に残る形の選手〕）。最初の1画面（390×844）に入れる。文は `config.storage.notSavedLabels` の `saveStatus` のキーの言葉（7節 E30）。見本 `result:not-saved`（`result` の既定と同じ選手で `saveStatus` が `'failed'`）。自己テスト `selftest-result.js` が、`saveStatus` が `'seed'`・`'failed'` のときだけ1行あることを見る | T-302 |
+| `result`（M3 の T-302 で足した） | 名鑑に残らないわけの1行 `data-save-note="seed" \| "failed"`（`view.result.saved` が真で、`data.saveStatus` が `'seed'`〔`?seed=` で保存しない〕か `'failed'`〔保存が使えない・書けなかった〕のときだけ。`data-saved="yes"` はそのまま〔名鑑に残る形の選手〕）。**このときは緑の「この選手は名鑑に残る」を出さず、この1行だけ**（M4 の T-405。PO の決定 D-096 (2)。`'seed'` の形は見本がないので `tests/build/result-save.test.js` が見る）。最初の1画面（390×844）に入れる。文は `config.storage.notSavedLabels` の `saveStatus` のキーの言葉（7節 E30）。見本 `result:not-saved`（`result` の既定と同じ選手で `saveStatus` が `'failed'`）。自己テスト `selftest-result.js` が、`saveStatus` が `'seed'`・`'failed'` のときだけ1行あり、そのとき緑の文がないことを見る（T-405） | T-302・T-405 |
 | `book`（M3 の T-302 で足した） | 保存が使えないことの1行 `data-no-storage`（`data.unavailable` が真のときだけ。0人の文 `data-empty` の上に出る。文は `config.storage.unavailableLabel`。7節 E30）。見本 `book:no-storage`。自己テスト `selftest-book.js`：`unavailable` のときだけ1行、`?selftest` のページで `Dopa.ui.storage.kind()` が `'local'` でない（D-089。名鑑の画面だけの項目） | T-302 |
-| `weight`・`seniors`・`gym`（M3 の T-309 で足した） | 「前回」の印：カードに `data-last`（`game.lastMarks(data)` のキーのカードだけ。`data.last` があり、そのカードが前回と同じ階級・先輩・ジムの種類で、選ぶ操作が `actions` にあるとき。8節「保存の時と、画面への渡し方」）。印のカードの中に札 `data-last-mark`（文字「前回」。`data-nowrap`）がちょうど1つ。札の置き場所：weight と gym はカードの上の縁に重ねる、seniors はスタイル・階級の行の右端（幅320で横に足す幅がないため。PO の決定 D-094 (2)。そろえるかは M4）。印の文字は画面が持つ（D-094 (1)。config に移すかは M4）。印のあるカードも選んだ状態にしない（`weight`・`gym` は構えない、`seniors` は選んだ先輩に入れない）。見本（D-085 (2)）：`weight:last`（前回の階級のカード1枚にだけ印）、`seniors:last`（保存した選手が出ている先輩選択で、前回連れていった先輩のカードにだけ印。合計は0のまま）、`gym:last`（前回と同じ種類のジムのカードにだけ印。2回押しの構えはない）。`data.last` のない既定と見本には印を出さない。自己テスト：各画面の「「前回」の印は…」の項目が、共通の道具 `Dopa.ui.lastMarkProblems`（上）で見る | T-309 |
+| `weight`・`seniors`・`gym`（M3 の T-309 で足した） | 「前回」の印：カードに `data-last`（`game.lastMarks(data)` のキーのカードだけ。`data.last` があり、そのカードが前回と同じ階級・先輩・ジムの種類で、選ぶ操作が `actions` にあるとき。8節「保存の時と、画面への渡し方」）。印のカードの中に札 `data-last-mark`（文字「前回」。`data-nowrap`）がちょうど1つ。札の置き場所：weight と gym はカードの上の縁に重ねる、seniors はスタイル・階級の行の右端（幅320で横に足す幅がないため。PO の決定 D-094 (2)。置き場所の違いはそのまま。M4 の T-413 で、weight・gym の札のあるカードの上に 8px ほどの余白を足す〔PO の決定 D-100 (9) の案(a)〕）。印の文字は画面が持つ（D-094 (1)。M4 でも config に移さない。D-100 (8)）。印のあるカードも選んだ状態にしない（`weight`・`gym` は構えない、`seniors` は選んだ先輩に入れない）。見本（D-085 (2)）：`weight:last`（前回の階級のカード1枚にだけ印）、`seniors:last`（保存した選手が出ている先輩選択で、前回連れていった先輩のカードにだけ印。合計は0のまま）、`gym:last`（前回と同じ種類のジムのカードにだけ印。2回押しの構えはない）。`data.last` のない既定と見本には印を出さない。自己テスト：各画面の「「前回」の印は…」の項目が、共通の道具 `Dopa.ui.lastMarkProblems`（上）で見る | T-309 |
 | `title` | 「前回と同じ設定で」`data-action="last"`（M2 から。`hasLast` が真のときだけ出す。M3 の T-309 から、`?screen=` なしの起動と `toTitle()` の `hasLast` は `game.titleData()`、押すと `game.beginLast(Dopa.ui.storage.readLast())`。`?screen=title` の既定は出さず、見本 `title:returning` は出す。主ボタンは「はじめる」のまま） | T-201・T-309 |
 | `sim`（M3 の T-305 で足した） | 下の「`?sim` の画面」の目印 | T-305 |
+| 演出のある画面（M4 で足す） | 画面の入れ物の `data-fx="段の名前"`（演出の途中を見せているあいだ。`draft.fx` の見本では立ったまま。上の「演出（M4）」）。演出の中の要素の目印は各タスクの dev-ui が決めて報告する | T-401・T-402・T-407・T-408・T-409 |
+| `title`（M4 の T-403 で足す） | 「音と振動」の切り替え `data-action="sound"`・`data-sound="on" \| "off"`・`aria-pressed`（`"on"` なら `"true"`）。文字は `config.sound.label` と `config.sound.states` の言葉（7節 E32）。主ボタンではない（主ボタンは「はじめる」のまま、いちばん下）。2回押しではない。押しても画面は移らない（上の「効果音と振動」）。見本 `title:sound-off` | T-403 |
+| `book`（M4 の T-415 で足す） | 削除の失敗の1行 `data-delete-failed`（名鑑の「削除」の2回目で `Dopa.ui.storage.remove(id)` が `false` を返したとき。文は `config.storage.deleteFailedLabel`。7節 E33。カードは今までどおり画面から消す）。`Dopa.ui.book.current()` の `deleteFailed`。見本 `book:delete-failed`。カードの2行目はいつも2行の高さ（カードの高さがそろう。PO の決定 D-100 (9)） | T-415 |
 
 見本（`listPresets()`）は、開くたびに同じ見た目になるようにする（乱数を固定し、時刻や終わらないアニメーションを入れない）。e2e が基準画像と許容0画素で比べる（D-042）。
 
@@ -910,7 +1054,7 @@ Dopa.ui.timing.reduced() -> 真偽         // 動きを減らす設定（prefers
 - 回し方：`config.modes` の順に、各モード `Dopa.sim.many({ n, seed0, mode, policy: 'mixed' })`（`policy` は 9.5節の「若いうちは上へ、年がいったら勇退」。ほかの `options` は省く）。固まらないように `CHUNK`（20）人ずつ `seed0` を `SEED0 + そのモードで回した人数` にずらして呼び（`many({ n: 100, seed0: 1 })` と `many({ n: 100, seed0: 101 })` をつなげたものは、`many({ n: 200, seed0: 1 })` と同じ行になる）、1回ごとに `setTimeout(…, 0)` で手を離して進み具合を描き直す。画面を離れたら（描き直した・入れ物が外れた）止めて、`run` の Promise は `null` で解決する。回しているあいだは `Dopa.ui.screenBusy` に Promise を置く（共通の自己テストは、それが解決するまで〔8秒まで〕待ってから測る。`src/ui/selftest.js`）
 - 表（3つ）：モード別（`config.modes` の行。`Dopa.sim.stats(そのモードの行)`）、階級別・ジム別（ふつうのモード〔`normal`〕の行を `row.weightClass`・`row.gym` で分けて、組ごとに `Dopa.sim.stats`。並びは `config.weightClasses`・`config.gyms` の順。人数0の組は出さない。見出しは「階級別（通常）」のようにモードの名前を添える）。列：人数（`n`）、王座獲得率（`titleRate`）、最高位の内訳（`domesticRate`・`pacificRate`・`worldRate`。列の見出しは `config.career.titles` の `label`）、スピン数の中央値（`spinMedian`。見出しは「スピン中央値」。D-095 (2)）。モード別の表の下に、引退の形の割合（7節 E31 の `endingRates`。行は `config.career.endings` の全部の形、列はモード、名前は `label`）
 - **率を画面で計算し直さない**：出すのは `Dopa.sim.stats` の値だけ（行を分けるのは表を作るためで、率の計算は `stats` がする）。画面の側の計算は見せ方の丸めだけ（`format`）
-- 画面の言葉（見出し「バランス検証」、説明の1行、「人数（モードごと）」、表の見出し、進み具合の文など）は画面が持つ（開発の道具の画面のため、M3 では認める。D-095 (3)）
+- 画面の言葉（見出し「バランス検証」、説明の1行、「人数（モードごと）」、表の見出し、進み具合の文など）は画面が持つ（開発の道具の画面のため、M3 では認める。D-095 (3)。M4 でも config に移さない。PO の決定 D-100 (8)）
 - 主ボタンは「回す」（`data-primary`・`data-action="run"`）。回しているあいだも主ボタンはちょうど1つ（押せない形〔`disabled`・`aria-disabled="true"`〕にし、文字は「回しています」）。人数のボタンも回しているあいだは押せない
 - 見本：既定 `sim`（回す前。既定の人数 5000 が選ばれている。表はなく、`data-sim-empty` の1行）、`sim:done`（各モード `PRESET_COUNT`〔40〕人を `SEED0` から、同じ道〔`many` を `CHUNK` ずつ〕で手を離さずに回し終えた表。開くたびに同じ。K3）
 
@@ -949,7 +1093,7 @@ Dopa.ui.sim.data(preset) -> data  // 画面に渡す状態（null は既定 { co
 
 - 自己テスト（`src/ui/selftest-sim.js`。7項目）：人数のボタン3つと押された形、主ボタン「回す」、表の有無と3つの表、表の値が `Dopa.ui.sim.tables` と同じ（`data-value` と%の文字）、名前が config の `label`、最初の1画面（390×844）に見出し・人数のボタン・モード別の表の頭が見える、進み具合が状態と合う
 - テスト：`tests/build/sim.test.js`（node の `Dopa.sim.many`・`stats` の値と `tables` と画面の値の突き合わせ、小分けとつなぎ、タイトルに入口がない）、e2e の `tests/e2e/sim.e2e.mjs`（`sim run small`・`sim preset done`・`sim buttons`・`sim no entry`・`sim done layout`。期待値は `tables` を使わず `many`・`stats` から作る）
-- 本番の人数の時間（node の測り。T-305 の qa）：1000人×3モードで約10秒、5000人で約43秒、20000人は約3分の見込み。小分けの人数と進み具合の出し方を変えるかは M4 の宿題（`docs/backlog.md` M4 の持ち越し）
+- 本番の人数の時間（node の測り。T-305 の qa）：1000人×3モードで約10秒、5000人で約43秒、20000人は約3分の見込み。小分けの人数と進み具合の出し方は変えない（PO の決定 D-100 (7)。M4 の T-410 で直すのは文の折れと、回す前の空の棒の見た目だけ）
 
 ## 9.5 バランス検証の入口（M1 で追加）
 
