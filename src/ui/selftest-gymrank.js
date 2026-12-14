@@ -31,7 +31,12 @@
     if (!row.note || note !== row.note) return '立場のひとことが「' + note + '」（config.gymRank.' + rank + '.note は ' + row.note + '）';
     if (ctx.root.querySelector('[data-rank]').getAttribute('data-rank') !== rank) return '札の目印が違います';
     if (text(ctx.root.querySelector('[data-gym-name]')) !== data.view.gym.name) return 'ジム名が違います';
-    return { ok: true, detail: shown };
+    // エースの決まりの1行は、立場の名前を config.gymRank.ace.label から引く（T-308。文の中に立場の名前を書かない）
+    const rule = text(ctx.root.querySelector('[data-rule]'));
+    if (!rule) return '立場の決まりの1行がありません';
+    const aceRule = rank === 'ace' && Dopa.config.gymRank.aceKeepsUntilClassUp;
+    if (aceRule && rule.indexOf(Dopa.config.gymRank.ace.label) !== 0) return '決まりの1行「' + rule + '」が config.gymRank.ace.label（' + Dopa.config.gymRank.ace.label + '）で始まっていません';
+    return { ok: true, detail: shown + '・' + rule };
   }, { screen: 'gymrank' });
 
   // 効き方：練習の伸びは view.gym.trainingRate、挑戦の声は view.gym.matchmakingRate、試合の相手は config.gymRank の立場の opponentLabel、

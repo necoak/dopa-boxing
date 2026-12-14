@@ -398,6 +398,14 @@
 
 .res-step-belt { font-weight: 900; }
 
+/* 札の頭の期の呼び方（行の termLabel。順位より控えめに） */
+.res-step-term {
+  color: var(--ink-weak);
+  font-weight: 700;
+}
+
+.res-step-title .res-step-term { color: inherit; }
+
 /* 9. 王座戦と防衛戦 */
 .res-fights {
   display: flex;
@@ -410,7 +418,7 @@
 
 .res-fight {
   display: grid;
-  grid-template-columns: auto auto 1fr;
+  grid-template-columns: auto auto auto 1fr;
   align-items: baseline;
   gap: 8px;
   padding: 4px 2px;
@@ -418,6 +426,7 @@
   font-size: var(--fs-label);
 }
 
+.res-fight-term { color: var(--ink-weak); font-weight: 700; white-space: nowrap; }
 .res-fight-kind { font-weight: 800; white-space: nowrap; }
 .res-fight-result { font-weight: 900; white-space: nowrap; }
 .res-fight[data-tone="win"] .res-fight-result { color: var(--win); }

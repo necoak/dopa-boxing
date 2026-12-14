@@ -35,6 +35,9 @@
     if (!word) return '札の言葉が空です';
     // 合格・免除の札に「不合格」が出ていない、不合格の札は「不合格」
     if (want === 'fail' ? word.indexOf('不合格') < 0 : word.indexOf('不合格') >= 0) return '札の言葉が「' + word + '」';
+    // 札の言葉は config.career.proTest.resultLabels の data-result のキー（T-308。画面に言葉の表を持たない）
+    const label = Dopa.config.career.proTest.resultLabels[want];
+    if (word !== label) return '札の言葉が「' + word + '」（config.career.proTest.resultLabels.' + want + ' は ' + label + '）';
     // 合否の数（総合と合格に要る総合）は出さない（企画書 U9）
     const all = text(ctx.root);
     if (c.total !== undefined && all.indexOf(String(c.total)) >= 0 && String(c.total).length > 1) return '総合の数 ' + c.total + ' が出ています';

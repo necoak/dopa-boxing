@@ -101,9 +101,9 @@
     for (let i = 0; i < steps.length; i++) {
       const h = r.rankHistory[i];
       const node = steps[i];
-      // pos はそのまま（足し引きしない）。0 は圏外、王座のある行は王座の表示名を添える
+      // 期の呼び方（行の termLabel）、pos はそのまま（足し引きしない）。0 は圏外の言い方、王座のある行は王座の表示名を添える
       if (node.getAttribute('data-pos') !== String(h.pos)) return 'ランキングの推移の ' + (i + 1) + '行目の pos が違います';
-      const want = (h.title ? findKey(C.career.titles, h.title).label + ' ' : '') + (h.pos > 0 ? h.pos + '位' : C.career.ranking.stages[0]);
+      const want = h.termLabel + ' ' + (h.title ? findKey(C.career.titles, h.title).label + ' ' : '') + (h.pos > 0 ? h.pos + '位' : C.career.ranking.unrankedLabel);
       const got = Array.from(node.children).map(text).join(' ');
       if (got !== want) return 'ランキングの推移の ' + (i + 1) + '行目が「' + got + '」（' + want + '）';
     }
@@ -112,13 +112,42 @@
     if (rows.length !== fights.length) return '王座戦と防衛戦が ' + rows.length + '行（view は ' + fights.length + '）';
     for (let i = 0; i < rows.length; i++) {
       const f = fights[i];
-      if (rows[i].getAttribute('data-result') !== f.result || text(rows[i]).indexOf(f.label) !== 0 || text(rows[i]).indexOf(f.resultLabel) < 0) return '王座戦と防衛戦の ' + (i + 1) + '行目が「' + text(rows[i]) + '」';
+      const cells = Array.from(rows[i].children).map(text);
+      if (rows[i].getAttribute('data-result') !== f.result || cells[0] !== f.termLabel || cells[1] !== f.label || cells.join(' ').indexOf(f.resultLabel) < 0) return '王座戦と防衛戦の ' + (i + 1) + '行目が「' + cells.join(' ') + '」';
       const row = findKey(C.fight.results, f.result);
       const tone = row && row.outcome === 'loss' ? 'lose' : row && row.outcome;
       if (rows[i].getAttribute('data-tone') !== tone) return '王座戦と防衛戦の ' + (i + 1) + '行目の色分けが config の outcome と違います';
     }
     if (!fights.length && !root.querySelector('[data-fight-none]')) return '王座戦と防衛戦がないときの「なし」がありません';
     return { ok: true, detail: '称号' + badges.length + '・能力' + abilities.length + '・特殊能力' + perks.length + '・推移' + steps.length + '・王座の試合' + rows.length };
+  }, { screen: 'result' });
+
+  // 期の呼び方（T-308。docs/api.md 7節 E28）：ランキングの推移と王座戦・防衛戦の全部の行の頭に、行の termLabel がそのまま出ている。
+  // 呼び方は view の値を出すだけ（画面で期の番号から作らない）。view の行に termLabel がないのも落とす
+  ui.registerSelfTest('結果カード：ランキングの推移と王座戦・防衛戦の行に期の呼び方が出ている', function (ctx) {
+    const r = resultOf();
+    if (!r) return '画面の状態（view.result）が読めません';
+    const root = ctx.root;
+    const steps = Array.from(root.querySelectorAll('[data-rank-history] [data-step]'));
+    const fights = r.fights.filter((f) => !!f.titleAtStake);
+    const rows = Array.from(root.querySelectorAll('[data-title-fight]'));
+    const check = (what, nodes, list) => {
+      if (nodes.length !== list.length) return what + 'が ' + nodes.length + '行（view は ' + list.length + '）';
+      for (let i = 0; i < nodes.length; i++) {
+        const want = list[i].termLabel;
+        if (typeof want !== 'string' || !want) return what + 'の ' + (i + 1) + '行目の view に termLabel がありません';
+        const term = nodes[i].querySelector('[data-term-label]');
+        if (!term || nodes[i].firstElementChild !== term) return what + 'の ' + (i + 1) + '行目の頭に期の呼び方の欄がありません';
+        if (text(term) !== want) return what + 'の ' + (i + 1) + '行目の期の呼び方が「' + text(term) + '」（view は ' + want + '）';
+        const box = term.getBoundingClientRect();
+        if (term.scrollWidth > Math.ceil(box.width) + 1) return what + 'の ' + (i + 1) + '行目の期の呼び方がはみ出しています';
+      }
+      return '';
+    };
+    const bad = check('ランキングの推移', steps, r.rankHistory) || check('王座戦と防衛戦', rows, fights);
+    if (bad) return bad;
+    const first = (list) => (list.length ? list[0].termLabel + '〜' + list[list.length - 1].termLabel : 'なし');
+    return { ok: true, detail: '推移 ' + steps.length + '行（' + first(r.rankHistory) + '）・王座の試合 ' + rows.length + '行（' + first(fights) + '）' };
   }, { screen: 'result' });
 
   // 並びとボタン：経歴が能力より上。カードは中の箱（.scroll）で動き、ボタン2つは箱の外の下に見えたまま。

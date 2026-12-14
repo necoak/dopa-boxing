@@ -4,7 +4,8 @@
 // - ★は view.choices の stars をそのまま出す（★の数の上限は config.gyms の★の最大）。項目の名前と並びは config.gymStars。
 //   練習の★がないジム（stars.training が null）は、view.choices の trainingNote（根性ジム「回復力次第」・出稽古ジム「毎期抽選」）。
 //   根性ジム（config のジムに trainingByRecovery がある）は、いまの回復力での練習の倍率（view の trainingRate）も出す
-// - 序列のあるジム（aceChance が null でない）は「エース N%・二番手以上 N%」の目安（aceChance・secondChance をそのまま%に）
+// - 序列のあるジム（aceChance が null でない）は「エース N%・二番手以上 N%」の目安（aceChance・secondChance をそのまま%に。
+//   立場の名前は config.gymRank の ace・second の label。T-308）
 // - 確認の要るカード（needsConfirm）は2回押し（data-confirm。ui.parts.confirmGroup）。1回目でそのカードを構えて（data-armed）
 //   カードの中の注意の行を「もう一度押すと…」に替え、2回目で決まる。ほかの確認の要るカードを押すと構えが移る
 // - 確認の要るカードはいちばん下に置かない。町ジムに確認が要らなければ町ジムが、要れば確認の要らない最初のジムが、
@@ -86,9 +87,9 @@
       info = el('span', { class: 'gy-info', 'data-chance': '' }, [
         label('目安', { class: 'gy-info-name', 'data-nowrap': '' }),
         el('span', { class: 'gy-info-value', 'data-nowrap': '' }, [
-          el('span', { text: 'エース ' }),
+          el('span', { text: config.gymRank.ace.label + ' ' }),
           el('b', { 'data-ace': '', text: percent(choice.aceChance) }),
-          el('span', { text: '・二番手以上 ' }),
+          el('span', { text: '・' + config.gymRank.second.label + '以上 ' }),
           el('b', { 'data-second': '', text: percent(choice.secondChance) }),
         ]),
       ]);

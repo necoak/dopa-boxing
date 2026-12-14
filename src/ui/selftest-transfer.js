@@ -71,6 +71,10 @@
     if (!ctx.root.querySelector('[data-refuse-note]')) return '断ったときの行がありません';
     const reason = ctx.root.querySelector('[data-reason]');
     if (!reason || reason.getAttribute('data-reason') !== c.at || !text(reason)) return '話が来たわけが view.current.at と違います';
+    // 文は config.gymTransfer.reasonLabels の at のキー（ないときは none。T-308。画面に文の表を持たない）
+    const labels = Dopa.config.gymTransfer.reasonLabels;
+    const wantReason = Object.prototype.hasOwnProperty.call(labels, c.at) ? labels[c.at] : labels.none;
+    if (text(reason) !== wantReason) return '話が来たわけが「' + text(reason) + '」（config.gymTransfer.reasonLabels は ' + wantReason + '）';
     return { ok: true, detail: text(tr) + '・序列 ' + text(rank) };
   }, { screen: 'transfer' });
 

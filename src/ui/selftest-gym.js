@@ -84,7 +84,10 @@
       const ace = text(chance.querySelector('[data-ace]'));
       const second = text(chance.querySelector('[data-second]'));
       if (ace !== pct(c.aceChance) || second !== pct(c.secondChance)) return c.key + ' の目安が エース ' + ace + '・二番手以上 ' + second + '（view は ' + c.aceChance + '・' + c.secondChance + '）';
-      if (text(chance).indexOf('エース') < 0 || text(chance).indexOf('二番手以上') < 0) return c.key + ' の目安の言い方が違います';
+      // 立場の名前は config.gymRank の ace・second の label（T-308。画面に立場の名前を書かない）
+      const R = Dopa.config.gymRank;
+      const wantInfo = R.ace.label + ' ' + pct(c.aceChance) + '・' + R.second.label + '以上 ' + pct(c.secondChance);
+      if (text(chance.querySelector('.gy-info-value')) !== wantInfo) return c.key + ' の目安の言い方が「' + text(chance.querySelector('.gy-info-value')) + '」（config の立場の名前で ' + wantInfo + '）';
       shown.push(c.label + ' ' + ace + '・' + second);
     }
     return shown.length ? { ok: true, detail: shown.join(' / ') } : '目安がひとつもありません';

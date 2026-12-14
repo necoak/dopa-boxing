@@ -66,7 +66,7 @@
     const effects = el('div', { class: 'gr-facts', 'data-effects': '' }, facts);
 
     const keep =
-      rank === 'ace' && config.gymRank.aceKeepsUntilClassUp ? 'エースは、級が上がるまで外れない' : '立場は毎期、ジムの仲間と比べ直す';
+      rank === 'ace' && config.gymRank.aceKeepsUntilClassUp ? config.gymRank.ace.label + 'は、級が上がるまで外れない' : '立場は毎期、ジムの仲間と比べ直す';
     const rule = el('p', { class: 'gr-rule', 'data-rule': '', text: keep });
 
     const next = game.find(data, (a) => a.type === 'next');

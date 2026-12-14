@@ -15,10 +15,11 @@
 //   5. 能力：総合（view.result.total・totalRank）と全能力（view.result.abilities の label・rank・value）
 //   6. 特殊能力（view.result.perks の label。種類は kind。種類ごとの色は先輩選択のカードと同じ形）
 //   7. 素質：成長型（view.result.growthTypeLabel）と天才型か
-//   8. ランキングの推移（view.result.rankHistory の pos をそのまま「N位」。0 は圏外〔config.career.ranking.stages の先頭〕。
-//      王座のある行は王座の表示名〔config.career.titles の label〕を添える。pos は足し引きしない。期の呼び方は view にないので出さない）
-//   9. 王座戦と防衛戦の結果（view.result.fights のうち titleAtStake のある試合。試合の名前・結果・ラウンド・相手。
-//      勝ち負けの色は config.fight.results の outcome）
+//   8. ランキングの推移（view.result.rankHistory の pos をそのまま「N位」。0 は圏外〔config.career.ranking.unrankedLabel〕。
+//      王座のある行は王座の表示名〔config.career.titles の label〕を添える。pos は足し引きしない。
+//      各行の頭に期の呼び方〔行の termLabel。docs/api.md 7節 E28。T-308〕）
+//   9. 王座戦と防衛戦の結果（view.result.fights のうち titleAtStake のある試合。期の呼び方〔行の termLabel〕・試合の名前・結果・
+//      ラウンド・相手。勝ち負けの色は config.fight.results の outcome）
 // ボタン：
 //   「もう一度遊ぶ」（主ボタン、いちばん下）→ 新しいゲームのモード選択（Dopa.ui.game.begin。M2 の PM が決めたこと6）
 //   「タイトルへ」（上の段。1回押し）→ タイトル（Dopa.ui.game.toTitle）
@@ -38,9 +39,9 @@
 
   const ARROW = ' → ';
 
-  // ランキングの推移の1行の言い方（pos をそのまま。0 は圏外）
+  // ランキングの推移の1行の言い方（pos をそのまま。0 は圏外の言い方 config.career.ranking.unrankedLabel。E29）
   function posText(config, pos) {
-    return pos > 0 ? pos + '位' : config.career.ranking.stages[0];
+    return pos > 0 ? pos + '位' : config.career.ranking.unrankedLabel;
   }
 
   // 試合の勝ち負けの色（config.fight.results の outcome。'loss' は 'lose' と書く。fight の画面と同じ）
@@ -164,12 +165,14 @@
       ]),
     ]);
 
-    // 8. ランキングの推移（pos をそのまま。王座のある行は王座の表示名を添える）
+    // 8. ランキングの推移（期の呼び方と、pos をそのまま。王座のある行は王座の表示名を添える）
     const history = r.rankHistory || [];
     const steps = el('ol', { class: 'res-steps' });
     history.forEach((h, i) => {
       const title = h.title ? findKey(config.career.titles, h.title) : null;
-      const item = el('li', { class: 'res-step' + (title ? ' res-step-title' : ''), 'data-step': String(i), 'data-pos': String(h.pos) }, []);
+      const item = el('li', { class: 'res-step' + (title ? ' res-step-title' : ''), 'data-step': String(i), 'data-pos': String(h.pos) }, [
+        el('span', { class: 'res-step-term', 'data-term-label': '', 'data-nowrap': '', text: h.termLabel || '' }),
+      ]);
       if (title) {
         item.setAttribute('data-title', h.title);
         item.appendChild(el('span', { class: 'res-step-belt', 'data-nowrap': '', text: title.label }));
@@ -185,6 +188,7 @@
     titleFights.forEach((f, i) => {
       fightList.appendChild(
         el('li', { class: 'res-fight', 'data-title-fight': String(i), 'data-kind': f.kind, 'data-result': f.result, 'data-tone': toneOf(config, f.result) }, [
+          el('span', { class: 'res-fight-term', 'data-term-label': '', 'data-nowrap': '', text: f.termLabel || '' }),
           el('span', { class: 'res-fight-kind', 'data-nowrap': '', text: f.label || '' }),
           el('span', { class: 'res-fight-result', 'data-nowrap': '', text: (f.resultLabel || '') + ' ' + f.rounds + 'R' }),
           el('span', { class: 'res-fight-opponent', 'data-nowrap': '', text: f.opponent || '' }),

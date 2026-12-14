@@ -30,6 +30,7 @@
     const cards = ctx.root.querySelectorAll('[data-senior]');
     if (cards.length !== choices.length) return 'カードが ' + cards.length + '枚（view は ' + choices.length + '人）';
     const titles = Dopa.config.career.titles;
+    let belowSeen = 0;
     for (let i = 0; i < cards.length; i++) {
       const c = choices[i];
       const card = cards[i];
@@ -42,6 +43,13 @@
       if (!c.bestTitleLabel || text(best) !== c.bestTitleLabel) return who + 'の最高位が「' + text(best) + '」（view は ' + c.bestTitleLabel + '）';
       const title = titles.filter((t) => t.key === c.bestTitle)[0];
       if (title && c.bestTitleLabel !== title.label) return who + 'の最高位の表示名 ' + c.bestTitleLabel + ' が config の王座名 ' + title.label + ' と違います';
+      // 王座に届かない最高位（ranked・none）は config.career.belowTitleLabels の言葉（T-308。T-221 の qa の小さな課題）
+      if (!title) {
+        const below = Dopa.config.career.belowTitleLabels;
+        const want = Object.prototype.hasOwnProperty.call(below, c.bestTitle) ? below[c.bestTitle] : below.none;
+        if (c.bestTitleLabel !== want || text(best) !== want) return who + 'の最高位「' + text(best) + '」（' + c.bestTitle + '）が config の王座に届かない言い方 ' + want + ' と違います';
+        belowSeen++;
+      }
       if (!!title !== card.hasAttribute('data-champion')) return who + 'の王座経験者の印が違います';
       const r = c.record;
       if (!r) return who + 'の戦績が view.choices[].record にありません';
@@ -55,7 +63,7 @@
       if (!aff || aff.getAttribute('data-affinity') !== c.affinity || text(aff).indexOf(c.affinityLabel) !== 0) return who + 'の相性が「' + text(aff) + '」（view は ' + c.affinityLabel + '）';
       if (text(card.querySelector('[data-bonus]')) !== pct(c.bonus)) return who + 'のボーナスが「' + text(card.querySelector('[data-bonus]')) + '」（view は ' + pct(c.bonus) + '）';
     }
-    return { ok: true, detail: cards.length + '枚' };
+    return { ok: true, detail: cards.length + '枚（王座に届かない最高位 ' + belowSeen + '枚）' };
   }, { screen: 'seniors' });
 
   // 選びかけ（見本は data.draft.ids）に印があり、合計は試しにかけた先の view.seniorBonus、主ボタンは人数を入れた言い方

@@ -73,6 +73,14 @@ function words() {
   for (const k of (config.fight && config.fight.kinds) || []) add('config.fight.kinds ' + k.key + ' の opponentLabel', k.opponentLabel);
   for (const [k, v] of Object.entries((config.amateur && config.amateur.licenseLabels) || {})) add('config.amateur.licenseLabels.' + k, v);
   for (const g of config.growthStages || []) add('config.growthStages ' + g.key, g.label);
+  // T-307（E28〜E30）で config に置いた「キーごとに決まった文」と、ランキングの圏外の言い方（T-308 で画面の表を消した。D-059・D-083）：
+  // 移籍の話の「話が来たわけ」、怪我の知らせの導入の文、プロテストの結果の札、階級のずれのペナルティの項目の言い方と「ペナルティなし」、圏外
+  for (const [k, v] of Object.entries((config.gymTransfer && config.gymTransfer.reasonLabels) || {})) add('config.gymTransfer.reasonLabels.' + k, v);
+  for (const [k, v] of Object.entries((config.injury && config.injury.introLabels) || {})) add('config.injury.introLabels.' + k, v);
+  for (const [k, v] of Object.entries((config.career.proTest && config.career.proTest.resultLabels) || {})) add('config.career.proTest.resultLabels.' + k, v);
+  for (const p of (config.classShift && config.classShift.penaltyLabels) || []) add('config.classShift.penaltyLabels ' + p.key, p.label);
+  add('config.classShift.noPenaltyLabel', config.classShift && config.classShift.noPenaltyLabel);
+  add('config.career.ranking.unrankedLabel', config.career.ranking && config.career.ranking.unrankedLabel);
   return w;
 }
 
@@ -90,9 +98,8 @@ const ALLOW = [
   ['screen-seniors.js', '先輩', '「先輩N人と進む」の文の部品（内訳の行の名前 growthParts の seniors とは別の文）'],
   ['selftest-seniors.js', '先輩', '上と同じ文の期待値の部品'],
   ['screen-fight.js', '相手', 'ラウンドの行の「相手がダウンした」印の主語（試合の相手の呼び方 opponentLabel を引く場所ではない。呼び方は config.fight.kinds から引く）'],
-  ['screen-weight.js', '怪我', '階級変更の「怪我×N」（階級を変えたときの怪我の確率の倍率。伸びの内訳の行ではない）'],
   ['selftest-created.js', '成長型', '伏せている成長型の言葉が画面に漏れていないかの確認（indexOf）。言葉の表を引く用途ではない'],
-  ['selftest-gym.js', 'エース', '「エース N%・二番手以上 N%」の文に含まれるかの確認（indexOf）。立場の名前を引く表ではない'],
+  ['selftest-protest.js', '不合格', '合格・免除の札に「不合格」が出ていないかの確認（indexOf）。札の言葉の表ではない（札の言葉そのものは config.career.proTest.resultLabels と突き合わせている。T-308）'],
 ];
 const allowed = (file, s) => ALLOW.some((a) => a[0] === file && a[1] === s);
 
@@ -105,6 +112,9 @@ test('config の言葉が読めている（この検査が空振りしない）'
   assert.ok(w.size >= 20, `config の言葉が ${w.size} 個しか読めない`);
   for (const must of ['成長型', 'ジムと序列', 'ドパゾーン', '特大以上×2.5', '80以上の半減', 'プロテストの再受験', 'ガラスの拳', '大当たり', '名トレーナーが出稽古に来た', '軽い怪我', '重い怪我', 'ドクターストップ', '指名挑戦者', 'プロテスト免除', 'B級（6回戦）から', 'A級（8〜10回戦）から', 'ランカー以降']) {
     assert.ok(w.has(must), `config から「${must}」が読めない（T-222 の言葉。config の書き方が変わった？）`);
+  }
+  for (const must of ['プロ転向を聞きつけて、誘いが来た', '試合のあとの診断', '不合格', '怪我', '相手が手ごわくなる', 'ペナルティなし', '圏外']) {
+    assert.ok(w.has(must), `config から「${must}」が読めない（T-307 の言葉。config の書き方が変わった？）`);
   }
   for (const must of ['エース', '二番手', '埋もれ', '相手を選べる', '不利な相手', 'ふつうの相手', '国内ランカー', 'ランカーに届かず', '回復力次第', '毎期抽選', 'マッチメイク', '国内の層', '世界の壁', 'レア', 'マイナス']) {
     assert.ok(w.has(must), `config から「${must}」が読めない（config の書き方が変わった？）`);
@@ -138,6 +148,13 @@ test('この検査の検出力：HEAD の T-207 までの画面にあった表�
     "return sev === 'mid' ? '重い怪我' : '軽い怪我';",
     "const role = started.titleAtStake && !isTitleChallenge(config, started) ? '指名挑戦者' : '相手';",
     "license: { testExempt: 'プロテスト免除', classB: 'B級（6回戦）から', classA: 'A級（8〜10回戦）から' },",
+    "if (at === 'proDebut') return 'プロ転向を聞きつけて、誘いが来た';",
+    "if (at === 'fight') return '試合のあとの診断';",
+    "const word = { pass: '合格', exempt: '免除', fail: '不合格' }[result];",
+    "if (p.injuryRate !== 1) parts.push('怪我' + times(p.injuryRate));",
+    "if (p.opponentBonus > 0) parts.push('相手が手ごわくなる');",
+    "return parts.length ? parts.join('・') : 'ペナルティなし';",
+    "return pos > 0 ? pos + '位' : '圏外';",
     "stages: { highschool: '高校', cb: 'C級・B級', a: 'A級', ranked: 'ランカー\\u200b以降' },",
   ];
   for (const code of bad) {

@@ -3,7 +3,7 @@
 // プレイ中の画面（360×560 でも1画面に収める）。知らせの画面の形（Dopa.ui.parts.notice。見出し・中身・上の段・いちばん下に主ボタン）。
 // 中身は view.current（待ち行列の先頭のデータ。エンジンの局面 transfer）：{ at, gym, label, name }。
 //   - 選手の1行：名前と、いまのジム（view.gym.name）
-//   - 話が来たわけ（view.current.at。proDebut はプロ転向、classA は A級への昇格）
+//   - 話が来たわけ（view.current.at。proDebut はプロ転向、classA は A級への昇格）。文は config.gymTransfer.reasonLabels の at のキー（ないときは none）
 //   - 誘ってきたジムのカード（押せない）：名前（view.current.name）、種類（view.current.label）、ひとこと（config.gyms の note）、
 //     ★4項目（項目の名前と並びは config.gymStars、★の数は config.gyms の stars。練習の★がないジムは config.gyms の trainingNote）。
 //     ★の数の上限は config.gyms の★の最大（ジム選択の画面と同じ）
@@ -37,13 +37,6 @@
   // 倍率の書き方（0.8 → 「×0.8」。小数2桁まで。見せ方の丸めだけ）
   function times(rate) {
     return '×' + String(Number(Number(rate).toFixed(2)));
-  }
-
-  // 話が来たわけ（view.current.at）
-  function reasonText(at) {
-    if (at === 'proDebut') return 'プロ転向を聞きつけて、誘いが来た';
-    if (at === 'classA') return '昇格を聞きつけて、誘いが来た';
-    return 'ほかのジムから誘いが来た';
   }
 
   // 誘ってきたジムのカード（押せない）
@@ -99,7 +92,7 @@
     ];
 
     const body = [
-      el('p', { class: 'tr-reason', 'data-reason': c.at || '', text: reasonText(c.at) }),
+      el('p', { class: 'tr-reason', 'data-reason': c.at || '', text: ui.parts.keyLabel(config.gymTransfer.reasonLabels, c.at) }),
       gymCard(config, c, def),
       el('div', { class: 'nt-facts tr-facts', 'data-facts': '' }, facts),
     ];

@@ -96,6 +96,9 @@
       const want = c.diff < 0 ? '減量' : '増量';
       if (text(tag) !== want) return c.label + ' の札が「' + text(tag) + '」（狙いは「' + want + '」）';
       if (!penalty || text(penalty) !== ui.weightCard.penaltyText(Dopa.config, c)) return c.label + ' のペナルティが「' + text(penalty) + '」';
+      // 項目の言葉は config.classShift.penaltyLabels（効いている項目だけ、並びのまま）か noPenaltyLabel（T-308）
+      const on = Dopa.config.classShift.penaltyLabels.filter((it) => (it.withRate ? c.penalty[it.key] !== 1 : c.penalty[it.key] > 0));
+      if (!on.length ? text(penalty) !== Dopa.config.classShift.noPenaltyLabel : on.some((it) => text(penalty).indexOf(it.label) < 0)) return c.label + ' のペナルティ「' + text(penalty) + '」が config.classShift.penaltyLabels の言葉と違います';
       if (c.diff < 0 && c.penalty.staminaToughnessRate !== 1 && text(penalty).indexOf(String(c.penalty.staminaToughnessRate)) < 0) return c.label + ' のペナルティに倍率がありません';
       if (c.diff > 0 && c.penalty.powerRate !== 1 && text(penalty).indexOf(String(c.penalty.powerRate)) < 0) return c.label + ' のペナルティに倍率がありません';
       seen.push(c.label + '：' + text(penalty));

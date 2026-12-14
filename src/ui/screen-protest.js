@@ -2,7 +2,8 @@
 // プロテストの画面（企画書12節「キャリアの進み方」の流れ図・8節「アマ（高校）の大会」・17節「画面一覧」のプロテスト。T-212）。
 // プレイ中の画面（360×560 でも1画面に収める）。知らせの画面の形（Dopa.ui.parts.notice。見出し・中身・いちばん下に主ボタン）。
 // 中身は view.current（待ち行列の先頭のデータ。エンジンの局面 proTest）から出す。
-//   - 結果の札（.pt-stamp）：合格（受けて合格）・免除（アマの実績。view.current.exempt）・不合格（view.current.passed が偽）
+//   - 結果の札（.pt-stamp）：合格（受けて合格）・免除（アマの実績。view.current.exempt）・不合格（view.current.passed が偽）。
+//     札の言葉は config.career.proTest.resultLabels の data-result のキー（T-308）
 //   - 合格と免除：始まる級（view.current.startClass を config.career.classes の label に）。免除は理由（アマの実績）も
 //   - 不合格：受けた回数（view.current.attempts）と上限（view.current.maxAttempts）。「N回目／M回まで」
 //   - 不合格で聞かれているとき（view.current.ask）：
@@ -53,7 +54,7 @@
       el('span', { class: 'nt-where', 'data-class': '', 'data-nowrap': '', text: (view.career && view.career.classLabel) || '' }),
     ];
 
-    const word = { pass: '合格', exempt: '免除', fail: '不合格' }[result];
+    const word = config.career.proTest.resultLabels[result];
     const intro = result === 'exempt' ? 'プロテストは' : 'プロテストの結果';
     const stamp = el('div', { class: 'pt-stamp pt-stamp-' + result, 'data-result': result }, [
       el('span', { class: 'pt-stamp-lead', 'data-nowrap': '', text: intro }),

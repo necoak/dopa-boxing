@@ -111,5 +111,13 @@
     return { wrap: el('div', { class: cls }, children), primary: primary };
   }
 
-  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup, notice: notice };
+  // キーごとに決まった言葉の表（config の reasonLabels・introLabels など。D-059）から、key の言葉を引く。
+  // key がないとき・表にない値のときは none のキーの言葉（docs/api.md 7節 E30。E8 の belowTitleLabels.none と同じ使い方）
+  function keyLabel(labels, key) {
+    const table = labels || {};
+    if (key !== undefined && key !== null && key !== 'none' && Object.prototype.hasOwnProperty.call(table, key)) return table[key];
+    return table.none === undefined ? '' : table.none;
+  }
+
+  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup, notice: notice, keyLabel: keyLabel };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

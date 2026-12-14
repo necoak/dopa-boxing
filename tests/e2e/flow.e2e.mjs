@@ -52,6 +52,8 @@
 // T-217：遊び方 howto（エンジンの外の画面）。7つの見出しが企画書17節の順で全部あり、表の値（役・倍率・特殊能力・階級・ジム・怪我・保存の上限）は
 // config のまま（期待値は e2e の側で config から書く）、傷病の言い方と内部の点数の言葉がない。title の「遊び方」→ howto、「戻る」→ title
 // （開き方4通り。見本の目印・知らない画面の目印は外れる）。二重押しは1回だけ（名鑑と合わせても1回）。一覧だけが中で縦に動き、「戻る」は下に見えたまま。
+// T-308：結果カードのランキングの推移の全部の札と王座戦・防衛戦の全部の行の頭に、期の呼び方が出ていて、view.result の termLabel と同じ、
+// e2e が期の番号から書いた値（docs/api.md 7節 E28）とも同じ、はみ出さない（幅320でも）。圏外の言い方は config.career.ranking.unrankedLabel。
 // 「準備中」の受け皿はもうない（listScreens() が「画面の名前」の表の22個、どの局面にも画面がある）。
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る。flow result layout・flow t214 armed fit・flow book layout・flow howto layout は証拠の画像を attempt の screenshots/ に撮る）
 import { test } from '@e2e-dev/web';
@@ -434,6 +436,8 @@ for (const seed of SEEDS) {
     expect.soft(res.ending, `${where}：結果カードの終わり方の目印`).toBe(END[seed]);
     const st = await selftestHere(browser);
     expect.soft({ screen: st.screen, failed: st.failed, own: st.own >= 4 }, `${where}：着いた結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: true });
+    // T-308 の完了条件3【動き】：主ボタンだけで遊び終えた結果カードの、ランキングの推移と王座戦・防衛戦の全部の行に期の呼び方（termRule）
+    expect.soft(termRule(await readTermRows(browser), `seed ${seed} の結果カード`), `${where}：結果カードの期の呼び方（T-308）`).toEqual([]);
     expect.soft(r.end.state && r.end.state.phase, '着いた所の局面').toBe('result');
     expect.soft(r.end.state && r.end.state.seed, '?seed= が state.seed に入っている').toBe(seed);
     // T-214：着いた結果カードの引退の形（シードごと。3回目の勧告を断ってジムを離れた gymLeft か、年齢上限 ageLimit）
@@ -4907,7 +4911,8 @@ test('flow result without honor', async ({ app, browser }) => {
     });
     expect.soft(res.bad, `${road.name}：結果カードの中身（view.result のまま）`).toEqual([]);
     const st = await selftestHere(browser);
-    expect.soft({ screen: st.screen, failed: st.failed, own: st.own }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 4 });
+    // 結果カードだけの自己テストは5つ（T-308 で「ランキングの推移と王座戦・防衛戦の行に期の呼び方が出ている」が足されて4つから5つ）
+    expect.soft({ screen: st.screen, failed: st.failed, own: st.own }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 5 });
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);
@@ -5077,6 +5082,177 @@ test('flow result buttons', async ({ app, browser }) => {
     expect.soft({ ...c, screen: g.screen }, `${d.open}：${d.selector} を続けて2回押す（game.${d.fn} は1回だけ）`).toEqual({ found: true, calls: 1, screen: d.to });
     problems.push(...(await look(browser)).problems);
   }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// ---- T-308 結果カードの期の呼び方 ----
+
+// 結果カードのランキングの推移の全部の札と、王座戦・防衛戦の全部の行を読む（期の呼び方の欄 [data-term-label]、行の中身、収まり）。
+// 期待値は読まずに、view.result の行（term・termLabel・pos・title・label）と config の数（年表・王座の表示名・圏外の言い方）だけを持ち帰る。
+// 期の呼び方の期待値は node の側（termRule）で、期の番号から書く
+const readTermRows = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const D = globalThis.Dopa;
+  const C = D.config;
+  const cur = D.ui.game.current();
+  const r = cur && cur.view ? cur.view.result || null : null;
+  const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : null);
+  const card = app.querySelector('[data-card]');
+  const cb = card ? card.getBoundingClientRect() : null;
+  const cell = (n) => {
+    const b = n.getBoundingClientRect();
+    return { text: t(n), term: n.hasAttribute('data-term-label'), clipped: n.scrollWidth > n.clientWidth + 1, width: Math.round(b.width), left: b.left, right: b.right };
+  };
+  const row = (n) => {
+    const b = n.getBoundingClientRect();
+    const cells = Array.from(n.children).map(cell);
+    return {
+      cells,
+      termNodes: n.querySelectorAll('[data-term-label]').length,
+      lines: new Set(Array.from(n.children).map((c) => Math.round(c.getBoundingClientRect().top))).size,
+      overflow: n.scrollWidth > n.clientWidth + 1,
+      inCard: !!cb && b.left >= cb.left - 0.5 && b.right <= cb.right + 0.5,
+      cellsInRow: cells.every((c) => c.left >= b.left - 0.5 && c.right <= b.right + 0.5),
+      pos: n.getAttribute('data-pos'),
+      title: n.getAttribute('data-title'),
+    };
+  };
+  return {
+    screen: app.getAttribute('data-screen'),
+    viewport: `${innerWidth}x${innerHeight}`,
+    pageH: document.documentElement.scrollWidth > innerWidth,
+    steps: Array.from(app.querySelectorAll('[data-rank-history] [data-step]')).map(row),
+    fights: Array.from(app.querySelectorAll('[data-title-fight]')).map(row),
+    view: r ? {
+      rankHistory: r.rankHistory.map((h) => ({ term: h.term, termLabel: h.termLabel, pos: h.pos, title: h.title || null })),
+      fights: r.fights.filter((f) => !!f.titleAtStake).map((f) => ({ term: f.term, termLabel: f.termLabel, label: f.label, result: f.result })),
+    } : null,
+    cfg: {
+      startAge: C.career.startAge,
+      highschoolTerms: C.career.highschoolTerms,
+      termsPerYear: C.career.termsPerYear,
+      unrankedLabel: C.career.ranking.unrankedLabel,
+      stage0: C.career.ranking.stages[0],
+      titles: Object.fromEntries(C.career.titles.map((x) => [x.key, x.label])),
+    },
+  };
+});
+
+// 期の番号 → 期の呼び方（docs/api.md 7節 E28 を e2e の側で書いたもの。エンジンの関数を使わない）：
+// 期が config.career.highschoolTerms より小さければ「高{年}{季}」、それ以外は「{年齢}歳 {季}」（歳と季のあいだは半角の空白1つ）。
+// 年は floor(期 / termsPerYear) + 1、年齢は startAge + floor(期 / termsPerYear)、季は 期 % termsPerYear が 0 なら「春」、ほかは「秋」
+function termLabelOf(term, cfg) {
+  const season = term % cfg.termsPerYear === 0 ? '春' : '秋';
+  const year = Math.floor(term / cfg.termsPerYear);
+  return term < cfg.highschoolTerms ? `高${year + 1}${season}` : `${cfg.startAge + year}歳 ${season}`;
+}
+
+// readTermRows の結果から、食い違いの一覧を作る（空なら合っている）。
+// - 札・行の数が view と同じ、頭（最初の子）が期の呼び方の欄 [data-term-label]（1行に1つ）
+// - 期の呼び方が、view の termLabel と同じで、e2e が期の番号から書いた値とも同じ
+// - ランキングの推移の札の中身は「期の呼び方 [王座の表示名] N位」、圏外（pos 0）は config.career.ranking.unrankedLabel
+// - 王座戦・防衛戦の行の2つ目の欄は試合の名前（view の label）
+// - はみ出さない：欄の文字が切れていない（相手の名前の欄は…で省く作りなので切れてよい。幅は記録する）、行の中に欄が収まる、
+//   行が1行（折れない）、行がカードの箱の幅に収まる、ページに横スクロールがない
+function termRule(x, where) {
+  const bad = [];
+  if (x.screen !== 'result' || !x.view) return [`${where}：結果カードではない（画面 ${x.screen}、view.result ${x.view ? 'あり' : 'なし'}）`];
+  if (x.cfg.unrankedLabel !== '圏外' || x.cfg.unrankedLabel !== x.cfg.stage0) bad.push(`${where}：圏外の言い方 config.career.ranking.unrankedLabel が「${x.cfg.unrankedLabel}」（「圏外」で stages の先頭「${x.cfg.stage0}」と同じはず）`);
+  if (x.pageH) bad.push(`${where}：横スクロールがある`);
+  const check = (what, rows, list, body) => {
+    if (rows.length !== list.length) bad.push(`${where}：${what}が ${rows.length}行（view は ${list.length}）`);
+    rows.forEach((n, i) => {
+      const v = list[i];
+      if (!v) return;
+      const at = `${where}：${what}の ${i + 1}行目（期 ${v.term}）`;
+      const want = termLabelOf(v.term, x.cfg);
+      const head = n.cells[0];
+      if (!head || !head.term || n.termNodes !== 1) bad.push(`${at}：頭に期の呼び方の欄がない（欄 ${n.termNodes}個）`);
+      else {
+        if (v.termLabel !== want) bad.push(`${at}：view の termLabel が「${v.termLabel}」（期の番号からは「${want}」）`);
+        if (head.text !== v.termLabel) bad.push(`${at}：期の呼び方が「${head.text}」（view は「${v.termLabel}」）`);
+        if (head.text !== want) bad.push(`${at}：期の呼び方が「${head.text}」（期の番号からは「${want}」）`);
+      }
+      bad.push(...body(n, v).map((s) => `${at}：${s}`));
+      const cut = n.cells.filter((c, k) => c.clipped && !(what === '王座戦と防衛戦' && k === 3)).map((c) => `「${c.text}」`);
+      if (cut.length) bad.push(`${at}：欄の文字が切れている ${cut.join('・')}`);
+      if (n.lines !== 1) bad.push(`${at}：行が ${n.lines}段に折れている`);
+      if (n.overflow || !n.cellsInRow) bad.push(`${at}：行の中に欄が収まらない`);
+      if (!n.inCard) bad.push(`${at}：行がカードの箱からはみ出す`);
+    });
+  };
+  check('ランキングの推移', x.steps, x.view.rankHistory, (n, v) => {
+    const out = [];
+    const want = `${termLabelOf(v.term, x.cfg)} ${v.title ? `${x.cfg.titles[v.title]} ` : ''}${v.pos > 0 ? `${v.pos}位` : x.cfg.unrankedLabel}`;
+    const got = n.cells.map((c) => c.text).join(' ');
+    if (got !== want) out.push(`中身が「${got}」（「${want}」のはず）`);
+    if (n.pos !== String(v.pos) || (n.title || null) !== v.title) out.push(`目印が pos ${n.pos}・王座 ${n.title}（view は ${v.pos}・${v.title}）`);
+    return out;
+  });
+  check('王座戦と防衛戦', x.fights, x.view.fights, (n, v) => (n.cells.length !== 4 || n.cells[1].text !== v.label ? [`欄が ${n.cells.map((c) => `「${c.text}」`).join('')}（2つ目は試合の名前「${v.label}」のはず）`] : []));
+  return bad;
+}
+
+// 期の呼び方の期待値の書き方そのものの確かめ（docs/api.md 7節 E28 の例：高校の最初と最後の期、プロテストの期は年齢の呼び方）
+const TERM_SAMPLES = [[0, '高1春'], [1, '高1秋'], [5, '高3秋'], [6, '19歳 春'], [7, '19歳 秋'], [8, '20歳 春'], [21, '26歳 秋']];
+
+// T-308 の完了条件3【動き】：結果カードのランキングの推移の全部の札と、王座戦・防衛戦の全部の行の頭に期の呼び方が出ていて、
+// view.result の行の termLabel と同じ、e2e が期の番号から書いた値（E28）とも同じ、はみ出さない。圏外の言い方は config.career.ranking.unrankedLabel。
+// 見本5つ（本物のエンジンで遊んだ状態）と、勇退・勧告の道で本物の操作で着いた結果カード。幅320の環境のほかでも、幅320×568 に変えて測り直す
+// （主ボタンだけで遊び終えた結果カードは flow primary seed N が同じ termRule で見る）
+const TERM_ROADS = [
+  { name: 'titlechoice の「勇退する」', open: 'screen=titlechoice', presses: ['retire', 'retire', 'next'] },
+  { name: 'advice の「引退する」', open: 'screen=advice', presses: ['retire', 'retire'] },
+  { name: 'advice:champion の「引退する」', open: 'screen=advice&preset=champion', presses: ['retire', 'retire', 'next'] },
+];
+test('flow result term labels', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  const seen = { steps: 0, unranked: 0, titled: 0, fights: 0, defenses: 0, ages: new Set() };
+  const minOpponent = [];
+  const tally = (x, where) => {
+    seen.steps += x.steps.length;
+    seen.unranked += x.view ? x.view.rankHistory.filter((h) => h.pos === 0).length : 0;
+    seen.titled += x.view ? x.view.rankHistory.filter((h) => h.title).length : 0;
+    seen.fights += x.fights.length;
+    for (const n of [...x.steps, ...x.fights]) seen.ages.add(n.cells[0] ? n.cells[0].text : null);
+    const w = x.fights.map((n) => (n.cells[3] ? n.cells[3].width : null)).filter((v) => v !== null);
+    if (w.length) minOpponent.push(`${where} ${Math.min(...w)}px`);
+  };
+  const cfg0 = (await (async () => {
+    await app.open(`${PAGE}?screen=result`);
+    await waitReady(browser);
+    return (await readTermRows(browser)).cfg;
+  })());
+  expect.soft(TERM_SAMPLES.map(([term]) => [term, termLabelOf(term, cfg0)]), '期の呼び方の期待値の書き方（E28 の例）').toEqual(TERM_SAMPLES);
+  const vp = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
+  const sizes = vp.startsWith('320x') ? [null] : [null, { width: 320, height: 568 }];
+  for (const size of sizes) {
+    if (size) await browser.setViewport(size);
+    for (const t of RESULT_PRESETS) {
+      await app.open(`${PAGE}?screen=result${t.preset ? `&preset=${t.preset}` : ''}`);
+      await waitReady(browser);
+      const x = await readTermRows(browser);
+      const where = `result${t.preset ? `:${t.preset}` : ''}（${x.viewport}）`;
+      expect.soft(termRule(x, where), `${where}：期の呼び方`).toEqual([]);
+      tally(x, where);
+      problems.push(...(await look(browser)).problems);
+    }
+    for (const road of TERM_ROADS) {
+      await app.open(`${PAGE}?${road.open}`);
+      await waitReady(browser);
+      for (let i = 0; i < road.presses.length; i += 1) await tap(browser, `#app [data-action="${road.presses[i]}"]`, `${road.name}（${i + 1}回目 ${road.presses[i]}）`);
+      const x = await readTermRows(browser);
+      const where = `${road.name}のあとの結果カード（${x.viewport}）`;
+      expect.soft(termRule(x, where), `${where}：期の呼び方`).toEqual([]);
+      tally(x, where);
+      problems.push(...(await look(browser)).problems);
+    }
+  }
+  // 確かめになっているか：圏外の札・王座のある札・王座戦の行が、どれも1つ以上あった
+  expect.soft({ steps: seen.steps > 0, unranked: seen.unranked > 0, titled: seen.titled > 0, fights: seen.fights > 0 }, `確かめた札と行（推移 ${seen.steps}・圏外 ${seen.unranked}・王座 ${seen.titled}・王座の試合 ${seen.fights}。期の呼び方 ${[...seen.ages].join('、')}。相手の名前の欄の最小の幅 ${minOpponent.join('、')}）`).toEqual({
+    steps: true, unranked: true, titled: true, fights: true,
+  });
   expect.soft([...problems, ...net]).toEqual([]);
 });
 

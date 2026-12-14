@@ -111,6 +111,9 @@
     const want = at === 'fight' ? '試合のあと' : '練習中';
     const other = at === 'fight' ? '練習中' : '試合のあと';
     if (words.indexOf(want) < 0 || words.indexOf(other) >= 0) return '導入の文が「' + words + '」（at は ' + at + '）';
+    // 文は config.injury.introLabels の at のキー（T-308。画面に文の表を持たない）
+    const label = Dopa.config.injury.introLabels[at];
+    if (words !== label) return '導入の文が「' + words + '」（config.injury.introLabels.' + at + ' は ' + label + '）';
     return { ok: true, detail: at + '「' + words + '」' };
   }, { screen: 'injury' });
 

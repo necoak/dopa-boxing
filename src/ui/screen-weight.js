@@ -18,11 +18,6 @@
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
 
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
-
   // 倍率の書き方（0.9 → 「×0.9」。小数の誤差を見せない）
   function times(rate) {
     return '×' + String(Number(rate.toFixed(2)));
@@ -48,17 +43,20 @@
     return choice.diff < 0 ? { kind: 'down', text: '減量' } : { kind: 'up', text: '増量' };
   }
 
-  // ずれのペナルティの文（view.choices の penalty をそのまま言葉にする）。適性なら空
+  // ずれのペナルティの文（view.choices の penalty をそのまま言葉にする）。適性なら空。
+  // 項目の言葉と並びは config.classShift.penaltyLabels、どれも効いていないときは noPenaltyLabel（docs/api.md 7節 E30。T-308）。
+  // 画面に残すのは見せ方だけ：withRate の項目は値が 1 でないときに「label×値」、ほかは値が 0 より大きいときに label だけ。「・」でつなぐ
   function penaltyText(config, choice) {
     if (choice.fit) return '';
     const p = choice.penalty;
-    const label = (key) => (findKey(config.abilities, key) || { label: key }).label;
     const parts = [];
-    if (p.staminaToughnessRate !== 1) parts.push('試合の' + label('stamina') + '・' + label('toughness') + times(p.staminaToughnessRate));
-    if (p.injuryRate !== 1) parts.push('怪我' + times(p.injuryRate));
-    if (p.powerRate !== 1) parts.push('試合の' + label('power') + times(p.powerRate));
-    if (p.opponentBonus > 0) parts.push('相手が手ごわくなる');
-    return parts.length ? parts.join('・') : 'ペナルティなし';
+    for (const item of config.classShift.penaltyLabels) {
+      const v = p[item.key];
+      if (item.withRate) {
+        if (v !== 1) parts.push(item.label + times(v));
+      } else if (v > 0) parts.push(item.label);
+    }
+    return parts.length ? parts.join('・') : config.classShift.noPenaltyLabel;
   }
 
   // 列の見出し（カードのバーと同じ列。名前と順は config.weightClassTraits）

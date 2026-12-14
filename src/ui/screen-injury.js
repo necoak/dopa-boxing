@@ -14,7 +14,7 @@
 //       「次へ」（主ボタン、いちばん下）で game.proceed(data)：同じ状態とイベントのまま本来の局面の画面（結果カード）へ
 //       （T-215 までは「準備中」）
 // 導入の文（札の上の1行）は、怪我をした時（重い怪我は view.current.at、ドクターストップはイベントの at）で出し分ける：
-//   'fight' 試合のあと／'training' 練習中（T-225。D-069 (2)）。at がなければ「診断の結果」。
+//   'fight' 試合のあと／'training' 練習中（T-225。D-069 (2)）。at がなければ none の文。文は config.injury.introLabels（T-308）。
 // 順位を出すのは view.current.rankDelta だけ（10位で動かないとき・ランカーでないとき・王者のときはエンジンが0にする）。
 // 動いたあとの順位（view.current.rankAfter）は出さない（D-073：王者のときに出さない約束。行を増やさないため、いつも出さない）。
 // 部位の言い方（view.current.note・イベントの note。config.injury.labels）は出さない（D-053・D-066）。傷病名を出さない。
@@ -34,13 +34,6 @@
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;
     return null;
-  }
-
-  // 導入の文（怪我をした時。'fight' 試合のあと／'training' 練習中。なければ「診断の結果」）
-  function introOf(at) {
-    if (at === 'fight') return '試合のあとの診断';
-    if (at === 'training') return '練習中の診断';
-    return '診断の結果';
   }
 
   // 倍率の書き方（0.5 → 「×0.5」。小数2桁まで。見せ方の丸めだけ）
@@ -68,7 +61,7 @@
 
     // 怪我の言い方（重さの label だけ。部位の言い方は出さない）
     const badge = el('div', { class: 'ij-badge' + (stop ? ' ij-badge-stop' : ''), 'data-injury': hurt.severity || '' }, [
-      el('span', { class: 'ij-intro', 'data-intro': hurt.at || '', 'data-nowrap': '', text: introOf(hurt.at) }),
+      el('span', { class: 'ij-intro', 'data-intro': hurt.at || '', 'data-nowrap': '', text: ui.parts.keyLabel(config.injury.introLabels, hurt.at) }),
       el('span', { class: 'ij-label', 'data-injury-label': '', 'data-nowrap': '', text: hurt.label || '' }),
     ]);
     const body = [badge];
