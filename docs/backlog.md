@@ -1108,8 +1108,9 @@ M3 の完了条件（`docs/dev-plan.md` 4節）：通しプレイの自動テス
 | --- | --- | --- | --- |
 | 宿題（PO、2026-12-14。T-302 の dev-ui が挙げた） | `docs/api.md` 8節に足す：`enabled()` は `?preset=`・`?selftest` でも false、node から使う入口 `Dopa.ui.createStore({ storage, search, config?, save? })`、load の前の `store.status` は null、知らせの部品 `ui.storeNotice`（build・kindOf・TEXT）。次に PM を起動するときに | pm | 未着手 |
 | T-302 | 保存の読み書きの土台：`src/ui/store.js`（`dopaken.v1`、控え `.bak`、壊れたデータ、使えないとき、`?seed=`・`?screen=`・`?sim` では読み書きしない、前回の設定と効果音の設定のキー）。起動で名鑑を読み、`game.saved`（名鑑・先輩選択・称号）を本物にする。名鑑の削除を書く。タイトルに保存の知らせ | dev-ui | 完了 |
-| T-303 | 通しプレイの自動テスト1万回（`tests/flow/`。ランダムな操作、不変条件、保存の往復） | qa | 作業中 |
-| T-306 | 引退の保存：上限でなければ結果カードに着いたときに `add` して書く。上限なら結果カードのボタンから `savefull` を出し、入れ替え・保存しないで終えるを書いて、押した行き先（`mode`・`title`）へ進む。書けなかったときの知らせ | dev-ui | 未着手 |
+| T-303 | 通しプレイの自動テスト1万回（`tests/flow/`。ランダムな操作、不変条件、保存の往復） | qa | 完了 |
+| T-306 | 引退の保存：上限でなければ結果カードに着いたときに `add` して書く。上限なら結果カードのボタンから `savefull` を出し、入れ替え・保存しないで終えるを書いて、押した行き先（`mode`・`title`）へ進む。書けなかったときの知らせ | dev-ui | 作業中 |
+| 宿題（PO、2026-12-14。T-303 の検証の qa が挙げた） | `tests/flow/through.test.js` の replace の所に「消した id が名鑑にいない・残りの id が変わらない」の確かめを足す（壊しで隣の人を消しても通しは落ちなかった。`tests/engine/save.test.js` は落とす）。T-309 の qa が足す | qa | 未着手 |
 | T-307 | 「前回と同じ設定で」：`dopaken.v1.last` を書き、タイトルから1回で抽選の結果（`created`）まで進む。抽選は毎回やり直す。先輩は選んだ状態で、階級・ジムは「前回」の印 | dev-ui | 未着手 |
 | T-310 | `?sim` の画面のためにエンジンに足す：`Dopa.sim.batch`・`Dopa.sim.breakdown`、`config.simPage`（足すだけ。乱数の引く順と sim の表を変えない） | dev-engine | 未着手 |
 | T-305 | `?sim` の画面 `sim`（24個目の画面。`?sim` で開き、数千人分を分けて回して、モード別・階級別・ジム別の表を出す） | dev-ui | 未着手 |
