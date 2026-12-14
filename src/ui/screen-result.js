@@ -7,10 +7,11 @@
 // 並び（上から。経歴は能力より上。企画書17節）：
 //   1. 名前と二つ名（view.result.name・nickname）、評価のランクの札（view.result.seniorRank。名鑑・先輩選択と同じ札）、
 //      作成モード（view.result.mode を config.modes の label に）と天才型の印（view.result.genius のときだけ）
-//   2. 終わり方（view.result.endingLabel）と、名鑑に残るか（view.result.saved）。名鑑に残る形の選手なのに保存できなかったとき
-//      （data.saveStatus が 'seed'〔?seed= で保存しない〕か 'failed'〔保存が使えない・書けなかった〕。T-302）だけ、
-//      その下に名鑑に残らないわけの1行（config.storage.notSavedLabels のそのキーの言葉。data-save-note）。
-//      'saved'・null（保存できた・見本と既定の状態）は出さない。保存するのは進行（src/ui/game.js）で、この画面は結果を出すだけ
+//   2. 終わり方（view.result.endingLabel）と、名鑑に残るか（view.result.saved。目印 data-saved は終わり方の行に置く。T-405）。
+//      名鑑に残る形の選手なのに保存できなかったとき（data.saveStatus が 'seed'〔?seed= で保存しない〕か 'failed'〔保存が使えない・
+//      書けなかった〕。T-302）だけ、「この選手は名鑑に残る」を出さず、その代わりに名鑑に残らないわけの1行
+//      （config.storage.notSavedLabels のそのキーの言葉。data-save-note）を出す（T-405。D-096 (2)）。
+//      'saved'・null（保存できた・見本と既定の状態）は「名鑑に残る」のまま。保存するのは進行（src/ui/game.js）で、この画面は結果を出すだけ
 //   3. 経歴：スタイル、階級（変更の履歴があれば「→」でつなぐ。階級名は config.weightClasses）、ジム（移籍の履歴があればジムの名前を
 //      「→」でつなぐ）、引退時の年齢、通算戦績（Dopa.ui.seniorCard.recordText）、最高位（view.result.bestTitleLabel）、通算の防衛の回数
 //   4. 称号の小札（view.result.titles の label。条件を満たしたものだけエンジンが入れる）
@@ -101,15 +102,16 @@
     ]);
     if (!r.nickname) who.setAttribute('data-no-nickname', '');
 
-    // 2. 終わり方と、名鑑に残るか
-    const end = el('div', { class: 'res-end', 'data-ending': r.ending || '' }, [
+    // 2. 終わり方と、名鑑に残るか。目印 data-saved（view.result.saved の yes／no）は終わり方の行（data-ending）に置く（T-405）
+    const end = el('div', { class: 'res-end', 'data-ending': r.ending || '', 'data-saved': r.saved ? 'yes' : 'no' }, [
       el('span', { class: 'res-end-label', 'data-ending-label': '', 'data-nowrap': '', text: r.endingLabel || '' }),
-      el('span', { class: 'res-saved', 'data-saved': r.saved ? 'yes' : 'no', 'data-nowrap': '', text: r.saved ? 'この選手は名鑑に残る' : 'この選手は名鑑に残らない' }),
     ]);
-    // 名鑑に残る形の選手なのに保存できなかったときの1行（T-302。data-save-note。言葉は config.storage.notSavedLabels）
+    // 名鑑に残る形の選手なのに保存できなかったとき（T-302。data-save-note。言葉は config.storage.notSavedLabels）は、
+    // 緑の「この選手は名鑑に残る」を出さず、名鑑に残らないわけの1行だけにする（T-405。D-096 (2)。並べると読んで矛盾する）
     const saveStatus = data.saveStatus;
     const notSaved = r.saved && (saveStatus === 'seed' || saveStatus === 'failed') ? config.storage.notSavedLabels[saveStatus] : '';
     if (notSaved) end.appendChild(el('p', { class: 'res-save-note', 'data-save-note': saveStatus, text: notSaved }));
+    else end.appendChild(el('span', { class: 'res-saved', 'data-nowrap': '', text: r.saved ? 'この選手は名鑑に残る' : 'この選手は名鑑に残らない' }));
 
     // 3. 経歴（階級とジムは履歴があれば「→」でつなぐ）
     const classes = (r.classHistory && r.classHistory.length ? r.classHistory : [r.weightClass]).map((key) => {

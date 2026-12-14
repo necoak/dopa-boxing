@@ -4912,7 +4912,8 @@ test('flow result without honor', async ({ app, browser }) => {
     expect.soft(res.bad, `${road.name}：結果カードの中身（view.result のまま）`).toEqual([]);
     const st = await selftestHere(browser);
     // 結果カードだけの自己テストは6つ（T-308 で「ランキングの推移と王座戦・防衛戦の行に期の呼び方が出ている」が足されて4つから5つ、
-    // T-302 で「保存できなかったときだけ、名鑑に残らないわけの1行（data.saveStatus）」が足されて6つ）
+    // T-302 で「保存できなかったときだけ、名鑑に残らないわけの1行（data.saveStatus）」が足されて6つ。T-405 でその項目の名前が
+    // 「…名鑑に残らないわけの1行で、緑の「名鑑に残る」は出さない（data.saveStatus）」になった。数は6つのまま）
     expect.soft({ screen: st.screen, failed: st.failed, own: st.own }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 6 });
     problems.push(...(await look(browser)).problems);
   }

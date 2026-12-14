@@ -169,9 +169,11 @@
   white-space: nowrap;
 }
 
-.res-saved[data-saved="yes"] { color: var(--win); }
+/* 目印 data-saved は終わり方の行（.res-end）に置く（T-405） */
+.res-end[data-saved="yes"] .res-saved { color: var(--win); }
 
-/* 名鑑に残る形なのに保存できなかったときの1行（T-302。data-save-note）。終わり方の行の下に横いっぱいで出す */
+/* 名鑑に残る形なのに保存できなかったときの1行（T-302。data-save-note）。終わり方の行の下に横いっぱいで出す。
+   このときは「この選手は名鑑に残る」（.res-saved）を出さない（T-405。D-096 (2)） */
 .res-save-note {
   flex: 1 1 100%;
   margin: 2px 0 0;

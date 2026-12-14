@@ -13,6 +13,10 @@
 //   結果カードに data-save-note="seed"
 // - storage once（6）：結果カードに着いたあと（勇退の honor を挟む道も）、保存は1回・1件だけ（Dopa.ui.storage.add の呼び出しと、
 //   dopaken.v1 への setItem を数える）。描き直し・「タイトルへ」・名鑑を挟んでも増えない。ドクターストップ（名鑑に残らない）は保存しない
+// - 結果カードの終わり方の行（T-405 の完了条件4【動き】。D-096 (2)）：保存できなかったとき（storage unavailable の3通りの 'failed'、
+//   storage seed の 'seed'）は、緑の「この選手は名鑑に残る」がなく、名鑑に残らないわけの赤い1行（data-save-note）だけ。保存できた
+//   （round trip・once honor・d089 のメモリ）は緑の「この選手は名鑑に残る」、ドクターストップは「この選手は名鑑に残らない」のまま。
+//   目印 data-saved（yes／no）は画面に1つで、終わり方の行（data-ending）に付く（look の resultEnd）
 // - storage d089 pages：?screen=・?preset=・?selftest・整数でない ?seed= のページは本物の localStorage を読みも書きもしない（kind 'memory'）。
 //   ?name= だけなら本物（'local'）。メモリの中の流れ（引退 → 保存 → 名鑑・先輩選択に出る）は動き、読み直すと消える
 //
@@ -107,6 +111,36 @@ const look = (browser) => browser.evaluate(() => {
     // 結果カード
     resultSaved: saved ? saved.getAttribute('data-saved') : null,
     note: note ? { key: note.getAttribute('data-save-note'), text: note.textContent.trim(), visible: shown(note) } : null,
+    // 結果カードの終わり方の行（T-405。D-096 (2)）：保存できなかったとき（saveStatus が 'seed'・'failed'）は緑の「この選手は名鑑に残る」を
+    // 出さず、名鑑に残らないわけの赤い1行（data-save-note。左の帯が --red）だけ。'saved'・null と名鑑に残らない引退は今のまま。
+    // 目印 data-saved（yes／no）は画面に1つで、終わり方の行（data-ending）に付く。緑は --win の色で描かれた文字（終わり方の行の中）
+    resultEnd: (() => {
+      const end = app.querySelector('[data-ending]');
+      if (!end || app.getAttribute('data-screen') !== 'result') return null;
+      const root = getComputedStyle(document.documentElement);
+      const rgb = (v) => {
+        const m = /^#([0-9a-f]{6})$/i.exec(String(v).trim());
+        if (!m) return `色が読めない（${v}）`;
+        const x = parseInt(m[1], 16);
+        return `rgb(${x >> 16}, ${(x >> 8) & 255}, ${x & 255})`;
+      };
+      const green = rgb(root.getPropertyValue('--win'));
+      const red = rgb(root.getPropertyValue('--red'));
+      const own = (n) => Array.from(n.childNodes).filter((c) => c.nodeType === 3).map((c) => c.textContent).join('').trim();
+      const card = (app.querySelector('[data-card]') || app).textContent;
+      const count = (word) => card.split(word).length - 1;
+      const marks = Array.from(app.querySelectorAll('[data-saved]'));
+      const notes = Array.from(end.querySelectorAll('[data-save-note]'));
+      return {
+        marks: marks.length,
+        onEnding: marks.length === 1 && marks[0] === end ? end.getAttribute('data-saved') : null,
+        green: [end, ...end.querySelectorAll('*')].filter((n) => own(n) && shown(n) && getComputedStyle(n).color === green).map(own),
+        kept: count('この選手は名鑑に残る'),
+        lost: count('この選手は名鑑に残らない'),
+        notes: notes.length,
+        noteRed: notes.length ? getComputedStyle(notes[0]).borderLeftColor === red : null,
+      };
+    })(),
     // 名鑑
     boxers: book ? book.getAttribute('data-boxers') : null,
     bookIds: Array.from(app.querySelectorAll('[data-boxer]')).map((n) => n.getAttribute('data-boxer')),
@@ -124,6 +158,11 @@ const look = (browser) => browser.evaluate(() => {
     problems: window.__dopaProblems || ['記録がない（guard を呼んでいない）'],
   };
 });
+
+// 結果カードの終わり方の行の狙い（look の resultEnd。T-405 の完了条件4【動き】）
+const END_SAVED = { marks: 1, onEnding: 'yes', green: ['この選手は名鑑に残る'], kept: 1, lost: 0, notes: 0, noteRed: null };
+const END_NOT_SAVED = { marks: 1, onEnding: 'yes', green: [], kept: 0, lost: 0, notes: 1, noteRed: true };
+const END_LOST = { marks: 1, onEnding: 'no', green: [], kept: 0, lost: 1, notes: 0, noteRed: null };
 
 const labels = (browser) => browser.evaluate(() => ({ ...globalThis.Dopa.config.storage.notSavedLabels, unavailable: globalThis.Dopa.config.storage.unavailableLabel }));
 
@@ -213,6 +252,7 @@ test('storage round trip', { timeout: 180_000 }, async ({ app, browser }) => {
   expect.soft({ screen: r.screen, ending: r.ending, resultSaved: r.resultSaved, note: r.note, saveStatus: r.saveStatus }, `${where}：結果カード（名鑑に残る。保存できた）`).toEqual({
     screen: 'result', ending: SEED_END, resultSaved: 'yes', note: null, saveStatus: 'saved',
   });
+  expect.soft(r.resultEnd, `${where}：結果カードの終わり方の行（緑の「この選手は名鑑に残る」がある。T-405）`).toEqual(END_SAVED);
   const id = r.boxerId;
   const name = r.boxerName;
   expect.soft(await realIds(browser), `${where}：結果カードに着いたあとの本物の ${KEY}`).toEqual({ ids: [id], broken: 0, createdAt: [true] });
@@ -367,6 +407,7 @@ for (const v of BROKEN_STORAGE) {
     expect.soft({ screen: r.screen, ending: r.ending, resultSaved: r.resultSaved, saveStatus: r.saveStatus, note: r.note }, `${where}：結果カード`).toEqual({
       screen: 'result', ending: SEED_END, resultSaved: 'yes', saveStatus: 'failed', note: { key: 'failed', text: L.failed, visible: true },
     });
+    expect.soft(r.resultEnd, `${where}：結果カードの終わり方の行（緑の「この選手は名鑑に残る」がなく、赤い1行だけ。T-405）`).toEqual(END_NOT_SAVED);
     // 「もう一度遊ぶ」も例外なく mode へ
     const again = await tap(browser, '#app [data-primary][data-action="again"]', `${where}：「もう一度遊ぶ」`);
     expect.soft({ screen: again.screen, savedCount: again.savedCount }, `${where}：「もう一度遊ぶ」のあと`).toEqual({ screen: 'mode', savedCount: 0 });
@@ -396,6 +437,7 @@ test('storage seed', { timeout: 180_000 }, async ({ app, browser }) => {
   expect.soft({ screen: r.screen, ending: r.ending, resultSaved: r.resultSaved, saveStatus: r.saveStatus, note: r.note }, `${where}：結果カード`).toEqual({
     screen: 'result', ending: SEED_END, resultSaved: 'yes', saveStatus: 'seed', note: { key: 'seed', text: L.seed, visible: true },
   });
+  expect.soft(r.resultEnd, `${where}：結果カードの終わり方の行（緑の「この選手は名鑑に残る」がなく、赤い1行だけ。T-405）`).toEqual(END_NOT_SAVED);
   // 「タイトルへ」→ 名鑑も0人のまま（書いていない）
   await tap(browser, '#app [data-action="title"]:not([data-primary])', `${where}：結果カードの「タイトルへ」`);
   const b2 = await openBook(browser, `${where}（遊んだあと）`);
@@ -482,6 +524,7 @@ test('storage once honor', { timeout: 240_000 }, async ({ app, browser }) => {
   await pause(500);
   const r = await look(browser);
   expect.soft({ screen: r.screen, saveStatus: r.saveStatus, note: r.note, resultSaved: r.resultSaved }, `${where}：honor の「次へ」のあとの結果カード`).toEqual({ screen: 'result', saveStatus: 'saved', note: null, resultSaved: 'yes' });
+  expect.soft(r.resultEnd, `${where}：結果カードの終わり方の行（緑の「この選手は名鑑に残る」がある。T-405）`).toEqual(END_SAVED);
   expect.soft({ ...(await saves(browser)), ids: (await realIds(browser)).ids }, `${where}：結果カードに着いたあと`).toEqual({ adds: [{ id, result: 'saved' }], writes: 1, ids: [id] });
   expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
 });
@@ -498,6 +541,7 @@ test('storage once doctor stop', { timeout: 180_000 }, async ({ app, browser }) 
   expect.soft({ screen: r.screen, ending: r.ending, resultSaved: r.resultSaved, saveStatus: r.saveStatus, note: r.note }, `${where}：結果カード`).toEqual({
     screen: 'result', ending: 'doctorStop', resultSaved: 'no', saveStatus: null, note: null,
   });
+  expect.soft(r.resultEnd, `${where}：結果カードの終わり方の行（「この選手は名鑑に残らない」のまま。T-405）`).toEqual(END_LOST);
   // 名鑑（dopaken.v1）には書かない。ゲームを始めたとき（chooseGym のあと）の前回の設定 dopaken.v1.last だけがある（T-309）
   expect.soft({ ...(await saves(browser)), keys: Object.keys(await realStorage(browser)) }, `${where}：保存しない`).toEqual({ adds: [], writes: 0, keys: [LAST] });
   expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
@@ -549,6 +593,7 @@ test('storage d089 pages', { timeout: 240_000 }, async ({ app, browser }) => {
   const m = await start(browser, SEED, where);
   const { now: r } = await walk(browser, m, where);
   expect.soft({ screen: r.screen, saveStatus: r.saveStatus, note: r.note, kind: r.kind }, `${where}：結果カード（メモリに保存できた）`).toEqual({ screen: 'result', saveStatus: 'saved', note: null, kind: 'memory' });
+  expect.soft(r.resultEnd, `${where}：結果カードの終わり方の行（緑の「この選手は名鑑に残る」がある。T-405）`).toEqual(END_SAVED);
   const id = r.boxerId;
   await tap(browser, '#app [data-action="title"]:not([data-primary])', `${where}：「タイトルへ」`);
   const b = await openBook(browser, where);

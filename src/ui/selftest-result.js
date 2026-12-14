@@ -41,15 +41,19 @@
     const ending = findKey(C.career.endings, r.ending);
     if (!end || end.getAttribute('data-ending') !== r.ending || !ending || ending.label !== r.endingLabel) return '終わり方の目印か label が違います';
     if (text(ctx.root.querySelector('[data-ending-label]')) !== r.endingLabel) return '終わり方が「' + text(ctx.root.querySelector('[data-ending-label]')) + '」';
-    const saved = ctx.root.querySelector('[data-saved]');
-    if (!saved || saved.getAttribute('data-saved') !== (r.saved ? 'yes' : 'no') || r.saved !== !!ending.saved) return '名鑑に残るかが view・config と違います';
+    // 目印 data-saved は終わり方の行（data-ending）に1つだけ（T-405）
+    const savedAll = ctx.root.querySelectorAll('[data-saved]');
+    const saved = savedAll[0];
+    if (savedAll.length !== 1 || saved !== end) return '目印 data-saved が終わり方の行に1つだけではありません（' + savedAll.length + 'つ）';
+    if (saved.getAttribute('data-saved') !== (r.saved ? 'yes' : 'no') || r.saved !== !!ending.saved) return '名鑑に残るかが view・config と違います';
     const mode = ctx.root.querySelector('[data-mode]');
     const modeDef = findKey(C.modes, r.mode);
     if (!mode || mode.getAttribute('data-mode') !== r.mode || !modeDef || text(mode) !== modeDef.label) return '作成モードが「' + text(mode) + '」';
     if (!!ctx.root.querySelector('[data-genius]') !== !!r.genius) return '天才型の印が view と違います';
     const rank = ctx.root.querySelector('[data-senior-rank]');
     if (!rank || rank.getAttribute('data-senior-rank') !== r.seniorRank) return '評価の札が view と違います';
-    return { ok: true, detail: r.endingLabel + '・' + text(saved) + '・' + text(mode) + (r.genius ? '・天才型' : '') };
+    const line = saved.querySelector('.res-saved') || saved.querySelector('[data-save-note]');
+    return { ok: true, detail: r.endingLabel + '・' + text(line) + '・' + text(mode) + (r.genius ? '・天才型' : '') };
   }, { screen: 'result' });
 
   // 経歴：スタイル・階級（履歴）・ジム（履歴）・引退時の年齢・通算戦績・最高位・通算の防衛が view.result のまま（画面で足し引きしない）
@@ -150,10 +154,15 @@
     return { ok: true, detail: '推移 ' + steps.length + '行（' + first(r.rankHistory) + '）・王座の試合 ' + rows.length + '行（' + first(fights) + '）' };
   }, { screen: 'result' });
 
-  // 保存できなかったときの1行（T-302）：view.result.saved が真で data.saveStatus が 'seed' か 'failed' のときだけ、
-  // data-save-note（値は saveStatus）が1つあり、文は config.storage.notSavedLabels のそのキーの言葉。終わり方の行は「名鑑に残る」のまま。
-  // 最初の1画面（カードの箱の見えている所）に入り、横にはみ出さない。'saved'・null（見本と既定の状態）では出ない
-  ui.registerSelfTest('結果カード：保存できなかったときだけ、名鑑に残らないわけの1行（data.saveStatus）', function (ctx) {
+  // 保存できなかったときの1行（T-302・T-405）：view.result.saved が真で data.saveStatus が 'seed' か 'failed' のときだけ、
+  // data-save-note（値は saveStatus）が1つあり、文は config.storage.notSavedLabels のそのキーの言葉。そのときは緑の
+  // 「この選手は名鑑に残る」（.res-saved）を出さない（D-096 (2)。並べると読んで矛盾する。出ていたら落とす）。目印 data-saved は yes のまま。
+  // それ以外（'saved'・null、名鑑に残らない形）は 1行がなく、終わり方の行に「名鑑に残る／残らない」の1つ（.res-saved）がある。
+  // 最初の1画面（カードの箱の見えている所）に入り、横にはみ出さない。
+  // 'seed' の形は見本がないので、node のテスト tests/build/result-save.test.js が作り物の data と DOM で確かめる
+  const SAVED_TEXT = 'この選手は名鑑に残る';
+  const LOST_TEXT = 'この選手は名鑑に残らない';
+  ui.registerSelfTest('結果カード：保存できなかったときだけ、名鑑に残らないわけの1行で、緑の「名鑑に残る」は出さない（data.saveStatus）', function (ctx) {
     const data = ui.game.current();
     const r = resultOf();
     if (!data || !r) return '画面の状態（view.result）が読めません';
@@ -162,20 +171,30 @@
     const isPreset = ctx.params && ctx.params.preset === 'not-saved';
     if (isPreset && !(status === 'failed' && r.saved)) return '見本 not-saved が「名鑑に残る形で saveStatus が failed」ではありません';
     const want = r.saved && (status === 'seed' || status === 'failed');
+    const end = ctx.root.querySelector('[data-ending]');
+    if (!end) return '終わり方の行がありません';
     const notes = ctx.root.querySelectorAll('[data-save-note]');
-    if (!want) return notes.length ? 'saveStatus が ' + status + '（名鑑に残る形: ' + r.saved + '）なのに data-save-note があります' : { ok: true, detail: 'saveStatus ' + status + '（1行なし）' };
+    const lines = ctx.root.querySelectorAll('.res-saved');
+    const cardText = text(ctx.root.querySelector('[data-card]'));
+    if (!want) {
+      if (notes.length) return 'saveStatus が ' + status + '（名鑑に残る形: ' + r.saved + '）なのに data-save-note があります';
+      const wantText = r.saved ? SAVED_TEXT : LOST_TEXT;
+      if (lines.length !== 1 || !end.contains(lines[0]) || text(lines[0]) !== wantText) return '終わり方の行に「' + wantText + '」が1つではありません';
+      return { ok: true, detail: 'saveStatus ' + status + '（1行なし・' + wantText + '）' };
+    }
+    if (lines.length || cardText.indexOf(SAVED_TEXT) >= 0) return '保存できなかった（' + status + '）のに「' + SAVED_TEXT + '」が出ています';
     if (notes.length !== 1) return 'data-save-note が ' + notes.length + 'つ';
     const note = notes[0];
+    if (!end.contains(note)) return '1行が終わり方の行の中にありません';
     if (note.getAttribute('data-save-note') !== status) return 'data-save-note が「' + note.getAttribute('data-save-note') + '」（狙いは ' + status + '）';
     const label = Dopa.config.storage.notSavedLabels[status];
     if (!label || text(note) !== label) return '1行が「' + text(note) + '」（config は「' + label + '」）';
-    const saved = ctx.root.querySelector('[data-saved]');
-    if (!saved || saved.getAttribute('data-saved') !== 'yes') return '終わり方の行が「名鑑に残る」の形ではありません';
+    if (end.getAttribute('data-saved') !== 'yes') return '目印 data-saved が yes ではありません（名鑑に残る形の選手）';
     const box = ctx.root.querySelector('.scroll').getBoundingClientRect();
     const n = note.getBoundingClientRect();
     if (n.top < box.top - 1 || n.bottom > box.bottom + 1 || n.bottom > window.innerHeight) return '1行が最初の1画面に入っていません（bottom=' + Math.round(n.bottom) + '）';
     if (note.scrollWidth > note.clientWidth + 1) return '1行が横にはみ出しています';
-    return { ok: true, detail: status + '：' + label };
+    return { ok: true, detail: status + '：' + label + '（「' + SAVED_TEXT + '」なし）' };
   }, { screen: 'result' });
 
   // 並びとボタン：経歴が能力より上。カードは中の箱（.scroll）で動き、ボタン2つは箱の外の下に見えたまま。
