@@ -1,5 +1,6 @@
 'use strict';
-// 試合の画面だけの自己テスト（T-211。T-402 で演出の段〔draft.fx・data-fx〕と KO勝ちの光の項目を、T-422 で帯の試合前の値の項目を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 試合の画面だけの自己テスト（T-211。T-402 で演出の段〔draft.fx・data-fx〕と KO勝ちの光の項目を、T-422 で帯の試合前の値の項目を、
+// T-407 で王座戦の勝利・防衛の場面の項目を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正はイベント（Dopa.ui.game.current() の data.events の fightStarted・fightRound・fightResult・titleWon・titleDefended・titleLost）、
 // view と config。画面がそれをそのまま出しているかを見る（言葉の表を写さない。D-059）。
@@ -235,7 +236,7 @@
   }, { screen: 'fight' });
 
   // ---- 演出（T-402。docs/api.md 9節「演出（M4）」、docs/backlog.md M4 の F1〜F9）----
-  const FX_STAGES = ['rounds', 'ko'];
+  const FX_STAGES = ['rounds', 'ko', 'belt', 'defended'];
   const FX_MARKS = '[data-fx-pending], [data-fx-new], [data-fx-flash]';
   const shown = (node) => {
     if (!node) return false;
@@ -327,10 +328,10 @@
   }, { screen: 'fight' });
 
   // 長さは Dopa.ui.timing の場面 round・ko（F2）：どちらも動きを減らす設定の値が、ふつうの値より短い
-  ui.registerSelfTest('試合：演出の長さは timing の round・ko で、動きを減らす設定では短い（T-402）', function () {
+  ui.registerSelfTest('試合：演出の長さは timing の round・ko・belt・defended で、動きを減らす設定では短い（T-402・T-407）', function () {
     const table = ui.timing.table();
     const out = [];
-    for (const name of ['round', 'ko']) {
+    for (const name of ['round', 'ko', 'belt', 'defended']) {
       const row = table[name];
       if (!row) return 'timing に場面 ' + name + ' がありません';
       if (!(row.normal > 0)) return name + ' のふつうの値が ' + row.normal;
@@ -338,5 +339,78 @@
       out.push(name + ' ' + row.normal + '/' + row.reduced + 'ms');
     }
     return { ok: true, detail: out.join('・') };
+  }, { screen: 'fight' });
+
+  // ---- 王座戦の勝利・防衛の場面（T-407。docs/api.md 9節「演出（M4）」）----
+  // 段 belt（titleWon）・defended（titleDefended）のあいだだけ、場面の重ね（data-fx-scene）が1つある。
+  // belt：王座の名前（titleWon.titleLabel）と階級名（view.boxer.weightClassLabel）が読め、ベルトの絵が場面の中でいちばん大きい。
+  // defended：「N度目の防衛」（titleDefended.defenses）と、相手の呼び方（config.fight.kinds の opponentLabel）と名前が読める。
+  // どちらも、上の帯（試合後の値。data-band-before なし）が重ねの上に見え、重ねは主ボタンにかからない。KO の光は消えている（D-113）。
+  // ほかの段・演出のない見本には重ねがない（F3）。王座を失った期（titleLost）には重ねを出さない
+  const visibleAt = (node) => {
+    const b = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return !!hit && (hit === node || node.contains(hit));
+  };
+  ui.registerSelfTest('試合：王座戦の勝利の場面に王座の名前、防衛の場面に防衛の回数（T-407）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const wrap = ctx.root.querySelector('.fi[data-fight]');
+    if (!wrap) return '試合の画面の入れ物がありません';
+    const scenes = ctx.root.querySelectorAll('[data-fx-scene]');
+    const stage = wrap.getAttribute('data-fx');
+    const won = eventOf(data, 'titleWon');
+    const defended = eventOf(data, 'titleDefended');
+    const want = stage === 'belt' || stage === 'defended' ? stage : null;
+    if (!want) {
+      if (scenes.length) return (stage ? '段 ' + stage : '演出のない画面') + 'に場面の重ね（data-fx-scene）があります';
+      return { ok: true, detail: (stage ? '段 ' + stage : '演出なし') + '：場面の重ねなし' + (won ? '（王座戦の勝利）' : defended ? '（防衛の成功）' : '') };
+    }
+    if (eventOf(data, 'titleLost')) return '王座を失った期に段 ' + want + ' があります';
+    if (want === 'belt' && !won) return '王座戦の勝利（titleWon）のない期に段 belt があります';
+    if (want === 'defended' && !defended) return '防衛の成功（titleDefended）のない期に段 defended があります';
+    if (scenes.length !== 1 || scenes[0].getAttribute('data-fx-scene') !== want) return '段 ' + want + ' の場面の重ねが ' + scenes.length + '個';
+    const scene = scenes[0];
+    if (!shown(scene)) return '場面の重ねが見えていません';
+    // 帯は試合後の値で、重ねの上に見える。KO の光は消えている
+    const band = ctx.root.querySelector('[data-band]');
+    if (!band || band.hasAttribute('data-band-before')) return '決着のあとの段なのに帯が試合前の値（data-band-before）です';
+    if (!visibleAt(band)) return '上の帯が場面の重ねに隠れています';
+    if (ctx.root.querySelector('[data-fx-flash]')) return '段 ' + want + ' に KO の光が残っています';
+    const primary = ctx.root.querySelector('[data-primary]');
+    if (scene.getBoundingClientRect().bottom > primary.getBoundingClientRect().top + 1) return '場面の重ねが主ボタンにかかっています';
+    const art = scene.querySelector('[data-belt-art] svg');
+    if (!art || !shown(art)) return 'ベルトの絵がありません';
+    const weight = (data.view.boxer && data.view.boxer.weightClassLabel) || '';
+    if (want === 'belt') {
+      const title = scene.querySelector('[data-scene-title]');
+      if (!title || title.getAttribute('data-scene-title') !== won.title || text(title) !== won.titleLabel) return '王座の名前が「' + text(title) + '」（titleWon.titleLabel は ' + won.titleLabel + '）';
+      const cls = scene.querySelector('[data-scene-class]');
+      if (!cls || text(cls) !== weight) return '階級名が「' + text(cls) + '」（' + weight + ' のはず）';
+      for (const node of [title, cls]) if (!shown(node) || !visibleAt(node)) return '「' + text(node) + '」が読めません（隠れている）';
+      // ベルトの絵が場面の中でいちばん大きい（面積）
+      const area = (n) => {
+        const r = n.getBoundingClientRect();
+        return r.width * r.height;
+      };
+      const big = area(art);
+      for (const n of scene.children) {
+        if (n.hasAttribute('data-belt-art') || n.classList.contains('fi-cere-rays')) continue;
+        if (area(n) >= big) return '「' + text(n).slice(0, 12) + '」がベルトの絵より大きい';
+      }
+      return { ok: true, detail: weight + ' ' + text(title) + '・ベルト ' + Math.round(art.getBoundingClientRect().width) + '×' + Math.round(art.getBoundingClientRect().height) + 'px' };
+    }
+    const count = scene.querySelector('[data-scene-defenses]');
+    if (!count || count.getAttribute('data-scene-defenses') !== String(defended.defenses) || text(count) !== defended.defenses + '度目の防衛') return '防衛の回数が「' + text(count) + '」（titleDefended.defenses は ' + defended.defenses + '）';
+    const started = eventOf(data, 'fightStarted');
+    const kind = findKey(Dopa.config.fight.kinds, started.kind);
+    const role = scene.querySelector('[data-scene-opponent-role]');
+    if (!kind || !role || text(role) !== kind.opponentLabel) return '相手の呼び方が「' + text(role) + '」（config.fight.kinds の ' + started.kind + ' は ' + (kind && kind.opponentLabel) + '）';
+    const opp = scene.querySelector('[data-scene-opponent]');
+    if (!opp || text(opp).indexOf(started.opponent.name) < 0) return '相手の名前「' + started.opponent.name + '」がありません';
+    const title = scene.querySelector('[data-scene-title]');
+    if (!title || title.getAttribute('data-scene-title') !== defended.title || text(title).indexOf(defended.titleLabel) < 0) return '王座の名前「' + defended.titleLabel + '」がありません';
+    for (const node of [count, role, title]) if (!shown(node) || !visibleAt(node)) return '「' + text(node) + '」が読めません（隠れている）';
+    return { ok: true, detail: text(count) + '・' + text(role) + ' ' + started.opponent.name };
   }, { screen: 'fight' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

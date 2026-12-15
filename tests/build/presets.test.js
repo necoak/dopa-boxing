@@ -400,8 +400,8 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   const context = vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
   const T = sandbox.Dopa.ui.timing;
-  // T-401 で演出の場面 reels・zone を、T-402 で round・ko を足した（docs/api.md 9節「待ち時間」の M4 の表）
-  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko']);
+  // T-401 で演出の場面 reels・zone を、T-402 で round・ko を、T-407 で belt・defended を足した（docs/api.md 9節「待ち時間」の M4 の表）
+  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended']);
   const full = T.wait('gymrank');
   assert.ok(full > 0, '待ち時間がある');
   assert.throws(() => T.wait('nope'), /知らない場面/);
@@ -1306,9 +1306,10 @@ test('T-401 の見本：practice:spinning・practice:big-stop・practice:zone-in
   // practice:zone と同じ期
   assert.deepEqual(plain(reelsOf(zi)), plain(reelsOf(P.build('practice', 'zone', { seed: SEED }))), 'practice:zone と同じ期');
 
-  // draft.fx は演出の途中の見本だけが持つ（ほかの見本には書かない。F3）。T-402 で fight:rounds・fight:ko-win を足した
+  // draft.fx は演出の途中の見本だけが持つ（ほかの見本には書かない。F3）。T-402 で fight:rounds・fight:ko-win を、
+  // T-407 で fight:belt・fight:defended を足した
   for (const { key, screen, preset } of P.list()) {
-    if (['practice:spinning', 'practice:big-stop', 'practice:zone-in', 'fight:rounds', 'fight:ko-win'].includes(key)) continue;
+    if (['practice:spinning', 'practice:big-stop', 'practice:zone-in', 'fight:rounds', 'fight:ko-win', 'fight:belt', 'fight:defended'].includes(key)) continue;
     const b = P.build(screen, preset, { seed: SEED });
     assert.ok(!(b.draft && b.draft.fx), `${key} に draft.fx がある`);
   }
@@ -1403,4 +1404,68 @@ test('T-422 の見本：fight:rounds の元の試合は beforeFight と view で
   }
   const am = P.build('fight', 'amateur', { seed: SEED }).events.filter((ev) => ev.type === 'fightResult')[0];
   assert.equal(am.beforeFight, undefined, 'アマの大会の fightResult には beforeFight がない（帯は view のまま）');
+});
+
+// 王座戦の勝利・防衛の演出（T-407）：場面 belt・defended は timing の1か所にあり、動きを減らす設定では短い（0）。
+// T-401・T-402 の値は変えない
+test('T-407：演出の場面 belt・defended は timing の1か所にあり、動きを減らす設定では短い', () => {
+  const load = (reduce) => {
+    const sandbox = { console, setTimeout, clearTimeout };
+    if (reduce !== undefined) sandbox.matchMedia = (q) => ({ matches: reduce && /prefers-reduced-motion:\s*reduce/.test(q) });
+    sandbox.globalThis = sandbox;
+    const context = vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
+    return sandbox.Dopa.ui.timing;
+  };
+  const normal = load(false);
+  const reduced = load(true);
+  const table = plain(normal.table());
+  for (const name of ['belt', 'defended']) {
+    assert.ok(table[name].normal > 0, `${name} のふつうの値がある`);
+    assert.equal(typeof table[name].reduced, 'number', `${name} に動きを減らす設定の値がある`);
+    assert.ok(table[name].reduced >= 0 && table[name].reduced < table[name].normal, `${name} は動きを減らす設定で短い`);
+    assert.equal(normal.wait(name), table[name].normal);
+    assert.equal(reduced.wait(name), table[name].reduced);
+  }
+  assert.deepEqual(table.round, { normal: 300, reduced: 0 }, 'T-402 の値は変えない');
+  assert.deepEqual(table.ko, { normal: 1000, reduced: 0 }, 'T-402 の値は変えない');
+  assert.deepEqual(table.fight, { normal: 2400, reduced: 900 }, '試合の待ち時間は変えない');
+});
+
+// 演出の途中の見本（T-407）：fight:belt は fight:title-win と同じ試合（王座戦の勝利。KO・TKO勝ち）の段 belt、
+// fight:defended は fight:defense と同じ試合（防衛の成功）の段 defended
+test('T-407 の見本：fight:belt・fight:defended の draft.fx が狙った段と試合', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['fight:belt', 'fight:defended']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const of = (b, t) => b.events.filter((ev) => ev.type === t);
+  const row = (key) => C.fight.results.filter((r) => r.key === key)[0];
+
+  const belt = P.build('fight', 'belt', { seed: SEED });
+  assert.deepEqual(plain(belt.draft), { fx: { stage: 'belt' } });
+  assert.deepEqual(plain(belt.events), plain(P.build('fight', 'title-win', { seed: SEED }).events), 'fight:title-win と同じ試合');
+  const won = of(belt, 'titleWon');
+  assert.equal(won.length, 1, '王座戦の勝利（titleWon）がある');
+  assert.equal(typeof won[0].titleLabel, 'string', '王座の名前がある');
+  assert.ok(C.career.titles.some((t) => t.fight === of(belt, 'fightStarted')[0].kind), '王座に挑む試合（止まる画面）');
+  const br = of(belt, 'fightResult')[0];
+  assert.ok(row(br.result).ko === true && row(br.result).outcome === 'win', 'KO・TKO勝ちの王座戦（本物のプレイでは光 ko のあとにベルト。D-113）');
+  assert.equal(of(belt, 'titleLost').length + of(belt, 'titleDefended').length, 0, '王座を失った・防衛のイベントがない');
+  assert.ok(br.beforeFight && br.beforeFight.career.title === null, '試合の前は王座なし（決着の前の帯は「王者」でない）');
+
+  const def = P.build('fight', 'defended', { seed: SEED });
+  assert.deepEqual(plain(def.draft), { fx: { stage: 'defended' } });
+  assert.deepEqual(plain(def.events), plain(P.build('fight', 'defense', { seed: SEED }).events), 'fight:defense と同じ試合');
+  const d = of(def, 'titleDefended');
+  assert.equal(d.length, 1, '防衛の成功（titleDefended）がある');
+  assert.ok(d[0].defenses >= 2, '2度目以上の防衛');
+  const started = of(def, 'fightStarted')[0];
+  assert.equal(started.kind, 'defense', '防衛戦');
+  assert.ok(!C.career.titles.some((t) => t.fight === started.kind), '王座に挑む試合ではない（自動で進む画面）');
+  const kind = C.fight.kinds.filter((k) => k.key === started.kind)[0];
+  assert.equal(typeof kind.opponentLabel, 'string', '相手の呼び方（opponentLabel）がある');
+  assert.equal(typeof started.opponent.name, 'string', '相手の名前がある');
+  assert.equal(of(def, 'titleWon').length + of(def, 'titleLost').length, 0, '王座戦の勝利・王座を失ったイベントがない');
 });

@@ -310,3 +310,188 @@
   60% { transform: scale(1); }
   100% { transform: scale(1); }
 }
+
+/* ---- 王座戦の勝利・防衛の場面（T-407。src/ui/screen-fight.js の ceremony・fightFx。docs/api.md 9節「演出（M4）」）----
+   段 belt（王座戦の勝利：「新王者」・ベルト・階級名・王座の名前）と段 defended（「N度目の防衛」・ベルト・王座の名前・相手の呼び方と名前）の
+   あいだだけ、画面の入れ物に重ね（.fi-cere）を足す。重ねは上の帯から主ボタンの上までを覆う暗い幕で、まん中のベルトがいちばん大きい。
+   上の帯（試合後の値）は幕の上に出す（企画書8節「帯に常に出す」）。主ボタンは幕の下の外にあって押せる。
+   重ねは position:absolute なので、ほかの要素の位置は変わらない。段が終わったら重ねは DOM から外れ、入れ物の position も
+   元に戻る（演出のない .fi には、ここの規則はどれも当たらない。F3）。
+   幕の下の端＝入れ物の下から、主ボタンの高さ＋入れ物の下の余白＋すき間（上の .fi・.fi-next と下の高さの段の値に合わせる）。
+   動き（keyframes）は進行が描いた画面だけ（.fi[data-fx-live]）。長さは CSS 変数（--fx-belt・--fx-defended。Dopa.ui.timing）で受け取る */
+
+.fi[data-fx='belt'],
+.fi[data-fx='defended'] { position: relative; }
+.fi[data-fx='belt'] .fi-band,
+.fi[data-fx='defended'] .fi-band { position: relative; z-index: 3; }
+
+.fi-cere {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 68px; /* 主ボタン 52px ＋ 下の余白 10px ＋ すき間 6px */
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 44px 12px 10px;
+  border-radius: 0 0 16px 16px;
+  background: radial-gradient(ellipse 80% 60% at 50% 46%, #4a3510 0%, #231d16 55%, #141a24 100%);
+  color: #ffffff;
+  text-align: center;
+  overflow: hidden;
+}
+/* 光の筋（ベルトの後ろから放つ）。幕と同じ大きさ（はみ出さない） */
+.fi-cere-rays {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 226, 140, 0.55) 0, rgba(255, 226, 140, 0.18) 28%, rgba(255, 226, 140, 0) 55%),
+    repeating-conic-gradient(from 0deg at 50% 46%, rgba(255, 211, 107, 0.2) 0deg 6deg, rgba(255, 211, 107, 0) 6deg 18deg);
+  pointer-events: none;
+}
+.fi-cere-tag {
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.fi-cere-art { display: block; width: 100%; line-height: 0; }
+.fi-belt-svg { display: block; width: 92%; max-width: 340px; height: auto; margin: 0 auto; overflow: visible; }
+.fi-cere-defended .fi-belt-svg { width: 74%; max-width: 260px; }
+.fi-cere-class {
+  color: #ffe9b0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.fi-cere-title {
+  color: #ffd36b;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 0 10px rgba(255, 200, 80, 0.7);
+}
+.fi-cere-count {
+  color: #ffd36b;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-shadow: 0 0 10px rgba(255, 200, 80, 0.7);
+}
+.fi-cere-opp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 8px;
+  margin-top: 2px;
+}
+.fi-cere-role {
+  padding: 0 6px;
+  border: 1px solid #ffd36b;
+  border-radius: 6px;
+  color: #ffd36b;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.fi-cere-name { font-size: 17px; font-weight: 900; white-space: nowrap; }
+
+/* ベルトの色（金の板・赤い革） */
+.fi-belt-strap { fill: #9b1c33; stroke: #5e0d1c; stroke-width: 2; }
+.fi-belt-stitch { fill: none; stroke: #f0c75e; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.fi-belt-stud { fill: #f5d76e; stroke: #8a6512; stroke-width: 1; }
+.fi-belt-side { fill: #d9a72b; stroke: #7d5a10; stroke-width: 2; }
+.fi-belt-gem { fill: #c0283f; stroke: #fff1c2; stroke-width: 2; }
+.fi-belt-plate { fill: #c8951f; stroke: #6e4f0c; stroke-width: 2.5; }
+.fi-belt-plate-inner { fill: #f3cd55; stroke: #a87b16; stroke-width: 1.5; }
+.fi-belt-medal { fill: #fff3c4; stroke: #b88a1b; stroke-width: 2.5; }
+.fi-belt-ring { fill: none; stroke: #d9a72b; stroke-width: 1.5; stroke-dasharray: 2 2.5; }
+.fi-belt-star { fill: #c0283f; stroke: #7a1426; stroke-width: 1; stroke-linejoin: round; }
+.fi-belt-shine { fill: #ffffff; opacity: 0.35; }
+
+/* 幅320：大きな字を少し詰める */
+@media (max-width: 340px) {
+  .fi-cere { padding-left: 8px; padding-right: 8px; }
+  .fi-cere-title,
+  .fi-cere-count { font-size: 26px; }
+}
+
+/* 高さが足りないとき（360×560 など）：幕の下の端を主ボタンに合わせ、上を詰める */
+@media (max-height: 600px) {
+  .fi-cere { bottom: 58px; /* 主ボタン 48px ＋ 下の余白 6px ＋ すき間 4px */ padding-top: 38px; gap: 2px; }
+  .fi-cere-tag { font-size: 18px; }
+  .fi-cere-title,
+  .fi-cere-count { font-size: 26px; }
+}
+
+/* 高さに余裕があるとき（390×844 など）：すき間が広いぶん幕の下の端を合わせ、場面を広く使う */
+@media (min-height: 700px) {
+  .fi-cere { bottom: 72px; /* 主ボタン 52px ＋ 下の余白 10px ＋ すき間 10px */ padding-top: 52px; gap: 10px; }
+  .fi-cere-tag { font-size: 22px; }
+  .fi-cere-title,
+  .fi-cere-count { font-size: 34px; }
+}
+
+/* ---- 動き（進行が描いた画面だけ）：幕が下りて、光が広がり、ベルトが上から降りてきて、名前が出る ---- */
+.fi[data-fx-live] .fi-cere-belt { animation: fi-fx-cere var(--fx-belt) ease-out 1 both; }
+.fi[data-fx-live] .fi-cere-belt .fi-cere-rays { animation: fi-fx-rays var(--fx-belt) ease-out 1 both; }
+.fi[data-fx-live] .fi-cere-belt .fi-cere-art { animation: fi-fx-belt var(--fx-belt) ease-out 1 both; }
+.fi[data-fx-live] .fi-cere-belt .fi-cere-tag,
+.fi[data-fx-live] .fi-cere-belt .fi-cere-class,
+.fi[data-fx-live] .fi-cere-belt .fi-cere-title { animation: fi-fx-name var(--fx-belt) ease-out 1 both; }
+.fi[data-fx-live] .fi-cere-defended { animation: fi-fx-cere var(--fx-defended) ease-out 1 both; }
+.fi[data-fx-live] .fi-cere-defended .fi-cere-rays { animation: fi-fx-rays var(--fx-defended) ease-out 1 both; }
+.fi[data-fx-live] .fi-cere-defended .fi-cere-art { animation: fi-fx-belt var(--fx-defended) ease-out 1 both; }
+.fi[data-fx-live] .fi-cere-defended .fi-cere-count,
+.fi[data-fx-live] .fi-cere-defended .fi-cere-class,
+.fi[data-fx-live] .fi-cere-defended .fi-cere-opp { animation: fi-fx-name var(--fx-defended) ease-out 1 both; }
+
+@keyframes fi-fx-cere {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+@keyframes fi-fx-rays {
+  0% { opacity: 0; }
+  25% { opacity: 0; }
+  45% { opacity: 1; }
+  70% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+@keyframes fi-fx-belt {
+  0% { opacity: 0; transform: translateY(-24px) scale(1.08); }
+  10% { opacity: 0; transform: translateY(-24px) scale(1.08); }
+  35% { opacity: 1; transform: translateY(0) scale(0.96); }
+  45% { transform: translateY(0) scale(1.04); }
+  55% { transform: translateY(0) scale(1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fi-fx-name {
+  0% { opacity: 0; transform: translateY(8px); }
+  40% { opacity: 0; transform: translateY(8px); }
+  60% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; transform: translateY(0); }
+}

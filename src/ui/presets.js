@@ -964,6 +964,13 @@
     events.some((ev) => ev.type === 'fightRound' && ev.round < result.rounds && ev.opponent.down));
   define('fight', 'ko-win', Object.assign(toFight(26, 'middle', koWinShowcase, 80), { draft: { fx: { stage: 'ko' } } }));
 
+  // ---- 試合 fight の王座戦の勝利・防衛の演出の途中（T-407。docs/api.md 9節「演出（M4）」）----
+  // belt：fight:title-win と同じ試合（シード2・ミドル級。国内王座戦の7RにTKO勝ち）の、ベルトを巻く場面（段 belt）。
+  // KO・TKO勝ちの王座戦なので、本物のプレイでは光（段 ko）のあとに出る（D-113）
+  define('fight', 'belt', Object.assign(toFight(2, 'middle', titleWinShowcase, 80), { draft: { fx: { stage: 'belt' } } }));
+  // defended：fight:defense と同じ試合（シード2・ミドル級。8度目の防衛、12Rの判定勝ち）の、防衛の演出（段 defended）
+  define('fight', 'defended', Object.assign(toFight(2, 'middle', defenseShowcase, 200), { draft: { fx: { stage: 'defended' } } }));
+
   // ---- 知らせ（1）：プロテスト protest・昇格とランキング promote・節目のまとめ milestone（T-212）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・適性のうち軽い階級・町ジムで advance（上）で進め、狙った局面に初めて着いたところで止める

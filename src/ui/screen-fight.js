@@ -49,7 +49,19 @@
 //   - 上の帯は、段 rounds のあいだだけ試合前の値（fightResult.beforeFight。E35）で描き、data-band-before を立てる。決着を出す時
 //     （段 ko へ移る時・演出が終わる時）と、演出の途中で押した時（止まる画面は演出を終えた見た目に、ほかは進む前に）に view で
 //     描き直して外す。動きを減らす設定・setScale(0) は段 rounds がないので立たない。見本 fight:rounds は立ったまま（T-422。D-109）
-//   - アマの大会には演出を付けない（M4 では今のまま）。振動と音は T-403、王座戦の勝利・防衛の演出は T-407
+//   - アマの大会には演出を付けない（M4 では今のまま）。振動と音は T-403
+//
+// 【演出】王座戦の勝利と防衛の成功（M4 の T-407。企画書17節「王座戦」「防衛戦」・8節「王座戦の勝利で画面が光り」）
+//   - 王座戦の勝利（titleWon）は、決着のあとに段 belt（ベルトを巻く場面。光を含む。場面 belt）。防衛の成功（titleDefended）は、
+//     決着のあとに段 defended（「N度目の防衛」と相手の呼び方。場面 defended）。王座を失った（titleLost）ときは何も出さない
+//   - 順は rounds → ko（KO・TKO勝ちのときだけ）→ belt（defended）。KO の光は決着の一部として先に出し、ベルトは締めくくりとして
+//     最後に出す（ベルトを優先して KO の光を省かない。PO の決定 D-113）。光とベルトは同じ時に出ないので重ならない
+//   - 場面の絵（.fi-cere。目印 data-fx-scene="belt"|"defended"）は、段のあいだだけ画面の入れ物に足す重ね（position:absolute で、
+//     ほかの要素の位置を変えない）。上の帯（試合後の値）と主ボタンは重ねの上に見える。段が終わったら取り除き、演出のない
+//     描き方と同じ DOM に戻す（F3）。ベルトの絵は SVG（HTML の解析で名前空間に入れる。名前空間の URL を書かない）
+//   - 王座戦は止まる画面なので、場面の途中で押すと演出を終えた見た目にするだけ（次の1回で進む）。防衛戦は自動で進む画面なので、
+//     押すとすぐ次へ（1回だけ）。待ち時間 fight は段 defended が終わってから数える（王座戦は自動で進まない）
+//   - 帯は、決着を出す前の段（rounds）だけ試合前の値。決着のあとの段 ko・belt・defended は試合後の値（完了条件8。D-109・D-110）
 //
 // 言葉と数はイベント・view・config から取る（D-059。画面に言葉の表を持たない）。確率・判定・倍率・合計を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
@@ -296,12 +308,15 @@
   //     まだ出さない（data-fx-pending。visibility で伏せるので高さは取ってあり、出たときに画面がずれない）。いちばん新しい行に
   //     data-fx-new。ダウンのある行は、演出のあいだ色を付けて目立たせる（CSS）
   //   段 ko：決着が出たところで、結果の箱が光る（結果の箱に data-fx-flash="ko"）。KO勝ちだけ（koWin。呼ぶ側が config で決める）
+  //   段 belt・defended（T-407）：決着が出たあと（KO勝ちなら段 ko のあと）、場面の絵（scene.node）を画面の入れ物に重ねる。
+  //     scene は { stage: 'belt' | 'defended', node }（王座戦の勝利か防衛の成功のときだけ。呼ぶ側がイベントで決める）か null
   //   上の帯：段 rounds のあいだだけ試合前の値（setBand(true)）、ほかの段と finish() では試合後の値（setBand(false)）。T-422
   // ゲームのルールは持たない（出す順はイベントの並び、光るかは config.fight.results の行の ko と outcome、長さは timing）
   // 演出の長さを CSS へ渡す変数（行が1行出る間隔・KO の光。src/styles/fight.css が読む）
-  const FX_VARS = ['--fx-round', '--fx-ko'];
+  // （T-407 で、王座戦の勝利の場面・防衛の演出の長さを足した）
+  const FX_VARS = ['--fx-round', '--fx-ko', '--fx-belt', '--fx-defended'];
 
-  function fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand) {
+  function fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand, scene) {
     const rows = roundsEl ? Array.prototype.slice.call(roundsEl.querySelectorAll('[data-round]')) : [];
     const held = [resultEl, growthEl].filter(Boolean);
     let timers = [];
@@ -321,7 +336,16 @@
       for (const node of held) mark(node, 'data-fx-pending', stage === 'rounds');
       mark(resultEl, 'data-fx-flash', stage === 'ko', 'ko');
       setBand(stage === 'rounds');
+      setScene(!!scene && stage === scene.stage);
       wrap.setAttribute('data-fx', stage);
+    }
+
+    // 場面の絵（T-407）を重ねる・取り除く。重ねは入れ物のいちばん後ろ（主ボタンのあと）に置く（position:absolute なので
+    // 並びと位置は変わらない）
+    function setScene(on) {
+      if (!scene) return;
+      if (on && !scene.node.parentNode) wrap.appendChild(scene.node);
+      else if (!on && scene.node.parentNode) scene.node.parentNode.removeChild(scene.node);
     }
 
     function stop() {
@@ -339,6 +363,7 @@
       for (const node of held) node.removeAttribute('data-fx-pending');
       resultEl.removeAttribute('data-fx-flash');
       setBand(false);
+      setScene(false);
       wrap.removeAttribute('data-fx');
       wrap.removeAttribute('data-fx-live');
       wrap.removeAttribute('style');
@@ -348,11 +373,12 @@
     function play(done) {
       const roundMs = rows.length ? ui.timing.wait('round') : 0;
       const koMs = koWin ? ui.timing.wait('ko') : 0;
-      if (roundMs <= 0 && koMs <= 0) return false;
+      const sceneMs = scene ? ui.timing.wait(scene.stage) : 0;
+      if (roundMs <= 0 && koMs <= 0 && sceneMs <= 0) return false;
       running = true;
       wrap.setAttribute('data-fx-live', '');
       // style 属性の文字で渡す（演出が終わった DOM を、演出のない描き方と同じにするため。practice の reelFx と同じ）
-      const lengths = [roundMs, koMs];
+      const lengths = [roundMs, koMs, scene && scene.stage === 'belt' ? sceneMs : 0, scene && scene.stage === 'defended' ? sceneMs : 0];
       wrap.setAttribute('style', FX_VARS.map((name, i) => name + ': ' + lengths[i] + 'ms').join('; '));
       const at = (ms, fn) => {
         timers.push(
@@ -373,6 +399,12 @@
         else show('ko');
         t += koMs;
       }
+      // 王座戦の勝利・防衛の成功の場面（T-407）は、決着（と KO の光）のあとの締めくくり（D-113）
+      if (sceneMs > 0) {
+        if (t > 0) at(t, () => show(scene.stage));
+        else show(scene.stage);
+        t += sceneMs;
+      }
       at(t, () => {
         finish();
         done();
@@ -390,6 +422,78 @@
     const row = findKey(config.fight.results, result.result);
     return !!(row && row.ko === true && row.outcome === 'win');
   }
+
+  // ベルトの絵（T-407。企画書18節「絵柄は CSS と SVG」）。中央の金の板（八角の枠・メダル・星）、左右の小さな板、赤い革の帯と縫い目。
+  // 色は CSS（src/styles/fight.css の「王座戦の勝利・防衛の場面」）。読み上げない飾り。HTML の解析に任せて SVG の名前空間に入れる
+  // （名前空間の URL を成果物に書かない。tools/check.mjs。screen-practice.js のリールの絵と同じ）
+  const BELT_SVG =
+    '<svg class="fi-belt-svg" viewBox="0 0 300 120" aria-hidden="true" focusable="false">' +
+    '<rect class="fi-belt-strap" x="2" y="42" width="296" height="36" rx="10"/>' +
+    '<path class="fi-belt-stitch" d="M10 47.5H290M10 72.5H290"/>' +
+    '<circle class="fi-belt-stud" cx="16" cy="60" r="4"/>' +
+    '<circle class="fi-belt-stud" cx="86" cy="60" r="4"/>' +
+    '<circle class="fi-belt-stud" cx="214" cy="60" r="4"/>' +
+    '<circle class="fi-belt-stud" cx="284" cy="60" r="4"/>' +
+    '<rect class="fi-belt-side" x="34" y="36" width="42" height="48" rx="9"/>' +
+    '<rect class="fi-belt-side" x="224" y="36" width="42" height="48" rx="9"/>' +
+    '<circle class="fi-belt-gem" cx="55" cy="60" r="9"/>' +
+    '<circle class="fi-belt-gem" cx="245" cy="60" r="9"/>' +
+    '<path class="fi-belt-plate" d="M122 3H178L203 28V92L178 117H122L97 92V28Z"/>' +
+    '<path class="fi-belt-plate-inner" d="M126 11H174L195 32V88L174 109H126L105 88V32Z"/>' +
+    '<circle class="fi-belt-medal" cx="150" cy="60" r="29"/>' +
+    '<circle class="fi-belt-ring" cx="150" cy="60" r="23"/>' +
+    '<path class="fi-belt-star" d="M150 43L154.1 54.3L166.2 54.7L156.7 62.2L160 73.8L150 67L140 73.8L143.3 62.2L133.8 54.7L145.9 54.3Z"/>' +
+    '<path class="fi-belt-shine" d="M127 13H148L109 52V33Z"/>' +
+    '</svg>';
+
+  function beltArt() {
+    const holder = global.document.createElement('span');
+    holder.className = 'fi-cere-art';
+    holder.setAttribute('data-belt-art', '');
+    holder.setAttribute('aria-hidden', 'true');
+    holder.innerHTML = BELT_SVG;
+    return holder;
+  }
+
+  // 王座戦の勝利・防衛の成功の場面（T-407）。{ stage, node } か null（王座のイベントがないとき。王座を失ったときも null）。
+  // 言葉はイベント・view・config から取る：王座の名前は titleWon.titleLabel（titleDefended.titleLabel）、階級名は view.boxer の
+  // weightClassLabel、防衛の回数は titleDefended.defenses、相手の呼び方は config.fight.kinds の試合の種類の行の opponentLabel
+  function ceremony(view, config, started, events) {
+    const el = ui.parts.el;
+    const won = eventOf(events, 'titleWon');
+    const defended = eventOf(events, 'titleDefended');
+    if (!won && !defended) return null;
+    const stage = won ? 'belt' : 'defended';
+    const weight = (view.boxer && view.boxer.weightClassLabel) || '';
+    const rays = el('span', { class: 'fi-cere-rays', 'aria-hidden': 'true' });
+    let children;
+    if (won) {
+      children = [
+        rays,
+        el('span', { class: 'fi-cere-tag', 'data-nowrap': '', text: '新王者' }),
+        beltArt(),
+        el('span', { class: 'fi-cere-class', 'data-scene-class': '', 'data-nowrap': '', text: weight }),
+        el('span', { class: 'fi-cere-title', 'data-scene-title': won.title, 'data-nowrap': '', text: won.titleLabel || '' }),
+      ];
+    } else {
+      const kind = findKey(config.fight.kinds, started.kind);
+      const role = (kind && kind.opponentLabel) || '';
+      const opp = started.opponent || {};
+      children = [
+        rays,
+        el('span', { class: 'fi-cere-count', 'data-scene-defenses': String(defended.defenses), 'data-nowrap': '', text: defended.defenses + '度目の防衛' }),
+        beltArt(),
+        el('span', { class: 'fi-cere-class', 'data-scene-title': defended.title, 'data-nowrap': '', text: [weight, defended.titleLabel].filter(Boolean).join(' ') }),
+        el('span', { class: 'fi-cere-opp', 'data-scene-opponent': '' }, [
+          el('span', { class: 'fi-cere-role', 'data-scene-opponent-role': '', 'data-nowrap': '', text: role }),
+          el('span', { class: 'fi-cere-name', 'data-nowrap': '', text: opp.name || '' }),
+        ]),
+      ];
+    }
+    return { stage: stage, node: el('div', { class: 'fi-cere fi-cere-' + stage, 'data-fx-scene': stage }, children) };
+  }
+
+  const FX_DRAFT_STAGES = ['rounds', 'ko', 'belt', 'defended'];
 
   function render(root, data, ctx) {
     const el = ui.parts.el;
@@ -428,9 +532,11 @@
     const wrap = el('div', attrs, parts);
 
     // 演出（T-402）：プロの試合だけ（アマの大会は M4 では今のまま）。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
-    const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, isKoWin(config, amateur, result), setBand);
+    // 王座戦の勝利・防衛の成功の場面（T-407）は、ラウンドの演出のあとに続ける
+    const scene = amateur ? null : ceremony(view, config, started, data.events);
+    const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, isKoWin(config, amateur, result), setBand, scene);
     const fxDraft = data.draft && data.draft.fx;
-    if (fx && fxDraft && (fxDraft.stage === 'rounds' || fxDraft.stage === 'ko')) fx.show(fxDraft.stage, fxDraft.step);
+    if (fx && fxDraft && FX_DRAFT_STAGES.indexOf(fxDraft.stage) >= 0) fx.show(fxDraft.stage, fxDraft.step);
 
     // 先へ進むのは1回だけ（画面がもう入れ替わっていたら進まない）。進む先は、同じ状態とイベントのままの本来の局面の画面
     let done = false;
