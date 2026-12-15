@@ -1,12 +1,12 @@
 'use strict';
 // 「前回と同じ設定で」（T-309。docs/api.md 8節「保存の時と、画面への渡し方」の前回の設定を書く時・game.beginLast・data.last・
-// 「前回」の印・タイトルの hasLast）。src/ui/storage.js・game.js・presets.js を node で読み、DOM の代わりの小さな置き物で確かめる：
+// 「前回」の印・タイトルの hasLast）。src/ui/storage.js・sound.js・game.js・presets.js を node で読み、DOM の代わりの小さな置き物で確かめる：
 // - 前回の設定の作り方：chooseGym が通った act のあと1回、その時の view から作った last（game.lastOf）を writeLast に渡し、
 //   readLast で同じものが読める。かける前の data が live でない（?screen= の見本・既定の状態）ときと ?seed= では書かない
 // - game.beginLast：前回のモード・名前・スタイルで抽選の結果（created）へ。data.last を持ち越す。null・形が違う・rejected は begin() と同じ
 // - 「前回」の印を付けるカードの選び方（game.lastMarks）：消えた先輩・候補に出なかったジムの種類・選べない階級には付けない
 // - 見本 weight:last・seniors:last・gym:last の data.last と、ほかの見本に data.last がないこと
-// - タイトルの hasLast（game.titleData・toTitle）
+// - タイトルの hasLast（game.titleData・toTitle）。titleData の sound〔T-403〕は、ここでは音と振動の設定がないので config.sound.initial の 'on'
 // どの口も例外と console.error を外へ出さない。storage の口の往復・壊れた形・noSave は tests/build/storage.test.js（T-302）。
 
 const test = require('node:test');
@@ -16,7 +16,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { engineFiles, ROOT } = require('../helpers/engine.js');
 
-const UI_FILES = ['storage.js', 'game.js', 'presets.js'].map((n) => path.join(ROOT, 'src', 'ui', n));
+const UI_FILES = ['storage.js', 'sound.js', 'game.js', 'presets.js'].map((n) => path.join(ROOT, 'src', 'ui', n));
 
 // エンジンと保存の読み書き・進行・見本の仕組みを1つのコンテキストに読み込む（tests/build/storage.test.js と同じ形）。
 // extra はサンドボックスに足すもの（localStorage）。console.error が呼ばれたら errors に溜める
@@ -157,7 +157,7 @@ test('T-309：?seed= のページでは前回の設定を書かず（writeLast �
   const withReal = load({ localStorage: real });
   withReal.Dopa.ui.params = Dopa.ui.params;
   assert.equal(withReal.Dopa.ui.storage.readLast(), null);
-  assert.deepEqual(plain(withReal.Dopa.ui.game.titleData()), { hasLast: false });
+  assert.deepEqual(plain(withReal.Dopa.ui.game.titleData()), { hasLast: false, sound: 'on' });
   playToGym(withReal);
   assert.deepEqual(real.writes, [], '本物に1文字も書かない');
   assert.equal(withReal.Dopa.ui.storage.readLast(), null);
@@ -171,13 +171,13 @@ test('T-309：?screen= などのページでは本物に書かず、そのペー
   const { Dopa, errors, top } = page;
   Dopa.ui.params = { screen: 'title', preset: null, seed: null, name: null, selftest: false };
   assert.equal(Dopa.ui.storage.kind(), 'memory');
-  assert.deepEqual(plain(Dopa.ui.game.titleData()), { hasLast: false }, 'まだメモリに何もない');
+  assert.deepEqual(plain(Dopa.ui.game.titleData()), { hasLast: false, sound: 'on' }, 'まだメモリに何もない');
   const played = playToGym(page);
   assert.deepEqual(real.writes, [], '本物には書かない');
   assert.equal(Dopa.ui.storage.readLast().gym, played.gym, 'メモリに書いた');
   Dopa.ui.game.toTitle();
   assert.equal(top().name, 'title');
-  assert.deepEqual(plain(top().data), { hasLast: true }, 'toTitle のタイトルは前回の設定を読む');
+  assert.deepEqual(plain(top().data), { hasLast: true, sound: 'on' }, 'toTitle のタイトルは前回の設定を読む');
   assert.equal(Dopa.ui.game.current(), null);
   assert.deepEqual(errors, []);
 });
@@ -333,21 +333,21 @@ test('T-309：titleData はページの入れ物の readLast が読めたとき�
   const { Dopa, errors } = page;
   const K = lastKey(Dopa);
   const good = { mode: 'normal', name: 'テスト', style: 'boxer', weightClass: 'middle', gym: 'town', seniors: [] };
-  assert.deepEqual(plain(Dopa.ui.game.titleData()), { hasLast: false }, '前回の設定がない');
+  assert.deepEqual(plain(Dopa.ui.game.titleData()), { hasLast: false, sound: 'on' }, '前回の設定がない');
   for (const text of ['{', '"x"', JSON.stringify(Object.assign({}, good, { gym: 'nope' }))]) {
     const p = load({ localStorage: memory({ [K]: text }) });
-    assert.deepEqual(plain(p.Dopa.ui.game.titleData()), { hasLast: false }, text);
+    assert.deepEqual(plain(p.Dopa.ui.game.titleData()), { hasLast: false, sound: 'on' }, text);
     assert.deepEqual(p.errors, []);
   }
   const ok = load({ localStorage: memory({ [K]: JSON.stringify(good) }) });
-  assert.deepEqual(plain(ok.Dopa.ui.game.titleData()), { hasLast: true });
+  assert.deepEqual(plain(ok.Dopa.ui.game.titleData()), { hasLast: true, sound: 'on' });
   // localStorage が使えない（取り出すだけで例外）
   const broken = load({
     get localStorage() {
       throw new Error('SecurityError');
     },
   });
-  assert.deepEqual(plain(broken.Dopa.ui.game.titleData()), { hasLast: false });
+  assert.deepEqual(plain(broken.Dopa.ui.game.titleData()), { hasLast: false, sound: 'on' });
   assert.deepEqual(broken.errors, []);
   assert.deepEqual(errors, []);
 });

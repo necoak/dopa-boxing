@@ -49,7 +49,7 @@
 //   - 上の帯は、段 rounds のあいだだけ試合前の値（fightResult.beforeFight。E35）で描き、data-band-before を立てる。決着を出す時
 //     （段 ko へ移る時・演出が終わる時）と、演出の途中で押した時（止まる画面は演出を終えた見た目に、ほかは進む前に）に view で
 //     描き直して外す。動きを減らす設定・setScale(0) は段 rounds がないので立たない。見本 fight:rounds は立ったまま（T-422。D-109）
-//   - アマの大会には演出を付けない（M4 では今のまま）。振動と音は T-403
+//   - アマの大会には演出を付けない（M4 では今のまま）。振動と音は T-403（下の【音と振動】）
 //
 // 【演出】王座戦の勝利と防衛の成功（M4 の T-407。企画書17節「王座戦」「防衛戦」・8節「王座戦の勝利で画面が光り」）
 //   - 王座戦の勝利（titleWon）は、決着のあとに段 belt（ベルトを巻く場面。光を含む。場面 belt）。防衛の成功（titleDefended）は、
@@ -62,6 +62,13 @@
 //   - 王座戦は止まる画面なので、場面の途中で押すと演出を終えた見た目にするだけ（次の1回で進む）。防衛戦は自動で進む画面なので、
 //     押すとすぐ次へ（1回だけ）。待ち時間 fight は段 defended が終わってから数える（王座戦は自動で進まない）
 //   - 帯は、決着を出す前の段（rounds）だけ試合前の値。決着のあとの段 ko・belt・defended は試合後の値（完了条件8。D-109・D-110）
+//
+// 【音と振動】（M4 の T-403。docs/api.md 9節「効果音と振動」。鳴らすかは Dopa.ui.sound が決める。見本では鳴らさない）
+//   - 進行が描いたプロの試合の演出で：ラウンドの行が出るたびに round（ダウンのある行は downOpp・downOwn）、決着が出る時に
+//     win・lose・draw（結果の箱の data-tone。KO勝ちは次の ko が決着の音）、KO勝ちの光で ko と振動 ko、ベルトの場面で belt と
+//     振動 title、防衛の場面で defended（fightCues。王座を失ったときは場面がないので決着の音だけ）
+//   - 演出のない描き方（動きを減らす設定・setScale(0)・アマの大会）は、描いたときに締めくくりの1音と振動を1回（settle）。
+//     王座に挑む試合で演出を途中で終えたときも、まだの締めくくりを1回。自動で進む試合で途中で押して進んだときは鳴らさない
 //
 // 言葉と数はイベント・view・config から取る（D-059。画面に言葉の表を持たない）。確率・判定・倍率・合計を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
@@ -369,8 +376,13 @@
       wrap.removeAttribute('style');
     }
 
-    // 進行が描いた画面の演出。長さが 0（動きを減らす設定・setScale(0)）なら演出を出さずに false
-    function play(done) {
+    // 進行が描いた画面の演出。長さが 0（動きを減らす設定・setScale(0)）なら演出を出さずに false。
+    // cue（省略可）は区切りごとに呼ぶ（T-403 の音と振動）：ラウンドの行が出るたびに cue('round', 出た行の数)、決着が出た時に
+    // cue('result')、KO の光で cue('ko')、王座戦の勝利・防衛の場面で cue('scene')
+    function play(done, cue) {
+      const say = (what, step) => {
+        if (typeof cue === 'function') cue(what, step);
+      };
       const roundMs = rows.length ? ui.timing.wait('round') : 0;
       const koMs = koWin ? ui.timing.wait('ko') : 0;
       const sceneMs = scene ? ui.timing.wait(scene.stage) : 0;
@@ -388,21 +400,38 @@
           }, ms)
         );
       };
+      // t の時（0 ならいま）に fn を呼ぶ
+      const when = (ms, fn) => {
+        if (ms > 0) at(ms, fn);
+        else fn();
+      };
       let t = 0;
       if (roundMs > 0) {
         show('rounds', 1);
-        for (let k = 2; k <= rows.length; k++) at((k - 1) * roundMs, () => show('rounds', k));
+        say('round', 1);
+        for (let k = 2; k <= rows.length; k++) {
+          at((k - 1) * roundMs, () => {
+            show('rounds', k);
+            say('round', k);
+          });
+        }
         t = rows.length * roundMs;
       }
+      // 決着が出る時（段 rounds が終わる時。続く段 ko・belt・defended か、演出の終わり）
+      when(t, () => say('result'));
       if (koMs > 0) {
-        if (t > 0) at(t, () => show('ko'));
-        else show('ko');
+        when(t, () => {
+          show('ko');
+          say('ko');
+        });
         t += koMs;
       }
       // 王座戦の勝利・防衛の成功の場面（T-407）は、決着（と KO の光）のあとの締めくくり（D-113）
       if (sceneMs > 0) {
-        if (t > 0) at(t, () => show(scene.stage));
-        else show(scene.stage);
+        when(t, () => {
+          show(scene.stage);
+          say('scene');
+        });
         t += sceneMs;
       }
       at(t, () => {
@@ -495,6 +524,57 @@
 
   const FX_DRAFT_STAGES = ['rounds', 'ko', 'belt', 'defended'];
 
+  // 効果音と振動（T-403。docs/api.md 9節「効果音と振動」）。鳴らすか・振動するかは Dopa.ui.sound が決める（設定・最初のタップ・端末）。
+  // 振動は KO勝ち（koWin。E34）と王座戦の勝利（titleWon。scene の段 belt）だけ。ゲームのルールは持たない
+  //   cue(what, step)：演出の区切り（fightFx の play が呼ぶ）。round：その行にダウンがあれば downOpp（相手が倒れた）か
+  //     downOwn（自分だけが倒れた）、なければ round。result：決着の音（結果の箱の data-tone の win・lose・draw。KO勝ちは
+  //     光の音 ko が決着の音なので鳴らさない）。ko：音 ko と振動 ko。scene：音 belt（と振動 title）か defended
+  //   settle()：演出のない描き方と、止まる画面で演出を途中で終えたとき。まだ鳴らしていない締めくくりのうち、いちばん大事な
+  //     1音（belt・defended > ko > 決着の音）と、まだの振動（title > ko）を1回
+  function fightCues(events, resultEl, koWin, scene) {
+    const rows = eventsOf(events, 'fightRound');
+    const won = !!scene && scene.stage === 'belt';
+    const tone = resultEl.getAttribute('data-tone');
+    const done = { result: false, ko: false, scene: false };
+    const play = (name) => {
+      if (ui.sound && name) ui.sound.play(name);
+    };
+    const shake = (name) => {
+      if (ui.sound && name) ui.sound.vibrate(name);
+    };
+    const toneSound = () => (koWin || TONE_SOUNDS.indexOf(tone) < 0 ? null : tone);
+
+    function cue(what, step) {
+      if (what === 'round') {
+        const r = rows[step - 1] || {};
+        play(r.opponent && r.opponent.down ? 'downOpp' : r.own && r.own.down ? 'downOwn' : 'round');
+      } else if (what === 'result') {
+        done.result = true;
+        play(toneSound());
+      } else if (what === 'ko') {
+        done.ko = true;
+        play('ko');
+        shake('ko');
+      } else if (what === 'scene' && scene) {
+        done.scene = true;
+        play(scene.stage);
+        if (won) shake('title');
+      }
+    }
+
+    function settle() {
+      const name = scene && !done.scene ? scene.stage : koWin && !done.ko ? 'ko' : !done.result ? toneSound() : null;
+      const buzz = won && !done.scene ? 'title' : koWin && !won && !done.ko ? 'ko' : null;
+      done.result = done.ko = done.scene = true;
+      play(name);
+      shake(buzz);
+    }
+
+    return { cue: cue, settle: settle };
+  }
+  // 決着の音の名前（結果の箱の data-tone と同じ名前）
+  const TONE_SOUNDS = ['win', 'lose', 'draw'];
+
   function render(root, data, ctx) {
     const el = ui.parts.el;
     const game = ui.game;
@@ -534,7 +614,9 @@
     // 演出（T-402）：プロの試合だけ（アマの大会は M4 では今のまま）。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
     // 王座戦の勝利・防衛の成功の場面（T-407）は、ラウンドの演出のあとに続ける
     const scene = amateur ? null : ceremony(view, config, started, data.events);
-    const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, isKoWin(config, amateur, result), setBand, scene);
+    const koWin = isKoWin(config, amateur, result);
+    const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand, scene);
+    const cues = fightCues(data.events, resultEl, koWin, scene);
     const fxDraft = data.draft && data.draft.fx;
     if (fx && fxDraft && FX_DRAFT_STAGES.indexOf(fxDraft.stage) >= 0) fx.show(fxDraft.stage, fxDraft.step);
 
@@ -556,6 +638,8 @@
     primary.addEventListener('click', () => {
       if (stop && fx && fx.running()) {
         fx.finish();
+        // 止まる画面で演出を終えたときは、まだ鳴らしていない締めくくりの音と振動を1回（T-403）
+        cues.settle();
         return;
       }
       go();
@@ -571,7 +655,9 @@
         cancel = ui.timing.after('fight', go);
       };
       const trigger = eventOf(data.events, 'fightRound') || eventOf(data.events, 'fightResult');
-      const played = !fxDraft && !!trigger && fx && fx.play(startWait);
+      const played = !fxDraft && !!trigger && fx && fx.play(startWait, cues.cue);
+      // 音と振動（T-403）：演出のない描き方（動きを減らす設定・setScale(0)・アマの大会）は、描いたときに締めくくりの1回
+      if (!played && !fxDraft && trigger) cues.settle();
       if (!played) startWait();
     }
   }

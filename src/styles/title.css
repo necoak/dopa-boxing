@@ -1,6 +1,7 @@
 /* タイトルの画面（T-201）。
    上にリングの絵とロゴ、下にボタン。主ボタン「はじめる」をいちばん下に置く（企画書 V1）。
    照明の当たったリングのキャンバスの白を基調に、赤コーナー・青コーナーをアクセントにする（企画書17節「色」）。
+   右上に「音と振動」の切り替え（T-403。主ボタンではない）。
    動きはない（見本は開くたびに同じ見た目。M4 で演出を足す）。 */
 
 .title {
@@ -11,6 +12,65 @@
   padding: 16px 20px 12px;
   /* 上からの照明 */
   background: radial-gradient(ellipse 80% 48% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
+}
+
+.title-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 音と振動の切り替え（T-403）。あり：赤の札、なし：灰色の札。押す場所は 44px 以上 */
+.title-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-min);
+  margin: -6px 0 0;
+  padding: 0 0 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.title-sound:active { background: var(--bg); }
+.title-sound:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.title-sound-icon {
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.title-sound-body { fill: var(--ink); }
+.title-sound-mark { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.title-sound[data-sound="off"] .title-sound-body { fill: var(--ink-weak); }
+.title-sound[data-sound="off"] .title-sound-mark { stroke: var(--ink-weak); }
+
+.title-sound-label { white-space: nowrap; }
+
+.title-sound-state {
+  min-width: 40px;
+  padding: 3px 8px;
+  border: 2px solid var(--red);
+  border-radius: 999px;
+  background: var(--red);
+  color: #ffffff;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.title-sound[data-sound="off"] .title-sound-state {
+  border-color: var(--line);
+  background: var(--canvas);
+  color: var(--ink-weak);
 }
 
 .title-hero {

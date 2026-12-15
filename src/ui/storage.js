@@ -8,7 +8,9 @@
 //   Dopa.ui.storage.remove(id) -> boolean                          その id の記録を消して書く。書けたら true
 //   Dopa.ui.storage.readLast() -> last | null                      dopaken.v1.last を読む（使うのは T-309）
 //   Dopa.ui.storage.writeLast(last) -> 'saved' | 'seed' | 'failed' dopaken.v1.last に書く（使うのは T-309）
-//   Dopa.ui.storage.create(backend, opts) -> 上の5つの口を持つ入れ物（テストと、ページの入れ物を作るため）
+//   Dopa.ui.storage.readSound() -> 'on' | 'off' | null             dopaken.v1.sound を読む（音と振動の設定。T-403。使うのは Dopa.ui.sound）
+//   Dopa.ui.storage.writeSound(value) -> 'saved' | 'seed' | 'failed' dopaken.v1.sound に書く（T-403）
+//   Dopa.ui.storage.create(backend, opts) -> 上の7つの口を持つ入れ物（テストと、ページの入れ物を作るため）
 //   Dopa.ui.storage.kind() -> 'local' | 'memory' | 'seed'          ページの入れ物がいま何を backend にしているか（D-089）
 //   Dopa.ui.storage.cleanLast(last) -> last | null                 last の形が正しければその写し、違えば null（T-309。
 //                                                                  readLast・writeLast と同じ検査。進行の game.beginLast が使う。読み書きはしない）
@@ -18,7 +20,7 @@
 //   - ?screen=・?preset=・?selftest のときは、そのページの中だけの入れ物（メモリ。閉じれば消える）を backend にする（'memory'）。
 //     ページの中の流れ（引退→保存→タイトルから名鑑・先輩選択に出る）はそのまま動き、本物の保存は読みも書きもしない
 //   - ?seed= のシードが使われるときは、本物を読まず（0人として遊ぶ。load は { records: [], broken: 0, ok: true }）、書かない
-//     （noSave。add・writeLast は 'seed'）。?screen= などが一緒でも同じ（'seed'）
+//     （noSave。add・writeLast・writeSound は 'seed'。readSound は null）。?screen= などが一緒でも同じ（'seed'）
 //   - ?seed= が付いていても整数として読めない（シードが使われない）ときは 'memory'（本物には触らない）
 //
 // backend：getItem・setItem・removeItem を持つもの（localStorage と同じ形）。null（や形の違うもの）なら「使えない」。
@@ -36,8 +38,11 @@
 //   - remove：load して、その id を除いた記録を書く。noSave でも消す（消すのはプレイヤーが名鑑で選んだこと）
 //   - readLast：JSON として読み、last の形が正しいときだけ返す（写し）。ほかは null
 //   - writeLast：noSave なら 'seed'。形が正しくなければ書かずに 'failed'
+//   - readSound：保存の中身は文字の 'on' か 'off'（JSON にしない）。それ以外（ない・ほかの値・使えない・例外）は null
+//     （Dopa.ui.sound は null なら config.sound.initial を使う。docs/api.md 8節「音と振動の設定」）
+//   - writeSound：noSave なら 'seed'。'on'・'off' でなければ書かずに 'failed'。書けたら 'saved'、使えない・例外なら 'failed'
 //   last の形：{ mode, name, style, weightClass, gym, seniors }（docs/api.md 8節。キーの正しさは config で見る）
-// キーの名前は config.storage（key・lastKey・backupKey）。
+// キーの名前は config.storage（key・lastKey・backupKey・soundKey）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -163,7 +168,39 @@
       }
     }
 
-    return { load: load, add: add, remove: remove, readLast: readLast, writeLast: writeLast, create: create };
+    // 音と振動の設定（T-403）。値は文字の 'on'・'off'（config.sound.states のキー）
+    const SOUND_VALUES = ['on', 'off'];
+
+    function readSound() {
+      try {
+        const got = read(keys().soundKey);
+        if (!got.ok || got.value === null) return null;
+        return SOUND_VALUES.indexOf(got.value) >= 0 ? got.value : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeSound(value) {
+      try {
+        if (noSave()) return 'seed';
+        if (SOUND_VALUES.indexOf(value) < 0) return 'failed';
+        return write(keys().soundKey, value) ? 'saved' : 'failed';
+      } catch (e) {
+        return 'failed';
+      }
+    }
+
+    return {
+      load: load,
+      add: add,
+      remove: remove,
+      readLast: readLast,
+      writeLast: writeLast,
+      readSound: readSound,
+      writeSound: writeSound,
+      create: create,
+    };
   }
 
   // ページの localStorage を backend にした入れ物。localStorage を取り出すこと自体も try/catch に包む

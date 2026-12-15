@@ -75,6 +75,12 @@
 //   - 見本は draft.fx（{ stage, step }）で、その段で止まった見た目を描く（時間で動かない。K3）。data-fx は立ったまま
 //   - 演出が終わった見た目は、演出のない描き方と同じ（F3）
 //
+// 【音】（M4 の T-403。docs/api.md 9節「効果音と振動」。鳴らすかは Dopa.ui.sound が決める。見本では鳴らさない）
+//   - 「スピン」を押したとき spin。進行が描いた止まったリールの演出で、ゾーンに入る光のとき zone、リールが1本止まるたびに
+//     止まり方の格の音（plain：reel、big：reelBig、huge：reelHuge、super：reelSuper）
+//   - 演出のない描き方（動きを減らす設定・setScale(0)）は、描いたときに1回だけ、いちばん格の大きい止まり方の音
+//     （ゾーンに入った期は先に zone）。演出の途中で押して先へ進んだときは、残りの音を鳴らさない
+//
 // 言葉と数は view・イベント・config から取る（D-059。画面に言葉の表を持たない）。確率・倍率・合計を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }（draft.stopped があれば止まったリールを見せているところ、
 // draft.detail があれば伸びの内訳を開いたところ）。
@@ -651,8 +657,12 @@
       wrap.removeAttribute('style');
     }
 
-    // 進行が描いた画面の演出。長さが 0（動きを減らす設定・setScale(0)）なら演出を出さずに false
-    function play(zoneFirst, done) {
+    // 進行が描いた画面の演出。長さが 0（動きを減らす設定・setScale(0)）なら演出を出さずに false。
+    // cue（省略可）は区切りごとに呼ぶ（T-403 の音）：ゾーンに入る光で cue('zone')、リールが1本止まるたびに cue('stop', そのリールのキー）
+    function play(zoneFirst, done, cue) {
+      const say = (what, key) => {
+        if (typeof cue === 'function') cue(what, key);
+      };
       const zoneMs = zoneFirst ? ui.timing.wait('zone') : 0;
       const reelsMs = ui.timing.wait('reels');
       if (!keys.length || (zoneMs <= 0 && reelsMs <= 0)) return false;
@@ -674,14 +684,20 @@
           }, ms)
         );
       };
-      if (zoneMs > 0) show('zone');
+      if (zoneMs > 0) {
+        show('zone');
+        say('zone');
+      }
       if (reelsMs > 0) {
         if (zoneMs > 0) at(zoneMs, () => show('reels', 0));
         else show('reels', 0);
         let t = 0;
         keys.forEach((key, i) => {
           t += weights[i];
-          at(zoneMs + t * beat, () => show('reels', i + 1));
+          at(zoneMs + t * beat, () => {
+            show('reels', i + 1);
+            say('stop', key);
+          });
         });
       }
       at(zoneMs + reelsMs, () => {
@@ -830,10 +846,11 @@
       else game.proceed(data);
     }
 
-    // スピン（1回だけ。rejected なら押し直せる）
+    // スピン（1回だけ。rejected なら押し直せる）。押したときの音 spin（T-403。鳴らすかは Dopa.ui.sound が決める）
     function spinNow() {
       if (done || !action || !wrap.isConnected) return;
       done = true;
+      sound('spin');
       const res = game.act(data, action, { screen: 'practice', draft: { stopped: true } });
       if (!res.ok) done = false;
     }
@@ -850,10 +867,28 @@
         if (done || !wrap.isConnected || !wrap.hasAttribute('data-auto')) return;
         cancel = ui.timing.after('practice', afterStop);
       };
-      const played = !fxDraft && fx && fx.play(!!eventOf(data.events, 'zoneEnter'), startWait);
+      const zoneIn = !!eventOf(data.events, 'zoneEnter');
+      // 音（T-403）：演出の区切りで鳴らす（ゾーンに入る光で zone、リールが1本止まるたびに、その止まり方の格の音）
+      const cue = (what, key) => sound(what === 'zone' ? 'zone' : REEL_SOUNDS[stopKind(config, spin.reels[key].tier)]);
+      const played = !fxDraft && fx && fx.play(zoneIn, startWait, cue);
+      // 演出のない描き方（動きを減らす設定・setScale(0)）は、描いたときに1回：いちばん格の大きい止まり方の音（とゾーンに入った期は zone）
+      if (!played && !fxDraft && fx && fx.keys.length) {
+        if (zoneIn) sound('zone');
+        const kinds = fx.keys.map((k) => stopKind(config, spin.reels[k].tier));
+        const top = STOP_ORDER.filter((k) => kinds.indexOf(k) >= 0)[0];
+        if (top) sound(REEL_SOUNDS[top]);
+      }
       if (!played) startWait();
     }
   }
+
+  // 効果音（T-403。docs/api.md 9節「効果音と振動」）。鳴らすかは Dopa.ui.sound が決める（設定・最初のタップ・端末）
+  function sound(name) {
+    if (ui.sound) ui.sound.play(name);
+  }
+  // 止まり方の格（stopKind）ごとの音の名前と、格の大きい順
+  const REEL_SOUNDS = { plain: 'reel', big: 'reelBig', huge: 'reelHuge', super: 'reelSuper' };
+  const STOP_ORDER = ['super', 'huge', 'big', 'plain'];
 
   ui.addScreen('practice', {
     data: ui.presets.defaultFor('practice'),

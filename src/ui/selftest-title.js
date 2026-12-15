@@ -41,6 +41,34 @@
     return { ok: true, detail: names.join('、') };
   }, { screen: 'title' });
 
+  // 音と振動の切り替え（T-403。docs/api.md 9節 title の目印）：ちょうど1つ。data-sound が data の sound と合い
+  // （見本 sound-off は 'off'、?screen=title の既定と見本 returning は config.sound.initial、?screen= なしの起動は Dopa.ui.sound.enabled()）、
+  // aria-pressed が合い、文字が config.sound の言葉（label と states）。主ボタンでも2回押しでもない
+  ui.registerSelfTest('タイトル：音と振動の切り替えが1つで、設定と合う', function (ctx) {
+    const config = Dopa.config;
+    if (!config || !config.sound || !config.sound.states) return 'Dopa.config.sound が読めません';
+    const toggles = ctx.root.querySelectorAll('[data-action="sound"]');
+    if (toggles.length !== 1) return '切り替え（data-action="sound"）が ' + toggles.length + '個あります';
+    const t = toggles[0];
+    if (t.tagName !== 'BUTTON') return '切り替えがボタンではありません: ' + t.tagName;
+    if (t.hasAttribute('data-primary')) return '切り替えが主ボタンになっています';
+    if (t.hasAttribute('data-confirm')) return '切り替えが2回押しになっています';
+    const p = ctx.params || {};
+    const noScreen = p.screen === null || p.screen === undefined;
+    let want;
+    if (p.preset === 'sound-off') want = 'off';
+    else if (noScreen) want = ui.sound && ui.sound.enabled() ? 'on' : 'off';
+    else want = config.sound.initial;
+    const got = t.getAttribute('data-sound');
+    if (got !== want) return 'data-sound が「' + got + '」で、data からは「' + want + '」';
+    const pressed = want === 'on' ? 'true' : 'false';
+    if (t.getAttribute('aria-pressed') !== pressed) return 'aria-pressed が「' + t.getAttribute('aria-pressed') + '」で、「' + pressed + '」のはず';
+    const text = label(t);
+    const wantText = config.sound.label + ' ' + config.sound.states[want];
+    if (text.replace(/\s+/g, '') !== wantText.replace(/\s+/g, '')) return '切り替えの文字が「' + text + '」で、config からは「' + wantText + '」';
+    return { ok: true, detail: got + '：' + text };
+  }, { screen: 'title' });
+
   // 版の表示が config と同じ（「ver 」＋ Dopa.config.version）
   ui.registerSelfTest('タイトル：版の表示が config と同じ', function (ctx) {
     const node = ctx.root.querySelector('[data-version]');

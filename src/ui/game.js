@@ -45,7 +45,8 @@
 //   Dopa.ui.game.lastOf(view)       その view から前回の設定（last の形）を作る（T-309。chooseGym のあとの view。作れなければ null）
 //   Dopa.ui.game.lastMarks(data)    その data の画面で「前回」の印を付けるカードのキーの配列（T-309。weightClass は階級のキー、
 //                                   seniors は先輩の id、gym はジムの種類のキー。data.last がない・ほかの局面なら []）
-//   Dopa.ui.game.titleData()        タイトルの data（{ hasLast }。Dopa.ui.storage.readLast() が読めたときだけ hasLast が真。T-309）
+//   Dopa.ui.game.titleData()        タイトルの data（{ hasLast, sound }。Dopa.ui.storage.readLast() が読めたときだけ hasLast が真。T-309。
+//                                   sound は音と振動の設定 'on'・'off'〔Dopa.ui.sound.enabled()。T-403〕）
 //   Dopa.ui.game.toTitle()          タイトルへ戻る（モード選択の「戻る」。エンジンの外へ出る）。前回の設定を読んで描く（titleData。T-309）
 //   Dopa.ui.game.openOutside(name, data)  エンジンの外の画面（選手名鑑 book。T-216。遊び方 howto。T-217）を開く（タイトルの「選手名鑑」「遊び方」）。
 //                                   data を省けば既定の状態（def.data）。渡せばそれで開く（T-302。タイトルの「選手名鑑」は保存を読んだ data）。
@@ -380,7 +381,8 @@
   }
 
   // タイトルの data（T-309）。前回の設定が読めたときだけ hasLast が真（ボタン「前回と同じ設定で」が出る）。
-  // 読む先は Dopa.ui.storage が URL で決める（?seed= のページは読まないので出ない。D-089）
+  // 読む先は Dopa.ui.storage が URL で決める（?seed= のページは読まないので出ない。D-089）。
+  // sound（T-403）は音と振動の設定 'on'・'off'（Dopa.ui.sound.enabled()。ページの中で1つ。読めなければ config.sound.initial）
   function titleData() {
     let has = false;
     try {
@@ -388,7 +390,13 @@
     } catch (e) {
       has = false;
     }
-    return { hasLast: has };
+    let sound = Dopa.config.sound.initial;
+    try {
+      if (ui.sound && typeof ui.sound.enabled === 'function') sound = ui.sound.enabled() ? 'on' : 'off';
+    } catch (e) {
+      sound = Dopa.config.sound.initial;
+    }
+    return { hasLast: has, sound: sound };
   }
 
   function toTitle() {
