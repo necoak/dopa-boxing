@@ -840,6 +840,12 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   line-height: 1.2;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  /* 押しっぱなし（T-404）：押し続けても、画面が動かず（スクロール・拡大）、長押しのメニューと文字の選択が出ない。
+     touch-action は押し始めの要素で決まるので、押しのあいだ画面が描き替わっても効いたまま */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .pr-spin span { white-space: nowrap; }

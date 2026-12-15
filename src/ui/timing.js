@@ -2,8 +2,12 @@
 // 画面の待ち時間（T-207）。タップなしで次へ進む画面の待ち時間を、ここ1か所にまとめる（M4 の演出の入口）。
 // ゲームの数値ではなく、見せ方の長さ（ミリ秒）。ゲームのルールは持たない。DOM に触らない（node からも読める）。
 //
-//   Dopa.ui.timing.wait(name)        その場面の待ち時間（ミリ秒。下の表 × 倍率）。知らない名前は例外
-//   Dopa.ui.timing.after(name, fn)   待ち時間のあとに fn を1回呼ぶ。戻り値は取り消しの関数（呼ぶと fn は呼ばれない）
+//   Dopa.ui.timing.wait(name, opts)  その場面の待ち時間（ミリ秒。下の表 × 倍率）。知らない名前は例外。
+//                                    opts（省略可。T-404）が { hold: true } で、場面が HOLD_SCENES にあれば HOLD_RATE もかける
+//   Dopa.ui.timing.after(name, fn, opts)  待ち時間のあとに fn を1回呼ぶ。戻り値は取り消しの関数（呼ぶと fn は呼ばれない）。
+//                                    opts は wait と同じ（T-404）
+//   Dopa.ui.timing.HOLD_RATE         押しっぱなし（Dopa.ui.game.holding()）のあいだの待ち時間の倍率 0.5（D-100 (4)。T-404）
+//   Dopa.ui.timing.holdNames()       HOLD_RATE をかける場面の名前の一覧（T-404）
 //   Dopa.ui.timing.setScale(k)       待ち時間の倍率（既定 1）。テストで短くする口（0 で、次の一巡りですぐ）。
 //                                    e2e は page.evaluate(() => Dopa.ui.timing.setScale(0)) のように使う
 //   Dopa.ui.timing.scale()           いまの倍率
@@ -31,6 +35,12 @@
 //   defended : 防衛に成功した期（titleDefended）の、防衛の演出（T-407）。決着のあと（KO勝ちなら光 ko のあと）に出す。
 //              試合の待ち時間 fight は、このあとに数える
 //   演出の場面は、動きを減らす設定では 0（演出を出さず、止まり終えた見た目をすぐ描く）
+//
+// 押しっぱなし（T-404。docs/api.md 9節「押しっぱなし」。D-100 (4)・D-107・D-108・D-114）：「スピン」を押し続けているあいだ、
+// 呼ぶ側は wait(name, { hold: Dopa.ui.game.holding() }) で長さを聞く。HOLD_RATE をかけるかは、ここの HOLD_SCENES だけで決める
+// （押しっぱなしの道の待ち時間 practice・fight と、同じ道の演出 reels・zone・round・ko・belt・defended）。
+// 序列の発表 gymrank は読む文があるので、押しっぱなしでも半分にしない（動きを減らす設定で短くしないのと同じ考え）。
+// 倍率（setScale）と動きを減らす設定の値には、そのうえで HOLD_RATE をかける（0 は 0 のまま）
 //
 // 動きを減らす設定のときは、REDUCED に値のある場面だけ短くする（T-208 の完了条件7。企画書「prefers-reduced-motion の
 // ときは演出を短くする」）。序列の発表は読む文があるので短くしない。試合（T-211）は短くする。倍率（setScale）は、どちらの値にもかける。
@@ -66,6 +76,10 @@
     defended: 0,
   };
 
+  // 押しっぱなしのあいだの倍率と、それをかける場面（T-404）
+  const HOLD_RATE = 0.5;
+  const HOLD_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended'];
+
   // 場面 reels の中の拍の重み（1本が止まるまでの拍の数。見せ方の比で、ゲームの数値ではない）。
   // plain：特大より下の役、huge：特大以上（config.reel.hugeTierFrom 以上）の役。特大以上は1拍溜めてから止める
   const REEL_BEATS = {
@@ -83,19 +97,20 @@
 
   let factor = 1;
 
-  function wait(name) {
+  function wait(name, opts) {
     if (!Object.prototype.hasOwnProperty.call(WAITS, name)) throw new Error('timing: 知らない場面です: ' + name);
     const base = reduced() && Object.prototype.hasOwnProperty.call(REDUCED, name) ? REDUCED[name] : WAITS[name];
-    return base * factor;
+    const hold = !!(opts && opts.hold) && HOLD_SCENES.indexOf(name) >= 0;
+    return base * factor * (hold ? HOLD_RATE : 1);
   }
 
-  function after(name, fn) {
+  function after(name, fn, opts) {
     let done = false;
     const id = global.setTimeout(() => {
       if (done) return;
       done = true;
       fn();
-    }, wait(name));
+    }, wait(name, opts));
     return function cancel() {
       if (done) return;
       done = true;
@@ -126,5 +141,7 @@
     reduced: reduced,
     table: table,
     reelBeats: () => ({ plain: REEL_BEATS.plain, huge: REEL_BEATS.huge }),
+    HOLD_RATE: HOLD_RATE,
+    holdNames: () => HOLD_SCENES.slice(),
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

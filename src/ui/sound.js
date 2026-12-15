@@ -339,6 +339,15 @@
       };
       global.addEventListener('pointerdown', mark, true);
       global.addEventListener('keydown', mark, true);
+      // 指を離したときも起こす（T-404）。タッチでは押し始め（pointerdown）はブラウザの「操作」に数えられず、離したとき
+      // （pointerup・touchend・click）に数えられる。iPhone などは、止まった AudioContext をそのときにしか起こせない。
+      // 「スピン」を押し始めで回すようになったので、押し始めで作った AudioContext をここで起こす（作らない。起こすだけ）
+      const lift = () => {
+        if (setting !== 'off') wake();
+      };
+      global.addEventListener('pointerup', lift, true);
+      global.addEventListener('touchend', lift, true);
+      global.addEventListener('click', lift, true);
     }
   } catch (e) {
     // 目印が付けられなくても遊べる（音は鳴らないまま）

@@ -50,6 +50,13 @@
 //   - 試合のある期（その期のイベントに fightStarted がある。T-211）は、止まったリールのあと、本来の局面の画面の前に
 //     game.proceed(data, { screen: 'fight' }) で試合の画面（fight）を挟む。fight から先（次の期の practice か止まる画面）は
 //     fight が進める（src/ui/screen-fight.js）。試合のない期（fightStarted がない。noFight の期）は fight を出さない
+//   - 押した瞬間に回す（T-404）：スピンの前の「スピン」は押し始め（pointerdown。マウスは左ボタン）で回す。この押しのあとの click は
+//     進行が飲む（game.grip。1回押して離すのは今と同じ1期。二重に回らない）。キーボードとプログラムの click() は click で回す
+//   - 押しっぱなし（T-404。docs/api.md 9節「押しっぱなし」）：進行が描いた練習で押し始めたら、game.holding() が真のあいだ、
+//     止まったリール → 試合（王座に挑むもの以外）→ 序列の発表 → 次の期の練習、とタップなしで進み、次の期の練習に着いたら
+//     描き終えてから続けて回す（data-auto を立てる）。待ち時間 practice とリールの演出 zone・reels の長さは
+//     timing.wait(name, { hold: game.holding() })（半分にする場面は timing の HOLD_SCENES が決める）。止まる局面と王座に挑む試合では
+//     進行が止める。離すと、いまの期の寄り道は今のまま続き、次の期の練習は「スピン」の前で止まる。?screen= の見本では始めない（K3）
 //   - 「自分でやめる」（T-209）：1回目で構える（data-armed。文字が「本当にやめる」に替わる。幅と高さは変えない）。
 //     構えたままもう一度押すと game.act(data, quit) で引退し、結果カード（T-215 までは「準備中」）へ進む。
 //     スピンと同じく1回だけ（押したあとに二重に進まない）
@@ -663,8 +670,10 @@
       const say = (what, key) => {
         if (typeof cue === 'function') cue(what, key);
       };
-      const zoneMs = zoneFirst ? ui.timing.wait('zone') : 0;
-      const reelsMs = ui.timing.wait('reels');
+      // 押しっぱなし（T-404）のあいだは、演出の長さにも HOLD_RATE（かける場面は timing が決める）
+      const opts = { hold: ui.game.holding() };
+      const zoneMs = zoneFirst ? ui.timing.wait('zone', opts) : 0;
+      const reelsMs = ui.timing.wait('reels', opts);
       if (!keys.length || (zoneMs <= 0 && reelsMs <= 0)) return false;
       const beats = ui.timing.reelBeats();
       const weights = keys.map((k) => (isHuge(k) ? beats.huge : beats.plain));
@@ -855,9 +864,29 @@
       if (!res.ok) done = false;
     }
 
-    primary.addEventListener('click', stopped ? afterStop : spinNow);
+    if (stopped) primary.addEventListener('click', afterStop);
+    else {
+      // 押した瞬間に回す（T-404）：押し始め（pointerdown。マウスは左ボタンだけ）で回す。この押しのあとの click は進行が飲む
+      // （game.grip。二重に回らない）。進行が描いた練習なら、押しっぱなしを始める。click はキーボードとプログラムの押し方のため
+      primary.addEventListener('pointerdown', (ev) => {
+        if (ev && ev.pointerType === 'mouse' && ev.button !== 0) return;
+        if (done || !action || !wrap.isConnected) return;
+        game.grip(ev, primary, game.live(data));
+        spinNow();
+      });
+      primary.addEventListener('click', spinNow);
+    }
     root.appendChild(wrap);
     fitToScreen(wrap);
+
+    // 押しっぱなし（T-404）：進行が描いた次の期の練習に着いたら、タップなしで続けて回す（描き終えてから。離していたら回さない）
+    if (!stopped && action && game.live(data) && game.holding()) {
+      wrap.setAttribute('data-auto', '');
+      Promise.resolve().then(() => {
+        if (game.holding() && wrap.isConnected) spinNow();
+        else wrap.removeAttribute('data-auto');
+      });
+    }
 
     // 止まったリールを見せたら、タップなしで次へ（進行で来たときだけ。?screen= で開いた見本は止まったまま）。
     // リールの演出（T-401）があるときは、演出が終わってから待ち時間 practice を数える（data-auto は最初から立てる）
@@ -865,7 +894,7 @@
       wrap.setAttribute('data-auto', '');
       const startWait = () => {
         if (done || !wrap.isConnected || !wrap.hasAttribute('data-auto')) return;
-        cancel = ui.timing.after('practice', afterStop);
+        cancel = ui.timing.after('practice', afterStop, { hold: game.holding() });
       };
       const zoneIn = !!eventOf(data.events, 'zoneEnter');
       // 音（T-403）：演出の区切りで鳴らす（ゾーンに入る光で zone、リールが1本止まるたびに、その止まり方の格の音）

@@ -310,6 +310,20 @@
     return { ok: true, detail: (stopped ? '止まったリール' : 'スピンの前') + '・待ち時間 ' + ui.timing.wait('practice') + 'ms（進行で来たときだけ）' };
   }, { screen: 'practice' });
 
+  // 押しっぱなし（T-404。docs/api.md 9節「押しっぱなし」）：「スピン」を押し続けても長押しのメニュー・文字の選択・画面の動き
+  // （スクロール・拡大）が起きない形（touch-action: none・user-select: none）。?screen= で直接開いた見本では押しっぱなしにならない（K3）
+  ui.registerSelfTest('練習：スピンを押し続けられる（長押しのメニュー・文字の選択が出ない。T-404）', function (ctx) {
+    const spin = q(ctx.root, '[data-primary][data-action="spin"]');
+    if (!spin) return '「スピン」がありません';
+    const cs = global.getComputedStyle(spin);
+    if (cs.touchAction !== 'none') return 'touch-action が ' + cs.touchAction;
+    const select = cs.userSelect || cs.webkitUserSelect;
+    if (select !== 'none') return 'user-select が ' + select;
+    if (typeof ui.game.holding !== 'function') return 'game.holding がありません';
+    if (ctx.params && ctx.params.screen === 'practice' && ui.game.holding()) return '直接開いたのに押しっぱなしになっています';
+    return { ok: true, detail: 'touch-action none・user-select none・押しっぱなしの倍率 ' + ui.timing.HOLD_RATE + '（' + ui.timing.holdNames().join('・') + '）' };
+  }, { screen: 'practice' });
+
   // ---- T-209 ----
 
   // 帯の状態：KO・ランカーの順位・連勝・王座名（階級名つき）と通算の防衛の回数が帯の値（ふだんは view。試合のある期の止まったリールでは

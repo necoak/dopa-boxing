@@ -383,9 +383,11 @@
       const say = (what, step) => {
         if (typeof cue === 'function') cue(what, step);
       };
-      const roundMs = rows.length ? ui.timing.wait('round') : 0;
-      const koMs = koWin ? ui.timing.wait('ko') : 0;
-      const sceneMs = scene ? ui.timing.wait(scene.stage) : 0;
+      // 押しっぱなし（T-404）のあいだは、演出の長さにも HOLD_RATE（かける場面は timing が決める。王座に挑む試合も、描くあいだは押しっぱなし）
+      const opts = { hold: ui.game.holding() };
+      const roundMs = rows.length ? ui.timing.wait('round', opts) : 0;
+      const koMs = koWin ? ui.timing.wait('ko', opts) : 0;
+      const sceneMs = scene ? ui.timing.wait(scene.stage, opts) : 0;
       if (roundMs <= 0 && koMs <= 0 && sceneMs <= 0) return false;
       running = true;
       wrap.setAttribute('data-fx-live', '');
@@ -652,7 +654,7 @@
       if (!stop) wrap.setAttribute('data-auto', '');
       const startWait = () => {
         if (stop || done || !wrap.isConnected) return;
-        cancel = ui.timing.after('fight', go);
+        cancel = ui.timing.after('fight', go, { hold: game.holding() });
       };
       const trigger = eventOf(data.events, 'fightRound') || eventOf(data.events, 'fightResult');
       const played = !fxDraft && !!trigger && fx && fx.play(startWait, cues.cue);

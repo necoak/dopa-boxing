@@ -56,6 +56,9 @@
 //   Dopa.ui.game.current()          最後に frame で作った data（検査用）
 //   Dopa.ui.game.live(data)         進行が画面を移して描いた data か（act・begin で来た画面。T-207）。?screen= で直接開いた
 //                                   画面の data と見本は false。タップなしで次へ進む画面（gymrank）は、これが真のときだけ進む（K3）
+//   Dopa.ui.game.holding()          練習の「スピン」が押しっぱなしになっているか（T-404。下の「押しっぱなし」）
+//   Dopa.ui.game.grip(ev, node, on) 練習の「スピン」の押し始め（pointerdown）で呼ぶ（T-404）。この押しの click を飲む印を立て、
+//                                   on が真なら押しっぱなしを始める（node はその「スピン」。指が離れたかを node と window で見る）
 //   Dopa.ui.game.memo(name)         画面だけが持つ入力の控え（name ごとの素のオブジェクト。T-204）。
 //                                   エンジンの状態に入らない入力（選手作成の入力欄の名前・スタイルなど）を、「戻る」で
 //                                   戻ってきたときに出し直すために使う。begin と toTitle で空に戻る（新しいゲームは空から）
@@ -71,6 +74,23 @@
 // ドクターストップの寄り道（practice → fight → injury）を挟んでも、局面に着いた act のあとで保存し、proceed は保存しない
 // （saveStatus を持ち越すだけ）。?screen= で開いた見本と既定の状態（live でない data）から局面 result に着いた操作では保存しない。
 // 同じ id は Dopa.ui.storage.add が二重に保存しない。localStorage には触らない（触るのは Dopa.ui.storage だけ）。
+//
+// 押しっぱなし（T-404。docs/api.md 9節「押しっぱなし」。企画書17節・V2。D-100 (4)）：
+// - 練習の「スピン」は押し始め（pointerdown）で回す（screen-practice.js）。そのとき grip(ev, node, on) を呼ぶ。on（進行が描いた
+//   練習〔game.live〕のとき真）なら押しっぱなしを始め、holding() が真になる。押しっぱなしのあいだ、自動で進む画面（止まったリール・
+//   王座に挑むもの以外の試合・序列の発表）は待ち時間と演出の長さを Dopa.ui.timing.wait(name, { hold: holding() }) で聞き、
+//   次の期の練習に着いたら練習の画面が続けて回す。どの場面を半分にするかは timing の HOLD_SCENES だけが決める
+// - 止まる：go で描いた画面が、押しっぱなしの道（HOLD_SCREENS：practice・fight・gymrank）にないとき、または画面の入れ物
+//   （#app の直下）に data-stop が立っているとき（王座に挑む試合）、押しっぱなしを止める（halted。holding() は偽。指を離すまで
+//   止まったまま。もう一度押すまで、次の期の練習で回らない）。王座に挑む試合は、描くあいだ（演出の長さを聞くとき）は holding() が真
+// - 離す：その押しの pointerup・pointercancel（window と押した node の両方で見る。押した node が画面から外れても、
+//   iPhone などはその node にだけ届くことがあるため。touchend・touchcancel も同じ）、指が押し始めの「スピン」の枠の外へ出る、
+//   ページが隠れる（visibilitychange）・フォーカスを失う（blur）、begin・toTitle・openOutside で、押しっぱなしは終わる
+// - 押したことにしない：grip を呼んだ押しのあとは、次の pointerdown・keydown まで、本物の click（isTrusted）を1回飲む
+//   （window の capture で止める）。押し始めで回したあとの click が、描き直した画面（止まったリールの「スピン」や、止まる画面の
+//   ボタン）を押したことにならない。プログラムの click()（isTrusted が偽）は飲まない
+// - 押しっぱなしのあいだは、長押しのメニュー（contextmenu）と文字の選択（selectstart）を止める。CSS は .pr-spin の
+//   touch-action・user-select・-webkit-touch-callout（src/styles/practice.css）
 //
 // 前回の設定を書く時（T-309。docs/api.md 8節「前回の設定を書く時」）：chooseGym が通った act のあと1回（ゲームを始めたとき）、
 // かける前の data が game.live のときだけ、その時の view から作った last（lastOf）を Dopa.ui.storage.writeLast に渡す。
@@ -118,6 +138,13 @@
   const moved = new WeakSet();
   // 画面だけが持つ入力の控え（memo）。begin・toTitle で空に戻す
   let memos = Object.create(null);
+
+  // 押しっぱなし（T-404）。続けて進む道の画面（ここにない画面を描いたら止まる）
+  const HOLD_SCREENS = ['practice', 'fight', 'gymrank'];
+  // いまの押しっぱなし { id: pointerId, node, rect, halted, off }。なければ null
+  let hold = null;
+  // grip を呼んだ押しの click を飲むか（次の pointerdown・keydown で下ろす）
+  let swallow = false;
 
   function engine() {
     return Dopa.engine;
@@ -196,9 +223,128 @@
     if (!(opts && opts.screen) && state.phase === 'result' && honorable(events) && ui.hasScreen(HONOR)) name = HONOR;
     // どの局面にも画面がある（T-217）。ないのは作りの誤り（局面の表と画面の登録が食い違っている）
     if (!name || !ui.hasScreen(name)) throw new Error('局面に画面がありません: ' + state.phase);
-    clearMarks(doc.getElementById('app'));
+    const root = doc.getElementById('app');
+    clearMarks(root);
     ui.show(name, data, null);
+    haltIfStop(name, root);
     return data;
+  }
+
+  // ---- 押しっぱなし（T-404。上の説明） ----
+
+  function holding() {
+    return !!hold && !hold.halted;
+  }
+
+  // 描いた画面が押しっぱなしの道にない（止まる局面）か、王座に挑む試合（入れ物の data-stop）なら止める
+  function haltIfStop(name, root) {
+    if (!hold || hold.halted) return;
+    const top = root && root.firstElementChild;
+    if (HOLD_SCREENS.indexOf(name) < 0 || (top && top.hasAttribute('data-stop'))) hold.halted = true;
+  }
+
+  // 押しっぱなしを終える（指を離した・外へ出た・ページが隠れた・画面の外へ出た）。飲む印（swallow）は残す
+  function release() {
+    if (!hold) return;
+    const h = hold;
+    hold = null;
+    if (h.off) h.off();
+  }
+
+  // 指が押し始めの「スピン」の枠の外にあるか
+  function outside(h, ev) {
+    const r = h.rect;
+    if (!r || typeof ev.clientX !== 'number' || typeof ev.clientY !== 'number') return false;
+    return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+  }
+
+  // その押しの事か（pointerId が同じ。pointerId のない事〔touchend・touchcancel〕は、押した node に来たものだけを受けるので同じとみなす）
+  function samePointer(h, ev) {
+    return !ev || typeof ev.pointerId !== 'number' || ev.pointerId === h.id;
+  }
+
+  function grip(ev, node, on) {
+    swallow = true;
+    release();
+    if (!on || !node) return false;
+    const h = { id: ev && typeof ev.pointerId === 'number' ? ev.pointerId : null, node: node, rect: null, halted: false, off: null };
+    try {
+      h.rect = node.getBoundingClientRect();
+    } catch (e) {
+      h.rect = null;
+    }
+    const end = (ev) => {
+      if (hold === h && samePointer(h, ev)) release();
+    };
+    const move = (ev) => {
+      if (hold === h && samePointer(h, ev) && outside(h, ev)) release();
+    };
+    const types = { pointerup: end, pointercancel: end, touchend: end, touchcancel: end, pointermove: move };
+    for (const t of Object.keys(types)) node.addEventListener(t, types[t]);
+    h.off = () => {
+      for (const t of Object.keys(types)) node.removeEventListener(t, types[t]);
+    };
+    hold = h;
+    return true;
+  }
+
+  // window で見るもの（読み込みのときに1回だけ付ける）
+  function watchPage() {
+    if (typeof global.addEventListener !== 'function') return;
+    const opts = true; // capture
+    global.addEventListener(
+      'pointerdown',
+      () => {
+        swallow = false;
+      },
+      opts
+    );
+    global.addEventListener(
+      'keydown',
+      () => {
+        swallow = false;
+      },
+      opts
+    );
+    global.addEventListener(
+      'click',
+      (ev) => {
+        if (!swallow || !ev || !ev.isTrusted) return;
+        swallow = false;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      },
+      opts
+    );
+    const end = (ev) => {
+      if (hold && samePointer(hold, ev)) release();
+    };
+    global.addEventListener('pointerup', end, opts);
+    global.addEventListener('pointercancel', end, opts);
+    global.addEventListener(
+      'pointermove',
+      (ev) => {
+        if (hold && samePointer(hold, ev) && outside(hold, ev)) release();
+      },
+      opts
+    );
+    global.addEventListener('blur', () => release());
+    if (doc && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('visibilitychange', () => {
+        if (doc.visibilityState === 'hidden') release();
+      });
+    }
+    // 押しっぱなしのあいだは、長押しのメニューと文字の選択を出さない
+    const quiet = (ev) => {
+      if (hold && ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    };
+    global.addEventListener('contextmenu', quiet, opts);
+    global.addEventListener('selectstart', quiet, opts);
+  }
+  try {
+    watchPage();
+  } catch (e) {
+    // 付けられなくても遊べる（押しっぱなしにならないだけ）
   }
 
   function find(data, test) {
@@ -342,6 +488,7 @@
 
   // 新しいゲームを作って最初の局面（mode）の画面へ。保存した選手を create の saved と data.saved に渡す（T-302）
   function begin() {
+    release();
     memos = Object.create(null);
     const saved = savedRecords();
     return go(engine().create({ seed: seedFor(false), saved: saved }), [], { saved: saved });
@@ -372,6 +519,7 @@
       events = res.events;
     }
     if (state.phase !== 'created') return begin();
+    release();
     memos = Object.create(null);
     // 抽選の結果から「戻る」で選手作成へ戻ったとき、前回の名前とスタイルを出し直す（screen-create.js の控え）
     const create = memo('create');
@@ -400,6 +548,7 @@
   }
 
   function toTitle() {
+    release();
     last = null;
     memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
@@ -411,6 +560,7 @@
   // data を省けば既定の状態（def.data。?screen=book と同じ0人）、渡せばそれで開く（T-302。タイトルの「選手名鑑」は保存を読んだ data）。
   // toTitle と同じく、エンジンの状態を手放し、起動が立てた目印（見本・知らない画面）を外してから開く
   function openOutside(name, data) {
+    release();
     last = null;
     memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
@@ -443,5 +593,7 @@
     current: () => last,
     live: (data) => !!data && typeof data === 'object' && moved.has(data),
     memo: memo,
+    holding: holding,
+    grip: grip,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

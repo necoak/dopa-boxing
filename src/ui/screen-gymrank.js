@@ -89,7 +89,8 @@
     // タップなしで次へ（進行で来たときだけ。?screen= で開いた画面と見本は止まったまま）
     if (next && game.live(data)) {
       wrap.setAttribute('data-auto', '');
-      cancel = ui.timing.after('gymrank', go);
+      // 押しっぱなし（T-404）でも続けて進む。待ち時間を半分にするかは timing が決める（gymrank は読む文があるので半分にしない）
+      cancel = ui.timing.after('gymrank', go, { hold: game.holding() });
     }
   }
 
