@@ -43,6 +43,8 @@
 //     （setScale(0) で描いたものと同じ .fi）にして data-fx を外すだけで画面は移らず、待っても動かず、次の1回で進む
 // (3) fx fight off：動きを減らす設定と setScale(0) では data-fx が一度も立たず、どちらも同じ .fi
 // (4) fx presets：fight:rounds・fight:ko-win は data-fx が段の名前のまま動かない（data-fx-live・data-auto なし）。ほかの fight の見本には立たない
+//
+// T-422 試合の演出のあいだ、帯を試合前の値で描く（fx fight band ...。T-402 の節の終わり。くわしくはその節の頭のコメント）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, guard, loadTargets, waitReady } from './support.mjs';
@@ -74,6 +76,7 @@ async function open(app, browser, query) {
 // zone：ゾーンに入る期（zoneEnter）
 // koWin・decision：王座に挑まないプロの試合（fightStarted に opponent があり、kind が config.career.titles の fight でない）で、
 //   ラウンドが2つ以上あり、fightResult.result の config.fight.results の行が KO勝ち（ko が真で outcome が win）・判定勝ち（ko が偽で win）の期
+// titleWin：王座に挑む試合（kind が config.career.titles の fight）で、ラウンドが2つ以上あり、outcome が win の期（T-422）
 // 主ボタンだけを押して、狙った期のスピンの前（practice の ready）まで進む。待ち時間0（setScale(0)）で、自動で進む所は待つ
 const walkTo = (browser, want, max) => browser.evaluate(async ({ want, max }) => {
   const D = globalThis.Dopa;
@@ -108,6 +111,16 @@ const walkTo = (browser, want, max) => browser.evaluate(async ({ want, max }) =>
   };
   PRED.koWin = (evs) => proFight(evs, true);
   PRED.decision = (evs) => proFight(evs, false);
+  // titleWin（T-422 の検証の回で足した）：王座に挑む試合（kind が config.career.titles の fight）で、ラウンドが2つ以上あり、勝つ期
+  PRED.titleWin = (evs) => {
+    const s = evs.find((e) => e.type === 'fightStarted');
+    const r = evs.find((e) => e.type === 'fightResult');
+    if (!s || !r || !s.opponent) return false;
+    if (!D.config.career.titles.some((t) => t.fight === s.kind)) return false;
+    if (evs.filter((e) => e.type === 'fightRound').length < 2) return false;
+    const row = D.config.fight.results.find((x) => x.key === r.result);
+    return !!row && row.outcome === 'win';
+  };
   D.ui.timing.setScale(0);
   const app = document.getElementById('app');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -917,5 +930,376 @@ test('fx fight off', async ({ app, browser }) => {
     await browser.emulateMedia({ reducedMotion: 'reduce' });
     expect.soft(!!htmls.reduce && htmls.reduce === htmls.scale0, `${label}：動きを減らす設定と setScale(0) の .fi が違う`).toBe(true);
   }
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// ================================================================================================
+// T-422 試合の演出のあいだ、帯を試合前の値で描く（D-109・D-110。docs/backlog.md M4 の T-422 の完了条件1〜6、docs/api.md 7節 E35）
+// ================================================================================================
+// (1) fx fight band decision・fx fight band ko-win：シード1のタイトルから主ボタンだけで歩き、王座に挑まないプロの試合の判定勝ち・KO勝ちの期
+//     （fx fight decision・ko-win と同じ期）を演出が動く設定（倍率1）でスピンする。戦績が試合の前と後で違うこと（前提）を確かめ、
+//     fight の段 rounds（data-fx="rounds"）のあいだは帯に data-band-before があり、戦績・KO の数・順位の札・距離の段階が
+//     fightResult.beforeFight（E35）の値、段 ko と演出の終わりのあとは data-band-before がなく view（試合のあと）の値。
+//     帯の値は試合前 → 試合後の1回だけ変わり、戻らない。fight の外（practice など）に data-band-before は立たない
+// (2) fx fight band title-win：王座に挑む試合（config.career.titles の fight）で勝つ期。シードは node tests/e2e/seeds/search.mjs の
+//     「寄り道できるシード」の retire（勇退）の列の先頭のシード1（retire は王座を持って titlechoice に着いたときだけできるので、その列の
+//     シードは主ボタンだけの道で王座に挑んで勝つ。シード1は T-402 の FIGHT_FROM と同じで、最初の王座戦〔国内王座〕が22期目・
+//     主ボタン39回目の7回戦の TKO勝ち。試合の前は1位〔順位の札〕・指名挑戦者、あとは王座あり〔順位の札なし〕・王者。T-422 の検証の回で
+//     確かめた）。段 rounds のあいだ data-distance が試合前の段階で「王者」（view の段階）でなく、順位の札も試合前のまま、
+//     決着のあと（段 ko・演出の終わり）は view の値（「王者」、順位の札なし）。止まる画面なので、演出が終わっても画面は移らない
+// (3) fx fight band tap：演出の途中で押したとき。王座に挑む試合（見本 fight:title-win の data を進行で描く）は、段 rounds の途中で押すと
+//     data-fx と一緒に data-band-before が外れて帯が試合後の値になり、画面は移らず、待っても戻らない。自動で進む試合（見本 fight の
+//     data）は、段 rounds の途中で押すと次の画面へ移り、移る前の fight（外れた .fi）の帯はもう試合後の値で data-band-before がない
+// (3) fx fight band off：動きを減らす設定と setScale(0) では、進行が描いた試合でも data-band-before が一度も立たず、帯は試合後の値
+// (4) fx fight band presets：?screen=fight&preset=rounds は帯に data-band-before が立ったまま（試合前の値。演出と待ち時間を全部過ぎても
+//     変わらない）。ほかの fight の見本には立たない（帯は view の値）
+// (5) いまの flow・fx のテストは変えずに通す（walkTo に王座に挑んで勝つ期の探し方 titleWin を足しただけ。ほかの探し方は変えていない）
+
+// 帯の値の見方（テストの側で書く。画面の言葉の表を写さない）：戦績・KO は文の中の数だけ、順位は data-ranking、距離の段階は文
+// 帯の値（beforeFight か view の career・progress）から、帯に出るはずのものを作る。順位の札は「ランカーで王座がないとき」、
+// KO の数は「勝ちがあるとき」（docs/api.md 9節の fight の目印・企画書8節）
+function bandWant(v) {
+  const c = (v && v.career) || {};
+  const r = c.record || {};
+  return {
+    record: [r.w || 0, r.l || 0, r.d || 0],
+    ko: r.w ? [r.ko || 0] : null,
+    ranking: c.ranked && !c.title && c.ranking > 0 ? c.ranking : null,
+    distance: (v && v.progress && v.progress.stage) || null,
+  };
+}
+const bandVals = (b) => (b ? { record: b.record, ko: b.ko, ranking: b.ranking, distance: b.distance } : null);
+
+// 帯の移り変わりを、ページの中で時刻つきで全部記録し始める（recordFight と同じ作り。window.__dopaBand に書く）。
+// first が偽なら、いまの画面を記録せず、次に #app が変わったときから記録する
+const recordBand = (browser, { first = true } = {}) => browser.evaluate((first) => {
+  const D = globalThis.Dopa;
+  const app = document.getElementById('app');
+  const nums = (n) => (n ? (n.textContent.match(/\d+/g) || []).map(Number) : null);
+  // root の中の帯を読む（root は .fi。外れた .fi でも読める）
+  const bandOf = (root) => {
+    const all = root.querySelectorAll('[data-band]');
+    if (all.length !== 1) return { count: all.length };
+    const n = all[0];
+    const rk = n.querySelector('[data-ranking]');
+    const dist = n.querySelector('[data-distance]');
+    return {
+      count: 1,
+      before: n.hasAttribute('data-band-before'),
+      record: nums(n.querySelector('[data-record]')),
+      ko: nums(n.querySelector('[data-ko]')),
+      ranking: rk ? Number(rk.getAttribute('data-ranking')) : null,
+      rankingText: nums(rk),
+      distance: dist ? dist.textContent : null,
+    };
+  };
+  window.__bandOf = bandOf;
+  const log = [];
+  const t0 = performance.now();
+  const note = () => {
+    const screen = app.getAttribute('data-screen');
+    const cur = D.ui.game.current();
+    const fi = screen === 'fight' ? app.querySelector('.fi[data-fight]') : null;
+    const s = {
+      screen,
+      term: cur && cur.view && cur.view.boxer ? cur.view.boxer.term : null,
+      fx: fi ? fi.getAttribute('data-fx') : null,
+      shown: fi ? fi.querySelectorAll('[data-round]:not([data-fx-pending])').length : 0,
+      anyBefore: document.querySelectorAll('[data-band-before]').length,
+      band: fi ? bandOf(fi) : null,
+    };
+    const key = JSON.stringify(s);
+    const lastOne = log[log.length - 1];
+    if (lastOne && lastOne.key === key) return;
+    log.push({ ...s, key, at: Math.round(performance.now() - t0) });
+  };
+  if (first) note();
+  new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true, characterData: true });
+  window.__dopaBand = log;
+  return true;
+}, first);
+const readBand = (browser) => browser.evaluate(() => (window.__dopaBand || []).map((x) => { const { key, ...rest } = x; return rest; }));
+async function waitBand(browser, test, timeoutMs) {
+  const until = Date.now() + timeoutMs;
+  let log = await readBand(browser);
+  while (!test(log) && Date.now() < until) {
+    await pause(50);
+    log = await readBand(browser);
+  }
+  return log;
+}
+
+// 試合の前と後の帯の値を読む。spin が真ならスピンの結果（エンジンの apply。状態は変わらない）、偽ならいまの画面の data から
+const peekBand = (browser, { spin }) => browser.evaluate((useSpin) => {
+  const D = globalThis.Dopa;
+  const cur = D.ui.game.current();
+  let evs = cur.events || [];
+  let view = cur.view;
+  if (useSpin) {
+    const a = cur.actions.find((x) => x.type === 'spin');
+    const r = D.engine.apply(cur.state, a);
+    evs = r.events;
+    view = D.engine.view(r.state);
+  }
+  const s = evs.find((e) => e.type === 'fightStarted') || null;
+  const r = evs.find((e) => e.type === 'fightResult') || null;
+  const row = r ? D.config.fight.results.find((x) => x.key === r.result) : null;
+  const pick = (v) => (v ? JSON.parse(JSON.stringify({ career: v.career, progress: v.progress })) : null);
+  const t = D.ui.timing;
+  return {
+    term: cur.view.boxer.term,
+    pro: !!(s && s.opponent),
+    stop: !!(s && D.config.career.titles.some((x) => x.fight === s.kind)),
+    kind: s ? s.kind : null,
+    result: r ? r.result : null,
+    win: !!row && row.outcome === 'win',
+    koWin: !!(s && s.opponent) && !!row && row.ko === true && row.outcome === 'win',
+    rounds: evs.filter((e) => e.type === 'fightRound').length,
+    hasBefore: !!(r && r.beforeFight),
+    before: pick(r && r.beforeFight),
+    after: pick(view),
+    reduced: t.reduced(),
+    wait: { reels: t.wait('reels'), zone: t.wait('zone'), practice: t.wait('practice'), round: t.wait('round'), ko: t.wait('ko'), fight: t.wait('fight') },
+  };
+}, spin);
+
+// 帯の記録を、T-422 の完了条件1・6 に照らす。p は peekBand。term は fight の期。
+// 段 rounds のあいだは試合前の値と目印、それ以外（段 ko・演出の終わりのあと）は試合後の値で目印なし
+function checkBand(log, p, term, where) {
+  const before = bandWant(p.before);
+  const after = bandWant(p.after);
+  const fights = log.filter((x) => x.screen === 'fight' && x.term === term);
+  expect.soft(fights.length > 0, `${where}：fight が出ていない`).toBe(true);
+  if (!fights.length) return null;
+  expect.soft(fights[0].fx, `${where}：fight を描いた最初の段`).toBe('rounds');
+  const bad = [];
+  for (const x of fights) {
+    const inRounds = x.fx === 'rounds';
+    const want = inRounds ? before : after;
+    if (!x.band || x.band.count !== 1) { bad.push(`${x.at}ms：帯が ${x.band ? x.band.count : 0} 本`); continue; }
+    if (x.band.before !== inRounds) bad.push(`${x.at}ms（段 ${x.fx}）：data-band-before が ${x.band.before}（${inRounds} のはず）`);
+    if (JSON.stringify(bandVals(x.band)) !== JSON.stringify(want)) bad.push(`${x.at}ms（段 ${x.fx}）：帯が ${JSON.stringify(bandVals(x.band))}（${inRounds ? '試合前' : '試合後'}の ${JSON.stringify(want)} のはず）`);
+    if (x.band.ranking !== null && JSON.stringify(x.band.rankingText) !== JSON.stringify([x.band.ranking])) bad.push(`${x.at}ms：順位の札の文 ${x.band.rankingText} と data-ranking ${x.band.ranking} が違う`);
+    if (x.anyBefore !== (x.band.before ? 1 : 0)) bad.push(`${x.at}ms：ページの data-band-before が ${x.anyBefore} 個`);
+  }
+  expect.soft(bad, `${where}：帯の値と目印`).toEqual([]);
+  // 帯は試合前 → 試合後の1回だけ変わる（戻らない）。段 rounds と、そのあと（段 ko か演出の終わり）の両方を見ている
+  const seq = [];
+  for (const x of fights) if (x.band && seq[seq.length - 1] !== x.band.before) seq.push(x.band.before);
+  expect.soft(seq, `${where}：帯の目印 data-band-before の移り変わり`).toEqual([true, false]);
+  // fight の外には立たない
+  const outside = log.filter((x) => x.screen !== 'fight' && x.anyBefore);
+  expect.soft(outside.map((x) => `${x.at}ms ${x.screen}`), `${where}：fight の外の data-band-before`).toEqual([]);
+  return { fights, before, after };
+}
+
+// 狙った試合の期まで歩き、倍率 scale でスピンして、帯の記録を返す。止まる画面（王座に挑む試合）は演出が終わるまで、ほかは fight を出るまで待つ
+async function spinToBand(app, browser, want, scale) {
+  await open(app, browser, FIGHT_FROM);
+  const w = await walkTo(browser, want, WALK_TAPS);
+  expect(w.ok, `狙った期（${want}）に着かない：${w.why}（通った画面 ${(w.passed || []).join('→')}）`).toBe(true);
+  await setScale(browser, scale);
+  const p = await peekBand(browser, { spin: true });
+  await recordBand(browser);
+  await browser.locator('#app [data-primary][data-action="spin"]').tap();
+  const total = (p.wait.zone + p.wait.reels + p.wait.practice + p.rounds * p.wait.round + p.wait.ko + p.wait.fight) * Math.max(scale, 1);
+  const log = await waitBand(browser, (l) => {
+    const i = l.findIndex((x) => x.screen === 'fight');
+    if (i < 0) return false;
+    const f = l.slice(i);
+    return p.stop ? f.some((x) => x.fx) && !f[f.length - 1].fx : f.some((x) => x.screen !== 'fight');
+  }, total + 5_000);
+  return { p, log, w };
+}
+
+// T-422 の【動き】(1)：戦績の変わるプロの試合（王座に挑まない）。判定勝ち（段 rounds だけ）と KO勝ち（段 rounds → ko）
+for (const [name, want] of [['decision', 'decision'], ['ko-win', 'koWin']]) {
+  test(`fx fight band ${name}`, async ({ app, browser }) => {
+    const net = await guard(browser);
+    await motion(browser);
+    const { p, log } = await spinToBand(app, browser, want, 1);
+    expect.soft({ reduced: p.reduced, pro: p.pro, stop: p.stop, koWin: p.koWin, hasBefore: p.hasBefore }, `スピンの前（${p.term}期目。結果 ${p.result}）`).toEqual({
+      reduced: false, pro: true, stop: false, koWin: want === 'koWin', hasBefore: true,
+    });
+    // 前提：試合の前と後で戦績が違う（帯の値が変わるのが見える試合）
+    expect.soft(JSON.stringify(bandWant(p.before).record) !== JSON.stringify(bandWant(p.after).record), `戦績が試合の前と後で同じ（${JSON.stringify(bandWant(p.before).record)}）`).toBe(true);
+    const got = checkBand(log, p, p.term + 1, `${p.term + 1}期目の試合（${p.result}・${p.rounds}R）`);
+    // KO勝ちは、段 ko に移った時に試合後の値になっている（決着を出す時）
+    if (got && want === 'koWin') {
+      const ko = got.fights.find((x) => x.fx === 'ko');
+      expect.soft(ko ? { before: ko.band.before, vals: bandVals(ko.band) } : null, '段 ko に移った時の帯').toEqual({ before: false, vals: got.after });
+    }
+    expect.soft([...(await problems(browser)), ...net]).toEqual([]);
+  });
+}
+
+// T-422 の【動き】(2)：王座に挑む試合で勝つ期（シード1の22期目の国内王座戦。上の (2) のわけ）
+test('fx fight band title-win', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await motion(browser);
+  const { p, log } = await spinToBand(app, browser, 'titleWin', 1);
+  const before = bandWant(p.before);
+  const after = bandWant(p.after);
+  expect.soft({ reduced: p.reduced, pro: p.pro, stop: p.stop, win: p.win, hasBefore: p.hasBefore, titleBefore: p.before && p.before.career.title, titleAfter: !!(p.after && p.after.career.title) }, `スピンの前（${p.term}期目。${p.kind}・結果 ${p.result}）`).toEqual({
+    reduced: false, pro: true, stop: true, win: true, hasBefore: true, titleBefore: null, titleAfter: true,
+  });
+  // 前提：試合の前は順位の札があり、距離の段階が試合のあと（王座を獲った段階「王者」）と違う。試合のあとは順位の札がない
+  expect.soft({ rankingBefore: before.ranking !== null, rankingAfter: after.ranking, sameDistance: before.distance === after.distance }, `帯の値（前 ${JSON.stringify(before)}・後 ${JSON.stringify(after)}）`).toEqual({
+    rankingBefore: true, rankingAfter: null, sameDistance: false,
+  });
+  const got = checkBand(log, p, p.term + 1, `${p.term + 1}期目の王座戦（${p.result}・${p.rounds}R）`);
+  if (got) {
+    // 段 rounds のあいだは「王者」（試合後の段階）を一度も出さない。決着のあとは出す
+    const rounds = got.fights.filter((x) => x.fx === 'rounds');
+    expect.soft(rounds.length > 0 && rounds.every((x) => x.band.distance === before.distance && x.band.distance !== after.distance && x.band.ranking === before.ranking), `段 rounds の距離の段階・順位の札（${[...new Set(rounds.map((x) => `${x.band.distance}/${x.band.ranking}`))].join(',')}）`).toBe(true);
+    const last = got.fights[got.fights.length - 1];
+    expect.soft({ fx: last.fx, before: last.band.before, distance: last.band.distance, ranking: last.band.ranking }, '演出が終わったあと').toEqual({ fx: null, before: false, distance: after.distance, ranking: null });
+    // 止まる画面：演出が終わっても、待ち時間 fight を過ぎても画面は移らず、帯も戻らない
+    await pause(p.wait.fight + 500);
+    const more = (await readBand(browser)).filter((x) => x.at > last.at);
+    expect.soft(more.map((x) => `${x.screen}:${x.fx}:${x.band && x.band.before}`), '演出が終わったあと待つあいだに変わったもの').toEqual([]);
+  }
+  expect.soft([...(await problems(browser)), ...net]).toEqual([]);
+});
+
+// 見本の data を、進行で描き直す（proceedFight の帯の版。記録は proceed で描き直したときから）
+async function proceedBand(app, browser, preset, scale) {
+  await open(app, browser, `screen=fight${preset ? `&preset=${preset}` : ''}`);
+  await setScale(browser, scale);
+  const p = await peekBand(browser, { spin: false });
+  await recordBand(browser, { first: false });
+  await browser.evaluate(() => {
+    const g = globalThis.Dopa.ui.game;
+    g.proceed(g.current(), { screen: 'fight' });
+    return true;
+  });
+  return p;
+}
+
+// T-422 の【動き】(3)：演出の途中で押したとき
+test('fx fight band tap', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await motion(browser);
+  const probs = [];
+  const tapNext = () => browser.locator('#app [data-primary][data-action="next"]').tap();
+  const midRounds = (l) => { const x = l[l.length - 1]; return !!x && x.screen === 'fight' && x.fx === 'rounds' && x.shown >= 2; };
+
+  // (a) 王座に挑む試合（fight:title-win の data。止まる画面）：段 rounds の途中で押すと、data-fx と一緒に data-band-before が外れ、
+  //     帯が試合後の値になる。画面は移らず、待っても戻らない
+  {
+    const p = await proceedBand(app, browser, 'title-win', 2);
+    const before = bandWant(p.before);
+    const after = bandWant(p.after);
+    expect.soft({ stop: p.stop, hasBefore: p.hasBefore, differ: JSON.stringify(before) !== JSON.stringify(after) }, 'fight:title-win の data').toEqual({ stop: true, hasBefore: true, differ: true });
+    const mid = await waitBand(browser, midRounds, 5_000);
+    const m = mid[mid.length - 1];
+    expect.soft({ fx: m.fx, before: m.band && m.band.before, vals: bandVals(m.band) }, 'fight:title-win：段 rounds の途中の帯').toEqual({ fx: 'rounds', before: true, vals: before });
+    await tapNext();
+    await pause(100);
+    const a1 = (await readBand(browser)).slice(-1)[0];
+    expect.soft({ screen: a1.screen, term: a1.term, fx: a1.fx, before: a1.band && a1.band.before, anyBefore: a1.anyBefore, vals: bandVals(a1.band) }, 'fight:title-win：途中で押した直後').toEqual({
+      screen: 'fight', term: p.term, fx: null, before: false, anyBefore: 0, vals: after,
+    });
+    await pause(p.rounds * p.wait.round + p.wait.ko + p.wait.fight + 500); // p.wait は倍率2をかけた値
+    const a2 = (await readBand(browser)).filter((x) => x.at > a1.at);
+    expect.soft(a2.map((x) => `${x.screen}:${x.fx}:${x.band && x.band.before}`), 'fight:title-win：押したあと待つあいだに変わったもの').toEqual([]);
+    probs.push(...(await problems(browser)).map((x) => `fight:title-win：${x}`));
+  }
+
+  // (b) 自動で進む試合（fight の data。6回戦の判定勝ち）：段 rounds の途中で押すと次の画面へ移る。移る前に帯は試合後の値になり、
+  //     data-band-before は外れている（外れた .fi で見る）。移った先にも立たない
+  {
+    const p = await proceedBand(app, browser, null, 2);
+    const before = bandWant(p.before);
+    const after = bandWant(p.after);
+    expect.soft({ stop: p.stop, hasBefore: p.hasBefore, differ: JSON.stringify(before) !== JSON.stringify(after) }, 'fight の data').toEqual({ stop: false, hasBefore: true, differ: true });
+    const mid = await waitBand(browser, midRounds, 5_000);
+    const m = mid[mid.length - 1];
+    expect.soft({ fx: m.fx, before: m.band && m.band.before, vals: bandVals(m.band) }, 'fight：段 rounds の途中の帯').toEqual({ fx: 'rounds', before: true, vals: before });
+    await browser.evaluate(() => { window.__fiOld = document.querySelector('#app .fi[data-fight]'); return true; });
+    await tapNext();
+    await pause(300);
+    const gone = await browser.evaluate(() => {
+      const old = window.__fiOld;
+      return {
+        screen: document.getElementById('app').getAttribute('data-screen'),
+        connected: old.isConnected,
+        fx: old.getAttribute('data-fx'),
+        band: window.__bandOf(old),
+        anyBefore: document.querySelectorAll('[data-band-before]').length,
+      };
+    });
+    expect.soft({ moved: gone.screen !== 'fight', connected: gone.connected, fx: gone.fx, before: gone.band.before, vals: bandVals(gone.band), anyBefore: gone.anyBefore }, 'fight：途中で押して移ったあと（外れた .fi の帯）').toEqual({
+      moved: true, connected: false, fx: null, before: false, vals: after, anyBefore: 0,
+    });
+    await pause(p.rounds * p.wait.round + p.wait.fight + 500);
+    const all = await readBand(browser);
+    expect.soft(all.filter((x) => x.screen !== 'fight' && x.anyBefore).map((x) => `${x.at}ms ${x.screen}`), 'fight：移った先の data-band-before').toEqual([]);
+    probs.push(...(await problems(browser)).map((x) => `fight：${x}`));
+  }
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// T-422 の【動き】(3)：動きを減らす設定と setScale(0) では、進行が描いた試合でも data-band-before が一度も立たず、帯は試合後の値
+test('fx fight band off', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const probs = [];
+  for (const preset of [null, 'ko-win', 'title-win']) {
+    const label = preset ? `fight:${preset}` : 'fight';
+    for (const mode of ['reduce', 'scale0']) {
+      if (mode === 'scale0') await motion(browser);
+      const p = await proceedBand(app, browser, preset, mode === 'scale0' ? 0 : 1);
+      expect.soft({ reduced: p.reduced, round: p.wait.round, hasBefore: p.hasBefore }, `${label}（${mode}）`).toEqual({ reduced: mode === 'reduce', round: 0, hasBefore: true });
+      await pause(200);
+      const f = (await readBand(browser)).filter((x) => x.screen === 'fight' && x.term === p.term);
+      expect.soft(f.length > 0, `${label}（${mode}）：fight が出ていない`).toBe(true);
+      const bad = f.filter((x) => x.anyBefore || !x.band || x.band.before || JSON.stringify(bandVals(x.band)) !== JSON.stringify(bandWant(p.after)));
+      expect.soft(bad.map((x) => `${x.at}ms：${JSON.stringify(x.band)}・data-band-before ${x.anyBefore} 個`), `${label}（${mode}）：試合後の値（${JSON.stringify(bandWant(p.after))}）でない帯か data-band-before`).toEqual([]);
+      probs.push(...(await problems(browser)).map((x) => `${label}（${mode}）：${x}`));
+    }
+    await browser.emulateMedia({ reducedMotion: 'reduce' });
+  }
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// T-422 の【動き】(4)：?screen= の見本。fight:rounds は data-band-before が立ったまま（試合前の値）で動かない。ほかの fight の見本には立たない
+test('fx fight band presets', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await motion(browser);
+  const targets = loadTargets().filter((t) => t.screen === 'fight');
+  expect.soft(targets.map((t) => t.name), 'fight の見本に fight-rounds がある').toContain('fight-rounds');
+  const bad = [];
+  const probs = [];
+  const read = () => browser.evaluate(() => {
+    const fi = document.querySelector('#app .fi[data-fight]');
+    const t = globalThis.Dopa.ui.timing;
+    return {
+      band: fi && window.__bandOf ? window.__bandOf(fi) : null,
+      anyBefore: document.querySelectorAll('[data-band-before]').length,
+      html: fi ? fi.querySelector('[data-band]').outerHTML : null,
+      wait: t.wait('round') * 12 + t.wait('ko') + t.wait('fight'),
+    };
+  });
+  for (const t of targets) {
+    await app.open(t.path.replace(/&selftest$/, ''));
+    await waitReady(browser);
+    const p = await peekBand(browser, { spin: false });
+    await recordBand(browser); // __bandOf を入れる
+    const a = await read();
+    const isRounds = t.name === 'fight-rounds';
+    const want = bandWant(isRounds ? p.before : p.after);
+    if (!a.band || a.band.before !== isRounds) bad.push(`${t.name}：data-band-before が ${a.band && a.band.before}（${isRounds} のはず）`);
+    if (a.anyBefore !== (isRounds ? 1 : 0)) bad.push(`${t.name}：ページの data-band-before が ${a.anyBefore} 個`);
+    if (JSON.stringify(bandVals(a.band)) !== JSON.stringify(want)) bad.push(`${t.name}：帯が ${JSON.stringify(bandVals(a.band))}（${isRounds ? '試合前' : '試合後'}の ${JSON.stringify(want)} のはず）`);
+    if (isRounds) {
+      if (JSON.stringify(bandWant(p.before)) === JSON.stringify(bandWant(p.after))) bad.push(`${t.name}：試合の前と後で帯の値が同じ`);
+      // 演出と待ち時間を全部過ぎても変わらない（K3）
+      await pause(a.wait + 300);
+      const b = await read();
+      if (b.html !== a.html) bad.push(`${t.name}：待つと帯が変わる`);
+    }
+    probs.push(...(await problems(browser)).map((x) => `${t.name}：${x}`));
+  }
+  expect.soft(bad, 'fight の見本の帯').toEqual([]);
   expect.soft([...probs, ...net]).toEqual([]);
 });
