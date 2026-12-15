@@ -12,6 +12,10 @@
 //     - .pr-band-extra（帯の下の行。T-209）：王座名（階級名つき。view.boxer.weightClassLabel と view.career.titleLabel）と
 //       通算の防衛の回数（view.career.defenses）、年齢の印（view.boxer.agingLabel）。どれもなければ高さを取らない
 //     - 1戦以上して負けのない選手（view.career.record の l が 0）は、帯の色を変える（data-undefeated。T-209）
+//     - 止まったリール（data-step="stopped"）で、その期の fightResult に beforeFight（E35。プロの試合だけ）があるときは、
+//       試合に関わる項目（戦績・KO・順位・連勝・王座までの距離の段階と次の目標・王座の札・無敗の色）を beforeFight の値で描き、
+//       帯に data-band-before を立てる（T-423。D-111 (2)・D-115。決着は次の fight で出す）。期の呼び方・年齢・級・ジム・序列・
+//       年齢の印・王座名の前の階級名は view のまま。帯を作る所（band）は1つで、渡す値（bandValues）だけを替える
 //   知らせ（.pr-notices）：T-209 の怪我（view.condition.injury の重さの言い方と、今期の練習の倍率 trainingRate。
 //     軽い怪我は画面を増やさず、次の期の帯でここに知らせる）。T-210 の当たり年（gymLottery。T-223 から短い言い方 tag と倍率と
 //     抽選の中身の文）と試合なし（「今期は試合なし」と理由）もここ（notices の説明）。なければ高さを取らない
@@ -149,14 +153,34 @@
     return false;
   }
 
-  // 上の帯
-  function band(view, config) {
+  // 帯の試合に関わる項目（T-423）：fightResult.beforeFight（E35）の career の7項目と progress の stage・nextGoal。
+  // 止まったリールで beforeFight があるときだけ、view のこれらを beforeFight のものに替えて帯に渡す（ほかの項目は view のまま）
+  const BAND_FIGHT_CAREER = ['record', 'ranked', 'ranking', 'title', 'titleLabel', 'defenses', 'streak'];
+  const BAND_FIGHT_PROGRESS = ['stage', 'nextGoal'];
+
+  // 帯に渡す値。before（fightResult.beforeFight）がなければ view そのもの。あれば、期の呼び方・年齢・級・ジム・序列・年齢の印・
+  // 王座名の前の階級名（view.boxer・view.gym・view.career.classLabel）は view のまま、試合に関わる項目だけを before の値に替えた写し。
+  // 値は写すだけで、画面で足し算・引き算をしない（K5・D-109）
+  function bandValues(view, before) {
+    if (!before) return view;
+    const career = Object.assign({}, view.career);
+    const progress = Object.assign({}, view.progress);
+    const bc = before.career || {};
+    const bp = before.progress || {};
+    for (const k of BAND_FIGHT_CAREER) career[k] = bc[k];
+    for (const k of BAND_FIGHT_PROGRESS) progress[k] = bp[k];
+    return Object.assign({}, view, { career: career, progress: progress });
+  }
+
+  // 上の帯。values は view か、bandValues で試合に関わる項目を試合前の値に替えたもの（同じ形）。before が真なら
+  // 目印 data-band-before を立てる（T-423。fight の T-422 と同じ名前・同じ意味）。帯を作る所はここだけ
+  function band(values, config, before) {
     const el = ui.parts.el;
     const label = ui.parts.label;
-    const boxer = view.boxer || {};
-    const career = view.career || {};
-    const gym = view.gym || {};
-    const progress = view.progress || {};
+    const boxer = values.boxer || {};
+    const career = values.career || {};
+    const gym = values.gym || {};
+    const progress = values.progress || {};
 
     const when = [el('span', { class: 'pr-term', 'data-term-label': '', 'data-nowrap': '', text: boxer.label || '' })];
     // 年齢。期の呼び方に同じ年齢が入っているとき（プロの「23歳 春」）は重ねて出さない（見せ方だけ）
@@ -211,6 +235,7 @@
     if (boxer.agingLabel) extra.push(el('span', { class: 'pr-chip pr-aging', 'data-aging': '', 'data-nowrap': '', text: boxer.agingLabel }));
 
     const attrs = { class: 'pr-band', 'data-band': '' };
+    if (before) attrs['data-band-before'] = '';
     if (undefeated(career.record)) {
       attrs.class += ' pr-band-undefeated';
       attrs['data-undefeated'] = '';
@@ -709,7 +734,12 @@
     const action = game.find(data, (a) => a.type === 'spin');
     const primary = el('button', { type: 'button', class: 'pr-spin', 'data-primary': '', 'data-action': 'spin' }, [el('span', { 'data-nowrap': '', text: 'スピン' })]);
 
-    const bandEl = band(view, config);
+    // 上の帯（T-423）：止まったリールで、その期の fightResult に beforeFight（E35。プロの試合だけ）があるときは、試合に関わる項目を
+    // 試合前の値で描く（決着は次の fight で出す。練習の画面の中では試合後の値に描き直さない。動きを減らす設定・setScale(0)・
+    // 内訳を開いたときも同じ）。スピンの前（前の期の試合のイベントが残っていても）・試合のない期・アマの大会の期は view
+    const fightRes = stopped ? eventOf(data.events, 'fightResult') : null;
+    const beforeFight = (fightRes && fightRes.beforeFight) || null;
+    const bandEl = band(bandValues(view, beforeFight), config, !!beforeFight);
     const reelsEl = reels(view, config, spin);
     // 能力一覧の入れ物（.pr-lower）は、リールとスピンのあいだの残りの高さを埋める。伸びの内訳（T-210）はこの上に重ねて開く
     // （画面の高さを変えない。「伸び×」とスピンは隠さない）

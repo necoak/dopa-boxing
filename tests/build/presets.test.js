@@ -1406,6 +1406,36 @@ test('T-422 の見本：fight:rounds の元の試合は beforeFight と view で
   assert.equal(am.beforeFight, undefined, 'アマの大会の fightResult には beforeFight がない（帯は view のまま）');
 });
 
+// T-423：practice の見本のうち、止まったリール（draft.stopped）で、その期の fightResult に beforeFight（E35）があるもの（帯が試合前の値を
+// 出す見本）がちょうどこの8つで、どれも試合の前と後で戦績が違う（基準画像で、帯が試合前の値だと見分けられる）。
+// シードや config が動いて見本の元の期が変わったら、ここで気づく。スピンの前の見本は前の期の試合のイベントが残っていても対象外
+test('T-423 の見本：practice の止まったリールで beforeFight を持つのは8つで、どれも試合の前と後で戦績が違う', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const WANT = ['practice:stopped', 'practice:decline', 'practice:buried', 'practice:zone', 'practice:lottery', 'practice:spinning', 'practice:big-stop', 'practice:zone-in'];
+  const found = [];
+  for (const { key, screen, preset } of P.list()) {
+    if (screen !== 'practice') continue;
+    const b = P.build(screen, preset, { seed: SEED });
+    if (!(b.draft && b.draft.stopped)) continue;
+    const r = b.events.filter((ev) => ev.type === 'fightResult')[0];
+    if (!r || !r.beforeFight) continue;
+    found.push(key);
+    const bf = plain(r.beforeFight);
+    const v = plain(Dopa.engine.view(b.state));
+    for (const k of ['record', 'ranked', 'ranking', 'title', 'titleLabel', 'defenses', 'streak']) assert.ok(k in bf.career, `${key}：beforeFight.career.${k} がある`);
+    for (const k of ['stage', 'nextGoal']) assert.ok(k in bf.progress, `${key}：beforeFight.progress.${k} がある`);
+    assert.notDeepEqual(bf.career.record, v.career.record, `${key}：試合の前と後で戦績が違う`);
+  }
+  assert.deepEqual(found.sort(), WANT.slice().sort(), '止まったリールで beforeFight を持つ practice の見本');
+  // 試合のない期の止まったリール（practice:nofight）は beforeFight を持たない（帯は view のまま）
+  const nf = P.build('practice', 'nofight', { seed: SEED });
+  assert.ok(nf.draft && nf.draft.stopped, 'practice:nofight は止まったリール');
+  const nr = nf.events.filter((ev) => ev.type === 'fightResult')[0];
+  assert.equal(nr && nr.result, 'noFight', 'practice:nofight は試合のない期');
+  assert.equal(nr.beforeFight, undefined, '試合のない期の fightResult には beforeFight がない');
+});
+
 // 王座戦の勝利・防衛の演出（T-407）：場面 belt・defended は timing の1か所にあり、動きを減らす設定では短い（0）。
 // T-401・T-402 の値は変えない
 test('T-407：演出の場面 belt・defended は timing の1か所にあり、動きを減らす設定では短い', () => {

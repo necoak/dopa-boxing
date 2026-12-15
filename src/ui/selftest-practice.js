@@ -3,7 +3,8 @@
 // T-210 で計測のない期・ドパゾーン・伸びの内訳・試合なし・当たり年・1画面に収める詰め方を足した。T-223 で、内訳の行の名前を
 // config.growthParts、試合なしの理由を config.career.noFightLabels、当たり年の短い言い方を gymLottery の tag と突き合わせる形にし、
 // 内訳に添える行〔config.growthExtras〕の項目を足した。T-401 で、リールの演出の途中〔draft.fx・data-fx〕の項目を足し、
-// 回っているリール〔data-spin〕は止まったリールの項目から外した）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 回っているリール〔data-spin〕は止まったリールの項目から外した。T-423 で、帯の試合に関わる項目の比べる元を帯の値〔bandSource〕に替え、
+// 試合のある期の止まったリールの試合前の帯〔data-band-before〕の項目を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view）・イベント（data.events）・config。画面がそれをそのまま出しているかを見る。
 
@@ -33,23 +34,41 @@
 
   const q = (root, sel) => root.querySelector(sel);
 
-  // 上の帯：期の呼び方・級・ジム・序列・戦績・王座までの距離と次の目標が view のまま（序列の名前は config.gymRank）
-  ui.registerSelfTest('練習：上の帯が view のまま', function (ctx) {
+  // 帯の試合に関わる項目の元（T-423）：止まったリール（draft.stopped。進行が描いた止まったリールも同じ）で、その期の fightResult に
+  // beforeFight（E35）があるときは beforeFight、ほかは view。期の呼び方・年齢・級・ジム・序列・年齢の印・王座名の前の階級名は
+  // いつも view。画面の帯を作る所（screen-practice.js の bandValues）は読まず、ここで data から直に選ぶ
+  function bandSource(data) {
+    const stopped = !!(data.draft && data.draft.stopped);
+    let fight = null;
+    for (const ev of data.events || []) if (ev.type === 'fightResult') fight = ev;
+    const bf = stopped && fight && fight.beforeFight ? fight.beforeFight : null;
+    return {
+      before: !!bf,
+      name: bf ? 'beforeFight' : 'view',
+      career: bf ? bf.career : data.view.career,
+      progress: bf ? bf.progress : data.view.progress,
+    };
+  }
+
+  // 上の帯：期の呼び方・級・ジム・序列が view のまま（序列の名前は config.gymRank）。戦績・王座までの距離と次の目標は帯の値
+  // （ふだんは view。試合のある期の止まったリールでは beforeFight。T-423。bandSource）
+  ui.registerSelfTest('練習：上の帯が view のまま（戦績・距離・次の目標は帯の値。T-423）', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
     const v = data.view;
+    const src = bandSource(data);
     const root = ctx.root;
     const want = [
-      ['期の呼び方', '[data-term-label]', v.boxer.label],
-      ['級', '[data-class]', v.career.classLabel],
-      ['ジムの種類', '[data-gym-kind]', v.gym.label],
-      ['ジムの名前', '[data-gym-name]', v.gym.name],
-      ['距離の段階', '[data-distance]', v.progress.stage],
-      ['次の目標', '[data-next-goal]', v.progress.nextGoal || '—'],
+      ['期の呼び方', '[data-term-label]', v.boxer.label, 'view'],
+      ['級', '[data-class]', v.career.classLabel, 'view'],
+      ['ジムの種類', '[data-gym-kind]', v.gym.label, 'view'],
+      ['ジムの名前', '[data-gym-name]', v.gym.name, 'view'],
+      ['距離の段階', '[data-distance]', src.progress.stage, src.name],
+      ['次の目標', '[data-next-goal]', src.progress.nextGoal || '—', src.name],
     ];
-    for (const [name, sel, value] of want) {
+    for (const [name, sel, value, from] of want) {
       const shown = text(q(root, sel));
-      if (!value || shown !== value) return name + 'が「' + shown + '」（view は ' + value + '）';
+      if (!value || shown !== value) return name + 'が「' + shown + '」（' + from + ' は ' + value + '）';
     }
     // 年齢：別に出ているか、期の呼び方に入っている
     const age = v.boxer.age + '歳';
@@ -64,10 +83,10 @@
     } else if (rankEl) {
       return '序列のないジムに序列が出ています';
     }
-    const r = v.career.record;
+    const r = src.career.record;
     const rec = text(q(root, '[data-record]'));
-    if (rec.indexOf(r.w + '勝' + r.l + '敗' + r.d + '分') !== 0) return '戦績が「' + rec + '」';
-    return { ok: true, detail: v.boxer.label + '・' + v.career.classLabel + '・' + v.gym.name + '・' + rec + '・' + v.progress.stage };
+    if (rec.indexOf(r.w + '勝' + r.l + '敗' + r.d + '分') !== 0) return '戦績が「' + rec + '」（' + src.name + ' は ' + r.w + '勝' + r.l + '敗' + r.d + '分）';
+    return { ok: true, detail: v.boxer.label + '・' + v.career.classLabel + '・' + v.gym.name + '・' + rec + '・' + src.progress.stage + '（' + src.name + '）' };
   }, { screen: 'practice' });
 
   // リール7本：並びは config.reelRows（上段4本・下段3本）、能力名は view.abilities の label
@@ -293,12 +312,14 @@
 
   // ---- T-209 ----
 
-  // 帯の状態：KO・ランカーの順位・連勝・王座名（階級名つき）と通算の防衛の回数・年齢の印が view のまま。ないものは出ていない
-  ui.registerSelfTest('練習：帯の状態（KO・順位・連勝・王座・防衛・年齢の印）が view のまま', function (ctx) {
+  // 帯の状態：KO・ランカーの順位・連勝・王座名（階級名つき）と通算の防衛の回数が帯の値（ふだんは view。試合のある期の止まったリールでは
+  // beforeFight。T-423）のまま、王座名の前の階級名と年齢の印は view のまま。ないものは出ていない
+  ui.registerSelfTest('練習：帯の状態（KO・順位・連勝・王座・防衛・年齢の印）が帯の値のまま（T-423）', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
     const v = data.view;
-    const c = v.career;
+    const src = bandSource(data);
+    const c = src.career;
     const root = ctx.root;
     const shown = [];
     // [目印, 出るはずか, 出るはずの文字]
@@ -316,20 +337,26 @@
         if (n) return sel + ' が出ています（「' + text(n) + '」）';
         continue;
       }
-      if (!n || text(n) !== value) return sel + ' が「' + text(n) + '」（view からは ' + value + '）';
+      if (!n || text(n) !== value) return sel + ' が「' + text(n) + '」（' + src.name + ' からは ' + value + '）';
       if (!n.closest('[data-band]')) return sel + ' が帯の外にあります';
       shown.push(value);
     }
     // 王座名は階級名つき
     if (c.title && (!v.boxer.weightClassLabel || text(q(root, '[data-title-name]')).indexOf(v.boxer.weightClassLabel) !== 0)) return '王座名に階級名がありません';
-    return { ok: true, detail: shown.join('・') || '帯の状態なし' };
+    // 王座の札のキーと防衛の回数の目印も帯の値
+    const titleEl = q(root, '[data-title]');
+    if (c.title && (!titleEl || titleEl.getAttribute('data-title') !== c.title)) return '王座の札のキーが ' + (titleEl && titleEl.getAttribute('data-title')) + '（' + src.name + ' は ' + c.title + '）';
+    const defEl = q(root, '[data-defenses]');
+    if (c.title && (!defEl || defEl.getAttribute('data-defenses') !== String(c.defenses))) return '防衛の回数の目印が ' + (defEl && defEl.getAttribute('data-defenses')) + '（' + src.name + ' は ' + c.defenses + '）';
+    if (!c.title && titleEl) return '王座の札が出ています（' + src.name + ' は王座なし）';
+    return { ok: true, detail: (shown.join('・') || '帯の状態なし') + '（' + src.name + '）' };
   }, { screen: 'practice' });
 
-  // 1戦以上して負けのない選手は、帯の色が変わる（企画書8節）
-  ui.registerSelfTest('練習：無敗の選手は帯の色が変わる', function (ctx) {
+  // 1戦以上して負けのない選手は、帯の色が変わる（企画書8節）。戦績は帯の値（試合のある期の止まったリールでは beforeFight。T-423）
+  ui.registerSelfTest('練習：無敗の選手は帯の色が変わる（戦績は帯の値。T-423）', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
-    const r = data.view.career.record;
+    const r = bandSource(data).career.record;
     const want = r.w + r.l + r.d > 0 && r.l === 0;
     const bandEl = q(ctx.root, '[data-band]');
     if (!bandEl) return '帯がありません';
@@ -356,6 +383,64 @@
     if (back !== on) return '無敗の札を戻したあとの色が「' + back + '」（はじめは ' + on + '）';
     if (on === off) return '無敗の帯の色がふつうの帯と同じ（' + on + '）';
     return { ok: true, detail: r.w + '勝' + r.l + '敗' + r.d + '分・' + on };
+  }, { screen: 'practice' });
+
+  // ---- T-423 ----
+
+  // 試合のある期の止まったリール（draft.stopped で、その期の fightResult に beforeFight〔E35〕がある）は、帯に data-band-before が立ち、
+  // 戦績・KO・順位の札・連勝・距離の段階・次の目標・王座の札・無敗の目印が beforeFight から作ったものと同じ。
+  // それ以外（スピンの前・試合のない期・アマの大会の期）は data-band-before がなく、同じ項目が view と同じ。
+  // 見本（直接開いたもの）で試合前の値を出すものは、試合の前と後で戦績が違う（基準画像で試合前の値と見分けられる）
+  ui.registerSelfTest('練習：試合のある期の止まったリールは、帯が試合前の値（data-band-before。T-423）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const src = bandSource(data);
+    const bands = ctx.root.querySelectorAll('[data-band]');
+    if (bands.length !== 1) return '帯が ' + bands.length + '本';
+    const node = bands[0];
+    if (node.hasAttribute('data-band-before') !== src.before) return '試合前の目印 data-band-before が ' + node.hasAttribute('data-band-before') + '（' + src.before + ' のはず）';
+    const marked = ctx.root.querySelectorAll('[data-band-before]');
+    if (marked.length !== (src.before ? 1 : 0)) return 'data-band-before が ' + marked.length + ' か所';
+    const c = src.career;
+    const p = src.progress;
+    const r = c.record;
+    const recWant = r.w + '勝' + r.l + '敗' + r.d + '分';
+    const rec = text(q(node, '[data-record]'));
+    if (rec !== recWant) return '戦績が「' + rec + '」（' + src.name + ' は ' + recWant + '）';
+    // [項目, 目印, 出るはずか, 出るはずの文字, 出るはずの目印の値（null なら値を見ない）]
+    const want = [
+      ['KO の数', '[data-ko]', r.w > 0, `うち${r.ko}KO`, null],
+      ['順位の札', '[data-ranking]', !!(c.ranked && !c.title && c.ranking > 0), c.ranking + '位', String(c.ranking)],
+      ['連勝', '[data-streak]', c.streak > 1, c.streak + '連勝', String(c.streak)],
+      ['距離の段階', '[data-distance]', true, p.stage, null],
+      ['次の目標', '[data-next-goal]', true, p.nextGoal || '—', null],
+      ['王座の札', '[data-title]', !!c.title, null, c.title],
+      ['通算防衛', '[data-defenses]', !!c.title, '通算防衛' + c.defenses + '回', String(c.defenses)],
+    ];
+    for (const [name, sel, on, value, attr] of want) {
+      const n = q(node, sel);
+      if (!on) {
+        if (n) return name + 'が出ています（「' + text(n) + '」。' + src.name + ' にはない）';
+        continue;
+      }
+      if (!n) return name + 'がありません（' + src.name + ' にはある）';
+      if (value !== null && text(n) !== value) return name + 'が「' + text(n) + '」（' + src.name + ' は ' + value + '）';
+      const key = sel.slice(1, -1);
+      if (attr !== null && n.getAttribute(key) !== attr) return name + 'の ' + key + ' が ' + n.getAttribute(key) + '（' + src.name + ' は ' + attr + '）';
+    }
+    if (c.title) {
+      const tn = text(q(node, '[data-title-name]'));
+      const v = data.view;
+      const tWant = [v.boxer.weightClassLabel, c.titleLabel].filter(Boolean).join(' ');
+      if (tn !== tWant) return '王座名が「' + tn + '」（階級名は view、王座名は ' + src.name + ' で ' + tWant + '）';
+    }
+    const undef = r.w + r.l + r.d > 0 && r.l === 0;
+    if (node.hasAttribute('data-undefeated') !== undef) return '無敗の目印が ' + node.hasAttribute('data-undefeated') + '（' + src.name + ' の戦績 ' + recWant + '）';
+    if (!src.before) return { ok: true, detail: '帯は view（' + recWant + '）' };
+    const vr = data.view.career.record;
+    const after = vr.w + '勝' + vr.l + '敗' + vr.d + '分';
+    if (!ui.game.live(data) && after === recWant) return '見本の元の期の試合の前と後で戦績が同じです（試合前の値と見分けられません）';
+    return { ok: true, detail: '試合前（beforeFight）' + recWant + '・' + p.stage + (undef ? '・無敗' : '') + '（試合のあとは ' + after + '）' };
   }, { screen: 'practice' });
 
   // 下がった能力（delta が負）に DOWN の印。下がっていない能力にはない

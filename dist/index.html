@@ -8720,6 +8720,10 @@ render: render,
 
 
 
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -8792,13 +8796,33 @@ return false;
 }
 
 
-function band(view, config) {
+
+const BAND_FIGHT_CAREER = ['record', 'ranked', 'ranking', 'title', 'titleLabel', 'defenses', 'streak'];
+const BAND_FIGHT_PROGRESS = ['stage', 'nextGoal'];
+
+
+
+
+function bandValues(view, before) {
+if (!before) return view;
+const career = Object.assign({}, view.career);
+const progress = Object.assign({}, view.progress);
+const bc = before.career || {};
+const bp = before.progress || {};
+for (const k of BAND_FIGHT_CAREER) career[k] = bc[k];
+for (const k of BAND_FIGHT_PROGRESS) progress[k] = bp[k];
+return Object.assign({}, view, { career: career, progress: progress });
+}
+
+
+
+function band(values, config, before) {
 const el = ui.parts.el;
 const label = ui.parts.label;
-const boxer = view.boxer || {};
-const career = view.career || {};
-const gym = view.gym || {};
-const progress = view.progress || {};
+const boxer = values.boxer || {};
+const career = values.career || {};
+const gym = values.gym || {};
+const progress = values.progress || {};
 
 const when = [el('span', { class: 'pr-term', 'data-term-label': '', 'data-nowrap': '', text: boxer.label || '' })];
 
@@ -8853,6 +8877,7 @@ el('span', { class: 'pr-defenses', 'data-defenses': String(career.defenses || 0)
 if (boxer.agingLabel) extra.push(el('span', { class: 'pr-chip pr-aging', 'data-aging': '', 'data-nowrap': '', text: boxer.agingLabel }));
 
 const attrs = { class: 'pr-band', 'data-band': '' };
+if (before) attrs['data-band-before'] = '';
 if (undefeated(career.record)) {
 attrs.class += ' pr-band-undefeated';
 attrs['data-undefeated'] = '';
@@ -9351,7 +9376,12 @@ const stopped = !!(data.draft && data.draft.stopped);
 const action = game.find(data, (a) => a.type === 'spin');
 const primary = el('button', { type: 'button', class: 'pr-spin', 'data-primary': '', 'data-action': 'spin' }, [el('span', { 'data-nowrap': '', text: 'スピン' })]);
 
-const bandEl = band(view, config);
+
+
+
+const fightRes = stopped ? eventOf(data.events, 'fightResult') : null;
+const beforeFight = (fightRes && fightRes.beforeFight) || null;
+const bandEl = band(bandValues(view, beforeFight), config, !!beforeFight);
 const reelsEl = reels(view, config, spin);
 
 
