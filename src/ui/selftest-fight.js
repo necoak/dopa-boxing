@@ -1,5 +1,5 @@
 'use strict';
-// 試合の画面だけの自己テスト（T-211）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 試合の画面だけの自己テスト（T-211。T-402 で演出の段〔draft.fx・data-fx〕と KO勝ちの光の項目を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正はイベント（Dopa.ui.game.current() の data.events の fightStarted・fightRound・fightResult・titleWon・titleDefended・titleLost）、
 // view と config。画面がそれをそのまま出しているかを見る（言葉の表を写さない。D-059）。
@@ -180,5 +180,111 @@
     if (ui.game.live(data)) return '直接開いたのに、進行が描いた data になっています';
     if (ctx.root.querySelector('[data-auto]')) return '直接開いたのに、自動で進む印があります';
     return { ok: true, detail: '待ち時間 ' + ui.timing.wait('fight') + 'ms（進行で来たときだけ）' };
+  }, { screen: 'fight' });
+
+  // ---- 演出（T-402。docs/api.md 9節「演出（M4）」、docs/backlog.md M4 の F1〜F9）----
+  const FX_STAGES = ['rounds', 'ko'];
+  const FX_MARKS = '[data-fx-pending], [data-fx-new], [data-fx-flash]';
+  const shown = (node) => {
+    if (!node) return false;
+    const cs = getComputedStyle(node);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const koWinOf = (data) => {
+    const s = eventOf(data, 'fightStarted');
+    const r = eventOf(data, 'fightResult');
+    if (!s.opponent) return false;
+    const row = findKey(Dopa.config.fight.results, r.result);
+    return !!(row && row.ko === true && row.outcome === 'win');
+  };
+
+  // 演出の段：draft.fx の見本は data-fx が段の名前のまま立ち（動かない）、段 rounds は出ている行の数が step（1Rから順）で、
+  // 決着（結果の箱）と伸びはまだ出ていない（伏せていて、高さは取ってある）。段 ko はラウンドの行と結果が全部出ている。
+  // draft.fx のない見本と既定の状態には data-fx も演出の途中の目印もない（F1・F3）。アマの大会には演出がない。
+  // 進行が描いた画面（live）は時間で段が進むので、data-fx の値が段の名前のどれかであることだけを見る
+  ui.registerSelfTest('試合：演出の段（data-fx）が draft.fx のまま、出ている行の数が step（T-402）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const wrap = ctx.root.querySelector('.fi[data-fight]');
+    if (!wrap) return '試合の画面の入れ物がありません';
+    const fx = data.draft && data.draft.fx;
+    const stage = wrap.getAttribute('data-fx');
+    const amateur = !eventOf(data, 'fightStarted').opponent;
+    if (!fx) {
+      if (ui.game.live(data)) {
+        if (stage !== null && FX_STAGES.indexOf(stage) < 0) return '知らない段 ' + stage;
+        return { ok: true, detail: '進行が描いた画面' + (stage ? '（段 ' + stage + ' の途中）' : '') };
+      }
+      if (stage !== null) return 'draft.fx のない見本に data-fx="' + stage + '" があります';
+      if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('style')) return 'draft.fx のない見本が動いています（data-fx-live・style）';
+      if (ctx.root.querySelector(FX_MARKS)) return 'draft.fx のない見本に演出の途中の目印があります';
+      const rows = ctx.root.querySelectorAll('[data-round]');
+      for (const row of rows) if (!shown(row)) return row.getAttribute('data-round') + 'R の行が見えていません';
+      if (!shown(ctx.root.querySelector('[data-result-block]'))) return '結果が見えていません';
+      return { ok: true, detail: '演出なし（結果まで出そろった見た目）' };
+    }
+    if (amateur) return 'アマの大会の見本に draft.fx があります（アマには演出を付けない）';
+    if (stage !== fx.stage) return 'data-fx が ' + stage + '（draft.fx.stage は ' + fx.stage + '）';
+    if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('data-auto')) return '見本なのに動いています';
+    const rounds = (data.events || []).filter((ev) => ev.type === 'fightRound');
+    const rows = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-round]'));
+    const visible = rows.filter(shown).map((n) => n.getAttribute('data-round'));
+    const want = fx.stage === 'rounds' ? Math.max(0, Math.min(rounds.length, Number(fx.step) || 0)) : rounds.length;
+    if (visible.length !== want) return '出ている行が ' + visible.length + '本（' + want + '本のはず）';
+    if (visible.join(',') !== rounds.slice(0, want).map((r) => String(r.round)).join(',')) return '出ている行が ' + visible.join(',') + 'R（1Rから順のはず）';
+    const block = ctx.root.querySelector('[data-result-block]');
+    const growth = ctx.root.querySelector('[data-fight-growth]');
+    if (fx.stage === 'rounds') {
+      if (shown(block)) return '段 rounds なのに決着（結果）が出ています';
+      if (shown(growth)) return '段 rounds なのに伸びが出ています';
+      // 伏せている結果の箱は高さを取ってある（出たときに画面がずれない）
+      if (!(block.getBoundingClientRect().height > 0)) return '伏せている結果の箱の高さがありません（出たときに画面がずれます）';
+      const fresh = ctx.root.querySelectorAll('[data-fx-new]');
+      if (want > 0 && (fresh.length !== 1 || fresh[0].getAttribute('data-round') !== visible[visible.length - 1])) return 'いちばん新しい行の目印（data-fx-new）が最後に出た行にありません';
+      if (ctx.root.querySelector('[data-fx-flash]')) return '段 rounds に KO の光があります';
+      return { ok: true, detail: '段 rounds・出た行 ' + want + '本／' + rounds.length + '本・結果は伏せて高さ ' + Math.round(block.getBoundingClientRect().height) + 'px' };
+    }
+    if (!shown(block) || !shown(growth)) return '段 ' + fx.stage + ' なのに決着か伸びが出ていません';
+    if (ctx.root.querySelector('[data-fx-pending], [data-fx-new]')) return '段 ' + fx.stage + ' に伏せた行・新しい行の目印が残っています';
+    return { ok: true, detail: '段 ' + fx.stage + '・行 ' + want + '本と決着' };
+  }, { screen: 'fight' });
+
+  // KO勝ちの光（段 ko）：光るのは config.fight.results の fightResult.result の行の ko が真で outcome が win のときだけ（E34）。
+  // 光っている結果の箱（data-fx-flash="ko"）は金色に光り（box-shadow）、結果の言い方が読める（見えていて、上に何も重ならない）
+  ui.registerSelfTest('試合：KO勝ちの光は KO勝ちのときだけで、結果の言い方が読める（T-402）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const fx = data.draft && data.draft.fx;
+    const flash = ctx.root.querySelectorAll('[data-fx-flash]');
+    const r = eventOf(data, 'fightResult');
+    if (!fx || fx.stage !== 'ko') {
+      if (flash.length) return '段 ko でないのに光の目印（data-fx-flash）があります';
+      return { ok: true, detail: fx ? '段 ' + fx.stage : '演出なし' };
+    }
+    if (!koWinOf(data)) return '結果 ' + r.result + ' は KO勝ちではない（config.fight.results の ko と outcome）のに段 ko です';
+    if (flash.length !== 1 || !flash[0].hasAttribute('data-result-block') || flash[0].getAttribute('data-fx-flash') !== 'ko') return '光の目印が結果の箱にありません';
+    if (getComputedStyle(flash[0]).boxShadow === 'none') return '結果の箱が光っていません';
+    const label = flash[0].querySelector('[data-result-label]');
+    if (!shown(label) || text(label) !== r.label) return '結果の言い方「' + r.label + '」が見えていません';
+    const b = label.getBoundingClientRect();
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (!hit || !(label === hit || label.contains(hit))) return '結果の言い方の上に、ほかの要素が重なっています';
+    return { ok: true, detail: text(label) + '（' + r.result + '）が光っている' };
+  }, { screen: 'fight' });
+
+  // 長さは Dopa.ui.timing の場面 round・ko（F2）：どちらも動きを減らす設定の値が、ふつうの値より短い
+  ui.registerSelfTest('試合：演出の長さは timing の round・ko で、動きを減らす設定では短い（T-402）', function () {
+    const table = ui.timing.table();
+    const out = [];
+    for (const name of ['round', 'ko']) {
+      const row = table[name];
+      if (!row) return 'timing に場面 ' + name + ' がありません';
+      if (!(row.normal > 0)) return name + ' のふつうの値が ' + row.normal;
+      if (typeof row.reduced !== 'number' || !(row.reduced >= 0 && row.reduced < row.normal)) return name + ' の動きを減らす設定の値が ' + row.reduced + '（' + row.normal + ' より短いはず）';
+      out.push(name + ' ' + row.normal + '/' + row.reduced + 'ms');
+    }
+    return { ok: true, detail: out.join('・') };
   }, { screen: 'fight' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

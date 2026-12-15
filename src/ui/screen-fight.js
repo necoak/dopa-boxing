@@ -33,7 +33,18 @@
 //   - 試合のあとにドクターストップになった期（Dopa.ui.game.doctorStop(data.events)）は、本来の局面（result）の前に
 //     同じ状態とイベントのまま injury の画面（injury:stop の形）へ寄り道する（T-213。game.proceed(data, { screen: 'injury' })）
 //   - 自動で進むのは、進行が画面を移して描いたとき（Dopa.ui.game.live(data)）だけ。?screen= で直接開いた見本は止まったまま（K3）
-//   - ラウンドが進む動き・光・振動は M4。M2 は結果まで出そろった止まった見た目
+//
+// 【演出】（M4 の T-402。docs/api.md 9節「演出（M4）」、docs/backlog.md M4 の F1〜F9）
+//   - 動くのは、進行が描いたプロの試合（game.live(data) が真で、その期のイベントに fightRound・fightResult がある）だけ。
+//     段 rounds（ラウンドの行が1Rから1行ずつ出る。決着と伸びはまだ伏せる）→ 決着 → KO勝ちなら段 ko（結果の箱が光る）。
+//     演出の途中は .fi に data-fx="段"（進行が描いた画面では data-fx-live も）。終わったら外し、演出のない描き方と同じ DOM に戻す（F3）
+//   - 長さは Dopa.ui.timing の場面 round（1行の間隔）・ko（画面と CSS に長さの数を書かない。CSS には JS から CSS 変数で渡す）。
+//     動きを減らす設定では長さが 0 なので演出を出さず、結果まで出そろった見た目をすぐ描く（setScale(0) も同じ）
+//   - 自動で進む待ち時間 fight は、演出が終わってから数える（data-auto は最初から立つ。D-106 (2)）。演出の途中で押すと、
+//     王座に挑む試合以外はすぐ次へ（1回だけ）、王座に挑む試合は演出を終えた見た目にするだけ（次の1回で進む。F6）
+//   - KO勝ちの光は、config.fight.results の fightResult.result の行の ko が真で outcome が win のときだけ（E34。KO勝ち・TKO勝ち）
+//   - 見本は draft.fx（{ stage, step }）で、その段で止まった見た目を描く（時間で動かない。K3）。data-fx は立ったまま
+//   - アマの大会には演出を付けない（M4 では今のまま）。振動と音は T-403、王座戦の勝利・防衛の演出は T-407
 //
 // 言葉と数はイベント・view・config から取る（D-059。画面に言葉の表を持たない）。確率・判定・倍率・合計を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
@@ -270,6 +281,105 @@
     ]);
   }
 
+  // 試合の演出（T-402。docs/api.md 9節「演出（M4）」）。演出のない描き方（結果まで出そろった見た目）の上で、段ごとの見た目に切り替える。
+  // show(stage, step) で、その段で止まった見た目にする（見本はこれだけ。時間で動かない）。play() は進行が描いた画面で、
+  // Dopa.ui.timing の長さで段を進め、終わったら done() を呼ぶ。finish() は演出のない描き方と同じ DOM に戻す（F3）。
+  //   段 rounds（step＝出たラウンドの行の数）：行は1Rから順に出る（まだの行は data-fx-pending で畳む）。決着（結果の箱）と伸びは
+  //     まだ出さない（data-fx-pending。visibility で伏せるので高さは取ってあり、出たときに画面がずれない）。いちばん新しい行に
+  //     data-fx-new。ダウンのある行は、演出のあいだ色を付けて目立たせる（CSS）
+  //   段 ko：決着が出たところで、結果の箱が光る（結果の箱に data-fx-flash="ko"）。KO勝ちだけ（koWin。呼ぶ側が config で決める）
+  // ゲームのルールは持たない（出す順はイベントの並び、光るかは config.fight.results の行の ko と outcome、長さは timing）
+  // 演出の長さを CSS へ渡す変数（行が1行出る間隔・KO の光。src/styles/fight.css が読む）
+  const FX_VARS = ['--fx-round', '--fx-ko'];
+
+  function fightFx(wrap, roundsEl, resultEl, growthEl, koWin) {
+    const rows = roundsEl ? Array.prototype.slice.call(roundsEl.querySelectorAll('[data-round]')) : [];
+    const held = [resultEl, growthEl].filter(Boolean);
+    let timers = [];
+    let running = false;
+
+    const mark = (node, name, on, value) => {
+      if (on) node.setAttribute(name, value === undefined ? '' : value);
+      else node.removeAttribute(name);
+    };
+
+    function show(stage, step) {
+      const n = stage === 'rounds' ? Math.max(0, Math.min(rows.length, Number(step) || 0)) : rows.length;
+      rows.forEach((row, i) => {
+        mark(row, 'data-fx-pending', i >= n);
+        mark(row, 'data-fx-new', stage === 'rounds' && i === n - 1);
+      });
+      for (const node of held) mark(node, 'data-fx-pending', stage === 'rounds');
+      mark(resultEl, 'data-fx-flash', stage === 'ko', 'ko');
+      wrap.setAttribute('data-fx', stage);
+    }
+
+    function stop() {
+      for (const id of timers) global.clearTimeout(id);
+      timers = [];
+      running = false;
+    }
+
+    function finish() {
+      stop();
+      for (const row of rows) {
+        row.removeAttribute('data-fx-pending');
+        row.removeAttribute('data-fx-new');
+      }
+      for (const node of held) node.removeAttribute('data-fx-pending');
+      resultEl.removeAttribute('data-fx-flash');
+      wrap.removeAttribute('data-fx');
+      wrap.removeAttribute('data-fx-live');
+      wrap.removeAttribute('style');
+    }
+
+    // 進行が描いた画面の演出。長さが 0（動きを減らす設定・setScale(0)）なら演出を出さずに false
+    function play(done) {
+      const roundMs = rows.length ? ui.timing.wait('round') : 0;
+      const koMs = koWin ? ui.timing.wait('ko') : 0;
+      if (roundMs <= 0 && koMs <= 0) return false;
+      running = true;
+      wrap.setAttribute('data-fx-live', '');
+      // style 属性の文字で渡す（演出が終わった DOM を、演出のない描き方と同じにするため。practice の reelFx と同じ）
+      const lengths = [roundMs, koMs];
+      wrap.setAttribute('style', FX_VARS.map((name, i) => name + ': ' + lengths[i] + 'ms').join('; '));
+      const at = (ms, fn) => {
+        timers.push(
+          global.setTimeout(() => {
+            if (!running || !wrap.isConnected) return;
+            fn();
+          }, ms)
+        );
+      };
+      let t = 0;
+      if (roundMs > 0) {
+        show('rounds', 1);
+        for (let k = 2; k <= rows.length; k++) at((k - 1) * roundMs, () => show('rounds', k));
+        t = rows.length * roundMs;
+      }
+      if (koMs > 0) {
+        if (t > 0) at(t, () => show('ko'));
+        else show('ko');
+        t += koMs;
+      }
+      at(t, () => {
+        finish();
+        done();
+      });
+      return true;
+    }
+
+    return { show: show, play: play, finish: finish, stop: stop, running: () => running };
+  }
+
+  // KO勝ちか（KO勝ちの光を出すか）：config.fight.results の fightResult.result の行の ko が真で、outcome が win（E34）。
+  // アマの大会（config.amateur.stages）は光らない
+  function isKoWin(config, amateur, result) {
+    if (amateur) return false;
+    const row = findKey(config.fight.results, result.result);
+    return !!(row && row.ko === true && row.outcome === 'win');
+  }
+
   function render(root, data, ctx) {
     const el = ui.parts.el;
     const game = ui.game;
@@ -281,8 +391,11 @@
     const stop = isTitleChallenge(config, started);
 
     const parts = [band(view), head(view, config, started)];
-    if (!amateur) parts.push(opponent(config, started), rounds(data.events));
-    parts.push(resultBlock(view, config, started, result, data.events), growthRow(result));
+    const roundsEl = amateur ? null : rounds(data.events);
+    if (!amateur) parts.push(opponent(config, started), roundsEl);
+    const resultEl = resultBlock(view, config, started, result, data.events);
+    const growthEl = growthRow(result);
+    parts.push(resultEl, growthEl);
 
     const primary = el('button', { type: 'button', class: 'fi-next', 'data-primary': '', 'data-action': 'next' }, [el('span', { 'data-nowrap': '', text: '次へ' })]);
     parts.push(primary);
@@ -291,6 +404,11 @@
     if (stop) attrs['data-stop'] = '';
     const wrap = el('div', attrs, parts);
 
+    // 演出（T-402）：プロの試合だけ（アマの大会は M4 では今のまま）。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
+    const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, isKoWin(config, amateur, result));
+    const fxDraft = data.draft && data.draft.fx;
+    if (fx && fxDraft && (fxDraft.stage === 'rounds' || fxDraft.stage === 'ko')) fx.show(fxDraft.stage, fxDraft.step);
+
     // 先へ進むのは1回だけ（画面がもう入れ替わっていたら進まない）。進む先は、同じ状態とイベントのままの本来の局面の画面
     let done = false;
     let cancel = null;
@@ -298,17 +416,33 @@
       if (done || !wrap.isConnected) return;
       done = true;
       if (cancel) cancel();
+      if (fx) fx.stop();
       // 試合のあとにドクターストップになったら、結果カードの前に怪我の知らせ（injury:stop の形。T-213）を挟む
       if (game.doctorStop(data.events)) game.proceed(data, { screen: 'injury' });
       else game.proceed(data);
     }
-    primary.addEventListener('click', go);
+    // 演出の途中で押したとき（F6）：王座に挑む試合（止まる画面）は演出を終えた見た目にするだけで、画面は移らない（次の1回で進む）。
+    // ほかの試合は、すぐ次へ進む（1回だけ）
+    primary.addEventListener('click', () => {
+      if (stop && fx && fx.running()) {
+        fx.finish();
+        return;
+      }
+      go();
+    });
     root.appendChild(wrap);
 
-    // タップなしで次へ（進行で来たときだけ。王座に挑む試合は止まる。?screen= で開いた見本は止まったまま）
-    if (!stop && game.live(data)) {
-      wrap.setAttribute('data-auto', '');
-      cancel = ui.timing.after('fight', go);
+    // タップなしで次へ（進行で来たときだけ。王座に挑む試合は止まる。?screen= で開いた見本は止まったまま）。
+    // 演出（T-402）があるときは、決着が出て演出が終わってから待ち時間 fight を数える（data-auto は最初から立てる。D-106 (2)）
+    if (game.live(data)) {
+      if (!stop) wrap.setAttribute('data-auto', '');
+      const startWait = () => {
+        if (stop || done || !wrap.isConnected) return;
+        cancel = ui.timing.after('fight', go);
+      };
+      const trigger = eventOf(data.events, 'fightRound') || eventOf(data.events, 'fightResult');
+      const played = !fxDraft && !!trigger && fx && fx.play(startWait);
+      if (!played) startWait();
     }
   }
 

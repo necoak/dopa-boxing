@@ -235,3 +235,78 @@
   .fi-rounds-long .fi-row { min-height: 22px; line-height: 1.4; }
   .fi-step { padding: 4px 10px; }
 }
+
+/* ---- ラウンドの演出と KO勝ちの光（T-402。src/ui/screen-fight.js の fightFx。docs/api.md 9節「演出（M4）」）----
+   演出の途中だけの見た目。演出のない .fi（data-fx がない）には、ここの規則はどれも当たらない（F3）。
+   - 段 rounds：まだ出ていないラウンドの行は畳む（data-fx-pending。行は上から増える）。決着（結果の箱）と伸びは伏せる
+     （visibility なので高さは取ってあり、出たときに画面がずれない）。いちばん新しい行（data-fx-new）は青い縁で示し、
+     ダウンのある行は演出のあいだ色を付けて目立たせる（相手が倒れた行は緑、自分が倒れた行は赤茶）
+   - 段 ko：結果の箱（data-fx-flash="ko"）が金色に光り、まわりに光が広がる（光は影なので、横スクロールを出さない）。
+     結果の言い方は光の上に出して読めるようにする
+   動き（keyframes）は進行が描いた画面だけ（.fi[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数
+   （--fx-round：行が1行出る間隔、--fx-ko：KO の光）で受け取り、ここに長さの数を書かない。
+   見本（draft.fx）は動かない（K3）。動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+
+.fi-row[data-fx-pending] { display: none; }
+.fi-result[data-fx-pending],
+.fi-growth[data-fx-pending] { visibility: hidden; }
+
+.fi[data-fx] .fi-row:has(.fi-down-opp) { background: #dcefe3; }
+.fi[data-fx] .fi-row:has(.fi-down-own) { background: #f4dede; }
+.fi[data-fx] .fi-row[data-fx-new] { box-shadow: inset 4px 0 0 var(--blue); }
+.fi[data-fx] .fi-row[data-fx-new] .fi-cell-r { color: var(--blue); }
+
+/* 段 ko：結果の箱が金色に光り、そのまわりに光が広がる（光は影〔box-shadow〕なので、箱の大きさと位置は変わらず、
+   横スクロールも出ない。箱を前に出して、光がまわりの行や伸びの上に薄くかかる） */
+.fi-result[data-fx-flash] {
+  position: relative;
+  z-index: 1;
+  background: #fff6d8;
+  box-shadow: 0 0 0 3px #f4c14a;
+}
+.fi-result[data-fx-flash]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 22px 12px rgba(255, 214, 110, 0.9), 0 0 80px 48px rgba(244, 193, 74, 0.45);
+  pointer-events: none;
+}
+.fi-result[data-fx-flash] .fi-result-label {
+  text-shadow: 0 0 6px #ffffff, 0 0 14px rgba(255, 236, 170, 0.95);
+}
+
+/* ---- 動き（進行が描いた画面だけ）---- */
+.fi[data-fx-live] .fi-row[data-fx-new] {
+  animation: fi-fx-row var(--fx-round) ease-out 1 both;
+}
+.fi[data-fx-live] .fi-result[data-fx-flash]::after {
+  animation: fi-fx-ko var(--fx-ko) ease-out 1 both;
+}
+.fi[data-fx-live] .fi-result[data-fx-flash] .fi-result-main {
+  animation: fi-fx-ko-pop var(--fx-ko) ease-out 1 both;
+}
+
+@keyframes fi-fx-row {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes fi-fx-ko {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  45% { opacity: 0.7; }
+  65% { opacity: 1; }
+  100% { opacity: 0.5; }
+}
+
+@keyframes fi-fx-ko-pop {
+  0% { transform: scale(0.8); }
+  30% { transform: scale(1.12); }
+  60% { transform: scale(1); }
+  100% { transform: scale(1); }
+}

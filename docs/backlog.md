@@ -1038,10 +1038,12 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（M4 の回4）【2026-12-14 に PO が足した。T-405 の dev-ui・qa の申し送り】【済み 2026-12-14。D-103。api.md 9節 result の行と T-302 の result の行、8節 `data.saveStatus` に書いた】 | api.md 9節 result の行に「`data-saved`（yes/no）は終わり方の行 `.res-end[data-ending]` に置く（T-405）」、T-302 の行に「保存できなかった（seed・failed）ときは緑の『この選手は名鑑に残る』を出さず `data-save-note` の1行だけ（D-096 (2)）。seed の形は `tests/build/result-save.test.js` が見る」、8節 `data.saveStatus` に「seed・failed のときは『名鑑に残る』の文の代わりに1行」 |
 | PM（M4 の回51）【2026-12-14 に PO が足した。T-401 の dev-ui の報告】 | api.md に T-401 の分を書く：timing の reels（1400/0）・zone（900/0）、`table()`・`reelBeats()`、演出の中の目印（`data-spin`・`data-stop="plain|big|huge|super"`・`data-tease`・`data-fx-pending`・`data-fx-banner="zone"`・`data-fx-live`）、段の順 zone → reels、`data-auto` は演出の途中から立つ（D-106） |
 | e2e（T-402 の検証の回）【2026-12-14 に PO が足した。T-401 の qa の申し送り】 | (1) `flow.e2e.mjs` の `flow practice auto`（`autoOnce`）の許容を「practice＋reels（ゾーンの期は＋zone）＋2秒」に直す（演出の長さを足す。厳しくする方向）。(2) `fx practice reels` で超特大の期を選べるなら選ぶ（いまは huge どまりで、超特大の境目のずれを e2e が見逃す） |
-| T-404（押しっぱなし）【2026-12-14 に PO が足した。D-107】 | 押しっぱなしの待ち時間を半分にする（`HOLD_RATE`）のを、`practice`・`fight` に加えて演出の場面 `reels`・`zone` にもかける |
+| T-404（押しっぱなし）【2026-12-14 に PO が足した。D-107】 | 押しっぱなしの待ち時間を半分にする（`HOLD_RATE`）のを、`practice`・`fight` に加えて演出の場面 `reels`・`zone` にもかける。2026-12-15 に D-108 で `round`・`ko` も足した |
 | PM（M4 の回51）【2026-12-14 に PO が足した。T-406 の dev-ui・e2e の報告】 | api.md に T-406 の分を書く：止まったリールの絵 `data-reel-art`（aria-hidden。絵は `data-tier` だけで決まる）、指標名の語のまとまりの箱 `data-phrase` と `<wbr>`（`metricLabel()`・`metricPhrases()`）、自己テスト2項目 |
 | T-415（見た目の仕上げ）【2026-12-14 に PO が足した。T-406 の qa の申し送り (b)】 | 超特大・特大の窓で、伸びの行（「+13.9！！」など）の両端が左右のグローブの列にかかる（幅320・360×560 で目立つ。文字はふちどりで読める）。伸びの行の左右に余白を取るか、グローブを窓の外側に寄せて磨く。device-check 27 (2) と合わせて見る |
 | M5【2026-12-14 に PO が足した。T-406 の qa の申し送り (c)】 | ドパ級の絵の見本（`practice:dopa`）を足すか決める。足すと見本が1つ、基準画像が5枚増える。いまは e2e の `reel-art tiers` で7格とも絵が違うことだけを確かめている |
+| PM（M4 の回51）【2026-12-15 に PO が足した。T-402 の dev-ui の報告。D-108】 | api.md に T-402 の分を書く：timing の `round`（300/0。段 rounds の長さは行の数×round）・`ko`（1000/0）、自動で進む待ち `fight` は演出のあとに数える、fight の演出の目印（`data-fx="rounds"|"ko"`・`data-fx-live`・`style` の `--fx-round`・`--fx-ko`、行の `data-fx-pending`・`data-fx-new`、結果の箱と伸びの `data-fx-pending`、`data-fx-flash="ko"`）、KO の光はプロの試合で E34 の ko が真かつ outcome が win のときだけ、見本 `fight:rounds`・`fight:ko-win` |
+| T-407（ベルト）【2026-12-15 に PO が足した。D-108 (2)】 | 王座戦の勝利が KO・TKO の期は、T-402 の KO の光とベルトの演出が両方出うる。順と優先（ベルトを優先するか）を決めて実装する |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -1407,7 +1409,7 @@ M4 の範囲と完了条件（`docs/dev-plan.md` 4節）：リールの止まり
 | T-414 | M4 の画面が使う言葉と印を config に（足すだけ）：音と振動の設定の言い方と既定〔E32〕、名鑑の削除の失敗の1行〔E33〕、試合の結果の KO の印〔E34〕。乱数・イベント・state・view を変えない | dev-engine | 完了 |
 | T-401 | リールの止まり方とドパゾーン（7本が順に止まる、役の格ごとの止まり方、ゾーンに入る光）。止まり終えた見た目は今と同じ | dev-ui | 完了 |
 | T-406 | リールの絵柄（役の格がひと目でわかる絵。CSS と SVG）と、指標名の折れ（持ち越しの2） | dev-ui | 完了 |
-| T-402 | 試合のラウンド演出（1Rから順に、被弾・ダウン、決着）と KO勝ちの光（企画書8節）。振動は T-403 に移した（D-104 (1)） | dev-ui | 作業中 |
+| T-402 | 試合のラウンド演出（1Rから順に、被弾・ダウン、決着）と KO勝ちの光（企画書8節）。振動は T-403 に移した（D-104 (1)） | dev-ui | QA待ち |
 | T-407 | 王座戦の演出（ベルトを巻く場面。いちばん大きい演出）と防衛戦の演出（「N度目の防衛」と指名挑戦者。企画書17節） | dev-ui | 未着手 |
 | T-403 | 効果音（Web Audio）と振動の1か所 `src/ui/sound.js`、音と振動の設定（タイトルの切り替え1つ、既定は「あり」、`dopaken.v1.sound`。D-100 (2)(3)） | dev-ui | 未着手 |
 | T-404 | 押しっぱなしの早送り（待ち時間は半分、止まる局面と王座戦では必ず止まる。D-100 (4)）と、1期＝1タップの通し確認 | dev-ui | 未着手 |

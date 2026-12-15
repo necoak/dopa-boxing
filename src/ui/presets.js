@@ -952,6 +952,18 @@
   });
   define('fight', 'defense', toFight(2, 'middle', defenseShowcase, 200));
 
+  // ---- 試合 fight の演出の途中（T-402。docs/api.md 9節「演出（M4）」）----
+  // 演出の途中で止めた見た目は、書き付けの draft.fx（{ stage, step }）で描く（時間で動かない。K3）。
+  // rounds：fight（既定）と同じ試合（シード3・ミドル級。6回戦の判定勝ち、1Rに相手のダウン）の、ラウンドの行が2行出たところ
+  // （段 rounds。決着と伸びはまだ伏せている）
+  define('fight', 'rounds', Object.assign(toFight(3, 'middle', fightShowcase, 80), { draft: { fx: { stage: 'rounds', step: 2 } } }));
+  // ko-win：王座の懸からないプロの試合に KO勝ちし、ランキングが上がった。決着の前のラウンドにも相手のダウンがある
+  // （シード26・ミドル級。ランキング戦の9Rに KO勝ち、5位から2位へ）。段 ko（決着の光の途中）
+  const koWinShowcase = fightOf(null, (started, result, events) =>
+    !!started.opponent && !started.titleAtStake && result.result === 'koWin' && result.rankDelta > 0 &&
+    events.some((ev) => ev.type === 'fightRound' && ev.round < result.rounds && ev.opponent.down));
+  define('fight', 'ko-win', Object.assign(toFight(26, 'middle', koWinShowcase, 80), { draft: { fx: { stage: 'ko' } } }));
+
   // ---- 知らせ（1）：プロテスト protest・昇格とランキング promote・節目のまとめ milestone（T-212）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・適性のうち軽い階級・町ジムで advance（上）で進め、狙った局面に初めて着いたところで止める
