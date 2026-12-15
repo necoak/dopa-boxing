@@ -14,6 +14,7 @@
 //   node tests/e2e/seeds/search.mjs --to 600        探す範囲を 1〜600 にする（珍しい引退の形が足りないとき）
 //   node tests/e2e/seeds/search.mjs --seed 13,251   シードごとに、主ボタンだけの道（引退の形・操作の数・寄り道できる所）を出す
 //   node tests/e2e/seeds/search.mjs --seed 3 --detour "change class"   その寄り道をしたときの道を出す
+//   node tests/e2e/seeds/search.mjs --hold          押しっぱなし（T-404）の道の候補を出す（hold.e2e.mjs の表 HOLD を選ぶとき。下の「押しっぱなし」）
 //   終了コード：0 いまの表のまま使える / 1 いまの表がずれた（「突き合わせ」の行に ✗）/ 2 使い方の誤り
 //
 // 出力の読み方
@@ -32,6 +33,12 @@
 //   寄り道のシード：その寄り道ができるシードの候補を小さい順に出す（選ぶのは人。T-218 では、いくつかの寄り道を別々のシードに
 //     散らしたので、いちばん小さい候補でないものがある）。突き合わせでは、表のシードで寄り道でき、表の引退の形に着くかを見る
 //
+// 押しっぱなし（T-404。hold.e2e.mjs の表 HOLD）
+//   主ボタンだけの道の、練習の「スピン」の前（局面 term）のそれぞれから押し続けたときの道を primary.mjs の holdFrom で作り、
+//   止まる画面ごとに、長い順（spin の数）の候補を「シード:期→spin の数（序列の発表の数・防衛戦の数）」で出す。
+//   王座に挑む試合（fight:title）は、その前の押しっぱなしの長さも出す。突き合わせでは、表 HOLD の行がそのとおりの道か（spin の数・
+//   止まる画面・止まった期）を見る
+//
 // 主ボタンの決め方
 //   主ボタン（[data-primary]）をどれにするかは画面（src/ui/screen-*.js）が DOM を組みながら決めていて、node から読み込めない。
 //   だから primary.mjs に同じ決め方を書き写した。写しが画面とずれたら気づけるように、primary.check.mjs が、ブラウザで本物の
@@ -39,7 +46,7 @@
 //   画面（src/ui/）が変わったときと、表を探し直したときは、先にこれを回す（npm run e2e の入口の通信止めを通る）：
 //     npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs --target chromium-390x844
 //   （ここのファイルは名前が *.e2e.mjs でないので、ふだんの npm run e2e には拾われない）
-import { engine, walk, DETOURS } from './primary.mjs';
+import { engine, engineConfig, holdFrom, termState, walk, DETOURS } from './primary.mjs';
 import { readTables } from './tables.mjs';
 
 const argv = process.argv.slice(2);
@@ -55,7 +62,9 @@ function usage(msg) {
   process.exit(2);
 }
 const known = new Set(['--to', '--seed', '--detour']);
+const flags = new Set(['--hold']);
 for (let i = 0; i < argv.length; i += 1) {
+  if (flags.has(argv[i])) continue;
   if (!known.has(argv[i])) usage(`知らない引数 ${argv[i]}`);
   i += 1;
 }
@@ -76,6 +85,54 @@ if (seedArg) {
   process.exit(0);
 }
 if (detourName) usage('--detour は --seed と一緒に使う');
+
+// ---- 押しっぱなしの道の候補（T-404） ----
+if (argv.includes('--hold')) {
+  const C = engineConfig();
+  const to = Number(opt('--to') || 300);
+  if (!Number.isSafeInteger(to) || to < 1) usage('--to は 1 以上の整数');
+  const byStop = {};
+  let titleBefore = {};
+  for (let s = 1; s <= to; s += 1) {
+    const w = walk(E, s);
+    let st = E.create({ seed: s });
+    let prev = null;
+    for (const a of w.actions) {
+      if (st.phase === 'term' && a.type === 'spin') {
+        const h = holdFrom(E, C, st);
+        const term = E.view(st).boxer.term;
+        const gym = h.screens.filter((x) => x === 'gymrank').length;
+        // 防衛戦（王座に挑むもの以外の、王者の試合）を越えたか：押しっぱなしの道のエンジンのイベントを数え直す
+        let defense = 0;
+        let s2 = st;
+        for (let i = 0; i < h.spins; i += 1) {
+          const r = E.apply(s2, E.actions(s2).find((x) => x.type === 'spin'));
+          if (r.events.some((e) => e.type === 'fightStarted' && e.kind === 'defense')) defense += 1;
+          s2 = r.state;
+          if (s2.phase === 'rankAnnounce') s2 = E.apply(s2, E.actions(s2).find((x) => x.type === 'next')).state;
+        }
+        (byStop[h.stop] ||= []).push({ seed: s, term, spins: h.spins, gym, defense, end: h.term, prev });
+        if (h.stop === 'fight:title') titleBefore[prev] = (titleBefore[prev] || 0) + 1;
+      }
+      if (st.phase !== 'term' && st.phase !== 'rankAnnounce') prev = st.phase;
+      st = E.apply(st, a).state;
+    }
+  }
+  console.log(`押しっぱなしの道の候補（シード 1〜${to} の主ボタンの道の、練習の「スピン」の前のそれぞれから押し続けたとき）`);
+  console.log('止まる画面ごと、spin の数の多い順の先頭8個（シード:期→spin の数〔序列の発表 g・防衛戦 d〕→止まった期）');
+  const fmt = (c) => `${c.seed}:${c.term}→${c.spins}${c.gym ? ` g${c.gym}` : ''}${c.defense ? ` d${c.defense}` : ''}→${c.end}`;
+  for (const [stop, list] of Object.entries(byStop)) {
+    const sorted = list.slice().sort((a, b) => b.spins - a.spins || a.seed - b.seed || a.term - b.term);
+    console.log(`  ${stop}（${list.length}）：${sorted.slice(0, 8).map(fmt).join('  ')}`);
+  }
+  const g2 = Object.values(byStop).flat().filter((c) => c.gym >= 2 && c.term === 0).sort((a, b) => a.seed - b.seed);
+  console.log(`  序列の発表を2回以上越える、期0からの道（小さいシード順）：${g2.slice(0, 8).map(fmt).join('  ') || 'なし'}`);
+  const d = Object.values(byStop).flat().filter((c) => c.defense >= 1 && c.spins >= 2).sort((a, b) => a.seed - b.seed || a.term - b.term);
+  console.log(`  防衛戦を越えて2期以上続く道（小さいシード・期の順）：${d.slice(0, 8).map(fmt).join('  ') || 'なし'}`);
+  const titles = byStop['fight:title'] || [];
+  console.log(`  王座に挑む試合で止まる道 ${titles.length} 個の spin の数：最大 ${titles.length ? Math.max(...titles.map((c) => c.spins)) : '—'}。その前の止まる画面：${Object.entries(titleBefore).map(([k, v]) => `${k} ${v}`).join('・')}`);
+  process.exit(0);
+}
 
 // ---- 探す ----
 const to = Number(opt('--to') || 300);
@@ -164,6 +221,15 @@ for (const d of tables.detours) {
 for (const s of tables.flowSeeds) {
   const got = endingOf(s);
   mark(got === tables.flowEnd[s], `flow.e2e.mjs END ${s}：表 ${tables.flowEnd[s]}、主ボタンだけで ${got}`);
+}
+// 押しっぱなしの道（T-404。hold.e2e.mjs の HOLD）
+{
+  const C = engineConfig();
+  for (const [name, h] of Object.entries(tables.hold)) {
+    const at = termState(E, h.seed, h.term);
+    const r = at ? holdFrom(E, C, at.state) : null;
+    mark(!!r && r.spins === h.spins && r.stop === h.stop && r.term === h.end, `HOLD ${name}（シード ${h.seed} の期 ${h.term}）：${r ? `spin ${r.spins}・${r.stop}・期 ${r.term}` : 'その期の練習を通らない'}（表 spin ${h.spins}・${h.stop}・期 ${h.end}）`);
+  }
 }
 // ほかのテストのシード（引退の形は固定していない。プロの期まで行くかだけ）
 const pro = walk(E, tables.oneTap.seed).actions.filter((a) => a.type === 'spin').length;

@@ -157,3 +157,68 @@ export function walk(E, seed, detourName = null) {
   }
   return { seed, ending: st.ending || null, actions, can, detoured, steps: actions.length };
 }
+
+// ---- 押しっぱなしの道（T-404。docs/api.md 9節「押しっぱなし」。hold.e2e.mjs と search.mjs --hold が使う） ----
+//
+// 画面（src/ui/game.js の HOLD_SCREENS と haltIfStop、screen-practice.js・screen-fight.js・screen-gymrank.js）の決め方を写したもの：
+// 「スピン」を押し続けると、止まったリール → 試合（その期に fightStarted があるとき）→ ドクターストップの寄り道（injury）→ 局面の画面、と進む。
+// 描いた画面が練習・試合・序列の発表（HOLD_SCREENS）のどれでもないとき、または王座に挑む試合（config.career.titles の fight と
+// 同じ kind の試合。screen-fight.js の isTitleChallenge と data-stop）を描いたときに止まる。序列の発表（局面 rankAnnounce）は
+// 「次へ」（next）をかけて進み、次の期の練習（局面 term）に着いたら続けて回す
+export const HOLD_SCREENS = ['practice', 'fight', 'gymrank'];
+const PHASE_SCREEN = {
+  rankAnnounce: 'gymrank', term: 'practice', proTest: 'protest', promote: 'promote', titleChoice: 'titlechoice', advice: 'advice',
+  injury: 'injury', milestone: 'milestone', classChange: 'classchange', transfer: 'transfer', result: 'result',
+};
+
+export function engineConfig() {
+  return loadEngine().config;
+}
+
+// 局面 term（練習の「スピン」の前）の st から押し続けたときの道。返すもの：spins（かけた spin の数）、screens（描く画面の並び。
+// 止まったリールは 'practice:stopped'。最後が止まった画面）、stop（止まった画面。王座に挑む試合は 'fight:title'、ドクターストップは 'injury:stop'）、
+// term（止まったときの view.boxer.term）
+export function holdFrom(E, config, st) {
+  const titleKinds = new Set((config.career.titles || []).map((t) => t.fight));
+  const screens = [];
+  let spins = 0;
+  const done = (stop, s) => ({ spins, screens, stop, term: E.view(s).boxer.term });
+  for (let guard = 0; guard < 400; guard += 1) {
+    const spin = E.actions(st).find((a) => a.type === 'spin');
+    if (!spin) throw new Error(`押しっぱなしの道：局面 ${st.phase} に spin がない`);
+    const r = E.apply(st, spin);
+    spins += 1;
+    st = r.state;
+    screens.push('practice:stopped');
+    const started = r.events.find((e) => e.type === 'fightStarted');
+    if (started) {
+      screens.push('fight');
+      if (titleKinds.has(started.kind)) return done('fight:title', st);
+    }
+    if (r.events.some((e) => e.type === 'injury' && e.effect === 'retire')) {
+      screens.push('injury');
+      return done('injury:stop', st);
+    }
+    if (st.phase === 'rankAnnounce') {
+      screens.push('gymrank');
+      st = E.apply(st, E.actions(st).find((a) => a.type === 'next')).state;
+    }
+    const screen = PHASE_SCREEN[st.phase] || st.phase;
+    screens.push(screen);
+    if (screen !== 'practice') return done(screen, st);
+  }
+  throw new Error('押しっぱなしの道：400 期回しても止まらない');
+}
+
+// シードを主ボタンだけで歩いて、期 term の練習の「スピン」の前（局面 term）の状態を返す。actions は、そこまでにかけた操作の数
+export function termState(E, seed, term) {
+  const w = walk(E, seed);
+  let st = E.create({ seed });
+  let n = 0;
+  for (const a of w.actions) {
+    if (st.phase === 'term' && E.view(st).boxer.term === term) return { state: st, actions: n };
+    st = E.apply(st, a).state;
+    n += 1;
+  }
+  return null;
+}

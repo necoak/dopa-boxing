@@ -16,6 +16,10 @@
 // - Dopa.ui.show を包んで、進行が描いた画面を、途中の一瞬の画面（止まったリール・試合・序列の発表）まで全部ページの中で記録する。
 //   描いた直後に、知らない画面の目印（data-screen-unknown）と横スクロールも読む。中身は変えない（元の show をそのまま呼ぶ）
 // - 例外・Promise の拒否・console.error は support.mjs の guard が記録し、外部への通信は guard が止めて記録する
+// - T-404 の検証の回で足した：Dopa.ui.game.act を包んで、画面がかけた操作を記録する（中身は変えない）。「スピン」を押し始め
+//   （pointerdown）で回すようになったので、tap の1回で spin が二重にかからないか（押しのあとの click は進行が飲む）と、
+//   押しっぱなし（game.holding()）が tap のあとに残って次の期を回さないかを、押すたびに spin の操作の数で確かめる。
+//   主ボタンを押した回数（本物の pointerdown の数）・「スピン」を押した回数・spin の操作の数・進んだ期の数が合う（1期＝1タップ）
 //
 // シードと寄り道は、エンジンを node で主ボタンの道どおりに動かして探し、ここに固定した（T-218 の回52。下の表）。
 // エンジンの数値が変わって道が変わったら、この表のシードを探し直す（落ちたときのメッセージに、そのシードで通った道が出る）。
@@ -83,6 +87,18 @@ const instrument = (browser, scale) => browser.evaluate((k) => {
     });
     return r;
   };
+  // かけた操作（T-404）と、本物の押し（isTrusted の pointerdown）の数
+  const acts = [];
+  window.__dopaActs = acts;
+  const act = D.ui.game.act;
+  D.ui.game.act = function wrapped(data, action) {
+    acts.push(action && action.type);
+    return act.apply(this, arguments);
+  };
+  window.__dopaDowns = 0;
+  addEventListener('pointerdown', (e) => {
+    if (e.isTrusted) window.__dopaDowns += 1;
+  }, true);
   D.ui.timing.setScale(k);
   return true;
 }, scale);
@@ -108,6 +124,9 @@ const read = (browser) => browser.evaluate(() => {
     unknown: app.getAttribute('data-screen-unknown'),
     auto: !!app.querySelector('[data-auto]'),
     shows: (window.__dopaShown || []).length,
+    spinActs: (window.__dopaActs || []).filter((t) => t === 'spin').length,
+    downs: window.__dopaDowns || 0,
+    holding: !!(D.ui.game.holding && D.ui.game.holding()),
     primaries: prim.length,
     primary: prim.length === 1 ? prim[0].getAttribute('data-action') : null,
     // 主ボタンでない、見えているボタンの data-action（寄り道に使うボタンがあるか）
@@ -198,7 +217,7 @@ async function start(app, browser, seed, scale = 0) {
   await instrument(browser, scale);
   const now = await settle(browser);
   expect({ screen: now.screen, unknown: now.unknown }, `?seed=${seed} を開いた直後`).toEqual({ screen: 'title', unknown: null });
-  return { now, rec: { seed, settled: [where(now)], shown: [], trouble: [], spinBad: [], taps: 0, problemsAt: [] } };
+  return { now, rec: { seed, settled: [where(now)], shown: [], trouble: [], spinBad: [], taps: 0, spinTaps: 0, problemsAt: [] } };
 }
 
 // 落ち着いた所で、その場の確かめ（主ボタンの数・横スクロール・知らない画面）をして、記録に足す
@@ -223,6 +242,12 @@ async function step(browser, rec, before, selector, what) {
     if (s.screen !== s.name.split(':')[0]) rec.trouble.push(`${s.name} を描いたのに data-screen="${s.screen}"`);
     if (s.hscroll) rec.trouble.push(`${s.name}（期 ${s.term}）を描いた直後に横スクロールがある`);
   }
+  // T-404：押した1回で spin の操作は、「スピン」なら1回、ほかの主ボタン・寄り道のボタンなら0回。落ち着いた所で押しっぱなしが残っていない
+  const isSpin = before.screen === 'practice' && before.step === 'ready' && before.primary === 'spin' && selector.includes('[data-primary]');
+  if (isSpin) rec.spinTaps += 1;
+  if (now.spinActs - before.spinActs !== (isSpin ? 1 : 0)) rec.spinBad.push(`期 ${before.term} の ${where(before)} で${what}を1回押したら spin が ${now.spinActs - before.spinActs} 回（${isSpin ? 1 : 0} 回のはず）`);
+  if (now.downs - before.downs !== 1) rec.trouble.push(`${where(before)} の${what}を1回 tap したら本物の pointerdown が ${now.downs - before.downs} 回`);
+  if (now.holding) rec.trouble.push(`${where(before)} の${what}を押して落ち着いた ${where(now)} で、押しっぱなし（game.holding()）が残っている`);
   if (now.problems.length > before.problems.length) rec.problemsAt.push(`${where(before)} の${what}を押したあと：${now.problems.slice(before.problems.length).join(' / ')}`);
   // 完了条件3（1期＝1タップ）：practice のスピンの前で「スピン」を押したら、最初に止まったリールを描き、途中は
   // タップなしで進む画面（止まったリール・自動で進む試合・序列の発表）だけを通り、次の期の practice（スピンの前）か止まる画面に落ち着く
@@ -270,6 +295,10 @@ function common(rec, end, net) {
   const path = `シード ${rec.seed} で落ち着いた所（${rec.settled.length}か所）：${brief(rec.settled)}`;
   expect.soft(rec.trouble, path).toEqual([]);
   expect.soft(rec.spinBad, `${path}：1期＝1タップ（スピン1回で次の期の practice か止まる画面へ）`).toEqual([]);
+  // T-404：押した回数と期の数が合う（「スピン」を押した回数＝spin の操作の数＝描いた止まったリールの数〔1期に1回〕。
+  // 押した回数＝本物の pointerdown の数）
+  const terms = rec.shown.filter((x) => x.name === 'practice:stopped').length;
+  expect.soft({ spinActs: end.spinActs, terms, downs: end.downs }, `${path}：「スピン」を押した回数 ${rec.spinTaps}・押した回数 ${rec.taps}（spin の操作・止まったリールの数・pointerdown の数）`).toEqual({ spinActs: rec.spinTaps, terms: rec.spinTaps, downs: rec.taps });
   const names = [...new Set(['title', ...rec.shown.map((s) => s.name.split(':')[0])])];
   expect.soft(names.filter((n) => !SCREEN_TABLE.names.includes(n)), `${path}：「画面の名前」の表にない画面（通った画面：${names.join('・')}）`).toEqual([]);
   expect.soft({ screen: end.screen, unknown: end.unknown, phase: end.phase, seed: end.seed, primaries: end.primaries }, `${path}：着いた所`).toEqual({

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const THROUGH = new URL('../through.e2e.mjs', import.meta.url);
 const FLOW = new URL('../flow.e2e.mjs', import.meta.url);
+const HOLD = new URL('../hold.e2e.mjs', import.meta.url); // T-404
 
 // `const NAME = { ... };` か `const NAME = [ ... ];` の中身を取り出して値にする（中身は数・文字列・配列・素のオブジェクトだけ）
 function literal(src, name, file) {
@@ -29,5 +30,7 @@ export function readTables() {
   const sameSeed = Number((through.match(/^const SAME_SEED = (\d+);$/m) || [])[1]);
   const flowSeeds = literal(flow, 'SEEDS', 'flow.e2e.mjs');
   const flowEnd = literal(flow, 'END', 'flow.e2e.mjs');
-  return { primarySeeds, primaryEnd, detours, oneTap, sameSeed, flowSeeds, flowEnd };
+  // 押しっぱなしの道の表（T-404。hold.e2e.mjs の HOLD。{ 名前: { seed, term, spins, stop, end } }）
+  const hold = literal(readFileSync(HOLD, 'utf8'), 'HOLD', 'hold.e2e.mjs');
+  return { primarySeeds, primaryEnd, detours, oneTap, sameSeed, flowSeeds, flowEnd, hold };
 }
