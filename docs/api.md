@@ -1,6 +1,6 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-14（M4 の割り当て表の回4 で PM が、M4 の約束を書いた：T-405 で入ったものを済んだ形に、7節に E32〜E34〔T-414〕、8節に音と振動の設定の口〔T-403〕、9節に演出・効果音と振動・押しっぱなし・`parts.phrases`・名鑑の削除の失敗の1行・新しい見本と目印。足すだけ。D-103。その前に、M3 の記録〔M3 の割り当て表の回24〕で PM が、T-309・T-305 で入ったものを書き、M3 の書きぶりを済んだ形にした。D-097。その前に、M3 の T-302 のあと、T-309 の前に PM が宿題を片付けた：T-307・T-308・T-302 で入ったものを済んだ形に、PO の決定 D-089 を 8節・9節に写した。D-090〜D-092。その前に、2026-12-13 に M3 の割り当て表の回4 で PM が追記。M2 の記録〔割り当て表の回55〕で PM が追記。T-226 のあと、T-213 のあと、T-210 のあと、T-207 のあと、T-203 のあと、M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた）
+更新日：2026-12-15（M4 の T-402 のあと、T-407 の前に PM が、PO の決定 D-109 を受けて 7節に E35 `fightResult.beforeFight`〔T-421〕、6節の `fightResult` の行、9節の「演出（M4）」と fight の目印に `data-band-before`〔T-422〕を書いた。足すだけ。D-110。その前に、2026-12-14 に M4 の割り当て表の回4 で PM が、M4 の約束を書いた：T-405 で入ったものを済んだ形に、7節に E32〜E34〔T-414〕、8節に音と振動の設定の口〔T-403〕、9節に演出・効果音と振動・押しっぱなし・`parts.phrases`・名鑑の削除の失敗の1行・新しい見本と目印。足すだけ。D-103。その前に、M3 の記録〔M3 の割り当て表の回24〕で PM が、T-309・T-305 で入ったものを書き、M3 の書きぶりを済んだ形にした。D-097。その前に、M3 の T-302 のあと、T-309 の前に PM が宿題を片付けた：T-307・T-308・T-302 で入ったものを済んだ形に、PO の決定 D-089 を 8節・9節に写した。D-090〜D-092。その前に、2026-12-13 に M3 の割り当て表の回4 で PM が追記。M2 の記録〔割り当て表の回55〕で PM が追記。T-226 のあと、T-213 のあと、T-210 のあと、T-207 のあと、T-203 のあと、M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた）
 
 M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
@@ -78,6 +78,13 @@ M4 で足すもの（M4 の割り当て表の回4 で書いた。PM 承認。`do
 - 画面の側に入れるもの（8節の「音と振動の設定」、9節の「演出（M4）」「効果音と振動」「押しっぱなし」と目印・見本の足し）：演出の段 `data.draft.fx` と目印 `data-fx`、`Dopa.ui.timing` の演出の場面・`wait(name, opts)` の `hold`・`HOLD_RATE`・`table()`（T-401〜T-409・T-404）、`Dopa.ui.sound`（`src/ui/sound.js`。T-403）、`Dopa.ui.storage.readSound`・`writeSound`（T-403）、タイトルの data の `sound` と切り替え `data-action="sound"`（T-403）、`game.holding()`（T-404）、`parts.phrases`（T-410）、名鑑の `data-delete-failed` と `Dopa.ui.book.current()` の `deleteFailed`・見本 `book:delete-failed`（T-415）、演出の見本15個（各タスク）
 
 **消したもの・意味を変えたものはない**（E32〜E34 は config に足すだけ。`config.fight.results` の行には項目 `ko` を足すだけで、ほかの項目と行の並びは変えない。`game.titleData()` の戻り値と `Dopa.ui.timing.wait` の引数は足すだけで、省いたときの動きは今と同じ。演出は「演出が終わった見た目は今と同じ」〔9節「演出（M4）」〕なので、`draft.fx` のない見本の見た目は変わらない。見た目を変える見本は `docs/backlog.md` M4 の各タスクに書いた）。
+
+M4 の T-402 のあとで足すもの（2026-12-15。PM 承認。`docs/decisions.md` D-110。PO の決定 D-109 を受けて書いた。**まだ実装していない**）：
+
+- エンジンに足すもの（7節の E35。T-421 で実装する）：プロの試合の `fightResult` に、試合の前の帯の値 `beforeFight`（`view.career` の一部と `view.progress` と同じ形）。試合の演出で決着を伏せているあいだ、上の帯が試合のあとの戦績・順位・王座の札を出して勝ち負けが分かってしまうのを、画面が引き算をせずに直すため。**乱数を引かない。乱数の進み方・ほかのイベント・state・view は変えない**
+- 画面の側に入れるもの（9節「演出（M4）」と fight の目印。T-422 で実装し、T-407 も使う）：決着を出す前の段（`rounds` など）のあいだだけ、帯を `beforeFight` で描き、帯に目印 `data-band-before` を立てる。決着とともに試合後の値（`view`）に戻す
+
+**消したもの・意味を変えたものはない**（`fightResult` に項目を1つ足すだけ。帯は「演出が終わった見た目は今と同じ」で、終わった見た目の帯は今までどおり `view` で描く。変わるのは段 rounds の途中の帯だけ〔見本 `fight:rounds`〕）。
 
 エンジン（`src/engine/`）とUI（`src/ui/`）が同時に作れるように、両者の境目を決めます。M2 はこの約束に沿った仮のエンジンで画面を作り、M3 で本物とつなぎます。（→ M1 でエンジンが先にできたので、M2 から本物のエンジンで画面を作る。`docs/decisions.md` D-048 (3)）
 
@@ -228,7 +235,7 @@ UI は events を順に演出します。エンジンは、演出に要る値を
 | `rankAnnounced` | `rank`（`ace` / `second` / `buried`）、`chance`（確率の目安） |
 | `fightStarted` | `kind`、`rounds`、`opponent`（名前・スタイル・強さの見た目）、`titleAtStake` |
 | `fightRound` | `round`、`own`、`opponent`（手数・被弾・ダウン） |
-| `fightResult` | `result`、`rounds`、`growth`、`record`（通算戦績）、`rankDelta`、`rankAfter` |
+| `fightResult` | `result`、`rounds`、`growth`、`record`（通算戦績）、`rankDelta`、`rankAfter`、`beforeFight`（プロの試合だけ。試合の前の帯の値。M4 の T-421 で足す。7節 E35） |
 | `titleWon` / `titleLost` / `titleDefended` | `title`、`titleLabel`（王座の表示名。`config.career.titles` の `label`。M1 から出ていた。M2 の T-213 のあとで書いた）、`weightClass`、`defenses` |
 | `injury` | `severity`、`label`、`effect` |
 | `perkGained` / `perkOvercome` / `perkInherited` | `perk`、`from`（継承のとき先輩） |
@@ -263,7 +270,7 @@ M1 で足したイベント（どれも新しい知らせで、既存のもの�
 実物に合わせた細部（M2 の T-213 のあとで書いた。M1 から入っていたもの。D-070）：
 
 - `fightStarted`：プロは `kind`（`config.fight.kinds` のキー）・`label`・`rounds`・`titleAtStake`（王座戦と防衛戦は王座のキー、ほかは `null`）・`opponent`（`name`・`style`・`styleLabel`・`strength`。`strength` は `config.fight.strengthBands` の `label`。相手の試合力の数は入らない）。**アマの大会は `kind: 'amateur'`、`label` は大会名（`config.amateur.tournaments` の `label`）、`opponent: null`**。王座に挑む試合（国内・環太平洋・世界の王座戦）かどうかは、`kind` が `config.career.titles` のどれかの `fight` と同じかで見る（防衛戦の `kind` は `defense`。画面は config を引くだけで、判定を持たない）
-- `fightResult`：プロは `result`（`config.fight.results` のキー）・`label`・`rounds`（終わったラウンド）・`growth`（能力ごとの伸び）・`record`（通算戦績）・`rankDelta`（ランキングの動き。上がると正）・`rankAfter`（動いたあとの順位。ランカーでなければ0）・`streak`。**防衛戦（`kind: 'defense'`）では、試合の結果で順位を動かさない：`rankDelta` は 0、`rankAfter` は試合の前の順位**（T-227。PO の決定。D-076。それまでは負けた防衛戦で順位が下がり、そのあとの `titleLost` で1位に戻していた）。防衛戦の引き分けは、負けと同じく王座を失う（`titleLost`。HEAD からある動き。企画書に引き分けの扱いがない。どちらに合わせるかは M5 の T-501 で PO が決める。D-076 (2)）。**アマは `result`（`config.amateur.stages` のキー）・`label`・`stage`（段の番号。下から0）・`growth`・`record: null`・`license`（その時点までに得た、いちばん良いプロのライセンスのキー。なければ `null`）・`rounds`（回戦ごとの内部の値。相手の試合力を含むので、画面は出さない）**。試合のない期は `result: 'noFight'` と `reason`（7節 E16 のキー）
+- `fightResult`：プロは `result`（`config.fight.results` のキー）・`label`・`rounds`（終わったラウンド）・`growth`（能力ごとの伸び）・`record`（通算戦績）・`rankDelta`（ランキングの動き。上がると正）・`rankAfter`（動いたあとの順位。ランカーでなければ0）・`streak`、M4 の T-421 から `beforeFight`（試合の前の帯の値。いちばん後ろに足す。7節 E35）。**防衛戦（`kind: 'defense'`）では、試合の結果で順位を動かさない：`rankDelta` は 0、`rankAfter` は試合の前の順位**（T-227。PO の決定。D-076。それまでは負けた防衛戦で順位が下がり、そのあとの `titleLost` で1位に戻していた）。防衛戦の引き分けは、負けと同じく王座を失う（`titleLost`。HEAD からある動き。企画書に引き分けの扱いがない。どちらに合わせるかは M5 の T-501 で PO が決める。D-076 (2)）。**アマは `result`（`config.amateur.stages` のキー）・`label`・`stage`（段の番号。下から0）・`growth`・`record: null`・`license`（その時点までに得た、いちばん良いプロのライセンスのキー。なければ `null`）・`rounds`（回戦ごとの内部の値。相手の試合力を含むので、画面は出さない）**。試合のない期は `result: 'noFight'` と `reason`（7節 E16 のキー）
 - `injury`：`severity`・`label`・`note`・`at`（`'fight'` 試合のあと／`'training'` 練習中）・`effect`（`'retire'` ドクターストップ／`'noFight'` 重い怪我／`'training'` 軽い怪我）。ドクターストップは同じ `spin` のイベントに `retired` が続く
 
 ## 7. view（画面が読む形）
@@ -473,6 +480,20 @@ M4 の画面が使う言葉と印のうち、キーごとに決まったもの�
 
 - 3つとも config の読み取りだけで使う（K5）。`config.fight.results` を読むいまの画面（fight・result の色分け〔`outcome`〕と、その自己テスト）の見た目と合否は変わらない
 - 演出で新しくキーで引く言葉が要ると分かったら、画面の担当が「エンジンに足してほしいもの」として報告し、PM がここに足して dev-engine のタスクにする（D-059）
+
+### M4 の T-402 のあとで足すもの（E35。T-421 で実装する。T-422・T-407 が画面で使う。D-109・D-110）
+
+試合の演出（T-402 の段 `rounds`、T-407 の王座戦・防衛戦）で決着を伏せているあいだ、上の帯（9節 fight の `data-band`）が試合のあとの戦績・KO数・順位・王座の札（距離の段階の「王者」）を出していて、勝ち負けが分かってしまう（T-402 の e2e・qa。device-check 28 の (7)）。PO の決定 D-109：企画書8節の「帯に常に出す」は守り、帯を隠さず、演出のあいだだけ試合前の値を出す。画面が試合のあとの値から引き算で戻すとルールを持つことになる（K5）ので、エンジンが試合前の値を `fightResult` に入れる。
+
+足すだけ。**乱数を引かない。乱数の進み方・ほかのイベント・state・view・操作は変えない**（足すのは `fightResult` のイベントの項目1つだけ。`state.history.fights` と保存の記録〔E27〕には足さない）。
+
+| # | 足すもの | 中身 | 画面の切り替え |
+| --- | --- | --- | --- |
+| E35 | プロの試合の `fightResult` に `beforeFight` | その試合を始める前（`fightStarted` を積む前）の帯の値。形は `view` の一部と同じ：`{ career: { record: { w, l, d, ko, fights }, ranked, ranking, title, titleLabel, defenses, streak }, progress: { stage, nextGoal, chance } }`。`career` の各項目は `view.career` の同じ名前の項目と同じ作り方（`ranking` は内部の順位 `rankPos`、`title` は王座のキーか `null`、`titleLabel` はその表示名か `null`）、`progress` は `view.progress` と同じ作り（`Dopa.career.progress(state)`）を、試合の前の state で作る。スピンの中で試合より前に起きること（出稽古ジムの当たり年、ドパゾーン、リール）はこれらの値を変えないので、`career` の7項目と `progress.stage`・`nextGoal` は、その `spin` の直前の `view` の同じ項目と同じ。写しで、state の物を共有しない。いちばん後ろに足す（既存の項目と並びは変えない）。**アマの大会の `fightResult` と、試合のない期（`result: 'noFight'`）には入れない**（帯の値が試合で変わらない） | T-422：fight の帯を、決着を出す前の段（`rounds`）のあいだだけ `beforeFight` で描く（9節「演出（M4）」、目印 `data-band-before`）。T-407：王座戦・防衛戦の演出の決着の前も同じ。帯を作る所は1つのまま、`view` の代わりに `beforeFight` を渡す |
+
+- 試合のあとの値は、今までどおり `view`（その `spin` のあとの state。期の終わりのまとめ〔昇格・ランカー入り・挑戦の声・怪我で順位が下がる、など〕も入った値）。`fightResult.record`（試合の直後の通算戦績）とは別の項目で、どちらも変えない
+- 指紋（`tests/helpers/fingerprint.js`）は取り直さず、イベントの写しから `beforeFight` を除いてから測る（T-222・T-227 と同じ）
+- 練習の画面の帯（スピンのあとの止まったリールの時点で試合のあとの値を出している）にも使えるように、試合の画面の帯では使わない項目（`streak`・`titleLabel`・`defenses`・`nextGoal`）も入れた。練習の画面を直すかは PO の判断（`docs/backlog.md` M4 の「PO の判断が要ること（M4。D-110 の組み直しで出たもの）」の10）
 
 ### view.result（結果カード。M1 の T-114 で入った形を、M2 の記録で実物に合わせて書いた）
 
@@ -922,6 +943,7 @@ M4 の完了条件（`docs/dev-plan.md` 4節）「各演出の状態のスクリ
 
 - 演出の中の要素の目印（光の層、ベルトの絵、似顔の絵など）は、各タスクの dev-ui が決めて報告し、M4 の記録で PM がこの表のあとに書く
 - 王座戦の勝利が KO 勝ちでもあるときは、ベルトの場面を優先する（光とベルトが重なって読めなくならない）。王座を失った（`titleLost`）ときは光らせず、ベルトを出さない
+- **試合の帯は、決着を出す前は試合前の値**（PO の決定 D-109。T-422 で入れ、T-407 も使う）：fight の段 `rounds`（と、T-407 で決着の前に足す段があればその段）を描くあいだだけ、帯 `[data-band]` を `fightResult.beforeFight`（7節 E35）の値で描き、帯に目印 `data-band-before` を立てる（見本 `fight:rounds` では立ったまま）。決着（結果の箱）を出す時に `view` の値で描き直し、`data-band-before` を外す。決着のあとの段（`ko`・`belt`・`defended`）と終わった見た目、演出のない描き方（動きを減らす設定、`setScale(0)`、演出の途中で押して終えたとき）は `view` の値。`beforeFight` のない試合（アマの大会・試合のない期）は今までどおり `view`。帯を作る所は1つで、画面は試合前の値を計算しない。新しい timing の場面はない
 
 ### 効果音と振動（`src/ui/sound.js`、`Dopa.ui.sound`。M4 の T-403 で入れる。D-100 (2)(3)・D-103）
 
@@ -1003,7 +1025,7 @@ Dopa.ui.sound.trace() -> [{ type, name, result }]  // 検査用：読み込み�
 | `practice` | 内訳の添えの行（7節 E15。合計に入らない）：入れ物 `data-extras`（`data-detail` の中、`data-parts` の外。行があるときだけ置く）、行 `data-extra="zone" \| "halved"`（並びは `config.growthExtras` の順）・`data-extra-label`・`data-extra-effect`。`zone` はその期のイベントに `zoneEnter` か `zoneContinue` があるとき、`halved` はその期の `reelStopped` のどれかの `halved` が真のときだけ | T-223 |
 | `practice` | `.pr` の `data-fit="1" \| "2"` | 1画面に収まらないときだけ、描いたあとに測って詰めた段（T-210）。収まっていれば付かない |
 | `fight` | `.fi` の `data-fight="amateur" \| "pro"`・`data-stop`（王座に挑む試合。結果で止まる）・`data-auto`（タップなしで進む待ちに入っているとき。`game.live(data)` が真で、`data-stop` でないときだけ） | T-211 |
-| `fight` | 帯 `data-band`：`data-record`・`data-ko`・`data-ranking="順位"`（ランカーで王座がないとき）・`data-distance` | T-211（practice の帯と同じ目印の名前） |
+| `fight` | 帯 `data-band`：`data-record`・`data-ko`・`data-ranking="順位"`（ランカーで王座がないとき）・`data-distance` 。決着を出す前の演出の段のあいだ、帯が試合前の値（7節 E35 `fightResult.beforeFight`）を出しているとき `data-band-before`（M4 の T-422 で足す。上の「演出（M4）」） | T-211（practice の帯と同じ目印の名前）、`data-band-before` は T-422 |
 | `fight` | 見出し：`data-kind="試合の種類"`・`data-kind-label`・`data-rounds="ラウンド数"`（プロだけ）・`data-title-at-stake="王座のキー"`（王座の懸かった試合） | T-211 |
 | `fight` | 相手（プロだけ）：`data-opponent`、`data-opponent-role`（呼び方。T-226 から `config.fight.kinds` の `fightStarted.kind` の行の `opponentLabel`）・`data-opponent-name`・`data-opponent-style`・`data-strength` | T-211 |
 | `fight` | ラウンドの行（プロだけ）：入れ物 `data-round-rows="行の数"`、行 `data-round="N"`・`data-punches`・`data-taken`・`data-down="opponent" \| "own"` | T-211 |
