@@ -42,6 +42,11 @@
 //   b. 先輩に選べる保存の記録（state.savedList と setupHistory の控えの savedList）の rankHistory・fights・injuries（E27）を除く。
 //      エンジンは渡された記録をそのまま持つだけで、足したのは記録を作る toRecord の側（makeSaved が新しい形の記録を作る）。
 //      M2 までの形の記録を渡せば、state は足す前と1文字も違わない
+//
+// T-421（docs/api.md 7節 E35。D-109〜D-111）でも指紋は取り直さず、測る前に下の toBeforeT421Events（足す前の形に戻す）を
+// イベントの写しにかける。足したのはプロの試合の fightResult のいちばん後ろの beforeFight（試合の前の帯の値）だけで、
+// 乱数を引かず、state・view・操作の数とほかのイベントは変えない（戻すものはない）：
+//   a. fightResult から beforeFight を除く（アマの大会と試合のない期の fightResult には、もとから入っていない）
 
 const MODES = ['normal', 'easy', 'veryEasy'];
 
@@ -119,6 +124,13 @@ function toBeforeT227Events(Dopa, events) {
     ev.rankDelta = ev.rankAfter - after;
     ev.rankAfter = after;
   }
+  return copy;
+}
+
+// イベントの並びを T-421 の前の形に戻す（写しを返す）。fightResult に足した beforeFight（E35）を除く
+function toBeforeT421Events(Dopa, events) {
+  const copy = JSON.parse(J(events));
+  for (const ev of copy) if (ev.type === 'fightResult') delete ev.beforeFight;
   return copy;
 }
 
@@ -263,7 +275,7 @@ function fingerprint(Dopa, seed, saved) {
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
-    hEvents = fnv(J(toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))) + '|' + out.state.rng, hEvents);
+    hEvents = fnv(J(toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events)))) + '|' + out.state.rng, hEvents);
     hState = fnv(J(toBeforeT307State(Dopa, toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state))))), hState);
     hView = fnv(J(viewBefore(out.state)), hView);
   });
@@ -286,6 +298,7 @@ module.exports = {
   toBeforeT224State,
   toBeforeT224View,
   toBeforeT227Events,
+  toBeforeT421Events,
   toBeforeT307State,
   toBeforeT307View,
 };

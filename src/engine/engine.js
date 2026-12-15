@@ -715,8 +715,29 @@
     return cfg().fight.strengthBands[cfg().fight.strengthBands.length - 1].label;
   }
 
+  // E35（docs/api.md 7節。T-421）：試合を始める前（fightStarted を積む前）の帯の値。
+  // career の各項目は view.career の同じ名前の項目と、progress は view.progress と同じ作り方で作る。
+  // 写しにして state の物を共有しない。乱数を引かない
+  function beforeFightOf(st) {
+    const c = st.career;
+    return {
+      career: {
+        record: Object.assign({}, c.record),
+        ranked: c.ranked,
+        ranking: c.rankPos,
+        title: c.title,
+        titleLabel: c.title ? Dopa.career.titleDef(c.title).label : null,
+        defenses: c.defenses,
+        streak: c.streak,
+      },
+      progress: Object.assign({}, Dopa.career.progress(st)),
+    };
+  }
+
   function runProFight(st, events, rng, mode) {
     const config = cfg();
+    // E35：試合の前の帯の値（state を変える前、乱数を引く前に取る）
+    const beforeFight = beforeFightOf(st);
     const kindKey = Dopa.career.fightKindFor(st);
     const kind = Dopa.fight.kind(kindKey);
     const isTitleFight = /^title/.test(kindKey);
@@ -840,6 +861,8 @@
       rankDelta,
       rankAfter: c.rankPos,
       streak: c.streak,
+      // E35（T-421）：試合の前の帯の値。いちばん後ろに足す。state.history.fights と保存の記録には足さない
+      beforeFight,
     });
 
     // 王座の得失

@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadEngine } = require('../helpers/engine.js');
-const { toBeforeT222Events, toBeforeT227Events } = require('../helpers/fingerprint.js');
+const { toBeforeT222Events, toBeforeT227Events, toBeforeT421Events } = require('../helpers/fingerprint.js');
 
 const Dopa = loadEngine();
 const config = Dopa.config;
@@ -62,7 +62,9 @@ function fnv(text, h) {
 // docs/backlog.md M2 の「PO の判断が要ること」の9 (2)）。このためシード4（58手目）・22（40手目）の防衛戦の負けで
 // イベントが違い、そのままでは 4b9a459f→66c4c554、f7024734→9e5c2aad になる（HEAD の写しと1手ずつ比べ、違いは
 // その fightResult の rankDelta・rankAfter だけで、乱数の位置とイベントの並びは同じだった）。指紋は取り直さず、
-// 測る前に toBeforeT227Events（足す前の値に作り直す）をかける。王者の重い怪我（D-073）はイベントを変えない
+// 測る前に toBeforeT227Events（足す前の値に作り直す）をかける。王者の重い怪我（D-073）はイベントを変えない。
+// T-421 で、プロの試合の fightResult のいちばん後ろに beforeFight（試合の前の帯の値。docs/api.md 7節 E35）を足した。
+// 乱数は引かず、ほかのイベントは変えない。指紋は取り直さず、測る前に toBeforeT421Events（beforeFight を除く）をかける
 const FINGERPRINT_BEFORE_T202 = {
   1: '91da3119/50',
   2: '449f1745/54',
@@ -99,7 +101,7 @@ test('T-202：同じシードと同じ操作なら、イベントと乱数の進
       name: '指紋' + seed,
       onStep(before, action, out) {
         steps += 1;
-        h = fnv(J(toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))) + '|' + out.state.rng, h);
+        h = fnv(J(toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events)))) + '|' + out.state.rng, h);
       },
     });
     assert.strictEqual(h.toString(16) + '/' + steps, FINGERPRINT_BEFORE_T202[seed], 'seed=' + seed);

@@ -3719,8 +3719,29 @@ for (const band of cfg().fight.strengthBands) if (diff >= band.from) return band
 return cfg().fight.strengthBands[cfg().fight.strengthBands.length - 1].label;
 }
 
+
+
+
+function beforeFightOf(st) {
+const c = st.career;
+return {
+career: {
+record: Object.assign({}, c.record),
+ranked: c.ranked,
+ranking: c.rankPos,
+title: c.title,
+titleLabel: c.title ? Dopa.career.titleDef(c.title).label : null,
+defenses: c.defenses,
+streak: c.streak,
+},
+progress: Object.assign({}, Dopa.career.progress(st)),
+};
+}
+
 function runProFight(st, events, rng, mode) {
 const config = cfg();
+
+const beforeFight = beforeFightOf(st);
 const kindKey = Dopa.career.fightKindFor(st);
 const kind = Dopa.fight.kind(kindKey);
 const isTitleFight = /^title/.test(kindKey);
@@ -3844,6 +3865,8 @@ record: Object.assign({}, c.record),
 rankDelta,
 rankAfter: c.rankPos,
 streak: c.streak,
+
+beforeFight,
 });
 
 
