@@ -1,5 +1,5 @@
 'use strict';
-// 試合の画面だけの自己テスト（T-211。T-402 で演出の段〔draft.fx・data-fx〕と KO勝ちの光の項目を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
+// 試合の画面だけの自己テスト（T-211。T-402 で演出の段〔draft.fx・data-fx〕と KO勝ちの光の項目を、T-422 で帯の試合前の値の項目を足した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正はイベント（Dopa.ui.game.current() の data.events の fightStarted・fightRound・fightResult・titleWon・titleDefended・titleLost）、
 // view と config。画面がそれをそのまま出しているかを見る（言葉の表を写さない。D-059）。
@@ -137,20 +137,72 @@
     return { ok: true, detail: text(reached[0]) + (lic ? '・' + text(lic) : '') };
   }, { screen: 'fight' });
 
-  // 上の帯：戦績が view.career.record、順位・距離の段階が view のまま
-  ui.registerSelfTest('試合：上の帯（戦績・順位）が view のまま', function (ctx) {
-    const data = dataOf();
-    if (!data) return '画面の状態が読めません';
-    const c = data.view.career;
-    const rec = text(ctx.root.querySelector('[data-band] [data-record]'));
-    if (rec !== recordText(c.record)) return '戦績が「' + rec + '」';
-    const ranking = ctx.root.querySelector('[data-band] [data-ranking]');
+  // 上の帯：戦績・KO・順位・距離の段階が、帯の値（ふだんは view。演出の段 rounds のあいだだけ fightResult.beforeFight。T-422）のまま
+  // 帯が試合前の値であるべきか：見本は draft.fx.stage が rounds、進行が描いた画面は data-fx が rounds のとき（どちらも beforeFight があるとき）
+  const bandBeforeWanted = (ctx, data) => {
+    const r = eventOf(data, 'fightResult');
+    if (!eventOf(data, 'fightStarted').opponent || !r.beforeFight) return false;
+    if (ui.game.live(data)) {
+      const wrap = ctx.root.querySelector('.fi[data-fight]');
+      return !!wrap && wrap.getAttribute('data-fx') === 'rounds';
+    }
+    const fx = data.draft && data.draft.fx;
+    return !!(fx && fx.stage === 'rounds');
+  };
+  function checkBand(ctx, values) {
+    const c = values.career || {};
+    const bands = ctx.root.querySelectorAll('[data-band]');
+    if (bands.length !== 1) return '帯が ' + bands.length + '本';
+    const rec = text(bands[0].querySelector('[data-record]'));
+    if (rec !== recordText(c.record || {})) return '戦績が「' + rec + '」（' + recordText(c.record || {}) + ' のはず）';
+    // KO の数（勝ちがあるときだけ出る。言い方は画面のまま、数だけを帯の値と突き合わせる）
+    const ko = bands[0].querySelector('[data-ko]');
+    const r = c.record || {};
+    if (!!ko !== !!r.w) return 'KO の欄の有無が違います（勝ち ' + (r.w || 0) + '）';
+    if (ko && (text(ko).match(/\d+/) || [''])[0] !== String(r.ko || 0)) return 'KO の数が「' + text(ko) + '」（' + (r.ko || 0) + ' のはず）';
+    const ranking = bands[0].querySelector('[data-ranking]');
     const wantRanking = !!(c.ranked && !c.title && c.ranking > 0);
     if (!!ranking !== wantRanking) return '順位の有無が違います';
-    if (ranking && text(ranking) !== c.ranking + '位') return '順位が違います';
-    const dist = text(ctx.root.querySelector('[data-band] [data-distance]'));
-    if (dist !== (data.view.progress && data.view.progress.stage)) return '距離の段階が違います';
-    return { ok: true, detail: rec + (ranking ? '・' + text(ranking) : '') + '・' + dist };
+    if (ranking && (text(ranking) !== c.ranking + '位' || ranking.getAttribute('data-ranking') !== String(c.ranking))) return '順位が違います';
+    const dist = text(bands[0].querySelector('[data-distance]'));
+    if (dist !== (values.progress && values.progress.stage)) return '距離の段階が「' + dist + '」（' + (values.progress && values.progress.stage) + ' のはず）';
+    return { ok: true, detail: rec + (ko ? '・' + text(ko) : '') + (ranking ? '・' + text(ranking) : '') + '・' + dist };
+  }
+
+  ui.registerSelfTest('試合：上の帯（戦績・KO・順位・距離）が帯の値のまま（ふだんは view、段 rounds のあいだは beforeFight。T-422）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const r = eventOf(data, 'fightResult');
+    const before = bandBeforeWanted(ctx, data);
+    const node = ctx.root.querySelector('[data-band]');
+    if (!node) return '帯がありません';
+    if (node.hasAttribute('data-band-before') !== before) return '試合前の目印 data-band-before が ' + node.hasAttribute('data-band-before') + '（' + before + ' のはず）';
+    const res = checkBand(ctx, before ? r.beforeFight : data.view);
+    if (res !== true && !(res && res.ok)) return (before ? '試合前の帯（beforeFight）：' : '帯（view）：') + res;
+    return { ok: true, detail: (before ? '試合前（beforeFight）' : '試合後（view）') + '・' + res.detail };
+  }, { screen: 'fight' });
+
+  // 決着を伏せている見本（draft.fx.stage が rounds のプロの試合）は、beforeFight（E35）を持ち、帯が試合前の値（data-band-before）。
+  // 見本の元の試合は、試合の前と後で戦績が違う（基準画像で試合前の値と分かる）。段 ko と draft.fx のない見本には目印がない
+  ui.registerSelfTest('試合：決着を伏せている段 rounds の見本は、帯が試合前の値（T-422。D-109）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const fx = data.draft && data.draft.fx;
+    const node = ctx.root.querySelector('[data-band]');
+    if (!node) return '帯がありません';
+    if (ui.game.live(data)) return { ok: true, detail: '進行が描いた画面（上の項目で、段と帯の値を見る）' };
+    if (!fx || fx.stage !== 'rounds') {
+      if (node.hasAttribute('data-band-before')) return (fx ? '段 ' + fx.stage : '演出のない見本') + 'に試合前の帯の目印があります';
+      return { ok: true, detail: (fx ? '段 ' + fx.stage : '演出なし') + '：帯は試合後の値' };
+    }
+    const r = eventOf(data, 'fightResult');
+    if (!r.beforeFight) return '段 rounds の見本の fightResult に beforeFight（E35）がありません';
+    if (!node.hasAttribute('data-band-before')) return '段 rounds の見本の帯に data-band-before がありません';
+    const want = recordText(r.beforeFight.career.record);
+    const rec = text(node.querySelector('[data-record]'));
+    if (rec !== want) return '戦績が「' + rec + '」（beforeFight の ' + want + ' のはず）';
+    if (want === recordText(data.view.career.record)) return '見本の元の試合の前と後で戦績が同じです（試合前の値と見分けられません）';
+    return { ok: true, detail: rec + '（試合のあとは ' + recordText(data.view.career.record) + '）' };
   }, { screen: 'fight' });
 
   // 主ボタン「次へ」がいちばん下。王座に挑む試合だけ止まる印（data-stop）が付き、ほかは付かない

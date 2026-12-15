@@ -1380,3 +1380,27 @@ test('T-402 の見本：fight:rounds・fight:ko-win の draft.fx が狙った段
     assert.ok(!(row(x.result).ko === true && row(x.result).outcome === 'win'), `${p || 'fight'} は KO勝ちではない`);
   }
 });
+
+// T-422：決着を伏せている見本 fight:rounds の元の試合は、試合の前の帯の値（E35 fightResult.beforeFight）と試合のあとの view で
+// 戦績が違う（基準画像で、帯が試合前の値だと見分けられる）。帯の残りの項目（順位・距離の段階）も beforeFight にある
+test('T-422 の見本：fight:rounds の元の試合は beforeFight と view で戦績が違う', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const ro = P.build('fight', 'rounds', { seed: SEED });
+  assert.deepEqual(plain(ro.draft), { fx: { stage: 'rounds', step: 2 } });
+  const r = ro.events.filter((ev) => ev.type === 'fightResult')[0];
+  assert.ok(r && r.beforeFight, 'fightResult に beforeFight（E35）がある');
+  const bf = plain(r.beforeFight);
+  const v = plain(Dopa.engine.view(ro.state));
+  for (const k of ['record', 'ranked', 'ranking', 'title']) assert.ok(k in bf.career, `beforeFight.career.${k} がある`);
+  assert.equal(typeof bf.progress.stage, 'string', 'beforeFight.progress.stage がある');
+  assert.notDeepEqual(bf.career.record, v.career.record, '試合の前と後で戦績が違う');
+  assert.equal(bf.career.record.w + 1, v.career.record.w, '判定勝ちなので、試合前の勝ちは試合のあとより1つ少ない');
+  // 段 ko の見本（fight:ko-win）と演出のない見本は、帯を view で描く（画面の側の決まり。ここでは beforeFight がプロの試合にあることだけ）
+  for (const p of [null, 'ko-win', 'title-win', 'defense', 'ko-loss']) {
+    const x = P.build('fight', p, { seed: SEED }).events.filter((ev) => ev.type === 'fightResult')[0];
+    assert.ok(x.beforeFight, `${p || 'fight'}：プロの試合の fightResult に beforeFight がある`);
+  }
+  const am = P.build('fight', 'amateur', { seed: SEED }).events.filter((ev) => ev.type === 'fightResult')[0];
+  assert.equal(am.beforeFight, undefined, 'アマの大会の fightResult には beforeFight がない（帯は view のまま）');
+});

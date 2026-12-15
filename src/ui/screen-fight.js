@@ -5,7 +5,9 @@
 //
 // 画面の作り（上から）
 //   上の帯（.fi-band）：戦績（view.career.record。勝ちがあれば「うちNKO」）、右に王座までの距離の段階（view.progress.stage）と
-//     ランカーの順位（view.career.ranking。ランカーで王座のないとき）。view は試合のあとの状態
+//     ランカーの順位（view.career.ranking。ランカーで王座のないとき）。view は試合のあとの状態。
+//     決着を伏せている演出の段 rounds のあいだだけ、同じ作り（band）に fightResult.beforeFight（E35。試合の前の値。形は view の
+//     一部と同じ）を渡して描き、帯に data-band-before を立てる（T-422。D-109）。決着とともに view で描き直す
 //   見出し（.fi-head）：試合の種類（fightStarted.label。アマは大会名）とラウンド数（fightStarted.rounds。アマは出さない）。
 //     王座の懸かった試合は、階級名つきの王座名（view.boxer.weightClassLabel と、titleAtStake の config.career.titles の label）
 //   相手（.fi-opp。プロだけ）：名前、スタイル（styleLabel）、強さの言い方（opponent.strength。config.fight.strengthBands の label。
@@ -44,6 +46,9 @@
 //     王座に挑む試合以外はすぐ次へ（1回だけ）、王座に挑む試合は演出を終えた見た目にするだけ（次の1回で進む。F6）
 //   - KO勝ちの光は、config.fight.results の fightResult.result の行の ko が真で outcome が win のときだけ（E34。KO勝ち・TKO勝ち）
 //   - 見本は draft.fx（{ stage, step }）で、その段で止まった見た目を描く（時間で動かない。K3）。data-fx は立ったまま
+//   - 上の帯は、段 rounds のあいだだけ試合前の値（fightResult.beforeFight。E35）で描き、data-band-before を立てる。決着を出す時
+//     （段 ko へ移る時・演出が終わる時）と、演出の途中で押した時（止まる画面は演出を終えた見た目に、ほかは進む前に）に view で
+//     描き直して外す。動きを減らす設定・setScale(0) は段 rounds がないので立たない。見本 fight:rounds は立ったまま（T-422。D-109）
 //   - アマの大会には演出を付けない（M4 では今のまま）。振動と音は T-403、王座戦の勝利・防衛の演出は T-407
 //
 // 言葉と数はイベント・view・config から取る（D-059。画面に言葉の表を持たない）。確率・判定・倍率・合計を計算し直さない（K5）。
@@ -109,11 +114,12 @@
     return (config.career.titles || []).some((t) => t.fight === started.kind);
   }
 
-  // 上の帯：戦績と、王座までの距離・順位
-  function band(view) {
+  // 上の帯：戦績と、王座までの距離・順位。values は view（試合のあと）か fightResult.beforeFight（試合の前。E35。同じ形）。
+  // before が真なら目印 data-band-before を立てる（T-422）。帯を作る所はここだけで、試合前の値を画面で作らない（K5）
+  function band(values, before) {
     const el = ui.parts.el;
     const label = ui.parts.label;
-    const career = view.career || {};
+    const career = values.career || {};
     const left = [
       label('戦績', { class: 'fi-band-name', 'data-nowrap': '' }),
       el('span', { class: 'fi-record', 'data-record': '', 'data-nowrap': '', text: recordText(career.record) }),
@@ -124,9 +130,11 @@
     if (career.ranked && !career.title && career.ranking > 0) {
       right.push(el('span', { class: 'fi-chip fi-ranking', 'data-ranking': String(career.ranking), 'data-nowrap': '', text: career.ranking + '位' }));
     }
-    const stage = view.progress && view.progress.stage;
+    const stage = values.progress && values.progress.stage;
     if (stage) right.push(el('span', { class: 'fi-chip fi-distance', 'data-distance': '', 'data-nowrap': '', text: stage }));
-    return el('header', { class: 'fi-band', 'data-band': '' }, [
+    const attrs = { class: 'fi-band', 'data-band': '' };
+    if (before) attrs['data-band-before'] = '';
+    return el('header', attrs, [
       el('div', { class: 'fi-band-left' }, left),
       el('div', { class: 'fi-band-right' }, right),
     ]);
@@ -288,11 +296,12 @@
   //     まだ出さない（data-fx-pending。visibility で伏せるので高さは取ってあり、出たときに画面がずれない）。いちばん新しい行に
   //     data-fx-new。ダウンのある行は、演出のあいだ色を付けて目立たせる（CSS）
   //   段 ko：決着が出たところで、結果の箱が光る（結果の箱に data-fx-flash="ko"）。KO勝ちだけ（koWin。呼ぶ側が config で決める）
+  //   上の帯：段 rounds のあいだだけ試合前の値（setBand(true)）、ほかの段と finish() では試合後の値（setBand(false)）。T-422
   // ゲームのルールは持たない（出す順はイベントの並び、光るかは config.fight.results の行の ko と outcome、長さは timing）
   // 演出の長さを CSS へ渡す変数（行が1行出る間隔・KO の光。src/styles/fight.css が読む）
   const FX_VARS = ['--fx-round', '--fx-ko'];
 
-  function fightFx(wrap, roundsEl, resultEl, growthEl, koWin) {
+  function fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand) {
     const rows = roundsEl ? Array.prototype.slice.call(roundsEl.querySelectorAll('[data-round]')) : [];
     const held = [resultEl, growthEl].filter(Boolean);
     let timers = [];
@@ -311,6 +320,7 @@
       });
       for (const node of held) mark(node, 'data-fx-pending', stage === 'rounds');
       mark(resultEl, 'data-fx-flash', stage === 'ko', 'ko');
+      setBand(stage === 'rounds');
       wrap.setAttribute('data-fx', stage);
     }
 
@@ -328,6 +338,7 @@
       }
       for (const node of held) node.removeAttribute('data-fx-pending');
       resultEl.removeAttribute('data-fx-flash');
+      setBand(false);
       wrap.removeAttribute('data-fx');
       wrap.removeAttribute('data-fx-live');
       wrap.removeAttribute('style');
@@ -390,7 +401,19 @@
     const amateur = !started.opponent;
     const stop = isTitleChallenge(config, started);
 
-    const parts = [band(view), head(view, config, started)];
+    // 上の帯（T-422）：ふだんは view（試合のあと）。演出の段 rounds のあいだだけ beforeFight（プロの試合の fightResult にだけある。E35）。
+    // 描き直しは帯の要素を同じ作りの新しい帯に入れ替えるだけ（同じ値なら何もしない。beforeFight がなければいつも view）
+    const beforeFight = amateur ? null : result.beforeFight || null;
+    let bandEl = band(view, false);
+    const setBand = (before) => {
+      const want = !!(before && beforeFight);
+      if (want === bandEl.hasAttribute('data-band-before')) return;
+      const next = band(want ? beforeFight : view, want);
+      if (bandEl.parentNode) bandEl.parentNode.replaceChild(next, bandEl);
+      bandEl = next;
+    };
+
+    const parts = [bandEl, head(view, config, started)];
     const roundsEl = amateur ? null : rounds(data.events);
     if (!amateur) parts.push(opponent(config, started), roundsEl);
     const resultEl = resultBlock(view, config, started, result, data.events);
@@ -405,7 +428,7 @@
     const wrap = el('div', attrs, parts);
 
     // 演出（T-402）：プロの試合だけ（アマの大会は M4 では今のまま）。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
-    const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, isKoWin(config, amateur, result));
+    const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, isKoWin(config, amateur, result), setBand);
     const fxDraft = data.draft && data.draft.fx;
     if (fx && fxDraft && (fxDraft.stage === 'rounds' || fxDraft.stage === 'ko')) fx.show(fxDraft.stage, fxDraft.step);
 
@@ -416,7 +439,8 @@
       if (done || !wrap.isConnected) return;
       done = true;
       if (cancel) cancel();
-      if (fx) fx.stop();
+      // 演出の途中で押してすぐ次へ進むときも、試合前の帯（data-band-before）を残さない（演出を終えた見た目にしてから移る。T-422）
+      if (fx) fx.finish();
       // 試合のあとにドクターストップになったら、結果カードの前に怪我の知らせ（injury:stop の形。T-213）を挟む
       if (game.doctorStop(data.events)) game.proceed(data, { screen: 'injury' });
       else game.proceed(data);

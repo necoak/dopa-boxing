@@ -9513,6 +9513,11 @@ render: render,
 
 
 
+
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -9574,10 +9579,11 @@ return (config.career.titles || []).some((t) => t.fight === started.kind);
 }
 
 
-function band(view) {
+
+function band(values, before) {
 const el = ui.parts.el;
 const label = ui.parts.label;
-const career = view.career || {};
+const career = values.career || {};
 const left = [
 label('戦績', { class: 'fi-band-name', 'data-nowrap': '' }),
 el('span', { class: 'fi-record', 'data-record': '', 'data-nowrap': '', text: recordText(career.record) }),
@@ -9588,9 +9594,11 @@ const right = [];
 if (career.ranked && !career.title && career.ranking > 0) {
 right.push(el('span', { class: 'fi-chip fi-ranking', 'data-ranking': String(career.ranking), 'data-nowrap': '', text: career.ranking + '位' }));
 }
-const stage = view.progress && view.progress.stage;
+const stage = values.progress && values.progress.stage;
 if (stage) right.push(el('span', { class: 'fi-chip fi-distance', 'data-distance': '', 'data-nowrap': '', text: stage }));
-return el('header', { class: 'fi-band', 'data-band': '' }, [
+const attrs = { class: 'fi-band', 'data-band': '' };
+if (before) attrs['data-band-before'] = '';
+return el('header', attrs, [
 el('div', { class: 'fi-band-left' }, left),
 el('div', { class: 'fi-band-right' }, right),
 ]);
@@ -9754,9 +9762,10 @@ el('span', { class: 'fi-growth-value', 'data-growth-range': '', 'data-nowrap': '
 
 
 
+
 const FX_VARS = ['--fx-round', '--fx-ko'];
 
-function fightFx(wrap, roundsEl, resultEl, growthEl, koWin) {
+function fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand) {
 const rows = roundsEl ? Array.prototype.slice.call(roundsEl.querySelectorAll('[data-round]')) : [];
 const held = [resultEl, growthEl].filter(Boolean);
 let timers = [];
@@ -9775,6 +9784,7 @@ mark(row, 'data-fx-new', stage === 'rounds' && i === n - 1);
 });
 for (const node of held) mark(node, 'data-fx-pending', stage === 'rounds');
 mark(resultEl, 'data-fx-flash', stage === 'ko', 'ko');
+setBand(stage === 'rounds');
 wrap.setAttribute('data-fx', stage);
 }
 
@@ -9792,6 +9802,7 @@ row.removeAttribute('data-fx-new');
 }
 for (const node of held) node.removeAttribute('data-fx-pending');
 resultEl.removeAttribute('data-fx-flash');
+setBand(false);
 wrap.removeAttribute('data-fx');
 wrap.removeAttribute('data-fx-live');
 wrap.removeAttribute('style');
@@ -9854,7 +9865,19 @@ const result = eventOf(data.events, 'fightResult') || { result: '', label: '', g
 const amateur = !started.opponent;
 const stop = isTitleChallenge(config, started);
 
-const parts = [band(view), head(view, config, started)];
+
+
+const beforeFight = amateur ? null : result.beforeFight || null;
+let bandEl = band(view, false);
+const setBand = (before) => {
+const want = !!(before && beforeFight);
+if (want === bandEl.hasAttribute('data-band-before')) return;
+const next = band(want ? beforeFight : view, want);
+if (bandEl.parentNode) bandEl.parentNode.replaceChild(next, bandEl);
+bandEl = next;
+};
+
+const parts = [bandEl, head(view, config, started)];
 const roundsEl = amateur ? null : rounds(data.events);
 if (!amateur) parts.push(opponent(config, started), roundsEl);
 const resultEl = resultBlock(view, config, started, result, data.events);
@@ -9869,7 +9892,7 @@ if (stop) attrs['data-stop'] = '';
 const wrap = el('div', attrs, parts);
 
 
-const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, isKoWin(config, amateur, result));
+const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, isKoWin(config, amateur, result), setBand);
 const fxDraft = data.draft && data.draft.fx;
 if (fx && fxDraft && (fxDraft.stage === 'rounds' || fxDraft.stage === 'ko')) fx.show(fxDraft.stage, fxDraft.step);
 
@@ -9880,7 +9903,8 @@ function go() {
 if (done || !wrap.isConnected) return;
 done = true;
 if (cancel) cancel();
-if (fx) fx.stop();
+
+if (fx) fx.finish();
 
 if (game.doctorStop(data.events)) game.proceed(data, { screen: 'injury' });
 else game.proceed(data);
