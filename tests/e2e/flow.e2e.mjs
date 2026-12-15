@@ -1909,20 +1909,33 @@ test('flow practice double', async ({ app, browser }) => {
 // (2) 動きを減らす設定（e2e の環境は reducedMotion: 'reduce'）・倍率1：止まったリールが、Dopa.ui.timing.wait('practice') ミリ秒ほど
 //     出てから、押さずに fight へ。早すぎず、遅すぎない（待ち時間＋2秒以内）。fight の長さは flow fight auto が見る。進むのは1回だけ
 // (3) 動きを減らさない設定（emulateMedia で no-preference）：wait('practice') が (2) より長く、止まったリールもその長さほど出る
+// M4（T-401。T-402 の検証の回で直した）：止まったリールの画面は、リールの演出（場面 reels、ゾーンに入る期は zone も）が終わってから
+// 待ち時間 practice を数える。出ていた長さは「practice＋reels（ゾーンの期は＋zone）」から +2秒以内（動きを減らす設定では reels・zone が 0）。
+// 期にゾーンが入るかは、スピンの前にエンジンの apply でその期のイベント（zoneEnter）を先に読む（Dopa.engine は純粋な関数）
+const fxWaitOfSpin = (browser) => browser.evaluate(() => {
+  const D = globalThis.Dopa;
+  const cur = D.ui.game.current();
+  const spin = cur.actions.find((a) => a.type === 'spin');
+  const evs = spin ? D.engine.apply(cur.state, spin).events : [];
+  const zone = evs.some((e) => e.type === 'zoneEnter');
+  return { reels: D.ui.timing.wait('reels'), zone: zone ? D.ui.timing.wait('zone') : 0, zoneEnter: zone };
+});
 async function autoOnce(browser, where) {
   const ms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('practice'));
   const fms = await browser.evaluate(() => globalThis.Dopa.ui.timing.wait('fight'));
+  const fx = await fxWaitOfSpin(browser);
+  const want = ms + fx.reels + fx.zone;
   const p0 = await readPractice(browser);
   await recordFlow(browser);
   await browser.locator('#app [data-primary][data-action="spin"]').tap();
-  const log = await waitFlow(browser, (x) => x.name === 'practice:ready' && x.term === p0.term + 1, ms + fms + 5_000);
+  const log = await waitFlow(browser, (x) => x.name === 'practice:ready' && x.term === p0.term + 1, want + fms + 5_000);
   const shown = log.find((x) => x.name === 'practice:stopped');
   const left = log.find((x) => x.name === 'fight:auto' && x.term === p0.term + 1);
   const stay = shown && left ? left.at - shown.at : null;
   expect.soft(names(log), `${where}：押さずに通った所`).toEqual([`practice:ready@${p0.term}`, `practice:stopped@${p0.term + 1}`, `fight:auto@${p0.term + 1}`, `practice:ready@${p0.term + 1}`]);
   expect.soft(shown && shown.auto, `${where}：止まったリールに data-auto が立っていない`).toBe(true);
-  expect.soft(stay !== null && stay >= ms - 50 && stay <= ms + 2_000, `${where}：止まったリールが出ていた長さ ${stay}ms（待ち時間 ${ms}ms から +2秒以内のはず）`).toBe(true);
-  return { ms, term: p0.term };
+  expect.soft(stay !== null && stay >= want - 50 && stay <= want + 2_000, `${where}：止まったリールが出ていた長さ ${stay}ms（practice ${ms}ms＋reels ${fx.reels}ms＋zone ${fx.zone}ms＝${want}ms から +2秒以内のはず）`).toBe(true);
+  return { ms, term: p0.term, fx };
 }
 
 test('flow practice auto', async ({ app, browser }) => {
@@ -2757,15 +2770,19 @@ test('flow fight auto', async ({ app, browser }) => {
     await app.open(`${PAGE}?screen=practice`);
     await waitReady(browser);
     const ms = await browser.evaluate(() => ({ practice: globalThis.Dopa.ui.timing.wait('practice'), fight: globalThis.Dopa.ui.timing.wait('fight') }));
+    // 止まったリールはリールの演出（reels、ゾーンの期は＋zone）のあとに practice を数える（M4 の T-401）。
+    // fight はアマの大会なので演出（round・ko）がなく、wait('fight') だけ（T-402 の完了条件1）
+    const fx = await fxWaitOfSpin(browser);
+    const sWant = ms.practice + fx.reels + fx.zone;
     const t0 = (await readPractice(browser)).term;
     await recordFlow(browser);
     await browser.locator('#app [data-primary][data-action="spin"]').tap();
-    const log = await waitFlow(browser, (x) => x.name === 'practice:ready' && x.term === t0 + 1, ms.practice + ms.fight + 5_000);
+    const log = await waitFlow(browser, (x) => x.name === 'practice:ready' && x.term === t0 + 1, sWant + ms.fight + 5_000);
     expect.soft(names(log), `${where}：押さずに通った所`).toEqual([`practice:ready@${t0}`, `practice:stopped@${t0 + 1}`, `fight:auto@${t0 + 1}`, `practice:ready@${t0 + 1}`]);
     const [, s, f, r] = log;
     const stay = s && f ? f.at - s.at : null;
     const fstay = f && r ? r.at - f.at : null;
-    expect.soft(stay !== null && stay >= ms.practice - 50 && stay <= ms.practice + 2_000, `${where}：止まったリールが出ていた長さ ${stay}ms（待ち時間 ${ms.practice}ms から +2秒以内）`).toBe(true);
+    expect.soft(stay !== null && stay >= sWant - 50 && stay <= sWant + 2_000, `${where}：止まったリールが出ていた長さ ${stay}ms（practice ${ms.practice}ms＋reels ${fx.reels}ms＋zone ${fx.zone}ms＝${sWant}ms から +2秒以内）`).toBe(true);
     expect.soft(fstay !== null && fstay >= ms.fight - 50 && fstay <= ms.fight + 2_000, `${where}：fight が出ていた長さ ${fstay}ms（待ち時間 ${ms.fight}ms から +2秒以内）`).toBe(true);
     const before = await readPractice(browser);
     await pause(ms.fight + 400);

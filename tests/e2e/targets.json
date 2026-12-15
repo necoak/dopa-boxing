@@ -192,6 +192,14 @@
   "preset": "defense"
  },
  {
+  "screen": "fight",
+  "preset": "rounds"
+ },
+ {
+  "screen": "fight",
+  "preset": "ko-win"
+ },
+ {
   "screen": "protest",
   "preset": null
  },
