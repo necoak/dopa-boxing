@@ -32,8 +32,9 @@ const NAME = 'テスト拳';
 const MODE = 'easy'; // 主ボタンは normal
 const STYLE = 'boxer'; // 主ボタン（控えの既定）は先頭の fighter
 const SETUP = ['mode', 'create', 'created', 'weightClass', 'seniors', 'gym'];
-const TITLE_PLAIN = ['選手名鑑', '遊び方', 'はじめる'];
-const TITLE_LAST = ['選手名鑑', '遊び方', '前回と同じ設定で', 'はじめる'];
+// タイトルのボタン。先頭は「音と振動」の切り替え（T-403。主ボタンではない。ここでは設定を変えないので既定の「あり」。動きは sound.e2e.mjs）
+const TITLE_PLAIN = ['音と振動あり', '選手名鑑', '遊び方', 'はじめる'];
+const TITLE_LAST = ['音と振動あり', '選手名鑑', '遊び方', '前回と同じ設定で', 'はじめる'];
 const MAX_STEPS = 60;
 const WAIT_MS = 5_000;
 

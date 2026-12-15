@@ -631,8 +631,21 @@ const recordFight = (browser, { first = true } = {}) => browser.evaluate(({ MARK
   if (first) note();
   new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true, characterData: true });
   window.__dopaFx = log;
+  // 押した時刻（click がページに届いた時刻。log の at と同じ物差し）。T-403 の検証の回で足した（fx fight tap。T-407 の recordScene と同じ測り方）
+  window.__dopaFxTaps = [];
+  // n は押した時までに記録した数（押す前の変化の知らせは、押す処理より前に届いている）
+  app.addEventListener('click', () => window.__dopaFxTaps.push({ at: Math.round(performance.now() - t0), n: log.length }), true);
   return true;
 }, { MARKS: FX_MARKS, first });
+const readTaps = (browser) => browser.evaluate(() => window.__dopaFxTaps || []);
+// 押してから次の画面までの時間（押した時刻は、記録を始めてから最初の click がページに届いた時刻）。押した時の段（押す前の最後の記録の data-fx）も返す
+function afterTap(all, taps) {
+  const tap = taps.length ? taps[0] : null;
+  const at = tap ? tap.at : null;
+  const away = all.find((x) => x.screen !== 'fight');
+  const last = tap && tap.n > 0 ? all[tap.n - 1] : null;
+  return { at, away, fxAtTap: last ? last.fx : null, ms: away && at !== null ? away.at - at : null };
+}
 
 // いまの画面の data のイベント（またはスピンの前ならスピンの結果）から、試合の事実と長さを読む。
 // KO勝ちかは config.fight.results の行の ko と outcome から（テストの側で書く。画面の isKoWin を写さない）
@@ -862,8 +875,12 @@ test('fx fight tap', async ({ app, browser }) => {
     await tapNext();
     await pause(p.rounds.length * p.wait.round + p.wait.fight + 500);
     const all = await readLog(browser);
-    const away = all.find((x) => x.screen !== 'fight');
-    expect.soft(!!away && away.at - m.at < p.wait.round, `fight：段 rounds の途中で押してから次の画面まで ${away ? away.at - m.at : '-'}ms（すぐ進んでいない）`).toBe(true);
+    const t = afterTap(all, await readTaps(browser));
+    const away = t.away;
+    // 押した時刻（click がページに届いた時刻）から測る。段に入った時刻から測ると、テストが段を見つけて押すまでの時間
+    // （ブラウザとの往復。WebKit で重いときに数百ミリ秒）が入り、すぐ進んだかを測れない（T-403 の検証の回で直した。1回 503ms で落ちた）
+    expect.soft(t.fxAtTap, 'fight：押した時の段').toBe('rounds');
+    expect.soft(t.ms !== null && t.ms < p.wait.round, `fight：段 rounds の途中で押してから次の画面まで ${t.ms ?? '-'}ms（段に入ってから ${away ? away.at - m.at : '-'}ms。すぐ進んでいない）`).toBe(true);
     expect.soft(moves(all), 'fight：段 rounds の途中で押してからの移り変わり（1回だけ）').toEqual([`fight@${p.term}`, `${away ? away.screen : '?'}@${p.term}`]);
     probs.push(...(await problems(browser)));
   }
@@ -878,8 +895,11 @@ test('fx fight tap', async ({ app, browser }) => {
     await tapNext();
     await pause(p.wait.ko + p.wait.fight + 500);
     const all = await readLog(browser);
-    const away = all.find((x) => x.screen !== 'fight');
-    expect.soft(!!away && away.at - m.at < p.wait.ko / 2, `fight:ko-win：段 ko の途中で押してから次の画面まで ${away ? away.at - m.at : '-'}ms（すぐ進んでいない）`).toBe(true);
+    const t = afterTap(all, await readTaps(browser));
+    const away = t.away;
+    expect.soft(t.fxAtTap, 'fight:ko-win：押した時の段').toBe('ko');
+    expect.soft(t.ms !== null && t.ms < p.wait.ko / 2, `fight:ko-win：段 ko の途中で押してから次の画面まで ${t.ms ?? '-'}ms（段に入ってから ${away ? away.at - m.at : '-'}ms。すぐ進んでいない）`).toBe(true);
+    console.log(`fx fight tap (b)：段 ko に入ってから押すまで ${t.at !== null ? t.at - m.at : '-'}ms、押してから次の画面まで ${t.ms ?? '-'}ms`);
     expect.soft(moves(all), 'fight:ko-win：段 ko の途中で押してからの移り変わり（1回だけ）').toEqual([`fight@${p.term}`, `${away ? away.screen : '?'}@${p.term}`]);
     probs.push(...(await problems(browser)));
   }

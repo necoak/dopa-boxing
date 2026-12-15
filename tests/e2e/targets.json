@@ -8,6 +8,10 @@
   "preset": "returning"
  },
  {
+  "screen": "title",
+  "preset": "sound-off"
+ },
+ {
   "screen": "mode",
   "preset": null
  },
