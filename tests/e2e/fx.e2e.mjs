@@ -1354,6 +1354,8 @@ test('fx fight band presets', async ({ app, browser }) => {
 //     段 belt の途中で続けて3回 click しても、進むのは1回だけ（1回目で演出を終え、2回目で進み、3回目は何もしない）。
 //     防衛戦（シード1の28期目を本物の道で）は、段 defended の途中で押すとすぐ次の画面へ1回だけ進み、view.boxer.term はスピンの1つだけ
 //     進む。段 defended の途中で続けて2回 click しても1回だけ（見本 fight:defense の data）
+// (2) fx fight scene tap ko（T-407 の検証の回の引き継ぎで足した）：KO・TKO で勝つ王座戦・防衛戦で、場面の前の段 ko の途中で押したとき。
+//     王座戦は演出を終えた見た目にするだけで、あとからベルトの重ねが出ない。防衛戦はすぐ次へ1回だけ進み、防衛の重ねが出ない
 // (3) fx fight scene off：動きを減らす設定と setScale(0) では、王座戦・防衛戦（見本 fight:title-win・fight:defense の data）を進行で
 //     描いても data-fx も重ねも一度も出ない。どちらも同じ .fi
 // (4) fx fight scene presets：見本 fight:belt・fight:defended は data-fx が段の名前のまま、重ねが1つ立っている（動かないことは、FX_PRESETS に
@@ -1437,6 +1439,14 @@ const recordScene = (browser, { first = true } = {}) => browser.evaluate(({ MARK
     log.push({ ...s, key, at: Math.round(performance.now() - t0), html: fi ? fi.outerHTML : null });
   };
   window.__sceneNote = note; // 段の途中で、変化を待たずにもう1件とる（重ねのアニメーションの途中の重なり方を見る）
+  // 押した時刻（記録と同じ時計）。ページに click が届いた瞬間をとる（外から読んだ時刻だと、locator.tap の待ちのぶん遅れる。
+  // T-407 の検証の回の引き継ぎで足した：防衛戦の「押してから次の画面まで」を、最後の記録の時刻から測っていて、tap の待ちで 508ms と出た）
+  window.__sceneTaps = [];
+  if (!window.__sceneTapHook) {
+    window.__sceneTapHook = true;
+    document.addEventListener('click', () => { if (window.__sceneT0 !== undefined) window.__sceneTaps.push(Math.round(performance.now() - window.__sceneT0)); }, true);
+  }
+  window.__sceneT0 = t0;
   if (first) note();
   new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true, characterData: true });
   window.__dopaFx = log;
@@ -1793,10 +1803,12 @@ test('fx fight scene tap', async ({ app, browser }) => {
     expect.soft({ screen: m.screen, term: m.term, fx: m.fx, scenes: m.scenes, primaryOnTop: m.primaryOnTop, bandOnTop: m.bandOnTop, auto: m.auto }, '防衛戦：段 defended の途中').toEqual({
       screen: 'fight', term: p.term + 1, fx: 'defended', scenes: 1, primaryOnTop: true, bandOnTop: true, auto: true,
     });
-    const tapAt = (await readLog(browser)).slice(-1)[0].at;
+    const markAt = (await readLog(browser)).slice(-1)[0].at;
     await tapNext();
     await pause(sceneMs(p) + p.wait.fight + 500);
     const all = await readLog(browser);
+    const tapAt = (await browser.evaluate(() => window.__sceneTaps.slice())).find((ms) => ms >= markAt); // 段の途中で押した時刻（ページに click が届いた時）
+    expect.soft(tapAt !== undefined, '押した時刻がとれない').toBe(true);
     const away = all.find((x) => x.at >= tapAt && x.screen !== 'fight');
     expect.soft(!!away && away.at - tapAt < sceneMs(p) / 2, `防衛戦：段 defended の途中で押してから次の画面まで ${away ? away.at - tapAt : '-'}ms（すぐ進んでいない）`).toBe(true);
     // スピンで期が1つ進み（止まったリールから）、そのあとは同じ期のまま（押して1回だけ移る）
@@ -1825,6 +1837,104 @@ test('fx fight scene tap', async ({ app, browser }) => {
     expect.soft(twice, 'fight:defense：段 defended の途中で続けて2回 click したあと').toEqual({ moved: true, same: true, screen: away ? away.screen : 'fight 以外', scenes: 0 });
     expect.soft(moves(all), 'fight:defense：2回 click したあとの移り変わり（1回だけ）').toEqual([`fight@${p.term}`, `${away ? away.screen : '?'}@${p.term}`]);
     probs.push(...(await problems(browser)).map((x) => `fight:defense：${x}`));
+  }
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// F9 (2)・T-407 の完了条件2・3（T-407 の検証の回の引き継ぎで足した）：KO・TKO で勝った王座戦・防衛戦で、場面の前の段 ko の途中で押したとき。
+// 場面のタイマーは段 ko のあいだに待っているので、押したあとにベルト・防衛の重ねが遅れて出てこないことを見る。倍率2で回す
+// （段 ko が 2000ms。押すまでの待ちで段 ko を過ぎないように）。押した時刻は、ページに click が届いた時（recordScene の __sceneTaps）。
+// (a) 王座戦（fight:title-win の data。7R の TKO勝ち。止まる画面）：段 ko の途中で押すと、演出を終えた見た目（setScale(0) で描いた .fi と同じ）に
+//     するだけで画面は移らず、ko・belt・fight の長さを全部過ぎても重ねが一度も出ず動かない。次の1回で titlechoice へ
+// (b) 防衛戦（本物の道。シード1の防衛戦の TKO勝ちの期〔walkTo の defendKo〕。自動で進む画面）：段 ko の途中で押すと、すぐ次の画面へ1回だけ進み、
+//     そのあと重ねがどこにも出ない
+test('fx fight scene tap ko', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await motion(browser);
+  const probs = [];
+  const tapNext = () => browser.locator('#app [data-primary][data-action="next"]').tap();
+  const moves = (log) => {
+    const out = [];
+    for (const x of log) {
+      const name = `${x.screen}@${x.term}`;
+      if (out[out.length - 1] !== name) out.push(name);
+    }
+    return out;
+  };
+  const proceed = async (preset, scale) => {
+    await open(app, browser, `screen=fight&preset=${preset}`);
+    await setScale(browser, scale);
+    const p = await peekScene(browser, { spin: false });
+    await recordScene(browser, { first: false });
+    await browser.evaluate(() => {
+      const g = globalThis.Dopa.ui.game;
+      g.proceed(g.current(), { screen: 'fight' });
+      return true;
+    });
+    return p;
+  };
+  // 段 ko に入ってから、その長さの3分の1ほど待ち、もう1件とって返す
+  const midKo = async (p) => {
+    const until = p.wait.zone + p.wait.reels + p.wait.practice + p.rounds.length * p.wait.round + 5_000;
+    await waitLog(browser, (l) => l.length > 0 && l[l.length - 1].fx === 'ko', until);
+    await pause(Math.round(p.wait.ko / 3));
+    await browser.evaluate(() => { window.__sceneNote(); return true; });
+    const l = await readLog(browser);
+    return l[l.length - 1];
+  };
+
+  // (a) 王座戦：段 ko の途中で押す
+  {
+    await proceed('title-win', 0);
+    await pause(300);
+    const offFight = (await readLog(browser)).filter((x) => x.screen === 'fight');
+    const offHtml = offFight.length ? offFight[offFight.length - 1].html : null;
+
+    const p = await proceed('title-win', 2); // 倍率2（p.wait は倍率をかけた値）。段 ko のあいだに確実に押せるように
+    expect.soft({ stop: p.stop, scene: p.scene, koWin: p.koWin }, 'fight:title-win の data（王座戦の TKO勝ち）').toEqual({ stop: true, scene: 'belt', koWin: true });
+    const m = await midKo(p);
+    expect.soft({ fx: m.fx, scenes: m.scenes, flash: m.flash, stop: m.stop }, 'fight:title-win：段 ko の途中').toEqual({ fx: 'ko', scenes: 0, flash: ['ko'], stop: true });
+    await tapNext();
+    await pause(100);
+    const a1 = (await readLog(browser)).slice(-1)[0];
+    expect.soft({ screen: a1.screen, term: a1.term, fx: a1.fx, marks: a1.marks, live: a1.live, style: a1.style, scenes: a1.scenes, same: !!offHtml && a1.html === offHtml }, 'fight:title-win：段 ko の途中で押した直後（演出を終えた見た目）').toEqual({
+      screen: 'fight', term: p.term, fx: null, marks: 0, live: false, style: null, scenes: 0, same: true,
+    });
+    await pause(p.wait.ko + sceneMs(p) + p.wait.fight + 500);
+    const a2 = await readLog(browser);
+    expect.soft(a2.filter((x) => x.at > a1.at).map((x) => `${x.screen}:${x.fx}:${x.scenes}`), 'fight:title-win：段 ko の途中で押したあと待つあいだに変わったもの（ベルトが遅れて出ない）').toEqual([]);
+    await tapNext();
+    await pause(300);
+    const a3 = await readLog(browser);
+    const away = a3.find((x) => x.screen !== 'fight');
+    expect.soft({ screen: away ? away.screen : null, moves: moves(a3) }, 'fight:title-win：段 ko の途中で押したあと、次の1回で進む').toEqual({ screen: 'titlechoice', moves: [`fight@${p.term}`, `titlechoice@${p.term}`] });
+    expect.soft(a3.filter((x) => x.scenes).length, 'fight:title-win：段 ko の途中で押したあとに重ねが出た').toBe(0);
+    probs.push(...(await problems(browser)).map((x) => `fight:title-win（段 ko）：${x}`));
+  }
+
+  // (b) 防衛戦の TKO勝ち（本物の道）：段 ko の途中で押す
+  {
+    await open(app, browser, FIGHT_FROM);
+    const w = await walkTo(browser, 'defendKo', WALK_TAPS);
+    expect(w.ok, `狙った期（defendKo）に着かない：${w.why}`).toBe(true);
+    await setScale(browser, 2); // 倍率2（p.wait は倍率をかけた値）。段 ko のあいだに確実に押せるように
+    const p = await peekScene(browser, { spin: true });
+    expect.soft({ stop: p.stop, scene: p.scene, koWin: p.koWin }, `防衛戦の期（${p.term + 1}期目。${p.result}）`).toEqual({ stop: false, scene: 'defended', koWin: true });
+    await recordScene(browser);
+    await browser.locator('#app [data-primary][data-action="spin"]').tap();
+    const m = await midKo(p);
+    expect.soft({ screen: m.screen, term: m.term, fx: m.fx, scenes: m.scenes, auto: m.auto }, '防衛戦：段 ko の途中').toEqual({ screen: 'fight', term: p.term + 1, fx: 'ko', scenes: 0, auto: true });
+    const markAt = (await readLog(browser)).slice(-1)[0].at;
+    await tapNext();
+    await pause(p.wait.ko + sceneMs(p) + p.wait.fight + 500);
+    const all = await readLog(browser);
+    const tapAt = (await browser.evaluate(() => window.__sceneTaps.slice())).find((ms) => ms >= markAt); // 段の途中で押した時刻（ページに click が届いた時）
+    expect.soft(tapAt !== undefined, '押した時刻がとれない').toBe(true);
+    const away = all.find((x) => x.at >= tapAt && x.screen !== 'fight');
+    expect.soft(!!away && away.at - tapAt < p.wait.ko / 2, `防衛戦：段 ko の途中で押してから次の画面まで ${away ? away.at - tapAt : '-'}ms（すぐ進んでいない）`).toBe(true);
+    expect.soft(moves(all), '防衛戦：スピンから、段 ko の途中で押したあとまでの移り変わり（1回だけ進む）').toEqual([`practice@${p.term}`, `practice@${p.term + 1}`, `fight@${p.term + 1}`, `${away ? away.screen : '?'}@${p.term + 1}`]);
+    expect.soft(all.filter((x) => x.scenes).map((x) => `${x.at}ms ${x.screen}:${x.fx}`), '防衛戦：段 ko の途中で押したあとに重ねが出た').toEqual([]);
+    probs.push(...(await problems(browser)).map((x) => `防衛戦（段 ko）：${x}`));
   }
   expect.soft([...probs, ...net]).toEqual([]);
 });
