@@ -200,6 +200,14 @@
   "preset": "ko-win"
  },
  {
+  "screen": "fight",
+  "preset": "belt"
+ },
+ {
+  "screen": "fight",
+  "preset": "defended"
+ },
+ {
   "screen": "protest",
   "preset": null
  },

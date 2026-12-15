@@ -45,6 +45,9 @@
 // (4) fx presets：fight:rounds・fight:ko-win は data-fx が段の名前のまま動かない（data-fx-live・data-auto なし）。ほかの fight の見本には立たない
 //
 // T-422 試合の演出のあいだ、帯を試合前の値で描く（fx fight band ...。T-402 の節の終わり。くわしくはその節の頭のコメント）
+// T-407 王座戦の勝利（ベルト）と防衛の成功の演出（fx fight scene ...。ファイルの終わり。くわしくはその節の頭のコメント）。
+// T-402 の fx fight results・fx fight ko-win などは、段の順・style の CSS 変数・長さに場面 belt・defended を入れた（D-113。walkTo に
+// 王座のイベントで分けた探し方 titleWinKo・titleWinDecision・defendKo・defendDecision・titleLost を足した。ほかの探し方は変えていない）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, guard, loadTargets, waitReady } from './support.mjs';
@@ -60,6 +63,8 @@ const FX_PRESETS = {
   'practice-zone-in': 'zone',
   'fight-rounds': 'rounds', // T-402
   'fight-ko-win': 'ko', // T-402
+  'fight-belt': 'belt', // T-407
+  'fight-defended': 'defended', // T-407
 };
 
 const motion = (browser) => browser.emulateMedia({ reducedMotion: 'no-preference' });
@@ -121,6 +126,22 @@ const walkTo = (browser, want, max) => browser.evaluate(async ({ want, max }) =>
     const row = D.config.fight.results.find((x) => x.key === r.result);
     return !!row && row.outcome === 'win';
   };
+  // T-407 の検証の回で足した：王座のイベント（titleWon・titleDefended・titleLost）があり、ラウンドが2つ以上ある期を、
+  // KO・TKO勝ち（config.fight.results の行の ko が真で outcome が win）か判定勝ち（ko が偽で win）かで分ける（ko が null なら分けない）
+  const titleFight = (evs, type, ko) => {
+    const s = evs.find((e) => e.type === 'fightStarted');
+    const r = evs.find((e) => e.type === 'fightResult');
+    if (!s || !r || !s.opponent || !evs.some((e) => e.type === type)) return false;
+    if (evs.filter((e) => e.type === 'fightRound').length < 2) return false;
+    if (ko === null) return true;
+    const row = D.config.fight.results.find((x) => x.key === r.result);
+    return !!row && row.outcome === 'win' && row.ko === ko;
+  };
+  PRED.titleWinKo = (evs) => titleFight(evs, 'titleWon', true);
+  PRED.titleWinDecision = (evs) => titleFight(evs, 'titleWon', false);
+  PRED.defendKo = (evs) => titleFight(evs, 'titleDefended', true);
+  PRED.defendDecision = (evs) => titleFight(evs, 'titleDefended', false);
+  PRED.titleLost = (evs) => titleFight(evs, 'titleLost', null);
   D.ui.timing.setScale(0);
   const app = document.getElementById('app');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -527,7 +548,7 @@ test('fx presets', async ({ app, browser }) => {
       wait: (() => {
         const t = globalThis.Dopa.ui.timing;
         return document.getElementById('app').getAttribute('data-screen') === 'fight'
-          ? t.wait('round') * 12 + t.wait('ko') + t.wait('fight')
+          ? t.wait('round') * 12 + t.wait('ko') + t.wait('belt') + t.wait('defended') + t.wait('fight') // belt・defended は T-407
           : t.wait('reels') + t.wait('zone') + t.wait('practice');
       })(),
     };
@@ -632,8 +653,10 @@ const peekFight = (browser, { spin }) => browser.evaluate((useSpin) => {
     koWin: pro && !!row && row.ko === true && row.outcome === 'win',
     rounds: evs.filter((e) => e.type === 'fightRound').map((e) => e.round),
     zone: evs.some((e) => e.type === 'zoneEnter'),
+    // 王座戦の勝利・防衛の成功の場面（T-407。テストの側でイベントから決める）
+    scene: evs.some((e) => e.type === 'titleWon') ? 'belt' : evs.some((e) => e.type === 'titleDefended') ? 'defended' : null,
     reduced: t.reduced(),
-    wait: { reels: t.wait('reels'), zone: t.wait('zone'), practice: t.wait('practice'), round: t.wait('round'), ko: t.wait('ko'), fight: t.wait('fight') },
+    wait: { reels: t.wait('reels'), zone: t.wait('zone'), practice: t.wait('practice'), round: t.wait('round'), ko: t.wait('ko'), belt: t.wait('belt'), defended: t.wait('defended'), fight: t.wait('fight') },
   };
 }, spin);
 
@@ -648,11 +671,13 @@ function checkFight(log, p, term, where) {
   const fxRows = fights.filter((x) => x.fx);
   const stages = [];
   for (const x of fxRows) if (stages[stages.length - 1] !== x.fx) stages.push(x.fx);
-  expect.soft(stages, `${where}：段の順（KO勝ち ${p.koWin}）`).toEqual(p.koWin ? ['rounds', 'ko'] : ['rounds']);
+  // T-407 から、王座戦の勝利・防衛の成功は最後に段 belt・defended が続く（D-113。中身は fx fight scene ... が見る）
+  const sceneLen = p.scene ? p.wait[p.scene] : 0;
+  expect.soft(stages, `${where}：段の順（KO勝ち ${p.koWin}・場面 ${p.scene}）`).toEqual(['rounds'].concat(p.koWin ? ['ko'] : [], p.scene ? [p.scene] : []));
   // 描いた最初から段 rounds の1行目（結果まで出そろった見た目が一瞬も先に出ない）
   expect.soft({ fx: first.fx, live: first.live, auto: first.auto, stop: first.stop, shown: first.shown, held: first.held, flash: first.flash, rows: first.rows, style: first.style }, `${where}：fight を描いた最初`).toEqual({
     fx: 'rounds', live: true, auto: !p.stop, stop: p.stop, shown: p.rounds.slice(0, 1), held: ['result', 'growth'], flash: [], rows: n,
-    style: `--fx-round: ${p.wait.round}ms; --fx-ko: ${p.koWin ? p.wait.ko : 0}ms`,
+    style: `--fx-round: ${p.wait.round}ms; --fx-ko: ${p.koWin ? p.wait.ko : 0}ms; --fx-belt: ${p.scene === 'belt' ? p.wait.belt : 0}ms; --fx-defended: ${p.scene === 'defended' ? p.wait.defended : 0}ms`,
   });
   // 段 rounds：見えている行が 1R から1本ずつ増える。新しい行の目印、結果と伸びは伏せたまま、光らない
   const roundRows = fxRows.filter((x) => x.fx === 'rounds');
@@ -689,8 +714,8 @@ function checkFight(log, p, term, where) {
   });
   // 長さ：行の数×round（KO勝ちは＋ko）。段 ko は行が出そろってから
   const fxMs = end.at - first.at;
-  const wantMs = n * p.wait.round + (p.koWin ? p.wait.ko : 0);
-  expect.soft(fxMs >= wantMs - 50 && fxMs <= wantMs + LATE_MS, `${where}：演出の長さ ${fxMs}ms（${n}行×${p.wait.round}ms${p.koWin ? `＋${p.wait.ko}ms` : ''}＝${wantMs}ms から +${LATE_MS}ms 以内のはず）`).toBe(true);
+  const wantMs = n * p.wait.round + (p.koWin ? p.wait.ko : 0) + sceneLen;
+  expect.soft(fxMs >= wantMs - 50 && fxMs <= wantMs + LATE_MS, `${where}：演出の長さ ${fxMs}ms（${n}行×${p.wait.round}ms${p.koWin ? `＋${p.wait.ko}ms` : ''}${sceneLen ? `＋${sceneLen}ms` : ''}＝${wantMs}ms から +${LATE_MS}ms 以内のはず）`).toBe(true);
   if (koRows.length) {
     const koAt = koRows[0].at - first.at;
     expect.soft(koAt >= n * p.wait.round - 50 && koAt <= n * p.wait.round + LATE_MS, `${where}：段 ko が始まったのが ${koAt}ms（${n * p.wait.round}ms のはず）`).toBe(true);
@@ -790,7 +815,7 @@ test('fx fight results', async ({ app, browser }) => {
   for (const preset of FIGHT_DATA) {
     const label = preset ? `fight:${preset}` : 'fight';
     const p = await proceedFight(app, browser, preset, 1);
-    const total = p.rounds.length * p.wait.round + p.wait.ko + p.wait.fight;
+    const total = p.rounds.length * p.wait.round + p.wait.ko + p.wait.belt + p.wait.defended + p.wait.fight;
     // 自動で進む試合は fight を出るまで、王座に挑む試合（止まる）は演出が終わるまで待つ
     const log = await waitLog(browser, (l) => (p.stop ? l.some((x) => x.fx) && !l[l.length - 1].fx : l.some((x) => x.screen !== 'fight')), total + 5_000);
     if (!p.pro) {
@@ -895,7 +920,7 @@ test('fx fight tap', async ({ app, browser }) => {
       screen: 'fight', term: p.term, fx: null, marks: 0, live: false, style: null, shown: p.rounds, flash: [], same: true,
     });
     // 演出と待ち時間 fight を全部過ぎても動かない（演出のタイマーが残って data-fx が戻ったり、自動で進んだりしない）
-    await pause(p.rounds.length * p.wait.round + p.wait.ko + p.wait.fight + 500); // p.wait は倍率2をかけた値
+    await pause(p.rounds.length * p.wait.round + p.wait.ko + p.wait.belt + p.wait.fight + 500); // p.wait は倍率2をかけた値。belt は T-407（場面のタイマーも残らない）
     const a2 = await readLog(browser);
     expect.soft(a2.filter((x) => x.at > a1.at).map((x) => `${x.screen}:${x.fx}`), 'fight:title-win：押したあと待つあいだに変わったもの').toEqual([]);
     await tapNext();
@@ -1059,7 +1084,7 @@ const peekBand = (browser, { spin }) => browser.evaluate((useSpin) => {
     before: pick(r && r.beforeFight),
     after: pick(view),
     reduced: t.reduced(),
-    wait: { reels: t.wait('reels'), zone: t.wait('zone'), practice: t.wait('practice'), round: t.wait('round'), ko: t.wait('ko'), fight: t.wait('fight') },
+    wait: { reels: t.wait('reels'), zone: t.wait('zone'), practice: t.wait('practice'), round: t.wait('round'), ko: t.wait('ko'), belt: t.wait('belt'), defended: t.wait('defended'), fight: t.wait('fight') },
   };
 }, spin);
 
@@ -1102,7 +1127,7 @@ async function spinToBand(app, browser, want, scale) {
   const p = await peekBand(browser, { spin: true });
   await recordBand(browser);
   await browser.locator('#app [data-primary][data-action="spin"]').tap();
-  const total = (p.wait.zone + p.wait.reels + p.wait.practice + p.rounds * p.wait.round + p.wait.ko + p.wait.fight) * Math.max(scale, 1);
+  const total = (p.wait.zone + p.wait.reels + p.wait.practice + p.rounds * p.wait.round + p.wait.ko + p.wait.belt + p.wait.defended + p.wait.fight) * Math.max(scale, 1);
   const log = await waitBand(browser, (l) => {
     const i = l.findIndex((x) => x.screen === 'fight');
     if (i < 0) return false;
@@ -1200,7 +1225,7 @@ test('fx fight band tap', async ({ app, browser }) => {
     expect.soft({ screen: a1.screen, term: a1.term, fx: a1.fx, before: a1.band && a1.band.before, anyBefore: a1.anyBefore, vals: bandVals(a1.band) }, 'fight:title-win：途中で押した直後').toEqual({
       screen: 'fight', term: p.term, fx: null, before: false, anyBefore: 0, vals: after,
     });
-    await pause(p.rounds * p.wait.round + p.wait.ko + p.wait.fight + 500); // p.wait は倍率2をかけた値
+    await pause(p.rounds * p.wait.round + p.wait.ko + p.wait.belt + p.wait.fight + 500); // p.wait は倍率2をかけた値。belt は T-407
     const a2 = (await readBand(browser)).filter((x) => x.at > a1.at);
     expect.soft(a2.map((x) => `${x.screen}:${x.fx}:${x.band && x.band.before}`), 'fight:title-win：押したあと待つあいだに変わったもの').toEqual([]);
     probs.push(...(await problems(browser)).map((x) => `fight:title-win：${x}`));
@@ -1301,5 +1326,569 @@ test('fx fight band presets', async ({ app, browser }) => {
     probs.push(...(await problems(browser)).map((x) => `${t.name}：${x}`));
   }
   expect.soft(bad, 'fight の見本の帯').toEqual([]);
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// ================================================================================================
+// T-407 王座戦の勝利（ベルト）と防衛の成功の演出（場面 belt・defended。D-113・D-114）
+// ================================================================================================
+// docs/backlog.md M4 の F1〜F9 と T-407 の完了条件1〜5・8。シードはどれも T-402・T-422 と同じ FIGHT_FROM（シード1）。
+// node でエンジンを主ボタンだけの道で歩かせて（tests/e2e/seeds/primary.mjs の walk と同じ道）王座のイベントで分けると、シード1は
+// 1人の現役のうちに、王座戦の TKO勝ち（22期目・7R）→ 防衛戦で王座を失う（24期目・12Rの判定負け）→ 王座戦の判定勝ち（25期目・12R）
+// → 防衛戦の TKO勝ち（26期目・12R。1度目）→ 防衛戦の判定勝ち（28期目・12R。3度目）が、主ボタン66回以内（WALK_TAPS の中）にそろう。
+// 1つのシードで5つの期を見るので、どの期も同じ選手の道の上にある（探し直すときは walkTo の PRED を見る）。
+// (1) fx fight scene timing：wait('belt')・wait('defended') が、演出が動く設定で 2400・1400、動きを減らす設定で 0（D-114 (1)）。table() と同じ
+// (1) fx fight scene title-win-ko・title-win-decision・defended-ko・defended-decision：その期まで歩き、演出が動く設定（倍率1）でスピンする。
+//     .fi の data-fx は rounds →（KO・TKO勝ちだけ）ko → belt（王座戦）か defended（防衛戦）→ なし の順（D-113）。重ね（[data-fx-scene]）は
+//     ページの中に、段 belt・defended のあいだだけ1つ（ほかの段と終わったあとは0）。重ねのあいだは行が全部見え、結果の箱が出ていて、
+//     KO の光（data-fx-flash）は消えている（光と重ならない）。重ねの中身：ベルトは王座の名前（titleWon.titleLabel・data-scene-title）・
+//     階級名・ベルトの絵（data-belt-art の SVG）、防衛は「N度目の防衛」（titleDefended.defenses）・王座の名前・相手の呼び方
+//     （config.fight.kinds の defense の opponentLabel）と相手の名前。主ボタンと帯は重ねの上で押せる・見える（elementFromPoint）。
+//     長さ：ko は 行の数×round、場面は その＋ko、終わりは その＋場面。style の CSS 変数は4つ（--fx-round・--fx-ko・--fx-belt・--fx-defended）。
+//     帯（完了条件5・8）：段 rounds のあいだは data-band-before で試合前の値（王座戦は「王者」でない）、ko・belt・defended と終わりは試合後の値。
+//     王座戦は止まる画面なので、場面が終わっても、待ち時間 fight を過ぎても画面は移らない。防衛戦は場面が終わってから待ち時間 fight を
+//     数えて自動で進む。終わった .fi は、同じ期を setScale(0) で描いたものと同じ
+// (1) fx fight scene title-lost：防衛戦で王座を失う期（titleLost）は、段は rounds だけで、重ねが一度も出ない
+// (2) fx fight scene tap：王座戦（見本 fight:title-win の data を進行で描く）は、段 belt の途中で押すと演出を終えた見た目
+//     （setScale(0) で描いた .fi と同じ）にして重ねを外すだけで、画面は移らず、待っても動かず、次の1回で titlechoice へ。
+//     段 belt の途中で続けて3回 click しても、進むのは1回だけ（1回目で演出を終え、2回目で進み、3回目は何もしない）。
+//     防衛戦（シード1の28期目を本物の道で）は、段 defended の途中で押すとすぐ次の画面へ1回だけ進み、view.boxer.term はスピンの1つだけ
+//     進む。段 defended の途中で続けて2回 click しても1回だけ（見本 fight:defense の data）
+// (3) fx fight scene off：動きを減らす設定と setScale(0) では、王座戦・防衛戦（見本 fight:title-win・fight:defense の data）を進行で
+//     描いても data-fx も重ねも一度も出ない。どちらも同じ .fi
+// (4) fx fight scene presets：見本 fight:belt・fight:defended は data-fx が段の名前のまま、重ねが1つ立っている（動かないことは、FX_PRESETS に
+//     足したので fx presets が、演出と待ち時間を全部過ぎても #app が変わらないことで見る）。重ねの中身は見本の data のイベントと同じで、
+//     主ボタンと帯は重ねの上。ほかの fight の見本には重ねがない
+
+// fight の重ねと帯を、ページの中で時刻つきで全部記録し始める（recordFight と同じ作り。同じ window.__dopaFx に書くので readLog・waitLog が使える）
+const recordScene = (browser, { first = true } = {}) => browser.evaluate(({ MARKS, first }) => {
+  const D = globalThis.Dopa;
+  const app = document.getElementById('app');
+  const nums = (n) => (n ? (n.textContent.match(/\d+/g) || []).map(Number) : null);
+  const bandOf = (root) => {
+    const all = root.querySelectorAll('[data-band]');
+    if (all.length !== 1) return { count: all.length };
+    const n = all[0];
+    const rk = n.querySelector('[data-ranking]');
+    const dist = n.querySelector('[data-distance]');
+    return {
+      count: 1,
+      before: n.hasAttribute('data-band-before'),
+      record: nums(n.querySelector('[data-record]')),
+      ko: nums(n.querySelector('[data-ko]')),
+      ranking: rk ? Number(rk.getAttribute('data-ranking')) : null,
+      distance: dist ? dist.textContent : null,
+    };
+  };
+  // 要素の真ん中で、いちばん上に見えているのがその要素（かその中）か
+  const onTop = (n) => {
+    if (!n) return null;
+    const r = n.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!e && (e === n || n.contains(e));
+  };
+  const sceneOf = (sc) => {
+    if (!sc) return null;
+    const one = (sel) => sc.querySelector(sel);
+    const text = (sel) => (one(sel) ? one(sel).textContent : null);
+    const r = sc.getBoundingClientRect();
+    return {
+      stage: sc.getAttribute('data-fx-scene'),
+      title: one('[data-scene-title]') ? one('[data-scene-title]').getAttribute('data-scene-title') : null,
+      titleText: text('[data-scene-title]'),
+      cls: text('[data-scene-class]'),
+      defenses: one('[data-scene-defenses]') ? one('[data-scene-defenses]').getAttribute('data-scene-defenses') : null,
+      count: text('[data-scene-defenses]'),
+      role: text('[data-scene-opponent-role]'),
+      opponent: text('[data-scene-opponent]'),
+      art: sc.querySelectorAll('[data-belt-art] svg').length,
+      inView: r.width > 0 && r.height > 0 && r.left >= -1 && r.right <= innerWidth + 1,
+    };
+  };
+  const log = [];
+  const t0 = performance.now();
+  const note = () => {
+    const screen = app.getAttribute('data-screen');
+    const cur = D.ui.game.current();
+    const fi = screen === 'fight' ? app.querySelector('.fi[data-fight]') : null;
+    const q = (sel) => (fi ? Array.from(fi.querySelectorAll(sel)) : []);
+    const s = {
+      screen,
+      term: cur && cur.view && cur.view.boxer ? cur.view.boxer.term : null,
+      fx: fi ? fi.getAttribute('data-fx') : null,
+      marks: fi ? fi.querySelectorAll(MARKS).length + (fi.matches(MARKS) ? 1 : 0) : 0,
+      live: !!(fi && fi.hasAttribute('data-fx-live')),
+      auto: !!(fi && fi.hasAttribute('data-auto')),
+      stop: !!(fi && fi.hasAttribute('data-stop')),
+      style: fi ? fi.getAttribute('style') : null,
+      shown: q('[data-round]:not([data-fx-pending])').length,
+      held: q('[data-fx-pending]:not([data-round])').length,
+      flash: q('[data-fx-flash]').map((n) => n.getAttribute('data-fx-flash')),
+      scenes: document.querySelectorAll('[data-fx-scene]').length,
+      scene: fi ? sceneOf(fi.querySelector('[data-fx-scene]')) : null,
+      primaryOnTop: fi ? onTop(fi.querySelector('[data-primary]')) : null,
+      bandOnTop: fi ? onTop(fi.querySelector('[data-band]')) : null,
+      band: fi ? bandOf(fi) : null,
+    };
+    const key = JSON.stringify(s);
+    const lastOne = log[log.length - 1];
+    if (lastOne && lastOne.key === key) return;
+    log.push({ ...s, key, at: Math.round(performance.now() - t0), html: fi ? fi.outerHTML : null });
+  };
+  window.__sceneNote = note; // 段の途中で、変化を待たずにもう1件とる（重ねのアニメーションの途中の重なり方を見る）
+  if (first) note();
+  new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true, characterData: true });
+  window.__dopaFx = log;
+  return true;
+}, { MARKS: FX_MARKS, first });
+
+// いまの画面の data のイベント（spin が真ならスピンの結果。エンジンの apply で、状態は変わらない）から、王座の場面の事実と長さを読む。
+// 場面があるかと、その段の名前は、テストの側でイベントから決める（titleWon なら belt、titleDefended なら defended、ほかはなし）
+const peekScene = (browser, { spin }) => browser.evaluate((useSpin) => {
+  const D = globalThis.Dopa;
+  const cur = D.ui.game.current();
+  let evs = cur.events || [];
+  let view = cur.view;
+  if (useSpin) {
+    const a = cur.actions.find((x) => x.type === 'spin');
+    const r = D.engine.apply(cur.state, a);
+    evs = r.events;
+    view = D.engine.view(r.state);
+  }
+  const ev = (type) => evs.find((e) => e.type === type) || null;
+  const s = ev('fightStarted');
+  const r = ev('fightResult');
+  const row = r ? D.config.fight.results.find((x) => x.key === r.result) : null;
+  const won = ev('titleWon');
+  const defended = ev('titleDefended');
+  const lost = ev('titleLost');
+  const kind = s ? D.config.fight.kinds.find((k) => k.key === s.kind) : null;
+  const pick = (v) => (v ? JSON.parse(JSON.stringify({ career: v.career, progress: v.progress })) : null);
+  const t = D.ui.timing;
+  return {
+    screen: document.getElementById('app').getAttribute('data-screen'),
+    term: cur.view.boxer.term,
+    pro: !!(s && s.opponent),
+    stop: !!(s && D.config.career.titles.some((x) => x.fight === s.kind)),
+    kind: s ? s.kind : null,
+    result: r ? r.result : null,
+    koWin: !!(s && s.opponent) && !!row && row.ko === true && row.outcome === 'win',
+    rounds: evs.filter((e) => e.type === 'fightRound').map((e) => e.round),
+    won: won ? { title: won.title, titleLabel: won.titleLabel } : null,
+    defended: defended ? { title: defended.title, titleLabel: defended.titleLabel, defenses: defended.defenses } : null,
+    lost: lost ? { title: lost.title } : null,
+    scene: won ? 'belt' : defended ? 'defended' : null,
+    role: kind ? kind.opponentLabel : null,
+    opponent: s && s.opponent ? s.opponent.name : null,
+    weight: view && view.boxer ? view.boxer.weightClassLabel : null,
+    before: pick(r && r.beforeFight),
+    after: pick(view),
+    reduced: t.reduced(),
+    wait: { reels: t.wait('reels'), zone: t.wait('zone'), practice: t.wait('practice'), round: t.wait('round'), ko: t.wait('ko'), belt: t.wait('belt'), defended: t.wait('defended'), fight: t.wait('fight') },
+  };
+}, spin);
+
+// 段の名前の並び（同じ段が続くものは1つに）
+const stagesOf = (rows) => {
+  const out = [];
+  for (const x of rows) if (x.fx && out[out.length - 1] !== x.fx) out.push(x.fx);
+  return out;
+};
+// 場面 belt・defended のどちらかの長さ（ないときは 0）
+const sceneMs = (p) => (p.scene ? p.wait[p.scene] : 0);
+const fxStyle = (p) => `--fx-round: ${p.wait.round}ms; --fx-ko: ${p.koWin ? p.wait.ko : 0}ms; --fx-belt: ${p.scene === 'belt' ? p.wait.belt : 0}ms; --fx-defended: ${p.scene === 'defended' ? p.wait.defended : 0}ms`;
+
+// 重ねの中身として見えるべきもの（テストの側でイベントと config から作る）
+function sceneWant(p) {
+  if (p.scene === 'belt') return { stage: 'belt', title: p.won.title, titleText: p.won.titleLabel, cls: p.weight, defenses: null, count: null, role: null, opponent: null, art: 1, inView: true };
+  return {
+    stage: 'defended', title: p.defended.title, titleText: [p.weight, p.defended.titleLabel].filter(Boolean).join(' '), cls: null,
+    defenses: String(p.defended.defenses), count: `${p.defended.defenses}度目の防衛`, role: p.role, opponent: `${p.role}${p.opponent}`, art: 1, inView: true,
+  };
+}
+
+// 記録を、F9 (1) と T-407 の完了条件1・2・5・8 に照らす。p は peekScene。term は fight の期。返すのは演出が終わった直後の1件（end）など
+function checkScene(log, p, term, where) {
+  const fights = log.filter((x) => x.screen === 'fight' && x.term === term);
+  expect.soft(fights.length > 0, `${where}：fight が出ていない`).toBe(true);
+  if (!fights.length) return null;
+  const n = p.rounds.length;
+  const first = fights[0];
+  const want = ['rounds'].concat(p.koWin ? ['ko'] : [], p.scene ? [p.scene] : []);
+  expect.soft(stagesOf(fights), `${where}：段の順（KO勝ち ${p.koWin}・場面 ${p.scene}）`).toEqual(want);
+  expect.soft({ fx: first.fx, live: first.live, auto: first.auto, stop: first.stop, style: first.style, scenes: first.scenes }, `${where}：fight を描いた最初`).toEqual({
+    fx: 'rounds', live: true, auto: !p.stop, stop: p.stop, style: fxStyle(p), scenes: 0,
+  });
+  const before = bandWant(p.before);
+  const after = bandWant(p.after);
+  const bad = [];
+  for (const x of fights) {
+    const on = !!p.scene && x.fx === p.scene;
+    if (x.scenes !== (on ? 1 : 0)) bad.push(`${x.at}ms（段 ${x.fx}）：ページの重ね（data-fx-scene）が ${x.scenes} 個（${on ? 1 : 0} のはず）`);
+    if (!on && x.scene) bad.push(`${x.at}ms（段 ${x.fx}）：.fi に重ね ${x.scene.stage} がある`);
+    // 帯：決着を出す前の段 rounds だけ試合前の値（完了条件8）
+    const inRounds = x.fx === 'rounds';
+    const bw = inRounds ? before : after;
+    if (!x.band || x.band.count !== 1) bad.push(`${x.at}ms：帯が ${x.band ? x.band.count : 0} 本`);
+    else {
+      if (x.band.before !== inRounds) bad.push(`${x.at}ms（段 ${x.fx}）：data-band-before が ${x.band.before}（${inRounds} のはず）`);
+      if (JSON.stringify(bandVals(x.band)) !== JSON.stringify(bw)) bad.push(`${x.at}ms（段 ${x.fx}）：帯が ${JSON.stringify(bandVals(x.band))}（${inRounds ? '試合前' : '試合後'}の ${JSON.stringify(bw)} のはず）`);
+    }
+    // 主ボタンは、どの段でも押せる（重ねがかぶらない）
+    if (x.primaryOnTop !== true) bad.push(`${x.at}ms（段 ${x.fx}）：主ボタンの真ん中に別の要素が重なっている`);
+    if (x.bandOnTop !== true) bad.push(`${x.at}ms（段 ${x.fx}）：帯の真ん中に別の要素が重なっている`);
+  }
+  expect.soft(bad, `${where}：重ねと帯`).toEqual([]);
+  // 帯は試合前 → 試合後の1回だけ変わる
+  const seq = [];
+  for (const x of fights) if (x.band && seq[seq.length - 1] !== x.band.before) seq.push(x.band.before);
+  expect.soft(seq, `${where}：帯の目印 data-band-before の移り変わり`).toEqual([true, false]);
+  // 場面の段：行は全部見え、結果は出ていて、光は消えている。中身はイベントと config のとおり
+  const sceneRows = p.scene ? fights.filter((x) => x.fx === p.scene) : [];
+  expect.soft(sceneRows.length > 0, `${where}：段 ${p.scene} が出たか`).toBe(!!p.scene);
+  for (const x of sceneRows) {
+    expect.soft({ shown: x.shown, held: x.held, flash: x.flash, live: x.live, auto: x.auto, scene: x.scene }, `${where}：段 ${p.scene}（${x.at}ms）`).toEqual({
+      shown: n, held: 0, flash: [], live: true, auto: !p.stop, scene: sceneWant(p),
+    });
+  }
+  // 終わり：data-fx が外れ、演出の目印・style・重ねが残らない
+  const endIdx = fights.findIndex((x, i) => i > 0 && !x.fx && fights[i - 1].fx);
+  const end = endIdx >= 0 ? fights[endIdx] : null;
+  expect.soft(!!end, `${where}：data-fx が外れない`).toBe(true);
+  if (!end) return null;
+  expect.soft({ fx: end.fx, marks: end.marks, live: end.live, style: end.style, auto: end.auto, stop: end.stop, scenes: end.scenes, shown: end.shown }, `${where}：演出が終わった直後`).toEqual({
+    fx: null, marks: 0, live: false, style: null, auto: !p.stop, stop: p.stop, scenes: 0, shown: n,
+  });
+  // 長さ：段 ko は 行の数×round、場面は その＋ko、終わりは その＋場面
+  const startOf = (stage) => { const x = fights.find((r) => r.fx === stage); return x ? x.at - first.at : null; };
+  const within = (ms, wantMs) => ms !== null && ms >= wantMs - 50 && ms <= wantMs + LATE_MS;
+  const koAt = n * p.wait.round;
+  const sceneAt = koAt + (p.koWin ? p.wait.ko : 0);
+  const total = sceneAt + sceneMs(p);
+  if (p.koWin) expect.soft(within(startOf('ko'), koAt), `${where}：段 ko が始まったのが ${startOf('ko')}ms（${koAt}ms のはず）`).toBe(true);
+  if (p.scene) expect.soft(within(startOf(p.scene), sceneAt), `${where}：段 ${p.scene} が始まったのが ${startOf(p.scene)}ms（${sceneAt}ms のはず）`).toBe(true);
+  expect.soft(within(end.at - first.at, total), `${where}：演出の長さ ${end.at - first.at}ms（${n}行×${p.wait.round}ms${p.koWin ? `＋${p.wait.ko}ms` : ''}${p.scene ? `＋${sceneMs(p)}ms` : ''}＝${total}ms から +${LATE_MS}ms 以内のはず）`).toBe(true);
+  // 自動で進む試合（防衛戦）は、演出が終わってから待ち時間 fight を数えて進む
+  const left = log.find((x) => x.at > end.at && !(x.screen === 'fight' && x.term === term));
+  if (!p.stop) {
+    expect.soft(!!left, `${where}：fight から進まない`).toBe(true);
+    if (left) {
+      const stay = left.at - end.at;
+      expect.soft(within(stay, p.wait.fight), `${where}：演出が終わってから進むまで ${stay}ms（待ち時間 fight ${p.wait.fight}ms から +${LATE_MS}ms 以内のはず）`).toBe(true);
+      expect.soft(left.term, `${where}：fight のあと term`).toBe(term);
+    }
+  } else {
+    expect.soft(left ? `${left.screen}@${left.term}` : null, `${where}：止まる画面なのに進んだ`).toBe(null);
+  }
+  return { end, left, fights };
+}
+
+// F9 (1)：場面 belt・defended の長さ（D-114 (1)：2400/0・1400/0）。table() と同じ
+test('fx fight scene timing', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const read = () => browser.evaluate(() => {
+    const t = globalThis.Dopa.ui.timing;
+    return { reduced: t.reduced(), belt: t.wait('belt'), defended: t.wait('defended'), table: { belt: t.table().belt, defended: t.table().defended } };
+  });
+  await open(app, browser, 'screen=fight');
+  const reduce = await read();
+  await motion(browser);
+  await open(app, browser, 'screen=fight');
+  const full = await read();
+  expect.soft({ reduce: reduce.reduced, full: full.reduced }, '動きを減らす設定か').toEqual({ reduce: true, full: false });
+  expect.soft({ belt: full.belt, defended: full.defended }, '演出が動く設定の長さ').toEqual({ belt: 2400, defended: 1400 });
+  expect.soft({ belt: reduce.belt, defended: reduce.defended }, '動きを減らす設定の長さ').toEqual({ belt: 0, defended: 0 });
+  for (const name of ['belt', 'defended']) expect.soft({ normal: full[name], reduced: reduce[name] }, `${name}：wait と table() が同じ`).toEqual(full.table[name]);
+  expect.soft([...(await problems(browser)), ...net]).toEqual([]);
+});
+
+// 狙った期まで歩き、倍率 scale でスピンして、記録を返す。止まる画面（王座戦）は演出が終わるまで、ほかは fight を出るまで待つ
+async function spinToScene(app, browser, want, scale) {
+  await open(app, browser, FIGHT_FROM);
+  const w = await walkTo(browser, want, WALK_TAPS);
+  expect(w.ok, `狙った期（${want}）に着かない：${w.why}（通った画面 ${(w.passed || []).join('→')}）`).toBe(true);
+  await setScale(browser, scale);
+  const p = await peekScene(browser, { spin: true });
+  await recordScene(browser);
+  await browser.locator('#app [data-primary][data-action="spin"]').tap();
+  const total = (p.wait.zone + p.wait.reels + p.wait.practice + p.rounds.length * p.wait.round + p.wait.ko + sceneMs(p) + p.wait.fight) * Math.max(scale, 1);
+  const log = await waitLog(browser, (l) => {
+    const i = l.findIndex((x) => x.screen === 'fight');
+    if (i < 0) return false;
+    const f = l.slice(i);
+    return p.stop ? f.some((x) => x.fx) && !f[f.length - 1].fx : f.some((x) => x.screen !== 'fight');
+  }, total + 5_000);
+  return { p, log, w };
+}
+
+// F9 (1)・T-407 の完了条件1・2・5・8：王座戦・防衛戦に勝つ期（KO・TKO勝ちと判定勝ち）。上の節の頭のわけで、どれもシード1
+const SCENE_WALKS = [
+  ['title-win-ko', 'titleWinKo', 'belt', true],
+  ['title-win-decision', 'titleWinDecision', 'belt', false],
+  ['defended-ko', 'defendKo', 'defended', true],
+  ['defended-decision', 'defendDecision', 'defended', false],
+];
+for (const [name, want, stage, ko] of SCENE_WALKS) {
+  test(`fx fight scene ${name}`, async ({ app, browser }) => {
+    const net = await guard(browser);
+    await motion(browser);
+    const { p, log } = await spinToScene(app, browser, want, 1);
+    const before = bandWant(p.before);
+    const after = bandWant(p.after);
+    expect.soft({ reduced: p.reduced, pro: p.pro, stop: p.stop, koWin: p.koWin, scene: p.scene, many: p.rounds.length >= 2, hasBefore: !!p.before }, `スピンの前（${p.term}期目。${p.kind}・結果 ${p.result}）`).toEqual({
+      reduced: false, pro: true, stop: stage === 'belt', koWin: ko, scene: stage, many: true, hasBefore: true,
+    });
+    // 前提：帯の値が試合の前と後で違う（戦績は必ず変わる。王座戦は距離の段階も「王者」に変わり、順位の札がなくなる）
+    expect.soft(JSON.stringify(before.record) !== JSON.stringify(after.record), `戦績が試合の前と後で同じ（${JSON.stringify(before.record)}）`).toBe(true);
+    if (stage === 'belt') {
+      expect.soft({ rankingBefore: before.ranking !== null, rankingAfter: after.ranking, changed: before.distance !== after.distance }, `王座戦の帯の値（前 ${JSON.stringify(before)}・後 ${JSON.stringify(after)}）`).toEqual({ rankingBefore: true, rankingAfter: null, changed: true });
+    }
+    const got = checkScene(log, p, p.term + 1, `${p.term + 1}期目の${p.kind}（${p.result}・${p.rounds.length}R）`);
+    if (got && stage === 'belt') {
+      // 段 rounds のあいだは「王者」（試合後の段階）を一度も出さない
+      const rounds = got.fights.filter((x) => x.fx === 'rounds');
+      expect.soft(rounds.length > 0 && rounds.every((x) => x.band && x.band.distance === before.distance && x.band.distance !== after.distance), `段 rounds の距離の段階（${[...new Set(rounds.map((x) => x.band && x.band.distance))].join(',')}）`).toBe(true);
+      // 止まる画面：演出が終わっても、待ち時間 fight を過ぎても画面は移らない
+      await pause(p.wait.fight + 500);
+      const more = (await readLog(browser)).filter((x) => x.at > got.end.at);
+      expect.soft(more.map((x) => `${x.screen}:${x.fx}:${x.scenes}`), '演出が終わったあと待つあいだに変わったもの').toEqual([]);
+    }
+    const probs = await problems(browser);
+
+    // 終わった .fi は、同じ期を演出なし（setScale(0)）で描いたものと同じ。演出なしでは data-fx も重ねも一度も出ない
+    const off = await spinToScene(app, browser, want, 0);
+    expect.soft({ term: off.p.term, result: off.p.result }, '演出なしで歩いた期').toEqual({ term: p.term, result: p.result });
+    const offRows = off.log.filter((x) => x.screen === 'fight');
+    expect.soft(offRows.length > 0 && offRows.every((x) => !x.fx && x.marks === 0 && !x.live && x.style === null && x.scenes === 0), '演出なし（setScale(0)）で data-fx か重ねが出た').toBe(true);
+    expect.soft(!!(got && got.end.html) && offRows.length > 0 && got.end.html === offRows[0].html, '演出が終わった .fi が、演出なしの .fi と違う').toBe(true);
+    expect.soft([...probs, ...(await problems(browser)), ...net]).toEqual([]);
+  });
+}
+
+// T-407 の完了条件1：王座を失う期（防衛戦の負け。titleLost）は、光らせず、重ねを一度も出さない
+test('fx fight scene title-lost', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await motion(browser);
+  const { p, log } = await spinToScene(app, browser, 'titleLost', 1);
+  expect.soft({ reduced: p.reduced, pro: p.pro, kind: p.kind, lost: !!p.lost, scene: p.scene, koWin: p.koWin }, `スピンの前（${p.term}期目。結果 ${p.result}）`).toEqual({
+    reduced: false, pro: true, kind: 'defense', lost: true, scene: null, koWin: false,
+  });
+  const got = checkScene(log, p, p.term + 1, `${p.term + 1}期目の防衛戦（${p.result}・${p.rounds.length}R。王座を失う）`);
+  if (got) expect.soft(got.fights.filter((x) => x.scenes || x.flash.length).map((x) => `${x.at}ms ${x.fx}`), '重ねか光が出た').toEqual([]);
+  expect.soft([...(await problems(browser)), ...net]).toEqual([]);
+});
+
+// F9 (2)・T-407 の完了条件3：場面の途中で「次へ」を押したとき
+test('fx fight scene tap', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await motion(browser);
+  const probs = [];
+  const tapNext = () => browser.locator('#app [data-primary][data-action="next"]').tap();
+  const moves = (log) => {
+    const out = [];
+    for (const x of log) {
+      const name = `${x.screen}@${x.term}`;
+      if (out[out.length - 1] !== name) out.push(name);
+    }
+    return out;
+  };
+  // 見本の data を進行で描き直す（proceedFight の重ねの版。記録は proceed で描き直したときから）
+  const proceed = async (preset, scale) => {
+    await open(app, browser, `screen=fight&preset=${preset}`);
+    await setScale(browser, scale);
+    const p = await peekScene(browser, { spin: false });
+    await recordScene(browser, { first: false });
+    await browser.evaluate(() => {
+      const g = globalThis.Dopa.ui.game;
+      g.proceed(g.current(), { screen: 'fight' });
+      return true;
+    });
+    return p;
+  };
+  // 場面の段に入ってから、その長さの3分の1ほど待ち（重ねのアニメーションの途中）、もう1件とって返す
+  const midScene = async (p) => {
+    const until = p.wait.zone + p.wait.reels + p.wait.practice + p.rounds.length * p.wait.round + p.wait.ko + 5_000; // スピンからでも足りる長さ
+    await waitLog(browser, (l) => l.length > 0 && l[l.length - 1].fx === p.scene, until);
+    await pause(Math.round(sceneMs(p) / 3));
+    await browser.evaluate(() => { window.__sceneNote(); return true; });
+    const l = await readLog(browser);
+    return l[l.length - 1];
+  };
+
+  // (a) 王座戦（fight:title-win の data。止まる画面）：段 belt の途中で押すと、演出を終えた見た目にして重ねを外すだけ。画面は移らず、
+  //     待っても動かず、次の1回で titlechoice へ。終えた見た目は、演出なし（setScale(0)）で描いた .fi と同じ
+  {
+    await proceed('title-win', 0);
+    await pause(300);
+    const offFight = (await readLog(browser)).filter((x) => x.screen === 'fight');
+    expect.soft(offFight.length > 0 && offFight.every((x) => !x.fx && x.marks === 0 && x.scenes === 0), 'fight:title-win（setScale(0)）で data-fx か重ねが出た').toBe(true);
+    const offHtml = offFight.length ? offFight[offFight.length - 1].html : null;
+
+    const p = await proceed('title-win', 1);
+    expect.soft({ stop: p.stop, scene: p.scene, koWin: p.koWin }, 'fight:title-win の data（王座戦の TKO勝ち）').toEqual({ stop: true, scene: 'belt', koWin: true });
+    const m = await midScene(p);
+    expect.soft({ fx: m.fx, scenes: m.scenes, stage: m.scene && m.scene.stage, primaryOnTop: m.primaryOnTop, bandOnTop: m.bandOnTop, stop: m.stop }, 'fight:title-win：段 belt の途中').toEqual({
+      fx: 'belt', scenes: 1, stage: 'belt', primaryOnTop: true, bandOnTop: true, stop: true,
+    });
+    await tapNext();
+    await pause(100);
+    const a1 = (await readLog(browser)).slice(-1)[0];
+    expect.soft({ screen: a1.screen, term: a1.term, fx: a1.fx, marks: a1.marks, live: a1.live, style: a1.style, scenes: a1.scenes, same: a1.html === offHtml }, 'fight:title-win：段 belt の途中で押した直後（演出を終えた見た目）').toEqual({
+      screen: 'fight', term: p.term, fx: null, marks: 0, live: false, style: null, scenes: 0, same: true,
+    });
+    // 場面の残りと待ち時間 fight を全部過ぎても動かない（タイマーが残って重ねが戻ったり、自動で進んだりしない）
+    await pause(sceneMs(p) + p.wait.fight + 500);
+    const a2 = await readLog(browser);
+    expect.soft(a2.filter((x) => x.at > a1.at).map((x) => `${x.screen}:${x.fx}:${x.scenes}`), 'fight:title-win：押したあと待つあいだに変わったもの').toEqual([]);
+    await tapNext();
+    await pause(300);
+    const a3 = await readLog(browser);
+    const away = a3.find((x) => x.screen !== 'fight');
+    expect.soft({ screen: away ? away.screen : null, term: away ? away.term : null, moves: moves(a3) }, 'fight:title-win：次の1回で進む').toEqual({ screen: 'titlechoice', term: p.term, moves: [`fight@${p.term}`, `titlechoice@${p.term}`] });
+    probs.push(...(await problems(browser)).map((x) => `fight:title-win：${x}`));
+  }
+
+  // (b) 王座戦：段 belt の途中で、ページの中で続けて3回 click しても、進むのは1回だけ（1回目で演出を終え、2回目で titlechoice へ）
+  {
+    const p = await proceed('title-win', 1);
+    await midScene(p);
+    const clicks = await browser.evaluate(() => {
+      const g = globalThis.Dopa.ui.game;
+      const app = document.getElementById('app');
+      const b = app.querySelector('[data-primary][data-action="next"]');
+      const at = () => ({ screen: app.getAttribute('data-screen'), fx: (app.querySelector('.fi') || { getAttribute: () => null }).getAttribute('data-fx'), scenes: document.querySelectorAll('[data-fx-scene]').length });
+      const c0 = g.current();
+      b.click();
+      const s1 = at();
+      const c1 = g.current();
+      b.click();
+      const s2 = at();
+      const c2 = g.current();
+      b.click();
+      const c3 = g.current();
+      return { s1, s2, firstStays: c0 === c1, secondMoves: c1 !== c2, thirdSame: c2 === c3, s3: at() };
+    });
+    expect.soft(clicks, 'fight:title-win：段 belt の途中で続けて3回 click').toEqual({
+      s1: { screen: 'fight', fx: null, scenes: 0 }, s2: { screen: 'titlechoice', fx: null, scenes: 0 }, firstStays: true, secondMoves: true, thirdSame: true, s3: { screen: 'titlechoice', fx: null, scenes: 0 },
+    });
+    await pause(sceneMs(p) + p.wait.fight + 500);
+    const all = await readLog(browser);
+    expect.soft(moves(all), 'fight:title-win：3回 click したあとの移り変わり（1回だけ）').toEqual([`fight@${p.term}`, `titlechoice@${p.term}`]);
+    probs.push(...(await problems(browser)).map((x) => `fight:title-win（3回）：${x}`));
+  }
+
+  // (c) 防衛戦（本物の道。シード1の28期目の判定勝ち。自動で進む画面）：段 defended の途中で押すと、すぐ次の画面へ1回だけ。
+  //     view.boxer.term はスピンの1つだけ進む（fight と次の画面は同じ期）
+  {
+    await open(app, browser, FIGHT_FROM);
+    const w = await walkTo(browser, 'defendDecision', WALK_TAPS);
+    expect(w.ok, `狙った期（defendDecision）に着かない：${w.why}`).toBe(true);
+    await setScale(browser, 1);
+    const p = await peekScene(browser, { spin: true });
+    expect.soft({ stop: p.stop, scene: p.scene }, `防衛戦の期（${p.term + 1}期目。${p.result}）`).toEqual({ stop: false, scene: 'defended' });
+    await recordScene(browser);
+    await browser.locator('#app [data-primary][data-action="spin"]').tap();
+    const m = await midScene(p);
+    expect.soft({ screen: m.screen, term: m.term, fx: m.fx, scenes: m.scenes, primaryOnTop: m.primaryOnTop, bandOnTop: m.bandOnTop, auto: m.auto }, '防衛戦：段 defended の途中').toEqual({
+      screen: 'fight', term: p.term + 1, fx: 'defended', scenes: 1, primaryOnTop: true, bandOnTop: true, auto: true,
+    });
+    const tapAt = (await readLog(browser)).slice(-1)[0].at;
+    await tapNext();
+    await pause(sceneMs(p) + p.wait.fight + 500);
+    const all = await readLog(browser);
+    const away = all.find((x) => x.at >= tapAt && x.screen !== 'fight');
+    expect.soft(!!away && away.at - tapAt < sceneMs(p) / 2, `防衛戦：段 defended の途中で押してから次の画面まで ${away ? away.at - tapAt : '-'}ms（すぐ進んでいない）`).toBe(true);
+    // スピンで期が1つ進み（止まったリールから）、そのあとは同じ期のまま（押して1回だけ移る）
+    expect.soft(moves(all), '防衛戦：スピンから、段 defended の途中で押したあとまでの移り変わり（1回だけ進む）').toEqual([`practice@${p.term}`, `practice@${p.term + 1}`, `fight@${p.term + 1}`, `${away ? away.screen : '?'}@${p.term + 1}`]);
+    expect.soft(all.filter((x) => x.screen !== 'fight' && x.scenes).length, '防衛戦：移った先に重ねが残った').toBe(0);
+    probs.push(...(await problems(browser)).map((x) => `防衛戦：${x}`));
+  }
+
+  // (d) 防衛戦（fight:defense の data）：段 defended の途中で、続けて2回 click しても1回だけ進む
+  {
+    const p = await proceed('defense', 1);
+    expect.soft({ stop: p.stop, scene: p.scene }, 'fight:defense の data').toEqual({ stop: false, scene: 'defended' });
+    await midScene(p);
+    const twice = await browser.evaluate(() => {
+      const g = globalThis.Dopa.ui.game;
+      const b = document.querySelector('#app [data-primary][data-action="next"]');
+      const before = g.current();
+      b.click();
+      const after = g.current();
+      b.click();
+      return { moved: before !== after, same: after === g.current(), screen: document.getElementById('app').getAttribute('data-screen'), scenes: document.querySelectorAll('[data-fx-scene]').length };
+    });
+    await pause(sceneMs(p) + p.wait.fight + 500);
+    const all = await readLog(browser);
+    const away = all.find((x) => x.screen !== 'fight');
+    expect.soft(twice, 'fight:defense：段 defended の途中で続けて2回 click したあと').toEqual({ moved: true, same: true, screen: away ? away.screen : 'fight 以外', scenes: 0 });
+    expect.soft(moves(all), 'fight:defense：2回 click したあとの移り変わり（1回だけ）').toEqual([`fight@${p.term}`, `${away ? away.screen : '?'}@${p.term}`]);
+    probs.push(...(await problems(browser)).map((x) => `fight:defense：${x}`));
+  }
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// F9 (3)：動きを減らす設定と setScale(0) では、王座戦・防衛戦を進行で描いても data-fx も重ねも一度も出ない。どちらも同じ .fi
+test('fx fight scene off', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const probs = [];
+  for (const preset of ['title-win', 'defense']) {
+    const label = `fight:${preset}`;
+    const htmls = {};
+    for (const mode of ['reduce', 'scale0']) {
+      if (mode === 'scale0') await motion(browser);
+      await open(app, browser, `screen=fight&preset=${preset}`);
+      await setScale(browser, mode === 'scale0' ? 0 : 1);
+      const p = await peekScene(browser, { spin: false });
+      expect.soft({ reduced: p.reduced, scene: p.scene, belt: p.wait.belt, defended: p.wait.defended, ko: p.wait.ko, round: p.wait.round }, `${label}（${mode}）`).toEqual({
+        reduced: mode === 'reduce', scene: preset === 'title-win' ? 'belt' : 'defended', belt: 0, defended: 0, ko: 0, round: 0,
+      });
+      await recordScene(browser, { first: false });
+      await browser.evaluate(() => {
+        const g = globalThis.Dopa.ui.game;
+        g.proceed(g.current(), { screen: 'fight' });
+        return true;
+      });
+      await pause(300);
+      const f = (await readLog(browser)).filter((x) => x.screen === 'fight' && x.term === p.term);
+      expect.soft(f.length > 0 && f.every((x) => !x.fx && x.marks === 0 && !x.live && x.style === null && x.scenes === 0 && !x.scene), `${label}（${mode}）：data-fx か重ねが出た`).toBe(true);
+      htmls[mode] = f.length ? f[0].html : null;
+      probs.push(...(await problems(browser)).map((x) => `${label}（${mode}）：${x}`));
+    }
+    await browser.emulateMedia({ reducedMotion: 'reduce' });
+    expect.soft(!!htmls.reduce && htmls.reduce === htmls.scale0, `${label}：動きを減らす設定と setScale(0) の .fi が違う`).toBe(true);
+  }
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// F9 (4)：見本 fight:belt・fight:defended は、data-fx が段の名前のまま、重ねが1つ立っている（動かないことは fx presets が見る）。重ねの中身は見本の data のとおり。
+// ほかの fight の見本には重ねがない（演出が動く設定で）
+test('fx fight scene presets', async ({ app, browser }) => {
+  const net = await guard(browser);
+  await motion(browser);
+  const targets = loadTargets().filter((t) => t.screen === 'fight');
+  const names = targets.map((t) => t.name);
+  expect.soft(['fight-belt', 'fight-defended'].filter((x) => !names.includes(x)), 'targets.json にない見本').toEqual([]);
+  const bad = [];
+  const probs = [];
+  for (const t of targets) {
+    await app.open(t.path.replace(/&selftest$/, ''));
+    await waitReady(browser);
+    const p = await peekScene(browser, { spin: false });
+    await recordScene(browser);
+    const a = (await readLog(browser)).slice(-1)[0];
+    const stage = { 'fight-belt': 'belt', 'fight-defended': 'defended' }[t.name] || null;
+    if (a.scenes !== (stage ? 1 : 0)) bad.push(`${t.name}：重ねが ${a.scenes} 個（${stage ? 1 : 0} のはず）`);
+    if (stage) {
+      if (a.fx !== stage || a.live || a.auto) bad.push(`${t.name}：data-fx ${a.fx}・data-fx-live ${a.live}・data-auto ${a.auto}（${stage}・なし・なし のはず）`);
+      if (p.scene !== stage) bad.push(`${t.name}：見本の data のイベントの場面が ${p.scene}（${stage} のはず）`);
+      else if (JSON.stringify(a.scene) !== JSON.stringify(sceneWant(p))) bad.push(`${t.name}：重ねの中身が ${JSON.stringify(a.scene)}（${JSON.stringify(sceneWant(p))} のはず）`);
+      if (a.primaryOnTop !== true || a.bandOnTop !== true) bad.push(`${t.name}：主ボタン ${a.primaryOnTop}・帯 ${a.bandOnTop} の上に別の要素が重なっている`);
+      // 演出と待ち時間を全部過ぎても変わらない（重ねを含む #app の全部）ことは、fx presets が見る（FX_PRESETS に足し、待つ長さに belt・defended を足した）
+    }
+    probs.push(...(await problems(browser)).map((x) => `${t.name}：${x}`));
+  }
+  expect.soft(bad, 'fight の見本の重ね').toEqual([]);
   expect.soft([...probs, ...net]).toEqual([]);
 });
