@@ -159,16 +159,12 @@
   text-wrap: pretty;
 }
 
-/* 怪我：重さと内訳の1行、その下に効き方（幅いっぱい。狭い幅でも効き方の欄が細くならない） */
-.hw-table-injury { --hw-cols: max-content minmax(0, 1fr); }
-.hw-table-injury .hw-td-1 { white-space: nowrap; font-weight: 700; }
-.hw-table-injury .hw-td-2 {
-  grid-column: 1 / -1;
-  color: var(--ink);
-  word-break: auto-phrase;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
+/* 怪我：重さ・確率・効き方の3列（T-410。持ち越しの5。見出しの3つと中身の3つが同じ列にそろう）。
+   効き方は折れない箱（parts.phrases）なので、狭い幅で欄が細くなっても語のまとまりのあいだでだけ折れる */
+.hw-table-injury { --hw-cols: max-content max-content minmax(0, 1fr); }
+.hw-table-injury .hw-td-1 { white-space: nowrap; font-weight: 700; text-align: right; }
+.hw-table-injury .hw-th:nth-child(2) { text-align: right; }
+.hw-table-injury .hw-td-2 { color: var(--ink); }
 .hw-table-injury [data-row="severe"] .hw-td-0 { color: var(--red); }
 
 /* ---- 特殊能力の一覧 ---- */

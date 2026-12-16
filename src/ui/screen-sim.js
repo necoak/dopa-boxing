@@ -12,6 +12,8 @@
 //   - 率を画面で計算し直さない。出すのは Dopa.sim.stats の値だけ（%にするのは見せ方。小数1桁）
 // 中身の形は Dopa.ui.sim.tables(rowsByMode)（DOM に触らない。node から読める。tests/build/sim.test.js）で作り、render がそれを描く。
 // 名前（モード・階級・ジム・王座・引退の形）は config の label から引く（画面に言葉の表を持たない。D-059）。
+// 説明の1行・表がないことの1行・引退の形の名前は Dopa.ui.parts.phrases の折れない箱、王座の列の見出しは共通の終わりの字の前の
+// 切れ目の箱にする（WebKit・幅320で語の途中で折れない。T-410）。回す前の進み具合の棒は点線の溝（src/styles/sim.css）。
 // 人数の候補・既定・シード・方針・小分けの人数は、ゲームの数値ではなく測る道具の設定なので、ここ（Dopa.ui.sim）に置く（D-086・D-087）。
 //
 // 口（Dopa.ui.sim）
@@ -48,18 +50,36 @@
 
   // ---- 中身（DOM に触らない） ----
 
+  // 王座の名前（config.career.titles の label）に共通する終わりの字（いまは「王座」）。王座の列の見出しを、その前で折る
+  // 切れ目にする（「環太平洋｜王座」。WebKit の「環太平／洋王座」を防ぐ。T-410）。言葉の表は持たず、label から求める
+  function titleTail(config) {
+    const labels = (config.career.titles || []).map((x) => Array.from(String(x.label)));
+    if (labels.length < 2) return '';
+    let n = 0;
+    for (;;) {
+      const ch = labels[0][labels[0].length - 1 - n];
+      if (ch === undefined || !labels.every((l) => l.length - 1 - n > 0 && l[l.length - 1 - n] === ch)) break;
+      n += 1;
+    }
+    return n ? labels[0].slice(labels[0].length - n).join('') : '';
+  }
+
   // 表の列（並びは左から）。率の名前は王座の config.career.titles の label。
-  // parts は、狭い列で折るときの切れ目（つなげると label。画面の側の言葉だけに付ける）
+  // parts は、狭い列で折るときの切れ目（つなげると label）。画面の側の言葉と、王座の名前（共通の終わりの字の前。titleTail）に付ける
   function columns(config) {
-    const t = (key) => {
+    const tail = titleTail(config);
+    const t = (key, colKey) => {
       const def = findKey(config.career.titles, key);
-      return def ? def.label : key;
+      const label = def ? def.label : key;
+      const col = { key: colKey, label: label, kind: 'rate' };
+      if (tail && label.length > tail.length && label.slice(-tail.length) === tail) col.parts = [label.slice(0, -tail.length), tail];
+      return col;
     };
     return [
       { key: 'titleRate', label: '王座獲得率', parts: ['王座', '獲得率'], kind: 'rate' },
-      { key: 'domesticRate', label: t('domestic'), kind: 'rate' },
-      { key: 'pacificRate', label: t('pacific'), kind: 'rate' },
-      { key: 'worldRate', label: t('world'), kind: 'rate' },
+      t('domestic', 'domesticRate'),
+      t('pacific', 'pacificRate'),
+      t('world', 'worldRate'),
       { key: 'spinMedian', label: 'スピン中央値', parts: ['スピン', '中央値'], kind: 'median' },
     ];
   }
@@ -283,11 +303,12 @@
 
     function endingsBlock(e) {
       const box = el('div', { class: 'sm-endings', 'data-sim-endings': '', style: '--sm-modes:' + e.modes.length });
-      const head = el('div', { class: 'sm-end-row sm-end-cols' }, [label(e.title, { class: 'sm-end-title' })]);
+      const head = el('div', { class: 'sm-end-row sm-end-cols' }, [el('span', { class: 'sm-end-title', 'data-label': '' }, [ui.parts.phrases(e.title)])]);
       for (const m of e.modes) head.appendChild(label(m.label, { class: 'sm-end-col', 'data-sim-col': m.key, 'data-nowrap': '' }));
       box.appendChild(head);
       for (const r of e.rows) {
-        const row = el('div', { class: 'sm-end-row', 'data-sim-ending': r.key }, [label(r.label, { class: 'sm-end-name' })]);
+        // 引退の形の名前は狭い欄で折れるので、折れない箱にする（「プロテストに｜通らなかった」。WebKit の「…通らなかっ／た」を防ぐ。T-410）
+        const row = el('div', { class: 'sm-end-row', 'data-sim-ending': r.key }, [el('span', { class: 'sm-end-name', 'data-label': '' }, [ui.parts.phrases(r.label)])]);
         for (const m of e.modes) {
           row.appendChild(el('span', { class: 'sm-cell', 'data-sim-cell': m.key, 'data-value': String(r.rates[m.key]), 'data-nowrap': '', text: format('rate', r.rates[m.key]) }));
         }
@@ -299,7 +320,7 @@
     function paintTables() {
       list.textContent = '';
       if (st.status !== 'done' || !st.rowsByMode) {
-        list.appendChild(el('p', { class: 'sm-empty', 'data-sim-empty': '', text: '表は回し終えると出ます' }));
+        list.appendChild(el('p', { class: 'sm-empty', 'data-sim-empty': '' }, [ui.parts.phrases('表は回し終えると出ます')]));
         return;
       }
       const t = tables(st.rowsByMode, config);
@@ -384,7 +405,7 @@
     });
 
     wrap.appendChild(ui.parts.header('バランス検証', null));
-    wrap.appendChild(el('p', { class: 'sm-lead', text: 'モードごとに同じ人数を自動で育てて、結果をまとめます' }));
+    wrap.appendChild(el('p', { class: 'sm-lead' }, [ui.parts.phrases('モードごとに同じ人数を自動で育てて、結果をまとめます')]));
     wrap.appendChild(el('div', { class: 'sm-pick' }, [label('人数（モードごと）', { class: 'sm-pick-label', 'data-nowrap': '' }), countRow]));
     wrap.appendChild(progress);
     wrap.appendChild(list);

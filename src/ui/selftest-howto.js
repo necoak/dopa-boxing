@@ -175,4 +175,40 @@
     if (getComputedStyle(list).overflowY === 'visible') return '一覧が中で動きません（overflow-y: visible）';
     return { ok: true, detail: '一覧の高さ ' + Math.round(list.getBoundingClientRect().height) + 'px・中身 ' + list.scrollHeight + 'px' };
   }, { screen: 'howto' });
+  // 説明の文の折れ（T-410。持ち越しの3）：地の文と表の中の文が折れない箱（Dopa.ui.parts.phrases）に分かれ、箱をつなぐと文のまま、
+  // 箱（読点・句点の区切りと語のまとまりの小箱）が箱の中で2行に折れていない（1行の幅より長い箱は除く。WebKit・幅320でも）
+  ui.registerSelfTest('遊び方：説明の文が折れない箱に分かれ、箱の中で折れていない', function (ctx) {
+    var root = ctx.root;
+    var texts = Array.prototype.slice.call(root.querySelectorAll('.hw-text, .hw-table-rates .hw-td-1, .hw-table-injury .hw-td-2, [data-perk-note], [data-gym-note]'));
+    if (!texts.length) return '説明の文が見つかりません';
+    for (var i = 0; i < texts.length; i++) {
+      var ph = texts[i].querySelector('.phrases');
+      if (!ph) return '折れない箱になっていない文：' + text(texts[i]).slice(0, 20);
+      if (ph.textContent !== texts[i].textContent) return '箱をつなぐと文と違います：' + text(texts[i]).slice(0, 20);
+    }
+    var r = ui.phraseProblems(root);
+    if (r.bad.length) return r.bad.slice(0, 5).join(' / ') + (r.bad.length > 5 ? ' ほか' + (r.bad.length - 5) + '件' : '');
+    return { ok: true, detail: '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）' };
+  }, { screen: 'howto' });
+
+  // 怪我の表の見出しが3列（重さ・確率・効き方）で、中身の3つと同じ列にそろう（T-410。持ち越しの5）
+  ui.registerSelfTest('遊び方：怪我の表の見出しが3列で、中身と同じ列にそろう', function (ctx) {
+    var table = ctx.root.querySelector('[data-table="injury"]');
+    if (!table) return '怪我の表がありません';
+    var heads = Array.prototype.slice.call(table.querySelectorAll('[role="columnheader"]'));
+    var got = heads.map(text);
+    if (got.join('|') !== '重さ|確率|効き方') return '見出しが「' + got.join('・') + '」';
+    var rows = rowsOf(ctx.root, 'injury');
+    for (var i = 0; i < rows.length; i++) {
+      var cs = Array.prototype.slice.call(rows[i].querySelectorAll('[data-cell]'));
+      if (cs.length !== heads.length) return rows[i].getAttribute('data-row') + 'の中身が ' + cs.length + 'つ';
+      for (var k = 0; k < heads.length; k++) {
+        var h = heads[k].getBoundingClientRect();
+        var c = cs[k].getBoundingClientRect();
+        if (Math.abs(h.left - c.left) > 1 || Math.abs(h.right - c.right) > 1) return got[k] + 'の列が見出しと中身でずれています（' + Math.round(h.left) + '〜' + Math.round(h.right) + ' と ' + Math.round(c.left) + '〜' + Math.round(c.right) + '）';
+        if (Math.abs(c.top - cs[0].getBoundingClientRect().top) > 1) return rows[i].getAttribute('data-row') + 'の' + got[k] + 'が行の1段目にありません';
+      }
+    }
+    return { ok: true, detail: got.join('・') + '・' + rows.length + '行' };
+  }, { screen: 'howto' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

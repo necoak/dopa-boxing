@@ -200,3 +200,14 @@
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
+
+/* 説明の文の折れない箱（T-410。parts.phrases）。文は読点・句点のあとで区切った箱（.phrase）に分かれ、箱と箱のあいだでだけ折れる。
+   箱が1行の幅より長いときだけ箱の中で折れ、そのときも語のまとまりの小箱（.phrase-word）のあいだで折れる（WebKit でも語の途中で折れない） */
+/* vertical-align: top：箱の中で2行に折れたとき、箱のベースラインは最後の行になるので、baseline のままだと表の名前の欄
+   （align-items: baseline）が箱の最後の行にそろってしまう。top にして、1行目にそろえる（1行の箱の見た目は baseline と同じ） */
+.phrase,
+.phrase-word {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}

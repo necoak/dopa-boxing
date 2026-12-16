@@ -10,6 +10,7 @@
 //   notice(opts)              知らせの画面の形（T-212。見出し・中身・上の段・いちばん下の主ボタン）。下の説明
 //   noticeFx(wrap, opts)      知らせの画面の演出の進め方（T-409。止まる画面の1つの段）。下の説明
 //   once(fn)                  fn を1回だけ呼ぶ関数（T-409。演出の締めくくりの音を1回だけ鳴らす）
+//   phrases(text, attrs)      説明の文を、読点・句点のあとで区切った折れない箱に分けた span（T-410。持ち越しの3）。下の説明
 //
 // 13px の目印（企画書 U6「ラベルと項目名は13px以上」。src/ui/selftest.js の「ラベルと項目名が13px以上（U6）」が読む）
 //   data-label を付けた要素と、その中で文字を持つ要素は、CSS の --fs-label（13px）以上にする。
@@ -192,5 +193,83 @@
     };
   }
 
-  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup, notice: notice, keyLabel: keyLabel, noticeFx: noticeFx, once: once };
+  // 説明の文の折れ（T-410。持ち越しの3。docs/api.md 9節「共通の部品」）。
+  //   phrases(text, attrs) -> span.phrases（attrs は外側の span の属性。text は使わない）
+  // 文を読点・句点（「、」「。」）のあとで区切った箱（.phrase。display:inline-block で箱の中では折れない）に分ける。
+  // 箱と箱のあいだでだけ折れる（どのブラウザでも折れるように、あいだに <wbr> を置く。textContent は文のまま）。
+  // 箱が1行の幅より長いときだけ、箱の中で折れる。そのときも語の途中で折れないように、箱の中を語のまとまりの小箱
+  // （.phrase-word。これも inline-block）に分けておき、小箱と小箱のあいだで折れる（WebKit は word-break: auto-phrase が
+  // 効かないので、「その能/力の才」「ランカ/ー以降」のように語の途中で折れる。それを防ぐ）。
+  // 言葉の表は持たず、字の種類だけで小箱に分ける（screen-practice.js の指標名の箱と同じ考え方。文の向けに括弧と「」を足した）：
+  //   - ひらがな（「の」「が」、送りがな）と、行の頭に来てはいけない字（、。）」・ー 小さい字 % × + など）は前の小箱に付ける
+  //   - ひらがなのあと、閉じ括弧・中黒・コロン・読点・句点のあとで小箱を分ける（「その｜能力の｜才」「高校・｜C級・」）
+  //   - 開き括弧（「（」「「」）の前で分け、開き括弧は次の字と同じ小箱にする
+  //   - 「」でくくった名前の中では分けない（特殊能力の名前などを折らない）
+  //   - 漢字・カタカナ・数字の並び（「ランカー以降」「最大+20%」）の中では分けない
+  // 見せ方だけで、ゲームのルールは持たない。見た目は src/styles/parts.css の .phrase・.phrase-word
+  const PHRASE_NO_START = /[、。，．,.)）」』】〕・：:；;！？!?%％×+＋ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ々〜~]/;
+  const PHRASE_OPEN = /[（(「『【〔]/;
+  const PHRASE_AFTER = /[)）」』】〕・：:、。]/;
+  const HIRAGANA = /\p{Script=Hiragana}/u;
+
+  function phraseSplit(text) {
+    const chars = Array.from(String(text === undefined || text === null ? '' : text));
+    const out = [];
+    let cur = '';
+    for (let i = 0; i < chars.length; i++) {
+      cur += chars[i];
+      const next = chars[i + 1];
+      if ((chars[i] === '、' || chars[i] === '。') && next !== undefined && !PHRASE_NO_START.test(next)) {
+        out.push(cur);
+        cur = '';
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  function phraseWords(text) {
+    const out = [];
+    let cur = '';
+    let prev = '';
+    let quote = 0;
+    for (const ch of Array.from(text)) {
+      if (cur && quote === 0 && phraseBreak(prev, ch)) {
+        out.push(cur);
+        cur = '';
+      }
+      cur += ch;
+      if (ch === '「' || ch === '『') quote++;
+      else if ((ch === '」' || ch === '』') && quote > 0) quote--;
+      prev = ch;
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  function phraseBreak(a, b) {
+    if (PHRASE_NO_START.test(b) || HIRAGANA.test(b)) return false;
+    if (PHRASE_OPEN.test(a)) return false;
+    if (PHRASE_OPEN.test(b)) return true;
+    return HIRAGANA.test(a) || PHRASE_AFTER.test(a);
+  }
+
+  function phrases(text, attrs) {
+    const a = Object.assign({}, attrs || {});
+    delete a.text;
+    a.class = 'phrases' + (a.class ? ' ' + a.class : '');
+    const boxes = [];
+    phraseSplit(text).forEach((part, i) => {
+      if (i) boxes.push(el('wbr'));
+      const words = [];
+      phraseWords(part).forEach((w, j) => {
+        if (j) words.push(el('wbr'));
+        words.push(el('span', { class: 'phrase-word', text: w }));
+      });
+      boxes.push(el('span', { class: 'phrase' }, words));
+    });
+    return el('span', a, boxes);
+  }
+
+  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup, notice: notice, keyLabel: keyLabel, noticeFx: noticeFx, once: once, phrases: phrases };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

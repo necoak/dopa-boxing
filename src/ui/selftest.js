@@ -221,6 +221,60 @@
     return bad;
   };
 
+  // 説明の文の折れない箱（T-410。Dopa.ui.parts.phrases の .phrase と、その中の語のまとまりの小箱 .phrase-word）が、
+  // 箱の中で2行以上に折れていないかを調べ、問題の一覧を返す（ふつうの検査ではなく、画面ごとの自己テストが呼ぶ。howto・sim から）。
+  // 箱が1行の幅（箱を入れている欄の中身の幅）より長いときは、箱の中で折れてよいので数えない。長さは、同じ字の形で1行に並べた
+  // 幅を測って決める（測るための span を一時的に置いて、すぐ外す）。箱が inline-block でない（CSS が効いていない）のも問題。
+  // 返す：{ bad: [...], boxes: 調べた箱の数, long: 1行より長くて数えなかった箱の数 }
+  function lineBox(node) {
+    var cur = node.parentElement;
+    while (cur && cur.closest && (cur.classList.contains('phrase') || cur.classList.contains('phrase-word') || cur.classList.contains('phrases') || getComputedStyle(cur).display === 'inline')) cur = cur.parentElement;
+    return cur;
+  }
+
+  function contentWidth(box) {
+    var cs = getComputedStyle(box);
+    return box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  }
+
+  function oneLineWidth(node, cs) {
+    var probe = node.ownerDocument.createElement('span');
+    probe.textContent = node.textContent;
+    probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;display:inline-block;max-width:none';
+    probe.style.font = cs.font;
+    probe.style.letterSpacing = cs.letterSpacing;
+    node.parentElement.appendChild(probe);
+    var w = probe.getBoundingClientRect().width;
+    probe.parentElement.removeChild(probe);
+    return w;
+  }
+
+  ui.phraseProblems = function (root) {
+    var out = { bad: [], boxes: 0, long: 0 };
+    if (!root) return out;
+    var nodes = root.querySelectorAll('.phrase, .phrase-word');
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      if (!isVisible(node)) continue;
+      out.boxes += 1;
+      var cs = getComputedStyle(node);
+      if (cs.display !== 'inline-block') {
+        out.bad.push(describe(node) + ' display が ' + cs.display);
+        continue;
+      }
+      var b = broken(node, cs);
+      if (!b) continue;
+      var box = lineBox(node);
+      var room = box ? contentWidth(box) : Infinity;
+      if (oneLineWidth(node, cs) > room - EPSILON_PX) {
+        out.long += 1;
+        continue;
+      }
+      out.bad.push(describe(node) + ' 箱の中で折れた' + b);
+    }
+    return out;
+  };
+
   ui.registerSelfTest('1行の文字が折れていない', function (ctx) {
     var count = ctx.root ? ctx.root.querySelectorAll(NOWRAP_SELECTOR).length : 0;
     return listResult(ui.nowrapProblems(ctx.root), count + '個');

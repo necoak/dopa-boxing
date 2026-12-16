@@ -178,4 +178,46 @@
     });
     return bad.length ? bad.join(' / ') : { ok: true, detail: done + '/' + total + '（各' + cur.n + '人）' };
   }, { screen: 'sim' });
+  // 説明の文の折れ（T-410。持ち越しの3・15 (1)）：説明の1行・表がないことの1行・引退の形の名前が折れない箱（Dopa.ui.parts.phrases）、
+  // 王座の列の見出しが切れ目の箱（.sm-col-part）に分かれ、箱が箱の中で2行に折れていない（1行の幅より長い箱は除く。WebKit・幅320でも）
+  ui.registerSelfTest('sim：説明の文と引退の形の名前が折れない箱に分かれ、箱の中で折れていない', function (ctx) {
+    var root = ctx.root;
+    var texts = all(root, '.sm-lead, [data-sim-empty], .sm-end-name, .sm-end-title');
+    if (!texts.length) return '説明の文が見つかりません';
+    for (var i = 0; i < texts.length; i++) {
+      var ph = texts[i].querySelector('.phrases');
+      if (!ph || ph.textContent !== texts[i].textContent) return '折れない箱になっていない文：' + text(texts[i]);
+    }
+    var parts = all(root, '.sm-col-part');
+    var bad = [];
+    for (var j = 0; j < parts.length; j++) {
+      var cs = getComputedStyle(parts[j]);
+      var line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.25;
+      if (cs.display !== 'inline-block') bad.push('列の見出しの箱「' + text(parts[j]) + '」の display が ' + cs.display);
+      else if (parts[j].getBoundingClientRect().height > line * 1.5 + 1) bad.push('列の見出しの箱「' + text(parts[j]) + '」が折れた');
+    }
+    var cols = all(root, '[data-sim-col="pacificRate"]');
+    for (var k = 0; k < cols.length; k++) if (!cols[k].querySelector('.sm-col-part')) bad.push('王座の列の見出しに切れ目の箱がない：' + text(cols[k]));
+    var r = ui.phraseProblems(root);
+    bad = bad.concat(r.bad);
+    if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
+    return { ok: true, detail: '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・列の見出しの箱' + parts.length };
+  }, { screen: 'sim' });
+
+  // 回す前の進み具合の棒が「まだ回していない」と分かる形（T-410。持ち越しの15 (3)）：回す前は棒の溝が点線の模様（背景の画像）で、
+  // 伸びる部分の幅が0。回し終えたあとは模様がない
+  ui.registerSelfTest('sim：回す前の進み具合の棒が、まだ回していない形', function (ctx) {
+    var cur = ui.sim.current();
+    var bar = ctx.root.querySelector('.sm-bar');
+    var fill = ctx.root.querySelector('.sm-bar-fill');
+    if (!bar || !fill) return '進み具合の棒がありません';
+    var img = getComputedStyle(bar).backgroundImage;
+    if (cur.status === 'idle') {
+      if (!img || img === 'none') return '回す前なのに棒の溝に模様がありません';
+      if (fill.getBoundingClientRect().width > 0.5) return '回す前なのに棒が伸びています';
+      return { ok: true, detail: '回す前（点線の溝）' };
+    }
+    if (img && img !== 'none') return cur.status + ' なのに棒の溝が回す前の模様のまま';
+    return { ok: true, detail: cur.status };
+  }, { screen: 'sim' });
 })();

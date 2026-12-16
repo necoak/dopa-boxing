@@ -97,6 +97,14 @@
 
 .sm[data-sim-state="done"] .sm-bar-fill { background: var(--win); }
 
+/* 回す前（T-410。持ち越しの15 (3)）：棒を点線の溝にして「まだ回していない」と分かる形にする（空のまま伸びるのを待つ棒に見せない）。
+   高さは回しているあいだと同じ（押しても下の並びが動かない） */
+.sm[data-sim-state="idle"] .sm-bar {
+  background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px);
+}
+
+.sm[data-sim-state="idle"] .sm-progress-text { color: var(--ink-weak); }
+
 .sm-progress-text {
   color: var(--ink);
   font-size: var(--fs-label);

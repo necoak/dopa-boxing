@@ -1062,6 +1062,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（M4 の回60）【2026-12-16 に PO が足した。T-408 の差し戻しの dev-ui の報告。D-120】 | api.md 9節に D-120 の口を書く：`Dopa.ui.game.cued(data, type)`（live な data で `data.events` に type があるか、待ち行列を進めて着いたときに持ち越したきっかけが type なら真。同じ data では1回だけ）。進行はきっかけを当たる局面に着くまで持ち越し、当たる局面が `view.queue` から消えたら捨て、begin・beginLast・toTitle・openOutside で空にし、back では下ろさない。継承は `view.current.inherited` がある節目だけ。created はこれまでどおり `data.events`。演出の表の gymrank・milestone のきっかけを「`data.events` の中、または持ち越し」に |
 | T-415（見た目の仕上げ）【2026-12-16 に PO が足した。T-408 の qa の気づき】 | 天才型の金の星の位置が4か所に固定で、名前の長さや「天才型」の札と合わせていない（幅320で「天」と「童」のあいだ、390で「天」の上の端にかかる。読める）。8文字の名前や札のそばで欠けて見えるおそれ。device-check 38 の結果も見る。あわせて `src/ui/sound.js` の頭のコメントの重なった1行（nit）を直す |
 | PM（M4 の回60）【2026-12-16 に PO が足した。T-409 の dev-ui の報告。D-121】 | api.md に T-409 の分を書く：9節の待ち時間の表に `doctorStop` 2600/0・`honor` 3000/0・`reveal` 1800/0・`rise` 1400/0（HOLD_SCENES に入れない）。「演出（M4）」に目印 `.pt-drum[data-fx-scene="reveal"]`・`.pm-lift[data-fx-scene="rise"]`・`.hn-walk[data-fx-scene="honor"]`・`data-fx-pending`（doctorStop は入れ物の `::before`）、CSS 変数 `--fx-doctor-stop`・`--fx-honor`・`--fx-reveal`・`--fx-rise`、プロテストの不合格は溜めなし、D-120 の持ち越しに `proTestResult`・`promoted`・`challengeOffered`。「効果音と振動」に `doctorStop`・`honor`・`reveal`・`revealFail`・`rise`、T-408 の抽選の1項目は `drawItem`（D-121）。画面どうしの部品に `parts.noticeFx`・`parts.once` |
+| PM（M4 の回60）【2026-12-16 に PO が足した。T-410 の dev-ui の報告】 | api.md 9節「共通の部品」の `parts.phrases` に書き足す：外側 `span.phrases`、箱 `.phrase`（読点・句点のあと。次が行の頭に来てはいけない字なら区切らない）、小箱 `.phrase-word`（字の種類で分ける）、あいだの `<wbr>`、長い箱は小箱のあいだで折れる。検査の道具 `Dopa.ui.phraseProblems(root)`。howto の怪我の表は「重さ・確率・効き方」の3列。sim の `.sm-col-part`（王座の名前の共通の終わりの字の前の切れ目）、回す前の棒は点線の溝、`.sm-end-name`・`.sm-end-title` の中は `parts.phrases`。advice の `.ad-phrase` は替えていない（基準画像が変わるため） |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -1436,7 +1437,7 @@ M4 の範囲と完了条件（`docs/dev-plan.md` 4節）：リールの止まり
 | T-404 | 押しっぱなしの早送り（待ち時間は半分、止まる局面と王座戦では必ず止まる。D-100 (4)）と、1期＝1タップの通し確認 | dev-ui | 完了 |
 | T-408 | 知らせの演出（1）：選手作成の抽選と天才型の金色、序列の発表、継承の瞬間（D-100 (1)。時間が足りなければ M5） | dev-ui | 完了 |
 | T-409 | 知らせの演出（2）：ドクターストップの静かな演出、勇退の花道、プロテストの合否、昇格（D-100 (1)。同上） | dev-ui | 完了 |
-| T-410 | 文の折れの直し（1）：共通の部品 `parts.phrases`、遊び方（地の文の折れ、怪我の表の見出し3列）と `?sim`（折れ、空の進み具合の棒）。持ち越しの3・5・15 | dev-ui | 作業中 |
+| T-410 | 文の折れの直し（1）：共通の部品 `parts.phrases`、遊び方（地の文の折れ、怪我の表の見出し3列）と `?sim`（折れ、空の進み具合の棒）。持ち越しの3・5・15 | dev-ui | QA待ち |
 | T-411 | 文の折れの直し（2）：ジム選択・先輩選択の説明の文（持ち越しの3・4） | dev-ui | 未着手 |
 | T-412 | 文の折れの直し（3）：プロテスト・怪我の知らせの文（持ち越しの3） | dev-ui | 未着手 |
 | T-413 | 結果カード幅320の王座戦の行（案1）と「前回」の札の余白（案(a)）。持ち越しの12・14。称号の位置（9）は今のまま（D-100 (9)） | dev-ui | 未着手 |

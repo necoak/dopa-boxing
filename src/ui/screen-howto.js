@@ -11,13 +11,14 @@
 //   4. 階級の選び方（weight）: 階級ごとの3つの違いのバー（階級選択と同じ Dopa.ui.weightCard の目盛り。列は config.weightClassTraits）、
 //                             選べる範囲と変えられる回数（config.classShift）
 //   5. ジムの違い（gyms）   : ジムごとの★4項目（config.gymStars・config.gyms の stars。★がない練習は trainingNote）とひとこと（note）
-//   6. 怪我（injury）       : 怪我の抽選の基本の確率（config.injury.base）、重さの内訳と効き方（config.injury.severity）。
+//   6. 怪我（injury）       : 怪我の抽選の基本の確率（config.injury.base）、重さ・確率・効き方の3列の表（config.injury.severity。T-410）。
 //                             重さの言い方は「軽い怪我」「重い怪我」「ドクターストップ」だけ（config の label）。部位・傷病名は出さない（D-053・D-066）
 //   7. 保存の注意（save）   : 名鑑に残せる人数（config.storage.maxBoxers）、名鑑に残らない終わり方（config.career.endings の saved）など
 // 中身は Dopa.ui.howto.model(config)（DOM に触らない。node からも読める。tests/build/howto.test.js）で作り、render がそれを描く。
 // ゲームの規則の値（確率・伸び・倍率・★・人数・特殊能力の名前と説明）は、どれも config から引く。書き写さない（D-026〜D-028）。
 // 地の文（規則のつなぎの言葉）は画面が持つが、そこに入る名前と数は config から入れる（D-059。画面に言葉の表を持たない）。
 // 内部の点数（試合力・評価）と「ライン」は出さない（K9・D-068）。
+// 地の文と表の中の文（倍率の中身・怪我の効き方・特殊能力の説明・ジムのひとこと）は Dopa.ui.parts.phrases の折れない箱にする（T-410）。
 // ボタン：「戻る」（主ボタン、いちばん下）→ タイトル（Dopa.ui.game.toTitle。1回だけ）。
 // 状態（data）：なし（エンジンの外の画面。config だけで決まる）。見本は既定（?screen=howto）だけ。
 
@@ -250,7 +251,7 @@
         {
           type: 'table',
           key: 'injury',
-          head: ['重さ', '怪我したときの内訳'],
+          head: ['重さ', '確率', '効き方'],
           rows: sev.map((s) => ({ key: s.key, cells: [s.label, pct(s.rate), severityNote(c, s)] })),
         },
         { type: 'text', text: 'KO負けのあとは' + stop.label + 'が出やすい（' + times(c.injury.severeAfterKoLossMultiplier) + '）' },
@@ -280,8 +281,11 @@
     const config = ctx.config;
     const sections = model(config);
 
+    // 地の文と表の中の文は、読点・句点のあとで区切った折れない箱にする（T-410。持ち越しの3。WebKit・幅320で語の途中で折れない）
+    const phrases = ui.parts.phrases;
+
     function textBlock(b) {
-      return el('p', { class: 'hw-text' + (b.tone ? ' hw-text-' + b.tone : ''), 'data-text': b.tone || '', text: b.text });
+      return el('p', { class: 'hw-text' + (b.tone ? ' hw-text-' + b.tone : ''), 'data-text': b.tone || '' }, [phrases(b.text)]);
     }
 
     function tableBlock(b) {
@@ -292,10 +296,14 @@
       for (const r of b.rows) {
         const row = el('div', { class: 'hw-tr', role: 'row', 'data-row': r.key });
         r.cells.forEach((cell, i) => {
-          const attrs = { class: 'hw-td hw-td-' + i, role: 'cell', 'data-cell': String(i), text: cell };
-          // 先頭の列（名前）と、短い数の列は1行で見せる。最後の列が文のときは折り返してよい
-          if (i === 0 || (b.key === 'roles') || (b.key === 'injury' && i === 1)) attrs['data-nowrap'] = '';
-          row.appendChild(el('span', attrs));
+          const attrs = { class: 'hw-td hw-td-' + i, role: 'cell', 'data-cell': String(i) };
+          // 先頭の列（名前）と、短い数の列は1行で見せる。最後の列が文のときは折り返してよい（折れない箱に分ける）
+          const nowrap = i === 0 || b.key === 'roles' || (b.key === 'injury' && i === 1);
+          if (nowrap) {
+            attrs['data-nowrap'] = '';
+            attrs.text = cell;
+          }
+          row.appendChild(el('span', attrs, nowrap ? [] : [phrases(cell)]));
         });
         grid.appendChild(row);
       }
@@ -310,7 +318,7 @@
           list.appendChild(
             el('li', { class: 'hw-perk', 'data-perk': p.key, 'data-kind': g.kind }, [
               el('span', { class: 'hw-perk-name hw-perk-' + g.kind, 'data-perk-name': '', 'data-nowrap': '', text: p.label }),
-              el('span', { class: 'hw-perk-note', 'data-perk-note': '', text: p.note }),
+              el('span', { class: 'hw-perk-note', 'data-perk-note': '' }, [phrases(p.note)]),
             ])
           );
         }
@@ -369,7 +377,7 @@
           el('div', { class: 'hw-gym', 'data-gym': g.key }, [
             label(g.label, { class: 'hw-gym-name', 'data-nowrap': '' }),
             stars,
-            el('p', { class: 'hw-gym-note', 'data-gym-note': '', text: g.note }),
+            el('p', { class: 'hw-gym-note', 'data-gym-note': '' }, [phrases(g.note)]),
           ])
         );
       }
