@@ -34,7 +34,11 @@
 // (3) hold preset：?screen= の見本（K3）では、押しっぱなしでも spin は1回で、holding() は一度も真にならない
 // (4) hold half reduced・hold half motion：押しっぱなしのあいだの待ち時間と演出の長さが半分（HOLD_RATE 0.5。D-107・D-108・D-114）。
 //     序列の発表 gymrank は半分にしない（D-117）。setScale で長めにして、1回押して離した期と押しっぱなしの期の、止まったリール・
-//     試合・序列の発表の出ていた長さを測る。timing.holdNames() と wait(name, { hold: true }) の値も見る
+//     試合・序列の発表の出ていた長さを測る。timing.holdNames() と wait(name, { hold: true }) の値も見る。
+//     止まったリールを半分にするのは、続けて回した期（data-auto）から（D-118）：押しっぱなしを始めた期（pointerdown で回した期）の
+//     止まったリール（演出 reels・zone と待ち時間 practice）は、指を押したままでも元の長さ。その期の試合は半分（描く時点で押したまま）。
+//     どの止まったリールが押し始めの期かは、記録の並び（押しっぱなしにしてから最初の practice:stopped）で決め、ゲームの印
+//     （draft.auto）がその並びと合うかも見る。押し始めの期を半分にする壊し方と、続けて回した期を元の長さにする壊し方の両方で落ちる
 // (4) hold half fight pro・defense・belt：演出が動く設定で押しっぱなしのあいだに描いた試合の、演出の長さ（round・ko・belt・defended）と
 //     出ていた長さが、wait(name, { hold: true }) から作った長さ（行の数と KO勝ち・王座戦の勝利・防衛の成功は node のエンジンの道から）
 // (5) は through.e2e.mjs（主ボタンを tap で押す通しのテスト。「スピン」1回ごとに spin の操作が1回、全体で押した回数と期の数が合う）
@@ -97,6 +101,7 @@ const instrument = (browser) => browser.evaluate(() => {
     const top = app.firstElementChild;
     const entry = {
       name: name + (name === 'practice' && data && data.draft && data.draft.stopped ? ':stopped' : ''),
+      auto: !!(data && data.draft && data.draft.auto), // 押しっぱなしで続けて回した期の止まったリール（D-118）
       at: performance.now(),
       term: v && v.boxer ? v.boxer.term : null,
       stop: !!(top && top.hasAttribute('data-stop')),
@@ -542,7 +547,16 @@ for (const mode of ['reduced', 'motion']) {
     const log = await logOf(browser);
     expect.soft({ screen: end.screen, term: end.term }, '押しっぱなしで止まった所').toEqual({ screen: p.stop, term: p.term });
 
-    // 画面ごとの出ていた長さ（次の画面を描くまで）と、待つはずの長さ（演出の長さ＋待ち時間。hold なら半分の値）
+    // 画面ごとの出ていた長さ（次の画面を描くまで）と、待つはずの長さ（演出の長さ＋待ち時間。hold なら半分の値）。
+    // 止まったリールは、押しっぱなしを始めた期（mark のあと最初の practice:stopped。pointerdown で回した期）は元の長さ、
+    // そのあとの期（続けて回した期）は半分（D-118）。試合と序列の発表は、押しっぱなしの期なら描く時点で押したまま
+    const start = log.shown.findIndex((s, i) => i >= mark && s.name === 'practice:stopped');
+    const kindOf = (s, i) => {
+      if (i < mark) return 'one';
+      if (s.name !== 'practice:stopped') return 'hold';
+      return i === start ? 'start' : 'auto';
+    };
+    const LABEL = { one: '1回押して離した期', start: '押し始めの期', auto: '続けて回した期', hold: '押しっぱなし' };
     const expectOf = (s, hold) => {
       const w = (n) => t.table[n][hold ? 'hold' : 'normal'];
       if (s.name === 'practice:stopped') return w('reels') + (s.zone ? w('zone') : 0) + w('practice');
@@ -553,18 +567,27 @@ for (const mode of ['reduced', 'motion']) {
     const rows = [];
     for (let i = 0; i + 1 < log.shown.length; i += 1) {
       const s = log.shown[i];
-      const hold = i >= mark;
+      const kind = kindOf(s, i);
+      const hold = kind === 'hold' || kind === 'auto';
       const want = expectOf(s, hold);
       if (want === null) continue;
-      rows.push({ name: s.name, term: s.term, hold, stay: Math.round(log.shown[i + 1].at - s.at), want });
+      rows.push({ name: s.name, term: s.term, kind, holding: s.holding, auto: s.auto, stay: Math.round(log.shown[i + 1].at - s.at), want });
     }
-    const where = `${mode === 'reduced' ? '動きを減らす設定・倍率2' : '演出が動く設定・倍率1'}（${rows.map((r) => `${r.hold ? '押しっぱなし' : '1回'} ${r.name}@${r.term} ${r.stay}ms/${r.want}ms`).join('、')}）`;
+    const where = `${mode === 'reduced' ? '動きを減らす設定・倍率2' : '演出が動く設定・倍率1'}（${rows.map((r) => `${LABEL[r.kind]} ${r.name}@${r.term} ${r.stay}ms/${r.want}ms`).join('、')}）`;
     const bad = rows.filter((r) => r.stay < r.want - 50 || r.stay > r.want + LATE_MS);
-    expect.soft(bad.map((r) => `${r.hold ? '押しっぱなし' : '1回押して離した期'}の ${r.name}（期 ${r.term}）が ${r.stay}ms（${r.want}ms から +${LATE_MS}ms のはず）`), where).toEqual([]);
-    // 確かめになっているか：1回の期と押しっぱなしの期の両方に、止まったリールと試合がある。押しっぱなしの期に序列の発表がある
-    const has = (hold, name) => rows.some((r) => r.hold === hold && r.name === name);
-    expect.soft({ oneStopped: has(false, 'practice:stopped'), oneFight: has(false, 'fight'), holdStopped: has(true, 'practice:stopped'), holdFight: has(true, 'fight'), holdGymrank: has(true, 'gymrank') }, `${where}：測った画面`).toEqual({
-      oneStopped: true, oneFight: true, holdStopped: true, holdFight: true, holdGymrank: true,
+    expect.soft(bad.map((r) => `${LABEL[r.kind]}の ${r.name}（期 ${r.term}）が ${r.stay}ms（${r.want}ms から +${LATE_MS}ms のはず）`), where).toEqual([]);
+    // ゲームの印 draft.auto が、記録の並びと合う（続けて回した期の止まったリールだけが auto）
+    const stopped = rows.filter((r) => r.name === 'practice:stopped');
+    expect.soft(stopped.filter((r) => r.auto !== (r.kind === 'auto')).map((r) => `${LABEL[r.kind]}の止まったリール（期 ${r.term}）の draft.auto が ${r.auto}`), `${where}：draft.auto`).toEqual([]);
+    // 確かめになっているか：1回の期に止まったリールと試合がある。押し始めの期の止まったリールは押したまま（holding() が真）で描いた。
+    // 続けて回した期の止まったリールがある。押しっぱなしの期に試合と序列の発表がある
+    const has = (kind, name) => rows.some((r) => r.kind === kind && r.name === name);
+    expect.soft({
+      oneStopped: has('one', 'practice:stopped'), oneFight: has('one', 'fight'),
+      startStopped: stopped.filter((r) => r.kind === 'start' && r.holding).length, autoStopped: has('auto', 'practice:stopped'),
+      holdFight: has('hold', 'fight'), holdGymrank: has('hold', 'gymrank'),
+    }, `${where}：測った画面`).toEqual({
+      oneStopped: true, oneFight: true, startStopped: 1, autoStopped: true, holdFight: true, holdGymrank: true,
     });
     expect.soft([...end.problems, ...net]).toEqual([]);
   });
