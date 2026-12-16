@@ -12,7 +12,7 @@
 //   （src/ui/timing.js。テストは setScale で短くする）。「次へ」を押せばすぐ進む。進むのは、進行が画面を移して描いたとき
 //   （Dopa.ui.game.live(data)）だけ。?screen= で直接開いた画面と見本は進まない（K3）
 // - 【演出】（T-408。docs/api.md 9節「演出（M4）」。docs/backlog.md M4 の F1〜F9）：進行が描いた画面で、その操作のイベントに
-//   rankAnnounced があるときだけ、立場の札が出る演出（段 announce）を見せてから待ち時間 gymrank を数える。段 announce のあいだは
+//   rankAnnounced があるとき（前に別の知らせがあって「次へ」で着いたときは、進行が持ち越したきっかけ。Dopa.ui.game.cued。D-120）だけ、立場の札が出る演出（段 announce）を見せてから待ち時間 gymrank を数える。段 announce のあいだは
 //   入れ物に data-fx="announce"、効き方の表と決まりの1文は data-fx-pending（visibility で伏せるので場所は取ってあり、出たときに
 //   画面がずれない）、札は光の輪と光の筋（.gr-burst。目印 data-fx-scene="announce"）。長さは Dopa.ui.timing の場面 announce
 //   （CSS へは CSS 変数 --fx-announce）。動きを減らす設定・setScale(0) では 0 で、演出を出さない。押しっぱなしでも半分にしない
@@ -108,16 +108,12 @@
         if (done || !wrap.isConnected) return;
         cancel = ui.timing.after('gymrank', go, { hold: game.holding() });
       };
-      const trigger = !fxDraft && hasEvent(data.events, 'rankAnnounced');
+      // きっかけは game.cued（その画面に来た操作のイベントか、知らせの「次へ」で着いたときに進行が持ち越したもの。D-120）
+      const trigger = !fxDraft && game.cued(data, 'rankAnnounced');
       const played = trigger && fx.play(startWait, () => sound('announce'));
       if (trigger && !played) sound('announce');
       if (!played) startWait();
     }
-  }
-
-  function hasEvent(events, type) {
-    for (const ev of events || []) if (ev && ev.type === type) return true;
-    return false;
   }
 
   // 音（T-408。鳴らすかは Dopa.ui.sound が決める。振動はしない）

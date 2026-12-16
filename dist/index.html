@@ -6271,6 +6271,23 @@ trace: () => records.map((r) => ({ type: r.type, name: r.name, result: r.result 
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -6312,6 +6329,18 @@ let last = null;
 const moved = new WeakSet();
 
 let memos = Object.create(null);
+
+
+
+const CUES = [
+{ type: 'rankAnnounced', phase: 'rankAnnounce' },
+{ type: 'perkInherited', phase: 'milestone', fits: (view) => !!(view && view.current && view.current.inherited && view.current.inherited.length) },
+];
+
+let pendingCues = [];
+
+const carriedCues = new WeakMap();
+const usedCues = new WeakMap();
 
 
 const HOLD_SCREENS = ['practice', 'fight', 'gymrank'];
@@ -6384,8 +6413,13 @@ return out;
 
 
 
-function go(state, events, carry, opts) {
+
+function go(state, events, carry, opts, step) {
 const data = frame(state, events);
+if (step) {
+const cues = settleCues(step, data);
+if (cues.length) carriedCues.set(data, cues);
+}
 if (carry && carry.saved) data.saved = carry.saved;
 if (carry && carry.saveStatus !== undefined) data.saveStatus = carry.saveStatus;
 if (carry && carry.last) data.last = carry.last;
@@ -6402,6 +6436,50 @@ clearMarks(root);
 ui.show(name, data, null);
 haltIfStop(name, root);
 return data;
+}
+
+
+
+function hasEvent(events, type) {
+for (const ev of events || []) if (ev && ev.type === type) return true;
+return false;
+}
+
+
+function settleCues(action, data) {
+const out = [];
+const phase = data.state && data.state.phase;
+for (const cue of CUES) {
+const here = phase === cue.phase && (!cue.fits || cue.fits(data.view));
+if (here && !(action && action.type === 'back')) {
+for (let i = 0; i < pendingCues.length; i++) {
+if (pendingCues[i].type !== cue.type) continue;
+pendingCues.splice(i, 1);
+if (out.indexOf(cue.type) < 0) out.push(cue.type);
+break;
+}
+}
+if (!here && hasEvent(data.events, cue.type)) pendingCues.push({ type: cue.type, phase: cue.phase });
+}
+const ahead = (data.view && data.view.queue) || [];
+pendingCues = pendingCues.filter((p) => ahead.indexOf(p.phase) >= 0);
+return out;
+}
+
+function dropCues() {
+pendingCues = [];
+}
+
+
+function cued(data, type) {
+if (!data || typeof data !== 'object' || !moved.has(data)) return false;
+let used = usedCues.get(data);
+if (used && used[type]) return false;
+const carried = carriedCues.get(data);
+if (!hasEvent(data.events, type) && !(carried && carried.indexOf(type) >= 0)) return false;
+if (!used) usedCues.set(data, (used = {}));
+used[type] = true;
+return true;
 }
 
 
@@ -6621,7 +6699,7 @@ const carry = carryOf(data);
 const status = saveOnResult(data, res.state);
 if (status !== null) carry.saveStatus = status;
 else if (res.state.phase === 'result' && carry.saveStatus === undefined) carry.saveStatus = null;
-go(res.state, res.events, carry, opts);
+go(res.state, res.events, carry, opts, action);
 return { ok: true };
 }
 
@@ -6668,6 +6746,7 @@ return [];
 
 function begin() {
 release();
+dropCues();
 memos = Object.create(null);
 const saved = savedRecords();
 return go(engine().create({ seed: seedFor(false), saved: saved }), [], { saved: saved });
@@ -6699,6 +6778,7 @@ events = res.events;
 }
 if (state.phase !== 'created') return begin();
 release();
+dropCues();
 memos = Object.create(null);
 
 const create = memo('create');
@@ -6728,6 +6808,7 @@ return { hasLast: has, sound: sound };
 
 function toTitle() {
 release();
+dropCues();
 last = null;
 memos = Object.create(null);
 clearMarks(doc.getElementById('app'));
@@ -6740,6 +6821,7 @@ ui.show(TITLE, titleData(), null);
 
 function openOutside(name, data) {
 release();
+dropCues();
 last = null;
 memos = Object.create(null);
 clearMarks(doc.getElementById('app'));
@@ -6771,6 +6853,7 @@ seedFor: seedFor,
 fixedSeed: seedParam,
 current: () => last,
 live: (data) => !!data && typeof data === 'object' && moved.has(data),
+cued: cued,
 memo: memo,
 holding: holding,
 reelHold: reelHold,
@@ -9569,16 +9652,12 @@ const startWait = () => {
 if (done || !wrap.isConnected) return;
 cancel = ui.timing.after('gymrank', go, { hold: game.holding() });
 };
-const trigger = !fxDraft && hasEvent(data.events, 'rankAnnounced');
+
+const trigger = !fxDraft && game.cued(data, 'rankAnnounced');
 const played = trigger && fx.play(startWait, () => sound('announce'));
 if (trigger && !played) sound('announce');
 if (!played) startWait();
 }
-}
-
-function hasEvent(events, type) {
-for (const ev of events || []) if (ev && ev.type === type) return true;
-return false;
 }
 
 
@@ -11582,6 +11661,7 @@ render: render,
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -11735,15 +11815,11 @@ if (next) game.act(data, next);
 root.appendChild(n.wrap);
 
 
-if (fx && game.live(data) && !fxDraft && hasEvent(data.events, 'perkInherited')) {
+
+if (fx && !fxDraft && game.cued(data, 'perkInherited')) {
 const played = fx.play(() => {}, chime);
 if (!played) chime();
 }
-}
-
-function hasEvent(events, type) {
-for (const ev of events || []) if (ev && ev.type === type) return true;
-return false;
 }
 
 

@@ -13,7 +13,8 @@
 //   特殊能力の名前・説明・種類は config.perks（talents・rare・minus）、種類の表示名は config.perks.kindLabels から引く。
 // 主ボタン「次へ」（いちばん下）。【動き】押すと next をかけて次の画面へ（タップなしでは進まない）
 // 【演出】継承の瞬間（T-408。企画書11節「継承の瞬間は、先輩の名前と顔を出す演出にする」。docs/api.md 9節「演出（M4）」・
-// docs/backlog.md M4 の F1〜F9）：進行が描いた画面で、その操作のイベントに perkInherited があり、view.current.inherited があるとき
+// docs/backlog.md M4 の F1〜F9）：進行が描いた画面で、その操作のイベントに perkInherited があり（前に別の知らせがあって「次へ」で
+// 着いたときは、進行が持ち越したきっかけ。Dopa.ui.game.cued。D-120）、view.current.inherited があるとき
 // だけ、段 inherit の重ね（.ms-inherit。目印 data-fx-scene="inherit"）を、知らせの中身の上に重ねる。重ねには、受け継いだ1件ずつ、
 // 先輩の顔（CSS と SVG の似顔の絵。先輩ごとに変えない）と名前、受け継いだ特殊能力の名前。重ねは position:absolute なので、下の
 // 行の位置は変わらない。終わったら重ねは DOM から外れる（F3）。長さは Dopa.ui.timing の場面 inherit（CSS へは --fx-inherit）。
@@ -176,16 +177,12 @@
     });
     root.appendChild(n.wrap);
 
-    // 動くのは、進行が描いた画面で、その操作のイベントに perkInherited があるときだけ（F4）
-    if (fx && game.live(data) && !fxDraft && hasEvent(data.events, 'perkInherited')) {
+    // 動くのは、進行が描いた画面で、きっかけ perkInherited があるときだけ（F4。「戻る」・見本・描き直しでは動かない）
+    // きっかけは game.cued（その画面に来た操作のイベントか、知らせの「次へ」で着いたときに進行が持ち越したもの。D-120）
+    if (fx && !fxDraft && game.cued(data, 'perkInherited')) {
       const played = fx.play(() => {}, chime);
       if (!played) chime();
     }
-  }
-
-  function hasEvent(events, type) {
-    for (const ev of events || []) if (ev && ev.type === type) return true;
-    return false;
   }
 
   // 先輩の似顔の絵（T-408。企画書18節「絵柄は CSS と SVG」）。先輩ごとに変えない。色は CSS（src/styles/milestone.css の

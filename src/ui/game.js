@@ -57,6 +57,9 @@
 //   Dopa.ui.game.current()          最後に frame で作った data（検査用）
 //   Dopa.ui.game.live(data)         進行が画面を移して描いた data か（act・begin で来た画面。T-207）。?screen= で直接開いた
 //                                   画面の data と見本は false。タップなしで次へ進む画面（gymrank）は、これが真のときだけ進む（K3）
+//   Dopa.ui.game.cued(data, type)   演出のきっかけ（T-408・D-120。下の「持ち越すきっかけ」）。data が live で、data.events に type の
+//                                   イベントがあるか、待ち行列を進めてその画面に着いたときに持ち越したきっかけが type なら真。
+//                                   同じ data では1回だけ真（2回目からは偽。同じ data の描き直しでは動かない）
 //   Dopa.ui.game.holding()          練習の「スピン」が押しっぱなしになっているか（T-404。下の「押しっぱなし」）
 //   Dopa.ui.game.reelHold(data)     練習の止まったリールの演出（reels・zone）と待ち時間 practice に HOLD_RATE をかけるか（T-404・D-118）。
 //                                   data.draft.auto（押しっぱなしで次の期の練習に着いて、タップなしで続けて回した期）が真で、いま
@@ -99,6 +102,20 @@
 //   ボタン）を押したことにならない。プログラムの click()（isTrusted が偽）は飲まない
 // - 押しっぱなしのあいだは、長押しのメニュー（contextmenu）と文字の選択（selectstart）を止める。CSS は .pr-spin の
 //   touch-action・user-select・-webkit-touch-callout（src/styles/practice.css）
+//
+// 持ち越すきっかけ（T-408。PO の決定 D-120。docs/api.md 9節「演出（M4）」）：
+// - エンジンは、序列の発表（rankAnnounced）と継承（perkInherited）のイベントを、待ち行列にその画面（rankAnnounce・milestone）を
+//   積んだ操作のときに出す。前に別の知らせ（protest・injury・promote など）があると、その画面には知らせの「次へ」で着き、
+//   着いた操作のイベントにきっかけがない。そこで進行が、きっかけをそれに当たる画面に着くまで持ち越す（CUES の表）
+// - act のたびに（settleCues）：(1) 着いた局面が表の局面で（継承は view.current.inherited があるときだけ）、操作が back でなければ、
+//   持ち越していた同じきっかけを1つ下ろして、描く data に付ける（cued が読む）。(2) 操作のイベントにきっかけがあって、着いた局面が
+//   それに当たる画面でなければ（後ろに積まれている）、持ち越す。(3) 当たる局面が待ち行列（view.queue）にもうないきっかけは捨てる
+//   （3回目のプロテスト不合格で引退したときなど）
+// - proceed（同じ状態とイベントのままの寄り道）は持ち越しを変えない。begin・beginLast・toTitle・openOutside で空に戻す
+//   （新しいゲームとタイトルへ戻ったときに、古いきっかけが残って別の画面で動かない）。保存（localStorage）には入れない
+// - ?screen= の見本・既定の状態は live でないので動かない（cued が偽）。「戻る」で戻ってきた画面は、操作が back で、
+//   持ち越しを下ろさない。同じ data の描き直しは、cued が同じ data で1回だけ真なので動かない
+// - 選手作成の抽選（boxerCreated）は、決定のすぐあとに着くので持ち越さない（D-120。screen-created.js は data.events を見る）
 //
 // 前回の設定を書く時（T-309。docs/api.md 8節「前回の設定を書く時」）：chooseGym が通った act のあと1回（ゲームを始めたとき）、
 // かける前の data が game.live のときだけ、その時の view から作った last（lastOf）を Dopa.ui.storage.writeLast に渡す。
@@ -146,6 +163,18 @@
   const moved = new WeakSet();
   // 画面だけが持つ入力の控え（memo）。begin・toTitle で空に戻す
   let memos = Object.create(null);
+
+  // 持ち越すきっかけ（T-408・D-120。上の「持ち越すきっかけ」）。type はきっかけのイベント、phase はそれに当たる画面の局面。
+  // fits（省略可）は、その局面の画面のうち、きっかけに当たるものか（継承は受け継いだもの view.current.inherited がある節目のまとめ）
+  const CUES = [
+    { type: 'rankAnnounced', phase: 'rankAnnounce' },
+    { type: 'perkInherited', phase: 'milestone', fits: (view) => !!(view && view.current && view.current.inherited && view.current.inherited.length) },
+  ];
+  // 持ち越しているきっかけ [{ type, phase }]（ページのメモリだけ。保存しない）
+  let pendingCues = [];
+  // 描いた data に付けた、持ち越したきっかけ（data → [type]）と、cued が真を返した type（data → { type: true }）
+  const carriedCues = new WeakMap();
+  const usedCues = new WeakMap();
 
   // 押しっぱなし（T-404）。続けて進む道の画面（ここにない画面を描いたら止まる）
   const HOLD_SCREENS = ['practice', 'fight', 'gymrank'];
@@ -218,8 +247,13 @@
 
   // 状態の局面の画面を描く。carry は前の data から持ち越すもの（carryOf。保存した選手 saved と保存の結果 saveStatus）。
   // opts（act から。T-208）：screen があれば局面の画面の代わりにその画面へ、draft があれば data.draft に足す
-  function go(state, events, carry, opts) {
+  // step は act がかけた操作（act から来たときだけ。持ち越すきっかけを決める。settleCues）
+  function go(state, events, carry, opts, step) {
     const data = frame(state, events);
+    if (step) {
+      const cues = settleCues(step, data);
+      if (cues.length) carriedCues.set(data, cues);
+    }
     if (carry && carry.saved) data.saved = carry.saved;
     if (carry && carry.saveStatus !== undefined) data.saveStatus = carry.saveStatus;
     if (carry && carry.last) data.last = carry.last;
@@ -236,6 +270,50 @@
     ui.show(name, data, null);
     haltIfStop(name, root);
     return data;
+  }
+
+  // ---- 持ち越すきっかけ（T-408・D-120。上の説明） ----
+
+  function hasEvent(events, type) {
+    for (const ev of events || []) if (ev && ev.type === type) return true;
+    return false;
+  }
+
+  // act のたびに持ち越しを決める。描く data に付ける、持ち越していたきっかけ（type の配列）を返す
+  function settleCues(action, data) {
+    const out = [];
+    const phase = data.state && data.state.phase;
+    for (const cue of CUES) {
+      const here = phase === cue.phase && (!cue.fits || cue.fits(data.view));
+      if (here && !(action && action.type === 'back')) {
+        for (let i = 0; i < pendingCues.length; i++) {
+          if (pendingCues[i].type !== cue.type) continue;
+          pendingCues.splice(i, 1);
+          if (out.indexOf(cue.type) < 0) out.push(cue.type);
+          break;
+        }
+      }
+      if (!here && hasEvent(data.events, cue.type)) pendingCues.push({ type: cue.type, phase: cue.phase });
+    }
+    const ahead = (data.view && data.view.queue) || [];
+    pendingCues = pendingCues.filter((p) => ahead.indexOf(p.phase) >= 0);
+    return out;
+  }
+
+  function dropCues() {
+    pendingCues = [];
+  }
+
+  // 演出のきっかけがあるか（同じ data では1回だけ真）。live でない data（見本・既定の状態）は偽
+  function cued(data, type) {
+    if (!data || typeof data !== 'object' || !moved.has(data)) return false;
+    let used = usedCues.get(data);
+    if (used && used[type]) return false;
+    const carried = carriedCues.get(data);
+    if (!hasEvent(data.events, type) && !(carried && carried.indexOf(type) >= 0)) return false;
+    if (!used) usedCues.set(data, (used = {}));
+    used[type] = true;
+    return true;
   }
 
   // ---- 押しっぱなし（T-404。上の説明） ----
@@ -455,7 +533,7 @@
     const status = saveOnResult(data, res.state);
     if (status !== null) carry.saveStatus = status;
     else if (res.state.phase === 'result' && carry.saveStatus === undefined) carry.saveStatus = null;
-    go(res.state, res.events, carry, opts);
+    go(res.state, res.events, carry, opts, action);
     return { ok: true };
   }
 
@@ -502,6 +580,7 @@
   // 新しいゲームを作って最初の局面（mode）の画面へ。保存した選手を create の saved と data.saved に渡す（T-302）
   function begin() {
     release();
+    dropCues();
     memos = Object.create(null);
     const saved = savedRecords();
     return go(engine().create({ seed: seedFor(false), saved: saved }), [], { saved: saved });
@@ -533,6 +612,7 @@
     }
     if (state.phase !== 'created') return begin();
     release();
+    dropCues();
     memos = Object.create(null);
     // 抽選の結果から「戻る」で選手作成へ戻ったとき、前回の名前とスタイルを出し直す（screen-create.js の控え）
     const create = memo('create');
@@ -562,6 +642,7 @@
 
   function toTitle() {
     release();
+    dropCues();
     last = null;
     memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
@@ -574,6 +655,7 @@
   // toTitle と同じく、エンジンの状態を手放し、起動が立てた目印（見本・知らない画面）を外してから開く
   function openOutside(name, data) {
     release();
+    dropCues();
     last = null;
     memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
@@ -605,6 +687,7 @@
     fixedSeed: seedParam,
     current: () => last,
     live: (data) => !!data && typeof data === 'object' && moved.has(data),
+    cued: cued,
     memo: memo,
     holding: holding,
     reelHold: reelHold,
