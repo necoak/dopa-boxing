@@ -18,7 +18,7 @@
 //   書き足された画像は、テストエージェントと qa が見るまで「確かめた」ことにならない）。
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -181,7 +181,7 @@ const verdict = failed.length ? `不合格 ${failed.length}件（${failed.map((r
 console.log(`\n結果: ${verdict}`);
 
 if (jsonPath) {
-  const p = join(root, jsonPath);
+  const p = resolve(root, jsonPath);
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, `${JSON.stringify({ head: rev, dirty, results, notRun, notes, ok: failed.length === 0 }, null, 1)}\n`);
 }
