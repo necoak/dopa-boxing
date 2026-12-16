@@ -44,15 +44,16 @@
 //   defended   防衛の成功の場面（T-407 の段 defended）
 //   toggle     タイトルの「音と振動」を「あり」にしたとき（鳴ることを確かめられるように）
 //   --- T-408 で足した（知らせの演出（1）。dev-ui が決めた。M4 の記録で PM が docs/api.md 9節に書く）---
-//   draw       抽選の結果で、体格と初期能力の項目が1つ出る（screen-created.js の段 draw）
+//   drawItem   抽選の結果で、体格と初期能力の項目が1つ出る（screen-created.js の段 draw。試合の引き分けの draw と
+//              名前を分けた。D-121）
 //   drawDone   項目が出そろった（天才型でない選手の締めくくり。天才型は genius が締めくくり）
 //   genius     天才型の金色の演出（screen-created.js の段 genius）
 //   announce   序列の発表で、立場の札が出る（screen-gymrank.js の段 announce）
 //   inherit    継承の瞬間（screen-milestone.js の段 inherit）
-//   演出のない描き方（動きを減らす設定・setScale(0)）でも、進行が描いた画面では締めくくりの1音を描いたときに鳴らす
-//   （抽選の結果：genius か drawDone。序列の発表：announce。継承：inherit）。振動は足していない（KO勝ちと王座戦の勝利だけ。F7）
 //   演出のない描き方（動きを減らす設定・setScale(0)）でも、進行が描いた画面ではいちばん大事な1音（と振動）を描いたときに鳴らす
-//   （練習：いちばん格の大きい止まり方〔とゾーンに入った期は zone〕。試合：belt > defended > ko > 決着の音）
+//   （練習：いちばん格の大きい止まり方〔とゾーンに入った期は zone〕。試合：belt > defended > ko > 決着の音。
+//   抽選の結果：genius か drawDone。序列の発表：announce。継承：inherit）。T-408 の音の振動は足していない（KO勝ちと王座戦の
+//   勝利だけ。F7）
 //   --- T-409 で足した（知らせの演出（2）。dev-ui が決めた。M4 の記録で PM が docs/api.md 9節に書く）---
 //   doctorStop  ドクターストップの静かな演出の始め（screen-injury.js の段 doctorStop）。低く短い1音
 //   honor       勇退の花道の始め（screen-honor.js の段 honor）
@@ -147,8 +148,8 @@
       { wave: 'square', f: 1319, at: 0.2, len: 0.5, vol: 0.07 },
     ],
     toggle: [{ wave: 'sine', f: 880, at: 0, len: 0.08, vol: 0.2 }],
-    // T-408（知らせの演出（1））
-    draw: [
+    // T-408（知らせの演出（1））。抽選の1項目は drawItem（試合の引き分けの draw と分ける。D-121）
+    drawItem: [
       { wave: 'triangle', f: 1175, at: 0, len: 0.04, vol: 0.14 },
       { noise: 4000, at: 0, len: 0.02, vol: 0.05 },
     ],

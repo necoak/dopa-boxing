@@ -202,9 +202,10 @@ test('T-403：Dopa.ui.sound の口と名前（画面が鳴らす名前はどれ�
   for (const name of ['enabled', 'setEnabled', 'play', 'vibrate', 'trace']) assert.equal(typeof s[name], 'function', name);
   assert.ok(Array.isArray(s.NAMES) && s.NAMES.length > 0);
   // 画面のファイルが渡す名前（文字列で書いたもの）
-  // T-408 で抽選の結果・序列の発表・継承の瞬間の音（draw・drawDone・genius・announce・inherit）を足した
+  // T-408 で抽選の結果・序列の発表・継承の瞬間の音（drawItem・drawDone・genius・announce・inherit）を足した（抽選の1項目は
+  // はじめ draw で、試合の引き分けと重なっていた。D-121 で drawItem に改めた）
   // T-409 でドクターストップ・勇退の花道・プロテストの合否・昇格の音（doctorStop・honor・reveal・revealFail・rise）を足した
-  const used = new Set(['spin', 'reel', 'reelBig', 'reelHuge', 'reelSuper', 'zone', 'round', 'downOpp', 'downOwn', 'win', 'lose', 'draw', 'ko', 'belt', 'defended', 'toggle', 'drawDone', 'genius', 'announce', 'inherit', 'doctorStop', 'honor', 'reveal', 'revealFail', 'rise']);
+  const used = new Set(['spin', 'reel', 'reelBig', 'reelHuge', 'reelSuper', 'zone', 'round', 'downOpp', 'downOwn', 'win', 'lose', 'draw', 'ko', 'belt', 'defended', 'toggle', 'drawItem', 'drawDone', 'genius', 'announce', 'inherit', 'doctorStop', 'honor', 'reveal', 'revealFail', 'rise']);
   for (const file of ['screen-practice.js', 'screen-fight.js', 'screen-title.js', 'screen-created.js', 'screen-gymrank.js', 'screen-milestone.js', 'screen-injury.js', 'screen-honor.js', 'screen-protest.js', 'screen-promote.js']) {
     const src = fs.readFileSync(path.join(ROOT, 'src', 'ui', file), 'utf8');
     for (const m of src.matchAll(/(?:sound|play)\('([A-Za-z]+)'\)/g)) used.add(m[1]);
@@ -357,4 +358,77 @@ test('T-403：titleData の sound は Dopa.ui.sound.enabled()（保存がなけ�
   a.Dopa.ui.sound.setEnabled(true);
   assert.deepEqual(plain(a.Dopa.ui.game.titleData()), { hasLast: false, sound: 'on' });
   assert.deepEqual(a.errors, []);
+});
+
+// オブジェクトの書き方（{ ... }）の中の、いちばん外の段のキーを、書いた順にすべて返す（重なりもそのまま）。
+// 同じキーを2回書くと、実行したときには後ろが勝って1つに見えるので、ソースを読んで数える（D-121）。
+// 注釈（// と /* */）と文字列の中身は飛ばし、内側の [] {} () の中は見ない
+function literalKeys(src, head) {
+  const start = src.indexOf(head);
+  assert.ok(start >= 0, `${head} が見つからない`);
+  let i = src.indexOf('{', start + head.length - 1);
+  assert.ok(i >= 0, `${head} の { が見つからない`);
+  let depth = 0;
+  let flat = '';
+  for (; i < src.length; i++) {
+    const c = src[i];
+    const n = src[i + 1];
+    if (c === '/' && n === '/') {
+      i = src.indexOf('\n', i);
+      if (i < 0) break;
+      continue;
+    }
+    if (c === '/' && n === '*') {
+      i = src.indexOf('*/', i + 2) + 1;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') {
+      let j = i + 1;
+      while (j < src.length && src[j] !== c) j += src[j] === '\\' ? 2 : 1;
+      if (depth === 1) flat += src.slice(i, j + 1);
+      i = j;
+      continue;
+    }
+    if (c === '{' || c === '[' || c === '(') {
+      depth++;
+      if (depth === 1) continue;
+    } else if (c === '}' || c === ']' || c === ')') {
+      depth--;
+      if (depth === 0) break;
+    }
+    if (depth === 1) flat += c;
+  }
+  assert.equal(depth, 0, `${head} の } が見つからない`);
+  const keys = [];
+  for (const part of flat.split(',')) {
+    const m = part.match(/^\s*(?:([A-Za-z_$][\w$]*)|'([^']*)'|"([^"]*)")\s*:/);
+    if (m) keys.push(m[1] || m[2] || m[3]);
+  }
+  return keys;
+}
+
+test('D-121：音の表（SOUNDS）と振動の表（VIBRATIONS）のキーに重なりがない（ソースを読んで数える）', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'sound.js'), 'utf8');
+  const { Dopa } = load();
+  for (const head of ['const SOUNDS = {', 'const VIBRATIONS = {']) {
+    const keys = literalKeys(src, head);
+    assert.ok(keys.length > 0, `${head} のキーが読めない`);
+    const seen = new Set();
+    const dup = keys.filter((k) => (seen.has(k) ? true : (seen.add(k), false)));
+    assert.deepEqual(dup, [], `${head} でキーが重なっている：${dup.join('・')}`);
+    if (head === 'const SOUNDS = {') assert.deepEqual(keys, plain(Dopa.ui.sound.NAMES), 'ソースで数えたキーと NAMES が合わない');
+  }
+});
+
+test('D-121：試合の引き分けは draw、抽選の結果の項目は drawItem（名前を分ける）', () => {
+  const { Dopa } = load();
+  const names = Dopa.ui.sound.NAMES;
+  assert.ok(names.includes('draw'), 'draw（試合の引き分け）がない');
+  assert.ok(names.includes('drawItem'), 'drawItem（抽選の1項目）がない');
+  const created = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'screen-created.js'), 'utf8');
+  assert.ok(/play\('drawItem'\)/.test(created), 'screen-created.js が drawItem を鳴らしていない');
+  assert.ok(!/play\('draw'\)/.test(created), "screen-created.js が試合の引き分けの音 'draw' を鳴らしている");
+  // 試合の引き分けは、決着の箱の data-tone から鳴らす（T-403。screen-fight.js の TONE_SOUNDS）
+  const fight = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'screen-fight.js'), 'utf8');
+  assert.ok(/TONE_SOUNDS = \[[^\]]*'draw'/.test(fight), "screen-fight.js の TONE_SOUNDS に 'draw' がない");
 });

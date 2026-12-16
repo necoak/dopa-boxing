@@ -275,7 +275,7 @@
   }
 
   // 音（T-408。docs/api.md 9節「効果音と振動」。鳴らすかは Dopa.ui.sound が決める。振動はしない）
-  //   cue(what)：演出の区切り（drawFx の play が呼ぶ）。item：draw、drawn：drawDone（天才型でないとき）、genius：genius
+  //   cue(what)：演出の区切り（drawFx の play が呼ぶ）。item：drawItem（試合の引き分けの draw と分ける。D-121）、drawn：drawDone（天才型でないとき）、genius：genius
   //   settle()：演出のない描き方と、演出を途中で終えたとき。まだ鳴らしていない締めくくりの1音（genius か drawDone）を1回
   function drawCues(genius) {
     const done = { drawn: false, genius: false };
@@ -283,7 +283,7 @@
       if (ui.sound && name) ui.sound.play(name);
     };
     function cue(what) {
-      if (what === 'item') play('draw');
+      if (what === 'item') play('drawItem');
       else if (what === 'drawn') {
         done.drawn = true;
         if (!genius) play('drawDone');

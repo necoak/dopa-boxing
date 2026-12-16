@@ -5913,6 +5913,7 @@ return null;
 
 
 
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -5999,7 +6000,7 @@ defended: [
 ],
 toggle: [{ wave: 'sine', f: 880, at: 0, len: 0.08, vol: 0.2 }],
 
-draw: [
+drawItem: [
 { wave: 'triangle', f: 1175, at: 0, len: 0.04, vol: 0.14 },
 { noise: 4000, at: 0, len: 0.02, vol: 0.05 },
 ],
@@ -8983,7 +8984,7 @@ const play = (name) => {
 if (ui.sound && name) ui.sound.play(name);
 };
 function cue(what) {
-if (what === 'item') play('draw');
+if (what === 'item') play('drawItem');
 else if (what === 'drawn') {
 done.drawn = true;
 if (!genius) play('drawDone');
