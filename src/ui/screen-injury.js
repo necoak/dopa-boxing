@@ -19,6 +19,15 @@
 // 動いたあとの順位（view.current.rankAfter）は出さない（D-073：王者のときに出さない約束。行を増やさないため、いつも出さない）。
 // 部位の言い方（view.current.note・イベントの note。config.injury.labels）は出さない（D-053・D-066）。傷病名を出さない。
 // 軽い怪我ではこの画面を出さない（帯だけ。エンジンが局面 injury を積まない。T-209 の practice の知らせ）。
+// 【演出】ドクターストップの静かな演出（T-409。企画書9節「ドクターストップの引退は、専用の静かな演出にする」。docs/api.md 9節
+//   「演出（M4）」・docs/backlog.md M4 の F1〜F9）：進行が描いた stop の形の画面で、きっかけ（injury のイベントで effect が retire。
+//   Dopa.ui.game.cued(data, 'injury')。spin のあとの寄り道で、同じイベントのまま着く）があるときだけ、段 doctorStop を見せる。
+//   地が静かに沈み（入れ物の ::before の暗い層。src/styles/injury.css）、暗い地の上で「ドクターストップ」の札と、引退と名鑑の
+//   2行がゆっくり出て、最後に地がもとの静かな見た目に戻る。光らせない・振動しない。段のあいだ入れ物に data-fx="doctorStop"
+//   （DOM は足さない。暗い層は CSS の擬似要素なので「主ボタンより下」の検査にかからない）。長さは Dopa.ui.timing の場面 doctorStop
+//   （CSS へは --fx-doctor-stop）。動きを減らす設定・setScale(0) では 0 で、演出を出さない。止まる画面：演出の途中で「次へ」を
+//   押すと、演出を終えた見た目にして data-fx を外すだけ（画面は移らない。次の1回で進む。F6）。音（Dopa.ui.sound）：演出の始めに
+//   低く短い1音 doctorStop（演出のない描き方では描いたときに1回）。重い怪我の知らせ（notice の形）には演出がない
 // 【動き】タップなしでは進まない（知らせは読む画面なので止まる）。
 //   進行で来る道：重い怪我は、spin のあとの局面 injury（練習の止まったリール → 試合 → game.proceed で局面の画面）。
 //   ドクターストップは、試合の画面（screen-fight.js）か、試合のない期の練習の止まったリール（screen-practice.js）が、
@@ -110,10 +119,24 @@
     });
     n.wrap.setAttribute('data-injury-form', stop ? 'stop' : 'notice');
 
+    // ドクターストップの静かな演出（T-409）。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
+    const fx = stop ? ui.parts.noticeFx(n.wrap, { stage: 'doctorStop', cssVar: '--fx-doctor-stop' }) : null;
+    const fxDraft = data.draft && data.draft.fx;
+    if (fx && fxDraft && fxDraft.stage === 'doctorStop') fx.show();
+    const toll = ui.parts.once(() => {
+      if (ui.sound) ui.sound.play('doctorStop');
+    });
+
     // 先へ進むのは1回だけ（画面がもう入れ替わっていたら進まない）
     let done = false;
     n.primary.addEventListener('click', () => {
       if (done || !n.wrap.isConnected) return;
+      // 止まる画面（F6）：演出の途中で押したら、演出を終えた見た目にするだけ（画面は移らない。次の1回で進む）
+      if (fx && fx.running()) {
+        fx.finish();
+        toll();
+        return;
+      }
       if (stop) {
         done = true;
         game.proceed(data);
@@ -125,6 +148,12 @@
       if (!res.ok) done = false;
     });
     root.appendChild(n.wrap);
+
+    // 動くのは、進行が描いた画面で、きっかけ（ドクターストップの injury）があるときだけ（F4。見本・描き直しでは動かない）
+    if (fx && !fxDraft && game.cued(data, 'injury')) {
+      fx.play(() => {});
+      toll();
+    }
   }
 
   ui.addScreen('injury', {

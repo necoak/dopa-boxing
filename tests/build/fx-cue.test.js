@@ -7,6 +7,8 @@
 // - 同じ data では1回だけ真（描き直しでは動かない）。proceed で描き直した data にも持ち越しは付かない
 // - live でない data（?screen= の見本・既定の状態）は、イベントにきっかけがあっても偽
 // - toTitle・begin のあとは、古い持ち越しが残らない
+// - T-409：プロテスト（proTestResult）と昇格・ランキング・王座挑戦の声（promoted・challengeOffered）も、前に別の知らせ（節目のまとめ・
+//   重い怪我）があって「次へ」で着いたときに真。ドクターストップと勇退は、着いた data のイベントにある（持ち越さない）
 // 画面の中の動き（data-fx が立つこと）は tools/shot.mjs --eval と e2e（tests/e2e/fx-notice.e2e.mjs）が見る。
 
 const test = require('node:test');
@@ -38,6 +40,9 @@ function load() {
     const row = { name, data, cued: null };
     if (name === 'gymrank') row.cued = Dopa.ui.game.cued(data, 'rankAnnounced');
     if (name === 'milestone') row.cued = Dopa.ui.game.cued(data, 'perkInherited');
+    // T-409：プロテストの合否と、昇格・ランキング・王座挑戦の声
+    if (name === 'protest') row.cued = Dopa.ui.game.cued(data, 'proTestResult');
+    if (name === 'promote') row.cued = Dopa.ui.game.cued(data, data.view.current.kind === 'challenge' ? 'challengeOffered' : 'promoted');
     shown.push(row);
   };
   return { Dopa, errors, shown, top: () => shown[shown.length - 1] };
@@ -114,6 +119,11 @@ function play(page, seed, three, records) {
       if (row.name === 'milestone') {
         rows.push({ seed, before, name: row.name, cued: row.cued, inherits: inherits(row.data.view), carried: !has(row.data.events, 'perkInherited') });
       }
+      if (row.name === 'protest') rows.push({ seed, before, name: row.name, cued: row.cued, carried: !has(row.data.events, 'proTestResult') });
+      if (row.name === 'promote') {
+        const kind = row.data.view.current.kind;
+        rows.push({ seed, before, name: row.name, kind, cued: row.cued, carried: !has(row.data.events, kind === 'challenge' ? 'challengeOffered' : 'promoted') });
+      }
     }
     data = game.current();
   }
@@ -164,6 +174,53 @@ test('継承の瞬間は、昇格（promote）の「次へ」で着いたとき�
   // シード 1・3・5・9・11・14（promote のあと）
   assert.ok(carried >= 6, `持ち越しで着いた継承の節目の数 ${carried}`);
   assert.ok(plain > 0, `受け継いでいない節目の数 ${plain}`);
+  assert.deepEqual(page.errors, []);
+});
+
+// T-409：プロテスト（局面 proTest）と昇格・ランキング・王座挑戦の声（局面 promote）も、前に別の知らせ（高3の終わりの節目のまとめ・
+// 重い怪我の知らせ）があって「次へ」で着いたときに cued が真（D-120 を T-409 の4つの知らせに当てた）。きっかけの種類は kind で違う
+test('プロテスト・昇格は、知らせ（milestone・injury）の「次へ」で着いたときも cued が真（主ボタンの道。T-409・D-120）', () => {
+  const page = load();
+  const count = { protest: 0, promote: 0, protestCarried: 0, promoteCarried: 0 };
+  for (let seed = 1; seed <= 130; seed++) {
+    for (const row of play(page, seed, false, [])) {
+      if (row.name !== 'protest' && row.name !== 'promote') continue;
+      count[row.name]++;
+      if (row.carried) {
+        count[row.name + 'Carried']++;
+        assert.ok(['milestone', 'injury'].includes(row.before), `シード ${seed}：${row.name} が ${row.before} のあと`);
+      }
+      assert.equal(row.cued, true, `シード ${seed}：${row.before} のあとの ${row.name}${row.kind ? '（' + row.kind + '）' : ''} で cued が偽`);
+    }
+  }
+  assert.ok(count.protest > 100 && count.promote > 300, JSON.stringify(count));
+  // node での数え（1〜300・主ボタンの道）：プロテストは 320回中68回（節目のまとめのあと65・重い怪我のあと3）、
+  // 昇格・ランキング・王座挑戦の声は 1052回中22回（重い怪我のあと）が持ち越しで着く
+  assert.ok(count.protestCarried >= 10 && count.promoteCarried >= 3, JSON.stringify(count));
+  assert.deepEqual(page.errors, []);
+});
+
+test('ドクターストップと勇退のきっかけは、着いた data のイベントにある（持ち越さない。cued は1回だけ真。T-409）', () => {
+  const page = load();
+  const game = page.Dopa.ui.game;
+  // injury:stop と同じ道（シード23）で、ドクターストップの spin のあと、画面と同じく injury へ寄り道する
+  const P = page.Dopa.ui.presets;
+  const stop = P.build('injury', 'stop', { seed: 1 });
+  const stopEv = stop.events.filter((e) => e.type === 'injury' && e.effect === 'retire')[0];
+  assert.ok(stopEv, 'injury:stop にドクターストップのイベントがある');
+  const live = game.frame(stop.state, stop.events);
+  // frame だけの data は live でない（見本と同じ）
+  assert.equal(game.cued(live, 'injury'), false);
+  // 進行の寄り道（proceed）で描いた data は live で、同じイベントを持つ
+  game.proceed(live, { screen: 'injury' });
+  const drawn = page.top();
+  assert.equal(drawn.name, 'injury');
+  assert.equal(game.cued(drawn.data, 'injury'), true, 'ドクターストップの寄り道で cued が真');
+  assert.equal(game.cued(drawn.data, 'injury'), false, '同じ data の2回目は偽');
+  // 勇退：honor と同じ道の最後の操作（勇退する）を進行でかける
+  const honor = P.build('honor', null, { seed: 1 });
+  assert.ok(game.honorable(honor.events), 'honor に勇退の retired がある');
+  assert.equal(game.cued(game.frame(honor.state, honor.events), 'retired'), false, 'frame だけの data は偽');
   assert.deepEqual(page.errors, []);
 });
 

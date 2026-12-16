@@ -11,6 +11,14 @@
 //     次の期の試合が王座戦になること（config.career.titles の fight を config.fight.kinds の label とラウンド数に）。
 //     ランキング（view.career.ranking）と通算の戦績
 // 主ボタン「次へ」（いちばん下）。【動き】押すと next をかけて次の画面へ（タップなしでは進まない）
+// 【演出】昇格の札が上がる（T-409。企画書17節「昇格・ランキング」。docs/api.md 9節「演出（M4）」・docs/backlog.md M4 の F1〜F9）：
+//   進行が描いた画面で、きっかけ（級の昇格・ランカー入りは promoted、王座挑戦の声は challengeOffered。重い怪我の知らせのあとに
+//   「次へ」で着いたときは、進行が持ち越したきっかけ。Dopa.ui.game.cued。D-120）があるときだけ、段 rise を見せる。札が下から
+//   上がってきて止まり、札の後ろを光の筋が上へ抜ける（.pm-lift。目印 data-fx-scene="rise"。札の中で、札の言葉の後ろ）。札が
+//   上がりきるまで項目の表は伏せる（visibility なので場所は取ってあり、画面はずれない）。3つの形（class・ranked・challenge）で同じ動き。
+//   長さは Dopa.ui.timing の場面 rise（CSS へは --fx-rise）。動きを減らす設定・setScale(0) では 0 で、演出を出さない。止まる画面：
+//   演出の途中で「次へ」を押すと、演出を終えた見た目にして data-fx を外すだけ（画面は移らない。次の1回で進む。F6）。
+//   音（Dopa.ui.sound）：札が上がり始める時に rise（演出のない描き方では描いたときに1回）。振動はしない
 //
 // 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 挑戦の声の確率の目安（challengeOffered の chance）は出さない（声がかかる確率で、勝つ目安ではないので読み違えるため）。
@@ -110,20 +118,57 @@
       el('div', { class: 'pm-sub', 'data-sub': '' }, sub),
     ]);
 
+    const factsNode = el('div', { class: 'nt-facts', 'data-facts': '' }, facts);
     const n = ui.parts.notice({
       name: 'promote',
       title: title,
       tone: kind,
       lead: lead,
-      body: [badge, el('div', { class: 'nt-facts', 'data-facts': '' }, facts)],
+      body: [badge, factsNode],
       primaryText: '次へ',
       primaryAction: 'next',
     });
     const next = game.find(data, (a) => a.type === 'next');
+
+    // 札が上がる演出（T-409）。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
+    let lift = null;
+    const fx = ui.parts.noticeFx(n.wrap, {
+      stage: 'rise',
+      cssVar: '--fx-rise',
+      enter: (frozen) => {
+        lift = el('span', { class: 'pm-lift', 'data-fx-scene': 'rise', 'aria-hidden': 'true' }, [el('span', { class: 'pm-lift-ray' }), el('span', { class: 'pm-lift-ray' }), el('span', { class: 'pm-lift-ray' })]);
+        badge.insertBefore(lift, badge.firstChild);
+        if (frozen) factsNode.setAttribute('data-fx-pending', '');
+      },
+      leave: () => {
+        if (lift && lift.parentNode) lift.parentNode.removeChild(lift);
+        lift = null;
+        factsNode.removeAttribute('data-fx-pending');
+      },
+    });
+    const fxDraft = data.draft && data.draft.fx;
+    if (fxDraft && fxDraft.stage === 'rise') fx.show();
+    const fanfare = ui.parts.once(() => {
+      if (ui.sound) ui.sound.play('rise');
+    });
+
     n.primary.addEventListener('click', () => {
+      // 止まる画面（F6）：演出の途中で押したら、演出を終えた見た目にするだけ（画面は移らない。次の1回で進む）
+      if (fx.running()) {
+        fx.finish();
+        fanfare();
+        return;
+      }
       if (next) game.act(data, next);
     });
     root.appendChild(n.wrap);
+
+    // 動くのは、進行が描いた画面で、きっかけ（promoted・challengeOffered）があるときだけ（F4。見本・描き直しでは動かない）
+    const cue = kind === 'challenge' ? 'challengeOffered' : 'promoted';
+    if (!fxDraft && game.cued(data, cue)) {
+      fx.play(() => {});
+      fanfare();
+    }
   }
 
   ui.addScreen('promote', {

@@ -13,6 +13,40 @@
     return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
   }
 
+  // 演出の段（data-fx）の共通の確かめ（T-409。F1・F3。milestone の継承の瞬間と同じ見方）：draft.fx のない見本と既定の状態には
+  // data-fx・data-fx-live・style がない。進行が描いた画面は data-fx が段の名前か、ない。draft.fx の見本は data-fx が段の名前のまま
+  // 立ち、動いていない（data-fx-live がない）。見本のときは null を返し、ほかは結果を返す
+  function fxStage(ctx, data, name) {
+    const wrap = ctx.root.querySelector('.nt');
+    if (!wrap) return { done: '画面の入れ物がありません' };
+    const fx = data.draft && data.draft.fx;
+    const stage = wrap.getAttribute('data-fx');
+    if (!fx) {
+      if (ui.game.live(data)) {
+        if (stage !== null && stage !== name) return { done: 'data-fx が知らない段 ' + stage };
+        return { done: { ok: true, detail: '進行が描いた画面（段 ' + (stage || 'なし') + '）' } };
+      }
+      if (stage !== null) return { done: 'draft.fx のない見本に data-fx="' + stage + '" があります' };
+      if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('style')) return { done: 'draft.fx のない見本が動いています' };
+      if (ctx.root.querySelector('[data-fx-scene], [data-fx-pending]')) return { done: 'draft.fx のない見本に演出の要素があります' };
+      return { done: { ok: true, detail: '演出なし' } };
+    }
+    if (fx.stage !== name) return { done: '知らない段 ' + fx.stage };
+    if (stage !== name) return { done: 'data-fx が ' + stage + '（draft.fx.stage は ' + name + '）' };
+    if (wrap.hasAttribute('data-fx-live')) return { done: '見本なのに動いています' };
+    return { wrap: wrap };
+  }
+
+  // 見えているか（visibility と opacity。祖先の opacity も見る）
+  function shown(node) {
+    if (!node) return false;
+    const cs = getComputedStyle(node);
+    if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+    for (let n = node; n && n.nodeType === 1; n = n.parentElement) if (parseFloat(getComputedStyle(n).opacity) < 0.99) return false;
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;
     return null;
@@ -135,5 +169,25 @@
       if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が主ボタンより下にあります';
     }
     return true;
+  }, { screen: 'injury' });
+  // ドクターストップの静かな演出（T-409）：見本 injury:stop-fade は data-fx="doctorStop" のまま止まり、暗い地（入れ物の ::before）の上で
+  // 「ドクターストップ」の札と引退・名鑑の2行が見えて読める。光らせない（札と言葉に影・光がない）。重い怪我の知らせには段がない
+  ui.registerSelfTest('怪我の知らせ：ドクターストップの静かな演出の段（data-fx）が draft.fx のまま（T-409）', function (ctx) {
+    const s = stateOf();
+    if (!s) return '画面の状態が読めません';
+    const r = fxStage(ctx, s.data, 'doctorStop');
+    if (r.done) return r.done;
+    if (s.form !== 'stop') return 'ドクターストップでない画面に段 doctorStop があります';
+    const veil = getComputedStyle(r.wrap, '::before');
+    if (!veil || veil.content === 'none' || veil.position !== 'absolute') return '沈んだ地（::before）がありません';
+    const label = ctx.root.querySelector('[data-injury-label]');
+    if (!shown(label) || text(label) !== s.hurt.label) return '札の言葉「' + text(label) + '」が見えません';
+    const lines = Array.from(ctx.root.querySelectorAll('.ij-stop-line'));
+    if (lines.length !== 2 || !lines.every(shown)) return '引退と名鑑の2行が見えません';
+    for (const n of [ctx.root.querySelector('.ij-badge'), label].concat(lines)) {
+      const cs = getComputedStyle(n);
+      if ((cs.boxShadow && cs.boxShadow !== 'none') || (cs.textShadow && cs.textShadow !== 'none')) return '光っています（' + text(n).slice(0, 8) + '）';
+    }
+    return { ok: true, detail: '段 doctorStop：' + text(label) + '・' + lines.map(text).join('・') };
   }, { screen: 'injury' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,6 +1,6 @@
 /* プロテストの画面（T-212。src/ui/screen-protest.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
    まん中に結果の札（合格は赤コーナーの色、免除はベルトの金、不合格は灰色）、その下に項目の表。
-   不合格で聞かれているときは、上の段に「あきらめる」（2回押し）と注意の文、いちばん下に「もう一度受ける」。動きはない（M4）。 */
+   不合格で聞かれているときは、上の段に「あきらめる」（2回押し）と注意の文、いちばん下に「もう一度受ける」。合否の演出（T-409）はこのファイルの終わり。 */
 
 .nt-protest {
   background: radial-gradient(ellipse 80% 40% at 50% 0%, #fdf1f3 0%, var(--canvas) 70%);
@@ -14,8 +14,10 @@
   background: var(--canvas);
 }
 
-/* 結果の札 */
+/* 結果の札（札の言葉の大きさと行の高さは、溜めの点 .pt-drum も同じ場所に重ねるので変数にした。T-409） */
 .pt-stamp {
+  --pt-word-size: 48px;
+  --pt-word-line: 1.15;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -36,9 +38,9 @@
 
 .pt-stamp-word {
   color: var(--red);
-  font-size: 48px;
+  font-size: var(--pt-word-size);
   font-weight: 900;
-  line-height: 1.15;
+  line-height: var(--pt-word-line);
   letter-spacing: 0.12em;
   white-space: nowrap;
 }
@@ -74,4 +76,83 @@
   font-size: var(--fs-body);
   font-weight: 700;
   text-align: center;
+}
+
+/* 合否の演出（T-409。段 reveal。src/ui/screen-protest.js）。合格（受けて合格・免除）だけ。
+   演出の途中だけの見た目。演出のない .nt-protest（data-fx がない）には、ここの規則はどれも当たらない（F3）。
+   札の前の溜め：札の言葉の場所に3つの点（.pt-drum。目印 data-fx-scene="reveal"）を重ね、札の言葉と項目の表は伏せる
+   （見本では data-fx-pending。visibility なので場所は取ってあり、出たときに画面がずれない）。
+   動き（keyframes）は進行が描いた画面だけ（[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数（--fx-reveal）で受け取り、
+   ここに長さの数を書かない（溜めの割合 0.58 と、出る動きの割合だけ）。溜め（点が順に弾む・3巡）→ 札の言葉が押されたように
+   出る（ここで音 reveal）→ 札のまわりに輪が広がる → 項目の表が出る。最後のコマは演出のない見た目と同じ。
+   動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+.nt-protest[data-fx='reveal'] .pt-stamp { position: relative; }
+.nt-protest[data-fx] [data-fx-pending] { visibility: hidden; }
+
+.pt-drum {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  height: calc(var(--pt-word-size) * var(--pt-word-line));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.pt-drum-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--red);
+  opacity: 0.35;
+}
+
+.pt-stamp-exempt .pt-drum-dot { background: var(--gold); }
+
+/* 見本で止めたところ：2つ目の点が弾んだところ */
+.nt-protest[data-fx='reveal']:not([data-fx-live]) .pt-drum-dot:nth-child(-n + 2) { opacity: 1; }
+.nt-protest[data-fx='reveal']:not([data-fx-live]) .pt-drum-dot:nth-child(2) { transform: translateY(-6px) scale(1.15); }
+
+.nt-protest[data-fx-live] .pt-drum { animation: pt-fx-drum var(--fx-reveal) linear 1 both; }
+.nt-protest[data-fx-live] .pt-drum-dot { animation: pt-fx-dot calc(var(--fx-reveal) * 0.145) ease-in-out 3 both; }
+.nt-protest[data-fx-live] .pt-drum-dot:nth-child(2) { animation-delay: calc(var(--fx-reveal) * 0.048); }
+.nt-protest[data-fx-live] .pt-drum-dot:nth-child(3) { animation-delay: calc(var(--fx-reveal) * 0.096); }
+.nt-protest[data-fx-live] .pt-stamp-word { animation: pt-fx-word calc(var(--fx-reveal) * 0.2) cubic-bezier(0.2, 0.9, 0.3, 1.2) 1 both; animation-delay: calc(var(--fx-reveal) * 0.58); }
+.nt-protest[data-fx-live] .pt-stamp { animation: pt-fx-ring calc(var(--fx-reveal) * 0.42) ease-out 1 both; animation-delay: calc(var(--fx-reveal) * 0.58); }
+.nt-protest[data-fx-live] .pt-stamp-exempt { animation-name: pt-fx-ring-gold; }
+.nt-protest[data-fx-live] [data-facts] { animation: pt-fx-facts calc(var(--fx-reveal) * 0.2) ease-out 1 both; animation-delay: calc(var(--fx-reveal) * 0.76); }
+
+@keyframes pt-fx-drum {
+  0%, 56% { opacity: 1; }
+  60%, 100% { opacity: 0; }
+}
+
+@keyframes pt-fx-dot {
+  0% { opacity: 0.35; transform: none; }
+  45% { opacity: 1; transform: translateY(-6px) scale(1.15); }
+  100% { opacity: 0.35; transform: none; }
+}
+
+@keyframes pt-fx-word {
+  0% { opacity: 0; transform: scale(1.9); }
+  55% { opacity: 1; transform: scale(0.94); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes pt-fx-ring {
+  0% { box-shadow: 0 0 0 0 rgba(192, 48, 74, 0.45); }
+  100% { box-shadow: 0 0 0 16px rgba(192, 48, 74, 0); }
+}
+
+@keyframes pt-fx-ring-gold {
+  0% { box-shadow: 0 0 0 0 rgba(168, 115, 10, 0.45); }
+  100% { box-shadow: 0 0 0 16px rgba(168, 115, 10, 0); }
+}
+
+@keyframes pt-fx-facts {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
 }

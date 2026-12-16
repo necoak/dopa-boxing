@@ -1,6 +1,6 @@
 /* 勇退の画面（T-215。src/ui/screen-honor.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
    花道：明るい金の地に、ベルトの金の二重枠の札（花道の文と引退の形の表示名）、その下にふりかえりの表（最高位・通算の戦績・
-   通算の防衛・引退時の年齢）、いちばん下に「次へ」。光や紙吹雪の動きは M4。 */
+   通算の防衛・引退時の年齢）、いちばん下に「次へ」。花道の演出（T-409）はこのファイルの終わり。 */
 
 .nt-honor {
   background: radial-gradient(ellipse 90% 45% at 50% 0%, #fff3cf 0%, #fffaf0 45%, var(--canvas) 80%);
@@ -41,4 +41,94 @@
   /* 字間の分だけ右に寄って見えないように */
   padding-left: 0.2em;
   white-space: nowrap;
+}
+
+/* 勇退の花道（T-409。段 honor。src/ui/screen-honor.js）。
+   演出の途中だけの見た目。演出のない .nt-honor（data-fx がない）には、ここの規則はどれも当たらない（F3）。
+   中身の後ろに花道（.hn-walk。目印 data-fx-scene="honor"）：奥（上）から手前（下）へ広がる淡い金の光の道 .hn-aisle と、
+   舞う花びら .hn-petal（桃色と金。位置は nth-child）。入れ物の中に閉じる（isolation・overflow）。中身（札・表・主ボタン）はその上。
+   見本（draft.fx。data-fx-live なし）は、通算の記録が前の半分まで出たところで止めた見た目（残りは data-fx-pending。visibility なので
+   場所は取ってあり、画面はずれない。時間で動かない。K3）。
+   動き（keyframes）は進行が描いた画面だけ（[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数（--fx-honor）で受け取り、
+   ここに長さの数を書かない（keyframes と出る順の割合だけ）。花道が奥から伸びる・花びらが舞う → 花道の文 → 引退の形 →
+   通算の記録が1行ずつ → 花道と花びらが消える。最後のコマは演出のない見た目と同じ。
+   動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+.nt-honor[data-fx='honor'] {
+  position: relative;
+  isolation: isolate;
+}
+
+.nt-honor[data-fx] [data-fx-pending] { visibility: hidden; }
+
+.hn-walk {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hn-aisle {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 238, 190, 0) 0%, rgba(255, 228, 160, 0.5) 40%, rgba(250, 214, 130, 0.55) 100%);
+  clip-path: polygon(43% 0, 57% 0, 98% 100%, 2% 100%);
+  transform-origin: 50% 0;
+}
+
+.hn-petal {
+  position: absolute;
+  width: 9px;
+  height: 13px;
+  border-radius: 80% 0 80% 0;
+  background: #f2a7b6;
+  opacity: 0.9;
+}
+
+.hn-petal:nth-child(odd) { background: #efc35a; }
+.hn-petal:nth-child(2) { left: 6%; top: 21%; transform: rotate(20deg); }
+.hn-petal:nth-child(3) { left: 22%; top: 30%; transform: rotate(-35deg); }
+.hn-petal:nth-child(4) { left: 36%; top: 8%; transform: rotate(60deg); }
+.hn-petal:nth-child(5) { left: 61%; top: 18%; transform: rotate(-15deg); }
+.hn-petal:nth-child(6) { left: 78%; top: 6%; transform: rotate(40deg); }
+.hn-petal:nth-child(7) { left: 90%; top: 27%; transform: rotate(-50deg); }
+.hn-petal:nth-child(8) { left: 14%; top: 72%; transform: rotate(75deg); }
+.hn-petal:nth-child(9) { left: 84%; top: 70%; transform: rotate(-25deg); }
+.hn-petal:nth-child(10) { left: 48%; top: 24%; transform: rotate(10deg); }
+.hn-petal:nth-child(11) { left: 70%; top: 82%; transform: rotate(-65deg); }
+
+.nt-honor[data-fx-live] .hn-aisle { animation: hn-fx-aisle var(--fx-honor) ease-out 1 both; }
+.nt-honor[data-fx-live] .hn-petal { animation: hn-fx-petal calc(var(--fx-honor) * 0.7) ease-in 1 both; }
+.nt-honor[data-fx-live] .hn-petal:nth-child(3n) { animation-delay: calc(var(--fx-honor) * 0.1); }
+.nt-honor[data-fx-live] .hn-petal:nth-child(3n + 1) { animation-delay: calc(var(--fx-honor) * 0.2); }
+.nt-honor[data-fx-live] .hn-farewell { animation: hn-fx-in calc(var(--fx-honor) * 0.2) ease-out 1 both; }
+.nt-honor[data-fx-live] .hn-ending { animation: hn-fx-ending calc(var(--fx-honor) * 0.26) ease-out 1 both; animation-delay: calc(var(--fx-honor) * 0.1); }
+.nt-honor[data-fx-live] .nt-fact { animation: hn-fx-in calc(var(--fx-honor) * 0.18) ease-out 1 both; }
+.nt-honor[data-fx-live] .nt-fact:nth-child(1) { animation-delay: calc(var(--fx-honor) * 0.38); }
+.nt-honor[data-fx-live] .nt-fact:nth-child(2) { animation-delay: calc(var(--fx-honor) * 0.51); }
+.nt-honor[data-fx-live] .nt-fact:nth-child(3) { animation-delay: calc(var(--fx-honor) * 0.64); }
+.nt-honor[data-fx-live] .nt-fact:nth-child(4) { animation-delay: calc(var(--fx-honor) * 0.77); }
+
+@keyframes hn-fx-aisle {
+  0% { opacity: 0; transform: scaleY(0.25); }
+  28% { opacity: 1; transform: none; }
+  80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+@keyframes hn-fx-petal {
+  0% { opacity: 0; transform: translate(0, -60px) rotate(0deg); }
+  15% { opacity: 0.9; }
+  80% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(-18px, 140px) rotate(220deg); }
+}
+
+@keyframes hn-fx-in {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes hn-fx-ending {
+  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+  100% { opacity: 1; transform: none; }
 }

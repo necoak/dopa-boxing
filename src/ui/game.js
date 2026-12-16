@@ -116,6 +116,9 @@
 // - ?screen= の見本・既定の状態は live でないので動かない（cued が偽）。「戻る」で戻ってきた画面は、操作が back で、
 //   持ち越しを下ろさない。同じ data の描き直しは、cued が同じ data で1回だけ真なので動かない
 // - 選手作成の抽選（boxerCreated）は、決定のすぐあとに着くので持ち越さない（D-120。screen-created.js は data.events を見る）
+// - T-409 で表に、プロテストの合否（proTestResult → proTest）と、昇格・ランキング（promoted → promote の kind class・ranked）・
+//   王座挑戦の声（challengeOffered → promote の kind challenge）を足した。ドクターストップ（injury の effect retire）と勇退
+//   （retired の ending honorable）は、きっかけを出した操作の data のまま（proceed・go の寄り道）着くので表に入れない
 //
 // 前回の設定を書く時（T-309。docs/api.md 8節「前回の設定を書く時」）：chooseGym が通った act のあと1回（ゲームを始めたとき）、
 // かける前の data が game.live のときだけ、その時の view から作った last（lastOf）を Dopa.ui.storage.writeLast に渡す。
@@ -166,9 +169,17 @@
 
   // 持ち越すきっかけ（T-408・D-120。上の「持ち越すきっかけ」）。type はきっかけのイベント、phase はそれに当たる画面の局面。
   // fits（省略可）は、その局面の画面のうち、きっかけに当たるものか（継承は受け継いだもの view.current.inherited がある節目のまとめ）
+  // T-409 で、プロテストの合否（proTestResult）と、昇格・ランキング（promoted）・王座挑戦の声（challengeOffered）を足した
+  // （高3の終わりの節目のまとめ・重い怪我の知らせのあとに「次へ」で着くプロテスト、重い怪我の知らせのあとに着く昇格がある。
+  // エンジンは1つの操作で promote・proTest をそれぞれ高々1つしか積まない）。ドクターストップ（injury の retire）と勇退（retired）は、
+  // きっかけを出した操作の data（proceed で同じイベントのまま）に着くので持ち越さない
+  const kindIs = (kinds) => (view) => !!(view && view.current && kinds.indexOf(view.current.kind) >= 0);
   const CUES = [
     { type: 'rankAnnounced', phase: 'rankAnnounce' },
     { type: 'perkInherited', phase: 'milestone', fits: (view) => !!(view && view.current && view.current.inherited && view.current.inherited.length) },
+    { type: 'proTestResult', phase: 'proTest' },
+    { type: 'promoted', phase: 'promote', fits: kindIs(['class', 'ranked']) },
+    { type: 'challengeOffered', phase: 'promote', fits: kindIs(['challenge']) },
   ];
   // 持ち越しているきっかけ [{ type, phase }]（ページのメモリだけ。保存しない）
   let pendingCues = [];

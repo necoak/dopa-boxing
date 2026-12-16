@@ -1000,7 +1000,10 @@
   });
 
   // プロテストを受けて合格（アマの実績の免除ではない）。C級（4回戦）から始まる（シード12・バンタム級。高3秋のスピンの直後）
-  define('protest', null, toNotice(12, 'bantam', 'proTest', (c) => (c.passed && !c.exempt && c.startClass === 'c') || '受けて合格ではありません', 20));
+  const PROTEST_PASS = toNotice(12, 'bantam', 'proTest', (c) => (c.passed && !c.exempt && c.startClass === 'c') || '受けて合格ではありません', 20);
+  define('protest', null, PROTEST_PASS);
+  // 合格の札が出る途中（T-409。段 reveal。protest〔既定〕と同じ受けて合格）：札の前の溜め（札の言葉と項目の表はまだ伏せてある）
+  define('protest', 'reveal', Object.assign({}, PROTEST_PASS, { draft: { fx: { stage: 'reveal' } } }));
   // アマの実績で免除。全国優勝で B級（6回戦）から始まる（シード7・ミニマム級）
   define('protest', 'exempt', toNotice(7, 'minimum', 'proTest', (c) => (c.passed && c.exempt && c.license === 'classB' && c.startClass === 'b') || '全国優勝の免除（B級から）ではありません', 20));
   // 不合格で、もう一度受けるかを聞かれている（1回目。シード13・ライト級）
@@ -1028,7 +1031,10 @@
   });
 
   // 級の昇格（C級 → B級）。fight の見本（title-win・defense）と同じ選手（シード2・ミドル級。20歳秋、3勝0敗 うち2KO）
-  define('promote', null, toNotice(2, 'middle', 'promote', (c) => (c.kind === 'class' && c.from === 'c' && c.to === 'b') || 'C級からB級への昇格ではありません', 40));
+  const PROMOTE_CLASS = toNotice(2, 'middle', 'promote', (c) => (c.kind === 'class' && c.from === 'c' && c.to === 'b') || 'C級からB級への昇格ではありません', 40);
+  define('promote', null, PROMOTE_CLASS);
+  // 昇格の札が上がる途中（T-409。段 rise。promote〔既定〕と同じ C級 → B級）
+  define('promote', 'rise', Object.assign({}, PROMOTE_CLASS, { draft: { fx: { stage: 'rise' } } }));
   // 国内ランカー入り（10位から。同じ選手の21歳秋）
   define('promote', 'ranked', toNotice(2, 'middle', 'promote', (c) => (c.kind === 'ranked' && c.rankPos === Dopa.config.career.ranking.entryPosition) || 'ランカー入りではありません', 60));
   // 国内王座への挑戦の声（同じ選手の26歳秋、ランキング1位。次の期の国内王座戦は fight:title-win）
@@ -1085,13 +1091,17 @@
     const result = fightResultOf(events);
     return view.phase === 'result' && view.ending === 'doctorStop' && !!hurt && hurt.at === 'fight' && !!result && result.result === 'koLoss';
   };
-  define('injury', 'stop', {
+  const INJURY_STOP = {
     seed: 23,
     mode: 'normal',
     steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: (view, events) => view.phase === 'result' || stopShowcase(view, events), max: 60 }]),
     until: stopShowcase,
     expect: (view, events) => stopShowcase(view, events) || 'KO負けの試合のあとのドクターストップではありません',
-  });
+  };
+  define('injury', 'stop', INJURY_STOP);
+  // ドクターストップの静かな演出の途中（T-409。段 doctorStop。injury:stop と同じ状態）：地が沈みきって、暗い地の上で
+  // 「ドクターストップ」の札と引退・名鑑の2行が読める（書き付けの draft.fx で止めた見た目。K3）
+  define('injury', 'stop-fade', Object.assign({}, INJURY_STOP, { draft: { fx: { stage: 'doctorStop' } } }));
 
   // 練習中の重い怪我（T-225。導入の文が試合のあとと違う）。ランキング10位で、下がれないので順位は動かない（view.current.rankDelta が0。
   // ランキングの行が出ない形。D-069 (2)）。次の期は試合がない（シード16・ライト級。20歳秋、A級。前の期の重い怪我で試合のなかった期に、練習中にまた重い怪我をした）
@@ -1183,6 +1193,9 @@
     return true;
   });
   define('honor', null, toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase));
+  // 勇退の花道の途中（T-409。段 honor。honor〔既定〕と同じ勇退）：花道の光と花びら、花道の文と引退の形が出て、通算の記録が
+  // 前の半分まで出たところ（残りは場所を取ったまま伏せてある。書き付けの draft.fx で止めた見た目。K3）
+  define('honor', 'walk', Object.assign(toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase), { draft: { fx: { stage: 'honor' } } }));
   // 結果カードの既定：honor と同じ状態（王座経験者が勇退した。称号は勇退・国内王者など。二つ名あり）
   const resultDefault = toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase);
   define('result', null, resultDefault);

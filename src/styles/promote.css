@@ -1,5 +1,5 @@
 /* 昇格・ランキングの画面（T-212。src/ui/screen-promote.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
-   まん中に大きな札（級の昇格は青コーナー、ランカー入りはベルトの金、王座挑戦の声は赤コーナー）、その下に項目の表。動きはない（M4）。 */
+   まん中に大きな札（級の昇格は青コーナー、ランカー入りはベルトの金、王座挑戦の声は赤コーナー）、その下に項目の表。札が上がる演出（T-409）はこのファイルの終わり。 */
 
 .nt-promote {
   background: radial-gradient(ellipse 80% 40% at 50% 0%, #eef4fb 0%, var(--canvas) 70%);
@@ -78,4 +78,90 @@
 @media (max-width: 340px) {
   .pm-main { font-size: 26px; }
   .pm-badge-challenge .pm-main { font-size: 23px; }
+}
+
+/* 昇格の札が上がる（T-409。段 rise。src/ui/screen-promote.js）。3つの形（class・ranked・challenge）で同じ動き。
+   演出の途中だけの見た目。演出のない .nt-promote（data-fx がない）には、ここの規則はどれも当たらない（F3）。
+   札の中、言葉の後ろに光の筋（.pm-lift。目印 data-fx-scene="rise"）。札が上がりきるまで項目の表は伏せる（見本では data-fx-pending。
+   visibility なので場所は取ってあり、画面はずれない）。見本（draft.fx。data-fx-live なし）は、札が下から上がってくる途中で止めた
+   見た目（札が少し下にあり、光の筋が札の中を上へ抜けている。時間で動かない。K3）。
+   動き（keyframes）は進行が描いた画面だけ（[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数（--fx-rise）で受け取り、
+   ここに長さの数を書かない（keyframes の割合だけ）。札が下から上がる → 少し行き過ぎて止まる → 札の言葉が弾む → 項目の表が出る。
+   最後のコマは演出のない見た目と同じ。動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+.nt-promote[data-fx='rise'] .pm-badge {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.nt-promote[data-fx='rise'] .pm-badge > :not(.pm-lift) { position: relative; z-index: 1; }
+.nt-promote[data-fx] [data-fx-pending] { visibility: hidden; }
+
+.pm-lift {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  --pm-ray: rgba(31, 95, 168, 0.22);
+}
+
+.pm-badge-ranked .pm-lift { --pm-ray: rgba(168, 115, 10, 0.24); }
+.pm-badge-challenge .pm-lift { --pm-ray: rgba(192, 48, 74, 0.2); }
+
+.pm-lift-ray {
+  position: absolute;
+  bottom: 0;
+  width: 16%;
+  height: 80%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--pm-ray) 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.pm-lift-ray:nth-child(1) { left: 12%; }
+.pm-lift-ray:nth-child(2) { left: 42%; }
+.pm-lift-ray:nth-child(3) { left: 72%; }
+
+/* 見本で止めたところ：札がまだ少し下にあり（下に薄い残像）、光の筋が札の中を上へ抜けていく途中 */
+.nt-promote[data-fx='rise']:not([data-fx-live]) .pm-badge {
+  transform: translateY(22px);
+  box-shadow: 0 14px 0 -5px var(--pm-trail), 0 26px 0 -10px var(--pm-trail-weak);
+}
+.nt-promote[data-fx='rise'] .pm-badge { --pm-trail: rgba(31, 95, 168, 0.16); --pm-trail-weak: rgba(31, 95, 168, 0.08); }
+.nt-promote[data-fx='rise'] .pm-badge-ranked { --pm-trail: rgba(168, 115, 10, 0.18); --pm-trail-weak: rgba(168, 115, 10, 0.09); }
+.nt-promote[data-fx='rise'] .pm-badge-challenge { --pm-trail: rgba(192, 48, 74, 0.16); --pm-trail-weak: rgba(192, 48, 74, 0.08); }
+.nt-promote[data-fx='rise']:not([data-fx-live]) .pm-lift-ray:nth-child(1) { transform: translateY(-20%); }
+.nt-promote[data-fx='rise']:not([data-fx-live]) .pm-lift-ray:nth-child(2) { transform: translateY(-45%); }
+.nt-promote[data-fx='rise']:not([data-fx-live]) .pm-lift-ray:nth-child(3) { transform: translateY(5%); }
+
+.nt-promote[data-fx-live] .pm-badge { animation: pm-fx-badge var(--fx-rise) ease-out 1 both; }
+.nt-promote[data-fx-live] .pm-lift-ray { animation: pm-fx-ray calc(var(--fx-rise) * 0.6) ease-in 1 both; }
+.nt-promote[data-fx-live] .pm-lift-ray:nth-child(2) { animation-delay: calc(var(--fx-rise) * 0.1); }
+.nt-promote[data-fx-live] .pm-lift-ray:nth-child(3) { animation-delay: calc(var(--fx-rise) * 0.2); }
+.nt-promote[data-fx-live] .pm-main { animation: pm-fx-main var(--fx-rise) ease-out 1 both; }
+.nt-promote[data-fx-live] [data-facts] { animation: pm-fx-facts var(--fx-rise) ease-out 1 both; }
+
+@keyframes pm-fx-badge {
+  0% { opacity: 0; transform: translateY(56px); box-shadow: 0 14px 0 -5px var(--pm-trail), 0 26px 0 -10px var(--pm-trail-weak); }
+  18% { opacity: 1; }
+  50% { box-shadow: 0 14px 0 -5px var(--pm-trail), 0 26px 0 -10px var(--pm-trail-weak); }
+  58% { transform: translateY(-4px); }
+  70% { transform: none; box-shadow: 0 0 0 0 rgba(255, 255, 255, 0), 0 0 0 0 rgba(255, 255, 255, 0); }
+  100% { opacity: 1; transform: none; box-shadow: 0 0 0 0 rgba(255, 255, 255, 0), 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+
+@keyframes pm-fx-ray {
+  0% { opacity: 0; transform: translateY(100%); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-100%); }
+}
+
+@keyframes pm-fx-main {
+  0%, 58% { transform: none; }
+  68% { transform: scale(1.08); }
+  80%, 100% { transform: none; }
+}
+
+@keyframes pm-fx-facts {
+  0%, 66% { opacity: 0; }
+  88%, 100% { opacity: 1; }
 }

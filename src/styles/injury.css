@@ -1,7 +1,7 @@
 /* 怪我の知らせの画面（T-213。src/ui/screen-injury.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
    重い怪我：まん中に怪我の言い方の札（落ち着いた青灰色）、その下に効き方の表と回復力の1行。
    ドクターストップ：飾りのない静かな見た目（企画書9節「専用の静かな演出」）。背景も札も無彩色で、主ボタンも赤コーナーの色にしない。
-   動きはない（M4）。 */
+   ドクターストップの静かな演出（T-409）はこのファイルの終わり。 */
 
 .nt-injury {
   background: var(--canvas);
@@ -96,4 +96,67 @@
 
 .ij-now {
   white-space: nowrap;
+}
+
+/* ドクターストップの静かな演出（T-409。段 doctorStop。src/ui/screen-injury.js）。
+   演出の途中だけの見た目。演出のない .nt-injury（data-fx がない）には、ここの規則はどれも当たらない（F3）。
+   地が静かに沈む：入れ物の ::before の暗い層（DOM を足さない）を、中身の後ろ・地の前に敷く（isolation で入れ物の中に閉じる）。
+   札（白い地）はそのまま、札の外の文字（見出し・名前・引退と名鑑の2行）は暗い地の上で読める明るい色にする。光らせない。
+   見本（draft.fx。data-fx-live なし）は、沈みきって言葉が出そろったところで止めた見た目（時間で動かない。K3）。
+   動き（keyframes）は進行が描いた画面だけ（[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数（--fx-doctor-stop）で受け取り、
+   ここに長さの数を書かない（keyframes の割合だけ）。沈む → 札が上からそっと降りて出る → 2行が出る → 地がもとに戻る。
+   最後のコマは演出のない見た目と同じ（暗い層は透明、文字はもとの色）。動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+.nt-injury[data-fx='doctorStop'] {
+  position: relative;
+  isolation: isolate;
+}
+
+.nt-injury[data-fx='doctorStop']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #262c34 0%, #343c46 55%, #262c34 100%);
+  pointer-events: none;
+}
+
+.nt-injury[data-fx='doctorStop']:not([data-fx-live]) .parts-head-title,
+.nt-injury[data-fx='doctorStop']:not([data-fx-live]) .nt-who { color: #eef1f5; }
+.nt-injury[data-fx='doctorStop']:not([data-fx-live]) .nt-where,
+.nt-injury[data-fx='doctorStop']:not([data-fx-live]) .ij-stop-line { color: #c3cbd4; }
+
+.nt-injury[data-fx-live]::before { animation: ij-fx-veil var(--fx-doctor-stop) ease-in-out 1 both; }
+.nt-injury[data-fx-live] .parts-head-title,
+.nt-injury[data-fx-live] .nt-who { animation: ij-fx-ink var(--fx-doctor-stop) ease-in-out 1 both; }
+.nt-injury[data-fx-live] .nt-where,
+.nt-injury[data-fx-live] .ij-stop-line { animation: ij-fx-ink-weak var(--fx-doctor-stop) ease-in-out 1 both; }
+.nt-injury[data-fx-live] .ij-badge-stop { animation: ij-fx-badge var(--fx-doctor-stop) ease-out 1 both; }
+.nt-injury[data-fx-live] .ij-stop { animation: ij-fx-lines var(--fx-doctor-stop) ease-out 1 both; }
+
+/* 0% と 100% を書かない色は、もとの色から・もとの色へ動く */
+@keyframes ij-fx-veil {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  66% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes ij-fx-ink {
+  20%, 66% { color: #eef1f5; }
+}
+
+@keyframes ij-fx-ink-weak {
+  20%, 66% { color: #c3cbd4; }
+}
+
+@keyframes ij-fx-badge {
+  0%, 16% { opacity: 0; transform: translateY(-8px); }
+  40% { opacity: 1; transform: none; }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes ij-fx-lines {
+  0%, 38% { opacity: 0; }
+  58% { opacity: 1; }
+  100% { opacity: 1; }
 }

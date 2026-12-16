@@ -21,6 +21,19 @@
 //   主ボタンと上の段のボタンは、1回押して操作をかけたら、画面が替わるまでもう一度押しても操作をかけない
 //   （injury の「次へ」と同じ形。rejected が返ったときは止めを外す。T-225）
 //
+// 【演出】合否の演出（T-409。企画書17節「プロテスト：合否の演出」。docs/api.md 9節「演出（M4）」・docs/backlog.md M4 の F1〜F9）：
+//   進行が描いた画面で、きっかけ proTestResult があるとき（高3の終わりの節目のまとめや重い怪我の知らせのあとに「次へ」で着いた
+//   ときは、進行が持ち越したきっかけ。Dopa.ui.game.cued。D-120）だけ動かす。
+//   - 合格（受けて合格・免除）：段 reveal。札の前に溜め（札の言葉の場所に3つの点 .pt-drum。目印 data-fx-scene="reveal"）を置き、
+//     溜めのあと札の言葉が押されたように出て、札のまわりに輪が広がり、項目の表が出る。溜めのあいだ、札の言葉と項目の表は伏せる
+//     （visibility なので場所は取ってあり、出たときに画面がずれない）。音 reveal は札の言葉が出る時（その動きの animationstart。
+//     鳴らないまま終わった・押して終えたときは、そのときに1回）
+//   - 不合格（聞かれている不合格・3回目の不合格）：溜めを置かない（data-fx は立たない）。見出しの色と主ボタンの「もう一度受ける」で
+//     札より先に結果が分かってしまい、溜めが見せかけになるため。描いたときに低い音 revealFail を1回だけ鳴らす
+//   長さは Dopa.ui.timing の場面 reveal（CSS へは --fx-reveal。溜めの割合は CSS の keyframes）。動きを減らす設定・setScale(0) では 0 で、
+//   演出を出さない（音は描いたときに1回）。止まる画面：演出の途中で主ボタンを押すと、演出を終えた見た目にして data-fx を外すだけ
+//   （画面は移らない。次の1回で進む。F6）。振動はしない
+//
 // 言葉は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 合否の数（総合と、合格に要る総合）は出さない（企画書 U9 の「ライン」と内部の点数に当たるため。17節「合否の演出」）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
@@ -56,9 +69,10 @@
 
     const word = config.career.proTest.resultLabels[result];
     const intro = result === 'exempt' ? 'プロテストは' : 'プロテストの結果';
+    const wordNode = el('span', { class: 'pt-stamp-word', 'data-result-label': '', 'data-nowrap': '', text: word });
     const stamp = el('div', { class: 'pt-stamp pt-stamp-' + result, 'data-result': result }, [
       el('span', { class: 'pt-stamp-lead', 'data-nowrap': '', text: intro }),
-      el('span', { class: 'pt-stamp-word', 'data-result-label': '', 'data-nowrap': '', text: word }),
+      wordNode,
     ]);
 
     const fact = (name, value, attrs) =>
@@ -71,7 +85,8 @@
     } else {
       facts.push(fact('受けた回数', c.attempts + '回目／' + c.maxAttempts + '回まで', { 'data-attempts': String(c.attempts), 'data-max-attempts': String(c.maxAttempts) }));
     }
-    const body = [stamp, el('div', { class: 'nt-facts', 'data-facts': '' }, facts)];
+    const factsNode = el('div', { class: 'nt-facts', 'data-facts': '' }, facts);
+    const body = [stamp, factsNode];
 
     const retry = game.find(data, (a) => a.type === 'answer' && a.yes === true);
     const giveUp = game.find(data, (a) => a.type === 'answer' && a.yes === false);
@@ -143,8 +158,64 @@
     wrap = n.wrap;
     n.wrap.setAttribute('data-protest-form', asking ? 'ask' : last ? 'last' : c.passed ? 'pass' : 'fail');
     const action = asking ? retry : next;
-    n.primary.addEventListener('click', () => go(action));
+
+    // 合否の演出（T-409）。合格（受けて合格・免除）だけ段 reveal。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
+    const fx = c.passed ? revealFx(n.wrap, stamp, wordNode, factsNode) : null;
+    const fxDraft = data.draft && data.draft.fx;
+    if (fx && fxDraft && fxDraft.stage === 'reveal') fx.show();
+    const stampSound = ui.parts.once(() => {
+      if (ui.sound) ui.sound.play(c.passed ? 'reveal' : 'revealFail');
+    });
+    // 札の言葉が出る動き（溜めのあと）が始まった時に鳴らす
+    wordNode.addEventListener('animationstart', (ev) => {
+      if (ev && ev.animationName === 'pt-fx-word') stampSound();
+    });
+
+    n.primary.addEventListener('click', () => {
+      // 止まる画面（F6）：演出の途中で押したら、演出を終えた見た目にするだけ（画面は移らない。次の1回で進む）
+      if (fx && fx.running()) {
+        fx.finish();
+        stampSound();
+        return;
+      }
+      go(action);
+    });
     root.appendChild(n.wrap);
+
+    // 動くのは、進行が描いた画面で、きっかけ proTestResult があるときだけ（F4。見本・「戻る」・描き直しでは動かない）
+    if (!fxDraft && game.cued(data, 'proTestResult')) {
+      const played = fx && fx.play(stampSound);
+      if (!played) stampSound();
+    }
+  }
+
+  // 合格の札が出る演出（T-409。段 reveal）。溜めの点（.pt-drum。data-fx-scene="reveal"）を札の言葉の場所に重ね、札の言葉と項目の表を
+  // 伏せる（data-fx-pending。見本で止めた見た目だけ。動くときは CSS の keyframes が溜めのあいだ伏せる）。終わったら外す（F3）
+  function revealFx(wrap, stamp, wordNode, factsNode) {
+    const el = ui.parts.el;
+    let drum = null;
+    return ui.parts.noticeFx(wrap, {
+      stage: 'reveal',
+      cssVar: '--fx-reveal',
+      enter: (frozen) => {
+        drum = el('span', { class: 'pt-drum', 'data-fx-scene': 'reveal', 'aria-hidden': 'true' }, [
+          el('span', { class: 'pt-drum-dot' }),
+          el('span', { class: 'pt-drum-dot' }),
+          el('span', { class: 'pt-drum-dot' }),
+        ]);
+        stamp.appendChild(drum);
+        if (frozen) {
+          wordNode.setAttribute('data-fx-pending', '');
+          factsNode.setAttribute('data-fx-pending', '');
+        }
+      },
+      leave: () => {
+        if (drum && drum.parentNode) drum.parentNode.removeChild(drum);
+        drum = null;
+        wordNode.removeAttribute('data-fx-pending');
+        factsNode.removeAttribute('data-fx-pending');
+      },
+    });
   }
 
   ui.addScreen('protest', {

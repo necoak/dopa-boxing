@@ -53,6 +53,14 @@
 //   （抽選の結果：genius か drawDone。序列の発表：announce。継承：inherit）。振動は足していない（KO勝ちと王座戦の勝利だけ。F7）
 //   演出のない描き方（動きを減らす設定・setScale(0)）でも、進行が描いた画面ではいちばん大事な1音（と振動）を描いたときに鳴らす
 //   （練習：いちばん格の大きい止まり方〔とゾーンに入った期は zone〕。試合：belt > defended > ko > 決着の音）
+//   --- T-409 で足した（知らせの演出（2）。dev-ui が決めた。M4 の記録で PM が docs/api.md 9節に書く）---
+//   doctorStop  ドクターストップの静かな演出の始め（screen-injury.js の段 doctorStop）。低く短い1音
+//   honor       勇退の花道の始め（screen-honor.js の段 honor）
+//   reveal      プロテストの合格（受けて合格・免除）の札が出る時（溜めのあと。screen-protest.js の段 reveal）
+//   revealFail  プロテストの不合格（溜めを置かない。進行が描いたときに1回）
+//   rise        昇格・ランキング・王座挑戦の声の札が上がる始め（screen-promote.js の段 rise）
+//   どれも、進行が描いた画面（きっかけのあるとき）で1回だけ。演出のない描き方（動きを減らす設定・setScale(0)）では描いたときに、
+//   演出の途中で押して終えたときは、まだ鳴らしていなければそのときに鳴らす。振動は足していない（KO勝ちと王座戦の勝利だけ。F7）
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -165,6 +173,36 @@
       { wave: 'sine', f: 494, at: 0.12, len: 0.8, vol: 0.11 },
       { wave: 'sine', f: 587, at: 0.24, len: 0.8, vol: 0.1 },
       { wave: 'triangle', f: 784, at: 0.36, len: 0.7, vol: 0.08 },
+    ],
+    // T-409（知らせの演出（2））
+    // ドクターストップ：低く短い1音（静かな演出。光らせず、振動しない。企画書9節）
+    doctorStop: [{ wave: 'sine', f: 110, to: 98, at: 0, len: 0.45, vol: 0.22 }],
+    // 勇退の花道：拍手のような雑音のふくらみと、やわらかい和音
+    honor: [
+      { noise: 2200, at: 0, len: 0.5, vol: 0.06 },
+      { noise: 1800, at: 0.18, len: 0.6, vol: 0.06 },
+      { wave: 'sine', f: 523, at: 0.1, len: 1.2, vol: 0.1 },
+      { wave: 'sine', f: 659, at: 0.22, len: 1.1, vol: 0.09 },
+      { wave: 'sine', f: 784, at: 0.34, len: 1.0, vol: 0.08 },
+    ],
+    // プロテストの合格の札が出る（溜めのあと。受けて合格・免除）
+    reveal: [
+      { noise: 900, at: 0, len: 0.06, vol: 0.16 },
+      { wave: 'square', f: 659, at: 0.02, len: 0.12, vol: 0.1 },
+      { wave: 'square', f: 988, at: 0.12, len: 0.4, vol: 0.1 },
+      { wave: 'square', f: 1319, at: 0.12, len: 0.4, vol: 0.06 },
+    ],
+    // プロテストの不合格（溜めを置かない。描いたときに低い2音）
+    revealFail: [
+      { wave: 'triangle', f: 247, at: 0, len: 0.18, vol: 0.16 },
+      { wave: 'triangle', f: 196, at: 0.16, len: 0.32, vol: 0.16 },
+    ],
+    // 昇格・ランキング・王座挑戦の声で、札が上がる（上がっていく分散和音）
+    rise: [
+      { wave: 'triangle', f: 392, at: 0, len: 0.12, vol: 0.14 },
+      { wave: 'triangle', f: 523, at: 0.09, len: 0.12, vol: 0.14 },
+      { wave: 'triangle', f: 659, at: 0.18, len: 0.12, vol: 0.14 },
+      { wave: 'square', f: 784, at: 0.27, len: 0.36, vol: 0.09 },
     ],
   };
 

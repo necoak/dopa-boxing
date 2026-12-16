@@ -8,6 +8,8 @@
 //   header(title, onBack)     画面の上の行（「戻る」と見出し）。onBack がなければ「戻る」を出さない
 //   confirmGroup(onArm)       2回押しの組（T-207 で screen-classchange.js から出した。ジム選択と階級の変更が使う）。下の説明
 //   notice(opts)              知らせの画面の形（T-212。見出し・中身・上の段・いちばん下の主ボタン）。下の説明
+//   noticeFx(wrap, opts)      知らせの画面の演出の進め方（T-409。止まる画面の1つの段）。下の説明
+//   once(fn)                  fn を1回だけ呼ぶ関数（T-409。演出の締めくくりの音を1回だけ鳴らす）
 //
 // 13px の目印（企画書 U6「ラベルと項目名は13px以上」。src/ui/selftest.js の「ラベルと項目名が13px以上（U6）」が読む）
 //   data-label を付けた要素と、その中で文字を持つ要素は、CSS の --fs-label（13px）以上にする。
@@ -119,5 +121,76 @@
     return table.none === undefined ? '' : table.none;
   }
 
-  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup, notice: notice, keyLabel: keyLabel };
+  // 知らせの画面の演出の進め方（T-409。docs/api.md 9節「演出（M4）」・docs/backlog.md M4 の F1〜F9。止まる画面の1つの段）。
+  // T-408 の継承の瞬間（screen-milestone.js の inheritFx）と同じ形を、ドクターストップ・勇退の花道・プロテスト・昇格で使う。
+  //   const fx = noticeFx(wrap, { stage, cssVar, enter(frozen), leave() })
+  //     stage  段の名前（data-fx の値。Dopa.ui.timing の場面の名前と同じ）
+  //     cssVar 長さを渡す CSS 変数の名前（'--fx-…'。CSS はこれで keyframes の長さを受ける）
+  //     enter  段の DOM を足す（frozen は見本〔draft.fx〕で止めて描くときに真、進行が動かすときに偽）。省略可
+  //     leave  enter で足したものを外す（演出のない描き方と同じ DOM に戻す。F3）。省略可
+  //   fx.show()      見本：段で止めた見た目にして data-fx を立てる（時間で動かない。K3）
+  //   fx.play(done)  進行が描いた画面：Dopa.ui.timing.wait(stage) のあいだ演出を見せ、終わったら finish() して done() を呼ぶ。
+  //                  長さが 0（動きを減らす設定・setScale(0)）なら何もせず false（演出を出さない）
+  //   fx.finish()    演出を終えた見た目にする（data-fx・data-fx-live・style を外す）。演出の途中で押したとき（F6）
+  //   fx.running()   演出の途中か
+  // 入れ物の style 属性は、演出のあいだだけ長さの CSS 変数を持つ（終わったら外す。もとの入れ物は style を持たない）
+  function noticeFx(wrap, opts) {
+    const o = opts || {};
+    let timer = null;
+    let running = false;
+    let entered = false;
+
+    function enter(frozen) {
+      if (entered) return;
+      entered = true;
+      if (typeof o.enter === 'function') o.enter(frozen);
+    }
+
+    function show() {
+      enter(true);
+      wrap.setAttribute('data-fx', o.stage);
+    }
+
+    function finish() {
+      if (timer !== null) global.clearTimeout(timer);
+      timer = null;
+      running = false;
+      if (entered && typeof o.leave === 'function') o.leave();
+      entered = false;
+      wrap.removeAttribute('data-fx');
+      wrap.removeAttribute('data-fx-live');
+      wrap.removeAttribute('style');
+    }
+
+    function play(done) {
+      const ms = ui.timing.wait(o.stage);
+      if (!(ms > 0)) return false;
+      running = true;
+      wrap.setAttribute('data-fx-live', '');
+      // style 属性の文字で渡す（演出が終わった DOM を、演出のない描き方と同じにするため。milestone・fight と同じ）
+      wrap.setAttribute('style', o.cssVar + ': ' + ms + 'ms');
+      enter(false);
+      wrap.setAttribute('data-fx', o.stage);
+      timer = global.setTimeout(() => {
+        timer = null;
+        if (!running || !wrap.isConnected) return;
+        finish();
+        if (typeof done === 'function') done();
+      }, ms);
+      return true;
+    }
+
+    return { show: show, play: play, finish: finish, running: () => running };
+  }
+
+  function once(fn) {
+    let called = false;
+    return function () {
+      if (called) return;
+      called = true;
+      fn();
+    };
+  }
+
+  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup, notice: notice, keyLabel: keyLabel, noticeFx: noticeFx, once: once };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

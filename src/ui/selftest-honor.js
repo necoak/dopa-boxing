@@ -12,6 +12,40 @@
     return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
   }
 
+  // 演出の段（data-fx）の共通の確かめ（T-409。F1・F3。milestone の継承の瞬間と同じ見方）：draft.fx のない見本と既定の状態には
+  // data-fx・data-fx-live・style がない。進行が描いた画面は data-fx が段の名前か、ない。draft.fx の見本は data-fx が段の名前のまま
+  // 立ち、動いていない（data-fx-live がない）。見本のときは null を返し、ほかは結果を返す
+  function fxStage(ctx, data, name) {
+    const wrap = ctx.root.querySelector('.nt');
+    if (!wrap) return { done: '画面の入れ物がありません' };
+    const fx = data.draft && data.draft.fx;
+    const stage = wrap.getAttribute('data-fx');
+    if (!fx) {
+      if (ui.game.live(data)) {
+        if (stage !== null && stage !== name) return { done: 'data-fx が知らない段 ' + stage };
+        return { done: { ok: true, detail: '進行が描いた画面（段 ' + (stage || 'なし') + '）' } };
+      }
+      if (stage !== null) return { done: 'draft.fx のない見本に data-fx="' + stage + '" があります' };
+      if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('style')) return { done: 'draft.fx のない見本が動いています' };
+      if (ctx.root.querySelector('[data-fx-scene], [data-fx-pending]')) return { done: 'draft.fx のない見本に演出の要素があります' };
+      return { done: { ok: true, detail: '演出なし' } };
+    }
+    if (fx.stage !== name) return { done: '知らない段 ' + fx.stage };
+    if (stage !== name) return { done: 'data-fx が ' + stage + '（draft.fx.stage は ' + name + '）' };
+    if (wrap.hasAttribute('data-fx-live')) return { done: '見本なのに動いています' };
+    return { wrap: wrap };
+  }
+
+  // 見えているか（visibility と opacity。祖先の opacity も見る）
+  function shown(node) {
+    if (!node) return false;
+    const cs = getComputedStyle(node);
+    if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+    for (let n = node; n && n.nodeType === 1; n = n.parentElement) if (parseFloat(getComputedStyle(n).opacity) < 0.99) return false;
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
   function resultOf() {
     const data = ui.game.current();
     return data && data.view && data.view.result ? data : null;
@@ -54,5 +88,24 @@
     if (primary.length !== 1 || primary[0].getAttribute('data-action') !== 'next') return '主ボタンが「次へ」ではありません';
     if (ctx.root.querySelector('[data-confirm]')) return '2回押しのボタンがあります';
     return { ok: true, detail: text(best) + '・' + text(rec) + '・' + text(def) + '・' + text(age) };
+  }, { screen: 'honor' });
+  // 勇退の花道（T-409）：見本 honor:walk は data-fx="honor" のまま止まり、花道（data-fx-scene="honor"）が中身の後ろにあり、
+  // 花道の文と引退の形が見え、通算の記録は前の半分（切り上げ）だけが見えて残りは伏せてある（場所は取ってある）
+  ui.registerSelfTest('勇退：花道の段（data-fx）が draft.fx のまま（T-409）', function (ctx) {
+    const data = resultOf();
+    if (!data) return '画面の状態（view.result）が読めません';
+    const r = fxStage(ctx, data, 'honor');
+    if (r.done) return r.done;
+    const scene = ctx.root.querySelector('[data-fx-scene="honor"]');
+    if (!scene) return '花道がありません';
+    if (getComputedStyle(scene).zIndex !== '-1') return '花道が中身の後ろにありません';
+    if (!shown(ctx.root.querySelector('[data-farewell]'))) return '花道の文が見えません';
+    if (!shown(ctx.root.querySelector('[data-ending-label]'))) return '引退の形が見えません';
+    const rows = Array.from(ctx.root.querySelectorAll('[data-facts] > .nt-fact'));
+    const want = Math.ceil(rows.length / 2);
+    const seen = rows.filter(shown).length;
+    if (seen !== want) return '見えている通算の記録が ' + seen + '行（' + rows.length + '行の前の半分は ' + want + '行）';
+    for (let i = 0; i < rows.length; i++) if (shown(rows[i]) !== i < want) return (i + 1) + '行目の出方が順になっていません';
+    return { ok: true, detail: '段 honor：通算の記録 ' + seen + '/' + rows.length + '行' };
   }, { screen: 'honor' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
