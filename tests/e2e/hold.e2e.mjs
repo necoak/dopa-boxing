@@ -35,6 +35,8 @@
 // (4) hold half reduced・hold half motion：押しっぱなしのあいだの待ち時間と演出の長さが半分（HOLD_RATE 0.5。D-107・D-108・D-114）。
 //     序列の発表 gymrank は半分にしない（D-117）。setScale で長めにして、1回押して離した期と押しっぱなしの期の、止まったリール・
 //     試合・序列の発表の出ていた長さを測る。timing.holdNames() と wait(name, { hold: true }) の値も見る
+// (4) hold half fight pro・defense・belt：演出が動く設定で押しっぱなしのあいだに描いた試合の、演出の長さ（round・ko・belt・defended）と
+//     出ていた長さが、wait(name, { hold: true }) から作った長さ（行の数と KO勝ち・王座戦の勝利・防衛の成功は node のエンジンの道から）
 // (5) は through.e2e.mjs（主ボタンを tap で押す通しのテスト。「スピン」1回ごとに spin の操作が1回、全体で押した回数と期の数が合う）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
@@ -49,6 +51,7 @@ const HOLD = {
   defense: { seed: 2, term: 21, spins: 2, stop: 'titlechoice', end: 23 },
   title: { seed: 2, term: 16, spins: 1, stop: 'fight:title', end: 17 },
   doctor: { seed: 35, term: 0, spins: 3, stop: 'injury:stop', end: 2 },
+  belt: { seed: 2, term: 19, spins: 1, stop: 'fight:title', end: 20 },
 };
 // 選んだわけ：
 // amateur：アマの期の最初（期0）から、試合6つと序列の発表2つを越えてプロテストで止まる（序列の発表を2回越える道のうちいちばん小さいシード）
@@ -60,6 +63,9 @@ const HOLD = {
 //   「王座に挑む試合で止まる道」の行。spin の数は最大1）。シード2は pro の道の続きで、昇格のあとの期16 で王座に挑む
 // doctor：ドクターストップ（重い怪我以上。injury のドクターストップの形）で止まる。序列の発表を越えて止まる道のうち、
 //   いちばん早く着くもの（シード35 の期0 から3期。search.mjs --hold の injury:stop の行）
+// belt：王座に挑む試合に勝つ（titleWon。ベルトの演出 belt）期で止まる。hold half fight belt で、押しっぱなしのあいだに描いた
+//   ベルトの演出の長さが半分かを測るため（e2e の引き継ぎの回で足した）。シード2 の主ボタンの道で、押しっぱなしで王座に挑む試合に
+//   着いて勝つ最初の期（title の期16 は負け）。pro・defense・title と同じシード
 
 const E = engine();
 const CONFIG = engineConfig();
@@ -89,14 +95,26 @@ const instrument = (browser) => browser.evaluate(() => {
     const r = show.apply(this, arguments);
     const v = data && data.view;
     const top = app.firstElementChild;
-    log.shown.push({
+    const entry = {
       name: name + (name === 'practice' && data && data.draft && data.draft.stopped ? ':stopped' : ''),
       at: performance.now(),
       term: v && v.boxer ? v.boxer.term : null,
       stop: !!(top && top.hasAttribute('data-stop')),
       zone: !!(data && (data.events || []).some((e) => e.type === 'zoneEnter')),
       holding: D.ui.game.holding(),
-    });
+      fx: name === 'fight' && !!(top && top.hasAttribute('data-fx-live')), // 試合の演出があるか（試合だけ見る）
+      fxEnd: null,
+    };
+    log.shown.push(entry);
+    // 試合の演出（data-fx-live）が終わった時（hold half fight が演出の長さを測る）
+    if (entry.fx) {
+      const mo = new MutationObserver(() => {
+        if (top.hasAttribute('data-fx-live') && top.isConnected) return;
+        entry.fxEnd = performance.now();
+        mo.disconnect();
+      });
+      mo.observe(top, { attributes: true, attributeFilter: ['data-fx-live'] });
+    }
     return r;
   };
   const act = D.ui.game.act;
@@ -548,6 +566,94 @@ for (const mode of ['reduced', 'motion']) {
     expect.soft({ oneStopped: has(false, 'practice:stopped'), oneFight: has(false, 'fight'), holdStopped: has(true, 'practice:stopped'), holdFight: has(true, 'fight'), holdGymrank: has(true, 'gymrank') }, `${where}：測った画面`).toEqual({
       oneStopped: true, oneFight: true, holdStopped: true, holdFight: true, holdGymrank: true,
     });
+    expect.soft([...end.problems, ...net]).toEqual([]);
+  });
+}
+
+// ---- (4) 試合の演出の長さも、押しっぱなしのあいだは半分（round・ko・belt・defended。D-108・D-114） ----
+// hold half reduced・motion はアマの大会（演出がない）なので、試合の演出の長さはここで測る（e2e の引き継ぎの回で足した）。
+// 演出が動く設定・倍率1。期 term の「スピン」から押しっぱなしにして、描いた試合ごとに、演出の長さ（描いてから data-fx-live が
+// 外れるまで）と、出ていた長さ（次の画面を描くまで。止まる試合を除く）を測る。待つはずの長さは node のエンジンの道から作る：
+// 行の数 × round ＋ KO勝ち（config.fight.results の ko が真で outcome が win。E34）なら ko ＋ 王座戦の勝利（titleWon）なら belt・
+// 防衛の成功（titleDefended）なら defended。どれも wait(name, { hold: true }) の値。出ていた長さは、それに wait('fight', { hold: true })
+const KO_WIN = new Set(CONFIG.fight.results.filter((r) => r.ko === true && r.outcome === 'win').map((r) => r.key));
+
+// 押しっぱなしの道で描く試合（node のエンジンで、holdFrom と同じ歩き方）
+function fightsOf(key) {
+  const h = HOLD[key];
+  let st = termState(E, h.seed, h.term).state;
+  const out = [];
+  for (let i = 0; i < h.spins; i += 1) {
+    const r = E.apply(st, E.actions(st).find((a) => a.type === 'spin'));
+    st = r.state;
+    const started = r.events.find((e) => e.type === 'fightStarted');
+    if (started) {
+      const res = r.events.find((e) => e.type === 'fightResult');
+      out.push({
+        term: E.view(st).boxer.term,
+        kind: started.kind,
+        rows: r.events.filter((e) => e.type === 'fightRound').length,
+        ko: !!res && KO_WIN.has(res.result),
+        belt: r.events.some((e) => e.type === 'titleWon'),
+        defended: r.events.some((e) => e.type === 'titleDefended'),
+      });
+    }
+    if (st.phase === 'rankAnnounce') st = E.apply(st, E.actions(st).find((a) => a.type === 'next')).state;
+  }
+  return out;
+}
+
+for (const key of ['pro', 'defense', 'belt']) {
+  test(`hold half fight ${key}`, { timeout: 240_000 }, async ({ app, browser }) => {
+    const net = await guard(browser);
+    await browser.emulateMedia({ reducedMotion: 'no-preference' });
+    const p = plan(key);
+    expect(p.ok, p.why).toBe(true);
+    const fights = fightsOf(key);
+    await openAt(app, browser, key, 1);
+    const w = await browser.evaluate(() => {
+      const T = globalThis.Dopa.ui.timing;
+      return Object.fromEntries(['round', 'ko', 'belt', 'defended', 'fight'].map((n) => [n, { normal: T.wait(n), hold: T.wait(n, { hold: true }) }]));
+    });
+    for (const n of ['round', 'ko', 'belt', 'defended', 'fight']) {
+      expect.soft(w[n].hold > 0 && w[n].hold === w[n].normal * 0.5, `演出が動く設定で wait('${n}', { hold: true }) ${w[n].hold}ms が wait('${n}') ${w[n].normal}ms の半分`).toBe(true);
+    }
+    await pressSpin(browser);
+    const end = await untilStill(browser);
+    // 止まる試合（王座に挑む試合）は、演出の途中でも行の出る間隔のあいだ #app が変わらず「止まった」と読めるので、演出が終わるまで待つ
+    await until(browser, () => window.__hold.shown.every((s) => !s.fx || s.fxEnd !== null), 15_000);
+    await browser.mouse.up();
+    const log = await logOf(browser);
+    const names = log.shown.map((s) => s.name);
+    const where = `シード ${HOLD[key].seed} の期 ${HOLD[key].term} から押しっぱなし（演出が動く設定。${names.join(' → ')}）`;
+    expect.soft(!!end.timeout, `${where}：止まらない`).toBe(false);
+    expect.soft(names, `${where}：描いた画面の並び`).toEqual(p.screens);
+    const shown = log.shown.map((s, i) => ({ ...s, i })).filter((s) => s.name === 'fight');
+    expect.soft(shown.length, `${where}：描いた試合の数`).toBe(fights.length);
+    const rows = [];
+    const bad = [];
+    fights.forEach((f, k) => {
+      const s = shown[k];
+      if (!s) return;
+      const fxWant = f.rows * w.round.hold + (f.ko ? w.ko.hold : 0) + (f.belt ? w.belt.hold : 0) + (f.defended ? w.defended.hold : 0);
+      const fxMs = s.fxEnd === null ? null : Math.round(s.fxEnd - s.at);
+      const next = log.shown[s.i + 1];
+      const stay = next ? Math.round(next.at - s.at) : null;
+      const stayWant = fxWant + w.fight.hold;
+      rows.push(`期 ${f.term} ${f.kind}${f.ko ? '・KO勝ち' : ''}${f.belt ? '・belt' : ''}${f.defended ? '・defended' : ''} ${f.rows}行：演出 ${fxMs}ms/${fxWant}ms、出ていた ${stay ?? '—'}ms/${s.stop ? '止まる' : stayWant}ms`);
+      if (!s.holding) bad.push(`期 ${f.term} の試合を、押しっぱなしでないときに描いた`);
+      if (!s.fx) bad.push(`期 ${f.term} の試合に演出がない（data-fx-live）`);
+      if (fxMs === null || fxMs < fxWant - 50 || fxMs > fxWant + LATE_MS) bad.push(`期 ${f.term} の試合の演出が ${fxMs}ms（${fxWant}ms から +${LATE_MS}ms のはず）`);
+      if (s.stop) {
+        if (next) bad.push(`期 ${f.term} の王座に挑む試合のあとに ${next.name} を描いた`);
+      } else if (stay === null || stay < stayWant - 50 || stay > stayWant + LATE_MS) {
+        bad.push(`期 ${f.term} の試合が ${stay}ms 出ていた（${stayWant}ms から +${LATE_MS}ms のはず）`);
+      }
+    });
+    expect.soft(bad, `${where}（${rows.join('、')}）`).toEqual([]);
+    // 確かめになっているか：測った試合に、行・KO勝ちの光・ベルト・防衛の演出のどれがあるか
+    const has = { pro: { ko: true }, defense: { ko: true, defended: true }, belt: { belt: true } }[key];
+    for (const [k, v] of Object.entries(has)) expect.soft(fights.some((f) => f[k]) === v, `${where}：道に ${k} の試合がない（表 HOLD.${key} を選び直す）`).toBe(true);
     expect.soft([...end.problems, ...net]).toEqual([]);
   });
 }

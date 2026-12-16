@@ -191,7 +191,21 @@ async function settle(browser) {
 // 押して、#app が描き変わってから落ち着くまで待つ。描き変わらなければ changed: false。
 // before は直前に read で読んだもの（ページの中の控え window.__dopaSeen と同じ #app）
 async function press(browser, selector, before) {
+  // T-404（e2e の引き継ぎの回で足した）：「スピン」は押し始め（pointerdown）で回り、指を離す（pointerup）までは押しっぱなし。
+  // 待ち時間0（setScale(0)）のまま tap すると、pointerdown から pointerup までの数十ms（WebKit で 10〜45ms を測った）のあいだに
+  // 待ち時間0の止まったリール・試合が進み切り、次の期の練習で押しっぱなしとして続けて回ることがある（全部を回したときの WebKit で
+  // through 4件。1回だけ回したときは出ない）。実際の遊びでは、指を離すのは押しっぱなしの止まったリールの待ち時間（倍率1で300ms 以上）
+  // より早い。だから「スピン」を押すあいだだけ倍率を 1 にして、指を離してから元の倍率に戻す（その期の止まったリールだけが本来の
+  // 待ち時間で進む）。確かめること（1回押して spin 1回、押した回数と期の数）は変えない
+  const spin = before.screen === 'practice' && before.step === 'ready' && before.primary === 'spin';
+  const k = spin ? await browser.evaluate(() => {
+    const T = globalThis.Dopa.ui.timing;
+    const was = T.scale();
+    if (was < 1) T.setScale(1);
+    return was;
+  }) : 1;
   await browser.locator(selector).tap();
+  if (k < 1) await browser.evaluate((n) => globalThis.Dopa.ui.timing.setScale(n), k);
   const r = await waitInPage(browser, true);
   const now = await read(browser);
   return { ...now, changed: r !== 'unchanged' && now.html !== before.html, timeout: r === 'timeout' };
