@@ -54,8 +54,10 @@
 //     進行が飲む（game.grip。1回押して離すのは今と同じ1期。二重に回らない）。キーボードとプログラムの click() は click で回す
 //   - 押しっぱなし（T-404。docs/api.md 9節「押しっぱなし」）：進行が描いた練習で押し始めたら、game.holding() が真のあいだ、
 //     止まったリール → 試合（王座に挑むもの以外）→ 序列の発表 → 次の期の練習、とタップなしで進み、次の期の練習に着いたら
-//     描き終えてから続けて回す（data-auto を立てる）。待ち時間 practice とリールの演出 zone・reels の長さは
-//     timing.wait(name, { hold: game.holding() })（半分にする場面は timing の HOLD_SCENES が決める）。止まる局面と王座に挑む試合では
+//     描き終えてから続けて回す（data-auto を立てる。このスピンは draft に auto を付ける）。止まったリールの待ち時間 practice と
+//     リールの演出 zone・reels の長さは timing.wait(name, { hold: game.reelHold(data) })：半分にするのは続けて回した期（draft.auto）
+//     だけで、押し始め（pointerdown）で回した期は指を押したままでも元の長さ（D-118。動きを減らす設定でも同じ。半分にする場面は
+//     timing の HOLD_SCENES が決める）。その期の試合・序列の発表は、描く時点の holding() で決める。止まる局面と王座に挑む試合では
 //     進行が止める。離すと、いまの期の寄り道は今のまま続き、次の期の練習は「スピン」の前で止まる。?screen= の見本では始めない（K3）
 //   - 「自分でやめる」（T-209）：1回目で構える（data-armed。文字が「本当にやめる」に替わる。幅と高さは変えない）。
 //     構えたままもう一度押すと game.act(data, quit) で引退し、結果カード（T-215 までは「準備中」）へ進む。
@@ -665,13 +667,15 @@
     }
 
     // 進行が描いた画面の演出。長さが 0（動きを減らす設定・setScale(0)）なら演出を出さずに false。
-    // cue（省略可）は区切りごとに呼ぶ（T-403 の音）：ゾーンに入る光で cue('zone')、リールが1本止まるたびに cue('stop', そのリールのキー）
-    function play(zoneFirst, done, cue) {
+    // cue（省略可）は区切りごとに呼ぶ（T-403 の音）：ゾーンに入る光で cue('zone')、リールが1本止まるたびに cue('stop', そのリールのキー）。
+    // hold（T-404・D-118）：長さに HOLD_RATE をかけるか（呼ぶ側が game.reelHold(data) で決める）
+    function play(zoneFirst, done, cue, hold) {
       const say = (what, key) => {
         if (typeof cue === 'function') cue(what, key);
       };
-      // 押しっぱなし（T-404）のあいだは、演出の長さにも HOLD_RATE（かける場面は timing が決める）
-      const opts = { hold: ui.game.holding() };
+      // 押しっぱなしで続けて回した期（draft.auto。T-404・D-118）は、演出の長さにも HOLD_RATE（かける場面は timing が決める）。
+      // 押し始めで回した期は、指を押したままでも元の長さ
+      const opts = { hold: hold === true };
       const zoneMs = zoneFirst ? ui.timing.wait('zone', opts) : 0;
       const reelsMs = ui.timing.wait('reels', opts);
       if (!keys.length || (zoneMs <= 0 && reelsMs <= 0)) return false;
@@ -855,12 +859,14 @@
       else game.proceed(data);
     }
 
-    // スピン（1回だけ。rejected なら押し直せる）。押したときの音 spin（T-403。鳴らすかは Dopa.ui.sound が決める）
-    function spinNow() {
+    // スピン（1回だけ。rejected なら押し直せる）。押したときの音 spin（T-403。鳴らすかは Dopa.ui.sound が決める）。
+    // auto（押しっぱなしで続けて回した。T-404・D-118）なら、止まったリールの draft に auto を付ける（その期から半分にする）
+    function spinNow(auto) {
       if (done || !action || !wrap.isConnected) return;
       done = true;
       sound('spin');
-      const res = game.act(data, action, { screen: 'practice', draft: { stopped: true } });
+      const draft = auto === true ? { stopped: true, auto: true } : { stopped: true };
+      const res = game.act(data, action, { screen: 'practice', draft: draft });
       if (!res.ok) done = false;
     }
 
@@ -872,9 +878,9 @@
         if (ev && ev.pointerType === 'mouse' && ev.button !== 0) return;
         if (done || !action || !wrap.isConnected) return;
         game.grip(ev, primary, game.live(data));
-        spinNow();
+        spinNow(false);
       });
-      primary.addEventListener('click', spinNow);
+      primary.addEventListener('click', () => spinNow(false));
     }
     root.appendChild(wrap);
     fitToScreen(wrap);
@@ -883,7 +889,7 @@
     if (!stopped && action && game.live(data) && game.holding()) {
       wrap.setAttribute('data-auto', '');
       Promise.resolve().then(() => {
-        if (game.holding() && wrap.isConnected) spinNow();
+        if (game.holding() && wrap.isConnected) spinNow(true);
         else wrap.removeAttribute('data-auto');
       });
     }
@@ -894,12 +900,12 @@
       wrap.setAttribute('data-auto', '');
       const startWait = () => {
         if (done || !wrap.isConnected || !wrap.hasAttribute('data-auto')) return;
-        cancel = ui.timing.after('practice', afterStop, { hold: game.holding() });
+        cancel = ui.timing.after('practice', afterStop, { hold: game.reelHold(data) });
       };
       const zoneIn = !!eventOf(data.events, 'zoneEnter');
       // 音（T-403）：演出の区切りで鳴らす（ゾーンに入る光で zone、リールが1本止まるたびに、その止まり方の格の音）
       const cue = (what, key) => sound(what === 'zone' ? 'zone' : REEL_SOUNDS[stopKind(config, spin.reels[key].tier)]);
-      const played = !fxDraft && fx && fx.play(zoneIn, startWait, cue);
+      const played = !fxDraft && fx && fx.play(zoneIn, startWait, cue, game.reelHold(data));
       // 演出のない描き方（動きを減らす設定・setScale(0)）は、描いたときに1回：いちばん格の大きい止まり方の音（とゾーンに入った期は zone）
       if (!played && !fxDraft && fx && fx.keys.length) {
         if (zoneIn) sound('zone');

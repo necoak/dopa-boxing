@@ -5335,6 +5335,8 @@ ui.parts = { el: el, label: label, backButton: backButton, header: header, confi
 
 
 
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -6210,6 +6212,14 @@ trace: () => records.map((r) => ({ type: r.type, name: r.name, result: r.result 
 
 
 
+
+
+
+
+
+
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -6347,6 +6357,11 @@ return data;
 
 function holding() {
 return !!hold && !hold.halted;
+}
+
+
+function reelHold(data) {
+return !!(data && data.draft && data.draft.auto) && holding();
 }
 
 
@@ -6707,6 +6722,7 @@ current: () => last,
 live: (data) => !!data && typeof data === 'object' && moved.has(data),
 memo: memo,
 holding: holding,
+reelHold: reelHold,
 grip: grip,
 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -9377,6 +9393,8 @@ render: render,
 
 
 
+
+
 (function (global) {
 const Dopa = (global.Dopa = global.Dopa || {});
 const ui = (Dopa.ui = Dopa.ui || {});
@@ -9948,12 +9966,14 @@ wrap.removeAttribute('style');
 
 
 
-function play(zoneFirst, done, cue) {
+
+function play(zoneFirst, done, cue, hold) {
 const say = (what, key) => {
 if (typeof cue === 'function') cue(what, key);
 };
 
-const opts = { hold: ui.game.holding() };
+
+const opts = { hold: hold === true };
 const zoneMs = zoneFirst ? ui.timing.wait('zone', opts) : 0;
 const reelsMs = ui.timing.wait('reels', opts);
 if (!keys.length || (zoneMs <= 0 && reelsMs <= 0)) return false;
@@ -10138,11 +10158,13 @@ else game.proceed(data);
 }
 
 
-function spinNow() {
+
+function spinNow(auto) {
 if (done || !action || !wrap.isConnected) return;
 done = true;
 sound('spin');
-const res = game.act(data, action, { screen: 'practice', draft: { stopped: true } });
+const draft = auto === true ? { stopped: true, auto: true } : { stopped: true };
+const res = game.act(data, action, { screen: 'practice', draft: draft });
 if (!res.ok) done = false;
 }
 
@@ -10154,9 +10176,9 @@ primary.addEventListener('pointerdown', (ev) => {
 if (ev && ev.pointerType === 'mouse' && ev.button !== 0) return;
 if (done || !action || !wrap.isConnected) return;
 game.grip(ev, primary, game.live(data));
-spinNow();
+spinNow(false);
 });
-primary.addEventListener('click', spinNow);
+primary.addEventListener('click', () => spinNow(false));
 }
 root.appendChild(wrap);
 fitToScreen(wrap);
@@ -10165,7 +10187,7 @@ fitToScreen(wrap);
 if (!stopped && action && game.live(data) && game.holding()) {
 wrap.setAttribute('data-auto', '');
 Promise.resolve().then(() => {
-if (game.holding() && wrap.isConnected) spinNow();
+if (game.holding() && wrap.isConnected) spinNow(true);
 else wrap.removeAttribute('data-auto');
 });
 }
@@ -10176,12 +10198,12 @@ if (stopped && game.live(data) && !wrap.hasAttribute('data-detail-open')) {
 wrap.setAttribute('data-auto', '');
 const startWait = () => {
 if (done || !wrap.isConnected || !wrap.hasAttribute('data-auto')) return;
-cancel = ui.timing.after('practice', afterStop, { hold: game.holding() });
+cancel = ui.timing.after('practice', afterStop, { hold: game.reelHold(data) });
 };
 const zoneIn = !!eventOf(data.events, 'zoneEnter');
 
 const cue = (what, key) => sound(what === 'zone' ? 'zone' : REEL_SOUNDS[stopKind(config, spin.reels[key].tier)]);
-const played = !fxDraft && fx && fx.play(zoneIn, startWait, cue);
+const played = !fxDraft && fx && fx.play(zoneIn, startWait, cue, game.reelHold(data));
 
 if (!played && !fxDraft && fx && fx.keys.length) {
 if (zoneIn) sound('zone');

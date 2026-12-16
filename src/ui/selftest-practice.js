@@ -321,6 +321,11 @@
     if (select !== 'none') return 'user-select が ' + select;
     if (typeof ui.game.holding !== 'function') return 'game.holding がありません';
     if (ctx.params && ctx.params.screen === 'practice' && ui.game.holding()) return '直接開いたのに押しっぱなしになっています';
+    // 止まったリールの長さに半分をかけるのは、続けて回した期（draft.auto）で押しっぱなしのときだけ（D-118）。見本は draft.auto を持たない
+    if (typeof ui.game.reelHold !== 'function') return 'game.reelHold がありません';
+    const data = dataOf();
+    if (data && data.draft && data.draft.auto && ctx.params && ctx.params.screen === 'practice') return '見本が続けて回した期（draft.auto）になっています';
+    if (ctx.params && ctx.params.screen === 'practice' && ui.game.reelHold(data)) return '直接開いたのに止まったリールに半分をかけます';
     return { ok: true, detail: 'touch-action none・user-select none・押しっぱなしの倍率 ' + ui.timing.HOLD_RATE + '（' + ui.timing.holdNames().join('・') + '）' };
   }, { screen: 'practice' });
 

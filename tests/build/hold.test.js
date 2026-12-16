@@ -7,6 +7,8 @@
 // - Dopa.ui.game.grip(ev, node, on)：on が真なら holding() が真。その押しの pointerup・pointercancel（window でも、押した node でも）、
 //   touchend、指が押し始めの枠の外へ出る、blur、ページが隠れる で終わる。ほかの指（pointerId が違う）では終わらない
 // - grip のあとは、次の pointerdown・keydown まで、本物の click（isTrusted）を1回だけ飲む。プログラムの click は飲まない
+// - Dopa.ui.game.reelHold(data)（D-118）：練習の止まったリールの reels・zone・practice に半分をかけるのは、続けて回した期
+//   （draft.auto）で押しっぱなしのときだけ。押し始め（pointerdown）で回した期は、指を押したままでも元の長さ
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -216,5 +218,38 @@ test('T-404：grip のあとは本物の click を1回だけ飲む（次の poin
   assert.ok(menu.prevented && select.prevented, '押しっぱなしのあいだの長押しのメニュー・文字の選択');
   fire('pointerup', { pointerId: 7 });
   assert.equal(fire('contextmenu', click(true)).prevented, false, '離したあとも長押しのメニューを止めた');
+  assert.deepEqual(errors, []);
+});
+
+test('T-404・D-118：reelHold(data) は、続けて回した期（draft.auto）で押しっぱなしのときだけ真。押し始めで回した期は押したままでも偽', () => {
+  const { Dopa, errors, fire } = load();
+  const g = Dopa.ui.game;
+  const t = Dopa.ui.timing;
+  const first = { draft: { stopped: true } }; // 押し始め（pointerdown）で回した期の止まったリール
+  const auto = { draft: { stopped: true, auto: true } }; // 押しっぱなしで次の期の練習に着いて、タップなしで続けて回した期
+  // 押す前は、どちらも偽
+  assert.equal(g.reelHold(first), false);
+  assert.equal(g.reelHold(auto), false, '押していないのに続けて回した期で真');
+  // 押しっぱなし（holding() が真）でも、押し始めで回した期は偽。続けて回した期は真
+  g.grip(down(11), fakeNode(), true);
+  assert.equal(g.holding(), true);
+  assert.equal(g.reelHold(first), false, '押し始めで回した期に半分をかけた（1回押して離すのと同じ長さのはず）');
+  assert.equal(g.reelHold(auto), true, '続けて回した期に半分をかけない');
+  for (const k of [1, 2]) {
+    t.setScale(k);
+    for (const name of ['reels', 'zone', 'practice']) {
+      assert.equal(t.wait(name, { hold: g.reelHold(first) }), t.wait(name), name + '：押し始めの期は元の長さ（倍率 ' + k + '）');
+      assert.equal(t.wait(name, { hold: g.reelHold(auto) }), t.wait(name) * t.HOLD_RATE, name + '：続けて回した期は半分（倍率 ' + k + '）');
+    }
+  }
+  t.setScale(1);
+  // 離したら、続けて回した期でも偽（離した時点のあとに数える待ち時間は元の長さ）
+  fire('pointerup', { pointerId: 11 });
+  assert.equal(g.reelHold(auto), false, '離したのに半分をかけた');
+  // data や draft がなくても例外を出さない
+  g.grip(down(12), fakeNode(), true);
+  assert.equal(g.reelHold(null), false);
+  assert.equal(g.reelHold({}), false);
+  fire('pointerup', { pointerId: 12 });
   assert.deepEqual(errors, []);
 });

@@ -24,7 +24,8 @@
 //                                   rejected が返ったら画面を変えずに { ok: false, reason } を返す（例外も console.error も出さない）。
 //                                   opts（省略可。T-208）：{ screen, draft }。screen があれば、返った局面の画面ではなくその画面に描く
 //                                   （練習の「止まったリール」：スピンのあと、局面が何であっても先に practice で結果を見せる）。
-//                                   draft があれば、描く data に data.draft として足す（practice は { stopped: true }）
+//                                   draft があれば、描く data に data.draft として足す（practice は { stopped: true }。押しっぱなしで
+//                                   続けて回した期は { stopped: true, auto: true }。T-404・D-118）
 //   Dopa.ui.game.proceed(data, opts) data の状態とイベントのまま、その局面の画面へ移る（T-208。act の opts.screen で寄り道した
 //                                   画面から、本来の局面の画面へ進む。エンジンの操作はかけない。新しい data は draft を持たない）
 //   Dopa.ui.game.find(data, test)   data.actions から test(action) に合う操作を1つ探す（なければ null）
@@ -57,6 +58,9 @@
 //   Dopa.ui.game.live(data)         進行が画面を移して描いた data か（act・begin で来た画面。T-207）。?screen= で直接開いた
 //                                   画面の data と見本は false。タップなしで次へ進む画面（gymrank）は、これが真のときだけ進む（K3）
 //   Dopa.ui.game.holding()          練習の「スピン」が押しっぱなしになっているか（T-404。下の「押しっぱなし」）
+//   Dopa.ui.game.reelHold(data)     練習の止まったリールの演出（reels・zone）と待ち時間 practice に HOLD_RATE をかけるか（T-404・D-118）。
+//                                   data.draft.auto（押しっぱなしで次の期の練習に着いて、タップなしで続けて回した期）が真で、いま
+//                                   holding() のときだけ真。押し始め（pointerdown）で回した期は、指を押したままでも偽（元の長さ）
 //   Dopa.ui.game.grip(ev, node, on) 練習の「スピン」の押し始め（pointerdown）で呼ぶ（T-404）。この押しの click を飲む印を立て、
 //                                   on が真なら押しっぱなしを始める（node はその「スピン」。指が離れたかを node と window で見る）
 //   Dopa.ui.game.memo(name)         画面だけが持つ入力の控え（name ごとの素のオブジェクト。T-204）。
@@ -83,6 +87,10 @@
 // - 止まる：go で描いた画面が、押しっぱなしの道（HOLD_SCREENS：practice・fight・gymrank）にないとき、または画面の入れ物
 //   （#app の直下）に data-stop が立っているとき（王座に挑む試合）、押しっぱなしを止める（halted。holding() は偽。指を離すまで
 //   止まったまま。もう一度押すまで、次の期の練習で回らない）。王座に挑む試合は、描くあいだ（演出の長さを聞くとき）は holding() が真
+// - 半分にするのは、続けて回した期から（D-118）：押し始め（pointerdown）で回した期の止まったリールは、指を押したままでも、
+//   リールの演出（reels・zone）と待ち時間 practice を元の長さにする（1回押して離すのは今と同じ1期。動きを減らす設定でも同じ）。
+//   練習の画面は、続けて回した期のスピンに draft.auto を付け、止まったリールの長さを reelHold(data) で聞く。その期の試合・
+//   序列の発表など後の場面は、描く時点の holding() で決める（1回押しなら、その時点では離れている）
 // - 離す：その押しの pointerup・pointercancel（window と押した node の両方で見る。押した node が画面から外れても、
 //   iPhone などはその node にだけ届くことがあるため。touchend・touchcancel も同じ）、指が押し始めの「スピン」の枠の外へ出る、
 //   ページが隠れる（visibilitychange）・フォーカスを失う（blur）、begin・toTitle・openOutside で、押しっぱなしは終わる
@@ -234,6 +242,11 @@
 
   function holding() {
     return !!hold && !hold.halted;
+  }
+
+  // 止まったリールの長さに HOLD_RATE をかけるか（D-118）：続けて回した期（draft.auto）で、いま押しっぱなしのときだけ
+  function reelHold(data) {
+    return !!(data && data.draft && data.draft.auto) && holding();
   }
 
   // 描いた画面が押しっぱなしの道にない（止まる局面）か、王座に挑む試合（入れ物の data-stop）なら止める
@@ -594,6 +607,7 @@
     live: (data) => !!data && typeof data === 'object' && moved.has(data),
     memo: memo,
     holding: holding,
+    reelHold: reelHold,
     grip: grip,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

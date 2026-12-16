@@ -39,6 +39,8 @@
 // 押しっぱなし（T-404。docs/api.md 9節「押しっぱなし」。D-100 (4)・D-107・D-108・D-114）：「スピン」を押し続けているあいだ、
 // 呼ぶ側は wait(name, { hold: Dopa.ui.game.holding() }) で長さを聞く。HOLD_RATE をかけるかは、ここの HOLD_SCENES だけで決める
 // （押しっぱなしの道の待ち時間 practice・fight と、同じ道の演出 reels・zone・round・ko・belt・defended）。
+// ただし練習の止まったリール（reels・zone・practice）は、続けて回した期だけ hold を渡す（Dopa.ui.game.reelHold(data)。D-118：
+// 押し始めで回した期は、指を押したままでも元の長さ）。
 // 序列の発表 gymrank は読む文があるので、押しっぱなしでも半分にしない（動きを減らす設定で短くしないのと同じ考え）。
 // 倍率（setScale）と動きを減らす設定の値には、そのうえで HOLD_RATE をかける（0 は 0 のまま）
 //
