@@ -347,21 +347,23 @@
   // ---- 選手作成（抽選の結果）created（T-204）----
   // シードは node で探した（docs/backlog.md M2 の申し送り：バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）
   // 特殊能力のない選手（天才型でない、特殊能力もマイナス能力もない）
-  define('created', null, {
+  const CREATED_PLAIN = {
     seed: 1,
     mode: 'normal',
     steps: [{ type: 'createBoxer', style: 'fighter' }],
     until: { phase: 'created' },
     expect: (view) => (!view.boxer.genius && view.perks.length === 0) || '天才型か、特殊能力があります',
-  });
+  };
+  define('created', null, CREATED_PLAIN);
   // 天才型（レアの特殊能力1つ）
-  define('created', 'genius', {
+  const CREATED_GENIUS = {
     seed: 266,
     mode: 'normal',
     steps: [{ type: 'createBoxer', style: 'boxer' }],
     until: { phase: 'created' },
     expect: (view) => (view.boxer.genius && view.perks.length === 1 && view.perks[0].kind === 'rare') || '天才型でないか、レアの特殊能力1つではありません',
-  });
+  };
+  define('created', 'genius', CREATED_GENIUS);
   // 8文字の名前で、通常の特殊能力とマイナス能力を両方持つ（いちばん文字が多い状態。スタイル名も最長）
   define('created', 'perks', {
     seed: 14,
@@ -377,6 +379,11 @@
       return true;
     },
   });
+  // 抽選の演出の途中（T-408。書き付けの draft.fx で止めた見た目。時間で動かない。K3）。
+  // drawing：created（既定）と同じ選手の段 draw。出た項目は6つ（身長・リーチ・適性階級と、能力の上の3つ。残りの能力と総合はまだ）
+  define('created', 'drawing', Object.assign({}, CREATED_PLAIN, { draft: { fx: { stage: 'draw', step: 6 } } }));
+  // genius-gold：created:genius と同じ天才型の選手の段 genius（項目が出そろい、「天才型」の札が金色に光る）
+  define('created', 'genius-gold', Object.assign({}, CREATED_GENIUS, { draft: { fx: { stage: 'genius' } } }));
 
   // ---- 階級選択 weight・階級の変更 classchange（T-205）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
@@ -650,6 +657,15 @@
     steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'rich' }]),
     until: { phase: 'rankAnnounce' },
     expect: rankIs('buried'),
+  });
+  // 立場の札が出る途中（T-408。段 announce。gymrank〔既定〕と同じ選手の、町ジムのエース）
+  define('gymrank', 'announce', {
+    seed: GYM_TOWN_RICH.seed,
+    mode: 'normal',
+    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'town' }]),
+    until: { phase: 'rankAnnounce' },
+    draft: { fx: { stage: 'announce' } },
+    expect: rankIs('ace'),
   });
 
   // ---- 練習 practice（T-208）----
@@ -1024,7 +1040,7 @@
     (c.at === 'proTestPass' && !!c.growthType && milestoneCount(c) === 1) || 'プロテスト合格の成長型の判明だけではありません', 30));
   // 3件以上（いちばん多い見本）：先輩を3人連れた選手（seniors:three と同じ保存5人の、1・2・3人目）が出稽古ジムに入り、
   // プロテスト合格の節目で、克服・開眼・継承（2人から）・成長型の判明の5件がそろった（シード142・ライト級）
-  define('milestone', 'many', {
+  const MILESTONE_MANY = {
     seed: 142,
     mode: 'normal',
     saved: () => seniorRecords(5),
@@ -1045,7 +1061,11 @@
       if (milestoneCount(c) < 3) return '件数が ' + milestoneCount(c);
       return true;
     },
-  });
+  };
+  define('milestone', 'many', MILESTONE_MANY);
+  // 継承の瞬間（T-408。段 inherit）：milestone:many と同じ節目。先輩2人から1つずつ受け継いだところに、
+  // 先輩の名前と顔、受け継いだ特殊能力の重ねが出ている（書き付けの draft.fx で止めた見た目。K3）
+  define('milestone', 'inherit', Object.assign({}, MILESTONE_MANY, { draft: { fx: { stage: 'inherit' } } }));
 
   // ---- 知らせ（2）：怪我の知らせ injury・移籍の話 transfer（T-213）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。

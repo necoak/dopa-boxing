@@ -43,6 +43,14 @@
 //   belt       王座戦の勝利のベルトの場面（T-407 の段 belt）。あわせて振動 'title'
 //   defended   防衛の成功の場面（T-407 の段 defended）
 //   toggle     タイトルの「音と振動」を「あり」にしたとき（鳴ることを確かめられるように）
+//   --- T-408 で足した（知らせの演出（1）。dev-ui が決めた。M4 の記録で PM が docs/api.md 9節に書く）---
+//   draw       抽選の結果で、体格と初期能力の項目が1つ出る（screen-created.js の段 draw）
+//   drawDone   項目が出そろった（天才型でない選手の締めくくり。天才型は genius が締めくくり）
+//   genius     天才型の金色の演出（screen-created.js の段 genius）
+//   announce   序列の発表で、立場の札が出る（screen-gymrank.js の段 announce）
+//   inherit    継承の瞬間（screen-milestone.js の段 inherit）
+//   演出のない描き方（動きを減らす設定・setScale(0)）でも、進行が描いた画面では締めくくりの1音を描いたときに鳴らす
+//   （抽選の結果：genius か drawDone。序列の発表：announce。継承：inherit）。振動は足していない（KO勝ちと王座戦の勝利だけ。F7）
 //   演出のない描き方（動きを減らす設定・setScale(0)）でも、進行が描いた画面ではいちばん大事な1音（と振動）を描いたときに鳴らす
 //   （練習：いちばん格の大きい止まり方〔とゾーンに入った期は zone〕。試合：belt > defended > ko > 決着の音）
 
@@ -131,6 +139,33 @@
       { wave: 'square', f: 1319, at: 0.2, len: 0.5, vol: 0.07 },
     ],
     toggle: [{ wave: 'sine', f: 880, at: 0, len: 0.08, vol: 0.2 }],
+    // T-408（知らせの演出（1））
+    draw: [
+      { wave: 'triangle', f: 1175, at: 0, len: 0.04, vol: 0.14 },
+      { noise: 4000, at: 0, len: 0.02, vol: 0.05 },
+    ],
+    drawDone: [
+      { wave: 'triangle', f: 784, at: 0, len: 0.1, vol: 0.16 },
+      { wave: 'triangle', f: 1047, at: 0.08, len: 0.22, vol: 0.16 },
+    ],
+    genius: [
+      { wave: 'sine', f: 1047, at: 0, len: 0.5, vol: 0.12 },
+      { wave: 'sine', f: 1319, at: 0.08, len: 0.5, vol: 0.11 },
+      { wave: 'sine', f: 1568, at: 0.16, len: 0.5, vol: 0.1 },
+      { wave: 'sine', f: 2093, at: 0.24, len: 0.7, vol: 0.09 },
+      { wave: 'triangle', f: 2637, at: 0.32, len: 0.6, vol: 0.05 },
+    ],
+    announce: [
+      { wave: 'sine', f: 140, to: 80, at: 0, len: 0.12, vol: 0.3 },
+      { noise: 1200, at: 0, len: 0.04, vol: 0.1 },
+      { wave: 'triangle', f: 659, at: 0.1, len: 0.3, vol: 0.14 },
+    ],
+    inherit: [
+      { wave: 'sine', f: 392, at: 0, len: 0.9, vol: 0.12 },
+      { wave: 'sine', f: 494, at: 0.12, len: 0.8, vol: 0.11 },
+      { wave: 'sine', f: 587, at: 0.24, len: 0.8, vol: 0.1 },
+      { wave: 'triangle', f: 784, at: 0.36, len: 0.7, vol: 0.08 },
+    ],
   };
 
   // 振動の型（ミリ秒。振る・止める・振る…。navigator.vibrate に渡す）

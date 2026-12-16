@@ -202,8 +202,9 @@ test('T-403：Dopa.ui.sound の口と名前（画面が鳴らす名前はどれ�
   for (const name of ['enabled', 'setEnabled', 'play', 'vibrate', 'trace']) assert.equal(typeof s[name], 'function', name);
   assert.ok(Array.isArray(s.NAMES) && s.NAMES.length > 0);
   // 画面のファイルが渡す名前（文字列で書いたもの）
-  const used = new Set(['spin', 'reel', 'reelBig', 'reelHuge', 'reelSuper', 'zone', 'round', 'downOpp', 'downOwn', 'win', 'lose', 'draw', 'ko', 'belt', 'defended', 'toggle']);
-  for (const file of ['screen-practice.js', 'screen-fight.js', 'screen-title.js']) {
+  // T-408 で抽選の結果・序列の発表・継承の瞬間の音（draw・drawDone・genius・announce・inherit）を足した
+  const used = new Set(['spin', 'reel', 'reelBig', 'reelHuge', 'reelSuper', 'zone', 'round', 'downOpp', 'downOwn', 'win', 'lose', 'draw', 'ko', 'belt', 'defended', 'toggle', 'drawDone', 'genius', 'announce', 'inherit']);
+  for (const file of ['screen-practice.js', 'screen-fight.js', 'screen-title.js', 'screen-created.js', 'screen-gymrank.js', 'screen-milestone.js']) {
     const src = fs.readFileSync(path.join(ROOT, 'src', 'ui', file), 'utf8');
     for (const m of src.matchAll(/(?:sound|play)\('([A-Za-z]+)'\)/g)) used.add(m[1]);
   }

@@ -2,6 +2,7 @@
 // 序列の発表の画面だけの自己テスト（T-207）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view）と config。画面がそれをそのまま出しているかを見る。
+// T-408 で立場の札が出る演出の段（draft.fx・data-fx）の項目を足した。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -84,5 +85,41 @@
     if (ui.game.live(data)) return '直接開いたのに、進行が描いた data になっています';
     if (ctx.root.querySelector('[data-auto]')) return '直接開いたのに、自動で進む印があります';
     return { ok: true, detail: '待ち時間 ' + ui.timing.wait('gymrank') + 'ms（進行で来たときだけ）' };
+  }, { screen: 'gymrank' });
+  // 立場の札が出る演出の段（T-408。F1・F3）：draft.fx の見本は data-fx="announce" のまま立ち（動かない）、効き方の表と決まりの1文は
+  // 伏せてあり（data-fx-pending。場所は取ってある）、札に光の筋（data-fx-scene="announce"）がある。draft.fx のない見本と既定の
+  // 状態には data-fx も演出の途中の目印もない。進行が描いた画面は data-fx が announce か、ないか
+  ui.registerSelfTest('序列の発表：演出の段（data-fx）が draft.fx のまま（T-408）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const wrap = ctx.root.querySelector('.gr');
+    if (!wrap) return '画面の入れ物がありません';
+    const fx = data.draft && data.draft.fx;
+    const stage = wrap.getAttribute('data-fx');
+    const marks = ctx.root.querySelectorAll('[data-fx-pending], [data-fx-scene]');
+    if (!fx) {
+      if (ui.game.live(data)) {
+        if (stage !== null && stage !== 'announce') return 'data-fx が知らない段 ' + stage;
+        return { ok: true, detail: '進行が描いた画面（段 ' + (stage || 'なし') + '）' };
+      }
+      if (stage !== null) return 'draft.fx のない見本に data-fx="' + stage + '" があります';
+      if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('style')) return 'draft.fx のない見本が動いています';
+      if (marks.length) return 'draft.fx のない見本に演出の途中の目印があります';
+      return { ok: true, detail: '演出なし' };
+    }
+    if (fx.stage !== 'announce') return '知らない段 ' + fx.stage;
+    if (stage !== 'announce') return 'data-fx が ' + stage + '（draft.fx.stage は announce）';
+    if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('data-auto')) return '見本なのに動いています';
+    for (const sel of ['[data-effects]', '[data-rule]']) {
+      const node = ctx.root.querySelector(sel);
+      if (!node || !node.hasAttribute('data-fx-pending')) return sel + ' が伏せてありません';
+      if (getComputedStyle(node).visibility !== 'hidden') return sel + ' が見えています';
+      if (!(node.getBoundingClientRect().height > 0)) return sel + ' の場所が取ってありません';
+    }
+    const badge = ctx.root.querySelector('[data-rank]');
+    const burst = ctx.root.querySelector('[data-fx-scene="announce"]');
+    if (!burst || !badge.contains(burst)) return '札の光の筋がありません';
+    if (getComputedStyle(badge).visibility === 'hidden' || !text(badge.querySelector('[data-rank-label]'))) return '札が見えていません';
+    return { ok: true, detail: '段 announce：札「' + text(badge.querySelector('[data-rank-label]')) + '」' };
   }, { screen: 'gymrank' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

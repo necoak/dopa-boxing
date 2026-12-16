@@ -400,8 +400,9 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   const context = vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
   const T = sandbox.Dopa.ui.timing;
-  // T-401 で演出の場面 reels・zone を、T-402 で round・ko を、T-407 で belt・defended を足した（docs/api.md 9節「待ち時間」の M4 の表）
-  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended']);
+  // T-401 で演出の場面 reels・zone を、T-402 で round・ko を、T-407 で belt・defended を、T-408 で draw・genius・announce・inherit を
+  // 足した（docs/api.md 9節「待ち時間」の M4 の表）
+  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'draw', 'genius', 'announce', 'inherit']);
   const full = T.wait('gymrank');
   assert.ok(full > 0, '待ち時間がある');
   assert.throws(() => T.wait('nope'), /知らない場面/);
@@ -1307,9 +1308,13 @@ test('T-401 の見本：practice:spinning・practice:big-stop・practice:zone-in
   assert.deepEqual(plain(reelsOf(zi)), plain(reelsOf(P.build('practice', 'zone', { seed: SEED }))), 'practice:zone と同じ期');
 
   // draft.fx は演出の途中の見本だけが持つ（ほかの見本には書かない。F3）。T-402 で fight:rounds・fight:ko-win を、
-  // T-407 で fight:belt・fight:defended を足した
+  // T-407 で fight:belt・fight:defended を、T-408 で created:drawing・created:genius-gold・gymrank:announce・milestone:inherit を足した
+  const FX_PRESETS = [
+    'practice:spinning', 'practice:big-stop', 'practice:zone-in', 'fight:rounds', 'fight:ko-win', 'fight:belt', 'fight:defended',
+    'created:drawing', 'created:genius-gold', 'gymrank:announce', 'milestone:inherit',
+  ];
   for (const { key, screen, preset } of P.list()) {
-    if (['practice:spinning', 'practice:big-stop', 'practice:zone-in', 'fight:rounds', 'fight:ko-win', 'fight:belt', 'fight:defended'].includes(key)) continue;
+    if (FX_PRESETS.includes(key)) continue;
     const b = P.build(screen, preset, { seed: SEED });
     assert.ok(!(b.draft && b.draft.fx), `${key} に draft.fx がある`);
   }
@@ -1498,4 +1503,75 @@ test('T-407 の見本：fight:belt・fight:defended の draft.fx が狙った段
   assert.equal(typeof kind.opponentLabel, 'string', '相手の呼び方（opponentLabel）がある');
   assert.equal(typeof started.opponent.name, 'string', '相手の名前がある');
   assert.equal(of(def, 'titleWon').length + of(def, 'titleLost').length, 0, '王座戦の勝利・王座を失ったイベントがない');
+});
+
+// 知らせの演出（1）（T-408）：場面 draw・genius・announce・inherit は timing の1か所にあり、動きを減らす設定では短い（0）。
+// announce は押しっぱなしでも半分にしない（gymrank と同じ。D-117）。T-401・T-402・T-407 といまの場面の値は変えない
+test('T-408：演出の場面 draw・genius・announce・inherit は timing の1か所にあり、動きを減らす設定では短い', () => {
+  const load = (reduce) => {
+    const sandbox = { console, setTimeout, clearTimeout };
+    if (reduce !== undefined) sandbox.matchMedia = (q) => ({ matches: reduce && /prefers-reduced-motion:\s*reduce/.test(q) });
+    sandbox.globalThis = sandbox;
+    const context = vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
+    return sandbox.Dopa.ui.timing;
+  };
+  const normal = load(false);
+  const reduced = load(true);
+  const table = plain(normal.table());
+  for (const name of ['draw', 'genius', 'announce', 'inherit']) {
+    assert.ok(table[name].normal > 0, `${name} のふつうの値がある`);
+    assert.equal(typeof table[name].reduced, 'number', `${name} に動きを減らす設定の値がある`);
+    assert.ok(table[name].reduced >= 0 && table[name].reduced < table[name].normal, `${name} は動きを減らす設定で短い`);
+    assert.equal(normal.wait(name), table[name].normal);
+    assert.equal(reduced.wait(name), table[name].reduced);
+    assert.equal(normal.wait(name, { hold: true }), table[name].normal, `${name} は押しっぱなしでも半分にしない`);
+  }
+  assert.deepEqual(table.gymrank, { normal: 1800, reduced: null }, '序列の発表の待ち時間は変えない');
+  assert.deepEqual(table.practice, { normal: 1600, reduced: 600 }, '練習の待ち時間は変えない');
+  assert.deepEqual(table.fight, { normal: 2400, reduced: 900 }, '試合の待ち時間は変えない');
+  assert.deepEqual(table.reels, { normal: 1400, reduced: 0 }, 'T-401 の値は変えない');
+  assert.deepEqual(table.zone, { normal: 900, reduced: 0 }, 'T-401 の値は変えない');
+  assert.deepEqual(table.round, { normal: 300, reduced: 0 }, 'T-402 の値は変えない');
+  assert.deepEqual(table.ko, { normal: 1000, reduced: 0 }, 'T-402 の値は変えない');
+  assert.deepEqual(table.belt, { normal: 2400, reduced: 0 }, 'T-407 の値は変えない');
+  assert.deepEqual(table.defended, { normal: 1400, reduced: 0 }, 'T-407 の値は変えない');
+});
+
+// 演出の途中の見本（T-408）：created:drawing は created（既定）と同じ選手の段 draw（6項目）、created:genius-gold は created:genius と
+// 同じ天才型の選手の段 genius、gymrank:announce は gymrank（既定）と同じ序列の発表の段 announce、milestone:inherit は
+// milestone:many と同じ節目（受け継いだ特殊能力がある）の段 inherit。どれもきっかけのイベントを持つ（進行で描けば動く状態）
+test('T-408 の見本：created:drawing・created:genius-gold・gymrank:announce・milestone:inherit の draft.fx が狙った段と状態', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['created:drawing', 'created:genius-gold', 'gymrank:announce', 'milestone:inherit']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const view = (b) => Dopa.engine.view(b.state);
+  const has = (b, type) => b.events.some((ev) => ev.type === type);
+
+  const dr = P.build('created', 'drawing', { seed: SEED });
+  const base = P.build('created', null, { seed: SEED });
+  assert.deepEqual(plain(dr.draft), { fx: { stage: 'draw', step: 6 } });
+  assert.deepEqual(plain(view(dr)), plain(view(base)), 'created（既定）と同じ選手');
+  assert.ok(has(dr, 'boxerCreated'), 'きっかけ boxerCreated がある');
+  // 項目（身長・リーチ・適性階級・7能力・総合・特殊能力）の数より少ない（残りがまだ）
+  const items = 3 + Dopa.config.abilityKeys.length + 1 + view(dr).perks.length;
+  assert.ok(dr.draft.fx.step > 3 && dr.draft.fx.step < items, '身長・リーチ・適性階級と能力の一部だけが出ている');
+
+  const gg = P.build('created', 'genius-gold', { seed: SEED });
+  assert.deepEqual(plain(gg.draft), { fx: { stage: 'genius' } });
+  assert.equal(view(gg).boxer.genius, true, '天才型');
+  assert.deepEqual(plain(view(gg)), plain(view(P.build('created', 'genius', { seed: SEED }))), 'created:genius と同じ選手');
+
+  const an = P.build('gymrank', 'announce', { seed: SEED });
+  assert.deepEqual(plain(an.draft), { fx: { stage: 'announce' } });
+  assert.ok(has(an, 'rankAnnounced'), 'きっかけ rankAnnounced がある');
+  assert.deepEqual(plain(view(an)), plain(view(P.build('gymrank', null, { seed: SEED }))), 'gymrank（既定）と同じ序列の発表');
+
+  const ih = P.build('milestone', 'inherit', { seed: SEED });
+  assert.deepEqual(plain(ih.draft), { fx: { stage: 'inherit' } });
+  assert.ok(has(ih, 'perkInherited'), 'きっかけ perkInherited がある');
+  assert.ok(view(ih).current.inherited.length > 0, '受け継いだ特殊能力がある');
+  for (const x of view(ih).current.inherited) assert.ok(x.from, '先輩の名前がある');
+  assert.deepEqual(plain(view(ih)), plain(view(P.build('milestone', 'many', { seed: SEED }))), 'milestone:many と同じ節目');
 });

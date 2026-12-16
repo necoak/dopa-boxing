@@ -1,6 +1,7 @@
 /* 選手作成（抽選の結果）の画面（T-204。src/ui/screen-created.js）。
    上の行に「戻る」と見出し。選手の名前とスタイル（天才型は金色の印）、体格と適性階級、7能力と総合、特殊能力、
-   いちばん下に主ボタン「次へ」（企画書 V1）。マイナス能力は灰色がかった赤の枠と「マイナス」の札で見分ける。動きはない（M4）。 */
+   いちばん下に主ボタン「次へ」（企画書 V1）。マイナス能力は灰色がかった赤の枠と「マイナス」の札で見分ける。
+   抽選の演出（T-408）は下の「抽選の演出」。 */
 
 .created {
   display: flex;
@@ -244,6 +245,110 @@
 .created-next span { white-space: nowrap; }
 .created-next:active { background: #a32840; }
 .created-next:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* ---- 抽選の演出（T-408。src/ui/screen-created.js の drawFx）----
+   演出の途中だけの見た目。演出のない .created（data-fx がない）には、ここの規則はどれも当たらない（F3）。
+   - 段 draw：まだ出ていない項目（data-fx-pending）は、値を「？」に伏せる（文字を透明にして、上に「？」を重ねる。値の箱はそのままなので
+     場所は取ってあり、出たときに画面がずれない）。特殊能力の行と天才型の札は、行ごと伏せる（visibility）。いちばん新しい項目
+     （data-fx-new）は値に金色の下地
+   - 段 genius：名前の枠に金色の重ね（.created-gold。光の帯と星）、「天才型」の札が金色に光る（影と縁。札の箱の大きさは変えない）
+   動き（keyframes）は進行が描いた画面だけ（.created[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数
+   （--fx-draw-item：項目が1つ出る間隔、--fx-genius：金色の演出）で受け取り、ここに長さの数を書かない。
+   見本（draft.fx）は動かない（K3）。動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+.created[data-fx] [data-draw-item] [data-draw-value] { position: relative; }
+.created [data-draw-item][data-fx-pending] [data-draw-value] { color: transparent; }
+.created [data-draw-item][data-fx-pending] [data-draw-value]::after {
+  content: '？';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-weak);
+  font-weight: 900;
+}
+.created [data-draw-item][data-fx-pending] .created-rank { background: var(--line); }
+.created [data-draw-item][data-fx-pending] .created-rank::after { content: ''; }
+.created .created-perk[data-fx-pending],
+.created .created-genius[data-fx-pending] { visibility: hidden; }
+.created[data-fx] [data-draw-item][data-fx-new] .created-fact-value,
+.created[data-fx] [data-draw-item][data-fx-new] .created-ability-value {
+  border-radius: 4px;
+  background: #fff1c2;
+  box-shadow: 0 0 0 2px #fff1c2;
+}
+.created[data-fx] .created-perk[data-fx-new] { box-shadow: 0 0 0 3px #fff1c2; }
+
+/* 段 genius：名前の枠に金色の重ね */
+.created[data-fx='genius'] .created-profile {
+  position: relative;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px #f3d27a, 0 0 18px 2px rgba(240, 190, 60, 0.75);
+}
+.created[data-fx='genius'] .created-name-row { position: relative; z-index: 1; }
+.created[data-fx='genius'] .created-style { position: relative; z-index: 1; }
+.created-gold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(255, 236, 170, 0.95) 0%, rgba(255, 248, 225, 0.6) 55%, rgba(255, 226, 140, 0.9) 100%);
+  overflow: hidden;
+  pointer-events: none;
+}
+.created-gold-shine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 38%;
+  width: 26%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.85) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: skewX(-18deg);
+}
+.created-gold-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.created-gold-star { fill: #ffffff; stroke: #e0a91c; stroke-width: 1; }
+.created[data-fx='genius'] .created-genius {
+  background: linear-gradient(180deg, #b07a0c 0%, var(--gold-deep) 100%);
+  box-shadow: 0 0 0 2px #ffe08a, 0 0 12px 4px rgba(255, 196, 40, 0.9);
+}
+
+/* 動き（進行が描いた画面だけ）：新しい項目の値がはねて出る。金色は光の帯が横切り、札がふくらんで光る */
+.created[data-fx-live] [data-draw-item][data-fx-new] [data-draw-value] { animation: created-fx-pop calc(var(--fx-draw-item) * 2) ease-out 1 both; }
+.created[data-fx-live] .created-perk[data-fx-new] { animation: created-fx-pop calc(var(--fx-draw-item) * 2) ease-out 1 both; }
+.created[data-fx-live] .created-gold { animation: created-fx-gold var(--fx-genius) ease-out 1 both; }
+.created[data-fx-live] .created-gold-shine { animation: created-fx-shine var(--fx-genius) ease-in-out 1 both; }
+.created[data-fx-live][data-fx='genius'] .created-genius { animation: created-fx-badge var(--fx-genius) ease-out 1 both; }
+
+@keyframes created-fx-pop {
+  0% { opacity: 0; transform: scale(1.4); }
+  50% { opacity: 1; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes created-fx-gold {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0.85; }
+}
+
+@keyframes created-fx-shine {
+  0% { left: -30%; }
+  60% { left: 110%; }
+  100% { left: 110%; }
+}
+
+@keyframes created-fx-badge {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.25); }
+  45% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
 
 @media (max-width: 340px) {
   .created { padding-left: 10px; padding-right: 10px; }

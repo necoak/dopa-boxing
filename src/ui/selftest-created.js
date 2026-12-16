@@ -2,6 +2,7 @@
 // 選手作成（抽選の結果）の画面だけの自己テスト（T-204）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view）と config。画面がそれをそのまま出しているかを見る。
+// T-408 で抽選の演出の段（draft.fx・data-fx）の項目を足した。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -110,6 +111,63 @@
     if (back.hasAttribute('data-primary')) return '「戻る」が主ボタンになっています';
     if (back.getBoundingClientRect().bottom > ctx.root.querySelector('[data-name]').getBoundingClientRect().top + 1) return '「戻る」が名前より上にありません';
     return true;
+  }, { screen: 'created' });
+
+  // 抽選の演出の段（T-408。F1・F3）：draft.fx の見本は data-fx が段の名前のまま立ち（動かない）、段 draw は出ている項目の数が step
+  // （DOM の順に前から）。まだの項目も場所は取ってある（高さがある）。段 genius は全部の項目と天才型の札が出て、金色の重ねがある。
+  // draft.fx のない見本と既定の状態には data-fx も演出の途中の目印もない。進行が描いた画面（live）は時間で段が進むので、
+  // data-fx の値が段の名前のどれかであることだけを見る
+  const FX_MARKS = '[data-fx-pending], [data-fx-new], [data-fx-scene]';
+  ui.registerSelfTest('抽選の結果：演出の段（data-fx）が draft.fx のまま、出ている項目の数が step（T-408）', function (ctx) {
+    const data = ui.game.current();
+    if (!data || !data.view || !data.view.boxer) return '画面の状態が読めません';
+    const wrap = ctx.root.querySelector('.created');
+    if (!wrap) return '画面の入れ物がありません';
+    const fx = data.draft && data.draft.fx;
+    const stage = wrap.getAttribute('data-fx');
+    const items = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-draw-item]'));
+    if (!fx) {
+      if (ui.game.live(data)) {
+        if (stage !== null && ['draw', 'genius'].indexOf(stage) < 0) return 'data-fx が知らない段 ' + stage;
+        return { ok: true, detail: '進行が描いた画面（段 ' + (stage || 'なし') + '）' };
+      }
+      if (stage !== null) return 'draft.fx のない見本に data-fx="' + stage + '" があります';
+      if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('style')) return 'draft.fx のない見本が動いています（data-fx-live・style）';
+      if (ctx.root.querySelector(FX_MARKS)) return 'draft.fx のない見本に演出の途中の目印があります';
+      return { ok: true, detail: '演出なし（項目 ' + items.length + '個）' };
+    }
+    if (stage !== fx.stage) return 'data-fx が ' + stage + '（draft.fx.stage は ' + fx.stage + '）';
+    if (wrap.hasAttribute('data-fx-live')) return '見本なのに動いています';
+    const want = fx.stage === 'draw' ? Math.max(0, Math.min(items.length, Number(fx.step) || 0)) : items.length;
+    const shown = items.filter((n) => !n.hasAttribute('data-fx-pending'));
+    if (shown.length !== want) return '出ている項目が ' + shown.length + '個（step は ' + fx.step + '）';
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].hasAttribute('data-fx-pending') !== (i >= want)) return (i + 1) + '番目の項目の出方が順になっていません';
+      if (!(items[i].getBoundingClientRect().height > 0)) return (i + 1) + '番目の項目の場所が取ってありません';
+    }
+    const badge = ctx.root.querySelector('[data-genius]');
+    const gold = ctx.root.querySelector('[data-fx-scene="genius"]');
+    if (fx.stage === 'draw') {
+      if (want > 0 && ctx.root.querySelectorAll('[data-fx-new]').length !== 1) return 'いちばん新しい項目の目印（data-fx-new）が1つではありません';
+      if (want > 0 && !items[want - 1].hasAttribute('data-fx-new')) return 'いちばん新しい項目の目印が最後に出た項目にありません';
+      if (badge && !badge.hasAttribute('data-fx-pending')) return '段 draw で天才型の札が出ています';
+      if (gold) return '段 draw に金色の重ねがあります';
+      // まだの項目の値は伏せてある（文字が透明）
+      for (const n of items.slice(want)) {
+        for (const v of n.querySelectorAll('[data-draw-value]')) {
+          if (getComputedStyle(v).color !== 'rgba(0, 0, 0, 0)' && getComputedStyle(n).visibility !== 'hidden') return 'まだの項目の値が見えています: ' + text(v);
+        }
+      }
+      return { ok: true, detail: '段 draw：' + want + '/' + items.length + '個' };
+    }
+    if (fx.stage === 'genius') {
+      if (!data.view.boxer.genius) return '天才型でないのに段 genius です';
+      if (!badge || badge.hasAttribute('data-fx-pending')) return '天才型の札が出ていません';
+      if (!gold) return '金色の重ねがありません';
+      if (ctx.root.querySelector('[data-fx-new]')) return '段 genius に新しい項目の目印があります';
+      return { ok: true, detail: '段 genius：項目 ' + items.length + '個と天才型の札' };
+    }
+    return '知らない段 ' + fx.stage;
   }, { screen: 'created' });
 
   function describe(n) {

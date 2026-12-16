@@ -1,6 +1,6 @@
 /* 節目のまとめの画面（T-212。src/ui/screen-milestone.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
    1件ずつの行：左に種類の札（成長型は赤コーナー、克服は緑、開眼はベルトの金、継承は青コーナー）、右に名前・種類・説明。
-   継承は先輩の名前を添える。件数が多いとき（4件以上。.ms-many）は行を詰める。動きはない（継承の演出は M4）。 */
+   継承は先輩の名前を添える。件数が多いとき（4件以上。.ms-many）は行を詰める。継承の瞬間の演出（T-408）は下の「継承の瞬間」。 */
 
 .nt-milestone {
   background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
@@ -158,3 +158,182 @@
 .ms-many .ms-list { gap: 6px; }
 .ms-many .ms-main { padding: 5px 10px; }
 .ms-many .ms-name { font-size: var(--fs-body); }
+
+/* ---- 継承の瞬間（T-408。src/ui/screen-milestone.js の inheritFx）----
+   段 inherit のあいだだけ、知らせの画面の入れ物に重ね（.ms-inherit）を足す。重ねは position:absolute なので、ほかの要素の位置は
+   変わらない。段が終わったら重ねは DOM から外れ、入れ物の position も元に戻る（演出のない .nt には、ここの規則はどれも当たらない。F3）。
+   重ねの下の端＝入れ物の下から、主ボタンの高さ 52px ＋ 入れ物の下の余白 16px ＋ すき間 8px（src/styles/parts.css の .nt・.nt-next）。
+   受け継いだ1件ずつ、先輩の似顔の絵（SVG。先輩ごとに変えない）と名前、受け継いだ特殊能力の名前（継承の色の青コーナー）。
+   動き（keyframes）は進行が描いた画面だけ（.nt[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数（--fx-inherit）で受け取り、
+   ここに長さの数を書かない。見本（draft.fx）は動かない（K3）。動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+.nt-milestone[data-fx='inherit'] { position: relative; }
+
+.ms-inherit {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 76px;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px 16px 12px;
+  border-radius: 0 0 16px 16px;
+  background: radial-gradient(ellipse 80% 60% at 50% 45%, #22406e 0%, #16233b 60%, #101826 100%);
+  color: #ffffff;
+  overflow: hidden;
+}
+/* 光の筋（重ねと同じ大きさ。はみ出さない） */
+.ms-inh-rays {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(150, 200, 255, 0.4) 0, rgba(150, 200, 255, 0.12) 30%, rgba(150, 200, 255, 0) 60%),
+    repeating-conic-gradient(from 0deg at 50% 45%, rgba(170, 210, 255, 0.14) 0deg 6deg, rgba(170, 210, 255, 0) 6deg 18deg);
+  pointer-events: none;
+}
+.ms-inh-tag {
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px #9cc3f0;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ms-inh-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 340px;
+}
+.ms-inh-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid #7fa9de;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.ms-inh-face { display: block; flex: 0 0 auto; width: 72px; height: 72px; line-height: 0; }
+.ms-face-svg { display: block; width: 100%; height: 100%; }
+.ms-inh-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ms-inh-who,
+.ms-inh-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+}
+.ms-inh-lead {
+  color: #bcd5f5;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ms-inh-name {
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.ms-inh-perk {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--blue);
+  font-size: var(--fs-body);
+  font-weight: 900;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.ms-inh-tail {
+  color: #dce9fa;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* 似顔の絵の色（肌・髪・鉢巻き・タオル。先輩ごとに変えない） */
+.ms-face-bg { fill: #2f5c96; stroke: #9cc3f0; stroke-width: 2; }
+.ms-face-body { fill: #c0283f; }
+.ms-face-towel { fill: #ffffff; }
+.ms-face-neck,
+.ms-face-ear,
+.ms-face-head { fill: #f2c9a0; }
+.ms-face-hair { fill: #2a2018; }
+.ms-face-band { fill: #c0283f; }
+.ms-face-brow { fill: none; stroke: #2a2018; stroke-width: 2.4; stroke-linecap: round; }
+.ms-face-eye { fill: #2a2018; }
+.ms-face-nose { fill: none; stroke: #b98962; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ms-face-mouth { fill: none; stroke: #8a4b3a; stroke-width: 2; stroke-linecap: round; }
+
+/* 3人から受け継いだとき：行を詰める */
+.ms-inherit-many { gap: 10px; }
+.ms-inherit-many .ms-inh-list { gap: 8px; }
+.ms-inherit-many .ms-inh-row { padding: 6px 10px; }
+.ms-inherit-many .ms-inh-face { width: 56px; height: 56px; }
+
+/* 幅320：横の余白と顔を少し詰める */
+@media (max-width: 340px) {
+  .ms-inherit { padding-left: 10px; padding-right: 10px; }
+  .ms-inh-row { gap: 8px; padding-left: 8px; padding-right: 8px; }
+  .ms-inh-face { width: 60px; height: 60px; }
+  .ms-inh-name { font-size: 17px; }
+}
+
+/* ---- 動き（進行が描いた画面だけ）：重ねが下りて、光が広がり、先輩の顔が1人ずつ出て、受け継いだ能力が押される ---- */
+.nt[data-fx-live] .ms-inherit { animation: ms-fx-scene var(--fx-inherit) ease-out 1 both; }
+.nt[data-fx-live] .ms-inh-rays { animation: ms-fx-rays var(--fx-inherit) ease-out 1 both; }
+.nt[data-fx-live] .ms-inh-row { animation: ms-fx-row var(--fx-inherit) ease-out 1 both; animation-delay: calc(var(--fx-inherit) * 0.12 * var(--i)); }
+.nt[data-fx-live] .ms-inh-perk { animation: ms-fx-perk var(--fx-inherit) ease-out 1 both; animation-delay: calc(var(--fx-inherit) * 0.12 * var(--i)); }
+
+@keyframes ms-fx-scene {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+@keyframes ms-fx-rays {
+  0% { opacity: 0; }
+  20% { opacity: 0; }
+  45% { opacity: 1; }
+  100% { opacity: 0.8; }
+}
+
+@keyframes ms-fx-row {
+  0% { opacity: 0; transform: translateY(16px); }
+  12% { opacity: 0; transform: translateY(16px); }
+  32% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ms-fx-perk {
+  0% { opacity: 0; transform: scale(1.5); }
+  35% { opacity: 0; transform: scale(1.5); }
+  50% { opacity: 1; transform: scale(0.94); }
+  58% { transform: scale(1); }
+  100% { opacity: 1; transform: scale(1); }
+}

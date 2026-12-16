@@ -1,7 +1,7 @@
 /* 序列の発表の画面（T-207。src/ui/screen-gymrank.js）。プレイ中の画面なので 360×560 でも1画面に収める。
    上の行に見出し。ジム名といまの級、まん中に立場の大きな札（エースは金、二番手は青、埋もれは灰色）とひとこと、
    練習と試合への効き方の表、立場の決まりの1文、いちばん下に主ボタン「次へ」（企画書 V1）。
-   タップなしで次へ進む（待ち時間は src/ui/timing.js）。動きはない（M4 の演出の入口）。 */
+   タップなしで次へ進む（待ち時間は src/ui/timing.js）。立場の札が出る演出（T-408）は下の「立場の札が出る演出」。 */
 
 .gr {
   display: flex;
@@ -146,6 +146,63 @@
 .gr-next span { white-space: nowrap; }
 .gr-next:active { background: #a32840; }
 .gr-next:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* ---- 立場の札が出る演出（T-408。src/ui/screen-gymrank.js の announceFx）----
+   演出の途中だけの見た目。演出のない .gr（data-fx がない）には、ここの規則はどれも当たらない（F3）。
+   段 announce：札のあとに出るもの（効き方の表と決まりの1文。data-fx-pending）は伏せる（visibility なので場所は取ってあり、
+   出たときに画面がずれない）。札は立場の色の光の輪で囲み、札の中に光の筋（.gr-burst。札の枠で切るので、はみ出さない）。
+   動き（keyframes）は進行が描いた画面だけ（.gr[data-fx-live]）。長さは Dopa.ui.timing から CSS 変数（--fx-announce）で受け取り、
+   ここに長さの数を書かない。見本（draft.fx）は動かない（K3）。動きを減らす設定では timing の長さが 0 なので、演出そのものが出ない */
+.gr[data-fx] [data-fx-pending] { visibility: hidden; }
+.gr[data-fx='announce'] .gr-badge {
+  position: relative;
+  overflow: hidden;
+  --gr-glow: rgba(120, 120, 120, 0.55);
+  --gr-ray: rgba(120, 120, 120, 0.16);
+  box-shadow: 0 0 0 4px var(--canvas), 0 0 0 7px var(--gr-glow), 0 0 26px 8px var(--gr-glow);
+}
+.gr[data-fx='announce'] .gr-badge-ace { --gr-glow: rgba(240, 180, 40, 0.75); --gr-ray: rgba(240, 180, 40, 0.28); }
+.gr[data-fx='announce'] .gr-badge-second { --gr-glow: rgba(30, 90, 170, 0.55); --gr-ray: rgba(30, 90, 170, 0.18); }
+.gr[data-fx='announce'] .gr-badge > :not(.gr-burst) { position: relative; z-index: 1; }
+.gr-burst {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 55%, rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0.5) 40%, rgba(255, 255, 255, 0) 75%),
+    repeating-conic-gradient(from 0deg at 50% 55%, var(--gr-ray) 0deg 8deg, rgba(255, 255, 255, 0) 8deg 20deg);
+  pointer-events: none;
+}
+.gr[data-fx='announce'] .gr-rank { text-shadow: 0 0 12px var(--gr-glow); }
+
+/* 動き（進行が描いた画面だけ）：札が奥から大きく出て落ち着き、光の筋が広がって薄れ、立場の名前が押される */
+.gr[data-fx-live] .gr-badge { animation: gr-fx-badge var(--fx-announce) ease-out 1 both; }
+.gr[data-fx-live] .gr-burst { animation: gr-fx-burst var(--fx-announce) ease-out 1 both; }
+.gr[data-fx-live] .gr-rank { animation: gr-fx-rank var(--fx-announce) ease-out 1 both; }
+
+@keyframes gr-fx-badge {
+  0% { opacity: 0; transform: scale(0.7); }
+  30% { opacity: 1; transform: scale(1.04); }
+  45% { transform: scale(1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes gr-fx-burst {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0.8; }
+}
+
+@keyframes gr-fx-rank {
+  0% { opacity: 0; transform: scale(1.6); }
+  25% { opacity: 0; transform: scale(1.6); }
+  50% { opacity: 1; transform: scale(0.94); }
+  62% { transform: scale(1); }
+  100% { opacity: 1; transform: scale(1); }
+}
 
 @media (max-width: 340px) {
   .gr { padding-left: 10px; padding-right: 10px; }

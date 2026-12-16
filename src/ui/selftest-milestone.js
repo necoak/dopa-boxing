@@ -134,4 +134,52 @@
     }
     return true;
   }, { screen: 'milestone' });
+  // 継承の瞬間（T-408。F1・F3）：draft.fx の見本は data-fx="inherit" のまま立ち（動かない）、重ね（data-fx-scene="inherit"）に
+  // view.current.inherited の1件ずつ、先輩の顔（SVG）と名前（inherited[].from）と受け継いだ特殊能力の名前（config.perks）が出ている。
+  // 重ねは画面の中で、主ボタンより上。draft.fx のない見本と既定の状態には data-fx も重ねもない。進行が描いた画面は data-fx が
+  // inherit か、ないか
+  ui.registerSelfTest('節目のまとめ：継承の瞬間の段（data-fx）が draft.fx のまま（T-408）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const wrap = ctx.root.querySelector('.nt');
+    if (!wrap) return '画面の入れ物がありません';
+    const fx = data.draft && data.draft.fx;
+    const stage = wrap.getAttribute('data-fx');
+    const scene = ctx.root.querySelector('[data-fx-scene="inherit"]');
+    if (!fx) {
+      if (ui.game.live(data)) {
+        if (stage !== null && stage !== 'inherit') return 'data-fx が知らない段 ' + stage;
+        return { ok: true, detail: '進行が描いた画面（段 ' + (stage || 'なし') + '）' };
+      }
+      if (stage !== null) return 'draft.fx のない見本に data-fx="' + stage + '" があります';
+      if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('style')) return 'draft.fx のない見本が動いています';
+      if (scene) return 'draft.fx のない見本に継承の重ねがあります';
+      return { ok: true, detail: '演出なし' };
+    }
+    if (fx.stage !== 'inherit') return '知らない段 ' + fx.stage;
+    if (stage !== 'inherit') return 'data-fx が ' + stage + '（draft.fx.stage は inherit）';
+    if (wrap.hasAttribute('data-fx-live')) return '見本なのに動いています';
+    const inherited = (data.view.current && data.view.current.inherited) || [];
+    if (!inherited.length) return '受け継いだ特殊能力がない節目に段 inherit があります';
+    if (!scene) return '継承の重ねがありません';
+    const rows = Array.from(scene.querySelectorAll('[data-inherit-row]'));
+    if (rows.length !== inherited.length) return '重ねの行が ' + rows.length + '個（受け継いだのは ' + inherited.length + '個）';
+    const seen = [];
+    for (let i = 0; i < inherited.length; i++) {
+      const x = inherited[i];
+      const row = rows[i];
+      const def = Dopa.config.perks.talents.concat(Dopa.config.perks.rare).find((p) => p.key === x.perk);
+      if (!def) return x.perk + ' が config.perks にありません';
+      if (text(row.querySelector('[data-inherit-name]')) !== x.from) return (i + 1) + '行目の先輩の名前が「' + text(row.querySelector('[data-inherit-name]')) + '」（' + x.from + '）';
+      const perk = row.querySelector('[data-inherit-perk]');
+      if (!perk || perk.getAttribute('data-inherit-perk') !== x.perk || text(perk) !== def.label) return (i + 1) + '行目の特殊能力が「' + text(perk) + '」（' + def.label + '）';
+      const svg = row.querySelector('[data-face] svg');
+      if (!svg || !(svg.getBoundingClientRect().width > 0)) return (i + 1) + '行目に先輩の顔の絵がありません';
+      seen.push(x.from + '→' + def.label);
+    }
+    const p = ctx.root.querySelector('[data-primary]');
+    const r = scene.getBoundingClientRect();
+    if (p && r.bottom > p.getBoundingClientRect().top + 1) return '重ねが主ボタンにかかっています';
+    return { ok: true, detail: '段 inherit：' + seen.join('、') };
+  }, { screen: 'milestone' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
