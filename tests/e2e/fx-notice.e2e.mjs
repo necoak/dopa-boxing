@@ -45,9 +45,34 @@
 //     ページの中で続けて2回 click すると、1回目は移らず、2回目で進む
 // (3) fx notice off：動きを減らす設定（倍率1）と setScale(0)（演出が動く設定）で、created・created:genius・gymrank・milestone:many の data を
 //     進行で描いても data-fx も演出の目印も一度も立たず、どちらも同じ #app。締めくくりの音（drawDone・genius・announce・inherit）は1つずつ
+//
+// D-120（T-408 の差し戻しの直しの検証の回で足した）：序列の発表・継承の瞬間は、きっかけのイベントを出した操作のあと、待ち行列を進めて
+// （知らせの画面の主ボタンで）その画面に着いたときも動く。見本・既定の状態・「戻る」・同じ画面の描き直しでは動かない。
+// 道は表 CUE（node tests/e2e/seeds/search.mjs --cue で探し、search.mjs の「突き合わせ」が表のとおりかを見る。各テストの先頭でも、
+// node でエンジンを主ボタンの道どおりに歩き直して〔tests/e2e/seeds/primary.mjs の cueWalk〕、表のとおりかを確かめる）。
+// どの道も、ページの中の click で主ボタンを押して（待ち時間0）表の所の手前（局面 before の画面、状態が node の道と同じ）まで歩き、
+// そこから演出が動く設定・倍率1にして、本物の入力（locator の tap）で主ボタンを押す。
+// (D-120) fx notice carried announce：主ボタンの道で、知らせ injury（シード91）と proTest（シード51。その前に節目のまとめも越える）の
+//     主ボタンで着いた序列の発表。着いた操作のイベントに rankAnnounced がない（持ち越し）のに、fx gymrank announce と同じく
+//     data-fx="announce"・data-auto、演出のあと待ち時間 gymrank を数えて practice へ1回だけ（状態は node の道の2つ先）、音は announce が1つ。
+//     描き直し：シード91でもう一度歩き、ページの中の click で着いた直後に、proceed(current)（新しい data）と、着いた data そのものの
+//     描き直し（Dopa.ui.show）では data-fx が立たない。そのあと practice へ1回だけ進み、announce は多くても1回
+// (D-120) fx notice carried inherit：先輩を候補の先頭3人まで連れたシード1（何も付けない URL。シードは init script の差し替え、
+//     保存した選手は見本の seniorRecords(10) を本物の localStorage に入れたもの）で、昇格 promote の主ボタンで着いた節目のまとめ。
+//     イベントに perkInherited がないのに、fx milestone inherit と同じ段 inherit（受け継いだ先輩の名前・特殊能力・顔）、音は inherit が1つ。
+//     そのあと、着いた data を proceed で描き直しても、着いた data そのものを描き直しても data-fx が立たず音も鳴らない。
+//     「次へ」で node の道の2つ先へ
+// (D-120) fx notice carried stale：知らせの画面（シード51の proTest・シード115の injury）で手前の data を控え、toTitle（または begin）の
+//     あとに、控えた data の画面を描いて（Dopa.ui.show）本物の入力で主ボタンを押す。序列の発表に着いても data-fx が立たず、announce も
+//     鳴らない。対照：toTitle も begin もしないで同じことをすると立つ（控えた data の画面を描き直して押すやり方でも、持ち越しが効く）
+// (D-120) fx notice carried drop：シード1196 の主ボタンの道で、3回目のプロテスト不合格の知らせ（待ち行列が [proTest, rankAnnounce]）の
+//     主ボタンを本物の入力で押して引退（結果カード）。持ち越したきっかけは、当たる局面が待ち行列から消えたので捨てる。そのあと、
+//     タイトルにも新しいゲームにも行かずに、シード91 の injury の状態（ページの中でエンジンだけで作った data。進行はきっかけを見ていない）
+//     の画面を描いて主ボタンを押す。序列の発表に着いても data-fx が立たず、announce も鳴らない
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, guard, waitReady } from './support.mjs';
+import { cueWalk, engine, seniorRecords, stateAfter } from './seeds/primary.mjs';
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const LATE_MS = 1_500; // 演出の長さ・待ち時間の遅れの許し（タイマーの遅れ。テンポは device-check）。fx.e2e.mjs と同じ
@@ -771,4 +796,346 @@ test('fx notice off', async ({ app, browser }) => {
     expect.soft(got.reduced === got.scale0, `${query}：動きを減らす設定と setScale(0) の #app が違う`).toBe(true);
   }
   expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// ---- D-120：知らせのあとに着いた序列の発表・継承の瞬間 ----
+//
+// 表 CUE（node tests/e2e/seeds/search.mjs --cue で探した。突き合わせは search.mjs）。どの行も主ボタンの道（先輩は候補の先頭 seniors 人）で、
+// at 番目（0 から）の操作は局面 before の画面の主ボタン、それで局面 arrive に着く。
+//   injury・proTest・promote・stale は「持ち越しで着く所」（着いた操作のイベントにきっかけがない。cueWalk の carried）、
+//   drop は「捨てる所」（持ち越したきっかけの当たる局面が、その操作のあと待ち行列から消える。cueWalk の dropped）
+const CUE = {
+  injury: { seed: 91, seniors: 0, at: 9, before: 'injury', arrive: 'rankAnnounce' },
+  proTest: { seed: 51, seniors: 0, at: 14, before: 'proTest', arrive: 'rankAnnounce' },
+  promote: { seed: 1, seniors: 3, at: 20, before: 'promote', arrive: 'milestone' },
+  stale: { seed: 115, seniors: 0, at: 8, before: 'injury', arrive: 'rankAnnounce' },
+  drop: { seed: 1196, seniors: 0, at: 19, before: 'proTest', arrive: 'result' },
+};
+// 選んだわけ：
+// injury：主ボタンの道（シード 1〜300）で、知らせ injury のあとに序列の発表に着く5つ（91・115・119・213・243）のうち、いちばん小さいシード
+// proTest：同じく proTest のあとの7つ（51・83・137・167・198・246・251）のいちばん小さいシード。期6 の練習で節目のまとめ・プロテスト・
+//   序列の発表が積まれ、節目のまとめとプロテストの2つの知らせを越えて着く（持ち越しが2つの操作をまたぐ）
+// promote：先輩を候補の先頭3人まで連れた道（シード 1〜20）で、昇格の知らせのあとに受け継いだ節目のまとめに着く所のいちばん小さいシード
+// stale：injury のあとの2つ目（115）。toTitle・begin のあとと、その対照に使う（proTest の51 と合わせて、dev-ui の挙げた 51・115）
+// drop：主ボタンの道で、持ち越したきっかけを着く前に捨てる所（3回目のプロテスト不合格で引退。待ち行列が [proTest, rankAnnounce]）。
+//   シード 1〜300 にはなく、dev-ui の挙げた 1196（search.mjs --cue --to 1200 の「捨てる所」の行）
+const E = engine();
+const PHASE_SCREEN = { injury: 'injury', proTest: 'protest', promote: 'promote', milestone: 'milestone', rankAnnounce: 'gymrank', result: 'result' };
+
+// 表 CUE の行を node で歩き直す。target は at 個かけた状態（局面 before）、after1・after2 は at+1・at+2 個かけた状態（JSON の文字）
+function cuePlan(key, saved = []) {
+  const c = CUE[key];
+  const w = cueWalk(E, c.seed, { saved, seniors: c.seniors });
+  const list = key === 'drop' ? w.dropped : w.carried;
+  const hit = list.find((x) => x.at === c.at && x.before === c.before && x.arrive === c.arrive);
+  return {
+    ok: !!hit,
+    why: hit ? '' : `表 CUE.${key}（シード ${c.seed}・先輩 ${c.seniors}人・${c.at} 番目の操作・${c.before} → ${c.arrive}）が、node で歩き直した道の${key === 'drop' ? '捨てる所' : '持ち越しで着く所'}（${JSON.stringify(list)}）にない。node tests/e2e/seeds/search.mjs --cue で選び直す`,
+    actions: w.actions,
+    target: JSON.stringify(stateAfter(E, c.seed, w.actions, c.at, saved)),
+    after1: JSON.stringify(stateAfter(E, c.seed, w.actions, c.at + 1, saved)),
+    after2: c.at + 2 <= w.actions.length ? JSON.stringify(stateAfter(E, c.seed, w.actions, c.at + 2, saved)) : null,
+  };
+}
+
+// 主ボタンだけを（ページの中の click() で）押して、画面 screen で状態が target（JSON の文字）の所に着くまで歩く。待ち時間0。
+// 落ち着いた所（data-auto がなく、#app が変わらない）でだけ押す。先輩選択では、候補（view.choices）の先頭 seniors 人のカードを押してから主ボタン
+const walkToState = (browser, { target, screen, seniors = 0, max = 80 }) => browser.evaluate(async ({ target, screen, seniors, max, ms }) => {
+  const D = globalThis.Dopa;
+  D.ui.timing.setScale(0);
+  const app = document.getElementById('app');
+  const sleep = (t) => new Promise((r) => setTimeout(r, t));
+  const until = performance.now() + ms;
+  const shown = (n) => {
+    const s = getComputedStyle(n);
+    const r = n.getBoundingClientRect();
+    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+  };
+  const settle = async () => {
+    let last = null;
+    while (performance.now() < until) {
+      const auto = !!app.querySelector('[data-auto]');
+      const now = app.outerHTML;
+      if (!auto && now === last) return true;
+      last = auto ? null : now;
+      await sleep(15);
+    }
+    return false;
+  };
+  let taps = 0;
+  while (performance.now() < until) {
+    if (!(await settle())) break;
+    const now = app.getAttribute('data-screen');
+    const cur = D.ui.game.current();
+    if (now === screen && cur && cur.state && JSON.stringify(cur.state) === target) return { ok: true, taps };
+    if (now === 'result') return { ok: false, why: `${screen} に着かずに結果カード（${taps} 回押した）`, taps };
+    if (taps >= max) return { ok: false, why: `主ボタンを ${taps} 回押しても ${screen} の表の状態に着かない（いま ${now}）`, taps };
+    if (now === 'seniors' && seniors) {
+      for (const c of cur.view.choices.slice(0, seniors)) {
+        const card = app.querySelector(`[data-senior="${c.id}"]`);
+        if (!card) return { ok: false, why: `先輩のカード ${c.id} がない`, taps };
+        if (card.getAttribute('aria-pressed') !== 'true') card.click();
+      }
+    }
+    const prim = Array.from(app.querySelectorAll('[data-primary]')).filter(shown);
+    if (prim.length !== 1) return { ok: false, why: `${now}：見えている主ボタンが ${prim.length} 個`, taps };
+    const before = app.outerHTML;
+    prim[0].click();
+    taps++;
+    while (app.outerHTML === before && performance.now() < until) await sleep(5);
+  }
+  return { ok: false, why: `時間切れ（${taps} 回押した所）`, taps };
+}, { target, screen, seniors, max, ms: 60_000 });
+
+// 描いた画面と data を、描いた順に控える（Dopa.ui.show を包む。data は参照のまま window.__cueShown に）
+const captureShown = (browser) => browser.evaluate(() => {
+  const D = globalThis.Dopa;
+  if (!window.__cueShown) {
+    const show = D.ui.show;
+    D.ui.show = function wrapped(name, data) {
+      window.__cueShown.push({ name, data });
+      return show.apply(this, arguments);
+    };
+  }
+  window.__cueShown = [];
+  return true;
+});
+// 控えた画面のうち name の最初の data のイベントに type があるか（なければ false、画面を描いていなければ null）
+const shownHas = (browser, name, type) => browser.evaluate(({ name, type }) => {
+  const row = (window.__cueShown || []).find((x) => x.name === name);
+  return row ? (row.data.events || []).some((e) => e && e.type === type) : null;
+}, { name, type });
+const stateNow = (browser) => browser.evaluate(() => JSON.stringify(globalThis.Dopa.ui.game.current().state));
+const waits = (browser) => browser.evaluate(() => {
+  const T = globalThis.Dopa.ui.timing;
+  return { announce: T.wait('announce'), gymrank: T.wait('gymrank'), inherit: T.wait('inherit') };
+});
+
+// 表の所の手前まで歩く（?seed= のページ）。歩いたあと、演出が動く設定・倍率1にする
+async function openAtCue(app, browser, key, plan) {
+  const c = CUE[key];
+  expect(plan.ok, plan.why).toBe(true);
+  await app.open(`${PAGE}?seed=${c.seed}`);
+  await waitReady(browser);
+  const w = await walkToState(browser, { target: plan.target, screen: PHASE_SCREEN[c.before], seniors: c.seniors });
+  expect(w.ok, `シード ${c.seed} の ${c.at} 番目の操作の手前（${c.before}）に着かない：${w.why}`).toBe(true);
+  await motion(browser);
+  await browser.evaluate(() => { globalThis.Dopa.ui.timing.setScale(1); return true; });
+}
+
+// D-120：主ボタンの道で、知らせ（injury・proTest）の主ボタンで着いた序列の発表
+test('fx notice carried announce', { timeout: 180_000 }, async ({ app, browser }) => {
+  const net = await guard(browser);
+  const probs = [];
+  for (const key of ['injury', 'proTest']) {
+    const c = CUE[key];
+    const where = `シード ${c.seed} の ${c.before} のあとの序列の発表`;
+    const plan = cuePlan(key);
+    await openAtCue(app, browser, key, plan);
+    const queue = await browser.evaluate(() => globalThis.Dopa.ui.game.current().view.queue);
+    expect.soft(queue[queue.length - 1], `${where}：押す前の待ち行列（${JSON.stringify(queue)}）の最後`).toBe('rankAnnounce');
+    await captureShown(browser);
+    await record(browser);
+    await browser.locator('#app [data-primary]').tap();
+    await waitLog(browser, (l) => l.some((x) => x.screen === 'practice'), 15_000);
+    await pause(500);
+    const log = await readLog(browser);
+    const sounds = await soundsSince(browser);
+    expect.soft(await shownHas(browser, 'gymrank', 'rankAnnounced'), `${where}：着いた操作のイベントに rankAnnounced がない（持ち越しで着いた）`).toBe(false);
+    const rows = log.filter((x) => x.screen === 'gymrank');
+    const endRow = rows.find((x, i) => i > 0 && !x.wrapFx && rows[i - 1].wrapFx);
+    checkAnnounce(log, { wait: await waits(browser) }, endRow ? endRow.html : null, where);
+    expect.soft(sounds, `${where}：音（announce が1つ）`).toEqual(['announce']);
+    expect.soft((await stateNow(browser)) === plan.after2, `${where}：進んだあとの状態が node の道の2つ先と違う（1回だけ進んでいない）`).toBe(true);
+    probs.push(...(await problems(browser)).map((x) => `${where}：${x}`));
+  }
+  // 描き直し：シード91 でもう一度歩き、ページの中の click で着いた直後に、proceed(current) と、着いた data そのものの描き直し
+  {
+    const key = 'injury';
+    const where = `シード ${CUE[key].seed} の序列の発表の描き直し`;
+    const plan = cuePlan(key);
+    await openAtCue(app, browser, key, plan);
+    await record(browser);
+    const r = await browser.evaluate(() => {
+      const D = globalThis.Dopa;
+      const G = D.ui.game;
+      const app = document.getElementById('app');
+      const look = () => ({ screen: app.getAttribute('data-screen'), fx: Array.from(app.querySelectorAll('[data-fx]')).map((n) => n.getAttribute('data-fx')), marks: app.querySelectorAll('[data-fx], [data-fx-live], [data-fx-pending], [data-fx-new], [data-fx-scene]').length });
+      app.querySelector('[data-primary]').click();
+      const arrived = G.current();
+      const s0 = look();
+      G.proceed(arrived);
+      const s1 = look();
+      D.ui.show('gymrank', arrived, null);
+      const s2 = look();
+      return { s0, s1, s2 };
+    });
+    expect.soft(r, `${where}：着いた直後・proceed(current)・同じ data の描き直し`).toEqual({
+      s0: { screen: 'gymrank', fx: ['announce'], marks: r.s0.marks },
+      s1: { screen: 'gymrank', fx: [], marks: 0 },
+      s2: { screen: 'gymrank', fx: [], marks: 0 },
+    });
+    await waitLog(browser, (l) => l.some((x) => x.screen === 'practice'), 15_000);
+    await pause(500);
+    const log = await readLog(browser);
+    const sounds = await soundsSince(browser);
+    expect.soft(moves(log), `${where}：移り変わり`).toEqual(['gymrank', 'practice']);
+    // 3つの描き方は同じ処理の中なので、記録に残るのは最後（同じ data の描き直し）の見た目から。それ以降に data-fx が立たない
+    expect.soft(log.filter((x) => x.screen === 'gymrank' && (x.fx.length || x.marks)).map((x) => `${x.at}ms：data-fx [${x.fx.join(',')}]・目印 ${x.marks}`), `${where}：描き直したあとの序列の発表に data-fx か演出の目印`).toEqual([]);
+    // 着いた直後の演出は描き直しで途中で終わる。締めくくりの announce は鳴っても1回まで、ほかの音は鳴らない
+    expect.soft({ announce: sounds.filter((x) => x === 'announce').length <= 1, others: sounds.filter((x) => x !== 'announce') }, `${where}：音（${sounds.join(',')}）`).toEqual({ announce: true, others: [] });
+    expect.soft((await stateNow(browser)) === plan.after2, `${where}：進んだあとの状態が node の道の2つ先と違う（1回だけ進んでいない）`).toBe(true);
+    probs.push(...(await problems(browser)).map((x) => `${where}：${x}`));
+  }
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// D-120：先輩を3人連れたシード1 の、昇格の知らせの主ボタンで着いた節目のまとめ（継承の瞬間）
+test('fx notice carried inherit', { timeout: 180_000 }, async ({ app, browser }) => {
+  const net = await guard(browser);
+  const c = CUE.promote;
+  const where = `シード ${c.seed}（先輩 ${c.seniors}人）の promote のあとの節目のまとめ`;
+  const records = seniorRecords(10);
+  const plan = cuePlan('promote', records);
+  expect(plan.ok, plan.why).toBe(true);
+  // 何も付けない URL（本物の localStorage）。新しいゲームのシードを決まった値にする（last.e2e.mjs と同じ差し替え）
+  await browser.addInitScript((s) => {
+    const cr = globalThis.crypto;
+    const original = cr.getRandomValues.bind(cr);
+    cr.getRandomValues = (a) => {
+      if (a instanceof Uint32Array && a.length === 1) {
+        a[0] = s;
+        return a;
+      }
+      return original(a);
+    };
+  }, c.seed);
+  await app.open(PAGE);
+  await waitReady(browser);
+  await browser.evaluate(() => {
+    const D = globalThis.Dopa;
+    localStorage.clear();
+    localStorage.setItem(D.config.storage.key, D.save.serialize(D.ui.presets.seniorRecords(10)));
+    return true;
+  });
+  await browser.reload();
+  await waitReady(browser);
+  const loaded = await browser.evaluate(() => ({ kind: globalThis.Dopa.ui.storage.kind(), records: JSON.stringify(globalThis.Dopa.ui.storage.load().records) }));
+  expect({ kind: loaded.kind, same: loaded.records === JSON.stringify(records) }, `${where}：ページの保存した選手が node で作ったものと同じ`).toEqual({ kind: 'local', same: true });
+  const w = await walkToState(browser, { target: plan.target, screen: PHASE_SCREEN[c.before], seniors: c.seniors });
+  expect(w.ok, `${where}：${c.at} 番目の操作の手前（${c.before}）に着かない：${w.why}`).toBe(true);
+  await motion(browser);
+  await browser.evaluate(() => { globalThis.Dopa.ui.timing.setScale(1); return true; });
+  await captureShown(browser);
+  await record(browser);
+  await browser.locator('#app [data-primary]').tap();
+  await waitLog(browser, (l) => l.some((x) => x.screen === 'milestone' && x.wrapFx) && !l[l.length - 1].wrapFx, 15_000);
+  await pause(1_000); // 止まる画面：待っても移らない
+  const log = await readLog(browser);
+  const sounds = await soundsSince(browser);
+  expect.soft(await shownHas(browser, 'milestone', 'perkInherited'), `${where}：着いた操作のイベントに perkInherited がない（持ち越しで着いた）`).toBe(false);
+  expect.soft((await stateNow(browser)) === plan.after1, `${where}：着いた状態が node の道の1つ先と違う`).toBe(true);
+  await keepBase(browser);
+  const p = await peek(browser);
+  expect.soft(p.inherited.length > 0 && p.inherited.every((x) => x.from && x.perkText), `${where}：受け継いだもの（${JSON.stringify(p.inherited)}）`).toBe(true);
+  const ref = await proceedBase(browser, 0);
+  const end = checkInherit(log, p, ref, where);
+  if (end) expect.soft(log.filter((x) => x.at > end.at).map((x) => `${x.screen}:${x.wrapFx}`), `${where}：演出が終わったあとに変わったもの（止まる画面）`).toEqual([]);
+  expect.soft(sounds, `${where}：音（inherit が1つ）`).toEqual(['inherit']);
+  // 描き直し：着いた data を proceed で描き直しても、着いた data そのものを描き直しても動かない（演出が動く設定・倍率1）
+  await record(browser);
+  await proceedBase(browser, 1);
+  await browser.evaluate(() => { globalThis.Dopa.ui.show('milestone', window.__base, null); return true; });
+  await pause(p.wait.inherit + 500);
+  const again = await readLog(browser);
+  expect.soft(again.length > 0 && again.every((x) => x.screen === 'milestone' && !x.fx.length && !x.marks), `${where}：描き直した milestone に data-fx か演出の目印が立った`).toBe(true);
+  expect.soft(await soundsSince(browser), `${where}：描き直したときの音（鳴らない）`).toEqual([]);
+  // 「次へ」で node の道の2つ先へ
+  await browser.locator('#app [data-primary][data-action="next"]').tap();
+  await pause(300);
+  expect.soft((await stateNow(browser)) === plan.after2, `${where}：「次へ」のあとの状態が node の道の2つ先と違う`).toBe(true);
+  expect.soft([...(await problems(browser)), ...net]).toEqual([]);
+});
+
+// D-120：toTitle・begin のあとに、控えた知らせの data から序列の発表に着いても動かない。対照（どちらもしない）は動く
+test('fx notice carried stale', { timeout: 240_000 }, async ({ app, browser }) => {
+  const net = await guard(browser);
+  const probs = [];
+  for (const [key, how] of [['proTest', 'toTitle'], ['stale', 'toTitle'], ['stale', 'begin'], ['stale', null]]) {
+    const c = CUE[key];
+    const where = `シード ${c.seed} の ${c.before}（${how ? `${how} のあと` : '対照：toTitle も begin もしない'}）`;
+    const plan = cuePlan(key);
+    await openAtCue(app, browser, key, plan);
+    const r = await browser.evaluate(({ how, screen }) => {
+      const D = globalThis.Dopa;
+      const keep = D.ui.game.current();
+      if (how) D.ui.game[how]();
+      const away = document.getElementById('app').getAttribute('data-screen');
+      D.ui.show(screen, keep, null);
+      return { away, screen: document.getElementById('app').getAttribute('data-screen') };
+    }, { how, screen: PHASE_SCREEN[c.before] });
+    expect.soft(r, `${where}：控えた data の画面を描いた`).toEqual({ away: how === 'toTitle' ? 'title' : how === 'begin' ? 'mode' : PHASE_SCREEN[c.before], screen: PHASE_SCREEN[c.before] });
+    await captureShown(browser);
+    await record(browser);
+    await browser.locator('#app [data-primary]').tap();
+    await waitLog(browser, (l) => l.some((x) => x.screen === 'practice'), 15_000);
+    await pause(500);
+    const log = await readLog(browser);
+    const sounds = await soundsSince(browser);
+    const rows = log.filter((x) => x.screen === 'gymrank');
+    expect.soft(await shownHas(browser, 'gymrank', 'rankAnnounced'), `${where}：着いた操作のイベントに rankAnnounced がない`).toBe(false);
+    if (how) {
+      expect.soft(rows.length > 0 && rows.every((x) => !x.fx.length && !x.marks && !x.live), `${where}：序列の発表に data-fx か演出の目印が立った`).toBe(true);
+      expect.soft(sounds, `${where}：音（announce は鳴らない）`).toEqual([]);
+    } else {
+      expect.soft(stagesOf(rows), `${where}：序列の発表の段`).toEqual(['announce']);
+      expect.soft(sounds, `${where}：音（announce が1つ）`).toEqual(['announce']);
+    }
+    expect.soft(moves(log.filter((x) => x.screen !== PHASE_SCREEN[c.before])), `${where}：移り変わり`).toEqual(['gymrank', 'practice']);
+    expect.soft((await stateNow(browser)) === plan.after2, `${where}：進んだあとの状態が node の道の2つ先と違う`).toBe(true);
+    probs.push(...(await problems(browser)).map((x) => `${where}：${x}`));
+  }
+  expect.soft([...probs, ...net]).toEqual([]);
+});
+
+// D-120：引退で、持ち越したきっかけを捨てる（シード1196）。そのあと（タイトルにも新しいゲームにも行かずに）序列の発表に着いても動かない
+test('fx notice carried drop', { timeout: 180_000 }, async ({ app, browser }) => {
+  const net = await guard(browser);
+  const c = CUE.drop;
+  const where = `シード ${c.seed} の ${c.before} で引退したあと`;
+  const plan = cuePlan('drop');
+  const inj = cuePlan('injury');
+  expect(inj.ok, inj.why).toBe(true);
+  await openAtCue(app, browser, 'drop', plan);
+  const queue = await browser.evaluate(() => globalThis.Dopa.ui.game.current().view.queue);
+  expect.soft(queue, `${where}：押す前の待ち行列`).toEqual(['proTest', 'rankAnnounce']);
+  await record(browser);
+  await browser.locator('#app [data-primary]').tap();
+  await waitLog(browser, (l) => l.some((x) => x.screen === 'result'), 15_000);
+  await pause(500);
+  const atResult = await browser.evaluate(() => ({ screen: document.getElementById('app').getAttribute('data-screen'), ending: globalThis.Dopa.ui.game.current().state.ending }));
+  expect.soft({ ...atResult, same: (await stateNow(browser)) === plan.after1 }, `${where}：結果カード`).toEqual({ screen: 'result', ending: 'proTestFailed', same: true });
+  // シード91 の injury の手前の状態を、ページの中でエンジンだけで作る（進行の act を通らないので、進行はきっかけを見ていない）
+  const made = await browser.evaluate(({ seed, actions, target }) => {
+    const D = globalThis.Dopa;
+    let st = D.engine.create({ seed, saved: [] });
+    for (const a of actions) st = D.engine.apply(st, a).state;
+    const data = D.ui.game.frame(st, []);
+    D.ui.show('injury', data, null);
+    return { same: JSON.stringify(st) === target, screen: document.getElementById('app').getAttribute('data-screen') };
+  }, { seed: CUE.injury.seed, actions: inj.actions.slice(0, CUE.injury.at), target: inj.target });
+  expect.soft(made, `${where}：シード ${CUE.injury.seed} の injury の data を描いた`).toEqual({ same: true, screen: 'injury' });
+  await captureShown(browser);
+  await record(browser);
+  await browser.locator('#app [data-primary]').tap();
+  await waitLog(browser, (l) => l.some((x) => x.screen === 'practice'), 15_000);
+  await pause(500);
+  const log = await readLog(browser);
+  const sounds = await soundsSince(browser);
+  const rows = log.filter((x) => x.screen === 'gymrank');
+  expect.soft(rows.length > 0 && rows.every((x) => !x.fx.length && !x.marks && !x.live), `${where}：序列の発表に data-fx か演出の目印が立った（捨てたきっかけが残っている）`).toBe(true);
+  expect.soft(sounds, `${where}：音（announce は鳴らない）`).toEqual([]);
+  expect.soft(moves(log.filter((x) => x.screen !== 'injury')), `${where}：移り変わり`).toEqual(['gymrank', 'practice']);
+  expect.soft((await stateNow(browser)) === inj.after2, `${where}：進んだあとの状態がシード ${CUE.injury.seed} の node の道の2つ先と違う`).toBe(true);
+  expect.soft([...(await problems(browser)), ...net]).toEqual([]);
 });

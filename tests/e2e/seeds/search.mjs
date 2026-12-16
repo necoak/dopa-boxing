@@ -15,6 +15,8 @@
 //   node tests/e2e/seeds/search.mjs --seed 13,251   シードごとに、主ボタンだけの道（引退の形・操作の数・寄り道できる所）を出す
 //   node tests/e2e/seeds/search.mjs --seed 3 --detour "change class"   その寄り道をしたときの道を出す
 //   node tests/e2e/seeds/search.mjs --hold          押しっぱなし（T-404）の道の候補を出す（hold.e2e.mjs の表 HOLD を選ぶとき。下の「押しっぱなし」）
+//   node tests/e2e/seeds/search.mjs --cue           知らせのあとに着く序列の発表・継承の瞬間（T-408・D-120）の道の候補を出す
+//                                                   （fx-notice.e2e.mjs の表 CUE を選ぶとき。下の「持ち越しで着く所」。--to で範囲を変える）
 //   終了コード：0 いまの表のまま使える / 1 いまの表がずれた（「突き合わせ」の行に ✗）/ 2 使い方の誤り
 //
 // 出力の読み方
@@ -39,6 +41,12 @@
 //   王座に挑む試合（fight:title）は、その前の押しっぱなしの長さも出す。突き合わせでは、表 HOLD の行がそのとおりの道か（spin の数・
 //   止まる画面・止まった期）を見る
 //
+// 持ち越しで着く所（T-408・D-120。fx-notice.e2e.mjs の表 CUE）
+//   primary.mjs の cueWalk で、主ボタンの道（先輩なし。シード 1〜--to）と、先輩を候補の先頭3人まで連れた道（保存した選手は見本の
+//   seniorRecords(10)。シード 1〜20）を歩き、着いた操作のイベントにきっかけがないのに序列の発表・受け継いだ節目のまとめに着く所を、
+//   手前の局面ごとに「シード@操作の番号」で出す。持ち越したきっかけを着く前に捨てる所（引退）も出す（シード 1〜max(--to, 1200)）。
+//   突き合わせでは、表 CUE の行がそのとおりの所か（drop は捨てる所、ほかは持ち越しで着く所）を見る
+//
 // 主ボタンの決め方
 //   主ボタン（[data-primary]）をどれにするかは画面（src/ui/screen-*.js）が DOM を組みながら決めていて、node から読み込めない。
 //   だから primary.mjs に同じ決め方を書き写した。写しが画面とずれたら気づけるように、primary.check.mjs が、ブラウザで本物の
@@ -46,7 +54,7 @@
 //   画面（src/ui/）が変わったときと、表を探し直したときは、先にこれを回す（npm run e2e の入口の通信止めを通る）：
 //     npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs --target chromium-390x844
 //   （ここのファイルは名前が *.e2e.mjs でないので、ふだんの npm run e2e には拾われない）
-import { engine, engineConfig, holdFrom, termState, walk, DETOURS } from './primary.mjs';
+import { cueWalk, engine, engineConfig, holdFrom, seniorRecords, termState, walk, DETOURS } from './primary.mjs';
 import { readTables } from './tables.mjs';
 
 const argv = process.argv.slice(2);
@@ -62,7 +70,7 @@ function usage(msg) {
   process.exit(2);
 }
 const known = new Set(['--to', '--seed', '--detour']);
-const flags = new Set(['--hold']);
+const flags = new Set(['--hold', '--cue']);
 for (let i = 0; i < argv.length; i += 1) {
   if (flags.has(argv[i])) continue;
   if (!known.has(argv[i])) usage(`知らない引数 ${argv[i]}`);
@@ -131,6 +139,31 @@ if (argv.includes('--hold')) {
   console.log(`  防衛戦を越えて2期以上続く道（小さいシード・期の順）：${d.slice(0, 8).map(fmt).join('  ') || 'なし'}`);
   const titles = byStop['fight:title'] || [];
   console.log(`  王座に挑む試合で止まる道 ${titles.length} 個の spin の数：最大 ${titles.length ? Math.max(...titles.map((c) => c.spins)) : '—'}。その前の止まる画面：${Object.entries(titleBefore).map(([k, v]) => `${k} ${v}`).join('・')}`);
+  process.exit(0);
+}
+
+// ---- 知らせのあとに着く序列の発表・継承の瞬間の道の候補（T-408・D-120） ----
+if (argv.includes('--cue')) {
+  const to = Number(opt('--to') || 300);
+  if (!Number.isSafeInteger(to) || to < 1) usage('--to は 1 以上の整数');
+  const groups = {};
+  const add = (k, v) => (groups[k] ||= []).push(v);
+  let direct = 0;
+  for (let s = 1; s <= to; s += 1) {
+    const w = cueWalk(E, s);
+    direct += w.direct.length;
+    for (const c of w.carried) add(`${c.type}（先輩なし）：${c.before} → ${c.arrive}`, `${s}@${c.at}`);
+  }
+  const recs = seniorRecords(10);
+  for (let s = 1; s <= 20; s += 1) {
+    const w = cueWalk(E, s, { saved: recs, seniors: 3 });
+    for (const c of w.carried) add(`${c.type}（先輩3人。シード 1〜20）：${c.before} → ${c.arrive}`, `${s}@${c.at}`);
+  }
+  for (let s = 1; s <= Math.max(to, 1200); s += 1) {
+    for (const d of cueWalk(E, s).dropped) add(`捨てる所（先輩なし。シード 1〜${Math.max(to, 1200)}）：${d.type}、${d.before} → ${d.arrive}`, `${s}@${d.at}`);
+  }
+  console.log(`持ち越しで着く所の候補（主ボタンの道。シード 1〜${to}。着いた操作のイベントにきっかけがある所は ${direct} 個）。シード@操作の番号（0 から）`);
+  for (const [k, v] of Object.entries(groups)) console.log(`  ${k}（${v.length}）：${v.slice(0, 12).join('  ')}`);
   process.exit(0);
 }
 
@@ -229,6 +262,17 @@ for (const s of tables.flowSeeds) {
     const at = termState(E, h.seed, h.term);
     const r = at ? holdFrom(E, C, at.state) : null;
     mark(!!r && r.spins === h.spins && r.stop === h.stop && r.term === h.end, `HOLD ${name}（シード ${h.seed} の期 ${h.term}）：${r ? `spin ${r.spins}・${r.stop}・期 ${r.term}` : 'その期の練習を通らない'}（表 spin ${h.spins}・${h.stop}・期 ${h.end}）`);
+  }
+}
+// 知らせのあとに着く序列の発表・継承の瞬間の道（T-408・D-120。fx-notice.e2e.mjs の CUE）
+{
+  let recs = null;
+  for (const [name, c] of Object.entries(tables.cue)) {
+    const saved = c.seniors ? (recs ||= seniorRecords(10)) : [];
+    const w = cueWalk(E, c.seed, { saved, seniors: c.seniors });
+    const list = name === 'drop' ? w.dropped : w.carried;
+    const hit = list.some((x) => x.at === c.at && x.before === c.before && x.arrive === c.arrive);
+    mark(hit, `CUE ${name}（シード ${c.seed}・先輩 ${c.seniors}人）：${name === 'drop' ? '捨てる所' : '持ち越しで着く所'} ${JSON.stringify(list.map((x) => `${x.at}:${x.before}→${x.arrive}`))}（表 ${c.at}:${c.before}→${c.arrive}）`);
   }
 }
 // ほかのテストのシード（引退の形は固定していない。プロの期まで行くかだけ）

@@ -222,3 +222,103 @@ export function termState(E, seed, term) {
   }
   return null;
 }
+
+// ---- 知らせのあとに着く序列の発表・継承の瞬間（T-408・D-120。fx-notice.e2e.mjs の表 CUE と search.mjs --cue が使う） ----
+//
+// エンジンは、序列の発表（rankAnnounced）と継承（perkInherited）のイベントを、待ち行列にその局面（rankAnnounce・milestone）を積んだ
+// 操作のときに出す。前に別の知らせがあると、その局面には知らせの主ボタン（「次へ」など）で着き、着いた操作のイベントにきっかけがない。
+// D-120 では、そこでも演出が動く（進行がきっかけを持ち越す）。ここでは、エンジンのイベントと局面だけから、その「持ち越しで着く所」と、
+// 着く前に引退して当たる局面が待ち行列から消える所（捨てる所）を数える。画面の進行（src/ui/game.js）の作りは写さない
+// （写すと、作りの誤りまで同じになる。見込みは D-120 の言葉どおり：きっかけのイベントを出した操作のあと、待ち行列を進めて着いたら動く）。
+
+// 局面ごとの、きっかけのイベント（継承は、受け継いだもの view.current.inherited がある節目のまとめだけ）
+export const CUE_OF = {
+  rankAnnounce: { type: 'rankAnnounced', fits: () => true },
+  milestone: { type: 'perkInherited', fits: (v) => !!(v && v.current && v.current.inherited && v.current.inherited.length) },
+};
+
+// 主ボタンの道（PRIMARY）。ただし先輩選択では、候補（view.choices）の先頭 seniors 人を連れる（0 なら PRIMARY と同じ「先輩なし」）
+export function primaryWith(seniors) {
+  if (!seniors) return PRIMARY;
+  return Object.assign({}, PRIMARY, {
+    seniors: (v, acts) => {
+      const c = find(acts, (a) => a.type === 'chooseSeniors');
+      return c ? Object.assign({}, c, { ids: (v.choices || []).slice(0, seniors).map((x) => x.id) }) : null;
+    },
+  });
+}
+
+// シードを主ボタンの道（先輩は先頭 seniors 人）で結果まで歩き、操作ごとに、きっかけが持ち越しになったか・持ち越しで着いたか・捨てたかを返す。
+// saved は保存した選手（E.create の saved）。返すもの：actions（かけた操作）、ending、
+// carried：[{ at, before, arrive, type }]（at 番目〔0 から〕の操作 actions[at] は局面 before の主ボタンで、着いた局面 arrive は
+//   その操作のイベントにきっかけがないのに、前の操作のきっかけ type に当たる画面）
+// direct：[{ at, before, arrive, type }]（着いた操作のイベントにきっかけがある所）
+// dropped：[{ at, before, arrive, type, from }]（from 番目の操作で持ち越しになったきっかけが、actions[at] のあと当たる局面が
+//   待ち行列 view.queue から消えて、着かずに終わった所）
+export function cueWalk(E, seed, { saved = [], seniors = 0 } = {}) {
+  const P = primaryWith(seniors);
+  let st = E.create({ seed, saved });
+  const actions = [];
+  const carried = [];
+  const direct = [];
+  const dropped = [];
+  let pending = []; // [{ type, phase, from }]
+  while (st.phase !== 'result') {
+    if (actions.length >= MAX_STEPS) throw new Error(`シード ${seed}：${MAX_STEPS} 回かけても結果に着かない`);
+    const v = E.view(st);
+    const pick = P[st.phase];
+    if (!pick) throw new Error(`シード ${seed}：主ボタンの決め方のない局面 ${st.phase}`);
+    const a = pick(v, E.actions(st));
+    if (!a) throw new Error(`シード ${seed}：局面 ${st.phase} で押せる操作がない`);
+    const r = E.apply(st, a);
+    if (r.events.some((e) => e.type === 'rejected')) throw new Error(`シード ${seed}：局面 ${st.phase} の ${a.type} が rejected`);
+    const at = actions.length;
+    actions.push(JSON.parse(JSON.stringify(a)));
+    const nv = E.view(r.state);
+    const before = st.phase;
+    const arrive = r.state.phase;
+    for (const [phase, cue] of Object.entries(CUE_OF)) {
+      const here = arrive === phase && cue.fits(nv);
+      const has = r.events.some((e) => e.type === cue.type);
+      if (here && has) direct.push({ at, before, arrive, type: cue.type });
+      else if (here) {
+        const i = pending.findIndex((p) => p.type === cue.type);
+        if (i >= 0) {
+          pending.splice(i, 1);
+          carried.push({ at, before, arrive, type: cue.type });
+        }
+      }
+      if (!here && has) pending.push({ type: cue.type, phase, from: at });
+    }
+    const queue = nv.queue || [];
+    for (const p of pending) if (queue.indexOf(p.phase) < 0) dropped.push({ at, before, arrive, type: p.type, from: p.from });
+    pending = pending.filter((p) => queue.indexOf(p.phase) >= 0);
+    st = r.state;
+  }
+  return { seed, ending: st.ending || null, actions, carried, direct, dropped };
+}
+
+// cueWalk の actions の先頭 n 個をかけた状態
+export function stateAfter(E, seed, actions, n, saved = []) {
+  let st = E.create({ seed, saved });
+  for (let i = 0; i < n; i += 1) st = E.apply(st, actions[i]).state;
+  return st;
+}
+
+// 見本の保存した選手（Dopa.ui.presets.seniorRecords(n)）を node で作り、保存の形を往復させたもの（ページが本物の保存から読む
+// Dopa.ui.storage.load().records と同じ形）。src/ui の storage.js・sound.js・game.js・presets.js を、エンジンと一緒に vm で読む
+// （tests/build/fx-cue.test.js と同じ読み方）。ページでは同じものを、本物の localStorage に入れて読み直す
+export function seniorRecords(n) {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const { engineFiles, ROOT } = require('../../helpers/engine.js');
+  const attrs = () => ({ removeAttribute() {}, setAttribute() {} });
+  const sandbox = { console, document: { getElementById: () => attrs(), documentElement: attrs() } };
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  const files = [...engineFiles(), ...['storage.js', 'sound.js', 'game.js', 'presets.js'].map((x) => path.join(ROOT, 'src', 'ui', x))];
+  for (const f of files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: path.relative(ROOT, f) });
+  const D = sandbox.Dopa;
+  return JSON.parse(JSON.stringify(D.save.parse(D.save.serialize(D.ui.presets.seniorRecords(n))).records));
+}
