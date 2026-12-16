@@ -1053,6 +1053,8 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | T-404（dev-ui）【2026-12-15 に PO が足した。T-403 の qa の気づき】 | スピンを押し始め（`pointerdown`）に移すと、タッチでは `navigator.userActivation.hasBeenActive` が `pointerup` で真になるため、初めての1回目の `spin` の音だけ `locked` で鳴らないおそれがある。T-404 の実装で、押し始めでも1回目から鳴るようにするか（`sound.js` の解錠を `pointerdown` でも行う等）を確かめ、報告に書く。実機は device-check 30 |
 | PM（M4 の回60）【2026-12-15 に PO が足した。T-404 の dev-ui の報告。D-117】 | api.md 9節「押しっぱなし」に T-404 の分を書く：`Dopa.ui.timing.HOLD_RATE`（0.5）・`holdNames()`・`wait(name, opts)`・`after(name, fn, opts)`、hold をかける場面（practice・fight・reels・zone・round・ko・belt・defended。gymrank はかけない）、`Dopa.ui.game.grip(ev, node, on)`・`holding()`、止まる判定（描いた画面が practice・fight・gymrank 以外か、`#app` の直下の入れ物に `data-stop`）、押しっぱなしの次の期の練習の `data-auto`、`sound.js` は指を離したとき（pointerup・touchend・click）にも起こす |
 | M5【2026-12-15 に PO が足した。D-117】 | AudioContext を「最初の click で作る」に変えるか決める（iPhone で、ページの最初の押しが押しっぱなしのとき、指を離すまで音が詰まり、離したときにまとめて鳴るおそれ。device-check 30 の結果を見て） |
+| PM（M4 の回60）【2026-12-16 に PO が足した。T-404 の e2e の報告。D-118】 | api.md 9節「押しっぱなし」の「待ち時間は半分」に D-118 を書き足す：半分は続けて回した期（`data-auto`）からかけ、押し始めで回した期の止まったリール（`reels`・`zone`・`practice`）は元の長さ。「離す」の「いまの期の寄り道は今のまま続き」と食い違わないように書く |
+| qa（T-404 の検証の回）【2026-12-16 に PO が足した。T-404 の e2e の申し送り】 | device-check に足す：タッチでの押しっぱなし（touchend・touchcancel、別の指で終わらないこと、iPhone の長押しのメニューと文字の選択が出ないこと）、押しのあとの click を飲む仕組み（止まる画面で指を離しても押したことにならないか。パソコンのマウスでは確かめられない）、半分にした試合の演出（round・ko・belt・defended）の見え方。手ざわりとテンポは完了条件8 |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
