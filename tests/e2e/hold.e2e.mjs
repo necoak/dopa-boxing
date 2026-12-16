@@ -33,7 +33,7 @@
 //     「スピン」の前で止まる。押しっぱなしにならない（離した次の期で回らない）
 // (3) hold preset：?screen= の見本（K3）では、押しっぱなしでも spin は1回で、holding() は一度も真にならない
 // (4) hold half reduced・hold half motion：押しっぱなしのあいだの待ち時間と演出の長さが半分（HOLD_RATE 0.5。D-107・D-108・D-114）。
-//     序列の発表 gymrank は半分にしない（D-117）。setScale で長めにして、1回押して離した期と押しっぱなしの期の、止まったリール・
+//     序列の発表 gymrank は半分にしない（D-117）。序列の発表の出ていた長さは、札の演出 announce（T-408。これも半分にしない）＋ gymrank（D-119）。setScale で長めにして、1回押して離した期と押しっぱなしの期の、止まったリール・
 //     試合・序列の発表の出ていた長さを測る。timing.holdNames() と wait(name, { hold: true }) の値も見る。
 //     止まったリールを半分にするのは、続けて回した期（data-auto）から（D-118）：押しっぱなしを始めた期（pointerdown で回した期）の
 //     止まったリール（演出 reels・zone と待ち時間 practice）は、指を押したままでも元の長さ。その期の試合は半分（描く時点で押したまま）。
@@ -527,12 +527,13 @@ for (const mode of ['reduced', 'motion']) {
         reduced: T.reduced(),
         rate: T.HOLD_RATE,
         names: T.holdNames(),
-        table: Object.fromEntries([...names, 'gymrank'].map((n) => [n, { normal: w(n, false), hold: w(n, true) }])),
+        table: Object.fromEntries([...names, 'gymrank', 'announce'].map((n) => [n, { normal: w(n, false), hold: w(n, true) }])),
       };
     }, HALF_SCENES);
     expect.soft({ reduced: t.reduced, rate: t.rate, names: t.names }, '動きの設定・HOLD_RATE・holdNames()').toEqual({ reduced: mode === 'reduced', rate: 0.5, names: HALF_SCENES });
     for (const n of HALF_SCENES) expect.soft(t.table[n].hold, `wait('${n}', { hold: true }) は wait('${n}') の半分`).toBe(t.table[n].normal * 0.5);
     expect.soft(t.table.gymrank.hold, "wait('gymrank', { hold: true }) は半分にしない（D-117）").toBe(t.table.gymrank.normal);
+    expect.soft(t.table.announce.hold, "wait('announce', { hold: true }) は半分にしない（D-119）").toBe(t.table.announce.normal);
 
     // 期 term：1回押して離す（mouse の down と up）
     await pressSpin(browser);
@@ -561,7 +562,9 @@ for (const mode of ['reduced', 'motion']) {
       const w = (n) => t.table[n][hold ? 'hold' : 'normal'];
       if (s.name === 'practice:stopped') return w('reels') + (s.zone ? w('zone') : 0) + w('practice');
       if (s.name === 'fight') return w('fight'); // アマの大会は演出がない（T-402）
-      if (s.name === 'gymrank') return w('gymrank');
+      // 序列の発表は、札の演出 announce（T-408）のあとに待ち時間 gymrank を数える（D-119。どちらも押しっぱなしで半分にしない。
+      // 動きを減らす設定では announce は 0）。この道の序列の発表は、どれも chooseGym・昇格の操作のイベントに rankAnnounced がある
+      if (s.name === 'gymrank') return w('announce') + w('gymrank');
       return null;
     };
     const rows = [];

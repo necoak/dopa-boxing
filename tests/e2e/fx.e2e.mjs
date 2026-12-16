@@ -47,6 +47,8 @@
 // T-422 試合の演出のあいだ、帯を試合前の値で描く（fx fight band ...。T-402 の節の終わり。くわしくはその節の頭のコメント）
 // T-407 王座戦の勝利（ベルト）と防衛の成功の演出（fx fight scene ...。T-422 の節のあと。くわしくはその節の頭のコメント）。
 // T-423 練習の画面の帯で、試合のある期の止まったリールのあいだ試合前の値を出す（fx practice band ...。ファイルの終わり。くわしくはその節の頭のコメント）。
+// T-408 知らせの演出（1）（場面 draw・genius・announce・inherit）の【動き】は fx-notice.e2e.mjs。ここでは fx presets の FX_PRESETS に
+// 見本 created:drawing・created:genius-gold・gymrank:announce・milestone:inherit を足し、待つ長さに created・gymrank・milestone の場面を足した
 // T-402 の fx fight results・fx fight ko-win などは、段の順・style の CSS 変数・長さに場面 belt・defended を入れた（D-113。walkTo に
 // 王座のイベントで分けた探し方 titleWinKo・titleWinDecision・defendKo・defendDecision・titleLost を足した。ほかの探し方は変えていない）
 import { test } from '@e2e-dev/web';
@@ -66,6 +68,10 @@ const FX_PRESETS = {
   'fight-ko-win': 'ko', // T-402
   'fight-belt': 'belt', // T-407
   'fight-defended': 'defended', // T-407
+  'created-drawing': 'draw', // T-408
+  'created-genius-gold': 'genius', // T-408
+  'gymrank-announce': 'announce', // T-408
+  'milestone-inherit': 'inherit', // T-408
 };
 
 const motion = (browser) => browser.emulateMedia({ reducedMotion: 'no-preference' });
@@ -553,9 +559,12 @@ test('fx presets', async ({ app, browser }) => {
       // その画面の演出と待ち時間を全部足した長さ（fight の行は多くても12R）
       wait: (() => {
         const t = globalThis.Dopa.ui.timing;
-        return document.getElementById('app').getAttribute('data-screen') === 'fight'
-          ? t.wait('round') * 12 + t.wait('ko') + t.wait('belt') + t.wait('defended') + t.wait('fight') // belt・defended は T-407
-          : t.wait('reels') + t.wait('zone') + t.wait('practice');
+        const screen = document.getElementById('app').getAttribute('data-screen');
+        if (screen === 'fight') return t.wait('round') * 12 + t.wait('ko') + t.wait('belt') + t.wait('defended') + t.wait('fight'); // belt・defended は T-407
+        if (screen === 'created') return t.wait('draw') + t.wait('genius'); // T-408
+        if (screen === 'gymrank') return t.wait('announce') + t.wait('gymrank'); // T-408
+        if (screen === 'milestone') return t.wait('inherit'); // T-408
+        return t.wait('reels') + t.wait('zone') + t.wait('practice');
       })(),
     };
   });

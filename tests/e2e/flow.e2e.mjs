@@ -1946,7 +1946,13 @@ test('flow practice auto', async ({ app, browser }) => {
   await setScale(browser, 0);
   await recordFlow(browser);
   for (let i = 1; i <= 3; i++) {
+    // T-404 から「スピン」は押し始め（pointerdown）で回り、指を離すまでは押しっぱなし。待ち時間0のまま tap すると、WebKit では
+    // pointerdown から pointerup までのあいだ（T-408 の検証の回の全部の回しで、1回目の tap が 260ms かかった）に止まったリールと
+    // アマの大会が進み切り、次の期の練習で押しっぱなしとして続けて回る（3回押して spin 4回。D-118 のとおりの動き）。
+    // through.e2e.mjs の press と同じく、押すあいだだけ倍率を 1 にして、指を離してから 0 に戻す。確かめること（1回押して1期）は変えない
+    await setScale(browser, 1);
     await browser.locator('#app [data-primary][data-action="spin"]').tap();
+    await setScale(browser, 0);
     await waitFlow(browser, (x) => x.name === 'practice:ready' && x.term === p0.term + i, WAIT_MS);
   }
   const log0 = await readFlow(browser);

@@ -36,6 +36,14 @@
   "preset": "perks"
  },
  {
+  "screen": "created",
+  "preset": "drawing"
+ },
+ {
+  "screen": "created",
+  "preset": "genius-gold"
+ },
+ {
   "screen": "weight",
   "preset": null
  },
@@ -102,6 +110,10 @@
  {
   "screen": "gymrank",
   "preset": "buried"
+ },
+ {
+  "screen": "gymrank",
+  "preset": "announce"
  },
  {
   "screen": "practice",
@@ -246,6 +258,10 @@
  {
   "screen": "milestone",
   "preset": "many"
+ },
+ {
+  "screen": "milestone",
+  "preset": "inherit"
  },
  {
   "screen": "injury",

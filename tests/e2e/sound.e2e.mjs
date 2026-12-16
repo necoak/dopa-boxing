@@ -316,6 +316,9 @@ async function playCareer(browser, where) {
   await waitFor(browser, (x) => x.screen === 'fight' && !x.fx, 30_000, `${where}：王座戦の KO勝ちの演出が終わらない`);
   await pause(300);
   const fxFight = (await readSoundLog(browser)).slice(before).find((x) => x.screen === 'fight');
+  // 結果カードまでは、演出が動く設定のまま walkTo（setScale(0)）で歩く。倍率0では T-408 の演出（抽選・序列の発表・継承）も長さ0で
+  // 動かないので、止まる画面（継承のある節目のまとめ）でも1回の押しで進む（T-408 の検証の回で確かめた。演出が残っていても、walkTo は
+  // 画面が移るまで押し直すので止まらない）
   const w2 = await walkTo(browser, 'result');
   expect(w2.ok, `${where}：結果カードに着かない：${w2.why}`).toBe(true);
   await pause(200);
