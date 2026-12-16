@@ -17,11 +17,12 @@
 //     いちばん新しい項目にだけ data-fx-new。項目の場所（offset の位置と大きさ）は、演出のあいだずっと演出が終わったあとと同じ（ずれない）。
 //     天才型でない選手なので、段 genius と金色の重ねは一度も出ない。演出の長さは wait('draw') ほどで、項目は wait('draw')÷(項目の数＋1) の
 //     間隔で出る。終わると data-fx が外れ、演出の目印が残らず、#app が同じ data を setScale(0) で描いたものと同じ。止まる画面なので
-//     data-auto はなく、待っても移らない。音は draw が項目の数だけと drawDone が1つ（ほかは鳴らない）
+//     data-auto はなく、待っても移らない。音は drawItem が項目の数だけと drawDone が1つ（ほかは鳴らない。D-121 で抽選の1項目の音の
+//     名前を draw から drawItem に改めた。draw は試合の引き分けの音〔T-403〕で、ここでは鳴らない）
 // (1) fx created genius：created:genius の data を進行で描く。段は draw → genius。段 draw のあいだ天才型の札は data-fx-pending で、
 //     金色の重ねはない。段 genius では全部の項目と札が出て、名前の枠（札の入った枠）に金色の重ね（data-fx-scene="genius"）が1つ。
 //     段 genius は wait('draw') ほどで始まり、wait('draw')＋wait('genius') ほどで終わる。終わった #app は setScale(0) で描いたものと同じ。
-//     音は draw が項目の数だけと genius が1つ（drawDone は鳴らない）
+//     音は drawItem が項目の数だけと genius が1つ（drawDone は鳴らない。D-121）
 // (2) fx created tap：止まる画面。段 draw の途中で「次へ」を押すと、演出を終えた見た目（setScale(0) で描いた #app と同じ）にして
 //     data-fx を外すだけで画面は移らず、残りの長さを過ぎても動かない。締めくくりの音（drawDone）は1回だけ。次の1回で weight へ
 //     （状態は next を1回かけたものと同じ）。created:genius の段 genius の途中で押したときも同じで、genius の音は1回だけ。
@@ -390,7 +391,7 @@ test('fx created draw', async ({ app, browser }) => {
     const after = log.filter((x) => x.at > end.at);
     expect.soft(after.map((x) => `${x.screen}:${x.wrapFx}`), '演出が終わったあとに変わったもの（止まる画面）').toEqual([]);
   }
-  expect.soft(sounds, '本物の道の created の音（draw が項目の数だけ、drawDone が1つ）').toEqual([...Array(p.items).fill('draw'), 'drawDone']);
+  expect.soft(sounds, '本物の道の created の音（drawItem が項目の数だけ、drawDone が1つ。D-121）').toEqual([...Array(p.items).fill('drawItem'), 'drawDone']);
   probs.push(...(await problems(browser)).map((x) => `created：${x}`));
 
   // 「次へ」で weight へ、weight の「戻る」で created へ。演出が動く設定・倍率1のまま
@@ -430,7 +431,7 @@ test('fx created genius', async ({ app, browser }) => {
   const log = await readLog(browser);
   const end = checkCreated(log, p, ref, 'created:genius の data');
   if (end) expect.soft(log.filter((x) => x.at > end.at).map((x) => `${x.screen}:${x.wrapFx}`), '演出が終わったあとに変わったもの（止まる画面）').toEqual([]);
-  expect.soft(await soundsSince(browser), 'created:genius の音（draw が項目の数だけ、genius が1つ。drawDone は鳴らない）').toEqual([...Array(p.items).fill('draw'), 'genius']);
+  expect.soft(await soundsSince(browser), 'created:genius の音（drawItem が項目の数だけ、genius が1つ。drawDone は鳴らない。D-121）').toEqual([...Array(p.items).fill('drawItem'), 'genius']);
   expect.soft([...(await problems(browser)), ...net]).toEqual([]);
 });
 
@@ -466,7 +467,7 @@ test('fx created tap', async ({ app, browser }) => {
     const a2 = await readLog(browser);
     expect.soft(a2.filter((x) => x.at > a1.at).map((x) => `${x.screen}:${x.wrapFx}`), `${label}：押したあと待つあいだに変わったもの`).toEqual([]);
     const snd = await soundsSince(browser);
-    expect.soft({ closing: snd.filter((x) => x === closing).length, others: snd.filter((x) => x !== closing && x !== 'draw') }, `${label}：締めくくりの音（${snd.join(',')}）`).toEqual({ closing: 1, others: [] });
+    expect.soft({ closing: snd.filter((x) => x === closing).length, others: snd.filter((x) => x !== closing && x !== 'drawItem') }, `${label}：締めくくりの音（${snd.join(',')}）`).toEqual({ closing: 1, others: [] });
     // 次の1回で weight へ（状態は next を1回かけたもの）
     await tapNext();
     await pause(200);

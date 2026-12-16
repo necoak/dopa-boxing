@@ -231,11 +231,18 @@ export function termState(E, seed, term) {
 // 着く前に引退して当たる局面が待ち行列から消える所（捨てる所）を数える。画面の進行（src/ui/game.js）の作りは写さない
 // （写すと、作りの誤りまで同じになる。見込みは D-120 の言葉どおり：きっかけのイベントを出した操作のあと、待ち行列を進めて着いたら動く）。
 
-// 局面ごとの、きっかけのイベント（継承は、受け継いだもの view.current.inherited がある節目のまとめだけ）
-export const CUE_OF = {
-  rankAnnounce: { type: 'rankAnnounced', fits: () => true },
-  milestone: { type: 'perkInherited', fits: (v) => !!(v && v.current && v.current.inherited && v.current.inherited.length) },
-};
+// 局面ごとの、きっかけのイベント（継承は、受け継いだもの view.current.inherited がある節目のまとめだけ）。
+// T-409 で、プロテストの合否（proTestResult → proTest）と、昇格・ランキング（promoted → promote の kind class・ranked）・
+// 王座挑戦の声（challengeOffered → promote の kind challenge）を足した（D-120 の持ち越しを、T-409 の知らせの演出にも当てる。
+// docs/backlog.md M4 の T-409）。1つの局面に2つのきっかけがあるので、局面をキーにした表から並びに改めた
+const kindIs = (kinds) => (v) => !!(v && v.current && kinds.includes(v.current.kind));
+export const CUES = [
+  { phase: 'rankAnnounce', type: 'rankAnnounced', fits: () => true },
+  { phase: 'milestone', type: 'perkInherited', fits: (v) => !!(v && v.current && v.current.inherited && v.current.inherited.length) },
+  { phase: 'proTest', type: 'proTestResult', fits: () => true },
+  { phase: 'promote', type: 'promoted', fits: kindIs(['class', 'ranked']) },
+  { phase: 'promote', type: 'challengeOffered', fits: kindIs(['challenge']) },
+];
 
 // 主ボタンの道（PRIMARY）。ただし先輩選択では、候補（view.choices）の先頭 seniors 人を連れる（0 なら PRIMARY と同じ「先輩なし」）
 export function primaryWith(seniors) {
@@ -277,7 +284,8 @@ export function cueWalk(E, seed, { saved = [], seniors = 0 } = {}) {
     const nv = E.view(r.state);
     const before = st.phase;
     const arrive = r.state.phase;
-    for (const [phase, cue] of Object.entries(CUE_OF)) {
+    for (const cue of CUES) {
+      const phase = cue.phase;
       const here = arrive === phase && cue.fits(nv);
       const has = r.events.some((e) => e.type === cue.type);
       if (here && has) direct.push({ at, before, arrive, type: cue.type });
@@ -321,4 +329,74 @@ export function seniorRecords(n) {
   for (const f of files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: path.relative(ROOT, f) });
   const D = sandbox.Dopa;
   return JSON.parse(JSON.stringify(D.save.parse(D.save.serialize(D.ui.presets.seniorRecords(n))).records));
+}
+
+// ---- 知らせの演出（2）の着く所（T-409。fx-notice2.e2e.mjs の表 NOTICE と search.mjs --notice が使う） ----
+//
+// 主ボタンの道（detour があれば、その寄り道を1回だけ。walk と同じ）で結果まで歩き、操作ごとに、T-409 の4つの演出の画面に着いた所を返す。
+// 見込みは企画書と D-120 の言葉どおりに、エンジンのイベントと局面だけから決める（画面の進行 src/ui/game.js の作りは写さない）：
+//   doctorStop：その操作のイベントにドクターストップ（injury の effect が retire）がある（画面は試合か止まったリールのあとの injury の寄り道）
+//   honor：着いた局面が result で、その操作のイベントに勇退（retired の ending が honorable）がある（画面は result の前の honor）
+//   protest:pass・protest:exempt・protest:ask・protest:last：着いた局面が proTest（view.current の passed・exempt・ask で分ける。
+//     last は ask のない不合格〔3回目〕）
+//   promote:class・promote:ranked・promote:challenge：着いた局面が promote（view.current.kind）
+// cue：protest・promote は、その操作のイベントにきっかけ（CUES）があれば direct、前の操作のきっかけを持ち越して着いたなら carried、
+//   どちらでもなければ none。doctorStop・honor はいつも direct（きっかけを出した操作のイベントのまま着く）
+// 返すもの：actions（かけた操作）、ending、notices：[{ at, before, arrive, form, cue }]（at 番目〔0 から〕の操作 actions[at] は局面 before の操作）
+export function noticeWalk(E, seed, { detour: detourName = null } = {}) {
+  const detour = detourName ? DETOURS[detourName] : null;
+  if (detourName && !detour) throw new Error(`寄り道の名前が違う：${detourName}`);
+  let st = E.create({ seed });
+  const actions = [];
+  const notices = [];
+  let pending = [];
+  let detoured = false;
+  const step = (a) => {
+    if (!a) throw new Error(`シード ${seed}：局面 ${st.phase} で押せる操作がない（${actions.length} 回目）`);
+    const r = E.apply(st, a);
+    if (r.events.some((e) => e.type === 'rejected')) throw new Error(`シード ${seed}：局面 ${st.phase} の ${a.type} が rejected`);
+    const at = actions.length;
+    actions.push(JSON.parse(JSON.stringify(a)));
+    const nv = E.view(r.state);
+    const before = st.phase;
+    const arrive = r.state.phase;
+    const has = (t) => r.events.some((e) => e.type === t);
+    const hits = {};
+    for (const cue of CUES) {
+      const here = arrive === cue.phase && cue.fits(nv);
+      if (here && has(cue.type)) hits[cue.phase] = 'direct';
+      else if (here) {
+        const i = pending.findIndex((p) => p.type === cue.type);
+        if (i >= 0) {
+          pending.splice(i, 1);
+          hits[cue.phase] = 'carried';
+        }
+      }
+      if (!here && has(cue.type)) pending.push({ type: cue.type, phase: cue.phase });
+    }
+    pending = pending.filter((p) => (nv.queue || []).indexOf(p.phase) >= 0);
+    const add = (form, cue) => notices.push({ at, before, arrive, form, cue });
+    if (r.events.some((e) => e.type === 'injury' && e.effect === 'retire')) add('doctorStop', 'direct');
+    if (arrive === 'result' && r.events.some((e) => e.type === 'retired' && e.ending === 'honorable')) add('honor', 'direct');
+    if (arrive === 'proTest') {
+      const c = nv.current || {};
+      add(`protest:${c.passed ? (c.exempt ? 'exempt' : 'pass') : c.ask ? 'ask' : 'last'}`, hits.proTest || 'none');
+    }
+    if (arrive === 'promote') add(`promote:${(nv.current || {}).kind}`, hits.promote || 'none');
+    st = r.state;
+  };
+  while (st.phase !== 'result') {
+    if (actions.length >= MAX_STEPS) throw new Error(`シード ${seed}：${MAX_STEPS} 回かけても結果に着かない`);
+    const v = E.view(st);
+    const acts = E.actions(st);
+    if (detour && !detoured && detour.at(st, v, acts)) {
+      detoured = true;
+      for (const g of detour.go(st, v, acts)) step(typeof g === 'function' ? g(st, E.view(st), E.actions(st)) : g);
+      continue;
+    }
+    const pick = PRIMARY[st.phase];
+    if (!pick) throw new Error(`シード ${seed}：主ボタンの決め方のない局面 ${st.phase}`);
+    step(pick(v, acts));
+  }
+  return { seed, ending: st.ending || null, actions, notices, detoured };
 }

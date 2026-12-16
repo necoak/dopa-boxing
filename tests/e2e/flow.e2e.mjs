@@ -4889,7 +4889,9 @@ test('flow honor', async ({ app, browser }) => {
     });
     expect.soft(h.bad, `${road.name}：勇退の画面の中身（view.result のまま）`).toEqual([]);
     const st = await selftestHere(browser);
-    expect.soft({ screen: st.screen, failed: st.failed, own: st.own }, `${road.name}：勇退の画面で回した自己テスト`).toEqual({ screen: 'honor', failed: [], own: 2 });
+    // 勇退の画面だけの自己テストは3つ（T-215 の2つと、T-409 の完了条件3 で足した「勇退：花道の段（data-fx）が draft.fx のまま」。
+    // T-409 の検証の回で 2 から 3 に直した）
+    expect.soft({ screen: st.screen, failed: st.failed, own: st.own }, `${road.name}：勇退の画面で回した自己テスト`).toEqual({ screen: 'honor', failed: [], own: 3 });
     await expectStill(browser, readHonor, 'honor', road.name);
     await mark(browser);
     await tap(browser, '#app [data-primary][data-action="next"]', `${road.name}：honor の「次へ」`);

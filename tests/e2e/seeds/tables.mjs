@@ -7,6 +7,7 @@ const THROUGH = new URL('../through.e2e.mjs', import.meta.url);
 const FLOW = new URL('../flow.e2e.mjs', import.meta.url);
 const HOLD = new URL('../hold.e2e.mjs', import.meta.url); // T-404
 const FX_NOTICE = new URL('../fx-notice.e2e.mjs', import.meta.url); // T-408・D-120
+const FX_NOTICE2 = new URL('../fx-notice2.e2e.mjs', import.meta.url); // T-409
 
 // `const NAME = { ... };` か `const NAME = [ ... ];` の中身を取り出して値にする（中身は数・文字列・配列・素のオブジェクトだけ）
 function literal(src, name, file) {
@@ -35,5 +36,7 @@ export function readTables() {
   const hold = literal(readFileSync(HOLD, 'utf8'), 'HOLD', 'hold.e2e.mjs');
   // 知らせのあとに着く序列の発表・継承の瞬間の道の表（T-408・D-120。fx-notice.e2e.mjs の CUE。{ 名前: { seed, seniors, at, before, arrive } }）
   const cue = literal(readFileSync(FX_NOTICE, 'utf8'), 'CUE', 'fx-notice.e2e.mjs');
-  return { primarySeeds, primaryEnd, detours, oneTap, sameSeed, flowSeeds, flowEnd, hold, cue };
+  // 知らせの演出（2）の着く所の表（T-409。fx-notice2.e2e.mjs の NOTICE。{ 名前: { seed, detour?, at, before, form, cue } }）
+  const notice = literal(readFileSync(FX_NOTICE2, 'utf8'), 'NOTICE', 'fx-notice2.e2e.mjs');
+  return { primarySeeds, primaryEnd, detours, oneTap, sameSeed, flowSeeds, flowEnd, hold, cue, notice };
 }

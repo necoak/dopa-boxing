@@ -32,6 +32,13 @@
 // - sound vibrate tap（6 の続き。dev-ui の申し送り）：演出を動かして、自動で進む KO勝ちの試合を段 rounds の途中で「次へ」で進めると、
 //   その期の振動は記録されない（残りを出さない）。王座戦の KO勝ちを段 rounds の途中で押して演出を終えると、振動 title と音 belt が
 //   1回ずつだけ（ko は鳴らさない）で、待っても増えない
+// - sound fight draw（D-121。T-409 の検証の回で足した）：試合の引き分けの決着の音は T-403 の draw、選手作成の抽選の1項目の音は
+//   drawItem（T-408 では sound.js の音の表で draw のキーが2つあり、後ろの抽選の音が勝って、試合の引き分けで抽選の短い音が鳴っていた）。
+//   シード 3（?seed=3）の主ボタンの道で、選手作成の「決定」を演出が動く設定・倍率1で押し、27 番目の操作（A級10回戦の引き分け）の
+//   「スピン」も演出が動く設定・倍率1で押す。音の名前：created の画面では drawItem（項目の数だけ）と drawDone、試合の画面では決着の
+//   draw が1つで drawItem は鳴らない（ほかの画面でも draw・drawItem は鳴らない）。最初のタップのあと（guard({ active: true })）で、
+//   発振器（createOscillator）の波形と周波数を数え、鳴らせた端末（result が 'played'）では、試合の draw の音色と抽選の drawItem の
+//   音色が違うこと（キーが重なれば同じになる）と、試合の draw が Dopa.ui.sound.play('draw') をじかに鳴らした音色と同じことを見る
 // どのテストも、開き直す・読み直す前のページの例外・console.error（window.__dopaProblems）を集めて、最後に空であることを見る
 //
 // シード 2（?seed=2、何も付けない URL ではシードの差し替え）：tests/e2e/seeds/search.mjs と同じ主ボタンだけの道
@@ -43,6 +50,7 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, guard, waitReady } from './support.mjs';
+import { engine, engineConfig, stateAfter, walk } from './seeds/primary.mjs';
 
 const SEED = 2;
 const SOUND_KEY = 'dopaken.v1.sound';
@@ -621,3 +629,124 @@ for (const kind of ['broken', 'denied', 'full']) {
     expect.soft([...probs, ...(await problems(browser)), ...net], `${where}：例外・console.error・外部への通信`).toEqual([]);
   });
 }
+
+// ---- D-121：試合の引き分けの音 draw と、抽選の1項目の音 drawItem ----
+const DRAW_SEED = 3; // 主ボタンの道の 27 番目の操作（スピン）が A級10回戦の引き分け（node で確かめる）
+const DRAW_AT = 27;
+test('sound fight draw', { timeout: 180_000 }, async ({ app, browser }) => {
+  const net = await guard(browser, { active: true }); // 最初のタップのあと：鳴らせる端末では本当に鳴らす
+  const probs = [];
+  // 発振器の波形と周波数を数える（元の物をそのまま呼ぶ。ない物は足さない）
+  await browser.addInitScript(() => {
+    const w = window;
+    w.__dopaVoices = [];
+    for (const name of ['AudioContext', 'webkitAudioContext']) {
+      const C = w[name];
+      if (typeof C !== 'function' || !C.prototype || typeof C.prototype.createOscillator !== 'function') continue;
+      const orig = C.prototype.createOscillator;
+      C.prototype.createOscillator = function () {
+        const o = orig.apply(this, arguments);
+        const f = o.frequency;
+        const set = f.setValueAtTime;
+        f.setValueAtTime = function (v) {
+          w.__dopaVoices.push(`${o.type}:${v}`);
+          return set.apply(this, arguments);
+        };
+        return o;
+      };
+    }
+  });
+  // node の道：DRAW_AT 番目の操作がスピンで、試合の結果の行の outcome が draw
+  const E = engine();
+  const wk = walk(E, DRAW_SEED);
+  const target = stateAfter(E, DRAW_SEED, wk.actions, DRAW_AT);
+  const r = E.apply(target, wk.actions[DRAW_AT]);
+  const fr = r.events.find((e) => e.type === 'fightResult');
+  const row = fr ? engineConfig().fight.results.find((x) => x.key === fr.result) : null;
+  expect(!!row && row.outcome === 'draw' && wk.actions[DRAW_AT].type === 'spin', `シード ${DRAW_SEED} の ${DRAW_AT} 番目の操作がスピンで引き分けの試合でない（${fr ? fr.result : 'fightResult なし'}）`).toBe(true);
+  await open(app, browser, `?seed=${DRAW_SEED}`, probs);
+  // play を包んで、名前・結果・そのとき作った発振器・画面を数える
+  await browser.evaluate(() => {
+    const D = globalThis.Dopa;
+    const play = D.ui.sound.play;
+    window.__dopaPlays = [];
+    D.ui.sound.play = function (name) {
+      const v0 = window.__dopaVoices.length;
+      const result = play.apply(this, arguments);
+      window.__dopaPlays.push({ name, result, voices: window.__dopaVoices.slice(v0).join(' '), screen: document.getElementById('app').getAttribute('data-screen') });
+      return result;
+    };
+    return true;
+  });
+  const walkToState = (want, screen) => browser.evaluate(async ({ want, screen }) => {
+    const D = globalThis.Dopa;
+    D.ui.timing.setScale(0);
+    const app = document.getElementById('app');
+    const sleep = (t) => new Promise((ok) => setTimeout(ok, t));
+    const until = performance.now() + 60_000;
+    let taps = 0;
+    while (performance.now() < until) {
+      let last = null;
+      while (performance.now() < until) {
+        const auto = !!app.querySelector('[data-auto]');
+        const now = app.outerHTML;
+        if (!auto && now === last) break;
+        last = auto ? null : now;
+        await sleep(15);
+      }
+      const cur = D.ui.game.current();
+      if (app.getAttribute('data-screen') === screen && (want === null || JSON.stringify(cur.state) === want)) return { ok: true, taps };
+      if (app.getAttribute('data-screen') === 'result' || taps > 80) return { ok: false, why: `${screen} に着かない（${taps} 回押した。いま ${app.getAttribute('data-screen')}）` };
+      const b = app.querySelector('[data-primary]');
+      if (!b) return { ok: false, why: `主ボタンがない（${app.getAttribute('data-screen')}）` };
+      const before = app.outerHTML;
+      b.click();
+      taps++;
+      while (app.outerHTML === before && performance.now() < until) await sleep(5);
+    }
+    return { ok: false, why: '時間切れ' };
+  }, { want, screen });
+  // 選手作成の「決定」を演出が動く設定・倍率1で（抽選の演出の drawItem）
+  let w = await walkToState(null, 'create');
+  expect(w.ok, `選手作成の画面に着かない：${w.why}`).toBe(true);
+  await motion(browser);
+  await setScale(browser, 1);
+  await browser.locator('#app [data-primary][data-action="decide"]').tap();
+  await pause(4_500); // 抽選の演出（draw＋genius）が終わるまで
+  // 引き分けの期のスピンの前まで歩き、演出が動く設定・倍率1で「スピン」
+  w = await walkToState(JSON.stringify(target), 'practice');
+  expect(w.ok, `シード ${DRAW_SEED} の ${DRAW_AT} 番目の操作の手前に着かない：${w.why}`).toBe(true);
+  await setScale(browser, 1);
+  const p0 = await browser.evaluate(() => window.__dopaPlays.length); // ここまでの音（歩いた道のアマの大会などの試合の音も入る）
+  await browser.locator('#app [data-primary][data-action="spin"]').tap();
+  const until = Date.now() + 30_000;
+  let plays = [];
+  for (;;) {
+    plays = await browser.evaluate(() => window.__dopaPlays.slice());
+    const left = plays.slice(p0).some((x) => x.screen === 'fight') && (await browser.evaluate(() => document.getElementById('app').getAttribute('data-screen'))) !== 'fight';
+    if (left || Date.now() > until) break;
+    await pause(100);
+  }
+  const fightResult = await browser.evaluate(() => {
+    const D = globalThis.Dopa;
+    D.ui.timing.setScale(1);
+    const before = window.__dopaVoices.length;
+    const result = D.ui.sound.play('draw'); // じかに鳴らした draw（比べる元）
+    window.__dopaPlays.pop();
+    return { result, voices: window.__dopaVoices.slice(before).join(' ') };
+  });
+  const on = (screen, from = 0) => plays.slice(from).filter((x) => x.screen === screen).map((x) => x.name);
+  const items = on('created').filter((n) => n === 'drawItem').length;
+  expect.soft({ createdOthers: on('created').filter((n) => n !== 'drawItem' && n !== 'drawDone'), items: items > 0, done: on('created').filter((n) => n === 'drawDone').length }, 'created の音（drawItem が項目の数だけと drawDone。draw は鳴らない）').toEqual({ createdOthers: [], items: true, done: 1 });
+  expect.soft({ draw: on('fight', p0).filter((n) => n === 'draw').length, drawItem: on('fight', p0).filter((n) => n === 'drawItem').length }, `引き分けの試合の音（${on('fight', p0).join(',')}）`).toEqual({ draw: 1, drawItem: 0 });
+  expect.soft(plays.filter((x) => (x.name === 'draw' && x.screen !== 'fight') || (x.name === 'drawItem' && x.screen !== 'created')).map((x) => `${x.screen}:${x.name}`), 'draw・drawItem がほかの画面で鳴った').toEqual([]);
+  // 音色：鳴らせた端末だけ（鳴らせない端末はすべて 'unsupported'）
+  const drawPlay = plays.slice(p0).find((x) => x.screen === 'fight' && x.name === 'draw');
+  const itemPlay = plays.find((x) => x.name === 'drawItem');
+  const results = [...new Set(plays.map((x) => x.result))];
+  expect.soft(results.length === 1 && ['played', 'unsupported'].includes(results[0]), `音の result（${results.join(',')}）`).toBe(true);
+  if (drawPlay && itemPlay && drawPlay.result === 'played' && itemPlay.result === 'played') {
+    expect.soft({ draw: drawPlay.voices !== '', item: itemPlay.voices !== '', differ: drawPlay.voices !== itemPlay.voices, same: drawPlay.voices === fightResult.voices }, `音色（試合の draw：${drawPlay.voices}、抽選の drawItem：${itemPlay.voices}、じかに鳴らした draw：${fightResult.voices}）`).toEqual({ draw: true, item: true, differ: true, same: true });
+  }
+  expect.soft([...probs, ...(await problems(browser)), ...net]).toEqual([]);
+});

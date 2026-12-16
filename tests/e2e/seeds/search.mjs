@@ -17,6 +17,8 @@
 //   node tests/e2e/seeds/search.mjs --hold          押しっぱなし（T-404）の道の候補を出す（hold.e2e.mjs の表 HOLD を選ぶとき。下の「押しっぱなし」）
 //   node tests/e2e/seeds/search.mjs --cue           知らせのあとに着く序列の発表・継承の瞬間（T-408・D-120）の道の候補を出す
 //                                                   （fx-notice.e2e.mjs の表 CUE を選ぶとき。下の「持ち越しで着く所」。--to で範囲を変える）
+//   node tests/e2e/seeds/search.mjs --notice        知らせの演出（2）（T-409）の着く所の候補を出す（fx-notice2.e2e.mjs の表 NOTICE を
+//                                                   選ぶとき。下の「知らせの演出（2）の着く所」。--to で範囲を変える）
 //   終了コード：0 いまの表のまま使える / 1 いまの表がずれた（「突き合わせ」の行に ✗）/ 2 使い方の誤り
 //
 // 出力の読み方
@@ -47,6 +49,12 @@
 //   手前の局面ごとに「シード@操作の番号」で出す。持ち越したきっかけを着く前に捨てる所（引退）も出す（シード 1〜max(--to, 1200)）。
 //   突き合わせでは、表 CUE の行がそのとおりの所か（drop は捨てる所、ほかは持ち越しで着く所）を見る
 //
+// 知らせの演出（2）の着く所（T-409。fx-notice2.e2e.mjs の表 NOTICE）
+//   primary.mjs の noticeWalk で、主ボタンの道（シード 1〜--to）と、寄り道 retire をした道（勇退。シード 1〜20）を歩き、ドクターストップ・
+//   勇退・プロテスト（受けて合格・免除・聞かれている不合格・3回目の不合格）・昇格（class・ranked・challenge）に着いた所を、形・きっかけ
+//   （direct：着いた操作のイベントにある、carried：持ち越し）・手前の局面ごとに「シード@操作の番号」で出す。
+//   突き合わせでは、表 NOTICE の行がそのとおりの所か（形・きっかけ・手前の局面・操作の番号）を見る
+//
 // 主ボタンの決め方
 //   主ボタン（[data-primary]）をどれにするかは画面（src/ui/screen-*.js）が DOM を組みながら決めていて、node から読み込めない。
 //   だから primary.mjs に同じ決め方を書き写した。写しが画面とずれたら気づけるように、primary.check.mjs が、ブラウザで本物の
@@ -54,7 +62,7 @@
 //   画面（src/ui/）が変わったときと、表を探し直したときは、先にこれを回す（npm run e2e の入口の通信止めを通る）：
 //     npm run e2e -- --config tests/e2e/seeds/seeds.config.mjs --target chromium-390x844
 //   （ここのファイルは名前が *.e2e.mjs でないので、ふだんの npm run e2e には拾われない）
-import { cueWalk, engine, engineConfig, holdFrom, seniorRecords, termState, walk, DETOURS } from './primary.mjs';
+import { cueWalk, engine, engineConfig, holdFrom, noticeWalk, seniorRecords, termState, walk, DETOURS } from './primary.mjs';
 import { readTables } from './tables.mjs';
 
 const argv = process.argv.slice(2);
@@ -70,7 +78,7 @@ function usage(msg) {
   process.exit(2);
 }
 const known = new Set(['--to', '--seed', '--detour']);
-const flags = new Set(['--hold', '--cue']);
+const flags = new Set(['--hold', '--cue', '--notice']);
 for (let i = 0; i < argv.length; i += 1) {
   if (flags.has(argv[i])) continue;
   if (!known.has(argv[i])) usage(`知らない引数 ${argv[i]}`);
@@ -164,6 +172,22 @@ if (argv.includes('--cue')) {
   }
   console.log(`持ち越しで着く所の候補（主ボタンの道。シード 1〜${to}。着いた操作のイベントにきっかけがある所は ${direct} 個）。シード@操作の番号（0 から）`);
   for (const [k, v] of Object.entries(groups)) console.log(`  ${k}（${v.length}）：${v.slice(0, 12).join('  ')}`);
+  process.exit(0);
+}
+
+// ---- 知らせの演出（2）の着く所の候補（T-409） ----
+if (argv.includes('--notice')) {
+  const to = Number(opt('--to') || 300);
+  if (!Number.isSafeInteger(to) || to < 1) usage('--to は 1 以上の整数');
+  const groups = {};
+  const add = (k, v) => (groups[k] ||= []).push(v);
+  for (let s = 1; s <= to; s += 1) for (const n of noticeWalk(E, s).notices) add(`${n.form}・${n.cue}（主ボタンの道）：${n.before} →`, `${s}@${n.at}`);
+  for (let s = 1; s <= 20; s += 1) {
+    const w = noticeWalk(E, s, { detour: 'retire' });
+    for (const n of w.notices) if (n.form === 'honor') add(`${n.form}・${n.cue}（寄り道 retire。シード 1〜20）：${n.before} →`, `${s}@${n.at}`);
+  }
+  console.log(`知らせの演出（2）の着く所の候補（シード 1〜${to}）。シード@操作の番号（0 から）`);
+  for (const k of Object.keys(groups).sort()) console.log(`  ${k}（${groups[k].length}）：${groups[k].slice(0, 12).join('  ')}`);
   process.exit(0);
 }
 
@@ -274,6 +298,13 @@ for (const s of tables.flowSeeds) {
     const hit = list.some((x) => x.at === c.at && x.before === c.before && x.arrive === c.arrive);
     mark(hit, `CUE ${name}（シード ${c.seed}・先輩 ${c.seniors}人）：${name === 'drop' ? '捨てる所' : '持ち越しで着く所'} ${JSON.stringify(list.map((x) => `${x.at}:${x.before}→${x.arrive}`))}（表 ${c.at}:${c.before}→${c.arrive}）`);
   }
+}
+// 知らせの演出（2）の着く所（T-409。fx-notice2.e2e.mjs の NOTICE）
+for (const [name, c] of Object.entries(tables.notice)) {
+  const w = noticeWalk(E, c.seed, { detour: c.detour || null });
+  const hit = w.notices.some((x) => x.at === c.at && x.before === c.before && x.form === c.form && x.cue === c.cue);
+  const same = w.notices.filter((x) => x.form === c.form).map((x) => `${x.at}:${x.before}→${x.cue}`);
+  mark(hit, `NOTICE ${name}（シード ${c.seed}${c.detour ? `・寄り道 ${c.detour}` : ''}）：${c.form} に着く所 ${JSON.stringify(same)}（表 ${c.at}:${c.before}→${c.cue}）`);
 }
 // ほかのテストのシード（引退の形は固定していない。プロの期まで行くかだけ）
 const pro = walk(E, tables.oneTap.seed).actions.filter((a) => a.type === 'spin').length;

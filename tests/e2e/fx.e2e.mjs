@@ -49,6 +49,9 @@
 // T-423 練習の画面の帯で、試合のある期の止まったリールのあいだ試合前の値を出す（fx practice band ...。ファイルの終わり。くわしくはその節の頭のコメント）。
 // T-408 知らせの演出（1）（場面 draw・genius・announce・inherit）の【動き】は fx-notice.e2e.mjs。ここでは fx presets の FX_PRESETS に
 // 見本 created:drawing・created:genius-gold・gymrank:announce・milestone:inherit を足し、待つ長さに created・gymrank・milestone の場面を足した
+// T-409 知らせの演出（2）（場面 doctorStop・honor・reveal・rise）の【動き】は fx-notice2.e2e.mjs。ここでは fx presets の FX_PRESETS に
+// 見本 injury:stop-fade・honor:walk・protest:reveal・promote:rise を足し、待つ長さに injury・honor・protest・promote の場面を足した。
+// この4つの画面は、draft.fx のない見本も待っても変わらないことを見る（NOTICE_FX_SCREENS）
 // T-402 の fx fight results・fx fight ko-win などは、段の順・style の CSS 変数・長さに場面 belt・defended を入れた（D-113。walkTo に
 // 王座のイベントで分けた探し方 titleWinKo・titleWinDecision・defendKo・defendDecision・titleLost を足した。ほかの探し方は変えていない）
 import { test } from '@e2e-dev/web';
@@ -72,7 +75,13 @@ const FX_PRESETS = {
   'created-genius-gold': 'genius', // T-408
   'gymrank-announce': 'announce', // T-408
   'milestone-inherit': 'inherit', // T-408
+  'injury-stop-fade': 'doctorStop', // T-409
+  'honor-walk': 'honor', // T-409
+  'protest-reveal': 'reveal', // T-409
+  'promote-rise': 'rise', // T-409
 };
+// 知らせの演出（2）の画面（T-409）。draft.fx のない見本も、待っても変わらないことを見る（practice・fight と同じ扱い）
+const NOTICE_FX_SCREENS = ['injury', 'honor', 'protest', 'promote'];
 
 const motion = (browser) => browser.emulateMedia({ reducedMotion: 'no-preference' });
 const setScale = (browser, k) => browser.evaluate((n) => globalThis.Dopa.ui.timing.setScale(n), k);
@@ -564,6 +573,10 @@ test('fx presets', async ({ app, browser }) => {
         if (screen === 'created') return t.wait('draw') + t.wait('genius'); // T-408
         if (screen === 'gymrank') return t.wait('announce') + t.wait('gymrank'); // T-408
         if (screen === 'milestone') return t.wait('inherit'); // T-408
+        if (screen === 'injury') return t.wait('doctorStop'); // T-409
+        if (screen === 'honor') return t.wait('honor'); // T-409
+        if (screen === 'protest') return t.wait('reveal'); // T-409
+        if (screen === 'promote') return t.wait('rise'); // T-409
         return t.wait('reels') + t.wait('zone') + t.wait('practice');
       })(),
     };
@@ -576,7 +589,7 @@ test('fx presets', async ({ app, browser }) => {
     const want = FX_PRESETS[t.name] ? [FX_PRESETS[t.name]] : [];
     if (a.fx.join() !== want.join()) bad.push(`${t.name}：data-fx が [${a.fx.join(',')}]（[${want.join(',')}] のはず）`);
     if (a.live) bad.push(`${t.name}：data-fx-live がある（動いている）`);
-    if (t.screen !== 'practice' && t.screen !== 'fight' && !FX_PRESETS[t.name]) continue;
+    if (t.screen !== 'practice' && t.screen !== 'fight' && !NOTICE_FX_SCREENS.includes(t.screen) && !FX_PRESETS[t.name]) continue;
     // practice・fight と draft.fx の見本は、待っても変わらない（draft.fx の見本は演出と待ち時間を全部過ぎても）
     await pause(FX_PRESETS[t.name] ? a.wait + 300 : 300);
     const b = await read();

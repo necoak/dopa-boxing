@@ -229,6 +229,10 @@
  },
  {
   "screen": "protest",
+  "preset": "reveal"
+ },
+ {
+  "screen": "protest",
   "preset": "exempt"
  },
  {
@@ -242,6 +246,10 @@
  {
   "screen": "promote",
   "preset": null
+ },
+ {
+  "screen": "promote",
+  "preset": "rise"
  },
  {
   "screen": "promote",
@@ -270,6 +278,10 @@
  {
   "screen": "injury",
   "preset": "stop"
+ },
+ {
+  "screen": "injury",
+  "preset": "stop-fade"
  },
  {
   "screen": "injury",
@@ -310,6 +322,10 @@
  {
   "screen": "honor",
   "preset": null
+ },
+ {
+  "screen": "honor",
+  "preset": "walk"
  },
  {
   "screen": "result",
