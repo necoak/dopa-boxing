@@ -1,7 +1,9 @@
 // 説明の文が語の途中で折れない（T-410 の完了条件と見本の表。T-410 の検証の回で書いた。持ち主：e2e）
 // T-411 の検証の回で、gym（5つの見本）・seniors（4つの見本）を足し、gym の「行を詰める形」（.phrases-fill。D-122）が
 // 欄の幅より手前で折れて右が余っていないかの確かめ（下の「行を詰める形の右の余り」）を足した。
-// 基準画像は撮らない（見た目は screens.e2e.mjs の howto・sim・sim:done・gym・seniors）。
+// T-412 の検証の回で、protest（5つの見本と、fail で「あきらめる」を構えたあとの文）・injury（4つの見本）を足し、
+// 文の終わりに置いた折れない箱（[data-phrase-tail]。protest の括弧書き、injury のいまの値）の確かめ（下の「終わりの箱」）を足した。
+// 基準画像は撮らない（見た目は screens.e2e.mjs の howto・sim・sim:done・gym・seniors・protest・injury）。
 // 書き始めは T-410 の検証の1代目の e2e（コンテナの作り直しで止まった）。2代目が中身を確かめ、自己テストの不合格と横スクロールの確かめを足して置いた。
 //
 // 画面の自己テスト（Dopa.ui.phraseProblems）は「折れない箱が箱の中で折れていない」を見るが、1行より長い箱は数えない。
@@ -19,7 +21,12 @@
 // 行を詰める形の右の余り（T-411。持ち越しの4。D-122）：外側の箱が .phrases-fill の文では、行の変わり目ごとに、
 //   次の行の頭の折れない小箱（行の頭の字を含む、同じ箱の字の並び）が、前の行の残り（欄の中身の右端 − 前の行のいちばん右の字の右端）に
 //   入るのに次の行へ回っていたら「右が余る」とする。欄は、文の外側から上へたどって最初の inline でない要素の中身の幅。
-//   画面の自己テスト（Dopa.ui.phraseFillProblems）とは別に、描かれた字の矩形から求める（小箱が2行にまたがるときは数えない）
+//   画面の自己テスト（Dopa.ui.phraseFillProblems）とは別に、描かれた字の矩形から求める（小箱が2行にまたがるときは数えない）。
+//   欄が中寄せ（text-align: center。protest のここで引退の文）のときは、前の行の残りを「欄の中身の幅 − 前の行の字の左端から右端まで」で求める
+// 終わりの箱（T-412。[data-phrase-tail]。D-122 と同じ持ち越しの3・4）：文の終わりに置いた折れない箱（protest の「（名鑑に残る）」
+//   「（プロテストの再受験）」、injury の「（いま A 72）」）が、(1) 箱の中で行が変わっていない（括弧の中で折れない）、(2) 本体と箱の境が
+//   語の途中の折れでない、(3) 箱が次の行へ回ったとき、本体の最後の行の残り（欄の中身の幅 − 最後の行の字の左端から右端まで）に箱が
+//   入るのに回っていない、を描かれた字の矩形から見る（画面の自己テスト Dopa.ui.phraseTailProblems とは別に求める）
 // 測り方そのものが働くことも、毎回確かめる（同じページに、細い欄に入れた長い文を一時的に置き、行の変わり目が見つかること）。
 // WebKit の広げ直した大きさでは screens.e2e.mjs が回らないので、自己テストと横スクロールもここで見て、証拠の画像を attempt の screenshots/ に撮る（比べない）。
 // 下の howto injury table columns は、howto の基準画像に写らない怪我の表の3列のそろいを測る。
@@ -27,7 +34,9 @@ import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { guard, pathOf, readSelftest } from './support.mjs';
 
-// 見る画面（T-410 で折れない箱にしたもの。T-411 で gym・seniors を足した。T-412 で protest・injury を足す）
+// 見る画面（T-410 で折れない箱にしたもの。T-411 で gym・seniors を足した。T-412 で protest・injury を足した）。
+// none：折れない箱の文がない見本（protest の合格・免除には注意の文がない）。tail：終わりの箱がある見本。
+// arm：開いたあと「あきらめる」を1回押して構え、替わった文（「もう一度押すと、あきらめて引退します」）を見る
 const SCREENS = [
   { screen: 'howto', preset: null },
   { screen: 'sim', preset: null },
@@ -41,19 +50,31 @@ const SCREENS = [
   { screen: 'seniors', preset: 'three' },
   { screen: 'seniors', preset: 'full' },
   { screen: 'seniors', preset: 'last' },
+  { screen: 'protest', preset: null, none: true },
+  { screen: 'protest', preset: 'reveal', none: true },
+  { screen: 'protest', preset: 'exempt', none: true },
+  { screen: 'protest', preset: 'fail', tail: true },
+  { screen: 'protest', preset: 'fail', arm: true },
+  { screen: 'protest', preset: 'last', tail: true },
+  { screen: 'injury', preset: null, tail: true },
+  { screen: 'injury', preset: 'stop' },
+  { screen: 'injury', preset: 'stop-fade' },
+  { screen: 'injury', preset: 'training', tail: true },
 ];
-// 行を詰める形（.phrases-fill）の文があるはずの画面（D-122 (1)。gym の説明の1行とジムのひとこと）
-const FILL_SCREENS = ['gym'];
+// 行を詰める形（.phrases-fill）の文があるはずの画面（D-122 (1)。gym の説明の1行とジムのひとこと。T-412 の protest の注意の文の本体）
+const FILL_SCREENS = ['gym', 'protest'];
 // 見本の表（docs/backlog.md の T-410・T-411）に、語の途中の折れとして名前の出た語（「受け皿」は T-411 の dev-ui の報告と D-122 (2)：
-// 小箱の分け方は「受け｜皿」を割るので、行の変わり目がそこに来ていないかを見る）
-const FORBIDDEN = ['能力', 'ランカー', 'ボーナス', '環太平洋', '通らなかった', 'ふつう', '練習', '受け皿'];
+// 小箱の分け方は「受け｜皿」を割るので、行の変わり目がそこに来ていないかを見る。T-412 の見本の表の「プロ/テスト」と、protest・injury の文の語）
+const FORBIDDEN = ['能力', 'ランカー', 'ボーナス', '環太平洋', '通らなかった', 'ふつう', '練習', '受け皿', 'プロテスト', '再受験', '名鑑', '回復力', '怪我', '引退', 'ドクターストップ'];
+// 終わりの箱（T-412）
+const TAIL = '[data-phrase-tail]';
 // WebKit で広げ直して見る大きさ（環境の 390×844 のあと）
 const WEBKIT_MORE = [{ width: 360, height: 640 }, { width: 320, height: 568 }];
 // 箱として見る要素（文の外側と、王座の列の見出しの切れ目）
 const SCOPE = '.phrases, [data-sim-col]';
 
 // ページの中で、SCOPE の要素ごとに行の変わり目を求めて、語の途中のものを返す。probe は測り方の確かめ
-const scan = (browser, args) => browser.evaluate(({ scope, forbidden }) => {
+const scan = (browser, args) => browser.evaluate(({ scope, forbidden, tailScope }) => {
   const KANJI = /[\p{Script=Han}々〆]/u;
   const KATA = /[\p{Script=Katakana}ー]/u;
   const HIRA = /\p{Script=Hiragana}/u;
@@ -108,8 +129,8 @@ const scan = (browser, args) => browser.evaluate(({ scope, forbidden }) => {
   const probeBreaks = breaks(chars(probe)).length;
   probe.remove();
 
-  // 欄の中身の右端：文の外側から上へたどって、最初の inline でない要素
-  function roomRight(root) {
+  // 欄の中身の左右の端と寄せ方：文の外側から上へたどって、最初の inline でない要素
+  function room(root) {
     let c = root;
     while (c && c !== document.body) {
       const d = getComputedStyle(c).display;
@@ -117,26 +138,31 @@ const scan = (browser, args) => browser.evaluate(({ scope, forbidden }) => {
       c = c.parentElement;
     }
     const cs = getComputedStyle(c);
-    return c.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+    const r = c.getBoundingClientRect();
+    const left = r.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+    const right = r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+    return { left, right, center: cs.textAlign === 'center' };
   }
+  // 行の残り：左寄せなら欄の右端 − 行のいちばん右の字の右端、中寄せなら欄の幅 − 行の字の左端から右端まで
+  const restOf = (rm, line) => (rm.center ? rm.right - rm.left - (Math.max(...line.map((c) => c.right)) - Math.min(...line.map((c) => c.left))) : rm.right - Math.max(...line.map((c) => c.right)));
 
   // 行を詰める形の右の余り（上の説明）。見つけたものを返す
   function fillCheck(root, cs, at, text) {
     const found = [];
-    const right = roomRight(root);
+    const rm = room(root);
     let start = 0;
     for (const i of at) {
       const a = cs[i - 1];
       const b = cs[i];
-      const lineRight = Math.max(...cs.slice(start, i).map((c) => c.right));
+      const rest = restOf(rm, cs.slice(start, i));
       start = i;
       if (a.box === b.box) continue; // 小箱の中の折れ（語の途中の折れの確かめが見る）
       let j = i;
       while (j + 1 < cs.length && cs[j + 1].box === b.box && Math.abs(cs[j + 1].top - b.top) < b.h * 0.5) j += 1;
       if (j + 1 < cs.length && cs[j + 1].box === b.box) continue; // 小箱が2行にまたがる（1行より長い）
       const unit = cs[j].right - b.left;
-      if (lineRight + unit <= right - 1) {
-        found.push(`「${text.slice(Math.max(0, i - 8), i)}／${text.slice(i, i + 8)}」（前の行の残り ${Math.round(right - lineRight)}px に次の小箱 ${Math.round(unit)}px が入る）`);
+      if (unit <= rest - 1) {
+        found.push(`「${text.slice(Math.max(0, i - 8), i)}／${text.slice(i, i + 8)}」（前の行の残り ${Math.round(rest)}px に次の小箱 ${Math.round(unit)}px が入る）`);
       }
     }
     return found;
@@ -190,8 +216,73 @@ const scan = (browser, args) => browser.evaluate(({ scope, forbidden }) => {
       if (reason) bad.push(`「${text.slice(Math.max(0, i - 8), i)}／${text.slice(i, i + 8)}」（${reason}）`);
     }
   }
-  return { probeBreaks, blocks, total, multi, bad, fillProbeFound, fillTexts, fillBreaks, fillBad, viewport: `${innerWidth}x${innerHeight}`, webkit: !/Chrome\//.test(navigator.userAgent) };
+  // 終わりの箱（上の説明）。本体は箱の1つ前の兄弟の要素（<wbr> と <br> は飛ばす。<br> で回したときも「入るのに次の行へ」として見つける）
+  const tailBad = [];
+  let tails = 0;
+  let tailWrapped = 0;
+  let tailBodyLines = 0;
+  for (const tail of document.querySelectorAll(tailScope)) {
+    const ts = chars(tail);
+    if (!ts.length) continue;
+    tails += 1;
+    const ttext = ts.map((c) => c.ch).join('');
+    let body = tail.previousElementSibling;
+    while (body && (body.tagName === 'WBR' || body.tagName === 'BR')) body = body.previousElementSibling;
+    const bs = body ? chars(body) : [];
+    if (!bs.length) {
+      tailBad.push(`「${ttext}」（前に文の本体がない）`);
+      continue;
+    }
+    const btext = bs.map((c) => c.ch).join('');
+    if (breaks(ts).length) tailBad.push(`「${ttext}」（終わりの箱の中で行が変わる）`);
+    const a = bs[bs.length - 1];
+    const b = ts[0];
+    if (breaks(bs).length) tailBodyLines += 1;
+    if (!(b.top > a.top + a.h * 0.5)) continue; // 本体の最後の字と同じ行
+    tailWrapped += 1;
+    const reason = why(a, b, false);
+    if (reason) tailBad.push(`「${btext.slice(-8)}／${ttext}」（本体と終わりの箱の境：${reason}）`);
+    if (breaks(ts).length) continue; // 箱が1行に入らない（行の頭に回ってよい）
+    const line = bs.filter((c) => Math.abs(c.top - a.top) < a.h * 0.5);
+    const rest = restOf(room(tail), line);
+    const unit = Math.max(...ts.map((c) => c.right)) - Math.min(...ts.map((c) => c.left));
+    if (unit <= rest - 1) tailBad.push(`「${btext.slice(-8)}／${ttext}」（本体の最後の行の残り ${Math.round(rest)}px に終わりの箱 ${Math.round(unit)}px が入るのに次の行へ）`);
+  }
+  // 終わりの箱の測り方の確かめ：広い欄（20字ぶん）で、短い本体のあとの箱を <br> で次の行へ回すと1つ、箱の中に <br> を入れると1つ見つかる
+  let tailProbeFound = 0;
+  for (const html of ['<span class="phrases">ふつうの</span><br><span data-phrase-tail>（名鑑に残る）</span>', '<span class="phrases">ふつうの</span><wbr><span data-phrase-tail>（名鑑に<br>残る）</span>']) {
+    const tp = document.createElement('div');
+    tp.style.cssText = 'position:absolute;left:0;top:0;width:20em;visibility:hidden;font-size:16px;line-height:1.5';
+    tp.innerHTML = html;
+    document.body.appendChild(tp);
+    const tail = tp.querySelector('[data-phrase-tail]');
+    const ts = chars(tail);
+    const bs = chars(tp.firstChild);
+    const a = bs[bs.length - 1];
+    if (breaks(ts).length) tailProbeFound += 1;
+    else if (ts[0].top > a.top + a.h * 0.5 && Math.max(...ts.map((c) => c.right)) - Math.min(...ts.map((c) => c.left)) <= restOf(room(tail), bs) - 1) tailProbeFound += 1;
+    tp.remove();
+  }
+
+  return { probeBreaks, blocks, total, multi, bad, fillProbeFound, fillTexts, fillBreaks, fillBad, tails, tailWrapped, tailBodyLines, tailBad, tailProbeFound, viewport: `${innerWidth}x${innerHeight}`, webkit: !/Chrome\//.test(navigator.userAgent) };
 }, args);
+
+// 「あきらめる」を1回押して構える（DOM の click。押した操作は confirmGroup の1回目で、game.act はかからない）。
+// 返す：構えられたか、替わった文、文の欄の高さ（前と後）、横スクロール
+const arm = (browser) => browser.evaluate(() => {
+  const button = document.querySelector('[data-action="give-up"]');
+  const note = document.querySelector('[data-giveup-note]');
+  if (!button || !note) return { ok: false, button: !!button, note: !!note };
+  const before = note.getBoundingClientRect().height;
+  button.click();
+  return {
+    ok: button.hasAttribute('data-armed') && note.hasAttribute('data-armed-text'),
+    text: note.textContent,
+    before,
+    after: note.getBoundingClientRect().height,
+    scrollWidth: document.documentElement.scrollWidth,
+  };
+});
 
 test('phrases no mid-word break', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -206,20 +297,33 @@ test('phrases no mid-word break', async ({ app, browser }) => {
       await app.open(pathOf(t));
       const st = await readSelftest(browser);
       problems.push(...st.problems);
-      const r = await scan(browser, { scope: SCOPE, forbidden: FORBIDDEN });
-      const where = `${r.webkit ? 'webkit' : 'chromium'} ${r.viewport} ${t.screen}${t.preset ? ':' + t.preset : ''}`;
+      let armed = null;
+      if (t.arm) armed = await arm(browser);
+      const r = await scan(browser, { scope: SCOPE, forbidden: FORBIDDEN, tailScope: TAIL });
+      const where = `${r.webkit ? 'webkit' : 'chromium'} ${r.viewport} ${t.screen}${t.preset ? ':' + t.preset : ''}${t.arm ? '（構えたあと）' : ''}`;
+      if (t.arm) {
+        // 構えたあと：文が替わり（data-armed-text）、文の欄の高さが変わらない（2行ぶんを取ってある。protest.css の .pt-note-giveup）
+        expect.soft(armed && armed.ok, `${where}：「あきらめる」を構えられない（${JSON.stringify(armed)}）`).toBe(true);
+        expect.soft(armed && armed.text, `${where}：構えたあとの文`).toBe('もう一度押すと、あきらめて引退します');
+        expect.soft(armed && Math.abs(armed.after - armed.before) <= 0.5, `${where}：構えて文の欄の高さが変わる（${armed && armed.before}→${armed && armed.after}）`).toBe(true);
+        expect.soft(armed && armed.scrollWidth, `${where}：構えたあとの横スクロール`).toBeLessThanOrEqual(st.innerWidth);
+      }
       // 広げ直した大きさでは screens.e2e.mjs が回らないので、自己テスト（Dopa.ui.phraseProblems を含む）と横スクロールもここで見る
       expect.soft(st.failed, `${where}：自己テストの不合格`).toEqual([]);
       expect.soft(st.scrollWidth, `${where}：横スクロール`).toBeLessThanOrEqual(st.innerWidth);
       expect.soft(r.probeBreaks, `${where}：測り方の確かめ（細い欄の長い文に行の変わり目が見つかる）`).toBeGreaterThan(2);
-      expect.soft(r.blocks, `${where}：折れない箱の文が見つからない`).toBeGreaterThan(0);
+      if (t.none) expect.soft(r.blocks, `${where}：注意の文がないはずの見本に折れない箱の文がある`).toBe(0);
+      else expect.soft(r.blocks, `${where}：折れない箱の文が見つからない`).toBeGreaterThan(0);
       expect.soft(r.bad, `${where}：語の途中の折れ（文${r.blocks}・2行以上の文${r.multi}・変わり目${r.total}）`).toEqual([]);
       expect.soft(r.fillProbeFound, `${where}：右の余りの測り方の確かめ（<br> で回した小箱が見つかる）`).toBe(1);
-      if (FILL_SCREENS.includes(t.screen)) expect.soft(r.fillTexts, `${where}：行を詰める形（.phrases-fill）の文が見つからない`).toBeGreaterThan(0);
+      if (FILL_SCREENS.includes(t.screen) && !t.none) expect.soft(r.fillTexts, `${where}：行を詰める形（.phrases-fill）の文が見つからない`).toBeGreaterThan(0);
       expect.soft(r.fillBad, `${where}：行を詰める形の文が欄の幅より手前で折れて右が余る（文${r.fillTexts}・変わり目${r.fillBreaks}）`).toEqual([]);
+      expect.soft(r.tailProbeFound, `${where}：終わりの箱の測り方の確かめ（<br> で回した箱と、箱の中の <br> が見つかる）`).toBe(2);
+      if (t.tail) expect.soft(r.tails, `${where}：終わりの箱（${TAIL}）が見つからない`).toBeGreaterThan(0);
+      expect.soft(r.tailBad, `${where}：終わりの箱の折れ（箱${r.tails}・次の行へ回った箱${r.tailWrapped}・本体が2行以上${r.tailBodyLines}）`).toEqual([]);
       // 証拠の画像（比べない）。WebKit の広げ直した大きさは基準画像がないので、目で見られるように撮る。sim:done は引退の形の表まで送って撮る
       if (size) {
-        const name = `${t.screen}${t.preset ? '-' + t.preset : ''}-${where.split(' ')[1]}`;
+        const name = `${t.screen}${t.preset ? '-' + t.preset : ''}${t.arm ? '-armed' : ''}-${where.split(' ')[1]}`;
         await app.screenshot(`phrases-${name}`);
         if (t.preset === 'done') {
           await browser.evaluate(() => { const e = document.querySelector('[data-sim-endings]'); if (e) e.scrollIntoView({ block: 'center' }); return true; });
