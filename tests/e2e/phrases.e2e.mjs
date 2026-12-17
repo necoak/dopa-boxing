@@ -3,6 +3,7 @@
 // 欄の幅より手前で折れて右が余っていないかの確かめ（下の「行を詰める形の右の余り」）を足した。
 // T-412 の検証の回で、protest（5つの見本と、fail で「あきらめる」を構えたあとの文）・injury（4つの見本）を足し、
 // 文の終わりに置いた折れない箱（[data-phrase-tail]。protest の括弧書き、injury のいまの値）の確かめ（下の「終わりの箱」）を足した。
+// T-412 の差し戻しの検証の回で、自己テストの終わりの箱の読み（「いまの値 同じ行／次の行」「括弧書き N（次の行 M）」）を、ここで求めた行と突き合わせる確かめを足した。
 // 基準画像は撮らない（見た目は screens.e2e.mjs の howto・sim・sim:done・gym・seniors・protest・injury）。
 // 書き始めは T-410 の検証の1代目の e2e（コンテナの作り直しで止まった）。2代目が中身を確かめ、自己テストの不合格と横スクロールの確かめを足して置いた。
 //
@@ -244,13 +245,15 @@ const scan = (browser, args) => browser.evaluate(({ scope, forbidden, tailScope 
     if (reason) tailBad.push(`「${btext.slice(-8)}／${ttext}」（本体と終わりの箱の境：${reason}）`);
     if (breaks(ts).length) continue; // 箱が1行に入らない（行の頭に回ってよい）
     const line = bs.filter((c) => Math.abs(c.top - a.top) < a.h * 0.5);
-    const rest = restOf(room(tail), line);
+    // 欄は箱の親からたどる（箱そのものが inline でなくなったとき〔display:block など〕に、箱を欄と取り違えて見逃さない。T-412 の差し戻しの検証の回）
+    const rest = restOf(room(tail.parentElement), line);
     const unit = Math.max(...ts.map((c) => c.right)) - Math.min(...ts.map((c) => c.left));
     if (unit <= rest - 1) tailBad.push(`「${btext.slice(-8)}／${ttext}」（本体の最後の行の残り ${Math.round(rest)}px に終わりの箱 ${Math.round(unit)}px が入るのに次の行へ）`);
   }
-  // 終わりの箱の測り方の確かめ：広い欄（20字ぶん）で、短い本体のあとの箱を <br> で次の行へ回すと1つ、箱の中に <br> を入れると1つ見つかる
+  // 終わりの箱の測り方の確かめ：広い欄（20字ぶん）で、短い本体のあとの箱を <br> で次の行へ回すと1つ、箱の中に <br> を入れると1つ、
+  // 箱を block（幅は中身のまま）にして次の行へ回すと1つ見つかる（3つ目は T-412 の差し戻しの検証の回で足した）
   let tailProbeFound = 0;
-  for (const html of ['<span class="phrases">ふつうの</span><br><span data-phrase-tail>（名鑑に残る）</span>', '<span class="phrases">ふつうの</span><wbr><span data-phrase-tail>（名鑑に<br>残る）</span>']) {
+  for (const html of ['<span class="phrases">ふつうの</span><br><span data-phrase-tail>（名鑑に残る）</span>', '<span class="phrases">ふつうの</span><wbr><span data-phrase-tail>（名鑑に<br>残る）</span>', '<span class="phrases">ふつうの</span><wbr><span data-phrase-tail style="display:block;width:fit-content">（名鑑に残る）</span>']) {
     const tp = document.createElement('div');
     tp.style.cssText = 'position:absolute;left:0;top:0;width:20em;visibility:hidden;font-size:16px;line-height:1.5';
     tp.innerHTML = html;
@@ -260,12 +263,25 @@ const scan = (browser, args) => browser.evaluate(({ scope, forbidden, tailScope 
     const bs = chars(tp.firstChild);
     const a = bs[bs.length - 1];
     if (breaks(ts).length) tailProbeFound += 1;
-    else if (ts[0].top > a.top + a.h * 0.5 && Math.max(...ts.map((c) => c.right)) - Math.min(...ts.map((c) => c.left)) <= restOf(room(tail), bs) - 1) tailProbeFound += 1;
+    else if (ts[0].top > a.top + a.h * 0.5 && Math.max(...ts.map((c) => c.right)) - Math.min(...ts.map((c) => c.left)) <= restOf(room(tail.parentElement), bs) - 1) tailProbeFound += 1;
     tp.remove();
   }
 
   return { probeBreaks, blocks, total, multi, bad, fillProbeFound, fillTexts, fillBreaks, fillBad, tails, tailWrapped, tailBodyLines, tailBad, tailProbeFound, viewport: `${innerWidth}x${innerHeight}`, webkit: !/Chrome\//.test(navigator.userAgent) };
 }, args);
+
+// 画面の自己テストの「説明の文が折れない箱に分かれ…」の項目の合否と detail（T-412 の差し戻しの検証の回で足した）。
+// 終わりの箱の見本では、自己テスト（Dopa.ui.phraseTailProblems。箱の矩形の縦の重なりで行を比べる）が読んだ「同じ行・次の行」が、
+// ここで描かれた字の矩形から求めた次の行へ回った箱の数（scan の tailWrapped）と食い違わないことを見る。
+// 自己テストの誤った不合格（WebKit で inline と inline-block の上端の差 1.42px を別の行と読んだ）は「自己テストの不合格」で見つかるが、
+// 誤った合格（回っているのに「同じ行」と読んで、入るかを確かめない）は不合格に出ないので、ここで突き合わせる
+const PHRASE_TEST = '説明の文が折れない箱に分かれ';
+const phraseSelftest = (browser) => browser.evaluate((name) => {
+  const pre = document.getElementById('selftest-result');
+  const st = pre && pre.textContent ? JSON.parse(pre.textContent) : null;
+  const hit = st ? st.results.filter((x) => x.name.includes(name)) : [];
+  return hit.map((x) => ({ name: x.name, ok: x.ok, detail: x.detail }));
+}, PHRASE_TEST);
 
 // 「あきらめる」を1回押して構える（DOM の click。押した操作は confirmGroup の1回目で、game.act はかからない）。
 // 返す：構えられたか、替わった文、文の欄の高さ（前と後）、横スクロール
@@ -291,12 +307,14 @@ test('phrases no mid-word break', async ({ app, browser }) => {
   const webkit = await browser.evaluate(() => !/Chrome\//.test(navigator.userAgent));
   const sizes = [null, ...(webkit ? WEBKIT_MORE : [])];
   const problems = [];
+  const details = [];
   for (const size of sizes) {
     if (size) await browser.setViewport(size);
     for (const t of SCREENS) {
       await app.open(pathOf(t));
       const st = await readSelftest(browser);
       problems.push(...st.problems);
+      const own = t.arm ? null : await phraseSelftest(browser);
       let armed = null;
       if (t.arm) armed = await arm(browser);
       const r = await scan(browser, { scope: SCOPE, forbidden: FORBIDDEN, tailScope: TAIL });
@@ -318,8 +336,16 @@ test('phrases no mid-word break', async ({ app, browser }) => {
       expect.soft(r.fillProbeFound, `${where}：右の余りの測り方の確かめ（<br> で回した小箱が見つかる）`).toBe(1);
       if (FILL_SCREENS.includes(t.screen) && !t.none) expect.soft(r.fillTexts, `${where}：行を詰める形（.phrases-fill）の文が見つからない`).toBeGreaterThan(0);
       expect.soft(r.fillBad, `${where}：行を詰める形の文が欄の幅より手前で折れて右が余る（文${r.fillTexts}・変わり目${r.fillBreaks}）`).toEqual([]);
-      expect.soft(r.tailProbeFound, `${where}：終わりの箱の測り方の確かめ（<br> で回した箱と、箱の中の <br> が見つかる）`).toBe(2);
+      expect.soft(r.tailProbeFound, `${where}：終わりの箱の測り方の確かめ（<br> で回した箱、箱の中の <br>、block で回した箱が見つかる）`).toBe(3);
       if (t.tail) expect.soft(r.tails, `${where}：終わりの箱（${TAIL}）が見つからない`).toBeGreaterThan(0);
+      // 自己テストの読んだ行と、ここで求めた行の突き合わせ（上の phraseSelftest の説明）
+      if (own && ['protest', 'injury'].includes(t.screen)) {
+        expect.soft(own.length, `${where}：自己テストに「${PHRASE_TEST}」の項目がない`).toBe(1);
+        const d = own[0] && own[0].ok ? String(own[0].detail) : '';
+        details.push(`${where}：${own[0] ? own[0].detail : '（項目なし）'}`);
+        if (t.tail && t.screen === 'injury') expect.soft(d, `${where}：自己テストのいまの値の行が、描かれた字と食い違う（次の行へ回った箱 ${r.tailWrapped}）`).toContain(`いまの値 ${r.tailWrapped ? '次の行' : '同じ行'}`);
+        if (t.tail && t.screen === 'protest') expect.soft(d, `${where}：自己テストの括弧書きの行が、描かれた字と食い違う（箱 ${r.tails}・次の行へ回った箱 ${r.tailWrapped}）`).toContain(`括弧書き ${r.tails}（次の行 ${r.tailWrapped}）`);
+      }
       expect.soft(r.tailBad, `${where}：終わりの箱の折れ（箱${r.tails}・次の行へ回った箱${r.tailWrapped}・本体が2行以上${r.tailBodyLines}）`).toEqual([]);
       // 証拠の画像（比べない）。WebKit の広げ直した大きさは基準画像がないので、目で見られるように撮る。sim:done は引退の形の表まで送って撮る
       if (size) {
@@ -332,6 +358,7 @@ test('phrases no mid-word break', async ({ app, browser }) => {
       }
     }
   }
+  console.log(`自己テストの「${PHRASE_TEST}」の detail：\n${details.join('\n')}`);
   expect.soft([...problems, ...net]).toEqual([]);
 });
 
