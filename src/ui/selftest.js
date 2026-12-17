@@ -250,6 +250,15 @@
     return w;
   }
 
+  // 2つの箱（getBoundingClientRect の結果）が同じ行にあるか。縦の重なりが、低いほうの箱の高さの半分より大きければ同じ行とみなす。
+  // 上端（top）の差では比べない：inline（いまの値 .ij-now など）と inline-block（.phrase-word）は同じ行でも上端がずれ、そのずれが
+  // ブラウザで違う（T-412 の差し戻し：WebKit 1.42px、Chromium 1.00px。上端の差を EPSILON_PX と比べると WebKit で別の行と読んだ）。
+  // 次の行の箱は上端が1行分（line-height）下がり、重なりはほとんど残らないので、ずれの大きさに左右されずに分けられる
+  function sameLine(a, b) {
+    var overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return overlap > Math.min(a.height, b.height) / 2;
+  }
+
   function isFill(node) {
     var ph = node.closest('.phrases');
     return !!(ph && ph.classList.contains('phrases-fill'));
@@ -287,7 +296,7 @@
   };
 
   // 説明の文の折れない箱が、行の手前で早く折れていないか（T-411。持ち越しの4：WebKit で説明の文が欄の幅より手前で折れて右が余った）。
-  // 文（.phrases）ごとに、折れない箱を並びの順に見て、行の頭に来た箱が、1つ前の行の残りに入ったはずなのに次の行へ回っていたら問題。
+  // 文（.phrases）ごとに、折れない箱を並びの順に見て（行が変わったかは sameLine で比べる）、行の頭に来た箱が、1つ前の行の残りに入ったはずなのに次の行へ回っていたら問題。
   // 折れない箱は、ふつうの形では読点・句点の箱（.phrase）、行を詰める形（.phrases-fill）では語のまとまりの小箱（.phrase-word）。
   // 箱の中で折れた長い箱（1行の幅より長い）は、行の頭に回ってよいので数えない。行の幅は、文を入れている欄の中身の幅（lineBox）。
   // 返す：{ bad: [...], texts: 調べた文の数, breaks: 見た行の折れの数 }
@@ -310,7 +319,7 @@
         var r = units[k].getBoundingClientRect();
         if (!prev) {
           lineLeft = r.left;
-        } else if (Math.abs(r.top - prev.top) > EPSILON_PX) {
+        } else if (!sameLine(r, prev)) {
           out.breaks += 1;
           var single = !broken(units[k], getComputedStyle(units[k]));
           if (single && prev.right - lineLeft + r.width <= room - EPSILON_PX) {
@@ -326,7 +335,7 @@
 
   // 文の終わりに置いた折れない箱（目印 data-phrase-tail。T-412：protest の注意の文の括弧書き「（名鑑に残る）」、injury の回復力の
   // 1行のいまの値「（いま A 72）」）が、前の行の残りに入るのに次の行へ回っていないか。文の本体（1つ前の兄弟の要素。<wbr> は飛ばす）の
-  // 最後の字の行と、箱の行が違うときに、前の行の使った幅（その行のいちばん左の小箱から最後の小箱の右端まで。中寄せの文でも測れる）
+  // 最後の字の行と、箱の行が違う（sameLine で比べる）ときに、前の行の使った幅（その行のいちばん左の小箱から最後の小箱の右端まで。中寄せの文でも測れる）
   // ＋箱の幅が、欄の中身の幅（lineBox）に入るなら問題。箱そのものが2行に折れているときは数えない（行の頭に回ってよい）。
   // 返す：{ bad: [...], tails: 調べた箱の数, wrapped: 次の行に回っていた箱の数 }
   ui.phraseTailProblems = function (root) {
@@ -348,11 +357,11 @@
       if (!rects.length) continue;
       var last = rects[rects.length - 1];
       var t = tail.getBoundingClientRect();
-      if (Math.abs(t.top - last.top) <= EPSILON_PX) continue;
+      if (sameLine(t, last)) continue;
       out.wrapped += 1;
       if (broken(tail, getComputedStyle(tail))) continue;
       var lineLeft = last.left;
-      rects.forEach(function (r) { if (Math.abs(r.top - last.top) <= EPSILON_PX && r.left < lineLeft) lineLeft = r.left; });
+      rects.forEach(function (r) { if (sameLine(r, last) && r.left < lineLeft) lineLeft = r.left; });
       var box = lineBox(tail);
       if (!box) continue;
       var room = contentWidth(box);
