@@ -451,7 +451,8 @@
   // cards：カードの要素の配列、keyOf(card)：カードのキー、want：印があるべきキーの配列（画面の自己テストが data.last と view から作る）。
   // 印のあるカード（[data-last]）が want とちょうど同じか、印のカードに札（[data-last-mark]、文字は「前回」）が1つだけあり、
   // 印のないカードに札がないか、印のカードが選んだ状態・構えた状態（[data-selected]・[data-armed]・aria-pressed="true"）でないか、
-  // 札がカードの左右の内側にあり、ほかのカードとも others（列の見出しなど）とも重ならないか。問題の一覧を返す
+  // 札がカードの左右の内側にあり、ほかのカードとも others（列の見出しなど）とも重ならないか、札の上端と1つ前のカードの下端の
+  // あいだのすき間が0より大きいか（T-413）。問題の一覧を返す
   ui.lastMarkProblems = function (cards, keyOf, want, others) {
     var bad = [];
     var got = [];
@@ -481,6 +482,15 @@
       cards.concat(others || []).forEach(function (o) {
         if (o === m.card || o.contains(m.mark) || !isVisible(o)) return;
         if (hit(r, o.getBoundingClientRect())) bad.push(m.key + ' の札が ' + describe(o) + ' に重なっています');
+      });
+      // 札の上端と1つ前のカード（札の上にあって、札と左右が重なるカード）の下端のあいだにすき間がある（T-413。持ち越しの14。
+      // weight・gym は札のあるカードの上に余白 --last-mark-room を足す。D-100 (9) の案(a)。seniors の札は行の右端なのでいつも離れている）
+      cards.forEach(function (o) {
+        if (o === m.card || !isVisible(o)) return;
+        var b = o.getBoundingClientRect();
+        if (b.left >= r.right - EPSILON_PX || r.left >= b.right - EPSILON_PX) return; // 左右が重ならない（横に並ぶカード）
+        if (b.top >= r.top) return; // 札より下のカード
+        if (!(r.top - b.bottom > 0)) bad.push(m.key + ' の札の上端と1つ前のカード ' + describe(o) + ' の下端のすき間が ' + Math.round((r.top - b.bottom) * 10) / 10 + 'px（0より大きく）');
       });
       // カードの中身（札のほかの子）とも重ならない
       Array.prototype.forEach.call(m.card.querySelectorAll('*'), function (n) {

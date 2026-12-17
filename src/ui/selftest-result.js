@@ -154,6 +154,48 @@
     return { ok: true, detail: '推移 ' + steps.length + '行（' + first(r.rankHistory) + '）・王座の試合 ' + rows.length + '行（' + first(fights) + '）' };
   }, { screen: 'result' });
 
+  // 王座戦・防衛戦の行の相手の名前の欄（T-413。持ち越しの12。PO の決定 D-100 (9) の案1）：どの行も、相手の名前の欄（4列目）の幅が
+  // 決めた幅（CSS 変数 --res-opponent-min。result.css。幅360未満は 5em、幅360以上は 0）以上。幅360未満では決めた幅が0より大きい。
+  // 残りの幅がそれより狭い行（幅320前後の長い組み合わせ）だけ、相手の名前が行の下の段に回る。下の段に回ったときは、
+  // 期・試合・結果（1行目）より下で、行の枠の中。幅360以上（WIDE_PX）では、どの行も1行のまま（見た目を変えない。完了条件1）。
+  // 期・試合・結果の欄は横にはみ出さない
+  const WIDE_PX = 360;
+  ui.registerSelfTest('結果カード：王座戦・防衛戦の行で相手の名前の欄が決めた幅以上（狭いときだけ下の段に回る）', function (ctx) {
+    const r = resultOf();
+    if (!r) return '画面の状態（view.result）が読めません';
+    const rows = Array.from(ctx.root.querySelectorAll('[data-title-fight]'));
+    if (!rows.length) return { ok: true, detail: '王座の試合なし' };
+    let min = null;
+    let stacked = 0;
+    let narrowest = Infinity;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const cells = Array.from(row.children);
+      const opp = row.querySelector('.res-fight-opponent');
+      if (cells.length !== 4 || cells[3] !== opp) return (i + 1) + '行目の4列目が相手の名前の欄ではありません';
+      const want = parseFloat(getComputedStyle(opp).minWidth);
+      if (!(want >= 0)) return '相手の名前の欄の決めた幅（--res-opponent-min）が読めません（min-width ' + getComputedStyle(opp).minWidth + '）';
+      if (window.innerWidth < WIDE_PX && !(want > 0)) return '幅 ' + window.innerWidth + 'px（' + WIDE_PX + '未満）なのに相手の名前の欄の決めた幅が ' + want + 'px';
+      if (min === null) min = want;
+      const o = opp.getBoundingClientRect();
+      if (o.width + 0.5 < want) return (i + 1) + '行目の相手の名前の欄が ' + Math.round(o.width) + 'px（決めた幅 ' + Math.round(want) + 'px より狭い）';
+      narrowest = Math.min(narrowest, o.width);
+      const box = row.getBoundingClientRect();
+      if (o.left < box.left - 1 || o.right > box.right + 1 || o.bottom > box.bottom + 1) return (i + 1) + '行目の相手の名前の欄が行の枠からはみ出しています';
+      const first = cells.slice(0, 3).map((n) => n.getBoundingClientRect());
+      for (let k = 0; k < 3; k++) {
+        if (first[k].right > box.right + 1 || cells[k].scrollWidth > Math.ceil(first[k].width) + 1) return (i + 1) + '行目の ' + (k + 1) + '列目がはみ出しています';
+        if (Math.abs(first[k].top - first[0].top) > 2) return (i + 1) + '行目の期・試合・結果が1行に並んでいません';
+      }
+      const down = o.top >= first[0].bottom - 1;
+      if (down) {
+        stacked++;
+        if (window.innerWidth >= WIDE_PX) return '幅 ' + window.innerWidth + 'px（' + WIDE_PX + '以上）なのに ' + (i + 1) + '行目の相手の名前が下の段に回っています';
+      } else if (o.left < first[2].right - 1) return (i + 1) + '行目の相手の名前の欄が結果の欄に重なっています';
+    }
+    return { ok: true, detail: rows.length + '行・下の段 ' + stacked + '行・名前の欄の最小 ' + Math.round(narrowest) + 'px（決めた幅 ' + Math.round(min) + 'px）' };
+  }, { screen: 'result' });
+
   // 保存できなかったときの1行（T-302・T-405）：view.result.saved が真で data.saveStatus が 'seed' か 'failed' のときだけ、
   // data-save-note（値は saveStatus）が1つあり、文は config.storage.notSavedLabels のそのキーの言葉。そのときは緑の
   // 「この選手は名鑑に残る」（.res-saved）を出さない（D-096 (2)。並べると読んで矛盾する。出ていたら落とす）。目印 data-saved は yes のまま。

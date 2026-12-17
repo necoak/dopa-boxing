@@ -210,8 +210,10 @@
 }
 
 /* 「前回」の印（T-309。data.last のあるゲームだけ）：カードの上の縁に重ねた札。カードの外側（上の縁の上の6px。カードの間の隙間）と
-   カードの上の余白に収め、カードの高さと並び、ジム名の行の幅は変えない。左はジム名の頭にそろえる */
-.gy-card-last { position: relative; }
+   カードの上の余白に収め、カードの高さと並び、ジム名の行の幅は変えない。左はジム名の頭にそろえる。
+   札のあるカードだけ、上に余白（--last-mark-room。T-413）を足し、札の上端と1つ前のカードの下端のあいだにすき間を作る
+   （札のないカードの間隔は変えない） */
+.gy-card-last { position: relative; margin-top: var(--last-mark-room); }
 
 .gy-last-mark {
   position: absolute;
