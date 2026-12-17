@@ -16,6 +16,8 @@
 //   上の縁に重ねた札）。印を付けるカードは Dopa.ui.game.lastMarks(data) が決める（候補に出なかった種類には付けない）。
 //   選ぶのはプレイヤー（印のカードを構えた状態にしない。主ボタンの決め方も変えない）。札はカードの外側の余白に置くので、
 //   カードの高さと並びは変わらない
+// - ひとことの説明（lead）とジムのひとこと（note）は Dopa.ui.parts.phrases の折れない箱の、行を詰める形（class 'phrases-fill'。
+//   語のまとまりの小箱のあいだで折る。T-411）。語の途中で折れず、WebKit でも行が欄の幅より手前で折れない。カードの高さは変わらない
 //
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 // gym:confirm は data.draft.armed（構えたカードのジムのキー）から始める。
@@ -67,7 +69,9 @@
       el('span', { class: 'gy-name', 'data-gym-name': '', 'data-nowrap': '', text: choice.name }),
       label(choice.label, { class: 'gy-kind gy-kind-' + choice.key, 'data-kind': '', 'data-nowrap': '' }),
     ]);
-    const note = el('span', { class: 'gy-note', 'data-note': '', text: choice.note });
+    // ひとことは折れない箱の行を詰める形（T-411。持ち越しの3・4。語のまとまりのあいだでだけ折れ、行が欄の幅まで詰まる。
+    // 読点・句点の区切りだけで折ると、幅360・320で行が増えて縦に1画面に収まらない）
+    const note = el('span', { class: 'gy-note', 'data-note': '' }, [ui.parts.phrases(choice.note, { class: 'phrases-fill' })]);
 
     const stars = el('span', { class: 'gy-stars', 'data-stars': '' });
     // ★4項目の名前と並びは config.gymStars（キーは view.choices の stars のキー）
@@ -171,7 +175,7 @@
     const armed = data.draft && data.draft.armed;
     if (armed && byKey[armed] && byKey[armed].hasAttribute('data-confirm')) group.arm(byKey[armed]);
 
-    const lead = el('p', { class: 'gy-lead', 'data-lead': '', text: '入門するジムを選ぶ。ジムは、原則として最後まで変わらない' });
+    const lead = el('p', { class: 'gy-lead', 'data-lead': '' }, [ui.parts.phrases('入門するジムを選ぶ。ジムは、原則として最後まで変わらない', { class: 'phrases-fill' })]);
 
     root.appendChild(el('div', { class: 'gy' }, [head, lead, list]));
   }

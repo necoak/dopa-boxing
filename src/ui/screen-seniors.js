@@ -10,6 +10,8 @@
 // - 「前回と同じ設定で」で始めたゲーム（data.last。T-309）では、前回連れていった先輩のカードに「前回」の印（data-last と、
 //   スタイル・階級の行の右端の札）。印を付けるカードは Dopa.ui.game.lastMarks(data) が決める（消えた先輩には付けない）。
 //   選ぶのはプレイヤー（印のカードを選んだ状態にしない。合計も変えない）。札はスタイル・階級の行の高さに収め、カードの高さを変えない
+// - 説明の1行（lead）、先輩がいないことの1行、相性の言い方は Dopa.ui.parts.phrases の折れない箱（T-411。WebKit・幅320で
+//   語の途中で折れない。「練/習」を防ぐ）
 // - 保存した選手が0人でも出す（飛ばさない）。そのときは先輩がまだいないことの1行と、主ボタン「先輩なしで進む」だけ
 // - 選びかけは画面だけが持つ（エンジンには主ボタンで初めて渡す）。game.memo('seniors') に控え、ジム選択から戻ってきたときに出し直す。
 //   見本は data.draft.ids から始める（src/ui/presets.js の seniors:three）
@@ -118,7 +120,8 @@
     const bonus = el('span', { class: 'sn-bonus-row' }, [
       label('相性', { class: 'sn-fact-name', 'data-nowrap': '' }),
       el('span', { class: 'sn-affinity', 'data-affinity': choice.affinity }, [
-        el('span', { class: 'sn-affinity-label', text: aff.label }),
+        // 相性の言い方は文（「スタイルが違い、階級が1つ以内」）なので折れない箱にする（T-411）
+        el('span', { class: 'sn-affinity-label' }, [ui.parts.phrases(aff.label)]),
         el('span', { class: 'sn-affinity-rate', 'data-nowrap': '', text: aff.rate === null ? '' : '×' + String(aff.rate) }),
       ]),
       el('span', { class: 'sn-bonus', 'data-bonus': '', 'data-nowrap': '', text: percent(choice.bonus) }),
@@ -141,7 +144,7 @@
     const back = game.find(data, (a) => a.type === 'back');
     const head = ui.parts.header('先輩を選ぶ', back ? () => game.act(data, back) : null);
 
-    const lead = el('p', { class: 'seniors-lead', 'data-lead': '', text: '選べるのは' + max + '人まで。選んだ先輩の分だけ、練習の伸びと試合での強さが上がる' });
+    const lead = el('p', { class: 'seniors-lead', 'data-lead': '' }, [ui.parts.phrases('選べるのは' + max + '人まで。選んだ先輩の分だけ、練習の伸びと試合での強さが上がる')]);
     const own = el('p', { class: 'seniors-own' }, [
       label('自分', { class: 'sn-fact-name', 'data-nowrap': '' }),
       el('span', { class: 'seniors-own-value', 'data-own': '', 'data-nowrap': '', text: view.boxer.styleLabel + '・' + view.boxer.weightClassLabel }),
@@ -187,7 +190,7 @@
       ]);
       body.push(el('div', { class: 'seniors-foot' }, [total, primary]));
     } else {
-      body.push(el('p', { class: 'seniors-empty', 'data-empty': '', text: 'まだ先輩がいません。引退した選手が、次から先輩になります' }));
+      body.push(el('p', { class: 'seniors-empty', 'data-empty': '' }, [ui.parts.phrases('まだ先輩がいません。引退した選手が、次から先輩になります')]));
       body.push(el('div', { class: 'seniors-foot' }, [primary]));
     }
 

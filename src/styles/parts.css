@@ -211,3 +211,12 @@
   max-width: 100%;
   vertical-align: top;
 }
+
+/* 行を詰める形（T-411。parts.phrases(text, { class: 'phrases-fill' })。gym のカードのひとことなど、行の数を増やせない欄）：
+   読点・句点の箱（.phrase）は折れてよい箱にして（display: inline）、語のまとまりの小箱（.phrase-word）のあいだで折る。
+   箱の区切りだけで折ると、狭い欄では行が欄の幅より手前で終わって右が余り、行の数が増える（幅320で縦に1画面に収まらない）。
+   語のまとまりの小箱は折れないままなので、語の途中では折れない（WebKit でも） */
+.phrases-fill .phrase {
+  display: inline;
+  max-width: none;
+}

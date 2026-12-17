@@ -13,13 +13,13 @@
   background: radial-gradient(ellipse 80% 40% at 50% 0%, #fffbea 0%, var(--canvas) 70%);
 }
 
+/* 説明の文（lead）とジムのひとこと（note）は折れない箱（parts.phrases。T-411）。箱と箱のあいだでだけ折れる。
+   text-wrap: pretty は付けない（WebKit では行が欄の幅より手前で折れて右が余った。持ち越しの4） */
 .gy-lead {
   margin: 0 0 8px;
   color: var(--ink-weak);
   font-size: var(--fs-label);
   line-height: 1.45;
-  word-break: auto-phrase;
-  text-wrap: pretty;
 }
 
 /* カードの一覧：画面の下に寄せる（いちばん下の主ボタンが指の届く所） */
@@ -109,8 +109,6 @@
   color: var(--ink-weak);
   font-size: var(--fs-label);
   line-height: 1.35;
-  word-break: auto-phrase;
-  text-wrap: pretty;
 }
 
 /* ★4項目：4つの列。項目名の下に★ */

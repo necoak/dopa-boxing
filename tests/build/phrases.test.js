@@ -124,3 +124,20 @@ test('parts.phrases：箱と箱・小箱と小箱のあいだに <wbr>。attrs �
   assert.equal(s.wbr, (s.boxes.length - 1) + (words - s.boxes.length));
   assert.equal(parts.phrases('あ').attrs.class, 'phrases');
 });
+
+// 行を詰める形（T-411。gym のひとことなど）：attrs の class に 'phrases-fill' を付けると、外側の span の class が
+// 'phrases phrases-fill' になり、箱と小箱の分け方は同じ。CSS（src/styles/parts.css）は、その中の読点・句点の箱を折れてよい箱
+// （display: inline）にし、語のまとまりの小箱は折れない箱（inline-block）のまま
+test('parts.phrases：行を詰める形（phrases-fill）は class が付くだけで、分け方は同じ。CSS は読点・句点の箱だけを inline にする', () => {
+  const t = '近所の小さなジム。会長はまじめ。全部ふつうの安全な受け皿';
+  const fill = parts.phrases(t, { class: 'phrases-fill' });
+  assert.equal(fill.attrs.class, 'phrases phrases-fill');
+  assert.equal(fill.textContent, t);
+  assert.deepEqual(shape(fill), shape(parts.phrases(t)));
+  assert.ok(shape(fill).boxes.flat().includes('全部ふつうの'), '「ふ/つう」を作らない');
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'parts.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = /\.phrases-fill\s+\.phrase\s*\{([^}]*)\}/.exec(css);
+  assert.ok(rule, '.phrases-fill .phrase の決まりがない');
+  assert.match(rule[1], /display:\s*inline\s*;/);
+  assert.ok(!/\.phrases-fill\s+\.phrase-word/.test(css), '語のまとまりの小箱は折れない箱のまま');
+});

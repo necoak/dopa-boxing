@@ -222,9 +222,10 @@
   };
 
   // 説明の文の折れない箱（T-410。Dopa.ui.parts.phrases の .phrase と、その中の語のまとまりの小箱 .phrase-word）が、
-  // 箱の中で2行以上に折れていないかを調べ、問題の一覧を返す（ふつうの検査ではなく、画面ごとの自己テストが呼ぶ。howto・sim から）。
+  // 箱の中で2行以上に折れていないかを調べ、問題の一覧を返す（ふつうの検査ではなく、画面ごとの自己テストが呼ぶ。howto・sim・gym・seniors から）。
   // 箱が1行の幅（箱を入れている欄の中身の幅）より長いときは、箱の中で折れてよいので数えない。長さは、同じ字の形で1行に並べた
   // 幅を測って決める（測るための span を一時的に置いて、すぐ外す）。箱が inline-block でない（CSS が効いていない）のも問題。
+  // 行を詰める形（.phrases-fill。T-411。gym から）では、読点・句点の箱は折れてよい（display: inline であることだけを見る）。
   // 返す：{ bad: [...], boxes: 調べた箱の数, long: 1行より長くて数えなかった箱の数 }
   function lineBox(node) {
     var cur = node.parentElement;
@@ -249,12 +250,22 @@
     return w;
   }
 
+  function isFill(node) {
+    var ph = node.closest('.phrases');
+    return !!(ph && ph.classList.contains('phrases-fill'));
+  }
+
   ui.phraseProblems = function (root) {
     var out = { bad: [], boxes: 0, long: 0 };
     if (!root) return out;
     var nodes = root.querySelectorAll('.phrase, .phrase-word');
     for (var i = 0; i < nodes.length; i++) {
       var node = nodes[i];
+      // 行を詰める形（.phrases-fill。T-411）の読点・句点の箱は、折れてよい箱（display: inline）。折れない箱はその中の小箱だけ
+      if (isFill(node) && node.classList.contains('phrase')) {
+        if (getComputedStyle(node).display !== 'inline') out.bad.push(describe(node) + ' 行を詰める形なのに display が ' + getComputedStyle(node).display);
+        continue;
+      }
       if (!isVisible(node)) continue;
       out.boxes += 1;
       var cs = getComputedStyle(node);
@@ -271,6 +282,44 @@
         continue;
       }
       out.bad.push(describe(node) + ' 箱の中で折れた' + b);
+    }
+    return out;
+  };
+
+  // 説明の文の折れない箱が、行の手前で早く折れていないか（T-411。持ち越しの4：WebKit で説明の文が欄の幅より手前で折れて右が余った）。
+  // 文（.phrases）ごとに、折れない箱を並びの順に見て、行の頭に来た箱が、1つ前の行の残りに入ったはずなのに次の行へ回っていたら問題。
+  // 折れない箱は、ふつうの形では読点・句点の箱（.phrase）、行を詰める形（.phrases-fill）では語のまとまりの小箱（.phrase-word）。
+  // 箱の中で折れた長い箱（1行の幅より長い）は、行の頭に回ってよいので数えない。行の幅は、文を入れている欄の中身の幅（lineBox）。
+  // 返す：{ bad: [...], texts: 調べた文の数, breaks: 見た行の折れの数 }
+  ui.phraseFillProblems = function (root) {
+    var out = { bad: [], texts: 0, breaks: 0 };
+    if (!root) return out;
+    var texts = root.querySelectorAll('.phrases');
+    for (var i = 0; i < texts.length; i++) {
+      var ph = texts[i];
+      if (!isVisible(ph)) continue;
+      out.texts += 1;
+      var box = lineBox(ph);
+      if (!box) continue;
+      var room = contentWidth(box);
+      var fill = ph.classList.contains('phrases-fill');
+      var units = fill ? ph.querySelectorAll('.phrase-word') : ph.querySelectorAll('.phrases > .phrase');
+      var prev = null;
+      var lineLeft = 0;
+      for (var k = 0; k < units.length; k++) {
+        var r = units[k].getBoundingClientRect();
+        if (!prev) {
+          lineLeft = r.left;
+        } else if (Math.abs(r.top - prev.top) > EPSILON_PX) {
+          out.breaks += 1;
+          var single = !broken(units[k], getComputedStyle(units[k]));
+          if (single && prev.right - lineLeft + r.width <= room - EPSILON_PX) {
+            out.bad.push(describe(units[k]) + ' 前の行に入るのに次の行へ（前の行 ' + Math.round(prev.right - lineLeft) + 'px＋箱 ' + Math.round(r.width) + 'px ≦ 欄 ' + Math.round(room) + 'px）');
+          }
+          lineLeft = r.left;
+        }
+        prev = r;
+      }
     }
     return out;
   };

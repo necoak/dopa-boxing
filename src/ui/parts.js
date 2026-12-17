@@ -206,7 +206,10 @@
   //   - 開き括弧（「（」「「」）の前で分け、開き括弧は次の字と同じ小箱にする
   //   - 「」でくくった名前の中では分けない（特殊能力の名前などを折らない）
   //   - 漢字・カタカナ・数字の並び（「ランカー以降」「最大+20%」）の中では分けない
-  // 見せ方だけで、ゲームのルールは持たない。見た目は src/styles/parts.css の .phrase・.phrase-word
+  // 行を詰める形（T-411）：attrs.class に 'phrases-fill' を足すと（phrases(text, { class: 'phrases-fill' })）、分け方は同じまま、
+  // CSS が読点・句点の箱を折れてよい箱（display: inline）にし、語のまとまりの小箱のあいだで折る。行の数を増やせない狭い欄
+  // （gym のカードのひとこと）で、箱の区切りだけで折ると行が欄の幅より手前で終わって行が増える。そのときに使う
+  // 見せ方だけで、ゲームのルールは持たない。見た目は src/styles/parts.css の .phrase・.phrase-word・.phrases-fill
   const PHRASE_NO_START = /[、。，．,.)）」』】〕・：:；;！？!?%％×+＋ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ々〜~]/;
   const PHRASE_OPEN = /[（(「『【〔]/;
   const PHRASE_AFTER = /[)）」』】〕・：:、。]/;

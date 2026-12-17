@@ -140,4 +140,23 @@
     const bad = ui.lastMarkProblems(cards.filter((n) => draft.indexOf(n.getAttribute('data-senior')) < 0), (n) => n.getAttribute('data-senior'), want.filter((id) => draft.indexOf(id) < 0), []);
     return bad.length ? bad.join(' / ') : { ok: true, detail: want.length ? '印 ' + want.length + '人（前回の ' + ids.length + '人のうち）' : '印なし（data.last なし）' };
   }, { screen: 'seniors' });
+
+  // 説明の文の折れ（T-411。持ち越しの3）：説明の1行（lead）・先輩がまだいないことの1行・相性の言い方が折れない箱
+  // （Dopa.ui.parts.phrases）に分かれ、箱をつなぐと文のまま。箱（読点・句点の区切りと語のまとまりの小箱）が箱の中で2行に折れて
+  // いない（1行の幅より長い箱は除く。「練/習」を作らない）。行が欄の幅より手前で折れていない
+  ui.registerSelfTest('先輩選択：説明の文が折れない箱に分かれ、箱の中で折れず、行の手前で早く折れていない', function (ctx) {
+    const root = ctx.root;
+    const texts = Array.prototype.slice.call(root.querySelectorAll('[data-lead], [data-empty], .sn-affinity-label'));
+    if (!texts.length) return '説明の文が見つかりません';
+    for (const t of texts) {
+      const ph = t.querySelector('.phrases');
+      if (!ph) return '折れない箱になっていない文：' + text(t).slice(0, 20);
+      if (ph.textContent !== t.textContent) return '箱をつなぐと文と違います：' + text(t).slice(0, 20);
+    }
+    const r = ui.phraseProblems(root);
+    const f = ui.phraseFillProblems(root);
+    const bad = r.bad.concat(f.bad);
+    if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
+    return { ok: true, detail: '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks };
+  }, { screen: 'seniors' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

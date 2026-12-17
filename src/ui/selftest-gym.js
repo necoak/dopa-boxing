@@ -163,4 +163,25 @@
     const bad = ui.lastMarkProblems(cards.filter((n) => n.getAttribute('data-gym') !== armed), (n) => n.getAttribute('data-gym'), want.filter((k) => k !== armed), others);
     return bad.length ? bad.join(' / ') : { ok: true, detail: want.length ? '印 ' + want.join(',') : '印なし（data.last なし）' };
   }, { screen: 'gym' });
+
+  // 説明の文の折れ（T-411。持ち越しの3・4）：説明の1行（lead）とジムのひとこと（note）が折れない箱（Dopa.ui.parts.phrases）の
+  // 行を詰める形（.phrases-fill）に分かれ、箱をつなぐと文のまま。語のまとまりの小箱が小箱の中で2行に折れていない（1行の幅より長い
+  // 小箱は除く。「ふ/つう」を作らない）。行が欄の幅より手前で折れていない（次の行の頭の小箱が前の行の残りに入るのに回っていない。
+  // WebKit・幅360〜390 の「右が余る」）
+  ui.registerSelfTest('ジム選択：説明の文が折れない箱に分かれ、箱の中で折れず、行の手前で早く折れていない', function (ctx) {
+    const root = ctx.root;
+    const texts = Array.prototype.slice.call(root.querySelectorAll('[data-lead], [data-note]'));
+    if (!texts.length) return '説明の文が見つかりません';
+    for (const t of texts) {
+      const ph = t.querySelector('.phrases');
+      if (!ph) return '折れない箱になっていない文：' + text(t).slice(0, 20);
+      if (ph.textContent !== t.textContent) return '箱をつなぐと文と違います：' + text(t).slice(0, 20);
+      if (!ph.classList.contains('phrases-fill')) return '行を詰める形（phrases-fill）になっていない文：' + text(t).slice(0, 20);
+    }
+    const r = ui.phraseProblems(root);
+    const f = ui.phraseFillProblems(root);
+    const bad = r.bad.concat(f.bad);
+    if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
+    return { ok: true, detail: '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks };
+  }, { screen: 'gym' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
