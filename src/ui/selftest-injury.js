@@ -190,4 +190,30 @@
     }
     return { ok: true, detail: '段 doctorStop：' + text(label) + '・' + lines.map(text).join('・') };
   }, { screen: 'injury' });
+
+  // 説明の文の折れ（T-412。持ち越しの3）：回復力の役割の1行（重い怪我）と、引退と名鑑の2行（ドクターストップ）が折れない箱
+  // （Dopa.ui.parts.phrases のふつうの形）に分かれ、箱をつなぐと文のまま（回復力の1行は、箱のあとにいまの値 [data-recovery-now] を足すと
+  // 1行のまま）。箱（読点・句点の区切りと語のまとまりの小箱）が箱の中で2行に折れていない（1行の幅より長い箱は除く）。
+  // 行が欄の幅より手前で折れていない（いまの値 data-phrase-tail も、前の行に入るのに次の行へ回っていない）
+  ui.registerSelfTest('怪我の知らせ：説明の文が折れない箱に分かれ、箱の中で折れず、行の手前で早く折れていない', function (ctx) {
+    const root = ctx.root;
+    const wrap = root.querySelector('[data-injury-form]');
+    if (!wrap) return '画面の入れ物がありません';
+    const form = wrap.getAttribute('data-injury-form');
+    const texts = Array.prototype.slice.call(root.querySelectorAll(form === 'stop' ? '.ij-stop-line' : '[data-recovery]'));
+    if (texts.length !== (form === 'stop' ? 2 : 1)) return '説明の文の数が ' + texts.length + '（' + form + '）';
+    for (const t of texts) {
+      const ph = t.querySelector('.phrases');
+      if (!ph) return '折れない箱になっていない文：' + text(t).slice(0, 20);
+      const now = t.querySelector('[data-recovery-now]');
+      if (ph.textContent + (now ? now.textContent : '') !== t.textContent) return '箱をつなぐと文と違います：' + text(t).slice(0, 20);
+      if (now && (ph.contains(now) || !now.hasAttribute('data-phrase-tail'))) return 'いまの値が折れない箱のあとの1つの箱（data-phrase-tail）になっていません';
+    }
+    const r = ui.phraseProblems(root);
+    const f = ui.phraseFillProblems(root);
+    const tl = ui.phraseTailProblems(root);
+    const bad = r.bad.concat(f.bad, tl.bad);
+    if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
+    return { ok: true, detail: form + '：文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks + (tl.tails ? '・いまの値 ' + (tl.wrapped ? '次の行' : '同じ行') : '') };
+  }, { screen: 'injury' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

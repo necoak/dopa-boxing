@@ -212,4 +212,34 @@
     if (d.top > w.bottom || d.bottom < w.top) return '溜めの点が札の言葉の場所にありません';
     return { ok: true, detail: '段 reveal：溜め（点3つ）、札の言葉と項目の表は伏せてある' };
   }, { screen: 'protest' });
+
+  // 説明の文の折れ（T-412。持ち越しの3）：注意の文（もう一度受けた先・あきらめた先・ここで引退）が折れない箱（Dopa.ui.parts.phrases）に
+  // 分かれ、箱をつなぐと文のまま。文の本体は行を詰める形（.phrases-fill。D-122 と同じ形）、終わりの括弧書きは丸ごと1つの箱
+  // （ふつうの形。data-phrase-tail）。語のまとまりの小箱が小箱の中で2行に折れていない（1行の幅より長い小箱は除く。「プロ/テスト」を
+  // 作らない）。行が欄の幅より手前で折れていない（WebKit の「右が余る」。括弧書きも、前の行に入るのに次の行へ回っていない）。
+  // 聞かれている不合格には、あきらめた先の文が、3回目の不合格には、ここで引退の文が要る。合格・免除には注意の文がない
+  ui.registerSelfTest('プロテスト：説明の文が折れない箱に分かれ、箱の中で折れず、行の手前で早く折れていない', function (ctx) {
+    const root = ctx.root;
+    const wrap = root.querySelector('[data-protest-form]');
+    if (!wrap) return '画面の入れ物がありません';
+    const form = wrap.getAttribute('data-protest-form');
+    const texts = Array.prototype.slice.call(root.querySelectorAll('[data-retry-note], [data-giveup-note], [data-retire-note]'));
+    if (form === 'ask' && !root.querySelector('[data-giveup-note]')) return 'あきらめた先の文がありません';
+    if (form === 'last' && !root.querySelector('[data-retire-note]')) return 'ここで引退の文がありません';
+    if ((form === 'pass') !== !texts.length) return form === 'pass' ? '合格・免除に注意の文があります' : '注意の文がありません（' + form + '）';
+    for (const t of texts) {
+      const ph = Array.prototype.filter.call(t.children, (n) => n.classList.contains('phrases'));
+      if (!ph.length) return '折れない箱になっていない文：' + text(t).slice(0, 20);
+      if (ph.map((n) => n.textContent).join('') !== t.textContent) return '箱をつなぐと文と違います：' + text(t).slice(0, 20);
+      if (!ph[0].classList.contains('phrases-fill') || ph[0].hasAttribute('data-phrase-tail')) return '文の本体が行を詰める形（phrases-fill）になっていない：' + text(t).slice(0, 20);
+      if (ph.length > 2) return '箱の並びが ' + ph.length + 'つ（本体と括弧書きの2つまで）：' + text(t).slice(0, 20);
+      if (ph[1] && (!ph[1].hasAttribute('data-phrase-tail') || ph[1].classList.contains('phrases-fill') || !/^（.*）$/.test(ph[1].textContent))) return '括弧書きが丸ごと1つの箱（data-phrase-tail）になっていない：' + text(t).slice(0, 20);
+    }
+    const r = ui.phraseProblems(root);
+    const f = ui.phraseFillProblems(root);
+    const tl = ui.phraseTailProblems(root);
+    const bad = r.bad.concat(f.bad, tl.bad);
+    if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
+    return { ok: true, detail: texts.length ? '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks + '・括弧書き ' + tl.tails + '（次の行 ' + tl.wrapped + '）' : '注意の文なし（' + form + '）' };
+  }, { screen: 'protest' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

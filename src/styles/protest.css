@@ -51,14 +51,15 @@
 .pt-stamp-fail { border: 3px dashed var(--ink-weak); background: var(--bg); }
 .pt-stamp-fail .pt-stamp-word { color: var(--ink-weak); }
 
-/* 注意の文（もう一度受けた先・あきらめた先）。あきらめるの文は、構えて文が替わっても高さが変わらないよう2行ぶんを取る */
+/* 注意の文（もう一度受けた先・あきらめた先）。あきらめるの文は、構えて文が替わっても高さが変わらないよう2行ぶんを取る。
+   文は折れない箱（parts.phrases。T-412）。本体は行を詰める形（phrases-fill）で語のまとまりの小箱のあいだでだけ折れ、
+   終わりの括弧書きは丸ごと1つの箱（data-phrase-tail）で、本体の行に入らなければ丸ごと次の行へ回る（src/ui/screen-protest.js の noteText）。
+   text-wrap: pretty は付けない（WebKit では行が欄の幅より手前で折れて右が余った。持ち越しの4） */
 .pt-note {
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-label);
   line-height: 1.45;
-  word-break: auto-phrase;
-  text-wrap: pretty;
 }
 
 .pt-note-giveup {

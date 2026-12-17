@@ -13,6 +13,8 @@
 //       config.career.endings に当てた saved）を出す。飾りのない静かな見た目（企画書9節「専用の静かな演出」）。
 //       「次へ」（主ボタン、いちばん下）で game.proceed(data)：同じ状態とイベントのまま本来の局面の画面（結果カード）へ
 //       （T-215 までは「準備中」）
+// 説明の文（回復力の役割の1行、ドクターストップの引退と名鑑の2行）は Dopa.ui.parts.phrases の折れない箱（ふつうの形。T-412）。
+//   WebKit・幅320で語の途中で折れない。行を詰める形にしないのは、ふつうの形でも行の数が増えず、右が大きく余らないため
 // 導入の文（札の上の1行）は、怪我をした時（重い怪我は view.current.at、ドクターストップはイベントの at）で出し分ける：
 //   'fight' 試合のあと／'training' 練習中（T-225。D-069 (2)）。at がなければ none の文。文は config.injury.introLabels（T-308）。
 // 順位を出すのは view.current.rankDelta だけ（10位で動かないとき・ランカーでないとき・王者のときはエンジンが0にする）。
@@ -80,8 +82,8 @@
       const ending = findKey(config.career.endings, view.ending);
       body.push(
         el('div', { class: 'ij-stop', 'data-ending': view.ending || '' }, [
-          el('p', { class: 'ij-stop-line', 'data-retire-note': '', text: 'ここで引退となる' }),
-          el('p', { class: 'ij-stop-line', 'data-saved': ending && ending.saved ? 'yes' : 'no', text: ending && ending.saved ? 'この選手は名鑑に残る' : 'この選手は名鑑に残らない' }),
+          el('p', { class: 'ij-stop-line', 'data-retire-note': '' }, [ui.parts.phrases('ここで引退となる')]),
+          el('p', { class: 'ij-stop-line', 'data-saved': ending && ending.saved ? 'yes' : 'no' }, [ui.parts.phrases(ending && ending.saved ? 'この選手は名鑑に残る' : 'この選手は名鑑に残らない')]),
         ])
       );
     } else {
@@ -101,8 +103,9 @@
       const ability = findKey(config.abilities, 'recovery');
       const now = findKey(view.abilities, 'recovery');
       if (ability && config.injury.recoveryFactor) {
-        const line = [el('span', { text: `${ability.label}を上げるほど、怪我をしにくくなる` })];
-        if (now) line.push(el('span', { class: 'ij-now', 'data-recovery-now': '', 'data-nowrap': '', text: `（いま ${now.rank} ${now.value}）` }));
+        // 文は折れない箱（T-412）。いまの値（ij-now）は1行の文字なので箱の外に置き、箱とのあいだでだけ折れる（<wbr>。data-phrase-tail）
+        const line = [ui.parts.phrases(`${ability.label}を上げるほど、怪我をしにくくなる`)];
+        if (now) line.push(el('wbr'), el('span', { class: 'ij-now', 'data-recovery-now': '', 'data-phrase-tail': '', 'data-nowrap': '', text: `（いま ${now.rank} ${now.value}）` }));
         body.push(el('p', { class: 'ij-recovery', 'data-recovery': '' }, line));
       }
     }

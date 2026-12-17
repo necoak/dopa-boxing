@@ -16,6 +16,8 @@
 //       受けた回数のあとに、ここで引退になることと名鑑に残るか（試しに next をかけた先の view.ending を config.career.endings の
 //       label・saved に当てる。「あきらめる」の注意の文と同じ言い方）。「次へ」（主ボタン）で next をかけ、結果カードへ
 //       （T-215 までは「準備中」）。「もう一度受ける」「あきらめる」は出さない（actions に answer がない）
+// - 注意の文（もう一度受けた先・あきらめた先と構えたときの文・ここで引退）は Dopa.ui.parts.phrases の折れない箱（T-412）。本体は
+//   行を詰める形（class 'phrases-fill'。D-122 と同じ形）、終わりの括弧書きは丸ごと1つの箱（data-phrase-tail）。下の noteText
 // 【動き】どのボタンも、押すと game.act で次の画面へ進む（合格・免除は節目のまとめか階級の変更、もう一度受けるは次の期の練習、
 //   「あきらめる」（2回目の押し）と3回目の不合格の「次へ」は結果カード）。タップなしでは進まない（知らせは読む画面なので止まる）。
 //   主ボタンと上の段のボタンは、1回押して操作をかけたら、画面が替わるまでもう一度押しても操作をかけない
@@ -51,6 +53,19 @@
   function resultOf(current) {
     if (!current || !current.passed) return 'fail';
     return current.exempt ? 'exempt' : 'pass';
+  }
+
+  // 注意の文（もう一度受けた先・あきらめた先・ここで引退）は折れない箱（T-412。持ち越しの3）。WebKit・幅320で語の途中で折れない
+  // （「プロ/テスト」を作らない）。文の本体は行を詰める形（phrases-fill。D-122 と同じ形。語のまとまりの小箱のあいだで折れ、行が
+  // 欄の幅まで詰まる）。終わりの括弧書き（「（プロテストの再受験）」「（名鑑に残る）」）は丸ごと1つの折れない箱（ふつうの形）にして、
+  // 本体のあとに置き、あいだでだけ折れる（data-phrase-tail。本体の行に入らないときは、括弧書きが丸ごと次の行へ回る）。
+  // 読点・句点の箱が丸ごと折れない形だけでは「もう一度受けると、｜次の期は…」の1行目で折れて右が大きく余り、
+  // 行を詰める形だけでは「（プロテストの｜再受験）」「（名鑑に｜残る）」と括弧の中で折れるため
+  // 返す：子の並び（p の中身）
+  function noteText(head, tail) {
+    const out = [ui.parts.phrases(head, { class: 'phrases-fill' })];
+    if (tail) out.push(ui.parts.el('wbr'), ui.parts.phrases(tail, { 'data-phrase-tail': '' }));
+    return out;
   }
 
   function render(root, data, ctx) {
@@ -109,14 +124,13 @@
       // ここで引退：試しに next をかけた先の引退の形（view.ending）と、名鑑に残るか（config.career.endings の saved）
       const afterNext = game.preview(data, next);
       const ending = afterNext && findKey(config.career.endings, afterNext.ending);
-      const retireText = ending ? 'ここで引退：' + ending.label + '（' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）' : 'ここで引退';
+      const retireNodes = ending ? noteText('ここで引退：' + ending.label, '（' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）') : noteText('ここで引退');
       body.push(
         el('p', {
           class: 'pt-note pt-note-retire',
           'data-retire-note': (ending && ending.key) || '',
           'data-saved': ending && ending.saved ? 'yes' : 'no',
-          text: retireText,
-        })
+        }, retireNodes)
       );
     }
 
@@ -128,17 +142,18 @@
       const noFight = afterRetry && afterRetry.condition && afterRetry.condition.noFight;
       const noFightLabel = noFight && config.career.noFightLabels ? config.career.noFightLabels[noFight] : null;
       if (noFightLabel) {
-        body.push(el('p', { class: 'pt-note', 'data-retry-note': noFight, text: 'もう一度受けると、次の期は試合がない（' + noFightLabel + '）' }));
+        body.push(el('p', { class: 'pt-note', 'data-retry-note': noFight }, noteText('もう一度受けると、次の期は試合がない', '（' + noFightLabel + '）')));
       }
       // あきらめた先：引退の形（試しにかけた先の view.ending）
       const afterGiveUp = game.preview(data, giveUp);
       const ending = afterGiveUp && findKey(config.career.endings, afterGiveUp.ending);
-      const plainText = ending ? 'あきらめると引退：' + ending.label + '（' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）' : 'あきらめると引退';
-      const note = el('p', { class: 'pt-note pt-note-giveup', 'data-giveup-note': (ending && ending.key) || '', text: plainText });
+      const giveUpNodes = ending ? noteText('あきらめると引退：' + ending.label, '（' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）') : noteText('あきらめると引退');
+      const note = el('p', { class: 'pt-note pt-note-giveup', 'data-giveup-note': (ending && ending.key) || '' }, giveUpNodes);
       giveUpButton = el('button', { type: 'button', class: 'nt-sub', 'data-action': 'give-up' }, [el('span', { 'data-nowrap': '', text: 'あきらめる' })]);
       // 2回押しの組。1回目で構えて注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
       const group = ui.parts.confirmGroup(() => {
-        note.textContent = 'もう一度押すと、あきらめて引退します';
+        note.textContent = '';
+        noteText('もう一度押すと、あきらめて引退します').forEach((n) => note.appendChild(n));
         note.setAttribute('data-armed-text', '');
       });
       group.add(giveUpButton, () => go(giveUp), true);

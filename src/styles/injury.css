@@ -36,14 +36,13 @@
   white-space: nowrap;
 }
 
-/* 回復力の役割の1行 */
+/* 回復力の役割の1行。文は折れない箱（parts.phrases。T-412）で、箱と箱のあいだでだけ折れる。
+   text-wrap: pretty は付けない（WebKit では行が欄の幅より手前で折れて右が余った。持ち越しの4） */
 .ij-recovery {
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-label);
   line-height: 1.45;
-  word-break: auto-phrase;
-  text-wrap: pretty;
 }
 
 /* ドクターストップ：静かな見た目 */

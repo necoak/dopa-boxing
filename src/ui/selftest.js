@@ -222,10 +222,10 @@
   };
 
   // 説明の文の折れない箱（T-410。Dopa.ui.parts.phrases の .phrase と、その中の語のまとまりの小箱 .phrase-word）が、
-  // 箱の中で2行以上に折れていないかを調べ、問題の一覧を返す（ふつうの検査ではなく、画面ごとの自己テストが呼ぶ。howto・sim・gym・seniors から）。
+  // 箱の中で2行以上に折れていないかを調べ、問題の一覧を返す（ふつうの検査ではなく、画面ごとの自己テストが呼ぶ。howto・sim・gym・seniors・protest・injury から）。
   // 箱が1行の幅（箱を入れている欄の中身の幅）より長いときは、箱の中で折れてよいので数えない。長さは、同じ字の形で1行に並べた
   // 幅を測って決める（測るための span を一時的に置いて、すぐ外す）。箱が inline-block でない（CSS が効いていない）のも問題。
-  // 行を詰める形（.phrases-fill。T-411。gym から）では、読点・句点の箱は折れてよい（display: inline であることだけを見る）。
+  // 行を詰める形（.phrases-fill。T-411。gym・protest から）では、読点・句点の箱は折れてよい（display: inline であることだけを見る）。
   // 返す：{ bad: [...], boxes: 調べた箱の数, long: 1行より長くて数えなかった箱の数 }
   function lineBox(node) {
     var cur = node.parentElement;
@@ -319,6 +319,45 @@
           lineLeft = r.left;
         }
         prev = r;
+      }
+    }
+    return out;
+  };
+
+  // 文の終わりに置いた折れない箱（目印 data-phrase-tail。T-412：protest の注意の文の括弧書き「（名鑑に残る）」、injury の回復力の
+  // 1行のいまの値「（いま A 72）」）が、前の行の残りに入るのに次の行へ回っていないか。文の本体（1つ前の兄弟の要素。<wbr> は飛ばす）の
+  // 最後の字の行と、箱の行が違うときに、前の行の使った幅（その行のいちばん左の小箱から最後の小箱の右端まで。中寄せの文でも測れる）
+  // ＋箱の幅が、欄の中身の幅（lineBox）に入るなら問題。箱そのものが2行に折れているときは数えない（行の頭に回ってよい）。
+  // 返す：{ bad: [...], tails: 調べた箱の数, wrapped: 次の行に回っていた箱の数 }
+  ui.phraseTailProblems = function (root) {
+    var out = { bad: [], tails: 0, wrapped: 0 };
+    if (!root) return out;
+    var tails = root.querySelectorAll('[data-phrase-tail]');
+    for (var i = 0; i < tails.length; i++) {
+      var tail = tails[i];
+      if (!isVisible(tail)) continue;
+      out.tails += 1;
+      var prev = tail.previousElementSibling;
+      while (prev && prev.tagName === 'WBR') prev = prev.previousElementSibling;
+      if (!prev) {
+        out.bad.push(describe(tail) + ' 前に文の本体がない');
+        continue;
+      }
+      var words = prev.querySelectorAll('.phrase-word');
+      var rects = words.length ? Array.prototype.map.call(words, function (w) { return w.getBoundingClientRect(); }) : Array.prototype.slice.call(prev.getClientRects());
+      if (!rects.length) continue;
+      var last = rects[rects.length - 1];
+      var t = tail.getBoundingClientRect();
+      if (Math.abs(t.top - last.top) <= EPSILON_PX) continue;
+      out.wrapped += 1;
+      if (broken(tail, getComputedStyle(tail))) continue;
+      var lineLeft = last.left;
+      rects.forEach(function (r) { if (Math.abs(r.top - last.top) <= EPSILON_PX && r.left < lineLeft) lineLeft = r.left; });
+      var box = lineBox(tail);
+      if (!box) continue;
+      var room = contentWidth(box);
+      if (last.right - lineLeft + t.width <= room - EPSILON_PX) {
+        out.bad.push(describe(tail) + ' 前の行に入るのに次の行へ（前の行 ' + Math.round(last.right - lineLeft) + 'px＋箱 ' + Math.round(t.width) + 'px ≦ 欄 ' + Math.round(room) + 'px）');
       }
     }
     return out;
