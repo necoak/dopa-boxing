@@ -1,6 +1,7 @@
 'use strict';
 // モード選択の画面（企画書14節・17節「画面一覧」のモード選択。T-203）。
 // 通常・接待・超接待の大きなボタン3つ。それぞれに1行の説明と能力の上限（view.choices の note・abilityCap）。
+// 説明の文は Dopa.ui.parts.phrases の折れない箱（ふつうの形。読点・句点のあとでだけ折れる。T-415。持ち越しの3 の残り）。
 // 主ボタンはエンジンの既定のモード（新しい状態の view.mode。いまは「通常」）で、いちばん下に置く（企画書 V1）。
 // ほかのモードは上に、上限の小さい順（config の並びの逆）に並べる。「戻る」は画面の上の行で、タイトルへ帰る
 // （局面 mode にはエンジンの back がないので、エンジンの外へ出る。back があればそれをかける）。
@@ -25,7 +26,8 @@
           el('span', { class: 'mode-card-cap-value', 'data-cap': '', text: String(choice.abilityCap) }),
         ]),
       ]),
-      el('span', { class: 'mode-card-note', 'data-note': '', text: choice.note }),
+      // 説明の文は折れない箱（parts.phrases のふつうの形。T-415。WebKit の「ドクタース/トップ」を作らない）
+      el('span', { class: 'mode-card-note', 'data-note': '' }, [ui.parts.phrases(choice.note)]),
     ]);
     node.addEventListener('click', onTap);
     return node;

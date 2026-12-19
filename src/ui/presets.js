@@ -1288,9 +1288,12 @@
   //   book:delete : book:some の5人で、1人の「削除」を1回押して構えたところ（draft.armed は構えた選手の id）。
   //                 構えるのは、名鑑の既定の並び（評価）で先頭に来る選手（BOOK_ARMED 番目。評価 S の3人のうち作成日がいちばん新しい）。
   //                 先頭に来ることは、名鑑の画面の自己テストが確かめる
-  // data の形：{ records: [記録], draft: { armed } | なし, stored, unavailable }（stored・unavailable は T-302。docs/api.md 8節
+  //   book:delete-failed : 削除の失敗（T-415。D-100 (5)）。book:some の5人から、book:delete で構えた選手（既定の並びの先頭。BOOK_ARMED 番目）を
+  //                 消した4人で、draft.deleteFailed が真（保存から消せなかったことの1行が出る。config.storage.deleteFailedLabel）。
+  //                 保存を読んで開いた名鑑で「削除」の2回目の Dopa.ui.storage.remove(id) が false だったあとと同じ見た目
+  // data の形：{ records: [記録], draft: { armed, deleteFailed } | なし, stored, unavailable }（stored・unavailable は T-302。docs/api.md 8節
   // 「名鑑の開き方」。見本と既定の状態は stored を持たないので、「削除」は画面の中だけで消える）。tests/build/book.test.js が node で確かめる
-  const BOOK_PRESETS = ['some', 'full', 'delete', 'no-storage'];
+  const BOOK_PRESETS = ['some', 'full', 'delete', 'no-storage', 'delete-failed'];
   const BOOK_ARMED = 4;
 
   function bookData(preset) {
@@ -1303,6 +1306,11 @@
       return { records: records, draft: { armed: records[BOOK_ARMED].id } };
     }
     if (preset === 'no-storage') return { records: [], stored: false, unavailable: true };
+    if (preset === 'delete-failed') {
+      const records = seniorRecords(5);
+      const gone = records[BOOK_ARMED].id;
+      return { records: records.filter((r) => r.id !== gone), draft: { deleteFailed: true } };
+    }
     throw new Error('名鑑の見本がありません: ' + preset);
   }
 

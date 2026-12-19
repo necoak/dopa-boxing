@@ -25,9 +25,9 @@ function load() {
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
-test('T-216・T-302：名鑑の見本は some・full・delete・no-storage の4つ（と既定の保存0人）', () => {
+test('T-216・T-302・T-415：名鑑の見本は some・full・delete・no-storage・delete-failed の5つ（と既定の保存0人）', () => {
   const Dopa = load();
-  assert.deepEqual(plain(Dopa.ui.presets.BOOK_PRESETS), ['some', 'full', 'delete', 'no-storage']);
+  assert.deepEqual(plain(Dopa.ui.presets.BOOK_PRESETS), ['some', 'full', 'delete', 'no-storage', 'delete-failed']);
   assert.deepEqual(plain(Dopa.ui.presets.bookData('no-storage')), { records: [], stored: false, unavailable: true }, '保存が使えない0人（T-302）');
   assert.deepEqual(plain(Dopa.ui.presets.bookData(null)), { records: [] }, '既定（?screen=book）は保存0人で、stored を持たない（「削除」で保存に触らない）');
   assert.throws(() => Dopa.ui.presets.bookData('nope'), /名鑑の見本がありません/);
@@ -79,5 +79,19 @@ test('T-216：book:delete は book:some の5人で、構えるのは評価がい
 test('T-216：名鑑の見本は何度作っても同じ（K3）', () => {
   const a = load().ui.presets;
   const b = load().ui.presets;
-  for (const name of [null, 'some', 'full', 'delete']) assert.deepEqual(plain(a.bookData(name)), plain(b.bookData(name)), `${name} が2回で違う`);
+  for (const name of [null, 'some', 'full', 'delete', 'no-storage', 'delete-failed']) assert.deepEqual(plain(a.bookData(name)), plain(b.bookData(name)), `${name} が2回で違う`);
+});
+
+test('T-415：book:delete-failed は book:some の5人から book:delete で構えた選手（既定の並びの先頭）を消した4人で、削除の失敗の1行を出す形', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const data = P.bookData('delete-failed');
+  const armed = P.bookData('delete').draft.armed;
+  const some = P.bookData('some').records;
+  assert.deepEqual(plain(data.records), plain(some.filter((r) => r.id !== armed)), 'book:some の5人から構えた1人を消した4人ではない');
+  assert.equal(data.records.length, 4);
+  assert.deepEqual(plain(data.draft), { deleteFailed: true }, 'draft は { deleteFailed: true } だけ（構えなし）');
+  assert.equal(data.stored, undefined, '見本は stored を持たない（「削除」で保存に触らない）');
+  assert.equal(data.unavailable, undefined);
+  assert.equal(typeof Dopa.config.storage.deleteFailedLabel, 'string', '1行の文（config.storage.deleteFailedLabel。E33）がない');
 });

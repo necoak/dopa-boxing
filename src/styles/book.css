@@ -205,6 +205,24 @@
   text-wrap: pretty;
 }
 
+/* ---- 削除の失敗の1行（T-415。data-delete-failed。通算の記録の下、並べ替えの上。0人なら0人の文の上） ----
+   文は parts.phrases の折れない箱（読点のあとでだけ折れる） */
+
+.bk-delete-failed {
+  flex: 0 0 auto;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-left: 4px solid var(--red);
+  border-radius: 4px;
+  background: #fff4f5;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.book-is-empty .bk-delete-failed { margin: 8px 0 0; }
+
 /* ---- カード ---- */
 
 .bk-card {
@@ -293,12 +311,13 @@
 .bk-rank-C .bk-rank-value { background: var(--win); }
 .bk-rank-D .bk-rank-value { background: var(--blue); }
 
-/* 終わり方の札とスタイル・階級。入りきらなければスタイル・階級が次の行へ */
+/* 終わり方の札とスタイル・階級。いつも2行（札の下にスタイル・階級）にして、幅によらずどのカードも同じ高さにする（T-415。D-100 (9)。
+   入りきらないときだけ次の行へ回す形だと、幅360の book:full でカードの高さがそろわなかった） */
 .bk-meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .bk-ending {

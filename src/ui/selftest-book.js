@@ -226,6 +226,76 @@
     return { ok: true, detail: label };
   }, { screen: 'book' });
 
+  // 削除の失敗の1行（T-415。PO の決定 D-100 (5)）：Dopa.ui.book.current().deleteFailed が真のときだけ data-delete-failed が1つあり、
+  // 文は config.storage.deleteFailedLabel（7節 E33）。折れない箱（parts.phrases）で、箱の中で折れていない。通算の記録の下・並べ替えの上
+  // （0人なら0人の文の上）にあり、ほかと重ならず、横にはみ出さない。見本 delete-failed は、book:some の5人から既定の並びの先頭の1人が
+  // 消えた4人と、この1行
+  ui.registerSelfTest('名鑑：削除の失敗のときだけ、その1行（config.storage.deleteFailedLabel）', function (ctx) {
+    const st = stateOf();
+    if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
+    if (typeof st.deleteFailed !== 'boolean') return 'Dopa.ui.book.current() に deleteFailed（真偽値）がありません';
+    const lines = ctx.root.querySelectorAll('[data-delete-failed]');
+    if (ctx.params && ctx.params.preset === 'delete-failed') {
+      if (!st.deleteFailed) return '見本 delete-failed なのに deleteFailed が偽です';
+      const some = ui.presets.bookData('some').records;
+      const gone = ui.presets.bookData('delete').draft.armed;
+      const want = some.filter((r) => r.id !== gone).map((r) => r.id).join(',');
+      if (st.records.map((r) => r.id).join(',') !== want) return '見本 delete-failed の選手が、book:some から構えた1人を消した4人ではありません';
+      if (ui.book.order(some, ui.book.DEFAULT_SORT)[0].id !== gone) return '消えた選手が、book:some の既定の並びの先頭ではありません';
+      if (ctx.root.querySelector('[data-boxer="' + gone + '"]')) return '消えた選手のカードが残っています';
+    }
+    if (!st.deleteFailed) return lines.length ? '削除の失敗がないのに data-delete-failed があります' : { ok: true, detail: '削除の失敗なし（1行なし）' };
+    if (lines.length !== 1) return 'data-delete-failed が ' + lines.length + 'つ';
+    const line = lines[0];
+    const label = Dopa.config.storage.deleteFailedLabel;
+    if (!label || text(line) !== label) return '1行が「' + text(line) + '」（config は「' + label + '」）';
+    if (!line.querySelector('.phrases')) return '1行が折れない箱（parts.phrases）になっていません';
+    const ph = ui.phraseProblems(line);
+    if (ph.bad.length) return ph.bad.slice(0, 3).join(' / ');
+    if (line.scrollWidth > line.clientWidth + 1) return '1行が横にはみ出しています';
+    const n = line.getBoundingClientRect();
+    const p = ctx.root.querySelector('[data-primary]').getBoundingClientRect();
+    if (n.bottom > p.top + 1) return '1行が主ボタンに重なっています';
+    const sum = ctx.root.querySelector('[data-summary]');
+    const sorts = ctx.root.querySelector('.bk-sorts');
+    const empty = ctx.root.querySelector('[data-empty]');
+    if (st.records.length) {
+      if (!sum || !sorts) return '通算の記録か並べ替えがありません';
+      if (sum.getBoundingClientRect().bottom > n.top + 1) return '1行が通算の記録の下にありません（重なっています）';
+      if (n.bottom > ctx.root.querySelector('.bk-sort-head').getBoundingClientRect().top + 1) return '1行が並べ替えの上にありません（重なっています）';
+    } else if (!empty || n.bottom > empty.getBoundingClientRect().top + 1) return '0人の文の上にありません';
+    return { ok: true, detail: label + '（' + st.records.length + '人）' };
+  }, { screen: 'book' });
+
+  // カードの高さ（T-415。PO の決定 D-100 (9)）：カードの2行目（終わり方の札と、スタイル・階級）がいつも2行（札の下にスタイル・階級）で、
+  // どのカードも同じ高さ（幅360の book:full で高さがそろう）。カードの中の項目は横にはみ出さない
+  ui.registerSelfTest('名鑑：カードの2行目がいつも2行で、どのカードも同じ高さ', function (ctx) {
+    const cards = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-boxer]'));
+    if (!cards.length) return { ok: true, detail: 'カードなし' };
+    const heights = [];
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      const who = (i + 1) + '枚目（' + text(c.querySelector('[data-name]')) + '）';
+      const ending = c.querySelector('[data-ending]');
+      const meta = c.querySelector('[data-meta]');
+      if (!ending || !meta) return who + 'に終わり方の札かスタイル・階級がありません';
+      const e = ending.getBoundingClientRect();
+      const m = meta.getBoundingClientRect();
+      if (m.top < e.bottom - 1) return who + 'のスタイル・階級が終わり方の札の下の行にありません';
+      if (ending.parentNode !== meta.parentNode) return who + 'の札とスタイル・階級が同じ行の箱にありません';
+      const box = ending.parentNode.getBoundingClientRect();
+      if (m.right > box.right + 1 || e.right > box.right + 1) return who + 'の2行目が横にはみ出しています';
+      for (const n of c.querySelectorAll('.bk-top, .bk-meta, .bk-facts, .bk-bottom')) {
+        if (n.scrollWidth > n.clientWidth + 1) return who + 'の ' + n.className + ' が横にはみ出しています';
+      }
+      heights.push(Math.round(c.getBoundingClientRect().height * 10) / 10);
+    }
+    const min = Math.min.apply(null, heights);
+    const max = Math.max.apply(null, heights);
+    if (max - min > 1) return 'カードの高さがそろっていません（' + min + '〜' + max + 'px）';
+    return { ok: true, detail: cards.length + '枚、高さ ' + min + 'px' };
+  }, { screen: 'book' });
+
   // 主ボタン：「タイトルへ戻る」で、いちばん下（ほかのどのボタンより下）。通算の記録とカードの外にある
   ui.registerSelfTest('名鑑：主ボタン「タイトルへ戻る」がいちばん下', function (ctx) {
     const primary = ctx.root.querySelectorAll('[data-primary]');

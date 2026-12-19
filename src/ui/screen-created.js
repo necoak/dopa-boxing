@@ -13,7 +13,8 @@
 //     まだの項目は data-fx-pending（値は「？」に伏せ、特殊能力は行ごと伏せる。visibility なので場所は取ってあり、出たときに画面が
 //     ずれない）。いちばん新しい項目に data-fx-new。天才型の札もまだ伏せる
 //   - 段 genius（天才型のときだけ）：項目が出そろったあと、「天才型」の札が金色に光る（名前の枠に金色の重ね .created-gold。
-//     目印 data-fx-scene="genius"）
+//     目印 data-fx-scene="genius"）。重ねの星（data-fx-star）は、描いたあとに名前の字・「天才型」の札・スタイルの字の箱を測って、
+//     それらにかからない空いた所（名前と札のあいだ、スタイルの右の帯）に置く（T-415。下の placeStars）
 //   - 長さは Dopa.ui.timing の場面 draw（項目が出終えるまで）・genius。画面と CSS に長さの数を書かない（CSS へは CSS 変数
 //     --fx-draw-item〔項目が1つ出る間隔〕・--fx-genius で渡す）。動きを減らす設定・setScale(0) では 0 で、演出を出さない
 //   - 止まる画面：演出の途中で「次へ」を押すと、演出を終えた見た目にして data-fx を外すだけ（画面は移らない。次の1回で進む。F6）。
@@ -132,6 +133,8 @@
     });
 
     root.appendChild(wrap);
+    // 見本（draft.fx の段 genius）は画面に付く前に描いたので、付いたいま重ねの星を置く（名前の字と札の箱を測るため）
+    fx.place();
 
     // 動くのは、進行が描いた画面で、その操作のイベントに boxerCreated があるときだけ（F4。「戻る」で戻ってきたときは動かない）
     if (game.live(data) && !fxDraft && hasEvent(data.events, 'boxerCreated')) {
@@ -172,6 +175,12 @@
       if (on && !gold) gold = goldScene(el);
       if (on && !gold.parentNode) profile.appendChild(gold);
       else if (!on && gold && gold.parentNode) gold.parentNode.removeChild(gold);
+      place();
+    }
+
+    // 重ねの星を、いまの名前の字・札・スタイルの字の箱に合わせて置き直す（画面に付いていないときは何もしない。描いたあとにもう一度呼ぶ）
+    function place() {
+      if (gold && gold.parentNode && gold.isConnected) placeStars(gold, profile);
     }
 
     function show(stage, step) {
@@ -255,23 +264,107 @@
       return true;
     }
 
-    return { show: show, play: play, finish: finish, stop: stop, running: () => running };
+    return { show: show, play: play, finish: finish, stop: stop, place: place, running: () => running };
   }
 
   // 金色の重ね（T-408。名前の枠の上。光の帯と星。読み上げない飾り）。星は SVG（HTML の解析に任せて SVG の名前空間に入れる。
-  // 名前空間の URL を成果物に書かない。tools/check.mjs。screen-fight.js のベルトの絵と同じ）
-  const SPARKLE_SVG =
-    '<svg class="created-gold-svg" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
-    '<path class="created-gold-star" d="M22 8L24.5 16L32 18.5L24.5 21L22 29L19.5 21L12 18.5L19.5 16Z"/>' +
-    '<path class="created-gold-star" d="M96 36L97.6 41.4L103 43L97.6 44.6L96 50L94.4 44.6L89 43L94.4 41.4Z"/>' +
-    '<path class="created-gold-star" d="M150 6L152 12L158 14L152 16L150 22L148 16L142 14L148 12Z"/>' +
-    '<path class="created-gold-star" d="M186 34L187.4 38.6L192 40L187.4 41.4L186 46L184.6 41.4L180 40L184.6 38.6Z"/>' +
+  // 名前空間の URL を成果物に書かない。tools/check.mjs。screen-fight.js のベルトの絵と同じ）。
+  // 星は1つずつの小さな SVG（data-fx-star。正方形の箱いっぱいの4つの角の星）で、置き場所は placeStars が決める（T-415）
+  const STAR_SVG =
+    '<svg class="created-gold-star-svg" data-fx-star="" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' +
+    '<path class="created-gold-star" d="M10 0.5L12.2 7.8L19.5 10L12.2 12.2L10 19.5L7.8 12.2L0.5 10L7.8 7.8Z"/>' +
     '</svg>';
 
   function goldScene(el) {
-    const node = el('div', { class: 'created-gold', 'data-fx-scene': 'genius', 'aria-hidden': 'true' }, [el('span', { class: 'created-gold-shine' })]);
-    node.insertAdjacentHTML('beforeend', SPARKLE_SVG);
-    return node;
+    return el('div', { class: 'created-gold', 'data-fx-scene': 'genius', 'aria-hidden': 'true' }, [
+      el('span', { class: 'created-gold-shine' }),
+      el('span', { class: 'created-gold-stars' }),
+    ]);
+  }
+
+  // 重ねの星の置き方（T-415。T-408 の qa の気づき：星を名前の枠の決まった4か所に置いていたので、名前が長いと名前の字と札にかかった）。
+  // 名前の字（文字の箱）・「天才型」の札・スタイルの字の箱を測り、それらから STAR_GAP（札は STAR_BADGE_GAP。札は光ってふくらむので広め）
+  // 離した空いた所に、名前の枠の縁から STAR_EDGE 内側に収めて置く。空いた所は2つ：
+  //   (1) 名前の字と札のあいだ（名前が短いとき。星1つ）
+  //   (2) 名前の行の下で、スタイルの字の右の帯（星を残りの数だけ、横に等分して互い違いの高さに）
+  // 星の数は STAR_MAX まで（(1) に入らなければ (2) に全部）。どちらにも入らないときも、枠の右下の角に小さな星を1つ置く（星を0にしない）。
+  // 大きさの数は見た目の飾りの寸法で、ゲームの数値ではない。演出の長さはここに書かない（timing の genius のまま）
+  const STAR_MAX = 4;
+  const STAR_SIZES = [18, 12, 15, 11]; // 帯に置く星の一辺（px。左から。帯の高さより大きければ縮める）
+  const STAR_GAP_SIZE = 14; // 名前と札のあいだの星の一辺（px）
+  const STAR_MIN = 8; // これより小さくしか入らない所には置かない（px）
+  const STAR_GAP = 4; // 名前・スタイルの字からの間（px）
+  const STAR_BADGE_GAP = 10; // 札からの間（px）
+  const STAR_EDGE = 5; // 名前の枠（重ねの箱）の縁からの間（px。角の丸みで欠けない）
+
+  // 文字の箱（文字そのものの外枠。要素の箱は余白や縮みを含むので、Range で測る）
+  function textRect(node) {
+    if (!node) return null;
+    const doc = node.ownerDocument;
+    if (doc && typeof doc.createRange === 'function') {
+      const range = doc.createRange();
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return r;
+    }
+    return node.getBoundingClientRect();
+  }
+
+  function placeStars(gold, profile) {
+    const layer = gold.querySelector('.created-gold-stars');
+    if (!layer) return;
+    layer.textContent = '';
+    const box = gold.getBoundingClientRect();
+    const W = box.width;
+    const H = box.height;
+    if (!(W > 0 && H > 0)) return;
+    const rel = (r) => (r ? { l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top } : null);
+    const name = rel(textRect(profile.querySelector('[data-name]')));
+    const style = rel(textRect(profile.querySelector('[data-style]')));
+    const badgeNode = profile.querySelector('[data-genius]');
+    const badge = badgeNode ? rel(badgeNode.getBoundingClientRect()) : null;
+    const stars = [];
+
+    // (1) 名前の字と札のあいだ（上下は名前の行の中。(2) の帯より上なので、帯の星と重ならない）
+    if (name && badge) {
+      const x0 = name.r + STAR_GAP;
+      const x1 = badge.l - STAR_BADGE_GAP;
+      const y0 = STAR_EDGE;
+      const y1 = Math.min(H - STAR_EDGE, Math.max(name.b, badge.b), style && style.r > x0 ? style.t - STAR_GAP : Infinity);
+      const size = Math.min(STAR_GAP_SIZE, x1 - x0, y1 - y0);
+      if (size >= STAR_MIN) stars.push({ x: (x0 + x1 - size) / 2, y: (y0 + y1 - size) / 2, size: size });
+    }
+
+    // (2) 名前の行の下、スタイルの字の右の帯
+    {
+      const x0 = Math.max(STAR_EDGE, style ? style.r + STAR_GAP : STAR_EDGE);
+      const x1 = W - STAR_EDGE;
+      const y0 = Math.max(STAR_EDGE, name ? name.b + STAR_GAP : 0, badge ? badge.b + STAR_BADGE_GAP : 0);
+      const y1 = H - STAR_EDGE;
+      const h = y1 - y0;
+      let n = Math.max(1, STAR_MAX - stars.length);
+      // 帯の幅を n 等分した1区画に、その星が間をあけて入るまで数を減らす
+      while (n > 1 && (x1 - x0) / n < Math.min(STAR_SIZES[0], h) + STAR_GAP * 2) n -= 1;
+      const cell = (x1 - x0) / n;
+      for (let i = 0; i < n; i++) {
+        const size = Math.min(STAR_SIZES[i % STAR_SIZES.length], h, cell - STAR_GAP);
+        if (size < STAR_MIN) continue;
+        // 高さは互い違い（上・下・まんなか）
+        const y = i % 3 === 0 ? y0 : i % 3 === 1 ? y1 - size : (y0 + y1 - size) / 2;
+        stars.push({ x: x0 + cell * i + (cell - size) / 2, y: y, size: size });
+      }
+    }
+
+    // どこにも入らないとき：枠の右下の角に小さな星を1つ（星を0にしない）
+    if (!stars.length) stars.push({ x: W - STAR_EDGE - STAR_MIN, y: H - STAR_EDGE - STAR_MIN, size: STAR_MIN });
+
+    for (const s of stars) {
+      layer.insertAdjacentHTML('beforeend', STAR_SVG);
+      const svg = layer.lastElementChild;
+      svg.style.left = Math.round(s.x * 10) / 10 + 'px';
+      svg.style.top = Math.round(s.y * 10) / 10 + 'px';
+      svg.style.width = svg.style.height = Math.round(s.size * 10) / 10 + 'px';
+    }
   }
 
   // 音（T-408。docs/api.md 9節「効果音と振動」。鳴らすかは Dopa.ui.sound が決める。振動はしない）

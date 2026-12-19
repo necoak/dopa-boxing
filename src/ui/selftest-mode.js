@@ -54,4 +54,29 @@
     }
     return { ok: true, detail: '並び: ' + cards.map((c) => text(c.querySelector('.mode-card-label'))).join(' → ') };
   }, { screen: 'mode' });
+
+  // 説明の文の折れ（T-415。持ち越しの3 の残り。D-124 (4)）：モードの説明（data-note）が折れない箱（Dopa.ui.parts.phrases の
+  // ふつうの形。行を詰める形 phrases-fill ではない）に分かれ、箱をつなぐと文のまま。箱（読点・句点の区切りと語のまとまりの小箱）が
+  // 箱の中で2行に折れていない（1行の幅より長い箱は除く。WebKit の「ドクタース/トップ」を作らない。T-410 と同じ項目）。
+  // 説明の文が2行になっても、主ボタンが画面の下にはみ出さない（1画面に収まる。企画書 V1）
+  ui.registerSelfTest('モード選択：説明の文が折れない箱に分かれ、箱の中で折れず、主ボタンが画面に収まる', function (ctx) {
+    const root = ctx.root;
+    const notes = Array.prototype.slice.call(root.querySelectorAll('button[data-mode] [data-note]'));
+    if (!notes.length) return '説明の文が見つかりません';
+    for (const n of notes) {
+      const ph = n.querySelector('.phrases');
+      if (!ph) return '折れない箱になっていない説明：' + text(n).slice(0, 20);
+      if (ph.textContent !== n.textContent) return '箱をつなぐと説明と違います：' + text(n).slice(0, 20);
+      if (ph.classList.contains('phrases-fill')) return '説明が行を詰める形（phrases-fill）になっています：' + text(n).slice(0, 20);
+    }
+    const r = ui.phraseProblems(root);
+    if (r.bad.length) return r.bad.slice(0, 5).join(' / ') + (r.bad.length > 5 ? ' ほか' + (r.bad.length - 5) + '件' : '');
+    const primary = root.querySelector('[data-primary]');
+    if (!primary) return '主ボタンがありません';
+    const bottom = primary.getBoundingClientRect().bottom;
+    if (bottom > window.innerHeight + 1) return '主ボタンが画面の下にはみ出しています（' + Math.round(bottom) + ' > ' + window.innerHeight + '）';
+    // 説明ごとの行の数（読点・句点の箱の上端の数。detail に出すだけ）
+    const lines = notes.map((n) => new Set(Array.prototype.map.call(n.querySelectorAll('.phrase'), (p) => Math.round(p.getBoundingClientRect().top))).size);
+    return { ok: true, detail: '説明' + notes.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の数 ' + lines.join('/') + '・主ボタンの下端 ' + Math.round(bottom) + '／' + window.innerHeight };
+  }, { screen: 'mode' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

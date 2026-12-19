@@ -14,6 +14,12 @@
 //   6. 主ボタン「タイトルへ戻る」（いちばん下）→ タイトル（Dopa.ui.game.toTitle。1回だけ）
 // 保存0人のときは、2〜5 の代わりに選手がまだいないことの1行だけを出す（?screen=book の既定はこの形）。
 // 保存が使えないとき（data.unavailable。T-302）は、その上に保存が使えないことの1行（config.storage.unavailableLabel。data-no-storage）。
+// 削除の失敗（T-415。PO の決定 D-100 (5)）：「削除」の2回目で Dopa.ui.storage.remove(id) が false を返したら（保存から消せなかった）、
+//   カードは今までどおり画面から消し、通算の記録の下（並べ替えの上）に1行（config.storage.deleteFailedLabel。7節 E33。data-delete-failed）。
+//   0人になったときは0人の文の上。1行は、名鑑を出しているあいだ出したまま（並べ替え・次の削除・構えでは消さない。消せなかった選手は
+//   次の削除が保存から消せても戻るので、1行の言うことは名鑑を閉じるまで正しい）。名鑑を開き直すと消える（data.draft にないので）。
+//   見本は draft.deleteFailed（book:delete-failed）
+// カードの2行目（終わり方の札と、スタイル・階級）はいつも2行（札の下にスタイル・階級）。幅によらずどのカードも同じ高さ（T-415。D-100 (9)）。
 //
 // 並べ替え（どれも多い・高い・新しい順。同じなら作成日の新しい順、それも同じなら保存の順）：保存の記録の値をそのまま比べる。
 //   評価   : 保存の記録の rank を config.ranks の並び（上が高い）で比べる
@@ -28,12 +34,13 @@
 //   Dopa.ui.storage.remove(id) で保存からも消す（false が返っても画面からは消す）。見本と既定の状態（stored がない）は画面の中だけで消す。
 //   localStorage には触らない（触るのは Dopa.ui.storage だけ）。
 //
-// 状態（data）：{ records: [保存の記録（Dopa.save.toRecord の形と createdAt）], draft: { armed, sort } | なし, stored, unavailable }
+// 状態（data）：{ records: [保存の記録（Dopa.save.toRecord の形と createdAt）], draft: { armed, sort, deleteFailed } | なし, stored, unavailable }
 //   既定（?screen=book）は保存0人。タイトルの「選手名鑑」は保存を読んだ data（読めたら { records, stored: true }、
 //   使えなければ { records: [], stored: false, unavailable: true }。docs/api.md 8節「名鑑の開き方」）。
 //   見本は src/ui/presets.js の bookData（記録は seniorRecords。本物のエンジンで作ったもの）。
-//   draft.armed は「削除」を1回押して構えた選手の id（book:delete）、draft.sort は並べ替えのキー（省けば評価）
-// 画面が持つ状態（いまの記録・並べ替え・構え・stored・unavailable）は Dopa.ui.book.current() で読める（自己テストが読む）。
+//   draft.armed は「削除」を1回押して構えた選手の id（book:delete）、draft.sort は並べ替えのキー（省けば評価）、
+//   draft.deleteFailed は削除の失敗の1行を出した形（book:delete-failed。T-415）
+// 画面が持つ状態（いまの記録・並べ替え・構え・stored・unavailable・deleteFailed）は Dopa.ui.book.current() で読める（自己テストが読む）。
 // 言葉と数は config と Dopa.save から取る（D-059）。内部の点数（評価の数・試合力）と「ライン」は出さない（K9。評価のランクの札は出す）。
 
 (function (global) {
@@ -110,6 +117,7 @@
       armed: draft.armed || null,
       stored: stored, // 保存を読んで開いたか（真なら「削除」で保存からも消す。T-302）
       unavailable: unavailable, // 保存が使えないか（真なら data-no-storage の1行。T-302）
+      deleteFailed: !!draft.deleteFailed, // 保存から消せなかった削除があったか（真なら data-delete-failed の1行。T-415）
     };
     current = st;
 
@@ -191,8 +199,8 @@
     }
 
     function remove(id) {
-      // 保存を読んで開いたときだけ、保存からも消す（T-302。消せなくても画面からは消す）
-      if (stored && ui.storage) ui.storage.remove(id);
+      // 保存を読んで開いたときだけ、保存からも消す（T-302。消せなくても画面からは消す）。消せなかったら1行で知らせる（T-415）
+      if (stored && ui.storage && ui.storage.remove(id) === false) st.deleteFailed = true;
       st.records = st.records.filter((r) => r.id !== id);
       st.armed = null;
       draw(true);
@@ -209,9 +217,12 @@
       wrap.className = 'book' + (count ? '' : ' book-is-empty');
 
       const body = [ui.parts.header('選手名鑑', null)];
+      // 削除の失敗の1行（T-415。data-delete-failed）。選手がいれば通算の記録の下、0人なら0人の文の上
+      const failedLine = () => el('p', { class: 'bk-delete-failed', 'data-delete-failed': '', role: 'status' }, [ui.parts.phrases(config.storage.deleteFailedLabel)]);
       let list = null;
       if (count) {
         body.push(summaryBlock());
+        if (st.deleteFailed) body.push(failedLine());
         if (count >= max) {
           body.push(el('p', { class: 'bk-full', 'data-full': '', text: '上限の' + max + '人に達しています。いらない選手は「削除」で消せます' }));
         }
@@ -269,6 +280,7 @@
       } else {
         // 保存が使えないときの1行（T-302。data-no-storage）。0人の文の上に出す
         if (unavailable) body.push(el('p', { class: 'bk-no-storage', 'data-no-storage': '', text: config.storage.unavailableLabel }));
+        if (st.deleteFailed) body.push(failedLine());
         // 2つの文を別の行に（T-217。word-break: auto-phrase の効かない WebKit で「が」が行頭に来ないように。文字はつないだまま）
         body.push(
           el('p', { class: 'bk-empty', 'data-empty': '' }, [

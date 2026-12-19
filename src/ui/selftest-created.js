@@ -170,6 +170,48 @@
     return '知らない段 ' + fx.stage;
   }, { screen: 'created' });
 
+  // 天才型の金の星の置き場所（T-415。T-408 の qa の気づき。D-124 (2)）：段 genius の重ねの星（[data-fx-star]）が1つ以上あり、
+  // どの星の箱も、名前の字の箱（文字そのものの外枠。Range で測る）・「天才型」の札の箱・スタイルの字の箱と重ならず、名前の枠の内側
+  // （縁の線の内側）にある。名前の長さによらない（?name=long の8文字の名前でも同じ項目）。段 genius でない画面は星がないことだけを見る
+  function textRect(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? r : node.getBoundingClientRect();
+  }
+  function overlap(a, b) {
+    return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  }
+  const px = (r) => Math.round(r.left) + ',' + Math.round(r.top) + '〜' + Math.round(r.right) + ',' + Math.round(r.bottom);
+  ui.registerSelfTest('抽選の結果：天才型の金の星が名前の字・札・スタイルにかからず、名前の枠の内側にある（T-415）', function (ctx) {
+    const wrap = ctx.root.querySelector('.created');
+    if (!wrap) return '画面の入れ物がありません';
+    const stars = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-fx-star]'));
+    if (wrap.getAttribute('data-fx') !== 'genius') return stars.length ? '段 genius でないのに星があります' : { ok: true, detail: '段 genius でない（星なし）' };
+    if (!stars.length) return '段 genius なのに星がありません';
+    const profile = ctx.root.querySelector('.created-profile');
+    const nameNode = profile && profile.querySelector('[data-name]');
+    const badgeNode = profile && profile.querySelector('[data-genius]');
+    const styleNode = profile && profile.querySelector('[data-style]');
+    if (!nameNode || !badgeNode || !styleNode) return '名前・天才型の札・スタイルのどれかがありません';
+    const p = profile.getBoundingClientRect();
+    const inner = { left: p.left + profile.clientLeft, top: p.top + profile.clientTop, right: p.left + profile.clientLeft + profile.clientWidth, bottom: p.top + profile.clientTop + profile.clientHeight };
+    const avoid = [
+      { what: '名前の字', r: textRect(nameNode) },
+      { what: '天才型の札', r: badgeNode.getBoundingClientRect() },
+      { what: 'スタイルの字', r: textRect(styleNode) },
+    ];
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i].getBoundingClientRect();
+      const who = (i + 1) + 'つ目の星（' + px(s) + '）';
+      if (!(s.width > 0 && s.height > 0)) return who + 'の大きさが0です';
+      for (const a of avoid) if (overlap(s, a.r)) return who + 'が' + a.what + '（' + px(a.r) + '）にかかっています';
+      if (s.left < inner.left - 0.5 || s.top < inner.top - 0.5 || s.right > inner.right + 0.5 || s.bottom > inner.bottom + 0.5) return who + 'が名前の枠の内側（' + px(inner) + '）からはみ出しています';
+      for (let j = 0; j < i; j++) if (overlap(s, stars[j].getBoundingClientRect())) return who + 'が ' + (j + 1) + 'つ目の星と重なっています';
+    }
+    return { ok: true, detail: '星 ' + stars.length + 'つ（名前「' + text(nameNode) + '」）' };
+  }, { screen: 'created' });
+
   function describe(n) {
     return n.tagName.toLowerCase() + (n.className && typeof n.className === 'string' ? '.' + n.className.split(/\s+/)[0] : '') + '「' + text(n).slice(0, 12) + '」';
   }
