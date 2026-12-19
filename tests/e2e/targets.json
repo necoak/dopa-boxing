@@ -372,6 +372,10 @@
   "preset": "no-storage"
  },
  {
+  "screen": "book",
+  "preset": "delete-failed"
+ },
+ {
   "screen": "howto",
   "preset": null
  },
