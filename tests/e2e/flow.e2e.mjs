@@ -4840,6 +4840,7 @@ const selftestHere = (browser) => browser.evaluate(async () => {
     screen: s.screen,
     failed: s.results.filter((x) => !x.ok).map((x) => `${x.name}: ${x.detail}`),
     own: s.results.filter((x) => x.name.startsWith('勇退：') || x.name.startsWith('結果カード：')).length,
+    names: s.results.map((x) => x.name),
   };
 });
 
@@ -4921,6 +4922,7 @@ const PLAIN_ROADS = [
   { name: 'protest:fail の「あきらめる」', open: 'screen=protest&preset=fail', presses: ['give-up', 'give-up'], ending: 'proTestFailed', saved: 'yes' },
   { name: 'practice:ranker の「自分でやめる」', open: 'screen=practice&preset=ranker', presses: ['quit', 'quit'], ending: 'quit', saved: null },
 ];
+const T413_SELFTEST = '結果カード：王座戦・防衛戦の行で相手の名前の欄が決めた幅以上（狭いときだけ下の段に回る）';
 test('flow result without honor', async ({ app, browser }) => {
   const net = await guard(browser);
   const problems = [];
@@ -4938,8 +4940,10 @@ test('flow result without honor', async ({ app, browser }) => {
     const st = await selftestHere(browser);
     // 結果カードだけの自己テストは6つ（T-308 で「ランキングの推移と王座戦・防衛戦の行に期の呼び方が出ている」が足されて4つから5つ、
     // T-302 で「保存できなかったときだけ、名鑑に残らないわけの1行（data.saveStatus）」が足されて6つ。T-405 でその項目の名前が
-    // 「…名鑑に残らないわけの1行で、緑の「名鑑に残る」は出さない（data.saveStatus）」になった。数は6つのまま）
-    expect.soft({ screen: st.screen, failed: st.failed, own: st.own }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 6 });
+    // 「…名鑑に残らないわけの1行で、緑の「名鑑に残る」は出さない（data.saveStatus）」になった。数は6つのまま。
+    // T-413 で「王座戦・防衛戦の行で相手の名前の欄が決めた幅以上（狭いときだけ下の段に回る）」が足されて7つ。T-413 の検証の回で 6 から 7 に直し、
+    // 足された項目がその名前で回っていることも見る）
+    expect.soft({ screen: st.screen, failed: st.failed, own: st.own, t413: st.names.includes(T413_SELFTEST) }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 7, t413: true });
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);
@@ -5128,7 +5132,7 @@ const readTermRows = (browser) => browser.evaluate(() => {
   const cb = card ? card.getBoundingClientRect() : null;
   const cell = (n) => {
     const b = n.getBoundingClientRect();
-    return { text: t(n), term: n.hasAttribute('data-term-label'), clipped: n.scrollWidth > n.clientWidth + 1, width: Math.round(b.width), left: b.left, right: b.right };
+    return { text: t(n), term: n.hasAttribute('data-term-label'), clipped: n.scrollWidth > n.clientWidth + 1, width: Math.round(b.width), left: b.left, right: b.right, top: b.top, bottom: b.bottom };
   };
   const row = (n) => {
     const b = n.getBoundingClientRect();
@@ -5147,6 +5151,7 @@ const readTermRows = (browser) => browser.evaluate(() => {
   return {
     screen: app.getAttribute('data-screen'),
     viewport: `${innerWidth}x${innerHeight}`,
+    width: innerWidth,
     pageH: document.documentElement.scrollWidth > innerWidth,
     steps: Array.from(app.querySelectorAll('[data-rank-history] [data-step]')).map(row),
     fights: Array.from(app.querySelectorAll('[data-title-fight]')).map(row),
@@ -5181,6 +5186,11 @@ function termLabelOf(term, cfg) {
 // - 王座戦・防衛戦の行の2つ目の欄は試合の名前（view の label）
 // - はみ出さない：欄の文字が切れていない（相手の名前の欄は…で省く作りなので切れてよい。幅は記録する）、行の中に欄が収まる、
 //   行が1行（折れない）、行がカードの箱の幅に収まる、ページに横スクロールがない
+// - 王座戦と防衛戦の行だけ（T-413・D-123 (1)。T-413 の検証の回で書き直した）：1段目に期・試合・結果が並んで折れていない。
+//   2段に折れてよいのは幅360未満（RESULT_WIDE_PX）のときだけで、2段目に回るのは相手の名前（4列目）だけ（1段目より下）。
+//   下の段に回った相手の名前は「…」で省かれていない（下の段の幅いっぱいを使うので、全部読める）。幅360以上ではどの行も1行のまま。
+//   ランキングの推移の札は、これまでどおりどの幅でも1行
+const RESULT_WIDE_PX = 360;
 function termRule(x, where) {
   const bad = [];
   if (x.screen !== 'result' || !x.view) return [`${where}：結果カードではない（画面 ${x.screen}、view.result ${x.view ? 'あり' : 'なし'}）`];
@@ -5201,9 +5211,23 @@ function termRule(x, where) {
         if (head.text !== want) bad.push(`${at}：期の呼び方が「${head.text}」（期の番号からは「${want}」）`);
       }
       bad.push(...body(n, v).map((s) => `${at}：${s}`));
-      const cut = n.cells.filter((c, k) => c.clipped && !(what === '王座戦と防衛戦' && k === 3)).map((c) => `「${c.text}」`);
+      const fight = what === '王座戦と防衛戦';
+      // 王座戦と防衛戦の行で、相手の名前（4列目）が1段目より下の段に回っているか
+      const head3 = n.cells.slice(0, 3);
+      const firstBottom = head3.length ? Math.max(...head3.map((c) => c.bottom)) : 0;
+      const stacked = fight && n.cells.length === 4 && n.cells[3].top >= firstBottom - 1;
+      const cut = n.cells.filter((c, k) => c.clipped && !(fight && k === 3 && !stacked)).map((c) => `「${c.text}」`);
       if (cut.length) bad.push(`${at}：欄の文字が切れている ${cut.join('・')}`);
-      if (n.lines !== 1) bad.push(`${at}：行が ${n.lines}段に折れている`);
+      if (!fight) {
+        if (n.lines !== 1) bad.push(`${at}：行が ${n.lines}段に折れている`);
+      } else {
+        if (head3.length && Math.max(...head3.map((c) => c.top)) - Math.min(...head3.map((c) => c.top)) > 2) bad.push(`${at}：1段目の期・試合・結果が折れている（1段に並んでいない）`);
+        if (n.lines > 2) bad.push(`${at}：行が ${n.lines}段に折れている（2段まで）`);
+        else if (n.lines === 2) {
+          if (!stacked) bad.push(`${at}：行が 2段に折れているが、2段目に回ったのが相手の名前だけではない`);
+          else if (x.width >= RESULT_WIDE_PX) bad.push(`${at}：幅 ${x.width}px（${RESULT_WIDE_PX}以上）なのに行が 2段に折れている（相手の名前が下の段）`);
+        }
+      }
       if (n.overflow || !n.cellsInRow) bad.push(`${at}：行の中に欄が収まらない`);
       if (!n.inCard) bad.push(`${at}：行がカードの箱からはみ出す`);
     });
