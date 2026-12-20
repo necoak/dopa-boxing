@@ -973,6 +973,17 @@
   define('practice', 'pinch', toPracticeAt('rich', 40, 'welter', pinchShowcase, 80, {
     expect: (view) => pinchShowcase(view) || 'ピンチ（勧告のおそれ・勧告の年齢まで あと1〜2期・断るとジムを離れる）が重なったスピンの前ではありません',
   }));
+  // ピンチの言葉がいちばん長い状態（T-513 の差し戻し）：いちばん重いものが「王座のないまま{age}歳になると引退勧告 あと{n}期」の pinch で、
+  // 「怪我をしやすい状態」の札も並び、次の試合は大一番（省かない）。幅320で、ピンチの1行が札と並んで横にはみ出したのと同じ形
+  const pinchLongShowcase = (view) => {
+    if (!termReady(view) || !view.danger || view.danger.level !== 'pinch' || !view.nextFight || !view.nextFight.big) return false;
+    const items = view.danger.items;
+    return items[0].key === 'deadline' && items[0].termsLeft >= 1 && items.some((x) => x.key === 'injuryRisk');
+  };
+  // シード7・フライ級・町ジム（25歳秋。勧告の年齢まで あと1期・見込みが細い・怪我をしやすい状態。次は国内王座戦）
+  define('practice', 'pinch-long', toPracticeAt('town', 7, 'fly', pinchLongShowcase, 80, {
+    expect: (view) => pinchLongShowcase(view) || '勧告の年齢まで あと1期の pinch に「怪我をしやすい状態」が並び、次が大一番のスピンの前ではありません',
+  }));
   // 前の期のまとめがいちばん長い状態：試合の結果、順位の動き（圏外→ランカー）、出来事の札が3つ（ランカー入り・怪我2つ）
   const recapShowcase = (view) => {
     if (!termReady(view) || !view.recap) return false;

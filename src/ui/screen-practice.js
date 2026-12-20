@@ -49,6 +49,9 @@
 //     warn は控えめの1行（入らなければ省く）。「怪我をしやすい状態」は札の形（重さの言い方・傷病名・部位は出さない）
 //   - 入りきらないときは、道のり → まとめの card を line に → まとめ → warn の1行 → ふつうの試合の予告、の順に省く（data-omit）。
 //     pinch の1行と大一番の予告は省かない。詰めたあとに空いた分には、省いたものを戻す
+//   - 横にはみ出さない（差し戻し：幅320で、ピンチの1行が札と並んで 344px になり横スクロールが出た）：ピンチの言葉は語のまとまりの
+//     あいだで折れる文（parts.phrases）にし、折れるなら「怪我をしやすい状態」の札を省く。帯の4行目・次の試合・まとめの line は、
+//     添えものを省き切っても幅を越えるときだけ折り返す（data-wrap）。自己テスト「いちばん長い言葉でも…」と見本 pinch-long が見る
 //   - 縦に長い画面（高さ 700 以上。D-138 (e)）：帯・リール・能力一覧（地の色の欄と値の棒）を大きくし、能力一覧の欄が残りの高さを
 //     受け取る。リールの窓は残りの高さの一部で大きくする（growReels）。自己テスト「縦の空きが上限以下」（src/ui/selftest.js）が見る
 //   - どれも押せるものを置かない（1期＝1タップ。企画書 V2）。押しっぱなしの道と待ち時間は変えない
@@ -382,7 +385,10 @@
     if (top.key === 'injuryRisk') {
       parts.push(el('span', { class: 'pr-risk-chip', 'data-danger-label': '', 'data-nowrap': '', text: top.label || '' }));
     } else {
-      parts.push(el('span', { class: 'pr-danger-label', 'data-danger-label': '', 'data-nowrap': '', text: top.label || '' }));
+      // 言葉は長いもの（「王座のないまま26歳になると引退勧告 あと1期」）があり、幅320では札と並べて1行に入らない。
+      // 省かない1行なので、語のまとまりのあいだで折れる文（parts.phrases）にする（T-513 の差し戻し。横にはみ出さない）。
+      // 数の前では折らない（「あと｜1期」にしない。joinNumbers）
+      parts.push(ui.parts.phrases(top.label || '', { class: 'pr-danger-label', 'data-danger-label': '' }, { joinNumbers: true }));
       const risk = d.items.filter((x) => x.key === 'injuryRisk')[0];
       if (risk) parts.push(el('span', { class: 'pr-risk-chip pr-risk-extra', 'data-injury-risk': '', 'data-nowrap': '', text: risk.label || '' }));
     }
@@ -921,8 +927,29 @@
   //     pinch の1行と大一番の予告は省かない
   //   - 1行の中身が行の幅を越えるもの（帯の4行目・次の試合・ピンチの1行・まとめの line・道のり）は、fitRows が行の中の
   //     添えものから省く（省いた要素に data-cut。CSS で見せない）
+  //   - 添えものを省き切っても入らない言葉の組み合わせでは、横にはみ出さずに折り返す（T-513 の差し戻し：幅320で、ピンチの1行が
+  //     札と並んで 344px になり横スクロールが出た）。帯の4行目・次の試合・まとめの line は、省き切ってもまだ幅を越えるときだけ
+  //     data-wrap を付けて折り返す（CSS。入っている行は今までと同じ見た目）。ピンチの1行は言葉が語のまとまりのあいだで折れる文
+  //     （parts.phrases）なので、幅を越えずに2行になる。そのときは「入らない」を、言葉が2行目に回ったか（wrapped）で見る
   const CUT = 'data-cut';
+  const WRAP = 'data-wrap';
   const overX = (node) => !!node && node.scrollWidth > node.clientWidth + 0.5;
+  // 語のまとまりの小箱のどれかが、ほかの小箱の下の端より下から始まっていれば、2行目に回っている
+  const wrapped = (node) => {
+    const words = node ? node.querySelectorAll('.phrase-word') : [];
+    const rects = [];
+    for (let i = 0; i < words.length; i++) {
+      const r = words[i].getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) rects.push(r);
+    }
+    let bottom = Infinity;
+    for (const r of rects) bottom = Math.min(bottom, r.bottom);
+    return rects.some((r) => r.top >= bottom - 0.5);
+  };
+  // 省き切っても幅を越える行だけ折り返す（測る前に外す。折り返したままでは幅を越えたかが測れない）
+  const wrapIfOver = (node) => {
+    if (node && overX(node)) node.setAttribute(WRAP, '');
+  };
   const shown = (node) => !!node && !node.hasAttribute(CUT);
   const cut = (node) => node && node.setAttribute(CUT, '');
 
@@ -933,6 +960,7 @@
     const row = wrap.querySelector('[data-goal-row]');
     if (row) {
       row.removeAttribute('data-goal-compact');
+      row.removeAttribute(WRAP);
       const order = [row.querySelector('.pr-goal-name'), row.querySelector('.pr-stage-name'), row.querySelector('[data-goal-left]')];
       order.forEach((n) => n && n.removeAttribute(CUT));
       for (let i = 0; i < order.length && overX(row); i++) {
@@ -940,6 +968,7 @@
         cut(order[i]);
         row.setAttribute('data-goal-compact', String(i + 1));
       }
+      wrapIfOver(row);
     }
     // 次の試合：ラウンド → 後ろの懸かるもの（1つは残す）
     const nf = wrap.querySelector('[data-next-fight]');
@@ -947,15 +976,17 @@
       const rounds = nf.querySelector('[data-next-fight-rounds]');
       const stakes = Array.prototype.slice.call(nf.querySelectorAll('[data-stake]'));
       [rounds].concat(stakes).forEach((n) => n && n.removeAttribute(CUT));
+      nf.removeAttribute(WRAP);
       if (overX(nf) && rounds) cut(rounds);
       for (let i = stakes.length - 1; i > 0 && overX(nf); i--) cut(stakes[i]);
+      wrapIfOver(nf);
     }
-    // ピンチの1行：添えた「怪我をしやすい状態」の札
+    // ピンチの1行：添えた「怪我をしやすい状態」の札（言葉が折れるなら札を省く。省いても折れるなら、言葉は2行のまま。省かない）
     const dl = wrap.querySelector('[data-notice="danger"]');
     const risk = dl && dl.querySelector('[data-injury-risk]');
     if (risk) {
       risk.removeAttribute(CUT);
-      if (overX(dl)) cut(risk);
+      if (overX(dl) || wrapped(dl)) cut(risk);
     }
     // まとめの line：順位 → 試合の結果
     const recap = wrap.querySelector('[data-recap]');
@@ -963,10 +994,12 @@
       const main = recap.querySelector('.pr-recap-main');
       const parts = [recap.querySelector('[data-recap-rank]'), recap.querySelector('[data-recap-fight]')];
       parts.forEach((n) => n && n.removeAttribute(CUT));
+      recap.removeAttribute(WRAP);
       if (recap.getAttribute('data-recap-form') === 'line') {
         for (let i = 0; i < parts.length && overX(recap); i++) if (parts[i]) cut(parts[i]);
         if (main && !main.querySelector('[data-nowrap]:not([' + CUT + '])')) cut(main);
         else if (main) main.removeAttribute(CUT);
+        wrapIfOver(recap);
       } else if (main) main.removeAttribute(CUT);
     }
     // 道のり：済みの段の名前 → 先の段の名前（棒は残す）。data-ladder-short（1・2）

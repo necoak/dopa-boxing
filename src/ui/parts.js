@@ -10,7 +10,7 @@
 //   notice(opts)              知らせの画面の形（T-212。見出し・中身・上の段・いちばん下の主ボタン）。下の説明
 //   noticeFx(wrap, opts)      知らせの画面の演出の進め方（T-409。止まる画面の1つの段）。下の説明
 //   once(fn)                  fn を1回だけ呼ぶ関数（T-409。演出の締めくくりの音を1回だけ鳴らす）
-//   phrases(text, attrs)      説明の文を、読点・句点のあとで区切った折れない箱に分けた span（T-410。持ち越しの3）。下の説明
+//   phrases(text, attrs, opts) 説明の文を、読点・句点のあとで区切った折れない箱に分けた span（T-410。持ち越しの3）。下の説明
 //
 // 13px の目印（企画書 U6「ラベルと項目名は13px以上」。src/ui/selftest.js の「ラベルと項目名が13px以上（U6）」が読む）
 //   data-label を付けた要素と、その中で文字を持つ要素は、CSS の --fs-label（13px）以上にする。
@@ -194,7 +194,7 @@
   }
 
   // 説明の文の折れ（T-410。持ち越しの3。docs/api.md 9節「共通の部品」）。
-  //   phrases(text, attrs) -> span.phrases（attrs は外側の span の属性。text は使わない）
+  //   phrases(text, attrs, opts) -> span.phrases（attrs は外側の span の属性。text は使わない。opts.joinNumbers は下の joinNumbers）
   // 文を読点・句点（「、」「。」）のあとで区切った箱（.phrase。display:inline-block で箱の中では折れない）に分ける。
   // 箱と箱のあいだでだけ折れる（どのブラウザでも折れるように、あいだに <wbr> を置く。textContent は文のまま）。
   // 箱が1行の幅より長いときだけ、箱の中で折れる。そのときも語の途中で折れないように、箱の中を語のまとまりの小箱
@@ -257,15 +257,28 @@
     return HIRAGANA.test(a) || PHRASE_AFTER.test(a);
   }
 
-  function phrases(text, attrs) {
+  // opts.joinNumbers（T-513 の差し戻し。練習のピンチの1行）：数で始まる語のまとまりを前のまとまりに付ける（「あと｜1期」
+  // 「あと｜2回断ると」のように、数の前で折らない）。省けば今までと同じ分け方
+  const DIGIT_START = /^[0-9０-９]/;
+  function joinNumbers(words) {
+    const out = [];
+    for (const w of words) {
+      if (out.length && DIGIT_START.test(w)) out[out.length - 1] += w;
+      else out.push(w);
+    }
+    return out;
+  }
+
+  function phrases(text, attrs, opts) {
     const a = Object.assign({}, attrs || {});
     delete a.text;
     a.class = 'phrases' + (a.class ? ' ' + a.class : '');
+    const join = !!(opts && opts.joinNumbers);
     const boxes = [];
     phraseSplit(text).forEach((part, i) => {
       if (i) boxes.push(el('wbr'));
       const words = [];
-      phraseWords(part).forEach((w, j) => {
+      (join ? joinNumbers(phraseWords(part)) : phraseWords(part)).forEach((w, j) => {
         if (j) words.push(el('wbr'));
         words.push(el('span', { class: 'phrase-word', text: w }));
       });

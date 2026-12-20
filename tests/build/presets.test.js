@@ -1717,6 +1717,32 @@ test('T-513 の見本：practice:bigfight・promote-bout・pinch・recap が狙�
   }
 });
 
+// T-513 の差し戻し（回13 の e2e）：幅320で、ピンチの1行「王座のないまま26歳になると引退勧告 あと1期」が札と並んで横にはみ出した。
+// 同じ形（いちばん長い言葉の pinch ＋「怪我をしやすい状態」の札、次の試合は大一番）の見本 practice:pinch-long が届くこと
+test('T-513 の見本：practice:pinch-long がいちばん長いピンチの言葉と「怪我をしやすい状態」が並ぶスピンの前に届く', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  assert.ok(P.list().some((x) => x.key === 'practice:pinch-long'), 'practice:pinch-long の書き付けがない');
+  for (const longName of [false, true]) {
+    const b = P.build('practice', 'pinch-long', { seed: SEED, longName });
+    const v = Dopa.engine.view(b.state);
+    assert.equal(v.phase, 'term', '練習の局面');
+    assert.equal(b.draft, null, 'スピンの前');
+    assert.equal(v.danger.level, 'pinch');
+    const top = v.danger.items[0];
+    assert.equal(top.key, 'deadline', 'いちばん重いのは勧告の年齢まで');
+    assert.equal(top.level, 'pinch');
+    assert.ok(top.termsLeft >= 1, '「あと{n}期」の長い言い方（毎期の言い方ではない）');
+    assert.equal(top.label, C.outlook.dangerLabels.deadline.replace('{age}', String(top.age)).replace('{n}', String(top.termsLeft)));
+    assert.ok(v.danger.items.some((x) => x.key === 'injuryRisk'), '「怪我をしやすい状態」も並ぶ');
+    assert.ok(v.nextFight && v.nextFight.big, '次の試合は大一番（省かない）');
+    // 言葉は dangerLabels の中でいちばん長い（{…} を値で埋めたあと。勧告の年齢は2桁）
+    const longest = Math.max(...Object.values(C.outlook.dangerLabels).map((t) => Array.from(t.replace(/\{[a-z]+\}/g, '9')).length));
+    assert.ok(Array.from(top.label).length >= longest, `言葉の長さ ${Array.from(top.label).length}（いちばん長い型は ${longest} 字）`);
+  }
+});
+
 // T-514（D-138・D-139）：試合の画面の懸かるもの・大一番・負けられない一戦の見本4つと、予告の段 stakes の長さ。
 // stakes は fight:title-win と同じ試合の段 stakes、promote-win は勝てば昇格の大一番に勝って昇格した期、big-loss は王座戦に負けた期、
 // pinch は勧告のおそれ（adviceRisk）を含む懸かるもの2つの、大一番でない試合に負けた期

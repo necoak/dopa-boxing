@@ -1199,6 +1199,11 @@
       if (!extra || text(extra) !== risk.label) return '「怪我をしやすい状態」の札が「' + text(extra) + '」（' + risk.label + '）';
     } else if (extra) return '添えの札が重なって出ています';
     if (line.scrollWidth > line.clientWidth + 0.5) return 'ピンチの1行が幅に収まっていません';
+    // 言葉は折れる文（parts.phrases）で、数の前では折らない（「あと｜1期」にしない。T-513 の差し戻し）
+    const words = Array.prototype.slice.call(line.querySelectorAll('.pr-danger-label .phrase-word')).map(text);
+    if (top.key !== 'injuryRisk' && !words.length) return 'ピンチの言葉が折れる文（.phrase-word）になっていません';
+    const numHead = words.filter((w) => /^[0-9０-９]/.test(w));
+    if (numHead.length) return '数の前で折れる所があります（' + numHead.join('・') + '）';
     const bad = bannedIn(text(line));
     if (bad.length) return '出してはいけない語: ' + bad.join('・');
     return { ok: true, detail: top.level + ' ' + top.label + (seen(line) ? '' : '（省いた）') + (extra && !seen(extra) ? '（添えの札は省いた）' : '') };
@@ -1313,5 +1318,125 @@
       if (btn) return '「' + text(btn) + '」が押せるものになっています';
     }
     return { ok: true, detail: areas.length + ' か所' };
+  }, { screen: 'practice' });
+
+  // ---- T-513 の差し戻し（回13 の e2e）：いちばん長い言葉でも、スピンの前の行が横にはみ出さない ----
+  // 幅320で、ピンチの1行「王座のないまま26歳になると引退勧告 あと1期」が札と並んで 344px になり、横スクロールが出た
+  // （本物の道の期19。見本では届かなかった）。見本の状態によらず確かめるため、いまの画面の行に config から作ったいちばん長い言葉を
+  // 差し込み、画面の測り直し（resize。fitRows・fitToScreen をそのまま通す）をかけて、行と文書が横にはみ出さないかを測る。
+  // 差し込むのは同じ処理の中だけで、測ったら元の言葉に戻して測り直す（描かれない）。{…} は最大の桁（999）で埋める。
+  // 行がその見本にない（次の試合がない・まとめがない・ピンチがない）ものは測れない（detail に出す）。warn のピンチの1行と
+  // ふつうの試合の予告は、入りきらなければ省かれる（省かれた行は見えないので数えない）
+  const FILL = '999';
+  const longest = (list) => list.reduce((a, b) => (Array.from(b).length > Array.from(a).length ? b : a), '');
+  const fillAll = (t, vars) => String(t || '').replace(/\{([a-z]+)\}/g, (m, k) => (vars && vars[k] !== undefined ? vars[k] : FILL));
+  function longWords(view) {
+    const C = Dopa.config;
+    const o = C.outlook || {};
+    const units = o.stepUnits || {};
+    const cls = longest((C.career.classes || []).map((c) => c.label));
+    const title = longest((C.career.titles || []).map((t) => t.label));
+    const vars = { class: cls, title: title };
+    // 期の呼び方（「25歳 秋」など）は、いまの呼び方の数を最大の桁にしたものと、年齢の呼び方の形（エンジンの内部は呼ばない。K5。
+    // 言葉の表も持たない）
+    const now = String((view && view.boxer && view.boxer.label) || '');
+    const parts = now.split(/\s+/);
+    const terms = [now.replace(/[0-9]+/g, FILL), FILL + '歳 ' + (parts[parts.length - 1] || '')];
+    return {
+      danger: Object.keys(o.dangerLabels || {}).map((k) => fillAll(o.dangerLabels[k], vars)),
+      stage: longest(C.career.ranking.stages.concat(['王者'])),
+      goal: longest(Object.keys(o.goalLabels || {}).map((k) => fillAll(o.goalLabels[k], vars))),
+      left: longest(['あと' + FILL + (units.wins || '') + 'か' + FILL + (units.koWins || '') + 'など', '選択まで あと' + FILL + (units.terms || '')]),
+      fight: longest((C.fight.kinds || []).map((k) => k.label)),
+      stake: longest(Object.keys(o.stakeLabels || {}).map((k) => fillAll(o.stakeLabels[k], vars))),
+      recapTitle: fillAll(o.recapTitle, { term: longest(terms) }),
+    };
+  }
+
+  ui.registerSelfTest('練習：いちばん長い言葉でも行が横にはみ出さない（T-513 の差し戻し）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    if (!isReady(data)) return { ok: true, detail: '止まったリール（足した行を出さない）' };
+    const root = ctx.root;
+    const wrap = q(root, '.pr[data-step]');
+    const doc = document.documentElement;
+    const W = longWords(data.view);
+    const undo = [];
+    // 中身を差し替え、戻す手順を積む
+    const swap = (node, make) => {
+      if (!node) return false;
+      const keep = Array.prototype.slice.call(node.childNodes);
+      node.replaceChildren.apply(node, make());
+      undo.push(() => node.replaceChildren.apply(node, keep));
+      return true;
+    };
+    const swapText = (node, t) => swap(node, () => [document.createTextNode(t)]);
+    const refit = () => global.dispatchEvent(new Event('resize'));
+    const bad = [];
+    const rows = [
+      ['帯の4行目', '[data-goal-row]'],
+      ['次の試合', '[data-next-fight]'],
+      ['まとめ', '[data-recap]'],
+      ['ピンチの1行', '[data-notice="danger"]'],
+    ];
+    const measure = (what) => {
+      if (doc.scrollWidth > global.innerWidth) bad.push(what + '：横スクロール（scrollWidth ' + doc.scrollWidth + ' > ' + global.innerWidth + '）');
+      const wr = wrap.getBoundingClientRect();
+      for (const r of rows) {
+        const n = q(root, r[1]);
+        if (!seen(n)) continue;
+        const b = n.getBoundingClientRect();
+        if (n.scrollWidth > n.clientWidth + 0.5) bad.push(what + '：' + r[0] + 'の中身の幅 ' + n.scrollWidth + ' > ' + n.clientWidth);
+        else if (b.right > wr.right + 0.5 || b.left < wr.left - 0.5) bad.push(what + '：' + r[0] + 'が画面の外（' + Math.round(b.left) + '〜' + Math.round(b.right) + '）');
+      }
+    };
+    const probed = [];
+    try {
+      // 帯の4行目・次の試合・まとめ：いちばん長い言葉を全部の行に一度に入れる
+      const row = q(root, '[data-goal-row]');
+      if (row) {
+        swapText(q(row, '[data-distance]'), W.stage);
+        swapText(q(row, '[data-next-goal]'), W.goal);
+        if (swapText(q(row, '[data-goal-left]'), W.left)) probed.push('距離');
+        probed.push('帯の4行目');
+      }
+      const nf = q(root, '[data-next-fight]');
+      if (nf) {
+        swapText(q(nf, '[data-next-fight-label]'), W.fight);
+        swapText(q(nf, '[data-stake]'), W.stake);
+        probed.push('次の試合');
+      }
+      const rc = q(root, '[data-recap]');
+      if (rc) {
+        swapText(q(rc, '[data-recap-title]'), W.recapTitle);
+        swapText(q(rc, '.pr-recap-values'), FILL + '→' + FILL);
+        swapText(q(rc, '.pr-recap-delta'), '+' + FILL);
+        probed.push('まとめ');
+      }
+      // ピンチの1行：言葉を1つずつ入れて測る（札と「怪我をしやすい状態」の札はその見本にあるまま）
+      const dl = q(root, '[data-notice="danger"]');
+      const label = dl && q(dl, '.pr-danger-label');
+      if (label) {
+        const keep = Array.prototype.slice.call(label.childNodes);
+        let visible = 0;
+        for (const t of W.danger) {
+          label.replaceChildren.apply(label, Array.prototype.slice.call(ui.parts.phrases(t, null, { joinNumbers: true }).childNodes));
+          refit();
+          if (seen(dl)) visible++;
+          measure('「' + t + '」');
+        }
+        label.replaceChildren.apply(label, keep);
+        probed.push('ピンチの1行（' + visible + '/' + W.danger.length + ' が見えた' + (q(dl, '[data-pinch-tag]') ? '・札' : '') + (q(dl, '[data-injury-risk]') ? '・怪我の札' : '') + '）');
+      } else {
+        refit();
+        measure('長い言葉');
+      }
+    } finally {
+      while (undo.length) undo.pop()();
+      refit();
+    }
+    if (doc.scrollWidth > global.innerWidth) bad.push('戻したあとに横スクロール');
+    if (bad.length) return bad.slice(0, 4).join(' / ');
+    return { ok: true, detail: (probed.length ? probed.join('・') : '足した行なし') + '（幅 ' + global.innerWidth + '）' };
   }, { screen: 'practice' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

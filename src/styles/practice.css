@@ -1131,10 +1131,15 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
 }
 .pr-pinch-tag { background: var(--red); }
 .pr-danger-label {
+  /* 省かない1行。札と並べて入らなければ、語のまとまりのあいだで折れる（parts.phrases。横にはみ出さない。T-513 の差し戻し） */
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: var(--fs-label);
   font-weight: 800;
-  white-space: nowrap;
 }
+/* 1行のときは、ただの文字と同じ高さにそろえる（折れたときも、行は札と上下の真ん中でそろう） */
+.pr-danger-label .phrase,
+.pr-danger-label .phrase-word { vertical-align: baseline; }
 .pr-danger-pinch .pr-danger-label { color: #a8243c; }
 .pr-danger-warn {
   background: var(--canvas);
@@ -1380,6 +1385,16 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
 .pr-recap[data-recap-form="line"] .pr-recap-fight-kind,
 .pr-recap[data-recap-form="line"] .pr-recap-tops,
 .pr-recap[data-recap-form="line"] .pr-recap-events { display: none; }
+
+/* 1行の行（帯の4行目・次の試合・まとめの line）は、添えものを省き切っても入らない言葉の組み合わせのときだけ、
+   横にはみ出さずに折り返す（画面が測って data-wrap を付ける。fitRows。T-513 の差し戻し：幅320で横スクロールが出た）。
+   入っている行には付けないので、見た目は変わらない */
+.pr-progress[data-wrap],
+.pr-next[data-wrap],
+.pr-recap[data-recap-form="line"][data-wrap] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
 
 /* 伸びの内訳を開いているあいだ（T-210）は、スピンの上の欄と warn のピンチの1行を出さず、内訳に高さを回す
    （内訳は能力一覧の欄に重ねて開く。pinch の1行は出したまま） */
