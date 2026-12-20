@@ -10,6 +10,14 @@
 
   const FORMAT = 1; // 保存データの形の版。読めない版は broken にする
 
+  // モードの名前（docs/api.md 7節 M6-1）。config.modes → config.legacyModes の順に label を引き、
+  // どちらにもなければ空文字。古い 'easy' の記録は「旧接待」
+  save.modeLabel = function (key) {
+    const config = Dopa.config;
+    const def = Dopa.util.find(config.modes, key) || Dopa.util.find(config.legacyModes || [], key);
+    return def ? def.label : '';
+  };
+
   // 引退した選手 → 名鑑に入れる1件。保存しない引退なら null
   save.toRecord = function (state) {
     if (!state || !state.ending) return null;

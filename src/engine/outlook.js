@@ -177,7 +177,7 @@
     }
     const abilities = Object.assign({}, st.abilities);
     const decline = Dopa.aging.decline(Dopa.career.ageOf(st.term), mode);
-    if (decline) for (const key of Object.keys(decline)) abilities[key] = u().clamp(abilities[key] + decline[key], 0, mode.abilityCap);
+    if (decline) for (const key of Object.keys(decline)) abilities[key] = u().clamp(abilities[key] + decline[key], 0, cfg().abilityCap);
     // 勝ちの中でいちばん評価の伸びが小さい形（KO でない勝ち）で数える
     const record = Object.assign({}, c.record, { w: c.record.w + 1 });
     const probe = { abilities, career: Object.assign({}, c, { record, streak: c.streak + 1 }), gym: st.gym, perks: st.perks };

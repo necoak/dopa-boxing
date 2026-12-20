@@ -688,8 +688,6 @@ severity: [
 severeAfterKoLossMultiplier: 2,
 
 
-labels: { light: 'カット・打撲', mid: '拳・肋骨の骨折', severe: '目・頭部の怪我' },
-
 
 introLabels: { fight: '試合のあとの診断', training: '練習中の診断', none: '診断の結果' },
 };
@@ -761,7 +759,8 @@ t.note = ability.label + 'の' + bigTier.label + '以上の確率が' + perks.ta
 
 const seniors = {
 max: 3,
-totalCap: 0.15,
+
+
 
 bonusByRank: { S: 0.05, A: 0.04, B: 0.03, C: 0.02, D: 0.01, E: 0.01, F: 0.01, G: 0.01 },
 
@@ -773,7 +772,6 @@ affinity: [
 ],
 
 fightPowerPerPercent: 0.2,
-fightPowerCap: 3,
 
 evaluationBonus: {
 
@@ -934,6 +932,33 @@ noDecline: ['technique'],
 
 
 
+
+const ceilings = {
+
+salt: 0x6365696c,
+
+bands: { strong: [92, 100], normal: [80, 90], weakish: [68, 78], weak: [64, 76] },
+
+rates: { strong: 1.1, normal: 1.0, weakish: 0.9, weak: 0.75 },
+
+byStyle: {
+fighter: { power: 'strong', toughness: 'normal', stamina: 'normal', recovery: 'normal', technique: 'weakish', speed: 'weakish', defense: 'weakish' },
+boxer: { speed: 'strong', technique: 'strong', defense: 'normal', recovery: 'normal', stamina: 'weak', power: 'weak', toughness: 'weak' },
+boxerFighter: { technique: 'strong', stamina: 'strong', power: 'normal', speed: 'normal', defense: 'normal', toughness: 'weak', recovery: 'weak' },
+},
+growthType: { early: -3, normal: 0, late: 3 },
+talent: 5,
+
+
+overflowRate: 0.5,
+
+floors: { huge: 1, superHuge: 2, dopa: 3 },
+};
+
+
+
+
+
 const modes = [
 {
 key: 'normal',
@@ -941,7 +966,8 @@ label: '通常',
 hugeMultiplier: 1.0,
 zoneRate: 0.12,
 growthRate: 1.0,
-abilityCap: 100,
+ceilingOffset: 2,
+ceilingGenius: 5,
 opponentOffset: 0,
 injuryRate: 1.0,
 severeInjury: true,
@@ -955,33 +981,14 @@ geniusHugeMultiplier: 1.5,
 note: '当たりは控えめだが、いちばん強い選手が作れる',
 },
 {
-key: 'easy',
-label: '接待',
-hugeMultiplier: 1.6,
-zoneRate: 0.20,
-growthRate: 0.95,
-abilityCap: 85,
-
-
-opponentOffset: -3,
-injuryRate: 0.7,
-severeInjury: true,
-proTestTotal: 24,
-declineStartAge: 28,
-adviceAgeOffset: 2,
-adviceNoWinTerms: 3,
-geniusRate: 0.02,
-geniusBonus: 10,
-geniusHugeMultiplier: 1.5,
-note: '王座を獲りやすい代わりに、育つ選手は小粒になる',
-},
-{
 key: 'veryEasy',
-label: '超接待',
+label: '接待',
 hugeMultiplier: 2.5,
 zoneRate: 0.30,
-growthRate: 0.9,
-abilityCap: 75,
+
+growthRate: 0.8,
+ceilingOffset: -4,
+ceilingGenius: 0,
 opponentOffset: -12,
 injuryRate: 0.5,
 severeInjury: false,
@@ -992,9 +999,13 @@ adviceNoWinTerms: 4,
 geniusRate: 0.20,
 geniusBonus: 5,
 geniusHugeMultiplier: 1.2,
-note: 'いちばん王座を獲りやすい。ドクターストップで終わらない',
+note: '王座を獲りやすく、ドクターストップで終わらない。代わりに、育つ選手は小粒になる',
 },
 ];
+
+
+
+const legacyModes = [{ key: 'easy', label: '旧接待', replacedBy: 'veryEasy' }];
 
 
 
@@ -1166,7 +1177,9 @@ perks,
 seniors,
 career,
 aging,
+ceilings,
 modes,
+legacyModes,
 result,
 outlook,
 };
@@ -1238,6 +1251,15 @@ return 1 / (1 + Math.exp(-diff / scale));
 util.find = function (list, key) {
 for (const item of list) if (item.key === key) return item;
 return null;
+};
+
+
+
+util.resolveMode = function (key) {
+const config = Dopa.config;
+if (util.find(config.modes, key)) return key;
+const old = util.find(config.legacyModes || [], key);
+return old && util.find(config.modes, old.replacedBy) ? old.replacedBy : null;
 };
 
 util.keyed = function (list) {
@@ -1492,7 +1514,7 @@ if (rng.chance(config.create.startMinusRate)) perks.push(rng.pick(config.perks.m
 
 
 for (const key of config.abilityKeys) {
-abilities[key] = Dopa.util.clamp(abilities[key], 0, mode.abilityCap);
+abilities[key] = Dopa.util.clamp(abilities[key], 0, config.abilityCap);
 }
 
 return {
@@ -1507,6 +1529,55 @@ genius,
 abilities,
 perks,
 };
+};
+
+
+
+
+
+
+boxer.bandOf = function (styleKey, key) {
+const by = Dopa.config.ceilings.byStyle[boxer.style(styleKey).key];
+return (by && by[key]) || 'normal';
+};
+
+
+
+
+boxer.rollCeilings = function (seed, options) {
+const config = Dopa.config;
+const cc = config.ceilings;
+const mode = options.mode;
+const rng = Dopa.rng.create((Dopa.rng.toSeed(seed) ^ cc.salt) >>> 0);
+const out = {};
+for (const key of config.abilityKeys) {
+const band = cc.bands[boxer.bandOf(options.style, key)];
+let v = rng.between(band[0], band[1]);
+v += cc.growthType[options.growthType] || 0;
+if (options.genius) v += mode.ceilingGenius || 0;
+v += mode.ceilingOffset || 0;
+const floor = options.abilities ? Math.ceil(options.abilities[key]) : 0;
+out[key] = Dopa.util.clamp(v, Math.min(floor, config.abilityCap), config.abilityCap);
+}
+return out;
+};
+
+
+
+boxer.ceilingOf = function (st, key) {
+const config = Dopa.config;
+if (!st.boxer || !st.boxer.ceilings || st.boxer.ceilings[key] === undefined) return config.abilityCap;
+let v = st.boxer.ceilings[key];
+const talent = config.perks.talents.find((t) => t.ability === key);
+if (talent && (st.perks || []).indexOf(talent.key) >= 0) v += config.ceilings.talent;
+return Math.min(v, config.abilityCap);
+};
+
+
+boxer.growthRateOf = function (st, key) {
+if (!st.boxer) return 1;
+const r = Dopa.config.ceilings.rates[boxer.bandOf(st.boxer.style, key)];
+return r === undefined ? 1 : r;
 };
 
 Dopa.boxer = boxer;
@@ -2016,7 +2087,7 @@ parts.chokeUp = v;
 }
 
 if (ctx.seniorBonus) {
-const v = Math.min(ctx.seniorBonus * 100 * config.seniors.fightPowerPerPercent, config.seniors.fightPowerCap);
+const v = ctx.seniorBonus * 100 * config.seniors.fightPowerPerPercent;
 value += v;
 parts.seniors = Dopa.util.round(v, 2);
 }
@@ -2286,7 +2357,6 @@ const def = row.def;
 return {
 severity: def.key,
 label: def.label,
-note: Dopa.config.injury.labels[def.key],
 at: ctx.at,
 nextTrainingRate: def.nextTrainingRate || def.trainingRate || null,
 noFight: !!def.noFight,
@@ -2547,7 +2617,7 @@ return bonus * senior.affinity(ownStyle, ownClass, s).rate;
 senior.totalBonus = function (ownStyle, ownClass, list) {
 let sum = 0;
 for (const s of list || []) sum += senior.bonusOf(ownStyle, ownClass, s);
-return Math.min(sum, Dopa.config.seniors.totalCap);
+return sum;
 };
 
 
@@ -2973,6 +3043,14 @@ const save = {};
 const FORMAT = 1;
 
 
+
+save.modeLabel = function (key) {
+const config = Dopa.config;
+const def = Dopa.util.find(config.modes, key) || Dopa.util.find(config.legacyModes || [], key);
+return def ? def.label : '';
+};
+
+
 save.toRecord = function (state) {
 if (!state || !state.ending) return null;
 const endingDef = Dopa.util.find(Dopa.config.career.endings, state.ending);
@@ -3289,7 +3367,7 @@ if (def && def.rankDelta < 0) return false;
 }
 const abilities = Object.assign({}, st.abilities);
 const decline = Dopa.aging.decline(Dopa.career.ageOf(st.term), mode);
-if (decline) for (const key of Object.keys(decline)) abilities[key] = u().clamp(abilities[key] + decline[key], 0, mode.abilityCap);
+if (decline) for (const key of Object.keys(decline)) abilities[key] = u().clamp(abilities[key] + decline[key], 0, cfg().abilityCap);
 
 const record = Object.assign({}, c.record, { w: c.record.w + 1 });
 const probe = { abilities, career: Object.assign({}, c, { record, streak: c.streak + 1 }), gym: st.gym, perks: st.perks };
@@ -3723,7 +3801,7 @@ return Dopa.config;
 }
 
 function modeOf(st) {
-return Dopa.util.find(cfg().modes, st.mode) || cfg().modes[0];
+return Dopa.util.find(cfg().modes, Dopa.util.resolveMode(st.mode)) || cfg().modes[0];
 }
 
 function u() {
@@ -3763,7 +3841,8 @@ return {
 version: config.version,
 seed,
 rng: Dopa.rng.toSeed(seed),
-mode: Dopa.util.find(config.modes, o.mode) ? o.mode : config.modes[0].key,
+
+mode: Dopa.util.resolveMode(o.mode) || config.modes[0].key,
 phase: 'mode',
 setupHistory: [],
 savedList,
@@ -3987,12 +4066,14 @@ reject(events, 'notAllowed');
 
 
 function onChooseMode(st, action, events) {
-if (!u().find(cfg().modes, action.mode)) {
+
+const key = u().resolveMode(action.mode);
+if (!key) {
 reject(events, 'unknownMode');
 return;
 }
 pushSnapshot(st);
-st.mode = action.mode;
+st.mode = key;
 st.phase = 'create';
 }
 
@@ -4021,6 +4102,14 @@ shift: { diff: 0, staminaToughnessRate: 1, injuryRate: 1, powerRate: 1, opponent
 };
 st.abilities = rolled.abilities;
 st.perks = rolled.perks;
+
+st.boxer.ceilings = Dopa.boxer.rollCeilings(st.seed, {
+style: rolled.style,
+growthType: rolled.growthType,
+genius: rolled.genius,
+mode,
+abilities: rolled.abilities,
+});
 st.peakTotal = u().total(st.abilities);
 st.phase = 'created';
 events.push({
@@ -4179,15 +4268,17 @@ return { total, parts };
 }
 
 
+
 function addToAll(st, amount, mode) {
 const config = cfg();
 const ignoreHalf = Dopa.perk.ignoreHalfGrowth(st.perks);
 const changes = {};
 for (const key of config.abilityKeys) {
-let g = amount;
+let g = amount * Dopa.boxer.growthRateOf(st, key);
 if (!ignoreHalf && st.abilities[key] >= config.halfGrowthAt) g *= config.halfGrowthRate;
 const before = st.abilities[key];
-st.abilities[key] = u().clamp(before + g, 0, mode.abilityCap);
+const cap = Dopa.boxer.ceilingOf(st, key);
+st.abilities[key] = before >= cap ? before : u().clamp(before + g, 0, cap);
 changes[key] = u().round(st.abilities[key] - before, 2);
 }
 return changes;
@@ -4237,6 +4328,8 @@ const showMetric = !(st.gym.rank === 'buried' || noFightReason);
 const mult = trainingMultipliers(st, mode, stage);
 const ignoreHalf = Dopa.perk.ignoreHalfGrowth(st.perks);
 const superFrom = Dopa.slot.tierIndex(config.reel.superFrom);
+const cc = config.ceilings;
+const overflows = [];
 for (const key of config.abilityKeys) {
 const before = st.abilities[key];
 const tier = Dopa.slot.drawTier(rng, {
@@ -4247,13 +4340,25 @@ perks: st.perks,
 abilityKey: key,
 });
 const raw = Dopa.slot.rawGrowth(rng, tier);
-let growth = raw * mult.total;
+
+let growth = raw * mult.total * Dopa.boxer.growthRateOf(st, key);
 
 const halved = !ignoreHalf && before >= config.halfGrowthAt;
 if (halved) growth *= config.halfGrowthRate;
-const after = u().clamp(before + growth, 0, mode.abilityCap);
+
+
+const cap = Dopa.boxer.ceilingOf(st, key);
+const atCeiling = before >= cap;
+let floored = false;
+if (atCeiling) {
+growth = 0;
+} else if (cc.floors[tier.key] !== undefined && growth < cc.floors[tier.key]) {
+growth = cc.floors[tier.key];
+floored = true;
+}
+const after = atCeiling ? before : u().clamp(before + growth, 0, cap);
 st.abilities[key] = after;
-events.push({
+const reelEvent = {
 type: 'reelStopped',
 ability: key,
 tier: tier.key,
@@ -4263,7 +4368,13 @@ after: u().show(after),
 metric: showMetric ? Dopa.slot.metric(key, tier.key, before, metricStage) : Dopa.slot.noMetric(tier.key),
 rankUp: u().rankOf(after) !== u().rankOf(before),
 halved,
-});
+
+atCeiling,
+overflow: null,
+floored,
+};
+events.push(reelEvent);
+if (atCeiling && raw > 0 && cc.overflowRate > 0) overflows.push({ reel: reelEvent, amount: raw * mult.total * cc.overflowRate });
 
 if (Dopa.slot.tierIndex(tier.key) >= superFrom) {
 const got = Dopa.perk.fromReel(rng, key, st.perks);
@@ -4272,6 +4383,26 @@ st.perks.push(got);
 events.push({ type: 'perkGained', perk: got, from: 'reel' });
 }
 }
+}
+
+
+
+for (const ov of overflows) {
+let to = null;
+let room = 0;
+for (const k of config.abilityKeys) {
+const r = Dopa.boxer.ceilingOf(st, k) - st.abilities[k];
+if (r > room) {
+room = r;
+to = k;
+}
+}
+if (!to) continue;
+let amount = ov.amount;
+if (!ignoreHalf && st.abilities[to] >= config.halfGrowthAt) amount *= config.halfGrowthRate;
+const b0 = st.abilities[to];
+st.abilities[to] = Math.min(b0 + amount, Dopa.boxer.ceilingOf(st, to));
+ov.reel.overflow = { to, amount: u().round(st.abilities[to] - b0, 2) };
 }
 events.push({ type: 'growthDetail', parts: mult.parts });
 
@@ -4308,7 +4439,7 @@ if (decline) {
 const changes = {};
 for (const key of Object.keys(decline)) {
 const before = st.abilities[key];
-st.abilities[key] = u().clamp(before + decline[key], 0, mode.abilityCap);
+st.abilities[key] = u().clamp(before + decline[key], 0, config.abilityCap);
 changes[key] = u().round(st.abilities[key] - before, 2);
 }
 events.push({ type: 'declined', changes });
@@ -4649,7 +4780,6 @@ events.push({
 type: 'injury',
 severity: hurt.severity,
 label: hurt.label,
-note: hurt.note,
 at,
 effect: hurt.retire ? 'retire' : hurt.noFight ? 'noFight' : 'training',
 });
@@ -4680,7 +4810,6 @@ const c = st.career;
 enqueue(st, 'injury', {
 severity: hurt.severity,
 label: hurt.label,
-note: hurt.note,
 at,
 rankDelta: c.ranked && !c.title ? rankBefore - c.rankPos : 0,
 rankAfter: c.ranked ? c.rankPos : null,
@@ -5211,14 +5340,23 @@ agingLabel: st.career ? Dopa.aging.label(Dopa.career.ageOf(st.term), modeOf(st))
 };
 }
 if (st.abilities) {
-view.abilities = config.abilityKeys.map((key) => ({
+view.abilities = config.abilityKeys.map((key) => {
+const ceiling = Dopa.boxer.ceilingOf(st, key);
+return {
 key,
 label: u().find(config.abilities, key).label,
 value: u().show(st.abilities[key]),
 rank: u().rankOf(st.abilities[key]),
 
 delta: st.prevAbilities ? u().show(st.abilities[key]) - u().show(st.prevAbilities[key]) : 0,
-}));
+
+
+ceiling,
+ceilingRank: u().rankOf(ceiling),
+atCeiling: st.abilities[key] >= ceiling,
+band: st.boxer ? Dopa.boxer.bandOf(st.boxer.style, key) : null,
+};
+});
 view.total = u().show(u().total(st.abilities));
 view.totalRank = u().rankOf(u().total(st.abilities));
 }
@@ -5338,7 +5476,6 @@ return config.modes.map((m) => ({
 key: m.key,
 label: m.label,
 note: m.note,
-abilityCap: m.abilityCap,
 }));
 case 'create':
 return config.styles.map((s) => ({ key: s.key, label: s.label, note: s.note, bonus: s.bonus.slice() }));
@@ -5456,7 +5593,8 @@ return sim.percentile(s, 0.5);
 
 sim.playOne = function (options) {
 const o = options || {};
-const mode = o.mode || 'normal';
+
+const mode = Dopa.util.resolveMode(o.mode || 'normal') || o.mode;
 const policy = o.policy || 'defend';
 const advice = o.advice || 'accept';
 const seniorBonus = o.seniorBonus || 0;
@@ -5467,6 +5605,11 @@ let st = Dopa.engine.create({ seed: o.seed, mode, saved: [] });
 let guard = 0;
 let everRichAce = false;
 let initialTotal = 0;
+
+const config = Dopa.config;
+const hugeFrom = Dopa.slot.tierIndex(config.reel.hugeTierFrom);
+const peak = {};
+const reel = { reels: 0, zeroReels: 0, atCeilingReels: 0, hugeReels: 0, hugeUnder1: 0 };
 
 while (st.phase !== 'result') {
 guard += 1;
@@ -5494,6 +5637,19 @@ for (const e of out.events) {
 if (e.type === 'rejected') throw new Error('操作がはじかれた（phase=' + st.phase + ' / ' + action.type + ' / ' + e.reason + '）');
 }
 st = out.state;
+for (const e of out.events) {
+if (e.type !== 'reelStopped') continue;
+reel.reels += 1;
+if (e.atCeiling) reel.atCeilingReels += 1;
+
+if (e.tier !== 'none' && e.growth <= 0 && !(e.overflow && e.overflow.amount > 0)) reel.zeroReels += 1;
+
+if (Dopa.slot.tierIndex(e.tier) >= hugeFrom && !e.atCeiling) {
+reel.hugeReels += 1;
+if (e.growth < 1) reel.hugeUnder1 += 1;
+}
+}
+if (st.abilities) for (const k of config.abilityKeys) if (!(peak[k] >= st.abilities[k])) peak[k] = st.abilities[k];
 
 
 if (st.career && seniorBonus && st.seniorBonus !== seniorBonus) st.seniorBonus = seniorBonus;
@@ -5535,8 +5691,27 @@ defenses: result.defenses,
 ending: st.ending,
 }),
 titleCount: result.titleClasses.length,
+
+style: st.boxer.style,
+
+peakAbilities: shown(peak),
+finalAbilities: shown(st.abilities),
+
+peakPower: Dopa.util.round(Dopa.fight.ownPower({ abilities: peak, style: st.boxer.style, perks: [], rounds: 12 }).value, 2),
+reels: reel.reels,
+zeroReels: reel.zeroReels,
+atCeilingReels: reel.atCeilingReels,
+hugeReels: reel.hugeReels,
+hugeUnder1: reel.hugeUnder1,
 };
 };
+
+
+function shown(abilities) {
+const out = {};
+for (const k of Dopa.config.abilityKeys) out[k] = Dopa.util.show(abilities[k] || 0);
+return out;
+}
 
 function decide(st, o, pick) {
 switch (st.phase) {

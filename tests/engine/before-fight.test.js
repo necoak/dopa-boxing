@@ -12,7 +12,8 @@ const fp = require('../helpers/fingerprint.js');
 const Dopa = loadEngine();
 const config = Dopa.config;
 const J = (value) => JSON.stringify(value);
-const MODES = ['normal', 'easy', 'veryEasy'];
+// M6 の T-603 でモードを通常と接待の2つにした（D-144 (8)。前は easy も回した）
+const MODES = ['normal', 'veryEasy'];
 const TITLE_FIGHTS = config.career.titles.map((t) => t.fight);
 const CAREER_KEYS = ['record', 'ranked', 'ranking', 'title', 'titleLabel', 'defenses', 'streak'];
 
@@ -85,7 +86,7 @@ const COLLECTED = (() => {
   return { pro, amateur, noFight };
 })();
 
-test('T-421：見たプレイに、王座戦の勝ち・防衛戦・王座を失う期・アマの大会・試合のない期が入っている（3モードとも）', () => {
+test('T-421：見たプレイに、王座戦の勝ち・防衛戦・王座を失う期・アマの大会・試合のない期が入っている（2モードとも）', () => {
   for (const mode of MODES) {
     const pro = COLLECTED.pro.filter((r) => r.mode === mode);
     const titleWin = pro.filter((r) => TITLE_FIGHTS.includes(r.started.kind) && r.out.events.some((e) => e.type === 'titleWon'));

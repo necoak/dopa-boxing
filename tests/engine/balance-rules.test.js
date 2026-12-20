@@ -17,7 +17,8 @@ const { loadEngine } = require('../helpers/engine.js');
 const Dopa = loadEngine();
 const config = Dopa.config;
 const J = (value) => JSON.stringify(value);
-const MODES = ['normal', 'easy', 'veryEasy'];
+// M6 の T-603 でモードを通常と接待の2つにした（D-144 (8)。前は easy も回した）
+const MODES = ['normal', 'veryEasy'];
 const { top } = config.career.ranking;
 const outcomeOf = (key) => config.fight.results.find((r) => r.key === key).outcome;
 
@@ -53,7 +54,7 @@ function play(seed, mode, onStep) {
   return st;
 }
 
-// 3モード × シードで1回だけ回し、記録を集める（いくつものテストが読む）
+// 2モード × シードで1回だけ回し、記録を集める（いくつものテストが読む）
 let scanned = null;
 function scan() {
   if (scanned) return scanned;
@@ -130,7 +131,7 @@ test('T-501 (a)：王座を持っている期のプロの試合は、返上し�
   assert.ok(notChosen > 0, 'defendChosen が false のまま王座を持って迎えた試合が出ていない');
 });
 
-test('T-501 (a)：3モード×多数のシードで、rankHistory の王座のある行の pos はいつも1', () => {
+test('T-501 (a)：2モード×多数のシードで、rankHistory の王座のある行の pos はいつも1', () => {
   const s = scan();
   let rows = 0;
   for (const { where, end } of s.ends) {

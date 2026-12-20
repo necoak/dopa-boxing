@@ -63,6 +63,15 @@
     return null;
   };
 
+  // モードのキーを config.modes のキーに読み替える（docs/api.md 7節 M6-1。読み替えはここ1か所）。
+  // config.modes にあればそのまま、config.legacyModes にあれば replacedBy、どちらにもなければ null
+  util.resolveMode = function (key) {
+    const config = Dopa.config;
+    if (util.find(config.modes, key)) return key;
+    const old = util.find(config.legacyModes || [], key);
+    return old && util.find(config.modes, old.replacedBy) ? old.replacedBy : null;
+  };
+
   util.keyed = function (list) {
     const out = {};
     for (const item of list) out[item.key] = item;

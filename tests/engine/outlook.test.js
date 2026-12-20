@@ -16,7 +16,8 @@ const o = config.outlook;
 const J = (value) => JSON.stringify(value);
 // vm の中で作った値は別の realm の配列なので、比べる前にこちらの素の値に写す
 const plain = (value) => (value === undefined ? undefined : JSON.parse(J(value)));
-const MODES = ['normal', 'easy', 'veryEasy'];
+// M6 の T-603 でモードを通常と接待の2つにした（D-144 (8)。前は easy も回した）
+const MODES = ['normal', 'veryEasy'];
 const TITLE_FIGHTS = config.career.titles.map((t) => t.fight);
 const LADDER = ['highschool', 'c', 'b', 'a', 'ranked', 'challenge', 'domestic', 'pacific', 'world'];
 const KEEP_EVENTS = ['fightStarted', 'fightResult', 'promoted', 'titleWon', 'titleLost', 'titleDefended', 'challengeOffered', 'adviceOffered', 'retired', 'injury'];
@@ -309,7 +310,7 @@ test('E37：ranked は、勝ったときの評価が基準に届くときだけ�
       const high = JSON.parse(J(before));
       for (const key of config.abilityKeys) {
         low.abilities[key] = 0;
-        high.abilities[key] = md(before).abilityCap;
+        high.abilities[key] = config.abilityCap; // M6 の T-603 でモードの上限を消した（前は md(before).abilityCap）
       }
       assert.ok(!Dopa.outlook.stakes(low, md(low)).some((x) => x.key === 'ranked'), 'seed=' + seed);
       assert.ok(Dopa.outlook.stakes(high, md(high)).some((x) => x.key === 'ranked'), 'seed=' + seed);
@@ -696,6 +697,7 @@ test('T-512（U9）：goal・nextFight・danger・recap に評価の点数と基
 test('T-512：怪我の言い方は「怪我をしやすい状態」と重さの言い方だけ（部位・傷病名・note の鍵を入れない）', () => {
   // 部位・傷病名の決まった語（config に頼らない。\u で書く）
   const words = ['\u9aa8\u6298', '\u6253\u64b2', '\u808b\u9aa8', '\u30ab\u30c3\u30c8', '\u982d\u90e8'];
+  // config.injury.labels は M6 の T-603 で消した（ないことは tests/engine/practice-words.test.js で見る）
   const labels = config.injury.labels || {};
   for (const v of COLLECTED.views) {
     for (const part of [v.goal, v.nextFight, v.danger, v.recap]) {

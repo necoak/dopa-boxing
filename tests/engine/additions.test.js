@@ -12,7 +12,9 @@ const Dopa = loadEngine();
 const config = Dopa.config;
 const plain = (value) => structuredClone(value);
 const J = (value) => JSON.stringify(value);
-const MODES = ['normal', 'easy', 'veryEasy'];
+// M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
+// seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
+const MODES = ['normal', 'veryEasy', 'veryEasy'];
 
 // 通しプレイ。choose(st, usable, pick) が操作を選ぶ（省けば pick で無作為に選ぶ）。
 // onStep(before, action, out) が各操作のあとに呼ばれる。back と quit は使わない
@@ -75,31 +77,39 @@ function fnv(text, h) {
 // (a) はシード4（57手目。王座を持ったまま rankingBout だった試合が防衛戦に）、(c) はシード5・11・17・20・22
 // （titleChoice の出る期が変わり操作の並びが変わる）、(d) は通常・超接待で国内王座戦（と勧告の chance〔titleHopeChance〕）、
 // 接待で王座戦と防衛戦の相手が変わるシード。変わらないシード（3・9・12・13・14・21・23・24）は前の値のまま
+// T-603（M6「育成の作り直し」。D-144・docs/backlog.md M6 の「指紋の取り直しの共通の決まり」）で、全部のシードの指紋を取り直した
+// （行の末尾のコメントに前の値と、変わった段）。4つの段に分けて入れ、段ごとに「変わらないはずの範囲」を先に決めてから測った：
+// (1) config.injury.labels と怪我の note を消す：note の鍵を除けば1手ずつ同じ（48本とも）。怪我のあるシードだけ指紋が変わる。
+// (2) モードを2つに（easy を veryEasy に読み替え、MODES を ['normal', 'veryEasy', 'veryEasy']）：seed % 3 == 1（もと easy）の
+//     シードだけ変わる。(3) 先輩の上限を消す：指紋のシードの先輩の合計は最大 12.9% で、変わるシードはない。
+// (4) 素質の天井：作成の結果・本の乱数の位置・ジムの候補は同じ（600/600）で、最初のスピンのリールから全部変わる。
+// シードの数（24）・比べる部分（イベントと乱数の位置 / 操作の数）・上の toBefore* は変えていない。toBeforeT603* は作っていない
+// （note は消した鍵で、天井は試合の結果まで変えるので、足す前の形に戻せない）
 const FINGERPRINT_BEFORE_T202 = {
-  1: 'e7d3609/54', // T-501 で取り直した（前は 91da3119/50。原因 (d) 接待の相手 −3・国内王座戦の相手 74）
-  2: 'fdea2ba6/58', // T-501 で取り直した（前は 449f1745/54。原因 (d) 国内王座戦の相手 74）
-  3: '88041a5b/47',
-  4: '6e126354/53', // T-501 で取り直した（前は 4b9a459f/61。原因 (a)・(d) 接待の相手 −3・国内王座戦の相手 74）
-  5: 'e8aa39e8/66', // T-501 で取り直した（前は e96d924c/54。原因 (c)・(d) 国内王座戦の相手 74）
-  6: 'ee1b5594/38', // T-501 で取り直した（前は a1139a39/38。原因 (d) 国内王座戦の相手 74（勧告の chance））
-  7: '35b78ec8/45', // T-501 で取り直した（前は 7e7fad41/40。原因 (d) 接待の相手 −3・国内王座戦の相手 74）
-  8: 'b91db97c/51', // T-501 で取り直した（前は d53177a2/51。原因 (d) 国内王座戦の相手 74）
-  9: '258dd0ed/40',
-  10: '2a28fd36/41', // T-501 で取り直した（前は 5ee2767c/42。原因 (d) 接待の相手 −3・国内王座戦の相手 74）
-  11: '78772bf9/50', // T-501 で取り直した（前は 9d0daa97/50。原因 (c)・(d) 国内王座戦の相手 74）
-  12: '812a74c4/46',
-  13: 'c4ff1a35/13',
-  14: 'c392ef06/55',
-  15: 'f26f969b/38', // T-501 で取り直した（前は 80f38b08/38。原因 (d) 国内王座戦の相手 74（勧告の chance））
-  16: '67021f8/48', // T-501 で取り直した（前は 4659016a/49。原因 (d) 接待の相手 −3・国内王座戦の相手 74）
-  17: 'cc4ff305/58', // T-501 で取り直した（前は 58bcb368/53。原因 (c)・(d) 国内王座戦の相手 74）
-  18: '87ad7855/43', // T-501 で取り直した（前は a41c2c04/43。原因 (d) 国内王座戦の相手 74（勧告の chance））
-  19: '2e441994/45', // T-501 で取り直した（前は 3f603eb2/45。原因 (d) 接待の相手 −3・国内王座戦の相手 74）
-  20: '2f6b5616/55', // T-501 で取り直した（前は ba1e7523/57。原因 (c)・(d) 国内王座戦の相手 74）
-  21: 'ed6a724/28',
-  22: '96fe2970/54', // T-501 で取り直した（前は f7024734/50。原因 (c)・(d) 接待の相手 −3・国内王座戦の相手 74）
-  23: '18c5adda/64',
-  24: '3a055c09/40',
+  1: '868efc15/63', // T-603 で取り直した（前は e7d3609/54。変わった段 (1)・(2)・(4)）
+  2: '87d3f78c/57', // T-603 で取り直した（前は fdea2ba6/58。変わった段 (1)・(4)）
+  3: '8b7811c2/39', // T-603 で取り直した（前は 88041a5b/47。変わった段 (1)・(4)）
+  4: '6cf1b8a0/66', // T-603 で取り直した（前は 6e126354/53。変わった段 (1)・(2)・(4)）
+  5: 'cff0ff6e/60', // T-603 で取り直した（前は e8aa39e8/66。変わった段 (1)・(4)）
+  6: '2aeb9968/38', // T-603 で取り直した（前は ee1b5594/38。変わった段 (1)・(4)）
+  7: '2a5cb227/45', // T-603 で取り直した（前は 35b78ec8/45。変わった段 (1)・(2)・(4)）
+  8: '92d50b84/44', // T-603 で取り直した（前は b91db97c/51。変わった段 (4)）
+  9: '6ba92bff/40', // T-603 で取り直した（前は 258dd0ed/40。変わった段 (4)）
+  10: 'a1d74535/48', // T-603 で取り直した（前は 2a28fd36/41。変わった段 (1)・(2)・(4)）
+  11: 'd28d83ba/61', // T-603 で取り直した（前は 78772bf9/50。変わった段 (1)・(4)）
+  12: '733a64be/46', // T-603 で取り直した（前は 812a74c4/46。変わった段 (1)・(4)）
+  13: '64e8e057/13', // T-603 で取り直した（前は c4ff1a35/13。変わった段 (2)・(4)）
+  14: 'cee540bb/62', // T-603 で取り直した（前は c392ef06/55。変わった段 (1)・(4)）
+  15: 'de895ba5/38', // T-603 で取り直した（前は f26f969b/38。変わった段 (1)・(4)）
+  16: 'f0196ebe/57', // T-603 で取り直した（前は 67021f8/48。変わった段 (1)・(2)・(4)）
+  17: '5507316f/52', // T-603 で取り直した（前は cc4ff305/58。変わった段 (4)）
+  18: '3358a322/37', // T-603 で取り直した（前は 87ad7855/43。変わった段 (1)・(4)）
+  19: 'd1993e8b/43', // T-603 で取り直した（前は 2e441994/45。変わった段 (1)・(2)・(4)）
+  20: 'b4658449/55', // T-603 で取り直した（前は 2f6b5616/55。変わった段 (1)・(4)）
+  21: 'ae397a19/28', // T-603 で取り直した（前は ed6a724/28。変わった段 (1)・(4)）
+  22: 'ced4aa07/64', // T-603 で取り直した（前は 96fe2970/54。変わった段 (1)・(2)・(4)）
+  23: '580d3fa9/56', // T-603 で取り直した（前は 18c5adda/64。変わった段 (1)・(4)）
+  24: '6e61018e/40', // T-603 で取り直した（前は 3a055c09/40。変わった段 (1)・(4)）
 };
 
 test('T-202：同じシードと同じ操作なら、イベントと乱数の進み方が足す前と同じ（指紋）', () => {
@@ -147,7 +157,7 @@ test('T-202：opponentPower は、ゆらぎを除いた試合力（opponentBaseP
     rankPos: 1,
     gymRank: 'buried',
     shift: { opponentBonus: 1 },
-    mode: Dopa.util.find(config.modes, 'easy'),
+    mode: Dopa.util.find(config.modes, 'veryEasy'), // M6 の T-603 で easy をなくした（前は easy で測った）
   };
   for (let seed = 1; seed <= 50; seed += 1) {
     const rng = Dopa.rng.create(seed);
@@ -416,7 +426,7 @@ function senior(id, rank, style, weightClass) {
   };
 }
 
-test('E3：seniorBonus は state.seniorBonus と同じで、totalCap を超えない。先輩なしで 0', () => {
+test('E3：seniorBonus は state.seniorBonus と同じで、相性をかけた合計そのまま（上限なし。M6-3）。先輩なしで 0', () => {
   let st = Dopa.engine.create({ seed: 5, saved: [] });
   assert.strictEqual(Dopa.engine.view(st).seniorBonus, 0);
   st = Dopa.engine.apply(st, { type: 'chooseMode', mode: 'normal' }).state;
@@ -428,15 +438,17 @@ test('E3：seniorBonus は state.seniorBonus と同じで、totalCap を超え�
   assert.strictEqual(Dopa.engine.view(st).seniorBonus, 0, '先輩を選ぶ前');
   const none = Dopa.engine.apply(st, { type: 'chooseSeniors', ids: [] }).state;
   assert.strictEqual(Dopa.engine.view(none).seniorBonus, 0, '0人を選んだとき');
-  let capped = 0;
+  let over = 0;
   for (const ids of [['a'], ['a', 'b'], ['a', 'b', 'c']]) {
     const next = Dopa.engine.apply(st, { type: 'chooseSeniors', ids }).state;
     const v = Dopa.engine.view(next);
     assert.strictEqual(v.seniorBonus, next.seniorBonus);
-    assert.ok(v.seniorBonus > 0 && v.seniorBonus <= config.seniors.totalCap);
-    if (v.seniorBonus === config.seniors.totalCap) capped += 1;
+    const chosen = ids.map((id) => st.savedList.find((r) => r.id === id));
+    const sum = chosen.reduce((a, s) => a + Dopa.senior.bonusOf('boxer', wc, s), 0);
+    assert.strictEqual(v.seniorBonus, Dopa.util.round(sum, 4));
+    if (v.seniorBonus > 0.15) over += 1;
   }
-  assert.ok(capped > 0, '上限で頭を打つ組がない');
+  assert.ok(over > 0, '前の上限（15%）を超える組がない');
 });
 
 test('E3：seniorBonus は、練習の伸びの内訳（growthDetail の seniors）と同じ値', () => {
@@ -473,7 +485,8 @@ test('E4：condition はいつも入っていて、何もない期は4つとも 
 test('E4：spin の前の condition が、その期の練習の倍率と「試合なし」の理由に合う', () => {
   const seen = { light: 0, mid: 0, injury: 0, hand: 0, retake: 0, classChange: 0, transfer: 0, empty: 0 };
   const severityLabels = config.injury.severity.map((s) => s.label);
-  const noteLabels = Object.keys(config.injury.labels).map((k) => config.injury.labels[k]);
+  // 部位の言い方（config.injury.labels）は M6 の T-603 で消した。もとの部位の語（\u で書く）を使わないことを見る
+  const partWords = ['\u9aa8\u6298', '\u6253\u64b2', '\u808b\u9aa8', '\u30ab\u30c3\u30c8', '\u982d\u90e8'];
   for (let seed = 1; seed <= 150; seed += 1) {
     play(seed, {
       choose(st, usable, pick) {
@@ -495,7 +508,7 @@ test('E4：spin の前の condition が、その期の練習の倍率と「試�
           assert.strictEqual(cond.injury.trainingRate, detail.parts.injury);
           // D-053：重さの言い方（軽傷・中傷）。部位・傷病の言い方は使わない
           assert.ok(severityLabels.indexOf(cond.injury.label) >= 0, cond.injury.label);
-          assert.ok(noteLabels.indexOf(cond.injury.label) < 0);
+          for (const w of partWords) assert.ok(cond.injury.label.indexOf(w) < 0, cond.injury.label);
           assert.ok(cond.injury.severity === 'light' || cond.injury.severity === 'mid');
         } else {
           assert.strictEqual(detail.parts.injury, 1);

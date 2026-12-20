@@ -18,7 +18,8 @@ const Dopa = loadEngine();
 const config = Dopa.config;
 const plain = (value) => structuredClone(value);
 const J = (value) => JSON.stringify(value);
-const MODES = ['normal', 'easy', 'veryEasy'];
+// M6 の T-603 でモードを通常と接待の2つにした（D-144 (8)。前は easy も回した）
+const MODES = ['normal', 'veryEasy'];
 const PRO_KINDS = ['c4', 'b6', 'a10', 'rankingBout', 'titleDomestic', 'titlePacific', 'titleWorld', 'defense'];
 const AMA_KINDS = ['amaLocal', 'amaNational'];
 // 画面に出してはいけない内部の点数の言葉（K9・企画書 U9）
@@ -81,7 +82,7 @@ function play(engine, seed, mode, onStep) {
   return st;
 }
 
-// 3モード × シードで1回だけ回し、試合と怪我の記録を集める（いくつものテストが読む）
+// 2モード × シードで1回だけ回し、試合と怪我の記録を集める（いくつものテストが読む）
 let scanned = null;
 function scan() {
   if (scanned) return scanned;
@@ -112,8 +113,10 @@ function scan() {
           }
         }
         // E25：この操作で積まれた重い怪我の局面のデータを、その期の injury のイベントと並べる
+        // 同じ期に年齢の上限で引退したとき（局面 result）は、待ち行列を空にして結果へ行くので並べない
+        // （M6 の T-603 で接待のキャリアが年齢の上限まで届くようになり、指紋のないこのシードの組に入ってきた）
         const hurt = ev.filter((e) => e.type === 'injury' && e.effect === 'noFight');
-        if (hurt.length) {
+        if (hurt.length && out.state.phase !== 'result') {
           const entries = out.state.queue.filter((q) => q.phase === 'injury');
           assert.strictEqual(entries.length, hurt.length, mode + ':' + seed + ' 重い怪我の局面の数');
           s.injuries.push({ mode, seed, before, events: ev, hurt, entries, state: out.state, view: Dopa.engine.view(out.state) });
@@ -163,7 +166,7 @@ test('E20：上の帯の「指名挑戦者」（ranking.stages）を書き換え
   assert.strictEqual(changed.fight.kinds.find((k) => k.key === 'defense').opponentLabel, '指名挑戦者');
 });
 
-test('E20：3モード×多数のシードで出たプロの fightStarted の全部で、その kind の行の opponentLabel が空でない', () => {
+test('E20：2モード×多数のシードで出たプロの fightStarted の全部で、その kind の行の opponentLabel が空でない', () => {
   const s = scan();
   const seen = {};
   for (const kind of s.proStarted) {
@@ -200,7 +203,7 @@ test('E21：級の label を書き換えると、licenseLabels も変わる（�
   assert.deepStrictEqual(plain(changed.amateur.licenseLabels), { testExempt: 'プロテスト免除', classB: 'B級（六回戦）から', classA: 'A級（十回戦）から' });
 });
 
-test('E21：3モード×多数のシードで出たアマの fightResult.license の値の全部に言葉がある', () => {
+test('E21：2モード×多数のシードで出たアマの fightResult.license の値の全部に言葉がある', () => {
   const s = scan();
   const seen = {};
   for (const r of s.amaResults) {
@@ -240,7 +243,7 @@ test('E22：fight.results と amateur.stages の全部の行に outcome（win・
   );
 });
 
-test('E22：3モード×多数のシードのプロの試合で、outcome の win・loss・draw が通算の勝ち・負け・引き分けの増え方と同じ。アマの結果は stages にある', () => {
+test('E22：2モード×多数のシードのプロの試合で、outcome の win・loss・draw が通算の勝ち・負け・引き分けの増え方と同じ。アマの結果は stages にある', () => {
   const s = scan();
   // 増え方の照合は scan の中で1試合ずつしている
   assert.ok(s.proResults > 1000);
@@ -354,11 +357,11 @@ test('E25：重い怪我の全部で、at がその期の injury のイベント
     const career = { ranked: row.before.career.ranked, title: row.state.career.title };
     row.hurt.forEach((e, i) => {
       const data = row.entries[i].data;
-      // 既存の項目はそのまま、injury のイベントには足していない
-      assert.deepStrictEqual(Object.keys(e).sort(), ['at', 'effect', 'label', 'note', 'severity', 'type'], where);
+      // 既存の項目はそのまま、injury のイベントには足していない。note は M6 の T-603 で鍵ごと消した（docs/api.md 7節 M6-4）
+      assert.deepStrictEqual(Object.keys(e), ['type', 'severity', 'label', 'at', 'effect'], where);
       assert.strictEqual(data.severity, e.severity, where);
       assert.strictEqual(data.label, e.label, where);
-      assert.strictEqual(data.note, e.note, where);
+      assert.ok(!('note' in data), where);
       assert.strictEqual(data.at, e.at, where);
       cases[e.at] += 1;
       let want;
@@ -523,7 +526,7 @@ test('E26：config を変えないエンジンで3回目に落ちるプレイ（
   assert.ok(checked > 0, '3回目に落ちるプレイがない');
 });
 
-test('E26：必ず落ちるようにした写しで、3モードとも3回目の不合格は「次へ」で引退する', () => {
+test('E26：必ず落ちるようにした写しで、2モードとも3回目の不合格は「次へ」で引退する', () => {
   const D = loadAlwaysFail();
   const perMode = {};
   let withRank = 0;

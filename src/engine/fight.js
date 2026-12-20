@@ -69,9 +69,9 @@
         parts.chokeUp = v;
       }
     }
-    // 先輩（スパーの質）：合計の成長ボーナス（%）× 0.2、上限 +3
+    // 先輩（スパーの質）：合計の成長ボーナス（%）× 0.2（上限なし。M6 の T-603）
     if (ctx.seniorBonus) {
-      const v = Math.min(ctx.seniorBonus * 100 * config.seniors.fightPowerPerPercent, config.seniors.fightPowerCap);
+      const v = ctx.seniorBonus * 100 * config.seniors.fightPowerPerPercent;
       value += v;
       parts.seniors = Dopa.util.round(v, 2);
     }

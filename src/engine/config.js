@@ -77,7 +77,7 @@
     ['stamina', 'toughness', 'recovery'],
   ];
 
-  const abilityCap = 100; // モードごとの上限は modes.abilityCap
+  const abilityCap = 100; // 全体の上限。能力ごとの上限は素質の天井（下の ceilings。M6 の T-603 でモードごとの上限を消した）
   const halfGrowthAt = 80; // 80以上（Sランク）のリールは伸びが半分（「伸びしろ無限」で無効）
   const halfGrowthRate = 0.5;
 
@@ -596,9 +596,7 @@
       { key: 'severe', label: 'ドクターストップ', rate: 0.04, retire: 'doctorStop' },
     ],
     severeAfterKoLossMultiplier: 2, // KO負けのあとだけ重傷を2倍
-    // 部位の言い方（injury のイベントの note）。内部に残し、画面には出さない（D-053・D-066）。
-    // 具体的な傷病名は書かない（tools/check.mjs で検査する）
-    labels: { light: 'カット・打撲', mid: '拳・肋骨の骨折', severe: '目・頭部の怪我' },
+    // 部位の言い方（labels）と injury のイベントの note は M6 の T-603 で鍵ごと消した（T-509 の2・3。docs/api.md 7節 M6-4）
     // 怪我の知らせの導入の文（docs/api.md 7節 E30。T-307。D-059・D-083）。キーは重い怪我の view.current.at、
     // ドクターストップの injury のイベントの at（E25）。ないときは none
     introLabels: { fight: '試合のあとの診断', training: '練習中の診断', none: '診断の結果' },
@@ -671,7 +669,8 @@
   // =========================================================================
   const seniors = {
     max: 3,
-    totalCap: 0.15, // 3人合計の上限 +15%
+    // 3人合計の上限（前の totalCap 0.15）と試合力の上限（前の fightPowerCap 3）は M6 の T-603 で鍵ごと消した
+    // （企画書11節。ユーザーの意見 D-142 (4)「同僚連れて行った時の上限は不要」。docs/api.md 7節 M6-3）
     // 評価ランクごとの1人あたりの成長ボーナス
     bonusByRank: { S: 0.05, A: 0.04, B: 0.03, C: 0.02, D: 0.01, E: 0.01, F: 0.01, G: 0.01 },
     // 相性の倍率
@@ -681,9 +680,8 @@
       { key: 'nearClass', label: 'スタイルが違い、階級が1つ以内', rate: 0.9 },
       { key: 'other', label: 'スタイルも階級も違う', rate: 0.6 },
     ],
-    // スパーの質で試合力も上がる：合計のボーナス（%）× 0.2、上限 +3
+    // スパーの質で試合力も上がる：合計のボーナス（%）× 0.2（上限なし。M6 の T-603）
     fightPowerPerPercent: 0.2,
-    fightPowerCap: 3,
     // 評価ランクのもとになる補正（企画書「成長ボーナス」）
     evaluationBonus: {
       // world は T-117 で 8 から下げた（I11：世界と国内の差を8以内にする）
@@ -842,7 +840,34 @@
   };
 
   // =========================================================================
-  // 難易度モード（企画書「難易度モード」）
+  // 素質の天井（企画書3節「素質の天井」・7節。D-142 (2)・D-144 (2)(3)。docs/api.md 7節 M6-2。T-603）
+  // 値は T-601 の推奨の組 R（docs/backlog.md M6 の「回1・回2 の測りの数」）。最後の合わせは T-607
+  // =========================================================================
+  const ceilings = {
+    // 別の流れの乱数（Dopa.rng.create(seed ^ salt)）で、選手作成の最後に7つ引く。本の乱数（state.rng）からは引かない
+    salt: 0x6365696c,
+    // 天井の帯 [下, 上]（帯の中で整数を1つ抽選）。企画書3節：得意 92〜100、ふつう 80〜90、苦手寄り 68〜78、苦手 64〜76
+    bands: { strong: [92, 100], normal: [80, 90], weakish: [68, 78], weak: [64, 76] },
+    // 帯ごとの伸びの倍率（練習と試合の伸びの両方。企画書7節の「素質」）
+    rates: { strong: 1.1, normal: 1.0, weakish: 0.9, weak: 0.75 },
+    // スタイルごとの7能力の帯（企画書3節の表）
+    byStyle: {
+      fighter: { power: 'strong', toughness: 'normal', stamina: 'normal', recovery: 'normal', technique: 'weakish', speed: 'weakish', defense: 'weakish' },
+      boxer: { speed: 'strong', technique: 'strong', defense: 'normal', recovery: 'normal', stamina: 'weak', power: 'weak', toughness: 'weak' },
+      boxerFighter: { technique: 'strong', stamina: 'strong', power: 'normal', speed: 'normal', defense: 'normal', toughness: 'weak', recovery: 'weak' },
+    },
+    growthType: { early: -3, normal: 0, late: 3 }, // 成長型の補正（早熟 −3、晩成 +3）
+    talent: 5, // 〇〇の才を持っている間、その能力の天井 +5（あとで覚えたときも、その時から）
+    // 天井に着いていたリールの「素の伸び×倍率の合計」（帯の倍率と半減の前）のこの割合を、
+    // 天井までの残りがいちばん大きい能力へ回す（あふれ。7本のリールのあとに足す）
+    overflowRate: 0.5,
+    // 特大以上の当たりの下限（役のキー → 最低の伸び。倍率をかけたあと。天井の手前だけ）
+    floors: { huge: 1, superHuge: 2, dopa: 3 },
+  };
+
+  // =========================================================================
+  // 難易度モード（企画書14節「難易度モード」。M6 の T-603 で通常と接待の2つにした。D-142 (1)・D-144 (8)。
+  // キーは normal・veryEasy のまま、veryEasy を「接待」と呼ぶ。前の接待（easy）は下の legacyModes に移した）
   // =========================================================================
   const modes = [
     {
@@ -851,7 +876,8 @@
       hugeMultiplier: 1.0,
       zoneRate: 0.12,
       growthRate: 1.0,
-      abilityCap: 100,
+      ceilingOffset: 2, // 素質の天井の補正（企画書3節・14節。D-144 (2)）
+      ceilingGenius: 5, // 天才型の天井の補正（企画書3節）
       opponentOffset: 0,
       injuryRate: 1.0,
       severeInjury: true,
@@ -865,33 +891,14 @@
       note: '当たりは控えめだが、いちばん強い選手が作れる',
     },
     {
-      key: 'easy',
-      label: '接待',
-      hugeMultiplier: 1.6,
-      zoneRate: 0.20,
-      growthRate: 0.95, // T-117 で 0.8 から上げた。小粒さは能力の上限（85）で作る
-      abilityCap: 85,
-      // T-501 で −4 から −3 にした（PO の決定 D-135 (1)(d)）。−4 では I2 の接待の王座獲得率が 73.3%（上限75%）で、
-      // 別のシードの組で 76.40% の不合格が出た（T-511）。−3（と国内王座戦の相手 74）で 69.8%
-      opponentOffset: -3,
-      injuryRate: 0.7,
-      severeInjury: true,
-      proTestTotal: 24, // T-117 で 34 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）
-      declineStartAge: 28,
-      adviceAgeOffset: 2,
-      adviceNoWinTerms: 3,
-      geniusRate: 0.02,
-      geniusBonus: 10,
-      geniusHugeMultiplier: 1.5,
-      note: '王座を獲りやすい代わりに、育つ選手は小粒になる',
-    },
-    {
       key: 'veryEasy',
-      label: '超接待',
+      label: '接待', // M6 の T-603 で「超接待」から改めた（D-144 (8)）
       hugeMultiplier: 2.5,
       zoneRate: 0.30,
-      growthRate: 0.9, // T-117 で 0.65 から上げた。小粒さは能力の上限（75）で作る
-      abilityCap: 75, // S に届かない
+      // M6 の T-603 で 0.9 → 0.8（企画書14節。T-601 の組 R。D-144 (2)）。能力の上限（75）は消し、小粒さは素質の天井で作る
+      growthRate: 0.8,
+      ceilingOffset: -4, // 素質の天井の補正（企画書3節・14節。D-144 (2)）
+      ceilingGenius: 0, // 接待の天才型は天井を上げない（企画書3節。T-601：+5 では I3 が不合格）
       opponentOffset: -12,
       injuryRate: 0.5,
       severeInjury: false, // 重傷（ドクターストップ）が出ない（ユーザーの指示、2026-12-08）
@@ -902,9 +909,13 @@
       geniusRate: 0.20,
       geniusBonus: 5, // 中身は控えめ。画面では同じ「天才型」と表示する
       geniusHugeMultiplier: 1.2,
-      note: 'いちばん王座を獲りやすい。ドクターストップで終わらない',
+      note: '王座を獲りやすく、ドクターストップで終わらない。代わりに、育つ選手は小粒になる',
     },
   ];
+
+  // 前のモード（docs/api.md 7節 M6-1）。選べない。モードの値（成長・相手など）は持たない。
+  // 古い記録の名前（Dopa.save.modeLabel）と、create・chooseMode・Dopa.sim の読み替え（Dopa.util.resolveMode）に使う
+  const legacyModes = [{ key: 'easy', label: '旧接待', replacedBy: 'veryEasy' }];
 
   // =========================================================================
   // 記録と称号（企画書「記録と称号」）
@@ -1076,7 +1087,9 @@
     seniors,
     career,
     aging,
+    ceilings,
     modes,
+    legacyModes,
     result,
     outlook,
   };

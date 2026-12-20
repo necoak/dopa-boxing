@@ -108,9 +108,9 @@
       if (rng.chance(config.create.startMinusRate)) perks.push(rng.pick(config.perks.minus).key);
     }
 
-    // 上限で止める（モードごとの上限は modes.abilityCap）
+    // 全体の上限で止める（モードごとの上限は M6 の T-603 で消した。能力ごとの上限は素質の天井）
     for (const key of config.abilityKeys) {
-      abilities[key] = Dopa.util.clamp(abilities[key], 0, mode.abilityCap);
+      abilities[key] = Dopa.util.clamp(abilities[key], 0, config.abilityCap);
     }
 
     return {
@@ -125,6 +125,55 @@
       abilities,
       perks,
     };
+  };
+
+  // =========================================================================
+  // 素質の天井（企画書3節。docs/api.md 7節 M6-2。T-603）
+  // =========================================================================
+
+  // 能力の帯（'strong' / 'normal' / 'weakish' / 'weak'）。スタイルと能力で決まる
+  boxer.bandOf = function (styleKey, key) {
+    const by = Dopa.config.ceilings.byStyle[boxer.style(styleKey).key];
+    return (by && by[key]) || 'normal';
+  };
+
+  // 素の天井を7つ引く。本の乱数は使わず、シードから作る別の流れ（seed ^ salt）で引く（D-144・指紋の決まり d）。
+  // 帯の抽選 ＋ 成長型 ＋ 天才型（モードごと）＋ モードの補正。〇〇の才の +5 は入れない。
+  // 上限は config.abilityCap、下限は初期の能力（abilities）
+  boxer.rollCeilings = function (seed, options) {
+    const config = Dopa.config;
+    const cc = config.ceilings;
+    const mode = options.mode;
+    const rng = Dopa.rng.create((Dopa.rng.toSeed(seed) ^ cc.salt) >>> 0);
+    const out = {};
+    for (const key of config.abilityKeys) {
+      const band = cc.bands[boxer.bandOf(options.style, key)];
+      let v = rng.between(band[0], band[1]);
+      v += cc.growthType[options.growthType] || 0;
+      if (options.genius) v += mode.ceilingGenius || 0;
+      v += mode.ceilingOffset || 0;
+      const floor = options.abilities ? Math.ceil(options.abilities[key]) : 0;
+      out[key] = Dopa.util.clamp(v, Math.min(floor, config.abilityCap), config.abilityCap);
+    }
+    return out;
+  };
+
+  // 判定と画面に使う天井＝素の天井＋持っている〇〇の才の +5（上限 config.abilityCap）。
+  // 天井を持たない state（M6 の前の形）は config.abilityCap
+  boxer.ceilingOf = function (st, key) {
+    const config = Dopa.config;
+    if (!st.boxer || !st.boxer.ceilings || st.boxer.ceilings[key] === undefined) return config.abilityCap;
+    let v = st.boxer.ceilings[key];
+    const talent = config.perks.talents.find((t) => t.ability === key);
+    if (talent && (st.perks || []).indexOf(talent.key) >= 0) v += config.ceilings.talent;
+    return Math.min(v, config.abilityCap);
+  };
+
+  // 伸びの倍率（帯の倍率。練習と試合の伸びの両方にかける）
+  boxer.growthRateOf = function (st, key) {
+    if (!st.boxer) return 1;
+    const r = Dopa.config.ceilings.rates[boxer.bandOf(st.boxer.style, key)];
+    return r === undefined ? 1 : r;
   };
 
   Dopa.boxer = boxer;

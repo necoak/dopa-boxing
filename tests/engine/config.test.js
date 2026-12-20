@@ -283,9 +283,10 @@ test('特殊能力は重なったキーがなく、持てるのは5つまで', (
   for (const p of [...config.perks.talents, ...config.perks.rare]) assert.ok(p.evaluation > 0, `${p.label} の評価が上がらない`);
 });
 
-test('先輩は3人まで、合計の上限が +15%', () => {
+test('先輩は3人まで、合計の上限はない（M6 の T-603 で totalCap・fightPowerCap を消した。D-142 (4)）', () => {
   assert.strictEqual(config.seniors.max, 3);
-  assert.strictEqual(config.seniors.totalCap, 0.15);
+  assert.ok(!('totalCap' in config.seniors));
+  assert.ok(!('fightPowerCap' in config.seniors));
   // 評価ランクが高いほどボーナスが大きい
   const b = config.seniors.bonusByRank;
   assert.ok(b.S > b.A && b.A > b.B && b.B > b.C && b.C >= b.D);
@@ -368,27 +369,32 @@ test('劣化は年齢の順に重くなり、テクニックには効かない',
   assert.ok(rows.some((r) => r.from === config.aging.declineStartAge));
 });
 
-test('モードは3つで、接待ほど当たりやすく、育つ選手は小粒になる', () => {
+test('モードは通常と接待の2つで、接待ほど当たりやすく、育つ選手は小粒になる（M6 の T-603。D-144 (8)）', () => {
   const m = Object.fromEntries(config.modes.map((x) => [x.key, x]));
-  assert.strictEqual(config.modes.length, 3);
-  assert.deepStrictEqual(config.modes.map((x) => x.label), ['通常', '接待', '超接待']);
+  assert.deepStrictEqual(config.modes.map((x) => x.key), ['normal', 'veryEasy']);
+  assert.deepStrictEqual(config.modes.map((x) => x.label), ['通常', '接待']);
+  // 前の接待は legacyModes に、キーと名前と読み替え先だけ（モードの値は持たない）
+  assert.deepStrictEqual(config.legacyModes, [{ key: 'easy', label: '旧接待', replacedBy: 'veryEasy' }]);
+  // モードごとの能力の上限は消した（全体の上限 100 は残す。能力の上限は素質の天井）
+  for (const x of config.modes) assert.ok(!('abilityCap' in x), x.key + ' に abilityCap が残っている');
+  assert.strictEqual(config.abilityCap, 100);
   // 特大以上は接待ほど出やすい
-  assert.ok(m.normal.hugeMultiplier < m.easy.hugeMultiplier);
-  assert.ok(m.easy.hugeMultiplier < m.veryEasy.hugeMultiplier);
-  // 成長の補正と能力の上限は接待ほど低い（いちばん強い選手が作れるのは通常）
-  assert.ok(m.normal.growthRate > m.easy.growthRate && m.easy.growthRate > m.veryEasy.growthRate);
-  assert.ok(m.normal.abilityCap > m.easy.abilityCap && m.easy.abilityCap > m.veryEasy.abilityCap);
-  assert.ok(m.veryEasy.abilityCap < config.ranks[0].min, '超接待の上限が S に届いている');
+  assert.ok(m.normal.hugeMultiplier < m.veryEasy.hugeMultiplier);
+  // 成長の補正は接待が低い（企画書14節：通常1.0、接待0.8）
+  assert.strictEqual(m.normal.growthRate, 1.0);
+  assert.strictEqual(m.veryEasy.growthRate, 0.8);
+  // 素質の天井の補正（企画書3節・14節：通常 +2、接待 −4）。いちばん強い選手は通常で作れる
+  assert.ok(m.normal.ceilingOffset > m.veryEasy.ceilingOffset);
   // 相手は接待ほど弱く、怪我も少ない
-  assert.ok(m.normal.opponentOffset > m.easy.opponentOffset && m.easy.opponentOffset > m.veryEasy.opponentOffset);
-  assert.ok(m.normal.injuryRate > m.easy.injuryRate && m.easy.injuryRate > m.veryEasy.injuryRate);
-  // 超接待だけ重傷が出ない（ユーザーの決定、2026-12-08）
+  assert.ok(m.normal.opponentOffset > m.veryEasy.opponentOffset);
+  assert.ok(m.normal.injuryRate > m.veryEasy.injuryRate);
+  // 接待は重傷が出ない（ユーザーの決定、2026-12-08。前の超接待のもの）
   assert.strictEqual(m.normal.severeInjury, true);
-  assert.strictEqual(m.easy.severeInjury, true);
   assert.strictEqual(m.veryEasy.severeInjury, false);
-  // 超接待の天才型は出やすいが中身は控えめ
+  // 接待の天才型は出やすいが中身は控えめ（天井の補正も +0）
   assert.ok(m.veryEasy.geniusRate > m.normal.geniusRate);
   assert.ok(m.veryEasy.geniusBonus < m.normal.geniusBonus);
+  assert.ok(m.veryEasy.ceilingGenius < m.normal.ceilingGenius);
   // ゾーンの確率は modes の値を使う（zone.enterRate は通常モードと同じ）
   assert.strictEqual(config.zone.enterRate, m.normal.zoneRate);
 });

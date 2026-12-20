@@ -21,7 +21,7 @@
   }
 
   function modeOf(st) {
-    return Dopa.util.find(cfg().modes, st.mode) || cfg().modes[0];
+    return Dopa.util.find(cfg().modes, Dopa.util.resolveMode(st.mode)) || cfg().modes[0];
   }
 
   function u() {
@@ -61,7 +61,8 @@
       version: config.version,
       seed,
       rng: Dopa.rng.toSeed(seed),
-      mode: Dopa.util.find(config.modes, o.mode) ? o.mode : config.modes[0].key,
+      // 'easy'（前の接待）は 'veryEasy' に読み替える（docs/api.md 7節 M6-1）
+      mode: Dopa.util.resolveMode(o.mode) || config.modes[0].key,
       phase: 'mode',
       setupHistory: [],
       savedList,
@@ -285,12 +286,14 @@
   // 設定の段階（モード選択 → ジム選択）
   // =========================================================================
   function onChooseMode(st, action, events) {
-    if (!u().find(cfg().modes, action.mode)) {
+    // 'easy'（前の接待）は 'veryEasy' として扱う（docs/api.md 7節 M6-1）
+    const key = u().resolveMode(action.mode);
+    if (!key) {
       reject(events, 'unknownMode');
       return;
     }
     pushSnapshot(st);
-    st.mode = action.mode;
+    st.mode = key;
     st.phase = 'create';
   }
 
@@ -319,6 +322,14 @@
     };
     st.abilities = rolled.abilities;
     st.perks = rolled.perks;
+    // 素質の天井（docs/api.md 7節 M6-2）。別の流れで引くので、本の乱数の位置と作成の結果は天井を入れる前と同じ
+    st.boxer.ceilings = Dopa.boxer.rollCeilings(st.seed, {
+      style: rolled.style,
+      growthType: rolled.growthType,
+      genius: rolled.genius,
+      mode,
+      abilities: rolled.abilities,
+    });
     st.peakTotal = u().total(st.abilities);
     st.phase = 'created';
     events.push({
@@ -476,16 +487,18 @@
     return { total, parts };
   }
 
-  // 全能力に同じだけ足す（試合の伸び）。80以上の半減とモードの上限がかかる
+  // 全能力に同じだけ足す（試合の伸び）。帯の倍率、80以上の半減、素質の天井がかかる。
+  // 天井に着いている能力に当たった分は捨てる（あふれにしない。docs/api.md 7節 M6-2）
   function addToAll(st, amount, mode) {
     const config = cfg();
     const ignoreHalf = Dopa.perk.ignoreHalfGrowth(st.perks);
     const changes = {};
     for (const key of config.abilityKeys) {
-      let g = amount;
+      let g = amount * Dopa.boxer.growthRateOf(st, key);
       if (!ignoreHalf && st.abilities[key] >= config.halfGrowthAt) g *= config.halfGrowthRate;
       const before = st.abilities[key];
-      st.abilities[key] = u().clamp(before + g, 0, mode.abilityCap);
+      const cap = Dopa.boxer.ceilingOf(st, key);
+      st.abilities[key] = before >= cap ? before : u().clamp(before + g, 0, cap);
       changes[key] = u().round(st.abilities[key] - before, 2);
     }
     return changes;
@@ -535,6 +548,8 @@
     const mult = trainingMultipliers(st, mode, stage);
     const ignoreHalf = Dopa.perk.ignoreHalfGrowth(st.perks);
     const superFrom = Dopa.slot.tierIndex(config.reel.superFrom);
+    const cc = config.ceilings;
+    const overflows = []; // 天井に着いていたリールのあふれ（7本のリールのあとに足す）
     for (const key of config.abilityKeys) {
       const before = st.abilities[key];
       const tier = Dopa.slot.drawTier(rng, {
@@ -545,13 +560,25 @@
         abilityKey: key,
       });
       const raw = Dopa.slot.rawGrowth(rng, tier);
-      let growth = raw * mult.total;
+      // 素質の帯の倍率（企画書7節。docs/api.md 7節 M6-2）
+      let growth = raw * mult.total * Dopa.boxer.growthRateOf(st, key);
       // 80以上（Sランク）のリールは伸びが半分。スピンの前の値で決める
       const halved = !ignoreHalf && before >= config.halfGrowthAt;
       if (halved) growth *= config.halfGrowthRate;
-      const after = u().clamp(before + growth, 0, mode.abilityCap);
+      // 素質の天井：スピンの前に天井に着いていたら伸び0（MAX）で、あふれを控える。
+      // 天井の手前なら、特大以上の当たりに下限（倍率をかけたあと）。どちらも天井で止める
+      const cap = Dopa.boxer.ceilingOf(st, key);
+      const atCeiling = before >= cap;
+      let floored = false;
+      if (atCeiling) {
+        growth = 0;
+      } else if (cc.floors[tier.key] !== undefined && growth < cc.floors[tier.key]) {
+        growth = cc.floors[tier.key];
+        floored = true;
+      }
+      const after = atCeiling ? before : u().clamp(before + growth, 0, cap);
       st.abilities[key] = after;
-      events.push({
+      const reelEvent = {
         type: 'reelStopped',
         ability: key,
         tier: tier.key,
@@ -561,7 +588,13 @@
         metric: showMetric ? Dopa.slot.metric(key, tier.key, before, metricStage) : Dopa.slot.noMetric(tier.key),
         rankUp: u().rankOf(after) !== u().rankOf(before),
         halved,
-      });
+        // M6 の T-603（docs/api.md 6節・7節 M6-2）。overflow は7本のリールのあとに入れる
+        atCeiling,
+        overflow: null,
+        floored,
+      };
+      events.push(reelEvent);
+      if (atCeiling && raw > 0 && cc.overflowRate > 0) overflows.push({ reel: reelEvent, amount: raw * mult.total * cc.overflowRate });
       // 超特大以上のリールは、その能力の「〇〇の才」を得る抽選
       if (Dopa.slot.tierIndex(tier.key) >= superFrom) {
         const got = Dopa.perk.fromReel(rng, key, st.perks);
@@ -570,6 +603,26 @@
           events.push({ type: 'perkGained', perk: got, from: 'reel' });
         }
       }
+    }
+    // あふれ（企画書3節。docs/api.md 7節 M6-2）：天井に着いていないうち、天井までの残りがいちばん大きい能力へ回す
+    // （同じ残りなら config.abilityKeys の前の能力）。回した先が80以上なら半減（伸びしろ無限は半減しない）。
+    // 天井で止める。全部が天井なら回さない（overflow は null のまま）
+    for (const ov of overflows) {
+      let to = null;
+      let room = 0;
+      for (const k of config.abilityKeys) {
+        const r = Dopa.boxer.ceilingOf(st, k) - st.abilities[k];
+        if (r > room) {
+          room = r;
+          to = k;
+        }
+      }
+      if (!to) continue;
+      let amount = ov.amount;
+      if (!ignoreHalf && st.abilities[to] >= config.halfGrowthAt) amount *= config.halfGrowthRate;
+      const b0 = st.abilities[to];
+      st.abilities[to] = Math.min(b0 + amount, Dopa.boxer.ceilingOf(st, to));
+      ov.reel.overflow = { to, amount: u().round(st.abilities[to] - b0, 2) };
     }
     events.push({ type: 'growthDetail', parts: mult.parts });
 
@@ -606,7 +659,7 @@
       const changes = {};
       for (const key of Object.keys(decline)) {
         const before = st.abilities[key];
-        st.abilities[key] = u().clamp(before + decline[key], 0, mode.abilityCap);
+        st.abilities[key] = u().clamp(before + decline[key], 0, config.abilityCap);
         changes[key] = u().round(st.abilities[key] - before, 2);
       }
       events.push({ type: 'declined', changes });
@@ -947,7 +1000,6 @@
       type: 'injury',
       severity: hurt.severity,
       label: hurt.label,
-      note: hurt.note,
       at,
       effect: hurt.retire ? 'retire' : hurt.noFight ? 'noFight' : 'training',
     });
@@ -978,7 +1030,6 @@
       enqueue(st, 'injury', {
         severity: hurt.severity,
         label: hurt.label,
-        note: hurt.note,
         at,
         rankDelta: c.ranked && !c.title ? rankBefore - c.rankPos : 0,
         rankAfter: c.ranked ? c.rankPos : null,
@@ -1479,7 +1530,7 @@
       current: st.queue.length ? u().clone(st.queue[0].data) : null,
       result: st.result ? u().clone(st.result) : null,
       ending: st.ending,
-      // E3：選んだ先輩の成長ボーナスの合計（相性と上限をかけたあと。練習と試合力に効いている値）
+      // E3：選んだ先輩の成長ボーナスの合計（相性をかけた合計。上限は M6 の T-603 で外した。練習と試合力に効いている値）
       seniorBonus: st.seniorBonus || 0,
       // E4：この期（次に spin する期）に、前の期から持ち越して効いているもの
       condition: buildCondition(st),
@@ -1509,14 +1560,23 @@
       };
     }
     if (st.abilities) {
-      view.abilities = config.abilityKeys.map((key) => ({
-        key,
-        label: u().find(config.abilities, key).label,
-        value: u().show(st.abilities[key]),
-        rank: u().rankOf(st.abilities[key]),
-        // 前の期からの差（docs/api.md 7節）。画面に出すのと同じ丸めで引く
-        delta: st.prevAbilities ? u().show(st.abilities[key]) - u().show(st.prevAbilities[key]) : 0,
-      }));
+      view.abilities = config.abilityKeys.map((key) => {
+        const ceiling = Dopa.boxer.ceilingOf(st, key);
+        return {
+          key,
+          label: u().find(config.abilities, key).label,
+          value: u().show(st.abilities[key]),
+          rank: u().rankOf(st.abilities[key]),
+          // 前の期からの差（docs/api.md 7節）。画面に出すのと同じ丸めで引く。あふれを含む
+          delta: st.prevAbilities ? u().show(st.abilities[key]) - u().show(st.prevAbilities[key]) : 0,
+          // 素質の天井（docs/api.md 7節 M6-2・E41）。ceiling は判定に使う天井（画面は数を出さない）、
+          // ceilingRank は天井のランク（「伸びしろ」。config.ranks の rank）、atCeiling は値が天井以上、band は帯のキー
+          ceiling,
+          ceilingRank: u().rankOf(ceiling),
+          atCeiling: st.abilities[key] >= ceiling,
+          band: st.boxer ? Dopa.boxer.bandOf(st.boxer.style, key) : null,
+        };
+      });
       view.total = u().show(u().total(st.abilities));
       view.totalRank = u().rankOf(u().total(st.abilities));
     }
@@ -1636,7 +1696,6 @@
           key: m.key,
           label: m.label,
           note: m.note,
-          abilityCap: m.abilityCap,
         }));
       case 'create':
         return config.styles.map((s) => ({ key: s.key, label: s.label, note: s.note, bonus: s.bonus.slice() }));

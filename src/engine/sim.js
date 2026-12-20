@@ -39,7 +39,8 @@
   // options: { seed, mode, policy, advice, seniorBonus, style, weightClass, gym }
   sim.playOne = function (options) {
     const o = options || {};
-    const mode = o.mode || 'normal';
+    // 'easy'（前の接待）は 'veryEasy' に読み替える（docs/api.md 7節 M6-9）
+    const mode = Dopa.util.resolveMode(o.mode || 'normal') || o.mode;
     const policy = o.policy || 'defend';
     const advice = o.advice || 'accept';
     const seniorBonus = o.seniorBonus || 0;
@@ -50,6 +51,11 @@
     let guard = 0;
     let everRichAce = false;
     let initialTotal = 0;
+    // M6 の T-603（docs/api.md 7節 M6-9。不変条件 I10・I18・I19 の測り）：山の能力（キャリアの中の能力ごとの最高）と、リールの数え
+    const config = Dopa.config;
+    const hugeFrom = Dopa.slot.tierIndex(config.reel.hugeTierFrom);
+    const peak = {};
+    const reel = { reels: 0, zeroReels: 0, atCeilingReels: 0, hugeReels: 0, hugeUnder1: 0 };
 
     while (st.phase !== 'result') {
       guard += 1;
@@ -77,6 +83,19 @@
         if (e.type === 'rejected') throw new Error('操作がはじかれた（phase=' + st.phase + ' / ' + action.type + ' / ' + e.reason + '）');
       }
       st = out.state;
+      for (const e of out.events) {
+        if (e.type !== 'reelStopped') continue;
+        reel.reels += 1;
+        if (e.atCeiling) reel.atCeilingReels += 1;
+        // 伸び0のリール（I19）：役が「伸びなし」でないのに伸びが0で、あふれも0
+        if (e.tier !== 'none' && e.growth <= 0 && !(e.overflow && e.overflow.amount > 0)) reel.zeroReels += 1;
+        // 特大以上の当たりで伸び1未満（天井とあふれの0を除く。参考の行）
+        if (Dopa.slot.tierIndex(e.tier) >= hugeFrom && !e.atCeiling) {
+          reel.hugeReels += 1;
+          if (e.growth < 1) reel.hugeUnder1 += 1;
+        }
+      }
+      if (st.abilities) for (const k of config.abilityKeys) if (!(peak[k] >= st.abilities[k])) peak[k] = st.abilities[k];
 
       // 先輩の成長ボーナスを直接与える（企画書「試算の前提」）
       if (st.career && seniorBonus && st.seniorBonus !== seniorBonus) st.seniorBonus = seniorBonus;
@@ -118,8 +137,27 @@
         ending: st.ending,
       }),
       titleCount: result.titleClasses.length,
+      // M6 の T-603 で足した（docs/api.md 7節 M6-9。Dopa.sim.stats の項目は変えない）
+      style: st.boxer.style,
+      // 山の能力（キャリアの中の能力ごとの最高。画面と同じ切り捨て）と、引退時の能力（切り捨て）
+      peakAbilities: shown(peak),
+      finalAbilities: shown(st.abilities),
+      // 山の試合力：山の能力とスタイルの重みだけの試合力（12回戦。特殊能力・先輩・ゾーン・階級のずれなし。I10 の釣り合い）
+      peakPower: Dopa.util.round(Dopa.fight.ownPower({ abilities: peak, style: st.boxer.style, perks: [], rounds: 12 }).value, 2),
+      reels: reel.reels,
+      zeroReels: reel.zeroReels,
+      atCeilingReels: reel.atCeilingReels,
+      hugeReels: reel.hugeReels,
+      hugeUnder1: reel.hugeUnder1,
     };
   };
+
+  // 能力の写し（画面と同じ切り捨て）
+  function shown(abilities) {
+    const out = {};
+    for (const k of Dopa.config.abilityKeys) out[k] = Dopa.util.show(abilities[k] || 0);
+    return out;
+  }
 
   function decide(st, o, pick) {
     switch (st.phase) {

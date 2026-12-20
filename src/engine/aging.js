@@ -9,7 +9,7 @@
   const aging = {};
 
   // モードで劣化の始まりがずれるぶん、表を引く年齢をずらす。
-  // 通常は 26歳始まりなので、接待（28歳）なら2歳分、超接待（30歳）なら4歳分遅れる
+  // 通常は 26歳始まりなので、接待（30歳。前の超接待）なら4歳分遅れる
   aging.effectiveAge = function (age, mode) {
     const shift = mode.declineStartAge - Dopa.config.aging.declineStartAge;
     return age - shift;

@@ -66,31 +66,40 @@ const candidatesOf = (st) => J(st.gymCandidates.map((c) => [c.key, c.name]));
 // (c) はシード2・5・8・11・23（titleChoice の出る期。シード23 は state の titleChoiceMark だけ）。(d) は試合の相手に加えて、
 // 先輩に選べる保存の記録（SAVED。シード9004 の接待のプレイの4人目）が変わるので、先輩を選ぶ奇数のシードは state が変わる
 // （シード13・19・21 は先輩の記録だけ）。変わらないシード（4・12・18・20・22・24）は前の値のまま
+// T-603（M6「育成の作り直し」。D-144・docs/backlog.md M6 の「指紋の取り直しの共通の決まり」）で、全部のシードの指紋を取り直した
+// （行の末尾のコメントに前の値と、変わった段）。4つの段に分けて入れ、段ごとに「変わらないはずの範囲」を先に決めてから測った：
+// (1) config.injury.labels と怪我の note を消す：note の鍵を除けば1手ずつ同じ（48本とも）。怪我のあるシードだけ指紋が変わる。
+// (2) モードを2つに：view の modeLabel（超接待→接待）とモード選択の choices（easy と abilityCap がなくなる）で、最初の view から
+//     全部のシードの view の指紋が変わる。この2つを除けば、偶数のシードは seed % 3 == 1（もと easy）だけが変わり、奇数のシードは
+//     先輩に選べる保存の記録（SAVED。もと easy のシード 9001・9004 が接待で回り、9001 が保存されて 9006 が抜けた）で state が変わる。
+// (3) 先輩の上限を消す：指紋のシードの先輩の合計は最大 12.9%（シード21）で、変わるシードはない。
+// (4) 素質の天井：作成の結果・本の乱数の位置・ジムの候補は同じ（600/600）で、state と view は選手作成の手から、イベントは最初の
+//     スピンから全部変わる。シードの数（24）・比べる部分・上の toBefore* は変えていない。toBeforeT603* は作っていない
 const FINGERPRINT_BEFORE_T220 = {
-  1: 'ef413675/ee72e5ec/854795dd/49', // T-501 で取り直した（前は a2903106/e69e570e/61468e39/47。原因 (d) 先輩の記録・接待の相手 −3・国内王座戦の相手 74）
-  2: 'df8396b1/1ccad7ae/c3f2254e/56', // T-501 で取り直した（前は 23a34724/c3ed01bd/27b0877d/37。原因 (c)・(d) 国内王座戦の相手 74）
-  3: 'a8ff6245/a8ec4105/ca7fee36/53', // T-501 で取り直した（前は 7f8c848b/5915b38f/c4b086b2/46。原因 (d) 先輩の記録・国内王座戦の相手 74）
-  4: 'de7b9064/fb3932ed/de652351/22',
-  5: '9877a0f6/50c25409/9c451c5b/58', // T-501 で取り直した（前は 762a53c0/cbb19591/3046e73e/49。原因 (c)・(d) 先輩の記録・国内王座戦の相手 74）
-  6: '109ea28/253ebf60/38564520/43', // T-501 で取り直した（前は 7efc5a59/303897a7/d2e12d87/43。原因 (d) 国内王座戦の相手 74（勧告の chance））
-  7: '2ffdd8ee/9bfc073d/3af64462/23', // T-501 で取り直した（前は 260b5d53/421d9a73/3af64462/23。原因 (d) 先輩の記録・接待の相手 −3）
-  8: '63890dde/5f93fe5b/ecf75c9f/59', // T-501 で取り直した（前は 68185958/e9120200/9caaedb0/46。原因 (c)・(d) 国内王座戦の相手 74）
-  9: '80fd7529/74532361/e1413281/38', // T-501 で取り直した（前は d3dac3ff/7cae75bc/b67ef0ab/38。原因 (d) 先輩の記録・国内王座戦の相手 74（勧告の chance））
-  10: 'a6a7b4b5/d4f09f74/54728d01/45', // T-501 で取り直した（前は 5ee2767c/115f9937/33f6517f/42。原因 (d) 接待の相手 −3・国内王座戦の相手 74）
-  11: 'fc49f183/a785d44c/70e864a7/60', // T-501 で取り直した（前は 13a9ab42/8f220db5/527cd35b/61。T-227 の取り直しの前は 13a9ab42/3f0b1259/bc91ca63/61。原因 (c)・(d) 先輩の記録・国内王座戦の相手 74）
-  12: '5f5b8051/7411288/26e5795a/23',
-  13: '98f9c244/5be600f9/f31b73fc/13', // T-501 で取り直した（前は 98f9c244/dfd19c35/f31b73fc/13。原因 (d) 先輩の記録だけ）
-  14: 'd4789006/a9839ed6/33e67716/47', // T-501 で取り直した（前は 6fcc0655/d562db88/80e9c379/54。原因 (d) 国内王座戦の相手 74）
-  15: '64e20345/e154a969/9fab6d71/43', // T-501 で取り直した（前は 998224a4/ef81e42c/3b23dc7c/43。原因 (d) 先輩の記録・国内王座戦の相手 74）
-  16: '2924de4b/e8c1f140/2b5a70cc/44', // T-501 で取り直した（前は 3a73f0c7/101b84fd/e90ea419/53。原因 (d) 接待の相手 −3・国内王座戦の相手 74）
-  17: '5d51bd78/381736ae/ee1d770e/58', // T-501 で取り直した（前は 41060a51/573b1fdb/3e29924d/58。原因 (d) 先輩の記録・国内王座戦の相手 74）
-  18: 'dc9164e6/d561ed2e/960db0eb/38',
-  19: 'c8bd9dce/68055e05/8326ce68/19', // T-501 で取り直した（前は c8bd9dce/9729c53/8326ce68/19。原因 (d) 先輩の記録だけ）
-  20: 'eda42755/a1d31f47/279e6bb4/22',
-  21: '7bad0d82/f314c01c/5b8b39ca/19', // T-501 で取り直した（前は 7bad0d82/2cea6b58/5b8b39ca/19。原因 (d) 先輩の記録だけ）
-  22: '655b4444/bfd1a096/6923e15d/22',
-  23: '5b4022c4/d5c71781/21368860/55', // T-501 で取り直した（前は 5b4022c4/f30eef0e/d40a2acd/55。原因 (c) titleChoiceMark・(d) 先輩の記録）
-  24: 'e8370209/518774ca/2ff94620/40',
+  1: 'fba71e25/3064e71f/48113aa3/23', // T-603 で取り直した（前は ef413675/ee72e5ec/854795dd/49。変わった段 (1)・(2)・(4)）
+  2: 'c3ed3041/d700026e/c4689f39/47', // T-603 で取り直した（前は df8396b1/1ccad7ae/c3f2254e/56。変わった段 (2)・(4)）
+  3: '362e8363/9c0c5fbe/a4f52da9/47', // T-603 で取り直した（前は a8ff6245/a8ec4105/ca7fee36/53。変わった段 (1)・(2)・(4)）
+  4: '13720c59/311d515b/fbb5e7b6/61', // T-603 で取り直した（前は de7b9064/fb3932ed/de652351/22。変わった段 (2)・(4)）
+  5: '512de14f/7ee1caa7/a80478b0/50', // T-603 で取り直した（前は 9877a0f6/50c25409/9c451c5b/58。変わった段 (1)・(2)・(4)）
+  6: 'bff882c5/c5d6f5ff/151e9bc8/44', // T-603 で取り直した（前は 109ea28/253ebf60/38564520/43。変わった段 (1)・(2)・(4)）
+  7: '683d50cf/f4f6c0e8/51ba807e/25', // T-603 で取り直した（前は 2ffdd8ee/9bfc073d/3af64462/23。変わった段 (2)・(4)）
+  8: 'd0323146/3be12a78/55f7ed5/54', // T-603 で取り直した（前は 63890dde/5f93fe5b/ecf75c9f/59。変わった段 (1)・(2)・(4)）
+  9: '9ff39ee/46bdc5b4/c326e082/34', // T-603 で取り直した（前は 80fd7529/74532361/e1413281/38。変わった段 (2)・(4)）
+  10: '8a8c9593/ebe35af2/d620b758/44', // T-603 で取り直した（前は a6a7b4b5/d4f09f74/54728d01/45。変わった段 (1)・(2)・(4)）
+  11: 'c09f79b2/f0fee6df/89d8f1fe/72', // T-603 で取り直した（前は fc49f183/a785d44c/70e864a7/60。変わった段 (1)・(2)・(4)）
+  12: '19be43ac/eb97fe03/e9a72bbf/23', // T-603 で取り直した（前は 5f5b8051/7411288/26e5795a/23。変わった段 (2)・(4)）
+  13: '34d4f3a8/2d11a366/9f157c20/13', // T-603 で取り直した（前は 98f9c244/5be600f9/f31b73fc/13。変わった段 (2)・(4)）
+  14: 'cf3d46f7/6d48e6e9/e2b54400/53', // T-603 で取り直した（前は d4789006/a9839ed6/33e67716/47。変わった段 (1)・(2)・(4)）
+  15: '2774062c/d56adcec/581591c/46', // T-603 で取り直した（前は 64e20345/e154a969/9fab6d71/43。変わった段 (2)・(4)）
+  16: '83940bab/27e8554/7b6f524b/23', // T-603 で取り直した（前は 2924de4b/e8c1f140/2b5a70cc/44。変わった段 (1)・(2)・(4)）
+  17: 'ae784d86/dc1cede6/984ae030/47', // T-603 で取り直した（前は 5d51bd78/381736ae/ee1d770e/58。変わった段 (1)・(2)・(4)）
+  18: '43de7b40/14b2081c/6e0ead13/37', // T-603 で取り直した（前は dc9164e6/d561ed2e/960db0eb/38。変わった段 (1)・(2)・(4)）
+  19: 'c3115225/6e438ce5/94661c3b/50', // T-603 で取り直した（前は c8bd9dce/68055e05/8326ce68/19。変わった段 (1)・(2)・(4)）
+  20: 'fa7f4f2e/9156ec16/af2a0cb4/20', // T-603 で取り直した（前は eda42755/a1d31f47/279e6bb4/22。変わった段 (1)・(2)・(4)）
+  21: '72ad9eb2/a4b37563/1a9a6169/40', // T-603 で取り直した（前は 7bad0d82/f314c01c/5b8b39ca/19。変わった段 (1)・(2)・(4)）
+  22: 'f8a3680f/cde50983/7319c8c3/21', // T-603 で取り直した（前は 655b4444/bfd1a096/6923e15d/22。変わった段 (2)・(4)）
+  23: '2c7ed916/e327b2af/18ffbff1/52', // T-603 で取り直した（前は 5b4022c4/d5c71781/21368860/55。変わった段 (2)・(4)）
+  24: 'dd08f1a8/fd0b5294/8962a770/41', // T-603 で取り直した（前は e8370209/518774ca/2ff94620/40。変わった段 (1)・(2)・(4)）
 };
 
 test('T-220：戻らずに進めば、イベント・乱数の進み方・state・view が足す前と同じ（指紋）', () => {
@@ -223,17 +232,20 @@ test('E7：classChangesLeft は maxChanges − 通算の変更回数で、変え
 // E8：先輩選択の戦績と最高位
 // ---------------------------------------------------------------------------
 test('E8：先輩選択の view.choices の全員で、record が保存の記録と同じで、bestTitleLabel が結果カードと同じ', () => {
-  const st = toSeniors(31);
+  // 最高位の4通り（none・ranked・domestic・pacific）がそろうように、指紋の SAVED（6人）より多い20人で見る
+  // （M6 の T-603 で育ち方が変わり、6人では ranked が入らなくなった。指紋の SAVED は変えない）
+  const WIDE = fp.makeSaved(Dopa, 20, 9000);
+  const st = toSeniors(31, { saved: WIDE.saved });
   const choices = Dopa.engine.view(st).choices;
-  assert.strictEqual(choices.length, SAVED.saved.length);
+  assert.strictEqual(choices.length, WIDE.saved.length);
   const kinds = new Set();
-  SAVED.saved.forEach((row, i) => {
+  WIDE.saved.forEach((row, i) => {
     const c = choices.find((x) => x.id === row.id);
     assert.ok(c, row.id + ' が choices にない');
     assert.deepStrictEqual(plain(c.record), plain(row.record));
     for (const key of ['w', 'l', 'd', 'ko']) assert.strictEqual(typeof c.record[key], 'number');
     // 同じ選手の結果カードの bestTitleLabel と同じ
-    const resultLabel = Dopa.engine.view(SAVED.ends[i]).result.bestTitleLabel;
+    const resultLabel = Dopa.engine.view(WIDE.ends[i]).result.bestTitleLabel;
     assert.strictEqual(c.bestTitleLabel, resultLabel, row.bestTitle);
     kinds.add(row.bestTitle);
   });
@@ -456,7 +468,7 @@ test('E13 b：階級選択・抽選の結果・選手作成まで戻って、階
     // モード選択まで戻っても同じ
     for (let i = 0; i < 5; i += 1) st = step(st, { type: 'back' }).state;
     assert.strictEqual(st.phase, 'mode');
-    st = step(st, { type: 'chooseMode', mode: 'easy' }).state;
+    st = step(st, { type: 'chooseMode', mode: 'easy' }).state; // 前の接待。veryEasy に読み替える（M6-1）
     st = step(st, { type: 'createBoxer', name: '三人目', style: 'boxerFighter' }).state;
     st = step(st, { type: 'next' }).state;
     st = step(st, { type: 'chooseWeightClass', weightClass: Dopa.weight.selectable(st.boxer.fitClasses)[0] }).state;

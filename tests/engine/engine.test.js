@@ -397,7 +397,7 @@ test('保存されるのはドクターストップ以外だけ（D-005）', () 
   assert.ok(saved > 0 && doctorStop > 0, '両方の引退が1件も出ていない（seedを増やす）');
 });
 
-test('超接待モードではドクターストップで終わらない（D-006）', () => {
+test('接待モード（前の超接待）ではドクターストップで終わらない（D-006）', () => {
   for (let seed = 1; seed <= 60; seed += 1) {
     const { state } = autoPlay({ seed, mode: 'veryEasy' });
     assert.notStrictEqual(state.ending, 'doctorStop', 'seed=' + seed);
@@ -407,11 +407,13 @@ test('超接待モードではドクターストップで終わらない（D-006
 
 test('引退まで通しても、能力・戦績・年齢の筋が通っている', () => {
   for (let seed = 1; seed <= 60; seed += 1) {
-    const { state } = autoPlay({ seed, mode: seed % 3 === 0 ? 'easy' : 'normal' });
-    const cap = Dopa.util.find(config.modes, state.mode).abilityCap;
+    // M6 の T-603：前は seed % 3 == 0 を easy で回した（いまは easy を veryEasy に読み替える）。上限は素質の天井
+    const { state } = autoPlay({ seed, mode: seed % 3 === 0 ? 'veryEasy' : 'normal' });
     for (const key of config.abilityKeys) {
       const v = state.abilities[key];
-      assert.ok(v >= 0 && v <= cap, key + ' が範囲外: ' + v + '（上限 ' + cap + '）');
+      const cap = Dopa.boxer.ceilingOf(state, key);
+      assert.ok(cap <= config.abilityCap);
+      assert.ok(v >= 0 && v <= cap, key + ' が範囲外: ' + v + '（天井 ' + cap + '）');
     }
     const r = state.career.record;
     assert.strictEqual(r.w + r.l + r.d, r.fights, '勝＋敗＋分 が試合数に合わない');

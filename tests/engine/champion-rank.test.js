@@ -17,7 +17,8 @@ const { loadEngine } = require('../helpers/engine.js');
 const Dopa = loadEngine();
 const config = Dopa.config;
 const J = (value) => JSON.stringify(value);
-const MODES = ['normal', 'easy', 'veryEasy'];
+// M6 の T-603 でモードを通常と接待の2つにした（D-144 (8)。前は easy も回した）
+const MODES = ['normal', 'veryEasy'];
 const { top } = config.career.ranking;
 
 // 通しプレイ（back と、まれな quit 以外は無作為）。王座を持ったら、たいてい防衛を選び、ときどき上に挑む。
@@ -64,7 +65,7 @@ function titledAtInjury(before, events) {
   return out;
 }
 
-// 3モード × シードで1回だけ回し、記録を集める（いくつものテストが読む）
+// 2モード × シードで1回だけ回し、記録を集める（いくつものテストが読む）
 let scanned = null;
 function scan() {
   if (scanned) return scanned;

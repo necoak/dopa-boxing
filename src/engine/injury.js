@@ -1,7 +1,7 @@
 'use strict';
 // 怪我（T-110）。Dopa.injury。
-// 企画書「怪我」。超接待モードでは重傷（ドクターストップ）を出さない（D-006）。
-// 画面に出す言い方は config.injury.labels（具体的な傷病名は出さない。D-004）。
+// 企画書「怪我」。接待モード（前の超接待）では重傷（ドクターストップ）を出さない（D-006）。
+// 画面に出す言い方は重さの label だけ（部位・具体的な傷病名は持たない。D-004。M6 の T-603 で labels を消した）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -36,7 +36,7 @@
   };
 
   // 怪我したときの重さの内訳。
-  // 超接待（mode.severeInjury が false）では重傷が出ず、その分は中傷に回る。
+  // 接待（前の超接待。mode.severeInjury が false）では重傷が出ず、その分は中傷に回る。
   // KO負けのあとだけ重傷を2倍にする
   injury.severityWeights = function (mode, afterKoLoss) {
     const config = Dopa.config.injury;
@@ -63,7 +63,6 @@
     return {
       severity: def.key,
       label: def.label,
-      note: Dopa.config.injury.labels[def.key],
       at: ctx.at,
       nextTrainingRate: def.nextTrainingRate || def.trainingRate || null,
       noFight: !!def.noFight,

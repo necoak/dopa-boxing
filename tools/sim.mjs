@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ドパ拳 バランス検証（T-116）。
 //
-//   node tools/sim.mjs                     既定の人数で回し、不変条件 I1〜I17 の合否を出す
+//   node tools/sim.mjs                     既定の人数で回し、不変条件 I1〜I23 の合否を出す（M6。docs/game-design.md 16節）
 //   node tools/sim.mjs --n 4000            基準の集合の人数
 //   node tools/sim.mjs --quick             少ない人数で素早く見る（形の確認用）
 //   node tools/sim.mjs --rows              集合ごとの生の数字も出す
@@ -93,12 +93,14 @@ function run(options, n) {
 
 const t0 = Date.now();
 const sets = {};
+// M6 の T-603：モードは通常（normal）と接待（veryEasy）の2つ（D-144 (8)）。I1・I2・I9・I17・I19 は先輩なし・勧告は受ける
 sets.normal = run({ mode: 'normal', seniorBonus: 0 }, N);
-sets.easy = run({ mode: 'easy', seniorBonus: 0 }, N);
 sets.veryEasy = run({ mode: 'veryEasy', seniorBonus: 0 }, N);
 sets.normal9 = run({ mode: 'normal', seniorBonus: 0.09 }, N);
-sets.easy9 = run({ mode: 'easy', seniorBonus: 0.09 }, N);
 sets.veryEasy9 = run({ mode: 'veryEasy', seniorBonus: 0.09 }, N);
+// I10 の測り方（D-144 (4)）：先輩なし・返上して上へ・勧告は受ける（・必殺技あり。T-605 までは必殺技なしの参考）
+sets.normalUp = run({ mode: 'normal', seniorBonus: 0, policy: 'moveUp' }, N);
+sets.veryEasyUp = run({ mode: 'veryEasy', seniorBonus: 0, policy: 'moveUp' }, N);
 sets.moveUp = run({ mode: 'normal', seniorBonus: 0.09, policy: 'moveUp' }, N);
 // 'mixed'：若いうちは上の王座に挑み、年がいったら勇退する「ふつうの遊び方」。
 // (a) の方針では返上して上に挑まないので、環太平洋・世界の王座が出ず I4・I10・I11 が測れない
@@ -120,6 +122,20 @@ for (const wc of config.weightClasses) {
 
 const byGym = {};
 for (const g of config.gyms) byGym[g.key] = run({ mode: 'normal', seniorBonus: 0, gym: g.key }, N_GYM);
+
+// I18 は同じ素質（同じシード）でスタイルだけ変えて測る（先輩なし。両モード）
+const N_STYLE = Math.max(150, Math.round(N * 0.25));
+const MODE_KEYS = config.modes.map((m) => m.key);
+const byStyle = {};
+for (const mode of MODE_KEYS) {
+  byStyle[mode] = {};
+  const seed0 = seedCursor;
+  for (const s of config.styles) byStyle[mode][s.key] = sim.many({ n: N_STYLE, seed0, mode, seniorBonus: 0, style: s.key });
+  seedCursor += N_STYLE * 2;
+}
+// 参考の行：接待で強い先輩3人（Sランク・同じスタイル・階級が1つ以内で +22.5%）
+const N_REF = Math.max(150, Math.round(N * 0.25));
+const strongSeniors = run({ mode: 'veryEasy', seniorBonus: 0.225 }, N_REF);
 
 const stats = {};
 for (const key of Object.keys(sets)) stats[key] = sim.stats(sets[key]);
@@ -145,24 +161,17 @@ function unmeasured(id, label, actual, target, note) {
 // I1
 check('I1', '通常・先輩なしの王座獲得率', stats.normal.titleRate >= 0.25 && stats.normal.titleRate <= 0.35, pct(stats.normal.titleRate), '25〜35%');
 
-// I2
-check(
-  'I2',
-  '接待と超接待の王座獲得率',
-  stats.easy.titleRate >= 0.55 && stats.easy.titleRate <= 0.75 && stats.veryEasy.titleRate >= 0.8,
-  '接待 ' + pct(stats.easy.titleRate) + ' / 超接待 ' + pct(stats.veryEasy.titleRate),
-  '接待55〜75% / 超接待80%以上'
-);
+// I2（M6：接待の王座獲得率 80〜95%）
+check('I2', '接待の王座獲得率', stats.veryEasy.titleRate >= 0.8 && stats.veryEasy.titleRate <= 0.95, pct(stats.veryEasy.titleRate), '80〜95%');
 
-// I3
-const g1 = stats.normal9.topTotal1 - stats.easy9.topTotal1;
-const g2 = stats.easy9.topTotal1 - stats.veryEasy9.topTotal1;
+// I3（M6：通常の上位1%〔先輩+9%〕の最終総合が、接待の上位1%より2以上高い）
+const g1 = stats.normal9.topTotal1 - stats.veryEasy9.topTotal1;
 check(
   'I3',
-  '最終総合の上位1%（先輩+9%）が 通常＞接待＞超接待',
-  g1 >= 3 && g2 >= 3,
-  '通常 ' + num(stats.normal9.topTotal1) + ' / 接待 ' + num(stats.easy9.topTotal1) + ' / 超接待 ' + num(stats.veryEasy9.topTotal1) + '（差 ' + num(g1) + ' / ' + num(g2) + '）',
-  'それぞれ3以上の差'
+  '最終総合の上位1%（先輩+9%）が 通常＞接待',
+  g1 >= 2,
+  '通常 ' + num(stats.normal9.topTotal1) + ' / 接待 ' + num(stats.veryEasy9.topTotal1) + '（差 ' + num(g1) + '）',
+  '2以上の差'
 );
 
 // I4
@@ -269,21 +278,36 @@ if (share.all > 0 && share.count >= 10) {
 // I9
 check(
   'I9',
-  'ドクターストップの引退（通常3〜8%、超接待0%）',
+  'ドクターストップの引退（通常3〜8%、接待0%）',
   stats.normal.doctorStopRate >= 0.03 && stats.normal.doctorStopRate <= 0.08 && stats.veryEasy.doctorStopRate === 0,
-  '通常 ' + pct(stats.normal.doctorStopRate) + ' / 超接待 ' + pct(stats.veryEasy.doctorStopRate),
-  '通常3〜8% かつ 超接待0%'
+  '通常 ' + pct(stats.normal.doctorStopRate) + ' / 接待 ' + pct(stats.veryEasy.doctorStopRate),
+  '通常3〜8% かつ 接待0%'
 );
 
-// I10：世界王座の獲得が10万人で5〜200人
-const per100k = stats.mixed.worldRate * 100000;
-const i10Label = '世界王座の獲得（10万人あたり。上に挑む遊び方）';
-const i10Actual = num(per100k) + '人（実測 ' + pct(stats.mixed.worldRate) + '、' + stats.mixed.n + '人中 ' + Math.round(stats.mixed.worldRate * stats.mixed.n) + '人）';
-if (N >= RECOMMENDED_N) {
-  check('I10', i10Label, per100k >= 5 && per100k <= 200, i10Actual, '5〜200人');
+// I10（M6。D-144 (4)）：世界王座。主＝接待のオールA以上（山が7つとも70以上）の世界35%以上。
+// 従＝接待の全体12〜25%・通常2〜5%。釣り合い＝接待の山の試合力の5分位で世界の率が単調に増え、下位2つ（下位4割）は10%以下。
+// 測り方は先輩なし・返上して上へ・勧告は受ける・必殺技あり。必殺技は T-605 で入るので、それまでは必殺技なしの参考の値
+const allA = (r) => config.abilityKeys.every((k) => r.peakAbilities[k] >= 70);
+const veAllA = sets.veryEasyUp.filter(allA);
+const veAllAWorld = veAllA.length ? veAllA.filter((r) => r.worldTitle).length / veAllA.length : 0;
+const veWorld = stats.veryEasyUp.worldRate;
+const nWorld = stats.normalUp.worldRate;
+const byPower = sets.veryEasyUp.slice().sort((a, b) => a.peakPower - b.peakPower);
+const quint = [0, 1, 2, 3, 4].map((q) => {
+  const sel = byPower.slice(Math.floor((byPower.length * q) / 5), Math.floor((byPower.length * (q + 1)) / 5));
+  return sel.length ? sel.filter((r) => r.worldTitle).length / sel.length : 0;
+});
+const monotone = quint.every((v, i) => i === 0 || v >= quint[i - 1]);
+const lowTwo = quint[0] <= 0.1 && quint[1] <= 0.1;
+const i10Label = '世界王座：接待のオールA以上・全体・通常・山の試合力の5分位（必殺技なしの参考。必殺技ありは T-605）';
+const i10Actual =
+  '接待オールA以上 ' + pct(veAllAWorld) + '（n=' + veAllA.length + '）/ 接待 ' + pct(veWorld) + ' / 通常 ' + pct(nWorld) +
+  ' / 5分位 ' + quint.map((v) => (v * 100).toFixed(0)).join('/') + '%（単調 ' + monotone + '、下位2つ10%以下 ' + lowTwo + '）';
+const i10Target = 'オールA以上35%以上、接待12〜25%、通常2〜5%、5分位が単調で下位2つ10%以下';
+if (veAllA.length >= 30) {
+  check('I10', i10Label, veAllAWorld >= 0.35 && veWorld >= 0.12 && veWorld <= 0.25 && nWorld >= 0.02 && nWorld <= 0.05 && monotone && lowTwo, i10Actual, i10Target);
 } else {
-  // 目安の上限が 0.2% なので、人数が少ないと0人か1人になって測れない
-  unmeasured('I10', i10Label, i10Actual, '5〜200人', '世界王座に届く人数が足りない（--n を増やす）');
+  unmeasured('I10', i10Label, i10Actual, i10Target, '接待のオールA以上の人数が足りない（--n を増やす）');
 }
 
 // I11：先輩としての評価の平均が、国内・環太平洋・世界で極端に開かない
@@ -364,15 +388,100 @@ if (titledSaved.length >= 20 && plainSaved.length >= 20) {
   unmeasured('I16', '保存される選手の評価ランク', '王座経験者 n=' + titledSaved.length + ' / 王座なし n=' + plainSaved.length, '王座経験者がB以上、王座なしがD〜C', '人数が足りない');
 }
 
-// I17：接待・超接待のキャリアが長くなっても I3 の順を崩さない
-const longer = stats.easy9.spinMedian >= stats.normal9.spinMedian && stats.veryEasy9.spinMedian >= stats.easy9.spinMedian;
+// I17（M6）：接待の期の数（スピン数）。勧告は受ける。長さは保ち中身で埋める（D-144 (10)）
 check(
   'I17',
-  'キャリアが長くなっても上位1%の順が崩れない',
-  g1 >= 3 && g2 >= 3,
-  'スピン中央値 通常 ' + stats.normal9.spinMedian + ' / 接待 ' + stats.easy9.spinMedian + ' / 超接待 ' + stats.veryEasy9.spinMedian + '（長さの順 ' + longer + '）、上位1%の差 ' + num(g1) + ' / ' + num(g2),
-  'I3 の順（通常＞接待＞超接待）を保つ'
+  '接待の期の数（スピン数）',
+  stats.veryEasy.spinMedian <= 30 && stats.veryEasy.spinP90 <= 36 && stats.veryEasy.spinMax <= 40,
+  '中央値 ' + stats.veryEasy.spinMedian + ' / 90%点 ' + stats.veryEasy.spinP90 + ' / 最大 ' + stats.veryEasy.spinMax,
+  '中央値30以下、90%点36以下、最大40以下'
 );
+
+// I18（M6）：タイプの差。同じ素質でスタイルだけ変えたとき、帯の得意の能力と苦手の能力（苦手寄りを含む）の山の平均の差が15以上
+// （両モード、3スタイルとも。先輩なし）
+function bandGap(rows, styleKey) {
+  const bands = config.ceilings.byStyle[styleKey];
+  const strong = config.abilityKeys.filter((k) => bands[k] === 'strong');
+  const weak = config.abilityKeys.filter((k) => bands[k] === 'weak' || bands[k] === 'weakish');
+  const mean = (keys) => util.average(rows.map((r) => util.average(keys.map((k) => r.peakAbilities[k]))));
+  return mean(strong) - mean(weak);
+}
+const gaps = {};
+let i18ok = true;
+for (const mode of MODE_KEYS) {
+  gaps[mode] = config.styles.map((s) => bandGap(byStyle[mode][s.key], s.key));
+  if (gaps[mode].some((g) => g < 15)) i18ok = false;
+}
+check(
+  'I18',
+  'タイプの差（得意と苦手の山の平均の差。ファイター/ボクサー/ボクサーファイター）',
+  i18ok,
+  MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + gaps[m].map((g) => num(g)).join('/')).join('、'),
+  '両モード・3スタイルとも15以上'
+);
+
+// I19（M6）：素質の天井。接待の引退時の能力の最高と最低の差の中央値18〜30、オールA以上（7つとも70以上）10%未満、
+// 伸び0のリール（役が「伸びなし」でないのに伸びが0で、あふれも0）が全リールの5%以下。先輩なし・勧告は受ける
+const ve = sets.veryEasy;
+const spreads = ve.map((r) => Math.max(...config.abilityKeys.map((k) => r.finalAbilities[k])) - Math.min(...config.abilityKeys.map((k) => r.finalAbilities[k]))).sort((a, b) => a - b);
+const spreadMed = sim.percentile(spreads, 0.5);
+const finalAllA = ve.filter((r) => config.abilityKeys.every((k) => r.finalAbilities[k] >= 70)).length / ve.length;
+const sumOf = (rows, f) => rows.reduce((a, r) => a + r[f], 0);
+const zeroRate = sumOf(ve, 'zeroReels') / Math.max(1, sumOf(ve, 'reels'));
+check(
+  'I19',
+  '素質の天井（接待の引退時の最高−最低・オールA以上・伸び0のリール）',
+  spreadMed >= 18 && spreadMed <= 30 && finalAllA < 0.1 && zeroRate <= 0.05,
+  '差の中央値 ' + spreadMed + ' / オールA以上 ' + pct(finalAllA) + ' / 伸び0のリール ' + pct(zeroRate),
+  '差18〜30、オールA以上10%未満、伸び0のリール5%以下'
+);
+
+// I20〜I23 は M6 の後のタスクが入れる（docs/backlog.md M6 の主な設計 H）
+unmeasured('I20', '試合の釣り合い（下馬評の帯）', '-', 'tenths 3〜7 が35%以上、9割以上が30%以下（両モード）', 'まだ測れない（T-606 で下馬評を入れる）');
+unmeasured('I21', '警告（注意かピンチが出る期・王座戦の期の「見込みが細い」）', '-', '25%以下・0%（両モード）', 'まだ測れない（T-606 で警告の出し方を変える）');
+unmeasured('I22', '必殺技（技の数・発動・勝率の上がり）', '-', '中央値 接待2以上・通常1以上ほか', 'まだ測れない（T-605 で必殺技を入れる）');
+unmeasured('I23', '下馬評の当たり（帯ごとの実際の勝率との差）', '-', '±5ポイント以内（試合が200以上ある帯）', 'まだ測れない（T-606 で下馬評を入れる）');
+
+// 参考の行（合否に入れない。docs/backlog.md M6 の主な設計 H の「参考の行」）
+const refs = [];
+const ref = (label, actual, target) => refs.push([label, actual, target || '']);
+for (const mode of MODE_KEYS) {
+  const rows = sets[mode];
+  ref(
+    'スタイルごとの王座獲得率（' + Dopa.save.modeLabel(mode) + '・先輩なし）',
+    config.styles.map((s) => {
+      const sel = rows.filter((r) => r.style === s.key);
+      return s.label + ' ' + pct(sel.length ? sel.filter((r) => r.title).length / sel.length : 0);
+    }).join(' / ')
+  );
+}
+ref('接待で強い先輩3人（+22.5%）の伸び0のリール', pct(sumOf(strongSeniors, 'zeroReels') / Math.max(1, sumOf(strongSeniors, 'reels'))), '（I19 は先輩なしで測る）');
+ref(
+  '特大以上の当たりで伸び1未満（天井とあふれの0を除く）',
+  MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + pct(sumOf(sets[m], 'hugeUnder1') / Math.max(1, sumOf(sets[m], 'hugeReels')))).join(' / '),
+  '10%以下の目安'
+);
+ref('天井に着いていたリール（MAX）', MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + pct(sumOf(sets[m], 'atCeilingReels') / Math.max(1, sumOf(sets[m], 'reels')))).join(' / '));
+ref(
+  '接待の山の能力（最高／最低／差の中央値、オールA以上）',
+  (() => {
+    const mx = ve.map((r) => Math.max(...config.abilityKeys.map((k) => r.peakAbilities[k]))).sort((a, b) => a - b);
+    const mn = ve.map((r) => Math.min(...config.abilityKeys.map((k) => r.peakAbilities[k]))).sort((a, b) => a - b);
+    const sp = ve.map((r, i) => Math.max(...config.abilityKeys.map((k) => r.peakAbilities[k])) - Math.min(...config.abilityKeys.map((k) => r.peakAbilities[k]))).sort((a, b) => a - b);
+    return sim.percentile(mx, 0.5) + ' / ' + sim.percentile(mn, 0.5) + ' / ' + sim.percentile(sp, 0.5) + '、' + pct(ve.filter(allA).length / ve.length);
+  })()
+);
+ref('国内以上／環太平洋以上／世界（返上して上へ・先輩なし）', MODE_KEYS.map((m) => {
+  const st = stats[m + 'Up'];
+  return Dopa.save.modeLabel(m) + ' ' + pct(st.titleRate) + ' / ' + pct(st.pacificRate + st.worldRate) + ' / ' + pct(st.worldRate);
+}).join('、'));
+ref('KO勝ちの割合（勝ちの中。先輩なし）', MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + config.styles.map((s) => {
+  const sel = sets[m].filter((r) => r.style === s.key);
+  const w = sel.reduce((a, r) => a + r.record.w, 0);
+  const ko = sel.reduce((a, r) => a + r.record.ko, 0);
+  return s.label + ' ' + pct(w ? ko / w : 0);
+}).join('/')).join('、'));
+ref('再起戦を切ったときの I10', 'まだ測れない', 'T-604b で再起戦を入れる');
 
 // ---------------------------------------------------------------------------
 // 出す
@@ -392,7 +501,10 @@ function pad(text, to) {
   return text + ' '.repeat(Math.max(0, to - width(text)));
 }
 
-process.stdout.write('ドパ拳 バランス検証（基準の集合 ' + N + '人 × 9、階級ごと ' + N_CLASS + '人 × 7、ジムごと ' + N_GYM + '人 × 5／' + elapsed + '秒）\n\n');
+process.stdout.write(
+  'ドパ拳 バランス検証（基準の集合 ' + N + '人 × ' + Object.keys(sets).length + '、階級ごと ' + N_CLASS + '人 × 14、ジムごと ' + N_GYM + '人 × ' + config.gyms.length +
+    '、スタイルごと ' + N_STYLE + '人 × ' + MODE_KEYS.length * config.styles.length + '、参考 ' + N_REF + '人／' + elapsed + '秒）\n\n'
+);
 
 if (N < RECOMMENDED_N) {
   process.stdout.write(
@@ -418,6 +530,8 @@ process.stdout.write(
     (unknown.length ? '、測定不足 ' + unknown.map((c) => c.id).join(' ') : '') + '\n'
 );
 for (const c of unknown) process.stdout.write('  ' + c.id + ': ' + c.note + '\n');
+
+process.stdout.write('\n参考の行（合否に入れない）\n\n' + table(refs, ['項目', '実測', '目安・注']) + '\n');
 
 if (args.rows) {
   process.stdout.write('\n## 集合ごとの数字\n\n');

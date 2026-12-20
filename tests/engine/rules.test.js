@@ -200,12 +200,12 @@ test('天才型でない選手は、通常30%・マイナス10%で特殊能力�
   assert.ok(Math.abs(minusCount / total - config.create.startMinusRate) < 0.02, 'マイナス: ' + minusCount / total);
 });
 
-test('初期能力はモードの上限を超えない', () => {
-  for (const key of ['normal', 'easy', 'veryEasy']) {
+test('初期能力は全体の上限を超えない（モードの上限は M6 の T-603 で消した）', () => {
+  for (const key of ['normal', 'veryEasy']) {
     const m = mode(key);
     for (let seed = 1; seed <= 200; seed += 1) {
       const r = Dopa.boxer.roll(Dopa.rng.create(seed), { name: '', style: 'fighter', mode: m });
-      for (const a of config.abilityKeys) assert.ok(r.abilities[a] <= m.abilityCap, key + '/' + a);
+      for (const a of config.abilityKeys) assert.ok(r.abilities[a] <= config.abilityCap, key + '/' + a);
     }
   }
 });
@@ -217,7 +217,7 @@ test('役の確率は補正をかけたあとでも合計が1になる', () => {
   const cases = [
     { mode: mode('normal'), genius: false, zoneActive: false, perks: [], abilityKey: 'power' },
     { mode: mode('veryEasy'), genius: true, zoneActive: true, perks: ['talentPower', 'trainingDemon'], abilityKey: 'power' },
-    { mode: mode('easy'), genius: false, zoneActive: true, perks: ['trainingDemon'], abilityKey: 'speed' },
+    { mode: mode('veryEasy'), genius: false, zoneActive: true, perks: ['trainingDemon'], abilityKey: 'speed' },
   ];
   for (const ctx of cases) {
     const rows = Dopa.slot.tierProbabilities(ctx);
@@ -236,14 +236,13 @@ test('ドパゾーン中は特大以上が増え、ゾーン外より起こり�
   assert.ok(share(true) > share(false) * 2, 'ゾーン中の特大以上が増えていない');
 });
 
-test('接待・超接待ほど特大以上が出やすい', () => {
+test('接待ほど特大以上が出やすい', () => {
   const hugeFrom = Dopa.slot.tierIndex(config.reel.hugeTierFrom);
   const share = (key) =>
     Dopa.slot.tierProbabilities({ mode: mode(key), genius: false, zoneActive: false, perks: [], abilityKey: 'power' })
       .slice(hugeFrom)
       .reduce((s, r) => s + r.prob, 0);
-  assert.ok(share('easy') > share('normal'));
-  assert.ok(share('veryEasy') > share('easy'));
+  assert.ok(share('veryEasy') > share('normal'));
 });
 
 test('「〇〇の才」はその能力の大以上だけを増やす', () => {
@@ -524,13 +523,16 @@ test('「大舞台の男」と「本番に弱い」は大きい試合だけに�
   assert.strictEqual(small(['chokeUp']) - small([]), 0);
 });
 
-test('先輩の成長ボーナスで試合力が上がり、上限で止まる', () => {
+test('先輩の成長ボーナスで試合力が上がり、上限で止まらない（M6 の T-603。D-142 (4)）', () => {
   const ctx = { abilities: flatAbilities(60), style: 'boxer', perks: [], rounds: 10 };
   const base = Dopa.fight.ownPower(ctx).value;
   const with9 = Dopa.fight.ownPower(Object.assign({}, ctx, { seniorBonus: 0.09 })).value;
-  const with15 = Dopa.fight.ownPower(Object.assign({}, ctx, { seniorBonus: 0.15 })).value;
+  const with225 = Dopa.fight.ownPower(Object.assign({}, ctx, { seniorBonus: 0.225 })).value;
   assert.ok(Math.abs(with9 - base - 9 * config.seniors.fightPowerPerPercent) < 1e-9);
-  assert.strictEqual(with15 - base, config.seniors.fightPowerCap);
+  // 前の上限（+3）を超える：Sランク3人・同じスタイル・近い階級の +22.5% で +4.5
+  assert.ok(Math.abs(with225 - base - 22.5 * config.seniors.fightPowerPerPercent) < 1e-9);
+  assert.ok(with225 - base > 3);
+  assert.ok(!('fightPowerCap' in config.seniors));
 });
 
 test('ドパゾーン中は試合力が +3 される', () => {
@@ -572,13 +574,12 @@ test('防衛戦の相手は、通算の防衛回数のぶん強くなる', () =>
   assert.strictEqual(b.value - a.value, 10 * config.fight.defenseOpponentPerCount);
 });
 
-test('接待・超接待では大きい試合の相手が弱くなり、ふつうの試合は変わらない', () => {
+test('接待では大きい試合の相手が弱くなり、ふつうの試合は変わらない', () => {
   const big = (m) =>
     Dopa.fight.opponentPower(Dopa.rng.create(1), { kindKey: 'titleDomestic', weightClass: 'feather', mode: mode(m) });
   const small = (m) => Dopa.fight.opponentPower(Dopa.rng.create(1), { kindKey: 'c4', weightClass: 'feather', mode: mode(m) });
-  assert.strictEqual(big('easy').parts.mode, mode('easy').opponentOffset);
   assert.strictEqual(big('veryEasy').parts.mode, mode('veryEasy').opponentOffset);
-  assert.strictEqual(small('easy').parts.mode, undefined);
+  assert.strictEqual(small('veryEasy').parts.mode, undefined);
 });
 
 test('勝率は試合力の差で決まり、差0で50%、+5で約85%', () => {
@@ -756,7 +757,7 @@ test('通常モードでは重傷がドクターストップになる', () => {
 // 年齢と劣化（T-111）
 // ---------------------------------------------------------------------------
 test('劣化の始まりがモードでずれる', () => {
-  for (const key of ['normal', 'easy', 'veryEasy']) {
+  for (const key of ['normal', 'veryEasy']) {
     const m = mode(key);
     assert.strictEqual(Dopa.aging.decline(m.declineStartAge - 1, m), null, key + ': 始まる前に劣化している');
     // 始まりの歳は練習の伸びが落ちるだけ（企画書の表の 26〜27 歳の行）
@@ -964,10 +965,17 @@ test('「ジムの看板」を持つ先輩はボーナスが上がる', () => {
   assert.ok(face > noPerk);
 });
 
-test('先輩3人の合計は +15% で止まる', () => {
+test('先輩3人の合計は相性をかけた和そのままで、15% を超えうる（M6 の T-603。D-142 (4)）', () => {
   const list = [seniorRecord({ id: 'a', rank: 'S' }), seniorRecord({ id: 'b', rank: 'S' }), seniorRecord({ id: 'c', rank: 'S' })];
-  assert.strictEqual(Dopa.senior.totalBonus('boxer', 'feather', list), config.seniors.totalCap);
+  const sum = list.reduce((a, s) => a + Dopa.senior.bonusOf('boxer', 'feather', s), 0);
+  const total = Dopa.senior.totalBonus('boxer', 'feather', list);
+  assert.ok(Math.abs(total - sum) < 1e-12);
+  assert.ok(total > 0.15, '合計が 15% を超えない: ' + total);
   assert.strictEqual(Dopa.senior.totalBonus('boxer', 'feather', []), 0);
+  // ジムの看板も合計に足す（上限なし）
+  const faces = list.map((s) => Object.assign({}, s, { perks: ['gymFace'] }));
+  assert.ok(Dopa.senior.totalBonus('boxer', 'feather', faces) > total);
+  assert.ok(!('totalCap' in config.seniors));
 });
 
 // ---------------------------------------------------------------------------

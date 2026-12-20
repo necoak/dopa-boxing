@@ -43,18 +43,18 @@
     const cfg = Dopa.config.seniors;
     const rank = s.rank || senior.rankOf(s);
     let bonus = cfg.bonusByRank[rank] !== undefined ? cfg.bonusByRank[rank] : cfg.bonusByRank.D;
-    // ジムの看板：先輩になったとき +2%（合計上限15%に含む）
+    // ジムの看板：先輩になったとき +2%（合計に足す）
     if ((s.perks || []).indexOf('gymFace') >= 0) {
       bonus += Dopa.util.find(Dopa.config.perks.rare, 'gymFace').effect.seniorBonus;
     }
     return bonus * senior.affinity(ownStyle, ownClass, s).rate;
   };
 
-  // 3人の合計（上限 +15%）
+  // 3人の合計（相性をかけた和そのまま。上限は M6 の T-603 で外した。D-142 (4)）
   senior.totalBonus = function (ownStyle, ownClass, list) {
     let sum = 0;
     for (const s of list || []) sum += senior.bonusOf(ownStyle, ownClass, s);
-    return Math.min(sum, Dopa.config.seniors.totalCap);
+    return sum;
   };
 
   // 画面に出すための1人分の形

@@ -66,7 +66,14 @@
 //   c. state は戻すものがない（state に項目を足していない）。titleChoice の勝率の目安（E1）の作りは Dopa.outlook.fightDiff に
 //      移したが、同じ式なので view.choices の値は変わらない（指紋で確かめる）
 
-const MODES = ['normal', 'easy', 'veryEasy'];
+//
+// T-603（M6。D-144）では、戻す道具を足さず、全部のシードの指紋を取り直した（tests/engine/additions.test.js・text-tables.test.js の
+// 行の末尾のコメントと、その上の段の説明）。段は (1) 怪我の note と config.injury.labels を消す → (2) モードを2つに →
+// (3) 先輩の上限を消す → (4) 素質の天井。シードの数（24・24）、比べる部分、上の toBefore* は変えていない
+
+// M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
+// seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
+const MODES = ['normal', 'veryEasy', 'veryEasy'];
 
 function fnv(text, h) {
   for (let i = 0; i < text.length; i += 1) {

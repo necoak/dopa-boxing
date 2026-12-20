@@ -17,7 +17,8 @@ const Dopa = loadEngine();
 const config = Dopa.config;
 const plain = (value) => structuredClone(value);
 const J = (value) => JSON.stringify(value);
-const MODES = ['normal', 'easy', 'veryEasy'];
+// M6 の T-603 でモードを通常と接待の2つにした（D-144 (8)。前は easy も回した）
+const MODES = ['normal', 'veryEasy'];
 
 // config.js の一部を書き換えたエンジンを別に読み込む（数や言葉を2か所に書いていないことを見る）
 function loadWith(replacements) {
@@ -70,7 +71,7 @@ function play(engine, seed, mode, onStep, saved) {
   return st;
 }
 
-// 3モード × シードで回す
+// 2モード × シードで回す
 function eachRun(count, fn) {
   for (const mode of MODES) for (let seed = 1; seed <= count; seed += 1) fn(seed, mode);
 }
@@ -203,7 +204,7 @@ test('E16：元の言葉（立場の名前、試合のなくなる怪我の重�
   });
 });
 
-test('E16：3モード×多数のシードで出た試合なしの理由（fightResult と view.condition.noFight）の全部に言葉がある', () => {
+test('E16：2モード×多数のシードで出た試合なしの理由（fightResult と view.condition.noFight）の全部に言葉がある', () => {
   const labels = config.career.noFightLabels;
   const seenResult = {};
   const seenCondition = {};
@@ -302,17 +303,16 @@ test('E18：config.injury.severity の label が「軽い怪我」「重い怪�
     { key: 'mid', label: '重い怪我', rate: 0.33, trainingRate: 0.5, noFight: true, rankDelta: -1 },
     { key: 'severe', label: 'ドクターストップ', rate: 0.04, retire: 'doctorStop' },
   ]);
-  // 部位の言い方（内部。画面に出さない）はそのまま
-  assert.deepStrictEqual(plain(config.injury.labels), { light: 'カット・打撲', mid: '拳・肋骨の骨折', severe: '目・頭部の怪我' });
-  // 重さの言い方に部位の言い方を含めない（D-053）
+  // 部位の言い方（config.injury.labels）は M6 の T-603 で鍵ごと消した（T-509 の2・3。docs/api.md 7節 M6-4）
+  assert.ok(!('labels' in config.injury), 'config.injury.labels が残っている');
+  // 重さの言い方に部位の語を含めない（D-053。もとの labels の語を \u で書く）
+  const partWords = ['\u30ab\u30c3\u30c8', '\u6253\u64b2', '\u62f3', '\u808b\u9aa8', '\u9aa8\u6298', '\u76ee', '\u982d\u90e8'];
   for (const row of config.injury.severity) {
-    for (const part of Object.values(config.injury.labels).join('・').split('・')) {
-      assert.ok(!row.label.includes(part.replace('の怪我', '')), row.label + ' に ' + part);
-    }
+    for (const part of partWords) assert.ok(!row.label.includes(part), row.label + ' に ' + part);
   }
 });
 
-test('E18：injury のイベント、injury の局面の view.current、view.condition.injury の label が新しい言葉。note は部位の言い方のまま', () => {
+test('E18：injury のイベント、injury の局面の view.current、view.condition.injury の label が新しい言葉。note はない（M6 の T-603 で消した）', () => {
   const labelOf = Object.fromEntries(config.injury.severity.map((r) => [r.key, r.label]));
   const seen = { event: {}, current: 0, condition: {} };
   eachRun(40, (seed, mode) => {
@@ -320,13 +320,14 @@ test('E18：injury のイベント、injury の局面の view.current、view.con
       for (const e of out.events) {
         if (e.type !== 'injury') continue;
         assert.strictEqual(e.label, labelOf[e.severity]);
-        assert.strictEqual(e.note, config.injury.labels[e.severity]);
+        assert.ok(!('note' in e), 'injury のイベントに note が残っている');
         seen.event[e.severity] = (seen.event[e.severity] || 0) + 1;
       }
       const v = Dopa.engine.view(out.state);
       if (v.phase === 'injury') {
         assert.strictEqual(v.current.label, labelOf[v.current.severity]);
         assert.strictEqual(v.current.label, '重い怪我');
+        assert.ok(!('note' in v.current), 'view.current に note が残っている');
         seen.current += 1;
       }
       if (v.condition.injury) {
