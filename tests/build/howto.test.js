@@ -28,6 +28,11 @@ function load() {
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
+// 傷病の言い方の決まった語（T-505。T-509 の下ごしらえ。D-135 (4)）：config.injury.labels に頼らずに見る語。
+// もとの config.injury.labels の3つの言い方と「骨折」「打撲」「肋骨」。自己テスト（src/ui/selftest-howto.js・selftest-injury.js）の
+// INJURY_WORDS と同じ6語（自己テストの側は dist に入るので文字コードで書いている。このファイルは dist に入らない）
+const INJURY_WORDS = ['カット・打撲', '拳・肋骨の骨折', '目・頭部の怪我', '骨折', '打撲', '肋骨'];
+
 // docs/backlog.md M2「画面の名前（22個）」の表と、M3「画面の名前（M3 で足すもの）」の表（T-305 の sim）の行（画面名と局面の欄）
 function screenTable() {
   const md = fs.readFileSync(path.join(ROOT, 'docs', 'backlog.md'), 'utf8');
@@ -162,6 +167,30 @@ test('T-217：接待・超接待の文（企画書14節）があり、傷病名�
   const text = allText(sections);
   const easy = C.modes.filter((m) => m.key !== 'normal').map((m) => m.label).join('・');
   assert.ok(text.includes(easy + 'は王座を獲りやすい代わりに、育つ選手は小粒になる'), '企画書14節の文がない');
-  for (const k of Object.keys(C.injury.labels)) assert.ok(!text.includes(C.injury.labels[k]), `傷病の言い方「${C.injury.labels[k]}」が出ている`);
+  const labels = C.injury.labels || {};
+  for (const k of Object.keys(labels)) assert.ok(!text.includes(labels[k]), `傷病の言い方「${labels[k]}」が出ている`);
+  for (const w of INJURY_WORDS) assert.ok(!text.includes(w), `傷病の言い方「${w}」が出ている`);
   for (const w of ['ライン', '試合力', '評価']) assert.ok(!text.includes(w), `「${w}」が出ている`);
+});
+
+// T-505（T-509 の下ごしらえ。D-135 (4)）：config.injury.labels がなくなっても（T-509 で消す）、遊び方の中身は作れて、
+// 決まった語（INJURY_WORDS）の検査は空にならない
+test('T-505：config.injury.labels がなくても遊び方の中身が作れ、傷病の言い方の決まった語が出ていない', () => {
+  const Dopa = load();
+  const C = JSON.parse(JSON.stringify(Dopa.config));
+  delete C.injury.labels;
+  const text = allText(Dopa.ui.howto.model(C));
+  assert.ok(INJURY_WORDS.length >= 6, '決まった語が空');
+  for (const w of INJURY_WORDS) assert.ok(!text.includes(w), `傷病の言い方「${w}」が出ている`);
+});
+
+// 自己テストの決まった語（文字コードで書いたもの）が、このファイルの INJURY_WORDS と同じ6語で、ふつうの文字を書いていない
+test('T-505：遊び方と怪我の知らせの自己テストの決まった語が INJURY_WORDS と同じで、文字コードで書いてある', () => {
+  for (const name of ['selftest-howto.js', 'selftest-injury.js']) {
+    const src = fs.readFileSync(path.join(UI_DIR, name), 'utf8');
+    const m = /const INJURY_WORDS = (\[[^\]]*\]);/.exec(src);
+    assert.ok(m, `${name} に INJURY_WORDS がない`);
+    assert.deepEqual(plain(vm.runInNewContext(m[1])), INJURY_WORDS, `${name} の決まった語`);
+    for (const w of INJURY_WORDS) assert.ok(!src.includes(w), `${name} に「${w}」をふつうの文字で書いている（dist の検査に当たる）`);
+  }
 });

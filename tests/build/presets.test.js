@@ -1416,10 +1416,11 @@ test('T-422 の見本：fight:rounds の元の試合は beforeFight と view で
 // T-423：practice の見本のうち、止まったリール（draft.stopped）で、その期の fightResult に beforeFight（E35）があるもの（帯が試合前の値を
 // 出す見本）がちょうどこの8つで、どれも試合の前と後で戦績が違う（基準画像で、帯が試合前の値だと見分けられる）。
 // シードや config が動いて見本の元の期が変わったら、ここで気づく。スピンの前の見本は前の期の試合のイベントが残っていても対象外
-test('T-423 の見本：practice の止まったリールで beforeFight を持つのは8つで、どれも試合の前と後で戦績が違う', () => {
+// T-505 で practice:dopa（試合のある期の止まったリール）を足して9つ
+test('T-423 の見本：practice の止まったリールで beforeFight を持つのは9つで、どれも試合の前と後で戦績が違う', () => {
   const Dopa = load();
   const P = Dopa.ui.presets;
-  const WANT = ['practice:stopped', 'practice:decline', 'practice:buried', 'practice:zone', 'practice:lottery', 'practice:spinning', 'practice:big-stop', 'practice:zone-in'];
+  const WANT = ['practice:stopped', 'practice:decline', 'practice:buried', 'practice:zone', 'practice:lottery', 'practice:spinning', 'practice:big-stop', 'practice:zone-in', 'practice:dopa'];
   const found = [];
   for (const { key, screen, preset } of P.list()) {
     if (screen !== 'practice') continue;
@@ -1642,4 +1643,27 @@ test('T-409 の見本：injury:stop-fade・honor:walk・protest:reveal・promote
   assert.deepEqual(plain(rs.draft), { fx: { stage: 'rise' } });
   assert.ok(has(rs, 'promoted', (ev) => ev.from === 'c' && ev.to === 'b'), 'きっかけ（C級 → B級の promoted）がある');
   assert.deepEqual(plain(view(rs)), plain(view(P.build('promote', null, { seed: SEED }))), 'promote（既定）と同じ昇格');
+});
+
+// T-505（D-133 (5)）：practice:dopa は、ドパ級（config.reel.tiers のいちばん上の格）の窓のある止まったリール。
+// 計測が出る期のプロで、ドパ級の伸びがある（伸びの行が見える）
+test('T-505 の見本：practice:dopa はドパ級の窓のある、計測が出る期のスピンの直後', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  assert.ok(P.list().some((x) => x.key === 'practice:dopa'), 'practice:dopa の書き付けがない');
+  const top = C.reel.tiers[C.reel.tiers.length - 1].key;
+  for (const longName of [false, true]) {
+    const b = P.build('practice', 'dopa', { seed: SEED, longName });
+    const v = Dopa.engine.view(b.state);
+    assert.equal(v.phase, 'term');
+    assert.deepEqual(plain(b.draft), { stopped: true }, 'スピンの直後（止まったリール）');
+    assert.notEqual(v.career.classKey, 'highschool', 'プロ');
+    const reels = b.events.filter((ev) => ev.type === 'reelStopped');
+    assert.equal(reels.length, C.abilityKeys.length, '7本とも止まっている');
+    assert.ok(reels.every((r) => r.metric && r.metric.text !== null), '計測が出る期');
+    const dopa = reels.filter((r) => r.tier === top);
+    assert.ok(dopa.length >= 1, 'ドパ級の窓がある');
+    assert.ok(dopa.every((r) => r.growth > 0 && r.metric.mark), 'ドパ級の窓に伸びと印がある');
+  }
 });

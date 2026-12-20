@@ -217,6 +217,67 @@
     return { ok: true, detail: count + '本・' + Object.keys(byTier).map((k) => k + '=' + byTier[k].split('/').slice(0, 4).join('')).join('、') };
   }, { screen: 'practice' });
 
+  // 伸びの行とグローブ（T-505。M4 からの見た目の仕上げの1）：特大以上の窓（config.reel.hugeTierFrom から上の格）で、
+  // 伸びの行（data-growth と印）が、見えているグローブ（左右の列の1つずつ）に重ならない（0.5px までは重なりと数えない）
+  ui.registerSelfTest('練習：特大以上の窓で、伸びの行が左右のグローブにかからない（T-505）', function (ctx) {
+    const tiers = Dopa.config.reel.tiers.map((t) => t.key);
+    const from = tiers.indexOf(Dopa.config.reel.hugeTierFrom);
+    if (from < 0) return 'config.reel.hugeTierFrom が config.reel.tiers にありません';
+    const shown = [];
+    for (const n of ctx.root.querySelectorAll('[data-reels] .pr-reel[data-tier]')) {
+      const tier = n.getAttribute('data-tier');
+      if (tiers.indexOf(tier) < from) continue;
+      const growth = q(n, '.pr-growth');
+      if (!growth) return n.getAttribute('data-ability') + '（' + tier + '）に伸びの行がありません';
+      const g = growth.getBoundingClientRect();
+      let gloves = 0;
+      let gap = Infinity;
+      for (const glove of n.querySelectorAll('[data-reel-art] .pr-art-glove')) {
+        if (!artVisible(glove)) continue;
+        gloves++;
+        const b = glove.getBoundingClientRect();
+        const ix = Math.min(b.right, g.right) - Math.max(b.left, g.left);
+        const iy = Math.min(b.bottom, g.bottom) - Math.max(b.top, g.top);
+        if (ix > 0.5 && iy > 0.5) {
+          return n.getAttribute('data-ability') + '（' + tier + '）の伸びの行「' + text(growth) + '」がグローブ（' + glove.getAttribute('data-art-glove') + '）に ' + ix.toFixed(1) + 'px かかっています';
+        }
+        if (iy > 0.5) gap = Math.min(gap, -ix);
+      }
+      if (!gloves) return n.getAttribute('data-ability') + '（' + tier + '）のグローブが見えていません';
+      shown.push(tier + '「' + text(growth) + '」' + (gap === Infinity ? '' : 'すき間' + gap.toFixed(1) + 'px'));
+    }
+    return { ok: true, detail: shown.length ? shown.join('、') : '特大以上の窓なし' };
+  }, { screen: 'practice' });
+
+  // 見本 practice:dopa（T-505。D-133 (5)）：ドパ級（config.reel.tiers のいちばん上の格）の窓があり、その窓の絵
+  // （グローブ・炎・上の角の星）と伸びの行（reelStopped の growth と印）が見えている
+  ui.registerSelfTest('練習：見本 dopa はドパ級の窓の絵と伸びの行が見える（T-505）', function (ctx) {
+    if (!ctx.params || ctx.params.preset !== 'dopa') return { ok: true, detail: '見本 dopa ではない' };
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const top = Dopa.config.reel.tiers[Dopa.config.reel.tiers.length - 1].key;
+    const evs = reelEvents(data);
+    const want = Object.keys(evs).filter((k) => evs[k].tier === top);
+    if (!want.length) return 'イベントにドパ級のリールがありません';
+    const shown = [];
+    for (const key of want) {
+      const n = q(ctx.root, '[data-reels] .pr-reel[data-ability="' + key + '"]');
+      if (!n || n.getAttribute('data-tier') !== top) return key + ' がドパ級の窓になっていません';
+      const art = q(n, '[data-reel-art]');
+      if (!art) return key + ' に絵がありません';
+      const gloves = Array.prototype.filter.call(art.querySelectorAll('.pr-art-glove'), artVisible).length;
+      const stars = Array.prototype.filter.call(art.querySelectorAll('[data-art-part="stars"] .pr-art-star'), artVisible).length;
+      if (!gloves || !stars || !artVisible(q(art, '[data-art-part="flames"]'))) return key + ' のドパ級の絵（グローブ ' + gloves + '・星 ' + stars + '・炎）が見えていません';
+      const growth = q(n, '.pr-growth');
+      const r = growth ? growth.getBoundingClientRect() : null;
+      if (!r || r.width < 1 || r.height < 1) return key + ' の伸びの行が見えていません';
+      const line = '+' + String(Number(Number(evs[key].growth).toFixed(1))) + (evs[key].metric && evs[key].metric.mark ? evs[key].metric.mark : '');
+      if (text(growth).replace(/\s/g, '') !== line) return key + ' の伸びの行が「' + text(growth) + '」（イベントは「' + line + '」）';
+      shown.push(key + '「' + text(growth) + '」グローブ' + gloves + '・星' + stars);
+    }
+    return { ok: true, detail: shown.join('、') };
+  }, { screen: 'practice' });
+
   // 指標名の折れ（T-406。持ち越しの2）：指標名（data-metric-label）は語のまとまりの箱（data-phrase）に分かれ、箱をつなぐと
   // 指標名のまま。どの箱も1行に収まり（語の途中で折れない）、欄の高さからはみ出さない（2行まで）
   function lineCount(node) {

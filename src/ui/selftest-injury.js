@@ -9,6 +9,19 @@
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
 
+  // 傷病の言い方の決まった語（T-505。T-509 の下ごしらえ。D-135 (4)）：config.injury.labels に頼らずに見る語。
+  // もとの config.injury.labels の3つの言い方と、骨と打ち身と胸の骨の3語（tests/build/howto.test.js の INJURY_WORDS と同じ6語）。
+  // 自己テストは検査用の1枚（dist/index.test.html）に入り、tools/check.mjs の傷病名の検査がかかるので、文字コード（\u）で書く
+  // （tools/check.mjs の INJURY_NAMES の上のコメントと同じ決まり）
+  const INJURY_WORDS = [
+    '\u30ab\u30c3\u30c8\u30fb\u6253\u64b2',
+    '\u62f3\u30fb\u808b\u9aa8\u306e\u9aa8\u6298',
+    '\u76ee\u30fb\u982d\u90e8\u306e\u602a\u6211',
+    '\u9aa8\u6298',
+    '\u6253\u64b2',
+    '\u808b\u9aa8',
+  ];
+
   function text(node) {
     return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
   }
@@ -77,6 +90,7 @@
     const all = text(ctx.root);
     const labels = Dopa.config.injury.labels || {};
     for (const k of Object.keys(labels)) if (labels[k] && all.indexOf(labels[k]) >= 0) return '部位の言い方「' + labels[k] + '」が出ています';
+    for (const w of INJURY_WORDS) if (all.indexOf(w) >= 0) return '傷病の言い方「' + w + '」が出ています';
     if (s.hurt.note && all.indexOf(s.hurt.note) >= 0) return '部位の言い方（note）が出ています';
     return { ok: true, detail: s.form + '「' + text(node) + '」' };
   }, { screen: 'injury' });

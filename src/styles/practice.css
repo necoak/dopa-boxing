@@ -468,6 +468,28 @@
     repeating-conic-gradient(from 0deg at 50% 55%, rgba(244, 193, 74, 0.32) 0deg 10deg, rgba(244, 193, 74, 0) 10deg 20deg);
 }
 
+/* 特大・超特大・ドパ級の伸びの行とグローブ（T-505。M4 からの見た目の仕上げの1）：伸びの行（「+13.9！！」）の両端が
+   左右のグローブの列にかからないようにする。グローブの列を窓の端に寄せて少し細くし（数と色と並びは今のまま）、
+   伸びの行の「！」の字の間を詰める（「！」は全角で字の左右が空いている）。幅320は窓が細いので、グローブをもう一段細くする。
+   自己テスト（src/ui/selftest-practice.js）が、見えているグローブと伸びの行が重ならないことを確かめる */
+.pr-reel[data-tier="huge"] .pr-art-gloves,
+.pr-reel[data-tier="superHuge"] .pr-art-gloves,
+.pr-reel[data-tier="dopa"] .pr-art-gloves { width: 10px; height: 36.25px; }
+.pr-reel[data-tier="huge"] .pr-art-left,
+.pr-reel[data-tier="superHuge"] .pr-art-left,
+.pr-reel[data-tier="dopa"] .pr-art-left { left: 0; }
+.pr-reel[data-tier="huge"] .pr-art-right,
+.pr-reel[data-tier="superHuge"] .pr-art-right,
+.pr-reel[data-tier="dopa"] .pr-art-right { right: 0; }
+.pr-reel[data-tier="huge"] .pr-mark,
+.pr-reel[data-tier="superHuge"] .pr-mark,
+.pr-reel[data-tier="dopa"] .pr-mark { letter-spacing: -0.35em; }
+@media (max-width: 340px) {
+  .pr-reel[data-tier="huge"] .pr-art-gloves,
+  .pr-reel[data-tier="superHuge"] .pr-art-gloves,
+  .pr-reel[data-tier="dopa"] .pr-art-gloves { width: 8px; height: 29px; }
+}
+
 /* 光の筋と炎の上の文字：縁取りの影で読めるようにする */
 .pr-reel[data-tier="huge"] .pr-metric-label,
 .pr-reel[data-tier="huge"] .pr-metric,
