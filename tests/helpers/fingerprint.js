@@ -48,6 +48,15 @@
 // 乱数を引かず、state・view・操作の数とほかのイベントは変えない（戻すものはない）：
 //   a. fightResult から beforeFight を除く（アマの大会と試合のない期の fightResult には、もとから入っていない）
 
+//
+// T-501（バランス調整。PO の決定 D-135 (1)、D-136 (1)）では、戻す道具を足さず、変わったシードだけ指紋を取り直した
+// （tests/engine/additions.test.js・text-tables.test.js の行の末尾のコメントに前の値と原因）。4つの変更
+// （(a) 王座を持っていれば防衛戦、(b) 防衛戦の引き分けは王座を守り防衛1回に数える、(c) config.career.titleChoiceEvery 2→4、
+// (d) 国内王座戦の相手 73→74・接待の opponentOffset −4→−3）は、試合の種類・勝ち負け・titleChoice の出る期を変え、
+// そのあとの乱数の引き方・イベント・操作の数が一通りに決まらないので、足す前の形に戻せない（「乱数の位置と操作の数が同じ」も
+// (c) で操作の数が変わるので確かめられない。T-227 のシード11 と同じ扱い）。シードの数（24・24）、比べる部分
+// （イベントと乱数の位置 / state / view / 操作の数）、上の toBefore* は変えていない
+
 const MODES = ['normal', 'easy', 'veryEasy'];
 
 function fnv(text, h) {

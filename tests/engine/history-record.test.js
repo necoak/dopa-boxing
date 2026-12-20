@@ -182,6 +182,29 @@ test('E27：記録の行は写しで、記録を書き換えても state が変�
   assert.strictEqual(J(end), before);
 });
 
+test('T-501：記録の gymHistory・inherited も行まで写しで、中身は state と同じ。記録の行を書き換えても state が変わらない（D-088）', () => {
+  const rows = { gymHistory: 0, inherited: 0 };
+  // 継承（inherited）は先輩を選んだプレイにしか出ないので、先輩を選ぶ通しプレイも足す
+  const SAVED = fp.makeSaved(Dopa, 6, 9000).saved;
+  const withSeniors = [];
+  for (let seed = 1; seed <= 120; seed += 1) withSeniors.push({ seed: 's' + seed, end: fp.playNoBack(Dopa, seed, SAVED) });
+  for (const { seed, end } of ENDS.concat(withSeniors)) {
+    const rec = Dopa.save.toRecord(end);
+    if (!rec) continue;
+    const pairs = { gymHistory: end.gym.history, inherited: end.history.inherited };
+    for (const name of Object.keys(pairs)) {
+      assert.strictEqual(J(rec[name]), J(pairs[name]), 'seed=' + seed + ' ' + name);
+      assert.notStrictEqual(rec[name], pairs[name], 'seed=' + seed + ' ' + name + ' の並びが同じオブジェクト');
+      rec[name].forEach((row, i) => assert.notStrictEqual(row, pairs[name][i], 'seed=' + seed + ' ' + name + '[' + i + '] が同じオブジェクト'));
+      rows[name] += rec[name].length;
+    }
+    const before = J(end);
+    for (const row of rec.gymHistory.concat(rec.inherited)) row.term = -1;
+    assert.strictEqual(J(end), before, 'seed=' + seed);
+  }
+  assert.ok(rows.gymHistory > 0 && rows.inherited > 0, J(rows));
+});
+
 test('E27：保存の往復（serialize → parse）で、3つの項目と termLabel も含めて同じ記録に戻る。形の版は 1 のまま', () => {
   const records = ENDS.map((x) => Dopa.save.toRecord(x.end)).filter(Boolean);
   const text = Dopa.save.serialize(records);

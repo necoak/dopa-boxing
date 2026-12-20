@@ -31,7 +31,9 @@
       growthType: state.boxer.growthType,
       genius: state.boxer.genius,
       gym: state.gym.key,
-      gymHistory: state.gym.history.slice(),
+      // gymHistory・inherited は行も写す（T-501。dev-engine の表の1。D-088。前は .slice() の浅い写しで、
+      // 記録の行が state の行と同じオブジェクトだった）。中身（JSON）は前と同じ
+      gymHistory: state.gym.history.map((row) => Object.assign({}, row)),
       weightClass: state.boxer.weightClass,
       classHistory: state.boxer.classHistory.slice(),
       mode: state.mode,
@@ -51,7 +53,7 @@
       refusals: state.career.refusals,
       titles: Dopa.record.titles(state, state.records).map((t) => t.key),
       seniors: state.seniors.map((s) => s.id),
-      inherited: state.history.inherited.slice(),
+      inherited: state.history.inherited.map((row) => Object.assign({}, row)),
     };
     // 先輩としての評価ランク（企画書「成長ボーナス」）
     base.rank = Dopa.senior.rankOf(base);

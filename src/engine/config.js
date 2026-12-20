@@ -504,8 +504,10 @@
       { key: 'a10', label: '10回戦', opponent: 58, rounds: 10, growth: 1.5, opponentLabel: '相手' },
       { key: 'rankingBout', label: 'ランキング戦', opponent: 65, rounds: 10, growth: 1.6, big: true, opponentLabel: '相手' },
       // opponent は T-117 で上げた。国内は I1（25〜35%）、環太平洋と世界は I10
-      // （世界王座が10万人で5〜200人）に合わせるため
-      { key: 'titleDomestic', label: '国内王座戦', opponent: 73, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+      // （世界王座が10万人で5〜200人）に合わせるため。
+      // titleDomestic は T-501 で 73 から 74 にした（PO の決定 D-135 (1)(d)）。73 では I1 が 34.7%（上限35%）で、
+      // 別のシードの組で 35.77% の不合格が出た（T-511）。74 で 33.7%
+      { key: 'titleDomestic', label: '国内王座戦', opponent: 74, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
       { key: 'titlePacific', label: '環太平洋王座戦', opponent: 92, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
       { key: 'titleWorld', label: '世界王座戦', opponent: 114, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
       // 基準はその王座の値
@@ -769,8 +771,10 @@
     },
     // 王座を持っている間、王座を持って終えた期の数（career.titleTerms）で何期ごとに
     // 選択（防衛／返上して上へ／階級／勇退）を出し直すか（D-056。防衛の回数ではなく期の数で数える）。
-    // 0 なら出し直さない。毎期は聞かない（企画書 V2）が、0 にすると道が閉じる
-    titleChoiceEvery: 2,
+    // 0 なら出し直さない。毎期は聞かない（企画書 V2）が、0 にすると道が閉じる。
+    // T-501 で 2 から 4 にした（PO の決定 D-135 (1)(c)）。2 だと初めての王座で獲った期と次の期に続けて出て
+    // （王座経験者の 93.7%）、聞く回数が多かった。4 で 9.7%（T-511 の測り）。不変条件は変わらない
+    titleChoiceEvery: 4,
     // 勇退の条件（どちらかを満たす）
     honorableRetire: { minAge: 28, minDefenses: 3 },
     // トレーナーからの引退勧告（企画書「トレーナーからの引退勧告」）
@@ -867,7 +871,9 @@
       zoneRate: 0.20,
       growthRate: 0.95, // T-117 で 0.8 から上げた。小粒さは能力の上限（85）で作る
       abilityCap: 85,
-      opponentOffset: -4,
+      // T-501 で −4 から −3 にした（PO の決定 D-135 (1)(d)）。−4 では I2 の接待の王座獲得率が 73.3%（上限75%）で、
+      // 別のシードの組で 76.40% の不合格が出た（T-511）。−3（と国内王座戦の相手 74）で 69.8%
+      opponentOffset: -3,
       injuryRate: 0.7,
       severeInjury: true,
       proTestTotal: 24, // T-117 で 34 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）

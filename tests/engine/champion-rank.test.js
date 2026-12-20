@@ -5,8 +5,10 @@
 // 王者の順位は画面に出さない内部の値（state.career.rankPos）。王座を持っている間は、重い怪我でも防衛戦の結果でも
 // 動かない。王座を持っていない選手の重い怪我（10位より上で1つ下がる、10位で動かない、ランカーでない）は前のまま
 // （tests/engine/fight-words.test.js の E25 のテストも見る）。
-// 王座を持ったまま王座の懸からない試合（rankingBout）を戦うことがあり（勧告を断ったときなど。9 (1)。M5 で直す）、
-// その試合の結果では順位が動く。下のテストはそれを除いて測る。
+// T-501（PO の決定 D-135 (1)(a)）から、王座を持っている期のプロの試合はいつも防衛戦（Dopa.career.fightKindFor が
+// state.career.title だけを見る）。前は王座を持ったまま王座の懸からない試合（rankingBout）を戦う道があり
+// （勧告を断ったときなど。M2 の「PO の判断が要ること」の9 (1)）、その試合の結果では順位が動いたので、
+// 下のテストはそれを除いて測っていた。T-501 で、その道がないことを確かめる形に書き直した。
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -19,7 +21,7 @@ const MODES = ['normal', 'easy', 'veryEasy'];
 const { top } = config.career.ranking;
 
 // 通しプレイ（back と、まれな quit 以外は無作為）。王座を持ったら、たいてい防衛を選び、ときどき上に挑む。
-// 勧告はシードの半分で断る（王座を持ったまま rankingBout を戦う道も通る）。再受験は聞かれたら受ける。
+// 勧告はシードの半分で断る（T-501 の前に王座を持ったまま rankingBout を戦った道も通る）。再受験は聞かれたら受ける。
 function play(seed, mode, onStep) {
   const pick = Dopa.rng.create((seed * 2246822519 + 7) >>> 0);
   const refuse = seed % 2 === 1;
@@ -134,8 +136,10 @@ test('T-227：防衛戦の全部で、fightResult の rankDelta が 0、rankAfte
     seen[outcome] += 1;
     if (row.before.career.rankPos !== top) seen.notTop += 1;
     const lost = row.events.some((e) => e.type === 'titleLost');
-    // 勝てば王座を守り、負ければ失う。ドローは前から王座を失う形（engine.js の防衛戦の else。T-227 では変えない）
+    // 勝てば王座を守り、負ければ失う。ドローは T-227 のときは王座を失う形だったが、T-501（D-135 (1)(b)）から王座を守る
+    // （tests/engine/balance-rules.test.js の (b) でくわしく見る）
     if (outcome === 'win') assert.strictEqual(lost, false, row.where + ' 勝って王座を失った');
+    if (outcome === 'draw') assert.strictEqual(lost, false, row.where + ' 引き分けで王座を失った');
     if (outcome === 'loss') assert.strictEqual(lost, true, row.where + ' 負けて王座を守った');
     if (lost) {
       assert.strictEqual(row.state.career.title, null, row.where);
@@ -148,29 +152,34 @@ test('T-227：防衛戦の全部で、fightResult の rankDelta が 0、rankAfte
   assert.ok(seen.win > 0 && seen.loss > 0, J(seen));
 });
 
-test('T-227：同じ王座を持ち続けた操作では、内部の順位が動くのは王座の懸からない試合（rankingBout）の結果だけ', () => {
+test('T-227・T-501：同じ王座を持ち続けた操作では、試合はいつも防衛戦で、内部の順位が動かない', () => {
   const s = scan();
-  let bouts = 0;
+  let fights = 0;
+  let notChosen = 0;
   for (const row of s.titledSteps) {
     const moved = row.before.career.rankPos - row.state.career.rankPos;
-    if (row.started && row.started.kind === 'rankingBout') {
-      assert.strictEqual(moved, row.fr.rankDelta, row.where + ' rankingBout の分');
-      bouts += 1;
-    } else {
-      assert.strictEqual(moved, 0, row.where + ' 王座を持っている間に順位が動いた');
+    assert.strictEqual(moved, 0, row.where + ' 王座を持っている間に順位が動いた');
+    if (row.started) {
+      // T-501 の前は、titleChoice を通らず defendChosen が false の期（30歳を過ぎた王者への勧告を断った次の期など）に
+      // rankingBout を戦っていた
+      assert.strictEqual(row.started.kind, 'defense', row.where + ' 王座を持っている期の試合が防衛戦でない');
+      fights += 1;
+      if (!row.before.career.defendChosen) notChosen += 1;
     }
   }
   assert.ok(s.titledSteps.length > 1000, '王座を持った操作が少ない: ' + s.titledSteps.length);
-  // 勧告を断る道で、王座を持ったまま rankingBout を戦う場合も通っている（9 (1)。M5 で直す）
-  assert.ok(bouts > 0, '王座を持ったまま rankingBout を戦う場合が出ていない');
+  assert.ok(fights > 500, '王座を持ったままの試合が少ない: ' + fights);
+  // defendChosen が false のまま試合を迎える道（T-501 の前に rankingBout になった道）も通っている
+  assert.ok(notChosen > 0, 'defendChosen が false のまま王座を持って試合をする場合が出ていない');
 });
 
-test('T-227：王座を持ったまま rankingBout を戦わなかったプレイでは、rankHistory の王座のある行はどれも1位（結果カードに王者の「2位」が入らない）', () => {
+test('T-227・T-501：どのプレイでも王座を持ったまま rankingBout を戦わず、rankHistory の王座のある行はどれも1位（結果カードに王者の「2位」が入らない）', () => {
   const s = scan();
   let rows = 0;
   let plays = 0;
   for (const { where, end, titledBout } of s.ends) {
-    if (titledBout) continue;
+    // T-501 の前は、王座を持ったまま rankingBout を戦ったプレイを除いて測っていた（その道で1位以外がありえた）
+    assert.strictEqual(titledBout, false, where + ' 王座を持ったまま rankingBout を戦った');
     const titled = end.career.rankHistory.filter((r) => r.title);
     if (titled.length) plays += 1;
     for (const r of titled) {

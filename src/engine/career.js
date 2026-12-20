@@ -89,7 +89,11 @@
   career.fightKindFor = function (st) {
     if (st.career.classKey === 'highschool') return 'amaLocal'; // アマはトーナメント（Dopa.fight.amateurTournament）
     if (st.career.nextFight) return st.career.nextFight;
-    if (st.career.title && st.career.defendChosen) return 'defense';
+    // 王座を持っていれば防衛戦（T-501。PO の決定 D-135 (1)(a)）。前は `st.career.title && st.career.defendChosen` で、
+    // 王座を獲った期に30歳を過ぎた王者への勧告が出て titleChoice が積まれず、勧告を断ると defendChosen が false のまま
+    // 王座の懸からない試合（rankingBout）を戦う道があった（docs/api.md 4節のずれ）。defendChosen は state に残すが、
+    // 試合の種類には効かない
+    if (st.career.title) return 'defense';
     if (st.career.ranked) return 'rankingBout';
     return career.classDef(st.career.classKey).fight;
   };

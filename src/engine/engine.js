@@ -891,7 +891,9 @@
         c.targetTitle = titleKey;
       }
     } else if (kindKey === 'defense') {
-      if (outcome.won) {
+      // 引き分けも王座を守り、防衛1回に数える（T-501。PO の決定 D-135 (1)(b)）。前は `outcome.won` で、
+      // 防衛戦の引き分けは負けと同じく王座を失っていた（D-076 (2)）
+      if (!outcome.lost) {
         c.defenses += 1;
         events.push({
           type: 'titleDefended',
@@ -1074,7 +1076,8 @@
       // 満たしたとき、そして王座を持ったまま config.career.titleChoiceEvery 期が過ぎたとき。
       // 最後のひとつがないと、「防衛戦に出る」を選んだあと、勇退・返上して上へ・階級変更の
       // 道が二度と開かない（QA の差し戻し、PO 判断 2026-12-08）。
-      // 防衛の回数ではなく期の数で数えるのは、引き分けが続くと回数が増えないため
+      // 防衛の回数ではなく期の数で数える（D-056）。T-501 から防衛戦の引き分けも防衛1回に数えるが、
+      // 試合のない期（怪我など）では回数が増えないので、期の数で数えるのは変えない
       const every = config.career.titleChoiceEvery;
       c.titleTerms = (c.titleTerms || 0) + 1;
       const bucket = every > 0 ? Math.floor(c.titleTerms / every) : 0;
