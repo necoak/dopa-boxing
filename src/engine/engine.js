@@ -500,6 +500,9 @@
     const stage = Dopa.career.stageOf(st);
     const metricStage = Dopa.career.metricStageOf(st);
     const gymDef = Dopa.gym.get(st.gym.key);
+    // E38（docs/api.md 7節。T-512）：プロの試合に懸かるもの。練習で能力が伸びる前の state から作るので、
+    // スピンの直前の view.nextFight の stakes・big と同じになる。乱数を引かず、state を変えない
+    const stakesBefore = st.career.classKey !== 'highschool' ? Dopa.outlook.stakes(st, mode) : null;
     st.spins += 1;
     // 画面が「前の期からの差」を描けるように、スピンの前の能力を控える（docs/api.md 7節）
     st.prevAbilities = u().clone(st.abilities);
@@ -575,7 +578,7 @@
     if (stage === 'highschool' && !st.career.retake) {
       runAmateur(st, events, rng, mode);
     } else if (!noFightReason) {
-      fightResultKey = runProFight(st, events, rng, mode);
+      fightResultKey = runProFight(st, events, rng, mode, stakesBefore || []);
     } else {
       st.career.noWinTerms += 1;
       events.push({ type: 'fightResult', result: 'noFight', reason: noFightReason });
@@ -734,7 +737,7 @@
     };
   }
 
-  function runProFight(st, events, rng, mode) {
+  function runProFight(st, events, rng, mode, stakes) {
     const config = cfg();
     // E35：試合の前の帯の値（state を変える前、乱数を引く前に取る）
     const beforeFight = beforeFightOf(st);
@@ -778,6 +781,9 @@
         styleLabel: opponent.styleLabel,
         strength: strengthLabel(own.value - opponent.power),
       },
+      // E38（T-512）：その試合に懸かるものと大一番か。いちばん後ろに足す。state.history.fights と保存の記録には足さない
+      stakes: u().clone(stakes),
+      big: Dopa.outlook.isBig(stakes),
     });
 
     const outcome = Dopa.fight.resolve(rng, {
@@ -1558,6 +1564,12 @@
       view.progress = Dopa.career.progress(st);
     }
     view.choices = buildChoices(st);
+    // M5 で足したもの（docs/api.md 7節 E36・E37・E39・E40。T-512）。乱数を引かず、state を変えない
+    const mode = modeOf(st);
+    view.goal = Dopa.outlook.goal(st, mode);
+    view.nextFight = Dopa.outlook.nextFight(st, mode, view.condition);
+    view.danger = Dopa.outlook.danger(st, mode, view.condition);
+    view.recap = Dopa.outlook.recap(st, mode);
     return view;
   };
 
@@ -1608,33 +1620,10 @@
   // E1（docs/api.md 7節）。王座を獲ったあとの選択に出す勝率の目安。乱数を引かない。
   // 自分：ゾーンと相手のスタイルの相性を入れない。相手：本番の試合の式からゆらぎだけを除く
   function titleOutlook(st, kindKey) {
-    const config = cfg();
-    const c = st.career;
-    const kind = Dopa.fight.kind(kindKey);
-    const own = Dopa.fight.ownPower({
-      abilities: st.abilities,
-      style: st.boxer.style,
-      perks: st.perks,
-      seniorBonus: st.seniorBonus,
-      zoneActive: false,
-      shift: st.boxer.shift,
-      rounds: kind.rounds,
-      big: true,
-    }).value;
-    const opp = Dopa.fight.opponentBasePower({
-      kindKey,
-      weightClass: st.boxer.weightClass,
-      titleKey: kindKey === 'defense' ? c.title : titleKeyOfFight(kindKey),
-      defenses: c.defenses,
-      ranked: c.ranked,
-      rankPos: c.rankPos,
-      gymRank: st.gym.rank,
-      shift: st.boxer.shift,
-      mode: modeOf(st),
-    }).value;
-    const diff = own - opp;
+    // 勝率の作りは Dopa.outlook.fightDiff（T-512 で、ピンチの defenseHard と同じ作りにするため移した。値は変えていない）
+    const diff = Dopa.outlook.fightDiff(st, kindKey, modeOf(st));
     return {
-      chance: u().round(u().logistic(diff, config.fight.logisticScale), 3),
+      chance: Dopa.outlook.winChance(diff),
       strength: strengthLabel(diff),
     };
   }

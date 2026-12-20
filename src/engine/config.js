@@ -943,6 +943,101 @@
   };
 
   // =========================================================================
+  // 目標・次の試合・ピンチ・前の期のまとめ（docs/api.md 7節 E36〜E40。T-512。D-138〜D-140）
+  // =========================================================================
+  // 画面が「いま何を目指しているか」「次の試合に何が懸かるか」「危ない状態」「前の期に起きたこと」を、
+  // ルールを持たずに描けるように、エンジンが view に出す値の言葉としきい値。言葉は docs/api.md E36〜E40 の表のもの
+  // （PM が決めた。暫定。PO が変えてよい）。{…} はエンジンが値を入れる所。級・王座・試合の結果・重さの言い方は
+  // 今の config の label から引き、ここに書かない。評価の点数と基準は、どの言葉にもしきい値にも入れない（企画書 U9。D-140 (1)）
+  const outlook = {
+    // E36 view.goal の label（目標の言い方）。{class} は次の級の label、{n} は ranking.challengeFrom、{title} は王座の label
+    goalLabels: {
+      proTest: 'プロテスト',
+      promote: '{class}に昇格',
+      ranked: '国内ランカー入り',
+      challengeZone: '挑戦圏（{n}位以内）',
+      challenge: '王座挑戦の声',
+      titleFight: '{title}を獲る',
+      moveUp: '{title}へ',
+      defend: '防衛を重ねる',
+    },
+    // E36 goal.steps の kind ごとの単位（距離の数のあとに画面が付ける字。つなぎの「あと」は画面が持つ。D-100 (8) と同じ扱い）。
+    // terms は goal.termsLeft・deadline.termsLeft・nextChoiceIn に付ける
+    stepUnits: { wins: '勝', koWins: 'KO', noLoss: '戦', rank: '位', terms: '期' },
+    // E36 goal.ladder の短い言い方。級は career.classes の label の括弧の前、ランカー・挑戦圏は ranking.stages、
+    // 国内王座は titles の label から作る（下で足す）。環太平洋・世界は王座の label を短くした言い方で、ここにだけ置く
+    ladderLabels: { highschool: '高校', pacific: '環太平洋', world: '世界' },
+    // E37・E38 の stakes の label。{n} は通算の防衛の回数、{class} は昇格先の級の label。
+    // promoteKo・challengeZoneKo は koOnly が真のときの言い方
+    stakeLabels: {
+      title: '勝てば王者',
+      defense: '勝てば{n}度目の防衛',
+      promote: '勝てば{class}に昇格',
+      promoteKo: 'KOで勝てば{class}に昇格',
+      ranked: '勝てばランカー入り',
+      challengeZone: '勝てば挑戦圏',
+      challengeZoneKo: 'KOで勝てば挑戦圏',
+      adviceRisk: '負けると引退勧告のおそれ',
+    },
+    // 大一番（E37・E38 の big）にする懸かるもの
+    bigStakes: ['title', 'promote', 'ranked'],
+    // 大一番の札の言葉
+    bigLabel: '大一番',
+    // E38：大一番に負けた（勝てなかった）ときの言葉「{懸かったもの}ならず」
+    missed: { title: '王座ならず', promote: '昇格ならず', ranked: 'ランカー入りならず' },
+    // E39 view.danger の label。{age} は勧告の年齢、{n} は期の数・回数・下がった総合
+    dangerLabels: {
+      adviceOnLoss: '次に負けると引退勧告のおそれ',
+      deadline: '王座のないまま{age}歳になると引退勧告 あと{n}期',
+      deadlineNow: '毎期、引退勧告が来る',
+      refusals: '勧告をあと{n}回断るとジムを離れる',
+      hopeless: '挑戦の見込みが細い',
+      declining: 'ピークから総合が{n}下がった',
+      defenseHard: '防衛が苦しくなってきた',
+      injuryRisk: '怪我をしやすい状態',
+    },
+    // ピンチの札の言葉（danger.level が pinch のとき）
+    pinchLabel: 'ピンチ',
+    // deadline：勧告の年齢まで「あと何期」から warn にするか、pinch にするか（termsLeft がこの値以下）
+    deadlineWarnTerms: 4,
+    deadlinePinchTerms: 1,
+    // refusals：断れる残りの回数がこの値以下で pinch（ほかは warn）
+    refusalsPinchLeft: 1,
+    // defenseHard：次の防衛戦の勝率の目安（E1 の defend の chance と同じ作り）がこの値未満で warn
+    defenseHardRate: 0.5,
+    // declining：総合がピークからこの値以上下がったら warn（勧告の条件4 の dropFromPeak は 15）
+    declineWarn: 5,
+    // injuryRisk：その期の怪我の確率（Dopa.injury.chance の練習と、試合のある期は試合〔結果の倍率は入れない〕を
+    // 合わせた「どちらかで怪我をする」確率）がこの値以上で warn。確率の数・重さの言い方・部位は view に入れない。
+    // T-512 で、3モード×各1000人の主ボタン相当の通し（局面 term の期 94971）で値の分布を測り、上位およそ2割で立つ値にした
+    // （3モードを合わせた80%点が 0.0698。0.07 で立つ期は全体の19.9%、モード別は通常44.1%・接待20.9%・超接待2.3%）
+    injuryRiskAt: 0.07,
+    // E40 view.recap の見出し「{期の呼び方}のまとめ」と、いちばん伸びた能力の数
+    recapTitle: '{term}のまとめ',
+    recapTop: 2,
+    // E40 recap.events の label。{class} は昇格先の級の label、{title} は王座の label。
+    // injury は重さの言い方（injury.severity の label）、zone はドパゾーンの言い方（growthExtras）から引く（下で足す）
+    recapEvents: {
+      promoted: '{class}に昇格',
+      ranked: 'ランカー入り',
+      challenge: '王座挑戦の声',
+      titleWon: '{title}を獲った',
+      titleDefended: '{title}を防衛',
+      titleLost: '{title}を失った',
+      declined: '劣化',
+    },
+  };
+
+  // 道のりの短い言い方のうち、今の config の言葉から作れるもの（言葉を2か所に書かない）
+  (function () {
+    for (const c of career.classes) outlook.ladderLabels[c.key] = c.label.split('（')[0];
+    outlook.ladderLabels.ranked = career.ranking.stages[1];
+    outlook.ladderLabels.challenge = career.ranking.stages[2];
+    outlook.ladderLabels.domestic = career.titles.find((t) => t.key === 'domestic').label;
+    outlook.recapEvents.zone = growthExtras.find((g) => g.key === 'zone').label;
+  })();
+
+  // =========================================================================
   Dopa.config = {
     version,
     storage,
@@ -983,5 +1078,6 @@
     aging,
     modes,
     result,
+    outlook,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadEngine } = require('../helpers/engine.js');
-const { toBeforeT222Events, toBeforeT227Events, toBeforeT421Events } = require('../helpers/fingerprint.js');
+const { toBeforeT222Events, toBeforeT227Events, toBeforeT421Events, toBeforeT512Events } = require('../helpers/fingerprint.js');
 
 const Dopa = loadEngine();
 const config = Dopa.config;
@@ -65,6 +65,8 @@ function fnv(text, h) {
 // 測る前に toBeforeT227Events（足す前の値に作り直す）をかける。王者の重い怪我（D-073）はイベントを変えない。
 // T-421 で、プロの試合の fightResult のいちばん後ろに beforeFight（試合の前の帯の値。docs/api.md 7節 E35）を足した。
 // 乱数は引かず、ほかのイベントは変えない。指紋は取り直さず、測る前に toBeforeT421Events（beforeFight を除く）をかける
+// T-512 で、プロの試合の fightStarted のいちばん後ろに stakes・big（その試合に懸かるもの。docs/api.md 7節 E38）を足した。
+// 乱数は引かず、ほかのイベントは変えない。指紋は取り直さず、測る前に toBeforeT512Events（stakes・big を除く）をかける
 // T-501（バランス調整。PO の決定 D-135 (1)、D-136 (1)）で、変わったシードだけ指紋を取り直した（行の末尾のコメントに前の値と原因）。
 // 4つ（(a) 王座を持っていれば防衛戦、(b) 防衛戦の引き分けは王座を守る、(c) config.career.titleChoiceEvery 2→4、
 // (d) 国内王座戦の相手 73→74・接待の opponentOffset −4→−3）は試合の種類・勝ち負け・titleChoice の出る期を変え、
@@ -109,7 +111,7 @@ test('T-202：同じシードと同じ操作なら、イベントと乱数の進
       name: '指紋' + seed,
       onStep(before, action, out) {
         steps += 1;
-        h = fnv(J(toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events)))) + '|' + out.state.rng, h);
+        h = fnv(J(toBeforeT512Events(Dopa, toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))))) + '|' + out.state.rng, h);
       },
     });
     assert.strictEqual(h.toString(16) + '/' + steps, FINGERPRINT_BEFORE_T202[seed], 'seed=' + seed);

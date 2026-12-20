@@ -57,6 +57,15 @@
 // (c) で操作の数が変わるので確かめられない。T-227 のシード11 と同じ扱い）。シードの数（24・24）、比べる部分
 // （イベントと乱数の位置 / state / view / 操作の数）、上の toBefore* は変えていない
 
+//
+// T-512（docs/api.md 7節 E36〜E40。D-138・D-139）でも指紋は取り直さず、測る前に下の toBeforeT512*（足す前の形に戻す）をかける。
+// 足したのは view の4項目（goal・nextFight・danger・recap）と、プロの試合の fightStarted のいちばん後ろの2項目
+// （stakes・big）だけで、乱数を引かず、state・操作の数・ほかのイベントと項目は変えない：
+//   a. view から goal・nextFight・danger・recap を除く
+//   b. fightStarted から stakes・big を除く（アマの大会の fightStarted には、もとから入っていない）
+//   c. state は戻すものがない（state に項目を足していない）。titleChoice の勝率の目安（E1）の作りは Dopa.outlook.fightDiff に
+//      移したが、同じ式なので view.choices の値は変わらない（指紋で確かめる）
+
 const MODES = ['normal', 'easy', 'veryEasy'];
 
 function fnv(text, h) {
@@ -140,6 +149,26 @@ function toBeforeT227Events(Dopa, events) {
 function toBeforeT421Events(Dopa, events) {
   const copy = JSON.parse(J(events));
   for (const ev of copy) if (ev.type === 'fightResult') delete ev.beforeFight;
+  return copy;
+}
+
+// イベントの並びを T-512 の前の形に戻す（写しを返す）。fightStarted に足した stakes・big（E38）を除く
+function toBeforeT512Events(Dopa, events) {
+  const copy = JSON.parse(J(events));
+  for (const ev of copy) {
+    if (ev.type !== 'fightStarted') continue;
+    delete ev.stakes;
+    delete ev.big;
+  }
+  return copy;
+}
+
+// view（の写し）を T-512 の前の形に戻す。足した goal・nextFight・danger・recap（E36・E37・E39・E40）を除く
+function toBeforeT512View(Dopa, copy) {
+  delete copy.goal;
+  delete copy.nextFight;
+  delete copy.danger;
+  delete copy.recap;
   return copy;
 }
 
@@ -280,11 +309,15 @@ function fingerprint(Dopa, seed, saved) {
   let hView = 2166136261;
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
-  const viewBefore = (st) => toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st)))));
+  const viewBefore = (st) =>
+    toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st))))));
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
-    hEvents = fnv(J(toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events)))) + '|' + out.state.rng, hEvents);
+    hEvents = fnv(
+      J(toBeforeT512Events(Dopa, toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))))) + '|' + out.state.rng,
+      hEvents
+    );
     hState = fnv(J(toBeforeT307State(Dopa, toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state))))), hState);
     hView = fnv(J(viewBefore(out.state)), hView);
   });
@@ -308,6 +341,8 @@ module.exports = {
   toBeforeT224View,
   toBeforeT227Events,
   toBeforeT421Events,
+  toBeforeT512Events,
+  toBeforeT512View,
   toBeforeT307State,
   toBeforeT307View,
 };
