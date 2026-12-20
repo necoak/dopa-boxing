@@ -411,9 +411,8 @@ function checkRecord(Dopa, st, record, usedSeniors, where) {
   // （記録を書き換えても state が変わらない）。浅い所だけでなく、入れ子の中まで見る
   const inState = new Set();
   collectObjects(st, inState);
-  // 例外は gymHistory と inherited の行だけ：toRecord が `.slice()` で浅く写すので、行が state と同じ物になる
-  // （M1 からの作り。E27 の3つの経歴の項目ではない。報告に書いた）
-  const shared = findShared(record, inState, 'record', ['gymHistory', 'inherited']);
+  // 例外はなし（T-501：`gymHistory`・`inherited` の行も `toRecord` が写すようになったので、前の例外は外した。D-136・回15）
+  const shared = findShared(record, inState, 'record');
   assert.strictEqual(shared, null, '記録が state と同じオブジェクトを持っている: ' + shared + where());
   return text; // 1人だけ保存したときの serialize の文字列（大きさを測る）
 }
@@ -424,16 +423,11 @@ function collectObjects(value, set) {
   for (const key of Object.keys(value)) collectObjects(value[key], set);
 }
 
-function findShared(value, set, path, skipKeys) {
+function findShared(value, set, path) {
   const here = path;
   if (!value || typeof value !== 'object') return null;
   if (set.has(value)) return here;
   for (const key of Object.keys(value)) {
-    if (skipKeys && skipKeys.indexOf(key) >= 0) {
-      // 配列そのものは state と別の物であることだけ見る（行は見ない）
-      if (set.has(value[key])) return here + '.' + key;
-      continue;
-    }
     const hit = findShared(value[key], set, here + '.' + key);
     if (hit) return hit;
   }

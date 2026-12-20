@@ -216,7 +216,9 @@ test('ドクターストップだけが保存されない。結果は「無念�
     assert.strictEqual(st.result.saved, false);
     assert.ok(st.result.titles.some((t) => t.label === '無念'), '称号「無念」が出ない');
     // 画面に出す怪我の言い方に傷病名が入らない（D-004）
-    assert.ok(/目|頭部|ドクターストップ/.test(st.result.endingLabel + D.config.injury.labels.severe));
+    // `config.injury.labels` は読まない（T-509 で消すため。回15 の下ごしらえ）：結果の言い方が、決まった語で傷病名を含まない
+    assert.ok(/目|頭部|ドクターストップ/.test(st.result.endingLabel), '終わり方の言い方: ' + st.result.endingLabel);
+    assert.ok(!/骨折|打撲|肋骨/.test(st.result.endingLabel), '傷病名が出ている: ' + st.result.endingLabel);
     stopped += 1;
   }
   assert.strictEqual(stopped, 30);
@@ -779,16 +781,25 @@ test('「防衛を続ける」を選んだあとでも、勇退の条件を満�
     if (st.phase !== 'titleChoice') continue;
     let cur = Dopa.engine.apply(st, { type: 'titleAction', choice: 'defend' }).state;
     let offered = false;
-    for (let i = 0; i < 4 && cur.phase !== 'result'; i += 1) {
+    // 期の数（`spin` の数）で数える。上限は `config.career.titleChoiceEvery` 期（T-501：2→4。D-137。
+    // 操作の数では数えない。勇退の条件を満たしたままなら、`titleTerms` が倍数になる期に必ず来る）
+    const limit = Dopa.config.career.titleChoiceEvery;
+    let spins = 0;
+    let guard = 0;
+    while (spins < limit && cur.phase !== 'result') {
+      guard += 1;
+      assert.ok(guard < 200, '操作が進まない（seed=' + seed + '）');
       if (cur.phase === 'term' && !cur.career.title) break; // 王座を失った
       if (Dopa.engine.actions(cur).some((a) => a.type === 'titleAction' && a.choice === 'retire')) offered = true;
       const acts = Dopa.engine.actions(cur);
-      cur = Dopa.engine.apply(cur, basic(cur, acts, { mode: 'veryEasy' })).state;
+      const act = basic(cur, acts, { mode: 'veryEasy' });
+      if (act.type === 'spin') spins += 1;
+      cur = Dopa.engine.apply(cur, act).state;
       if (cur.phase === 'titleChoice') offered = true;
     }
     if (cur.phase === 'result' || !cur.career.title) continue;
     reached += 1;
-    assert.ok(offered, '防衛を続けたあと、4期たっても勇退を選べない（seed=' + seed + '）');
+    assert.ok(offered, '防衛を続けたあと、' + limit + '期（titleChoiceEvery）たっても勇退を選べない（seed=' + seed + '）');
   }
   assert.ok(reached > 0);
 });
