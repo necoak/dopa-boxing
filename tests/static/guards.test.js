@@ -73,13 +73,13 @@ test('実装の担当の定義：node tools/gate.mjs には必ず --shot が付�
   assert.match(read('CLAUDE.md'), /実装の担当（dev-engine・dev-ui）は必ず `--shot` を付ける/, 'CLAUDE.md から --shot の決まりが消えた');
 });
 
-test('不変条件 I1〜I17 の表は企画書16節にあり、定義はそこを指す（計画書を指さない）', () => {
+test('不変条件 I1〜I23 の表は企画書16節にあり、定義はそこを指す（計画書を指さない）', () => {
   const design = read('docs', 'game-design.md');
   const start = design.indexOf('\n## 16. ');
   assert.ok(start >= 0, '企画書に16節がない');
   const section = design.slice(start, design.indexOf('\n## ', start + 1));
   const ids = [...section.matchAll(/^\| (I\d+) \|/gm)].map((m) => m[1]);
-  assert.deepEqual(ids, Array.from({ length: 17 }, (_, i) => `I${i + 1}`), '企画書16節の不変条件の表が I1〜I17 でない');
+  assert.deepEqual(ids, Array.from({ length: 23 }, (_, i) => `I${i + 1}`), '企画書16節の不変条件の表が I1〜I23 でない');
   for (const name of fs.readdirSync(path.join(ROOT, '.claude', 'agents')).filter((n) => n.endsWith('.md'))) {
     for (const line of read('.claude', 'agents', name).split('\n')) {
       if (!/不変条件/.test(line) || !/docs\/[a-z-]+\.md/.test(line)) continue;
