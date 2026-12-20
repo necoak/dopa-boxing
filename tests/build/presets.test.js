@@ -401,8 +401,8 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
   const T = sandbox.Dopa.ui.timing;
   // T-401 で演出の場面 reels・zone を、T-402 で round・ko を、T-407 で belt・defended を、T-408 で draw・genius・announce・inherit を、
-  // T-409 で doctorStop・honor・reveal・rise を足した（docs/api.md 9節「待ち時間」の M4 の表）
-  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'draw', 'genius', 'announce', 'inherit', 'doctorStop', 'honor', 'reveal', 'rise']);
+  // T-409 で doctorStop・honor・reveal・rise を足した（docs/api.md 9節「待ち時間」の M4 の表）。T-514 で大一番の予告の段 stakes を足した
+  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'draw', 'genius', 'announce', 'inherit', 'doctorStop', 'honor', 'reveal', 'rise', 'stakes']);
   const full = T.wait('gymrank');
   assert.ok(full > 0, '待ち時間がある');
   assert.throws(() => T.wait('nope'), /知らない場面/);
@@ -1309,11 +1309,11 @@ test('T-401 の見本：practice:spinning・practice:big-stop・practice:zone-in
 
   // draft.fx は演出の途中の見本だけが持つ（ほかの見本には書かない。F3）。T-402 で fight:rounds・fight:ko-win を、
   // T-407 で fight:belt・fight:defended を、T-408 で created:drawing・created:genius-gold・gymrank:announce・milestone:inherit を、
-  // T-409 で injury:stop-fade・honor:walk・protest:reveal・promote:rise を足した
+  // T-409 で injury:stop-fade・honor:walk・protest:reveal・promote:rise を、T-514 で fight:stakes を足した
   const FX_PRESETS = [
     'practice:spinning', 'practice:big-stop', 'practice:zone-in', 'fight:rounds', 'fight:ko-win', 'fight:belt', 'fight:defended',
     'created:drawing', 'created:genius-gold', 'gymrank:announce', 'milestone:inherit',
-    'injury:stop-fade', 'honor:walk', 'protest:reveal', 'promote:rise',
+    'injury:stop-fade', 'honor:walk', 'protest:reveal', 'promote:rise', 'fight:stakes',
   ];
   for (const { key, screen, preset } of P.list()) {
     if (FX_PRESETS.includes(key)) continue;
@@ -1715,4 +1715,71 @@ test('T-513 の見本：practice:bigfight・promote-bout・pinch・recap が狙�
     for (const k of ['ranked', 'injury']) assert.ok(r.events.some((e) => e.key === k), `出来事に ${k}`);
     assert.equal(r.top.length, C.outlook.recapTop, '伸びた能力が2つ');
   }
+});
+
+// T-514（D-138・D-139）：試合の画面の懸かるもの・大一番・負けられない一戦の見本4つと、予告の段 stakes の長さ。
+// stakes は fight:title-win と同じ試合の段 stakes、promote-win は勝てば昇格の大一番に勝って昇格した期、big-loss は王座戦に負けた期、
+// pinch は勧告のおそれ（adviceRisk）を含む懸かるもの2つの、大一番でない試合に負けた期
+test('T-514：演出の場面 stakes は timing の1か所にあり、動きを減らす設定では 0、押しっぱなしでは半分', () => {
+  const load = (reduce) => {
+    const sandbox = { console, setTimeout, clearTimeout };
+    if (reduce !== undefined) sandbox.matchMedia = (q) => ({ matches: reduce && /prefers-reduced-motion:\s*reduce/.test(q) });
+    sandbox.globalThis = sandbox;
+    const context = vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
+    return sandbox.Dopa.ui.timing;
+  };
+  const normal = load(false);
+  const reduced = load(true);
+  const row = plain(normal.table()).stakes;
+  assert.ok(row && row.normal > 0, 'stakes のふつうの値がある');
+  assert.equal(row.reduced, 0, '動きを減らす設定では出さない');
+  assert.equal(reduced.wait('stakes'), 0);
+  assert.ok(normal.holdNames().includes('stakes'), '押しっぱなしの半分（HOLD_SCENES）にある（D-140 (6)）');
+  assert.equal(normal.wait('stakes', { hold: true }), row.normal * normal.HOLD_RATE);
+  normal.setScale(0);
+  assert.equal(normal.wait('stakes'), 0, 'setScale(0) では 0');
+});
+
+test('T-514 の見本：fight:stakes・promote-win・big-loss・pinch が狙った試合と懸かるもの', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['fight:stakes', 'fight:promote-win', 'fight:big-loss', 'fight:pinch']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const of = (b, t) => b.events.filter((ev) => ev.type === t);
+  const outcome = (b) => C.fight.results.filter((r) => r.key === of(b, 'fightResult')[0].result)[0].outcome;
+  const stakeKeys = (b) => of(b, 'fightStarted')[0].stakes.map((s) => s.key);
+
+  const st = P.build('fight', 'stakes', { seed: SEED });
+  assert.deepEqual(plain(st.draft), { fx: { stage: 'stakes' } });
+  assert.deepEqual(plain(st.events), plain(P.build('fight', 'title-win', { seed: SEED }).events), 'fight:title-win と同じ試合');
+  const s0 = of(st, 'fightStarted')[0];
+  assert.equal(s0.big, true, '大一番');
+  assert.ok(stakeKeys(st).includes('title'), '懸かるものに王座');
+  assert.ok(of(st, 'fightResult')[0].beforeFight, '決着の前の帯（beforeFight）がある');
+
+  const pw = P.build('fight', 'promote-win', { seed: SEED });
+  assert.equal(pw.draft, null);
+  const ps = of(pw, 'fightStarted')[0];
+  assert.equal(ps.big, true, '大一番');
+  const promoteStake = ps.stakes.filter((s) => s.key === 'promote')[0];
+  assert.ok(promoteStake, '懸かるものに昇格');
+  assert.equal(outcome(pw), 'win', '勝った');
+  assert.ok(of(pw, 'promoted').some((ev) => ev.to === promoteStake.to), '懸かった級に昇格した（promoted）');
+  assert.equal(Dopa.engine.view(pw.state).phase, 'promote', '試合のあとは昇格の知らせ');
+
+  const bl = P.build('fight', 'big-loss', { seed: SEED });
+  assert.equal(bl.draft, null);
+  assert.equal(of(bl, 'fightStarted')[0].big, true, '大一番');
+  assert.ok(stakeKeys(bl).includes('title'), '王座戦');
+  assert.equal(outcome(bl), 'loss', '負けた');
+  assert.equal(of(bl, 'titleWon').length, 0, '王座を獲っていない');
+  assert.equal(typeof C.outlook.missed.title, 'string', '「王座ならず」の言葉が config.outlook.missed にある');
+
+  const pn = P.build('fight', 'pinch', { seed: SEED });
+  assert.equal(pn.draft, null);
+  assert.equal(of(pn, 'fightStarted')[0].big, false, '大一番ではない');
+  assert.ok(stakeKeys(pn).includes('adviceRisk') && stakeKeys(pn).length >= 2, '勧告のおそれを含む懸かるもの2つ以上');
+  assert.equal(outcome(pn), 'loss', '負けた');
 });

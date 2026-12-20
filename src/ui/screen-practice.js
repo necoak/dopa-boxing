@@ -162,15 +162,9 @@
   //   - nextChoiceIn（王者）：「選択まで あと2期」
   // どれもなければ空（王座戦が決まっている・いちばん上の王座の王者で選択の目安がない、など）。
   // つなぎの字（「あと」「か」「など」「選択まで」）は画面が持つ（docs/api.md 7節「言葉」：つなぎの字と単位の付け方は画面が持ってよい）
+  // 書き方は parts.goalLeft（T-514 で試合・昇格の画面と同じ書き方にするため、parts へ出した。決まりは同じ）
   function goalLeftText(goal, config) {
-    if (!goal) return '';
-    const units = (config.outlook && config.outlook.stepUnits) || {};
-    const steps = goal.steps || [];
-    if (steps.length) return 'あと' + steps.map((s) => s.left + (units[s.kind] || '')).join('か') + (goal.more ? 'など' : '');
-    if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + (units.terms || '');
-    if (typeof goal.chance === 'number') return Math.round(goal.chance * 100) + '%';
-    if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + (units.terms || '');
-    return '';
+    return ui.parts.goalLeft(goal, config);
   }
 
   // その期のリールの結果（能力のキー → reelStopped）と伸びの内訳。内訳に添える行（T-223。docs/api.md 7節 E15）のために、

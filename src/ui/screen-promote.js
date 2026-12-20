@@ -20,6 +20,15 @@
 //   演出の途中で「次へ」を押すと、演出を終えた見た目にして data-fx を外すだけ（画面は移らない。次の1回で進む。F6）。
 //   音（Dopa.ui.sound）：札が上がり始める時に rise（演出のない描き方では描いたときに1回）。振動はしない
 //
+// 【T-514】大一番の予告・次の目標・縦の配り（ユーザーの意見 D-138 (a)(b)(e)。D-139・D-140）
+//   - 王座挑戦の声（challenge）：次の期の王座戦を大一番の予告として大きくする。札に「大一番」の札（config.outlook.bigLabel。
+//     data-big-tag）と、懸かるもの「勝てば王者」（config.outlook.stakeLabels.title。data-stake="title"）を足し、札を金の縁にする
+//     （.pm-badge-big。目印 data-big）。王座戦は必ず大一番（config.outlook.bigStakes に title がある）
+//   - 級の昇格・ランカー入り（class・ranked）：項目の表の下に、次の目標（view.goal。昇格したあとの値）と距離の欄
+//     （parts.goalPanel。名札「次の目標」）。高さ 700 以上は道のり（goal.ladder）も。ランカー入りの「次の目標」の項目
+//     （view.progress.nextGoal）はこの欄に替えた（同じ目標を2回出さない）。挑戦の声の確率の目安（%）は出さない（noChance）
+//   - 縦の配り（高さ 700 以上。D-138 (e)）：札と項目の表を大きくし、要素の間を広げる。自己テスト「縦の空きが上限以下」（promote 20%）
+//
 // 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 挑戦の声の確率の目安（challengeOffered の chance）は出さない（声がかかる確率で、勝つ目安ではないので読み違えるため）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
@@ -92,7 +101,8 @@
       sub = [el('span', { class: 'pm-rank', 'data-rank-pos': String(c.rankPos), 'data-nowrap': '', text: c.rankPos + '位' })];
       const progress = view.progress || {};
       if (progress.stage) facts.push(fact('王座挑戦までの距離', progress.stage, { 'data-distance': '' }));
-      if (progress.nextGoal) facts.push(fact('次の目標', progress.nextGoal, { 'data-next-goal': '' }));
+      // 次の目標は、項目の表の下の目標の欄（view.goal と距離。T-514）に出す。目標の欄がないとき（view.goal が null）だけ、前のとおり項目に
+      if (progress.nextGoal && !view.goal) facts.push(fact('次の目標', progress.nextGoal, { 'data-next-goal': '' }));
       facts.push(fact('挑戦の声', config.career.ranking.challengeFrom + '位以内でかかる', { 'data-challenge-from': String(config.career.ranking.challengeFrom) }));
     } else if (kind === 'challenge') {
       const titleDef = findKey(config.career.titles, c.title);
@@ -103,28 +113,41 @@
       mainAttrs['data-title'] = c.title || '';
       const fk = titleDef ? fightKind(config, titleDef.fight) : null;
       if (fk) {
+        // 大一番の予告（T-514）：次の期の王座戦と、懸かるもの「勝てば王者」（config.outlook.stakeLabels.title）
+        const stakeWord = (config.outlook && config.outlook.stakeLabels && config.outlook.stakeLabels.title) || '';
         sub = [el('span', { class: 'pm-next-fight', 'data-next-fight': fk.key, 'data-nowrap': '', text: '次の期は' + fk.label })];
+        if (stakeWord) sub.push(el('span', { class: 'pm-stake', 'data-stake': 'title', 'data-nowrap': '', text: stakeWord }));
         facts.push(fact('次の期の試合', fk.label + ' ' + fk.rounds + 'R', { 'data-next-fight-rounds': String(fk.rounds) }));
       }
       if (career.ranking > 0) facts.push(fact('ランキング', career.ranking + '位', { 'data-ranking': String(career.ranking) }));
       facts.push(fact('戦績', recordText(career.record), { 'data-record': '' }));
     }
 
-    const badge = el('div', { class: 'pm-badge pm-badge-' + kind, 'data-kind': kind }, [
+    // 大一番（T-514）：王座挑戦の声の札は、次の期の王座戦の予告として「大一番」の札を付けて金の縁にする
+    const big = kind === 'challenge';
+    const badgeHead = [];
+    if (big) badgeHead.push(el('span', { class: 'pm-big-tag', 'data-big-tag': '', 'data-nowrap': '', text: (config.outlook && config.outlook.bigLabel) || '' }));
+    const badgeAttrs = { class: 'pm-badge pm-badge-' + kind + (big ? ' pm-badge-big' : ''), 'data-kind': kind };
+    if (big) badgeAttrs['data-big'] = '';
+    const badge = el('div', badgeAttrs, badgeHead.concat([
       el('span', { class: 'pm-intro', 'data-intro': '', 'data-nowrap': '', text: intro }),
       Array.isArray(main)
         ? el('span', { class: 'pm-main pm-main-parts', 'data-main': '', 'data-title': mainAttrs['data-title'] }, main.map((t) => el('span', { class: 'pm-main-part', 'data-nowrap': '', text: t })))
         : el('span', Object.assign({ text: main }, mainAttrs)),
       el('div', { class: 'pm-sub', 'data-sub': '' }, sub),
-    ]);
+    ]));
 
     const factsNode = el('div', { class: 'nt-facts', 'data-facts': '' }, facts);
+    // 次の目標と距離（T-514）：級の昇格・ランカー入りだけ（view.goal。昇格したあとの値）。高さ 700 以上は道のりも
+    const goalEl = kind === 'class' || kind === 'ranked' ? ui.parts.goalPanel(view.goal, config, { tag: '次の目標', ladder: true, noChance: true, class: 'pm-goal' }) : null;
+    const body = [badge, factsNode];
+    if (goalEl) body.push(goalEl);
     const n = ui.parts.notice({
       name: 'promote',
       title: title,
       tone: kind,
       lead: lead,
-      body: [badge, factsNode],
+      body: body,
       primaryText: '次へ',
       primaryAction: 'next',
     });
@@ -138,12 +161,16 @@
       enter: (frozen) => {
         lift = el('span', { class: 'pm-lift', 'data-fx-scene': 'rise', 'aria-hidden': 'true' }, [el('span', { class: 'pm-lift-ray' }), el('span', { class: 'pm-lift-ray' }), el('span', { class: 'pm-lift-ray' })]);
         badge.insertBefore(lift, badge.firstChild);
-        if (frozen) factsNode.setAttribute('data-fx-pending', '');
+        if (frozen) {
+          factsNode.setAttribute('data-fx-pending', '');
+          if (goalEl) goalEl.setAttribute('data-fx-pending', '');
+        }
       },
       leave: () => {
         if (lift && lift.parentNode) lift.parentNode.removeChild(lift);
         lift = null;
         factsNode.removeAttribute('data-fx-pending');
+        if (goalEl) goalEl.removeAttribute('data-fx-pending');
       },
     });
     const fxDraft = data.draft && data.draft.fx;
@@ -162,6 +189,18 @@
       if (next) game.act(data, next);
     });
     root.appendChild(n.wrap);
+    // 道のりが幅を越えていれば、段の名前を省く（T-514。parts.fitLadder。表示領域の大きさが変わったら測り直す）
+    ui.parts.fitLadder(n.wrap);
+    if (goalEl && typeof global.addEventListener === 'function') {
+      const onResize = () => {
+        if (!n.wrap.isConnected) {
+          global.removeEventListener('resize', onResize);
+          return;
+        }
+        ui.parts.fitLadder(n.wrap);
+      };
+      global.addEventListener('resize', onResize);
+    }
 
     // 動くのは、進行が描いた画面で、きっかけ（promoted・challengeOffered）があるときだけ（F4。見本・描き直しでは動かない）
     const cue = kind === 'challenge' ? 'challengeOffered' : 'promoted';

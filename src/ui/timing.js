@@ -48,11 +48,14 @@
 //   reveal   : プロテストの合格（proTestResult。受けて合格と免除）の、札の前の溜めから合格の札が出るまで（T-409）。
 //              溜めはこの長さの前の部分（CSS の keyframes の割合）。不合格は溜めを置かない（screen-protest.js）。止まる画面
 //   rise     : 昇格・ランキング・王座挑戦の声（promoted・challengeOffered）の、札が上がるまで（T-409）。止まる画面
+//   stakes   : 大一番の試合（fightStarted.big。王座戦・勝てば昇格・勝てばランカー入り）の、ラウンドの前の予告の段（T-514。D-138 (b)）。
+//              相手と懸かるものを大きく出してから、ラウンドの行（段 rounds）に移るまで。音は鳴らさない（D-140 (7)）。
+//              押しっぱなしでは半分（HOLD_SCENES。昇格のかかった試合は、半分の長さで見せて流す。D-140 (6)）
 //   演出の場面は、動きを減らす設定では 0（演出を出さず、止まり終えた見た目をすぐ描く）
 //
 // 押しっぱなし（T-404。docs/api.md 9節「押しっぱなし」。D-100 (4)・D-107・D-108・D-114）：「スピン」を押し続けているあいだ、
 // 呼ぶ側は wait(name, { hold: Dopa.ui.game.holding() }) で長さを聞く。HOLD_RATE をかけるかは、ここの HOLD_SCENES だけで決める
-// （押しっぱなしの道の待ち時間 practice・fight と、同じ道の演出 reels・zone・round・ko・belt・defended）。
+// （押しっぱなしの道の待ち時間 practice・fight と、同じ道の演出 reels・zone・round・ko・belt・defended・stakes〔T-514〕）。
 // ただし練習の止まったリール（reels・zone・practice）は、続けて回した期だけ hold を渡す（Dopa.ui.game.reelHold(data)。D-118：
 // 押し始めで回した期は、指を押したままでも元の長さ）。
 // 序列の発表 gymrank は読む文があるので、押しっぱなしでも半分にしない（動きを減らす設定で短くしないのと同じ考え）。その札が出る
@@ -86,6 +89,7 @@
     honor: 3000,
     reveal: 1800,
     rise: 1400,
+    stakes: 1400,
   };
 
   // 動きを減らす設定のときの待ち時間（ミリ秒）。ない場面は WAITS のまま
@@ -107,11 +111,13 @@
     honor: 0,
     reveal: 0,
     rise: 0,
+    stakes: 0,
   };
 
   // 押しっぱなしのあいだの倍率と、それをかける場面（T-404）
   const HOLD_RATE = 0.5;
-  const HOLD_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended'];
+  // T-514 で、大一番の予告の段 stakes を足した（D-140 (6)：押しっぱなしでは半分の長さで見せて流す。止まるのは今までどおり王座に挑む試合だけ）
+  const HOLD_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'stakes'];
 
   // 場面 reels の中の拍の重み（1本が止まるまでの拍の数。見せ方の比で、ゲームの数値ではない）。
   // plain：特大より下の役、huge：特大以上（config.reel.hugeTierFrom 以上）の役。特大以上は1拍溜めてから止める

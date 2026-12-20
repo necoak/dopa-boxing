@@ -614,7 +614,7 @@
   // ---- 縦の空き（T-513。ユーザーの意見 D-138 (2)「画面が上に寄りすぎて、全体がスカスカに見える」。D-139 (e)・D-140 (5)）----
   // 縦に長い画面（高さ VGAP_FROM 以上）で、画面の中のいちばん大きい縦の空き（何も描かれていない横の帯の高さ）が、
   // 画面の高さの上限の割合以下か。上限は下の表 VGAP_LIMITS（画面の名前 → 割合）。表にない画面は検査しない（合格として「対象外」）。
-  // 表に足していくのは T-514（fight 0.15・promote 0.20）・T-515（知らせの画面 0.20）・T-516（選ぶ画面 0.20 と、表の外の画面）。
+  // 表に足していくのは T-514（fight 0.15・promote 0.20。足した）・T-515（知らせの画面 0.20）・T-516（選ぶ画面 0.20 と、表の外の画面）。
   // 外す画面（上限を決めない）：中が縦に動く result・book・howto・sim と、ロゴの title（D-140 (5)）。満たせない画面は上限を緩めずに報告する。
   //
   // 測り方（ui.verticalGaps）：#app の中の見えている要素のうち、描かれているものの縦の範囲を集め、表示領域の上端（0）から
@@ -622,19 +622,24 @@
   //   - 自分の文字（空白でない文字の子）を持つ要素、svg・img・canvas・input・button などの置き換えの要素 → 要素の箱
   //   - 地の色か地の絵（background-color が透明でない・background-image がある）を持つ要素 → 要素の箱
   //   - 枠の線：左右どちらかの線があれば箱の高さ全部、上の線・下の線はその線の太さだけ
-  // #app そのもの（画面の地）は数えない。見えていないもの（hidden・display:none・visibility:hidden・大きさ0）も数えない。
+  // #app そのもの（画面の地）は数えない。#app の直下の画面の入れ物（.nt・.fi・.pr など）の地の色・地の絵も、画面の地なので数えない
+  // （T-514。知らせの画面の入れ物は画面いっぱいの地の絵〔.nt-promote の放射のグラデーション〕を持つので、数えると空きがいつも0になり、
+  // 検査が何も見なくなる。入れ物の文字と線は数える）。見えていないもの（hidden・display:none・visibility:hidden・大きさ0）も数えない。
   // 影（box-shadow）・疑似要素（::before・::after）・outline は数えない（地や線のない入れ物が広がっただけでは空きは埋まらない）
   var VGAP_FROM = 700;
   var VGAP_LIMITS = {
     practice: 0.15,
+    // T-514（D-140 (5)）
+    fight: 0.15,
+    promote: 0.2,
   };
   var REPLACED = { svg: 1, img: 1, canvas: 1, input: 1, button: 1, select: 1, textarea: 1, video: 1 };
 
-  function painted(node, cs) {
+  function painted(node, cs, ground) {
     var tag = node.tagName.toLowerCase();
     if (REPLACED[tag]) return 'box';
     var bg = cs.backgroundColor;
-    if ((bg && bg !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(bg)) || (cs.backgroundImage && cs.backgroundImage !== 'none')) return 'box';
+    if (!ground && ((bg && bg !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(bg)) || (cs.backgroundImage && cs.backgroundImage !== 'none'))) return 'box';
     for (var c = node.firstChild; c; c = c.nextSibling) {
       if (c.nodeType === 3 && /\S/.test(c.nodeValue)) return 'box';
     }
@@ -660,7 +665,7 @@
       var cs = getComputedStyle(node);
       if (parseFloat(cs.opacity) === 0) continue;
       var r = node.getBoundingClientRect();
-      if (painted(node, cs)) {
+      if (painted(node, cs, node.parentNode === root)) {
         spans.push([r.top, r.bottom]);
         continue;
       }

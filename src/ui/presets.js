@@ -1053,6 +1053,33 @@
   // defended：fight:defense と同じ試合（シード2・ミドル級。6度目の防衛、12Rの判定勝ち）の、防衛の演出（段 defended）
   define('fight', 'defended', Object.assign(toFight(2, 'middle', defenseShowcase, 200), { draft: { fx: { stage: 'defended' } } }));
 
+  // ---- 試合 fight の懸かるもの・大一番・負けられない一戦（T-514。D-138 (b)(c)。docs/api.md 7節 E38）----
+  // シードは node で探した（toFight と同じ進め方。バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）
+  const stakeKeys = (started) => (started.stakes || []).map((s) => s.key);
+  const outcomeOf = (result) => {
+    const row = Dopa.config.fight.results.filter((r) => r.key === result.result)[0];
+    return row ? row.outcome : null;
+  };
+  // stakes：fight:title-win と同じ試合（シード2・ミドル級。国内王座戦の7RにTKO勝ち。大一番）の、ラウンドの前の予告の段
+  // （相手と懸かるもの「勝てば王者」を大きく出したところ。ラウンドの行・決着はまだ出ていない。帯は試合前の値）
+  define('fight', 'stakes', Object.assign(toFight(2, 'middle', titleWinShowcase, 80), { draft: { fx: { stage: 'stakes' } } }));
+  // promote-win：勝てば昇格の試合（大一番）に勝って昇格した（シード2・ミドル級。20歳秋、C級の4回戦で3RにKO勝ち、B級へ。
+  // promote〔既定〕と同じ昇格の期）
+  const promoteWinShowcase = fightOf(null, (started, result, events) =>
+    !!started.opponent && started.big === true && stakeKeys(started).indexOf('promote') >= 0 && outcomeOf(result) === 'win' && events.some((ev) => ev.type === 'promoted'));
+  define('fight', 'promote-win', toFight(2, 'middle', promoteWinShowcase, 80));
+  // big-loss：王座戦（大一番）に負けた（シード3・ミドル級。25歳秋、国内王座戦に12Rの判定負け。「王座ならず」）
+  const bigLossShowcase = fightOf(null, (started, result) =>
+    !!started.opponent && started.big === true && stakeKeys(started).indexOf('title') >= 0 && outcomeOf(result) === 'loss');
+  define('fight', 'big-loss', toFight(3, 'middle', bigLossShowcase, 80));
+  // pinch：負けられない一戦（懸かるものに勧告のおそれ。大一番ではない）に負けた（シード10・ライト級。26歳秋、ランキング戦に
+  // 10Rの判定負け。懸かるものは「勝てば挑戦圏」と「負けると引退勧告のおそれ」の2つ。このあと勧告の知らせ）
+  const pinchFightShowcase = fightOf(null, (started, result) => {
+    const keys = stakeKeys(started);
+    return !!started.opponent && !started.big && keys.indexOf('adviceRisk') >= 0 && keys.length >= 2 && outcomeOf(result) === 'loss';
+  });
+  define('fight', 'pinch', toFight(10, 'light', pinchFightShowcase, 80));
+
   // ---- 知らせ（1）：プロテスト protest・昇格とランキング promote・節目のまとめ milestone（T-212）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・適性のうち軽い階級・町ジムで advance（上）で進め、狙った局面に初めて着いたところで止める

@@ -75,9 +75,58 @@
 .pm-badge-challenge .pm-main { color: var(--red); font-size: 26px; }
 .pm-next-fight { color: var(--ink); }
 
+/* 王座挑戦の声の大一番の予告（T-514。D-138 (b)）：「大一番」の札・金の縁・懸かるもの「勝てば王者」（試合と練習の画面の大一番と同じ金） */
+.pm-badge-big {
+  border-color: #f4c14a;
+  box-shadow: 0 0 0 2px var(--red), 0 0 10px 2px rgba(244, 193, 74, 0.6);
+}
+.pm-big-tag {
+  padding: 0 10px;
+  border: 1.5px solid #f4c14a;
+  border-radius: 6px;
+  background: #fff3c4;
+  color: #5c3e04;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.pm-stake {
+  padding: 0 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #7a5306, var(--gold));
+  color: #ffffff;
+  font-weight: 900;
+  line-height: 1.5;
+}
+
+/* 次の目標と距離（T-514。parts.goalPanel。見た目は src/styles/parts.css の .gl） */
+.nt-promote[data-fx-live] [data-goal-panel] { animation: pm-fx-facts var(--fx-rise) ease-out 1 both; }
+
 @media (max-width: 340px) {
   .pm-main { font-size: 26px; }
   .pm-badge-challenge .pm-main { font-size: 23px; }
+}
+
+/* 高さに余裕があるとき（390×844 など。T-514 の縦の配り。D-138 (e)）：札と項目の表を大きくし、要素の間を広げる */
+@media (min-height: 700px) {
+  .nt-promote .nt-body { gap: 18px; }
+  .pm-badge { gap: 8px; padding: 26px 14px 24px; }
+  .pm-intro { font-size: var(--fs-body); }
+  .pm-main { font-size: 40px; }
+  .pm-badge-challenge .pm-main { font-size: 34px; }
+  .pm-badge-big { padding-top: 34px; padding-bottom: 32px; }
+  .pm-sub { font-size: 17px; gap: 4px 8px; }
+  .pm-rank { font-size: 32px; }
+  .pm-big-tag { font-size: 18px; }
+  .nt-promote .nt-fact { padding: 11px 2px; }
+  .nt-promote .nt-fact-name { font-size: var(--fs-body); }
+  .nt-promote .nt-fact-value { font-size: 18px; }
+}
+@media (min-height: 700px) and (max-width: 340px) {
+  .pm-main { font-size: 34px; }
+  .pm-badge-challenge .pm-main { font-size: 28px; }
 }
 
 /* 昇格の札が上がる（T-409。段 rise。src/ui/screen-promote.js）。3つの形（class・ranked・challenge）で同じ動き。

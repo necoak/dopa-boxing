@@ -220,3 +220,95 @@
   display: inline;
   max-width: none;
 }
+
+/* 目標と距離・道のり（T-514。parts.goalPanel。試合の「このあと」と昇格の画面の「次の目標」）。練習の画面の帯の4行目（距離の札）と
+   道のり（.pr-ladder。T-513）と同じ見た目：名札・目標の言い方・距離の青い札。道のりは済み（青い棒）・いま（赤い太い棒と赤い字）・
+   次（赤い縁の棒）・先（灰の棒）。道のりは高さ 700 以上だけ見せる（それより低い画面の見た目は1行だけ。D-139 (e)） */
+.gl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--blue);
+  border-radius: 8px;
+  background: #f5f8fc;
+}
+/* 目標の言い方が長くて距離の札が入らないときは、距離の札を次の行の右に送る（言い方は語の途中で折らない） */
+.gl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.gl-tag {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gl-label {
+  flex: 0 0 auto;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.gl-left {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.gl-ladder {
+  display: none;
+  gap: 3px;
+  min-width: 0;
+}
+.gl-step {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 10px;
+}
+.gl-step-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 2px;
+  border-radius: 4px;
+  background: #dde3ea;
+}
+.gl-step-done .gl-step-bar { background: var(--blue); }
+.gl-step-now .gl-step-bar { height: 12px; margin-top: 0; background: var(--red); }
+.gl-step-next .gl-step-bar { background: var(--canvas); box-shadow: inset 0 0 0 1.5px var(--red); }
+.gl-step-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.gl-step-done .gl-step-name { color: var(--blue); }
+.gl-step-now .gl-step-name { color: var(--red); font-weight: 900; }
+.gl-step-next .gl-step-name { color: var(--ink); font-weight: 800; }
+.gl-ladder[data-ladder-short] .gl-step-done .gl-step-name { display: none; }
+.gl-ladder[data-ladder-short="2"] .gl-step-later .gl-step-name { display: none; }
+
+@media (min-height: 700px) {
+  .gl { gap: 8px; padding: 8px 12px 10px; }
+  .gl-tag { font-size: var(--fs-body); }
+  .gl-label { font-size: 17px; }
+  .gl-left { font-size: var(--fs-body); padding: 1px 8px; }
+  .gl-ladder { display: flex; }
+}

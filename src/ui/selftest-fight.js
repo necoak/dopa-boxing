@@ -143,12 +143,14 @@
   const bandBeforeWanted = (ctx, data) => {
     const r = eventOf(data, 'fightResult');
     if (!eventOf(data, 'fightStarted').opponent || !r.beforeFight) return false;
+    // 決着を伏せている段：rounds と、大一番の予告の段 stakes（T-514。決着の前なので試合前の値）
+    const hiding = (stage) => stage === 'rounds' || stage === 'stakes';
     if (ui.game.live(data)) {
       const wrap = ctx.root.querySelector('.fi[data-fight]');
-      return !!wrap && wrap.getAttribute('data-fx') === 'rounds';
+      return !!wrap && hiding(wrap.getAttribute('data-fx'));
     }
     const fx = data.draft && data.draft.fx;
-    return !!(fx && fx.stage === 'rounds');
+    return !!(fx && hiding(fx.stage));
   };
   function checkBand(ctx, values) {
     const c = values.career || {};
@@ -192,13 +194,14 @@
     const node = ctx.root.querySelector('[data-band]');
     if (!node) return '帯がありません';
     if (ui.game.live(data)) return { ok: true, detail: '進行が描いた画面（上の項目で、段と帯の値を見る）' };
-    if (!fx || fx.stage !== 'rounds') {
+    // T-514：大一番の予告の段 stakes も決着を伏せている段（帯は試合前の値）
+    if (!fx || (fx.stage !== 'rounds' && fx.stage !== 'stakes')) {
       if (node.hasAttribute('data-band-before')) return (fx ? '段 ' + fx.stage : '演出のない見本') + 'に試合前の帯の目印があります';
       return { ok: true, detail: (fx ? '段 ' + fx.stage : '演出なし') + '：帯は試合後の値' };
     }
     const r = eventOf(data, 'fightResult');
-    if (!r.beforeFight) return '段 rounds の見本の fightResult に beforeFight（E35）がありません';
-    if (!node.hasAttribute('data-band-before')) return '段 rounds の見本の帯に data-band-before がありません';
+    if (!r.beforeFight) return '段 ' + fx.stage + ' の見本の fightResult に beforeFight（E35）がありません';
+    if (!node.hasAttribute('data-band-before')) return '段 ' + fx.stage + ' の見本の帯に data-band-before がありません';
     const want = recordText(r.beforeFight.career.record);
     const rec = text(node.querySelector('[data-record]'));
     if (rec !== want) return '戦績が「' + rec + '」（beforeFight の ' + want + ' のはず）';
@@ -236,7 +239,8 @@
   }, { screen: 'fight' });
 
   // ---- 演出（T-402。docs/api.md 9節「演出（M4）」、docs/backlog.md M4 の F1〜F9）----
-  const FX_STAGES = ['rounds', 'ko', 'belt', 'defended'];
+  // T-514 で大一番の予告の段 stakes を足した
+  const FX_STAGES = ['stakes', 'rounds', 'ko', 'belt', 'defended'];
   const FX_MARKS = '[data-fx-pending], [data-fx-new], [data-fx-flash]';
   const shown = (node) => {
     if (!node) return false;
@@ -284,14 +288,18 @@
     const rounds = (data.events || []).filter((ev) => ev.type === 'fightRound');
     const rows = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-round]'));
     const visible = rows.filter(shown).map((n) => n.getAttribute('data-round'));
-    const want = fx.stage === 'rounds' ? Math.max(0, Math.min(rounds.length, Number(fx.step) || 0)) : rounds.length;
+    const want = fx.stage === 'rounds' ? Math.max(0, Math.min(rounds.length, Number(fx.step) || 0)) : fx.stage === 'stakes' ? 0 : rounds.length;
     if (visible.length !== want) return '出ている行が ' + visible.length + '本（' + want + '本のはず）';
     if (visible.join(',') !== rounds.slice(0, want).map((r) => String(r.round)).join(',')) return '出ている行が ' + visible.join(',') + 'R（1Rから順のはず）';
     const block = ctx.root.querySelector('[data-result-block]');
     const growth = ctx.root.querySelector('[data-fight-growth]');
-    if (fx.stage === 'rounds') {
-      if (shown(block)) return '段 rounds なのに決着（結果）が出ています';
-      if (shown(growth)) return '段 rounds なのに伸びが出ています';
+    if (fx.stage === 'rounds' || fx.stage === 'stakes') {
+      if (shown(block)) return '段 ' + fx.stage + ' なのに決着（結果）が出ています';
+      if (shown(growth)) return '段 ' + fx.stage + ' なのに伸びが出ています';
+      if (fx.stage === 'stakes') {
+        if (ctx.root.querySelector('[data-fx-flash], [data-fx-new]')) return '段 stakes に光・新しい行の目印があります';
+        return { ok: true, detail: '段 stakes・ラウンドの行 0本／' + rounds.length + '本・結果は伏せて高さ ' + Math.round(block.getBoundingClientRect().height) + 'px' };
+      }
       // 伏せている結果の箱は高さを取ってある（出たときに画面がずれない）
       if (!(block.getBoundingClientRect().height > 0)) return '伏せている結果の箱の高さがありません（出たときに画面がずれます）';
       const fresh = ctx.root.querySelectorAll('[data-fx-new]');
@@ -363,7 +371,9 @@
     const defended = eventOf(data, 'titleDefended');
     const want = stage === 'belt' || stage === 'defended' ? stage : null;
     if (!want) {
-      if (scenes.length) return (stage ? '段 ' + stage : '演出のない画面') + 'に場面の重ね（data-fx-scene）があります';
+      // 大一番の予告の段 stakes の重ね（data-fx-scene="stakes"。T-514）は下の項目で見る
+      const others = Array.prototype.filter.call(scenes, (n) => !(stage === 'stakes' && n.getAttribute('data-fx-scene') === 'stakes'));
+      if (others.length) return (stage ? '段 ' + stage : '演出のない画面') + 'に場面の重ね（data-fx-scene）があります';
       return { ok: true, detail: (stage ? '段 ' + stage : '演出なし') + '：場面の重ねなし' + (won ? '（王座戦の勝利）' : defended ? '（防衛の成功）' : '') };
     }
     if (eventOf(data, 'titleLost')) return '王座を失った期に段 ' + want + ' があります';
@@ -412,5 +422,199 @@
     if (!title || title.getAttribute('data-scene-title') !== defended.title || text(title).indexOf(defended.titleLabel) < 0) return '王座の名前「' + defended.titleLabel + '」がありません';
     for (const node of [count, role, title]) if (!shown(node) || !visibleAt(node)) return '「' + text(node) + '」が読めません（隠れている）';
     return { ok: true, detail: text(count) + '・' + text(role) + ' ' + started.opponent.name };
+  }, { screen: 'fight' });
+
+  // ---- 懸かるもの・大一番・勝ち負けの分け・このあと・予告の段（T-514。ユーザーの意見 D-138。docs/api.md 7節 E36〜E38）----
+  // 正は fightStarted の stakes・big、イベント（titleWon・promoted）、view.goal と config.outlook（言葉の表を写さない。D-059）
+  const bigKeysOf = () => (Dopa.config.outlook && Dopa.config.outlook.bigStakes) || [];
+  const stakesOfEv = (s) => (s && s.opponent && Array.isArray(s.stakes) ? s.stakes : []);
+
+  // 懸かるものの1行：fightStarted.stakes の label が並んだ順のまま（なければ行がない）。アマの大会にはない。
+  // 大一番（big）なら見出しに data-big と「大一番」の札（config.outlook.bigLabel）、そうでなければどちらもない。
+  // 勧告のおそれ（adviceRisk）があるときだけ、行に data-must-win とピンチの札（config.outlook.pinchLabel）
+  ui.registerSelfTest('試合：懸かるものの1行と大一番の見出しが fightStarted の stakes・big のまま（T-514）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const s = eventOf(data, 'fightStarted');
+    const stakes = stakesOfEv(s);
+    const row = ctx.root.querySelectorAll('[data-stakes]');
+    if (!s.opponent && (s.stakes !== undefined || s.big !== undefined)) return 'アマの大会の fightStarted に stakes・big があります（E38）';
+    if (s.opponent && (!Array.isArray(s.stakes) || typeof s.big !== 'boolean')) return 'プロの試合の fightStarted に stakes・big がありません（E38）';
+    if (!stakes.length) {
+      if (row.length) return '懸かるもののない試合に懸かるものの行があります';
+    } else {
+      if (row.length !== 1) return '懸かるものの行が ' + row.length + '本';
+      const items = Array.from(row[0].querySelectorAll('[data-stake]'));
+      const got = items.map((n) => n.getAttribute('data-stake') + ':' + text(n)).join('|');
+      const want = stakes.map((x) => x.key + ':' + x.label).join('|');
+      if (got !== want) return '懸かるものが「' + got + '」（fightStarted.stakes は ' + want + '）';
+      for (const n of items) if (!shown(n)) return '「' + text(n) + '」が見えていません';
+      // 見出しの下（見出しのすぐ次の要素）
+      const head = ctx.root.querySelector('.fi-head');
+      if (!head || head.nextElementSibling !== row[0]) return '懸かるものの行が見出しのすぐ下にありません';
+      const risk = stakes.some((x) => x.key === 'adviceRisk');
+      if (row[0].hasAttribute('data-must-win') !== risk) return '負けられない一戦の印 data-must-win が ' + row[0].hasAttribute('data-must-win') + '（勧告のおそれ ' + risk + '）';
+      const tag = row[0].querySelector('[data-pinch-tag]');
+      if (!!tag !== risk) return 'ピンチの札の有無が勧告のおそれと違います';
+      if (tag && text(tag) !== Dopa.config.outlook.pinchLabel) return 'ピンチの札が「' + text(tag) + '」（config.outlook.pinchLabel は ' + Dopa.config.outlook.pinchLabel + '）';
+    }
+    const head = ctx.root.querySelector('.fi-head');
+    const bigTag = ctx.root.querySelector('.fi-head [data-big-tag]');
+    const big = !!(s.opponent && s.big);
+    if (!head || head.hasAttribute('data-big') !== big) return '見出しの大一番の印 data-big が ' + (head && head.hasAttribute('data-big')) + '（fightStarted.big は ' + big + '）';
+    if (!!bigTag !== big) return '「大一番」の札の有無が fightStarted.big と違います';
+    if (bigTag && text(bigTag) !== Dopa.config.outlook.bigLabel) return '「大一番」の札が「' + text(bigTag) + '」';
+    // big は stakes に config.outlook.bigStakes のどれかがあるとき（E37）
+    if (s.opponent && big !== stakes.some((x) => bigKeysOf().indexOf(x.key) >= 0)) return 'fightStarted.big と stakes（config.outlook.bigStakes）が合いません';
+    return { ok: true, detail: (stakes.length ? stakes.map((x) => x.label).join('・') : '懸かるものなし') + (big ? '（大一番）' : '') };
+  }, { screen: 'fight' });
+
+  // 大一番の結果：data-big-result は大一番の試合だけ。懸かったもの（config.outlook.bigStakes にあるもの）に届いたか（王座は titleWon、
+  // 昇格は promoted の to が stake.to、ランカー入りは promoted の to が ranked）で win・loss。win は届いた札（昇格は級の label、
+  // ランカー入りは config.outlook.recapEvents.ranked。王座は今の「新王者」の札）、loss は届かなかったものの「〇〇ならず」
+  // （config.outlook.missed）の札。ふつうの試合には印も札もない
+  ui.registerSelfTest('試合：大一番の結果（届いた札・「〇〇ならず」の札）がイベントと config.outlook のまま（T-514）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const s = eventOf(data, 'fightStarted');
+    const block = ctx.root.querySelector('[data-result-block]');
+    if (!block) return '結果の箱がありません';
+    const mark = block.getAttribute('data-big-result');
+    const missedEls = Array.from(ctx.root.querySelectorAll('[data-missed]'));
+    const gotEls = Array.from(ctx.root.querySelectorAll('[data-big-got]'));
+    if (!(s.opponent && s.big)) {
+      if (mark !== null || missedEls.length || gotEls.length) return 'ふつうの試合に大一番の結果の印か札があります';
+      return { ok: true, detail: 'ふつうの試合（結果の大きさと色は今のまま）' };
+    }
+    const events = data.events || [];
+    const promoted = events.filter((ev) => ev.type === 'promoted');
+    const reached = (x) =>
+      x.key === 'title' ? !!eventOf(data, 'titleWon') : x.key === 'promote' ? promoted.some((ev) => ev.to === x.to) : x.key === 'ranked' ? promoted.some((ev) => ev.to === 'ranked') : false;
+    const bigStakes = stakesOfEv(s).filter((x) => bigKeysOf().indexOf(x.key) >= 0);
+    const got = bigStakes.filter(reached);
+    const want = got.length ? 'win' : 'loss';
+    if (mark !== want) return 'data-big-result が ' + mark + '（' + want + ' のはず）';
+    if (want === 'win') {
+      if (missedEls.length) return '届いたのに「ならず」の札があります';
+      const wantGot = got.filter((x) => x.key !== 'title').map((x) => x.key).join('|');
+      if (gotEls.map((n) => n.getAttribute('data-big-got')).join('|') !== wantGot) return '届いた札が ' + gotEls.map((n) => n.getAttribute('data-big-got')).join('|') + '（' + wantGot + ' のはず）';
+      for (const n of gotEls) {
+        const key = n.getAttribute('data-big-got');
+        if (key === 'promote') {
+          const x = got.filter((y) => y.key === 'promote')[0];
+          const cls = findKey(Dopa.config.career.classes, x.to);
+          if (!cls || text(n.querySelector('[data-got-class]')) !== cls.label) return '昇格の札の級が「' + text(n.querySelector('[data-got-class]')) + '」';
+        } else if (key === 'ranked' && text(n) !== Dopa.config.outlook.recapEvents.ranked) return 'ランカー入りの札が「' + text(n) + '」';
+      }
+      if (got.some((x) => x.key === 'title') && !ctx.root.querySelector('[data-title-won]')) return '王座に届いたのに新王者の札がありません';
+      return { ok: true, detail: '届いた：' + got.map((x) => x.key).join('・') };
+    }
+    if (gotEls.length) return '届かなかったのに届いた札があります';
+    const wantMissed = bigStakes.map((x) => x.key + ':' + Dopa.config.outlook.missed[x.key]).join('|');
+    const shownMissed = missedEls.map((n) => n.getAttribute('data-missed') + ':' + text(n)).join('|');
+    if (shownMissed !== wantMissed) return '「ならず」の札が「' + shownMissed + '」（' + wantMissed + ' のはず）';
+    return { ok: true, detail: '届かなかった：' + missedEls.map(text).join('・') };
+  }, { screen: 'fight' });
+
+  // このあと：view.goal があれば、目標の言い方（goal.label）と距離（view.goal と config.outlook.stepUnits から。画面の parts.goalLeft と
+  // 同じ決まりをここに書いて突き合わせる）。道のりは goal.ladder の段と状態のまま。決着を伏せている段（stakes・rounds）では伏せる。
+  // view.goal がなければ欄がない
+  const goalLeftWant = (goal) => {
+    const units = Dopa.config.outlook.stepUnits;
+    if (goal.steps && goal.steps.length) return 'あと' + goal.steps.map((x) => x.left + (units[x.kind] || '')).join('か') + (goal.more ? 'など' : '');
+    if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + units.terms;
+    if (typeof goal.chance === 'number') return Math.round(goal.chance * 100) + '%';
+    if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + units.terms;
+    return '';
+  };
+  ui.goalPanelCheck = function (root, goal, opts) {
+    const o = opts || {};
+    const panels = root.querySelectorAll('[data-goal-panel]');
+    if (!goal) return panels.length ? 'view.goal がないのに目標の欄があります' : { ok: true, detail: '目標の欄なし（view.goal なし）' };
+    if (panels.length !== 1) return '目標の欄が ' + panels.length + '個';
+    const p = panels[0];
+    const labelEl = p.querySelector('[data-goal]');
+    if (!labelEl || labelEl.getAttribute('data-goal') !== goal.key || text(labelEl) !== goal.label) return '目標が「' + text(labelEl) + '」（view.goal.label は ' + goal.label + '）';
+    let want = goalLeftWant(goal);
+    if (o.noChance && typeof goal.chance === 'number' && !(goal.steps && goal.steps.length) && typeof goal.termsLeft !== 'number') want = '';
+    const leftEl = p.querySelector('[data-goal-left]');
+    if (text(leftEl) !== want) return '距離が「' + text(leftEl) + '」（' + (want || 'なし') + ' のはず）';
+    const lad = p.querySelector('[data-goal-ladder]');
+    const steps = Array.from(p.querySelectorAll('[data-ladder-step]')).map((n) => n.getAttribute('data-ladder-step') + ':' + n.getAttribute('data-state') + ':' + text(n));
+    const wantSteps = (goal.ladder || []).map((x) => x.key + ':' + x.state + ':' + x.label);
+    if (lad && steps.join('|') !== wantSteps.join('|')) return '道のりが「' + steps.join('|') + '」';
+    // 道のりは高さ 700 以上だけ見せる（それより低い画面では1行だけ）
+    const tall = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight) >= 700;
+    if (lad && !p.hasAttribute('data-cut') && !lad.hasAttribute('data-cut') && shown(p) && shown(lad) !== tall) return '道のりの見え方が高さ（700 以上で見せる）と合いません';
+    if (/点|評価/.test(text(p))) return '目標の欄に評価の言葉か点数が出ています（U9）';
+    return { ok: true, detail: goal.label + (want ? ' ' + want : '') + (lad && shown(lad) ? '・道のり ' + wantSteps.length + '段' : '') };
+  };
+  ui.registerSelfTest('試合：このあとの1行が view.goal の目標と距離（決着を伏せている段では伏せる。T-514）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const goal = data.view.goal || null;
+    const res = ui.goalPanelCheck(ctx.root, goal);
+    if (res !== true && !(res && res.ok)) return res;
+    const p = ctx.root.querySelector('[data-goal-panel]');
+    if (!p) return res;
+    const wrap = ctx.root.querySelector('.fi[data-fight]');
+    const stage = wrap && wrap.getAttribute('data-fx');
+    const hiding = stage === 'rounds' || stage === 'stakes';
+    if (hiding && shown(p)) return '段 ' + stage + '（決着の前）なのに、このあとの欄が見えています';
+    if (!hiding && !p.hasAttribute('data-cut') && !shown(p)) return 'このあとの欄が見えていません';
+    // 名札は「このあと」、伸びの下
+    const growth = ctx.root.querySelector('[data-fight-growth]');
+    if (!growth || p.previousElementSibling !== growth) return 'このあとの欄が伸びのすぐ下にありません';
+    return { ok: true, detail: res.detail + (hiding ? '（段 ' + stage + ' で伏せている）' : '') + (p.hasAttribute('data-cut') ? '（入りきらず省いた）' : '') };
+  }, { screen: 'fight' });
+
+  // 大一番の予告の段 stakes：大一番の試合だけ。段 stakes の見本は、重ね（data-fx-scene="stakes"）が1つあり、「大一番」の札・試合の種類と
+  // ラウンド数・王座名（王座の懸かった試合）・相手の呼び方と名前・懸かるもの（fightStarted.stakes の label の順）が読め、上の帯は
+  // 試合前の値で重ねの上に見え、重ねは主ボタンにかからない。ほかの段・演出のない見本には重ねがない（F3）。
+  // 長さは timing の場面 stakes（動きを減らす設定では 0。ふつうより短い）で、押しっぱなしでは半分（HOLD_SCENES。D-140 (6)）
+  ui.registerSelfTest('試合：大一番の予告の段 stakes は大一番だけ、相手と懸かるものが読める（T-514）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const t = ui.timing.table().stakes;
+    if (!t || !(t.normal > 0) || typeof t.reduced !== 'number' || !(t.reduced >= 0 && t.reduced < t.normal)) return 'timing の場面 stakes の値が ' + JSON.stringify(t);
+    if (ui.timing.holdNames().indexOf('stakes') < 0) return '場面 stakes が押しっぱなしの半分（HOLD_SCENES）にありません';
+    const s = eventOf(data, 'fightStarted');
+    const wrap = ctx.root.querySelector('.fi[data-fight]');
+    const stage = wrap && wrap.getAttribute('data-fx');
+    const scenes = ctx.root.querySelectorAll('[data-fx-scene="stakes"]');
+    const fx = data.draft && data.draft.fx;
+    if (stage !== 'stakes') {
+      if (scenes.length) return (stage ? '段 ' + stage : '演出のない画面') + 'に予告の重ねがあります';
+      return { ok: true, detail: (stage ? '段 ' + stage : '演出なし') + '・timing stakes ' + t.normal + '/' + t.reduced + 'ms' };
+    }
+    if (!(s.opponent && s.big)) return '大一番でない試合に段 stakes があります';
+    if (fx && fx.stage !== 'stakes') return 'data-fx が stakes（draft.fx.stage は ' + fx.stage + '）';
+    if (scenes.length !== 1) return '予告の重ねが ' + scenes.length + '個';
+    const sc = scenes[0];
+    if (!shown(sc)) return '予告の重ねが見えていません';
+    const tag = sc.querySelector('.fi-preview-tag');
+    if (!tag || text(tag) !== Dopa.config.outlook.bigLabel) return '「大一番」の札が「' + text(tag) + '」';
+    const kind = sc.querySelector('[data-preview-kind]');
+    if (!kind || kind.getAttribute('data-preview-kind') !== s.kind || text(kind) !== s.label + s.rounds + 'R') return '試合の種類が「' + text(kind) + '」';
+    const title = sc.querySelector('[data-preview-title]');
+    if (!!title !== !!s.titleAtStake) return '王座名の有無が titleAtStake と違います';
+    if (title) {
+      const row = findKey(Dopa.config.career.titles, s.titleAtStake);
+      const want = [data.view.boxer.weightClassLabel, row && row.label].filter(Boolean).join(' ');
+      if (text(title) !== want) return '王座名が「' + text(title) + '」（' + want + ' のはず）';
+    }
+    const opp = sc.querySelector('[data-preview-opponent]');
+    const kindRow = findKey(Dopa.config.fight.kinds, s.kind);
+    if (!opp || text(opp) !== ((kindRow && kindRow.opponentLabel) || '') + s.opponent.name) return '相手が「' + text(opp) + '」';
+    const st = Array.from(sc.querySelectorAll('[data-preview-stake]')).map((n) => n.getAttribute('data-preview-stake') + ':' + text(n)).join('|');
+    const wantSt = stakesOfEv(s).map((x) => x.key + ':' + x.label).join('|');
+    if (st !== wantSt) return '懸かるものが「' + st + '」（' + wantSt + ' のはず）';
+    for (const n of [tag, kind, opp].concat(Array.from(sc.querySelectorAll('[data-preview-stake]')))) if (!visibleAt(n)) return '「' + text(n) + '」が読めません（隠れている）';
+    const band = ctx.root.querySelector('[data-band]');
+    if (!band || !band.hasAttribute('data-band-before')) return '段 stakes なのに帯が試合前の値（data-band-before）ではありません';
+    if (!visibleAt(band)) return '上の帯が予告の重ねに隠れています';
+    const primary = ctx.root.querySelector('[data-primary]');
+    if (sc.getBoundingClientRect().bottom > primary.getBoundingClientRect().top + 1) return '予告の重ねが主ボタンにかかっています';
+    return { ok: true, detail: text(kind) + '・' + text(opp) + '・' + stakesOfEv(s).map((x) => x.label).join('・') + '・timing stakes ' + t.normal + '/' + t.reduced + 'ms' };
   }, { screen: 'fight' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

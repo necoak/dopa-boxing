@@ -274,5 +274,84 @@
     return el('span', a, boxes);
   }
 
-  ui.parts = { el: el, label: label, backButton: backButton, header: header, confirmGroup: confirmGroup, notice: notice, keyLabel: keyLabel, noticeFx: noticeFx, once: once, phrases: phrases };
+  // ---- 目標と距離・道のり（T-514。docs/api.md 7節 E36 の view.goal。D-138 (a)・D-140 (1)）----
+  // 練習の帯の4行目（screen-practice.js。T-513）と、試合の「このあと」・昇格の画面の「次の目標」（T-514）で同じ書き方にする。
+  //   goalLeft(goal, config, opts) -> 距離の文字（なければ ''）。値は view.goal のまま並べるだけで、画面で数え直さない（K5）。
+  //     - steps（どれか1つを満たせば届く）：「あと2勝か2KO」（数は left、単位は config.outlook.stepUnits）。more が真なら「など」を添える
+  //       （数で出していない条件〔評価〕でも届く・評価も要る。評価の言葉と数は出さない。U9）
+  //     - termsLeft（プロテストまで）：「あと6期」
+  //     - chance（挑戦の声を待つ）：「25%」（期の終わりに挑戦の声がかかる確率の目安。見せ方の丸めだけ）。opts.noChance なら出さない
+  //       （昇格の画面は挑戦の声の確率を出さない。T-212）
+  //     - nextChoiceIn（王者）：「選択まで あと2期」
+  //     つなぎの字（「あと」「か」「など」「選択まで」）は画面が持つ（docs/api.md 7節「言葉」：つなぎの字と単位の付け方は画面が持ってよい）
+  //   goalPanel(goal, config, opts) -> 目標の欄（goal が null なら null）。opts.tag は名札の言葉（「このあと」「次の目標」）、
+  //     opts.ladder が真なら道のり（goal.ladder）も描く（高さ 700 以上だけ見せる。CSS。src/styles/parts.css の .gl-*）。
+  //     目印：data-goal-panel・data-goal（目標のキー）・data-goal-left・data-goal-ladder・data-ladder-step（段のキー）・data-state
+  //   fitLadder(root) -> 道のりが幅を越えていれば、済みの段の名前、次に先の段の名前を省く（data-ladder-short 1・2。棒は残す）
+  function goalLeft(goal, config, opts) {
+    if (!goal) return '';
+    const o = opts || {};
+    const units = (config.outlook && config.outlook.stepUnits) || {};
+    const steps = goal.steps || [];
+    if (steps.length) return 'あと' + steps.map((s) => s.left + (units[s.kind] || '')).join('か') + (goal.more ? 'など' : '');
+    if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + (units.terms || '');
+    if (typeof goal.chance === 'number') return o.noChance ? '' : Math.round(goal.chance * 100) + '%';
+    if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + (units.terms || '');
+    return '';
+  }
+
+  function goalLadder(goal) {
+    const steps = (goal && goal.ladder) || [];
+    if (!steps.length) return null;
+    return el(
+      'div',
+      { class: 'gl-ladder', 'data-goal-ladder': '' },
+      steps.map((s) =>
+        el('div', { class: 'gl-step gl-step-' + s.state, 'data-ladder-step': s.key, 'data-state': s.state }, [
+          el('span', { class: 'gl-step-bar', 'aria-hidden': 'true' }),
+          el('span', { class: 'gl-step-name', 'data-nowrap': '', text: s.label || '' }),
+        ])
+      )
+    );
+  }
+
+  function goalPanel(goal, config, opts) {
+    if (!goal) return null;
+    const o = opts || {};
+    const row = [
+      label(o.tag || '', { class: 'gl-tag', 'data-nowrap': '' }),
+      el('span', { class: 'gl-label', 'data-goal': goal.key || '', 'data-nowrap': '', text: goal.label || '' }),
+    ];
+    const left = goalLeft(goal, config, o);
+    if (left) row.push(el('span', { class: 'gl-left', 'data-goal-left': '', 'data-nowrap': '', text: left }));
+    const children = [el('div', { class: 'gl-row' }, row)];
+    const ladder = o.ladder ? goalLadder(goal) : null;
+    if (ladder) children.push(ladder);
+    return el('section', { class: 'gl' + (o.class ? ' ' + o.class : ''), 'data-goal-panel': '' }, children);
+  }
+
+  function fitLadder(root) {
+    const lad = root && root.querySelector('[data-goal-ladder]');
+    if (!lad) return;
+    lad.removeAttribute('data-ladder-short');
+    const over = () => lad.scrollWidth > lad.clientWidth + 0.5;
+    if (over()) lad.setAttribute('data-ladder-short', '1');
+    if (over()) lad.setAttribute('data-ladder-short', '2');
+  }
+
+  ui.parts = {
+    el: el,
+    label: label,
+    backButton: backButton,
+    header: header,
+    confirmGroup: confirmGroup,
+    notice: notice,
+    keyLabel: keyLabel,
+    noticeFx: noticeFx,
+    once: once,
+    phrases: phrases,
+    goalLeft: goalLeft,
+    goalPanel: goalPanel,
+    fitLadder: fitLadder,
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

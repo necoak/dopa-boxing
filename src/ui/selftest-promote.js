@@ -83,8 +83,11 @@
       if (!pos || text(pos) !== c.rankPos + '位') return '順位が「' + text(pos) + '」（view.current.rankPos は ' + c.rankPos + '）';
       const dist = ctx.root.querySelector('[data-distance]');
       if (!dist || text(dist) !== view.progress.stage) return '王座挑戦までの距離が「' + text(dist) + '」（view.progress.stage は ' + view.progress.stage + '）';
+      // 次の目標：view.goal があれば項目の表の下の目標の欄（T-514。下の項目で見る）で、項目の「次の目標」はない。なければ前のとおり項目に
       const goal = ctx.root.querySelector('[data-next-goal]');
-      if (!goal || text(goal) !== view.progress.nextGoal) return '次の目標が「' + text(goal) + '」';
+      if (view.goal) {
+        if (goal) return '目標の欄があるのに、項目の「次の目標」も出ています（同じ目標を2回出さない）';
+      } else if (!goal || text(goal) !== view.progress.nextGoal) return '次の目標が「' + text(goal) + '」';
       const from = ctx.root.querySelector('[data-challenge-from]');
       if (!from || text(from).indexOf(C.career.ranking.challengeFrom + '位') !== 0) return '挑戦の声の順位が「' + text(from) + '」';
       // 確率の目安（view.progress.chance）は出さない（声がかかる確率で、勝つ目安ではない）
@@ -145,5 +148,41 @@
     const p = ctx.root.querySelector('[data-primary]');
     if (p && badge.getBoundingClientRect().bottom > p.getBoundingClientRect().top - 1) return '札が主ボタンにかかっています';
     return { ok: true, detail: '段 rise：' + text(main) };
+  }, { screen: 'promote' });
+
+  // ---- 大一番の予告・次の目標（T-514。ユーザーの意見 D-138 (a)(b)。docs/api.md 7節 E36）----
+  // 王座挑戦の声（challenge）：札が大一番の形（data-big）で「大一番」の札（config.outlook.bigLabel）と懸かるもの「勝てば王者」
+  // （config.outlook.stakeLabels.title。data-stake="title"）が読める。目標の欄はない。
+  // 級の昇格・ランカー入り（class・ranked）：大一番の印はなく、項目の表の下に目標の欄（view.goal の目標と距離。挑戦の声の確率は
+  // 出さない。道のりは高さ 700 以上だけ）。中身の突き合わせは selftest-fight.js の ui.goalPanelCheck（同じ決まり）
+  ui.registerSelfTest('昇格・ランキング：挑戦の声は大一番の予告、昇格・ランカー入りは次の目標と距離（T-514）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const C = Dopa.config;
+    const c = data.view.current;
+    const badge = ctx.root.querySelector('[data-kind]');
+    const bigTag = ctx.root.querySelector('[data-big-tag]');
+    const stake = ctx.root.querySelector('[data-stake]');
+    if (c.kind === 'challenge') {
+      if (!badge || !badge.hasAttribute('data-big')) return '挑戦の声の札に大一番の印 data-big がありません';
+      if (!bigTag || text(bigTag) !== C.outlook.bigLabel) return '「大一番」の札が「' + text(bigTag) + '」（config.outlook.bigLabel は ' + C.outlook.bigLabel + '）';
+      if (!stake || stake.getAttribute('data-stake') !== 'title' || text(stake) !== C.outlook.stakeLabels.title) return '懸かるものが「' + text(stake) + '」（config.outlook.stakeLabels.title は ' + C.outlook.stakeLabels.title + '）';
+      for (const n of [bigTag, stake]) if (!shown(n) && !ctx.root.querySelector('.nt[data-fx]')) return '「' + text(n) + '」が見えていません';
+      if (ctx.root.querySelector('[data-goal-panel]')) return '挑戦の声の画面に目標の欄があります';
+      return { ok: true, detail: text(bigTag) + '・' + text(stake) };
+    }
+    if ((badge && badge.hasAttribute('data-big')) || bigTag || stake) return c.kind + ' の札に大一番の印か懸かるものがあります';
+    if (typeof ui.goalPanelCheck !== 'function') return '目標の欄の確かめ（ui.goalPanelCheck）が読めません';
+    const res = ui.goalPanelCheck(ctx.root, data.view.goal || null, { noChance: true });
+    if (res !== true && !(res && res.ok)) return res;
+    const p = ctx.root.querySelector('[data-goal-panel]');
+    if (p) {
+      const facts = ctx.root.querySelector('[data-facts]');
+      if (!facts || p.previousElementSibling !== facts) return '目標の欄が項目の表のすぐ下にありません';
+      if (/%/.test(text(p))) return '目標の欄に%の数が出ています（挑戦の声の確率は出さない）';
+      const fxOn = !!ctx.root.querySelector('.nt[data-fx]');
+      if (!fxOn && !shown(p)) return '目標の欄が見えていません';
+    }
+    return res;
   }, { screen: 'promote' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
