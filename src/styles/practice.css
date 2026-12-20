@@ -1089,3 +1089,380 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   60% { transform: translate(-50%, -50%) scale(1); }
   100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
+
+/* ---- 目標・ピンチ・次の試合・道のり・前の期のまとめ（T-513。D-138・D-139。src/ui/screen-practice.js）----
+   どれもスピンの前だけ。値と言葉は view と config.outlook のまま。
+   - 帯の4行目：王座までの段の札・次の目標（view.goal の label）・距離（.pr-goal-left。右寄せの札）。幅が足りなければ
+     画面が測って名札・距離の順に省く（省いた要素に data-cut）
+   - ピンチ（view.danger）：pinch は帯の縁を赤くし（data-pinch）、知らせの先頭に赤の1行（「ピンチ」の札）。warn は控えめの1行
+   - スピンの上の欄（.pr-outlook）：道のり（高さ 640 以上）・次の試合（大一番は金の帯）・前の期のまとめ（card と line） */
+
+/* 画面が測って省いたもの（行の中の添えもの・入りきらない欄） */
+.pr [data-cut] { display: none !important; }
+
+/* 帯：ピンチの赤（無敗の色より強い） */
+.pr-band-pinch {
+  background: #fdeef1;
+  border-left-color: var(--red);
+  box-shadow: inset 0 0 0 2px var(--red);
+}
+
+/* 帯の4行目：距離の札（右寄せ） */
+.pr-progress { min-width: 0; }
+.pr-goal-left {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.pr-goal { flex: 0 0 auto; }
+
+/* ピンチの1行（知らせの先頭） */
+.pr-danger { align-items: center; }
+.pr-danger-pinch {
+  background: #fdeef1;
+  border: 1.5px solid var(--red);
+}
+.pr-pinch-tag { background: var(--red); }
+.pr-danger-label {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-danger-pinch .pr-danger-label { color: #a8243c; }
+.pr-danger-warn {
+  background: var(--canvas);
+  border: 1px dashed var(--ink-weak);
+}
+.pr-danger-warn .pr-danger-label { color: var(--ink-weak); }
+/* 「怪我をしやすい状態」の札（重さの言い方・傷病名・部位は出さない） */
+.pr-risk-chip {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid var(--lose);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--lose);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.pr-risk-extra { margin-left: auto; }
+
+/* スピンの上の欄 */
+.pr-outlook {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 次の試合 */
+.pr-next {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  line-height: 1.35;
+}
+.pr-next-tag {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pr-next-label {
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-next-rounds {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pr-stakes {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-left: auto;
+}
+.pr-stake {
+  color: var(--blue);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-stake-adviceRisk { color: #a8243c; }
+
+/* 大一番：金の帯 */
+.pr-next-big {
+  border: 2px solid #f4c14a;
+  background: linear-gradient(90deg, #7a5306, var(--gold));
+  box-shadow: 0 0 6px 1px rgba(244, 193, 74, 0.6);
+  color: #ffffff;
+}
+.pr-big-tag {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #fff3c4;
+  color: #5c3e04;
+  font-weight: 900;
+}
+.pr-next-big .pr-next-label,
+.pr-next-big .pr-next-rounds,
+.pr-next-big .pr-stake { color: #ffffff; }
+.pr-next-big .pr-stake-adviceRisk {
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #a8243c;
+}
+
+/* 道のり：段を左から並べる（済み：青い棒・いま：赤い太い棒と赤い字・次：赤い縁の棒・先：灰の棒） */
+.pr-ladder {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+}
+.pr-step {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 10px;
+}
+.pr-step-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 3px;
+  background: #dde3ea;
+}
+.pr-step-done .pr-step-bar { background: var(--blue); }
+.pr-step-now .pr-step-bar { height: 10px; margin-top: 0; background: var(--red); }
+.pr-step-next .pr-step-bar { background: var(--canvas); box-shadow: inset 0 0 0 1.5px var(--red); }
+.pr-step-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.pr-step-done .pr-step-name { color: var(--blue); }
+.pr-step-now .pr-step-name { color: var(--red); font-weight: 900; }
+.pr-step-next .pr-step-name { color: var(--ink); font-weight: 800; }
+/* 幅が足りないとき（画面が測って付ける）：済みの段の名前、次に先の段の名前を省く（棒は残す） */
+.pr-ladder[data-ladder-short] .pr-step-done .pr-step-name { display: none; }
+.pr-ladder[data-ladder-short="2"] .pr-step-later .pr-step-name { display: none; }
+
+/* 前の期のまとめ（card） */
+.pr-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f6f8fb;
+  line-height: 1.35;
+}
+.pr-recap-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.pr-recap-title {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-recap-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.pr-recap-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pr-recap-values {
+  font-size: var(--fs-body);
+  font-weight: 900;
+  white-space: nowrap;
+}
+.pr-recap-delta {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-recap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+.pr-recap-fight,
+.pr-recap-top {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: var(--fs-label);
+  white-space: nowrap;
+}
+.pr-recap-fight-kind,
+.pr-recap-top-name { color: var(--ink-weak); font-weight: 700; white-space: nowrap; }
+.pr-recap-result,
+.pr-recap-top-delta { font-weight: 800; white-space: nowrap; }
+.pr-outcome-win .pr-recap-result { color: var(--win); }
+.pr-outcome-loss .pr-recap-result { color: var(--lose); }
+.pr-recap-rank {
+  color: var(--blue);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-recap-event {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.pr-recap-event-promoted,
+.pr-recap-event-ranked,
+.pr-recap-event-challenge,
+.pr-recap-event-titleWon,
+.pr-recap-event-titleDefended { background: #7a5306; }
+.pr-recap-event-injury,
+.pr-recap-event-titleLost,
+.pr-recap-event-declined { background: var(--lose); }
+.pr-recap-event-zone { background: linear-gradient(90deg, var(--red), #d0650a); }
+
+/* 前の期のまとめ（line）：見出し・総合・試合の結果・順位を1行に（伸びた能力と出来事の札は出さない） */
+.pr-recap[data-recap-form="line"] {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 10px;
+}
+.pr-recap[data-recap-form="line"] .pr-recap-total { margin-left: 0; }
+.pr-recap[data-recap-form="line"] .pr-recap-head,
+.pr-recap[data-recap-form="line"] .pr-recap-main { flex: 0 0 auto; }
+.pr-recap[data-recap-form="line"] .pr-recap-main { flex-wrap: nowrap; }
+.pr-recap[data-recap-form="line"] .pr-recap-fight-kind,
+.pr-recap[data-recap-form="line"] .pr-recap-tops,
+.pr-recap[data-recap-form="line"] .pr-recap-events { display: none; }
+
+/* 伸びの内訳を開いているあいだ（T-210）は、スピンの上の欄と warn のピンチの1行を出さず、内訳に高さを回す
+   （内訳は能力一覧の欄に重ねて開く。pinch の1行は出したまま） */
+.pr[data-detail-open] .pr-outlook,
+.pr[data-detail-open] .pr-danger-warn { display: none; }
+
+/* 能力の値の棒（高さ 700 以上だけ見せる） */
+.pr-ab-bar { display: none; }
+
+/* 1画面に収める詰め方（T-210）の段1：足した欄の上下も詰める */
+.pr-fit1 .pr-next,
+.pr-fit1 .pr-recap { padding-top: 1px; padding-bottom: 1px; }
+.pr-fit1 .pr-outlook { gap: 2px; }
+
+/* ---- 縦に長い画面（高さ 700 以上）の配り（T-513。D-138 (e)・D-140 (5)）----
+   上に寄せて下を空けない：帯・リール・能力一覧・スピンの上の欄を大きくし、能力一覧の欄（.pr-lower）が残りの高さを埋める
+   （能力一覧は欄の地の色の中で行を上下に配り、値の棒を見せる）。伸びの内訳も欄の高さいっぱいに開く。
+   高さ 700 未満の見た目は変えない。自己テスト「縦の空きが上限以下」（src/ui/selftest.js）が、いちばん大きい縦の空きを
+   画面の高さの15%以下か確かめる */
+@media (min-height: 700px) {
+  .pr { gap: 8px; justify-content: space-between; padding: 8px 10px 12px; }
+  .pr-band { gap: 3px; padding: 8px 12px 9px; }
+  .pr-term { font-size: 20px; }
+  .pr-notice { padding-top: 4px; padding-bottom: 4px; }
+  /* リール：窓の高さは高さ 700 未満と同じ形から始め、足した欄を置いて残った高さの一部を足す（画面の growReels が --reel-grow を決める） */
+  .pr-reels { gap: 8px; }
+  .pr-reel-row { gap: 6px; }
+  .pr-reel-name { font-size: 14px; }
+  .pr-reel-window,
+  .pr-boost { height: calc(clamp(78px, 11.5vh, 100px) + var(--reel-grow, 0px)); }
+  /* 残りの高さを測るあいだ（画面の fitToScreen が付けてすぐ外す）：能力一覧の欄を広げない */
+  .pr.pr-measure { justify-content: flex-start; }
+  .pr-measure .pr-lower,
+  .pr-measure .pr-abilities { flex: 0 0 auto; }
+  .pr-metric-label { height: 34px; }
+  .pr-metric { font-size: 24px; }
+  .pr-metric-tier { font-size: 17px; }
+  .pr-growth { font-size: 15px; }
+  .pr-boost-value { font-size: 22px; }
+  /* 能力一覧：地の色の欄にし、値の棒を見せる。欄が残りの高さを受け取り、行を欄の中に上下に配る。伸びの内訳は欄の高さいっぱいに開く */
+  .pr-abilities {
+    flex: 1 1 auto;
+    align-content: space-evenly;
+    row-gap: 2px;
+    padding: 3px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #f6f8fb;
+  }
+  .pr-ab { position: relative; grid-template-columns: minmax(0, 1fr) 34px 16px 26px; padding-bottom: 4px; }
+  .pr-has-down .pr-ab { grid-template-columns: minmax(0, 1fr) 34px 16px 38px; }
+  .pr-ab-name { font-size: var(--fs-label); }
+  .pr-ab-value { font-size: 17px; }
+  .pr-ab-bar {
+    position: absolute;
+    right: 0;
+    bottom: 1px;
+    left: 0;
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: #dde3ea;
+    overflow: hidden;
+  }
+  .pr-ab-fill {
+    display: block;
+    width: calc(var(--ab-fill) * 100%);
+    height: 100%;
+    border-radius: 2px;
+    background: var(--blue);
+  }
+  .pr-detail { bottom: 0; }
+  .pr-outlook { gap: 8px; }
+  .pr-next { padding: 7px 12px; }
+  .pr-next-label { font-size: 16px; }
+  .pr-next-big { padding: 10px 12px; }
+  .pr-next-big .pr-next-label { font-size: 18px; }
+  .pr-next-big .pr-stake { font-size: var(--fs-body); }
+  .pr-step-bar { height: 8px; }
+  .pr-step-now .pr-step-bar { height: 12px; }
+  .pr-step-name { font-size: var(--fs-label); }
+  .pr-recap { gap: 4px; padding: 7px 12px; }
+  .pr-recap-title { font-size: 14px; }
+  .pr-recap-values { font-size: 17px; }
+  .pr-spin { height: 56px; margin-top: 0; }
+}

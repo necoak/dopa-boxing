@@ -1667,3 +1667,52 @@ test('T-505 の見本：practice:dopa はドパ級の窓のある、計測が出
     assert.ok(dopa.every((r) => r.growth > 0 && r.metric.mark), 'ドパ級の窓に伸びと印がある');
   }
 });
+
+// T-513（D-138・D-139）：練習の画面の目標・大一番の予告・ピンチ・前の期のまとめの見本4つ。どれもスピンの前（局面 term、draft なし）で、
+// view.goal・view.nextFight・view.danger・view.recap（docs/api.md 7節 E36〜E40）が狙った形。8文字の名前でも同じ状態
+test('T-513 の見本：practice:bigfight・promote-bout・pinch・recap が狙った目標・予告・ピンチ・まとめに届く', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['practice:bigfight', 'practice:promote-bout', 'practice:pinch', 'practice:recap']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  for (const longName of [false, true]) {
+    const open = (name) => {
+      const b = P.build('practice', name, { seed: SEED, longName });
+      const v = Dopa.engine.view(b.state);
+      assert.equal(v.phase, 'term', `${name}：練習の局面`);
+      assert.equal(b.draft, null, `${name}：スピンの前（止まったリールではない）`);
+      assert.ok(Dopa.engine.actions(b.state).some((a) => a.type === 'spin'), `${name}：スピンできる`);
+      return v;
+    };
+    // bigfight：次の期が王座戦（指名挑戦者。目標は「王座を獲る」、予告は大一番で「勝てば王者」）
+    const big = open('bigfight');
+    assert.equal(big.goal.key, 'titleFight');
+    assert.equal(big.progress.stage, C.career.ranking.stages[3], '指名挑戦者');
+    assert.ok(big.nextFight && big.nextFight.big, '大一番');
+    assert.equal(big.nextFight.stakes[0].key, 'title');
+    assert.equal(big.nextFight.stakes[0].label, C.outlook.stakeLabels.title);
+    // promote-bout：C級で勝ち2つ（あと1勝）、次の試合に勝てば B級に昇格（KO でなくてよい）
+    const pro = open('promote-bout');
+    assert.equal(pro.career.classKey, 'c');
+    const wins = pro.goal.steps.find((s) => s.kind === 'wins');
+    assert.deepEqual(plain(wins), { kind: 'wins', have: 2, need: 3, left: 1 });
+    const st = pro.nextFight.stakes.find((s) => s.key === 'promote');
+    assert.ok(pro.nextFight.big && st && st.koOnly === false, '勝てば昇格の大一番');
+    // pinch：pinch が3つ（次に負けると勧告のおそれ・勧告の年齢まで あと1〜2期・断るとジムを離れる）
+    const pin = open('pinch');
+    assert.equal(pin.danger.level, 'pinch');
+    const pk = pin.danger.items.filter((x) => x.level === 'pinch').map((x) => x.key);
+    for (const k of ['adviceOnLoss', 'deadline', 'refusals']) assert.ok(pk.includes(k), `pinch に ${k}`);
+    const dl = pin.danger.items.find((x) => x.key === 'deadline');
+    assert.ok(dl.termsLeft >= 1 && dl.termsLeft <= 2, '勧告の年齢まで あと1〜2期');
+    assert.equal(pin.danger.items[0].key, 'adviceOnLoss', 'いちばん重いのは「次に負けると引退勧告のおそれ」');
+    // recap：まとめに試合・順位の動き・ランカー入りと怪我を含む3つ以上の出来事
+    const rec = open('recap');
+    const r = rec.recap;
+    assert.ok(r && r.fight && r.rank && r.rank.before !== r.rank.after, '試合と順位の動き');
+    assert.ok(r.events.length >= 3, '出来事が3つ以上');
+    for (const k of ['ranked', 'injury']) assert.ok(r.events.some((e) => e.key === k), `出来事に ${k}`);
+    assert.equal(r.top.length, C.outlook.recapTop, '伸びた能力が2つ');
+  }
+});

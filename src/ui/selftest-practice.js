@@ -50,9 +50,17 @@
     };
   }
 
+  // 帯の4行目の目標の名前（T-513）：スピンの前は view.goal の label（目標と距離。距離は別の要素）。止まったリールのあいだは
+  // 帯の値（bandSource）の progress.nextGoal の名前だけ（試合のある期は試合前の値。T-423）
+  function goalNameWant(data, src) {
+    const stopped = !!(data.draft && data.draft.stopped);
+    if (!stopped && data.view.goal) return { value: data.view.goal.label || '—', from: 'view.goal' };
+    return { value: src.progress.nextGoal || '—', from: src.name };
+  }
+
   // 上の帯：期の呼び方・級・ジム・序列が view のまま（序列の名前は config.gymRank）。戦績・王座までの距離と次の目標は帯の値
   // （ふだんは view。試合のある期の止まったリールでは beforeFight。T-423。bandSource）
-  ui.registerSelfTest('練習：上の帯が view のまま（戦績・距離・次の目標は帯の値。T-423）', function (ctx) {
+  ui.registerSelfTest('練習：上の帯が view のまま（戦績・距離・次の目標は帯の値。T-423。スピンの前の目標は view.goal。T-513）', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
     const v = data.view;
@@ -64,7 +72,7 @@
       ['ジムの種類', '[data-gym-kind]', v.gym.label, 'view'],
       ['ジムの名前', '[data-gym-name]', v.gym.name, 'view'],
       ['距離の段階', '[data-distance]', src.progress.stage, src.name],
-      ['次の目標', '[data-next-goal]', src.progress.nextGoal || '—', src.name],
+      ['次の目標', '[data-next-goal]', goalNameWant(data, src).value, goalNameWant(data, src).from],
     ];
     for (const [name, sel, value, from] of want) {
       const shown = text(q(root, sel));
@@ -493,7 +501,7 @@
       ['順位の札', '[data-ranking]', !!(c.ranked && !c.title && c.ranking > 0), c.ranking + '位', String(c.ranking)],
       ['連勝', '[data-streak]', c.streak > 1, c.streak + '連勝', String(c.streak)],
       ['距離の段階', '[data-distance]', true, p.stage, null],
-      ['次の目標', '[data-next-goal]', true, p.nextGoal || '—', null],
+      ['次の目標', '[data-next-goal]', true, goalNameWant(data, src).value, null],
       ['王座の札', '[data-title]', !!c.title, null, c.title],
       ['通算防衛', '[data-defenses]', !!c.title, '通算防衛' + c.defenses + '回', String(c.defenses)],
     ];
@@ -1017,5 +1025,293 @@
       out.push(name + ' ' + row.normal + '/' + row.reduced + 'ms');
     }
     return { ok: true, detail: out.join('・') };
+  }, { screen: 'practice' });
+
+  // ---- T-513 目標と距離・道のり・次の試合の予告・ピンチ・前の期のまとめ（D-138・D-139・D-140。docs/api.md 7節 E36〜E40）----
+  // 正は view.goal・view.nextFight・view.danger・view.recap と config.outlook。どれもスピンの前だけ出し、止まったリールのあいだは
+  // 出さない（決着が分かるため。完了条件6）。入りきらないときに画面が省いたもの（data-omit・data-cut）は、省いてよいものだけか、
+  // 戻すと1画面に収まらないかを見る（完了条件9）
+
+  const isReady = (data) => !(data.draft && data.draft.stopped);
+  // 見えているか（省いた印 data-cut の中・display:none・大きさ0 でない）
+  const seen = (n) => !!n && !n.closest('[data-cut]') && !!shownBox(n) && n.getClientRects().length > 0;
+  // 伸びの内訳を開いているあいだは、スピンの上の欄と warn の1行を出さない（CSS。内訳に高さを回す）
+  const detailOpen = (root) => !!q(root, '.pr[data-detail-open]');
+  const omitsOf = (root) => {
+    const w = q(root, '.pr[data-step]');
+    return w && w.getAttribute('data-omit') ? w.getAttribute('data-omit').split(/\s+/) : [];
+  };
+  const outlookWords = () => Dopa.config.outlook || {};
+  // 距離の書き方（画面の goalLeftText と同じ決まり。正は view.goal と config.outlook.stepUnits）
+  function leftWant(goal) {
+    const units = outlookWords().stepUnits || {};
+    const steps = goal.steps || [];
+    if (steps.length) return 'あと' + steps.map((st) => st.left + (units[st.kind] || '')).join('か') + (goal.more ? 'など' : '');
+    if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + (units.terms || '');
+    if (typeof goal.chance === 'number') return Math.round(goal.chance * 100) + '%';
+    if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + (units.terms || '');
+    return '';
+  }
+  // 出してはいけない語（U9 の評価、傷病名・部位。T-509 で config.injury.labels が消えても見られるよう、決まった語も \u で持つ）
+  const BANNED = ['\u8a55\u4fa1', '\u9aa8\u6298', '\u6253\u64b2', '\u808b\u9aa8'];
+  function bannedIn(t) {
+    const labels = (Dopa.config.injury && Dopa.config.injury.labels) || {};
+    const words = BANNED.concat(Object.keys(labels).map((k) => labels[k]).filter((x) => typeof x === 'string' && x));
+    return words.filter((w) => t.indexOf(w) >= 0);
+  }
+
+  ui.registerSelfTest('練習：帯の4行目に目標と距離（view.goal。止まったリールのあいだは名前だけ。T-513）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const row = q(ctx.root, '[data-goal-row]');
+    if (!row) return '帯の4行目（data-goal-row）がありません';
+    if (!seen(q(row, '[data-distance]')) || !seen(q(row, '[data-next-goal]'))) return '段の札か目標の名前が見えていません';
+    // 行を増やさない：見えている中身が1行に並ぶ（どれも行の上端から1行分の中）
+    const rr = row.getBoundingClientRect();
+    for (const n of row.children) {
+      const b = seen(n) ? n.getBoundingClientRect() : null;
+      if (b && (b.top < rr.top - 0.5 || b.bottom > rr.bottom + 0.5)) return '4行目の「' + text(n) + '」が行の外に出ています';
+    }
+    if (row.scrollWidth > row.clientWidth + 0.5) return '4行目が幅に収まっていません（' + row.scrollWidth + ' > ' + row.clientWidth + '）';
+    const goalEl = q(row, '[data-next-goal]');
+    const leftEl = q(row, '[data-goal-left]');
+    if (!isReady(data) || !data.view.goal) {
+      if (leftEl) return '止まったリールのあいだに距離「' + text(leftEl) + '」が出ています';
+      if (goalEl.hasAttribute('data-goal')) return '止まったリールのあいだに目標の種類 data-goal があります';
+      return { ok: true, detail: '名前だけ「' + text(goalEl) + '」' };
+    }
+    const g = data.view.goal;
+    if (goalEl.getAttribute('data-goal') !== g.key) return 'data-goal が ' + goalEl.getAttribute('data-goal') + '（view.goal.key は ' + g.key + '）';
+    const want = leftWant(g);
+    if (!want) return leftEl ? '距離のない目標に「' + text(leftEl) + '」' : { ok: true, detail: text(goalEl) + '（距離なし）' };
+    if (!leftEl) return '距離がありません（' + want + ' のはず）';
+    if (text(leftEl) !== want) return '距離が「' + text(leftEl) + '」（' + want + ' のはず）';
+    const bad = bannedIn(text(row));
+    if (bad.length) return '出してはいけない語: ' + bad.join('・');
+    const compact = row.getAttribute('data-goal-compact');
+    if (!seen(leftEl)) {
+      if (compact !== '3') return '距離が見えていないのに data-goal-compact が ' + compact;
+      leftEl.removeAttribute('data-cut');
+      const over = row.scrollWidth > row.clientWidth + 0.5;
+      leftEl.setAttribute('data-cut', '');
+      if (!over) return '距離を省かなくても幅に収まるのに省いています';
+    }
+    return { ok: true, detail: text(goalEl) + ' ' + (seen(leftEl) ? want : '（距離は省いた）') + (compact ? '・詰め' + compact : '') };
+  }, { screen: 'practice' });
+
+  ui.registerSelfTest('練習：道のりが view.goal.ladder のまま（高さ640以上。T-513）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const lad = q(ctx.root, '[data-ladder]');
+    const g = data.view.goal;
+    if (!isReady(data) || !g) return lad ? '止まったリールのあいだに道のりがあります' : { ok: true, detail: '出さない（止まったリール）' };
+    if (!lad) return '道のり（data-ladder）がありません';
+    const omitted = omitsOf(ctx.root).indexOf('ladder') >= 0;
+    if (window.innerHeight < 640) return seen(lad) ? '高さ ' + window.innerHeight + ' で道のりが見えています（640 以上だけ）' : { ok: true, detail: '高さ 640 未満で出さない' };
+    if (detailOpen(ctx.root)) return seen(lad) ? '内訳を開いているのに道のりが見えています' : { ok: true, detail: '内訳を開いているあいだは出さない' };
+    if (!seen(lad)) return omitted ? { ok: true, detail: '入りきらないので省いた（data-omit）' } : '道のりが見えていないのに data-omit に ladder がありません';
+    if (omitted) return '道のりが見えているのに data-omit に ladder があります';
+    const steps = lad.querySelectorAll('[data-ladder-step]');
+    if (steps.length !== g.ladder.length) return '段が ' + steps.length + ' 個（view は ' + g.ladder.length + ' 個）';
+    let now = 0;
+    for (let i = 0; i < steps.length; i++) {
+      const want = g.ladder[i];
+      const n = steps[i];
+      if (n.getAttribute('data-ladder-step') !== want.key || n.getAttribute('data-state') !== want.state) return (i + 1) + '段目が ' + n.getAttribute('data-ladder-step') + '/' + n.getAttribute('data-state') + '（view は ' + want.key + '/' + want.state + '）';
+      if (text(n) !== want.label) return (i + 1) + '段目の名前が「' + text(n) + '」（' + want.label + '）';
+      if (!seen(q(n, '.pr-step-bar'))) return (i + 1) + '段目の棒が見えていません';
+      if (want.state === 'now') {
+        now++;
+        if (!seen(q(n, '.pr-step-name'))) return 'いまの段の名前が見えていません';
+      }
+    }
+    if (now !== 1) return 'いまの段が ' + now + ' 個';
+    if (lad.scrollWidth > lad.clientWidth + 0.5) return '道のりが幅に収まっていません';
+    return { ok: true, detail: g.ladder.map((x) => x.label + ':' + x.state).join(' ') + (lad.getAttribute('data-ladder-short') ? '（名前を省いた ' + lad.getAttribute('data-ladder-short') + '）' : '') };
+  }, { screen: 'practice' });
+
+  ui.registerSelfTest('練習：次の試合の予告が view.nextFight のまま（大一番は金の帯で省かない。T-513）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const el = q(ctx.root, '[data-next-fight]');
+    const nf = data.view.nextFight;
+    if (!isReady(data) || !nf) return el ? '次の試合の予告が出ています（' + (isReady(data) ? 'view.nextFight が null' : '止まったリールのあいだ') + '）' : { ok: true, detail: '出さない' };
+    if (!el) return '次の試合の予告（data-next-fight）がありません';
+    if (el.getAttribute('data-next-fight') !== nf.kind) return 'data-next-fight が ' + el.getAttribute('data-next-fight') + '（' + nf.kind + '）';
+    if (text(q(el, '[data-next-fight-label]')) !== nf.label) return '試合の名前が「' + text(q(el, '[data-next-fight-label]')) + '」（' + nf.label + '）';
+    const r = q(el, '[data-next-fight-rounds]');
+    if (typeof nf.rounds === 'number') {
+      if (!r || r.getAttribute('data-next-fight-rounds') !== String(nf.rounds) || text(r) !== nf.rounds + 'R') return 'ラウンドが「' + text(r) + '」（' + nf.rounds + 'R）';
+    } else if (r) return 'ラウンドのない試合にラウンド「' + text(r) + '」';
+    const stakes = el.querySelectorAll('[data-stake]');
+    if (stakes.length !== nf.stakes.length) return '懸かるものが ' + stakes.length + ' つ（view は ' + nf.stakes.length + ' つ）';
+    for (let i = 0; i < stakes.length; i++) {
+      if (stakes[i].getAttribute('data-stake') !== nf.stakes[i].key || text(stakes[i]) !== nf.stakes[i].label) return (i + 1) + 'つ目の懸かるものが「' + text(stakes[i]) + '」（' + nf.stakes[i].label + '）';
+    }
+    if (stakes.length && seen(el) && !seen(stakes[0])) return '1つ目の懸かるものが見えていません';
+    if (el.hasAttribute('data-big') !== !!nf.big) return 'data-big が ' + el.hasAttribute('data-big') + '（view は ' + nf.big + '）';
+    if (detailOpen(ctx.root)) return seen(el) ? '内訳を開いているのに予告が見えています' : { ok: true, detail: '内訳を開いているあいだは出さない' };
+    if (nf.big) {
+      if (!seen(el)) return '大一番の予告が見えていません（省かない）';
+      const tag = q(el, '[data-big-tag]');
+      if (!tag || text(tag) !== outlookWords().bigLabel) return '大一番の札が「' + text(tag) + '」（' + outlookWords().bigLabel + '）';
+    } else if (!seen(el) && omitsOf(ctx.root).indexOf('fight') < 0) return 'ふつうの試合の予告が見えていないのに data-omit に fight がありません';
+    if (el.scrollWidth > el.clientWidth + 0.5) return '予告が幅に収まっていません';
+    const bad = bannedIn(text(el));
+    if (bad.length) return '出してはいけない語: ' + bad.join('・');
+    const cut = el.querySelectorAll('[data-cut]').length;
+    return { ok: true, detail: (nf.big ? '大一番 ' : '') + nf.label + ' ' + nf.stakes.map((x) => x.label).join('・') + (seen(el) ? '' : '（省いた）') + (cut ? '（添えを ' + cut + ' つ省いた）' : '') };
+  }, { screen: 'practice' });
+
+  ui.registerSelfTest('練習：ピンチが view.danger のまま（pinch は帯の赤と省かない1行。T-513）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const bandEl = q(ctx.root, '[data-band]');
+    const line = q(ctx.root, '[data-notice="danger"]');
+    const wrap = q(ctx.root, '.pr[data-step]');
+    const d = data.view.danger;
+    if (!isReady(data) || !d) {
+      if (bandEl.hasAttribute('data-pinch') || line || wrap.hasAttribute('data-danger')) return '止まったリールのあいだにピンチが出ています';
+      return { ok: true, detail: '出さない（止まったリール）' };
+    }
+    if (bandEl.hasAttribute('data-pinch') !== (d.level === 'pinch')) return '帯の data-pinch が ' + bandEl.hasAttribute('data-pinch') + '（level は ' + d.level + '）';
+    if (wrap.getAttribute('data-danger') !== d.level) return '画面の data-danger が ' + wrap.getAttribute('data-danger') + '（' + d.level + '）';
+    if (d.level === 'none' || !d.items.length) return line ? 'ピンチのない期にピンチの1行があります' : { ok: true, detail: 'なし' };
+    if (!line) return 'ピンチの1行がありません';
+    const top = d.items[0];
+    if (line.getAttribute('data-danger-item') !== top.key || line.getAttribute('data-danger-level') !== top.level) return '1行が ' + line.getAttribute('data-danger-item') + '/' + line.getAttribute('data-danger-level') + '（いちばん重いのは ' + top.key + '/' + top.level + '）';
+    if (text(q(line, '[data-danger-label]')) !== top.label) return '1行の言葉が「' + text(q(line, '[data-danger-label]')) + '」（' + top.label + '）';
+    const tag = q(line, '[data-pinch-tag]');
+    if (top.level === 'pinch') {
+      if (!seen(line)) return 'pinch の1行が見えていません（省かない）';
+      if (!seen(q(line, '[data-danger-label]'))) return 'pinch の言葉が見えていません';
+      if (tag && text(tag) !== outlookWords().pinchLabel) return 'ピンチの札が「' + text(tag) + '」（' + outlookWords().pinchLabel + '）';
+      if (!tag) return 'ピンチの札がありません';
+    } else {
+      if (tag) return 'warn の1行にピンチの札があります';
+      if (detailOpen(ctx.root)) {
+        if (seen(line)) return '内訳を開いているのに warn の1行が見えています';
+      } else if (!seen(line) && omitsOf(ctx.root).indexOf('warn') < 0) return 'warn の1行が見えていないのに data-omit に warn がありません';
+    }
+    const risk = d.items.filter((x) => x.key === 'injuryRisk')[0];
+    const extra = q(line, '[data-injury-risk]');
+    if (risk && top.key !== 'injuryRisk') {
+      if (!extra || text(extra) !== risk.label) return '「怪我をしやすい状態」の札が「' + text(extra) + '」（' + risk.label + '）';
+    } else if (extra) return '添えの札が重なって出ています';
+    if (line.scrollWidth > line.clientWidth + 0.5) return 'ピンチの1行が幅に収まっていません';
+    const bad = bannedIn(text(line));
+    if (bad.length) return '出してはいけない語: ' + bad.join('・');
+    return { ok: true, detail: top.level + ' ' + top.label + (seen(line) ? '' : '（省いた）') + (extra && !seen(extra) ? '（添えの札は省いた）' : '') };
+  }, { screen: 'practice' });
+
+  ui.registerSelfTest('練習：前の期のまとめが view.recap のまま（高さ640以上は card、低い画面は line。T-513）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const el = q(ctx.root, '[data-recap]');
+    const r = data.view.recap;
+    if (!isReady(data) || !r) return el ? 'まとめが出ています（' + (isReady(data) ? 'view.recap が null' : '止まったリールのあいだ') + '）' : { ok: true, detail: '出さない' };
+    if (!el) return 'まとめ（data-recap）がありません';
+    const omits = omitsOf(ctx.root);
+    if (detailOpen(ctx.root)) return seen(el) ? '内訳を開いているのにまとめが見えています' : { ok: true, detail: '内訳を開いているあいだは出さない' };
+    if (!seen(el)) return omits.indexOf('recap') >= 0 ? { ok: true, detail: '入りきらないので省いた' } : 'まとめが見えていないのに data-omit に recap がありません';
+    if (omits.indexOf('recap') >= 0) return 'まとめが見えているのに data-omit に recap があります';
+    const form = el.getAttribute('data-recap-form');
+    const formWant = window.innerHeight >= 640 && omits.indexOf('recap-card') < 0 ? 'card' : 'line';
+    if (form !== formWant) return '形が ' + form + '（' + formWant + ' のはず。高さ ' + window.innerHeight + '）';
+    if (text(q(el, '[data-recap-title]')) !== r.label) return '見出しが「' + text(q(el, '[data-recap-title]')) + '」（' + r.label + '）';
+    const tot = q(el, '[data-recap-total]');
+    for (const k of ['before', 'after', 'delta']) if (!tot || tot.getAttribute('data-' + k) !== String(r.total[k])) return '総合の ' + k + ' が ' + (tot && tot.getAttribute('data-' + k)) + '（' + r.total[k] + '）';
+    if (text(tot).indexOf(r.total.before + '→' + r.total.after) < 0) return '総合の前後が「' + text(tot) + '」';
+    const fightEl = q(el, '[data-recap-fight]');
+    if (!!r.fight !== !!fightEl) return '試合の結果が ' + (fightEl ? 'ある' : 'ない') + '（view は ' + (r.fight ? r.fight.resultLabel : 'なし') + '）';
+    if (r.fight && (fightEl.getAttribute('data-recap-fight') !== r.fight.result || text(fightEl).indexOf(r.fight.resultLabel) < 0)) return '試合の結果が「' + text(fightEl) + '」（' + r.fight.resultLabel + '）';
+    const titleEvent = r.events.some((ev) => /^title/.test(ev.key));
+    const rankWant = !!r.rank && r.rank.before !== r.rank.after && !titleEvent;
+    const rankEl = q(el, '[data-recap-rank]');
+    if (rankWant !== !!rankEl) return '順位の動きが ' + (rankEl ? 'ある' : 'ない') + '（' + JSON.stringify(r.rank) + '）';
+    if (rankEl && (rankEl.getAttribute('data-before') !== String(r.rank.before) || rankEl.getAttribute('data-after') !== String(r.rank.after))) return '順位の動きの値が違います';
+    const tops = Array.prototype.map.call(el.querySelectorAll('[data-recap-top]'), (n) => n.getAttribute('data-recap-top'));
+    if (tops.join(',') !== r.top.map((t) => t.key).join(',')) return '伸びた能力が ' + tops.join(',') + '（' + r.top.map((t) => t.key).join(',') + '）';
+    const evs = el.querySelectorAll('[data-recap-event]');
+    if (evs.length !== r.events.length) return '出来事の札が ' + evs.length + ' つ（' + r.events.length + ' つ）';
+    for (let i = 0; i < evs.length; i++) if (evs[i].getAttribute('data-recap-event') !== r.events[i].key || text(evs[i]) !== r.events[i].label) return '出来事の札が「' + text(evs[i]) + '」（' + r.events[i].label + '）';
+    if (form === 'card') {
+      for (const n of el.querySelectorAll('[data-recap-top], [data-recap-event], [data-recap-fight], [data-recap-rank]')) if (!seen(n)) return 'card で「' + text(n) + '」が見えていません';
+    }
+    if (el.scrollWidth > el.clientWidth + 0.5) return 'まとめが幅に収まっていません';
+    const bad = bannedIn(text(el));
+    if (bad.length) return '出してはいけない語: ' + bad.join('・');
+    return { ok: true, detail: form + ' ' + r.label + ' ' + r.total.before + '→' + r.total.after + '・' + r.events.map((ev) => ev.label).join('・') };
+  }, { screen: 'practice' });
+
+  // 省いたもの（data-omit）を1つずつ戻すと、1画面に収まらなくなる（収まるのに省いていない）。戻してすぐ元に戻す
+  ui.registerSelfTest('練習：省いたもの（data-omit）は収まらないときだけ（T-513）', function (ctx) {
+    const wrap = q(ctx.root, '.pr[data-step]');
+    if (!wrap) return 'data-step がありません';
+    const omits = omitsOf(ctx.root);
+    if (!omits.length) return { ok: true, detail: '省いていない' };
+    const doc = document.documentElement;
+    const over = () => doc.scrollHeight > window.innerHeight + 0.5;
+    // 内訳を開いているあいだは、閉じた見た目で測る（画面の fitToScreen と同じ）
+    const open = wrap.hasAttribute('data-detail-open');
+    if (open) wrap.removeAttribute('data-detail-open');
+    try {
+      return omitCheck(wrap, omits, over);
+    } finally {
+      if (open) wrap.setAttribute('data-detail-open', '');
+    }
+  }, { screen: 'practice' });
+
+  function omitCheck(wrap, omits, over) {
+    const OK = ['ladder', 'recap-card', 'recap', 'warn', 'fight'];
+    if (over()) return '省いても収まっていません';
+    const targets = {
+      ladder: () => [q(wrap, '[data-ladder]')],
+      recap: () => [q(wrap, '[data-recap]')],
+      warn: () => [q(wrap, '[data-notice="danger"]')],
+      fight: () => [q(wrap, '[data-next-fight]')],
+    };
+    const out = [];
+    for (const name of omits) {
+      if (OK.indexOf(name) < 0) return '省いてはいけないもの ' + name + ' を省いています';
+      const undo = [];
+      const uncut = (n) => {
+        if (n && n.hasAttribute('data-cut')) {
+          n.removeAttribute('data-cut');
+          undo.push(() => n.setAttribute('data-cut', ''));
+        }
+      };
+      if (name === 'recap-card') {
+        const r = q(wrap, '[data-recap]');
+        if (!r || r.getAttribute('data-recap-form') !== 'line') return 'recap-card を省いたのにまとめが line でありません';
+        if (r.hasAttribute('data-cut')) continue; // まとめごと省いたときは recap で見る
+        r.setAttribute('data-recap-form', 'card');
+        undo.push(() => r.setAttribute('data-recap-form', 'line'));
+        for (const n of r.querySelectorAll('[data-cut]')) uncut(n);
+      } else {
+        const list = targets[name]();
+        if (!list[0]) return name + ' を省いたのに要素がありません';
+        if (!list[0].hasAttribute('data-cut')) return name + ' を省いたのに見えています';
+        if (name === 'warn' && list[0].getAttribute('data-danger-level') !== 'warn') return 'pinch の1行を省いています';
+        if (name === 'fight' && list[0].hasAttribute('data-big')) return '大一番の予告を省いています';
+        list.forEach(uncut);
+      }
+      uncut(q(wrap, '[data-outlook]'));
+      const o = over();
+      for (let i = undo.length - 1; i >= 0; i--) undo[i]();
+      if (!o) return name + ' を戻しても収まるのに省いています';
+      out.push(name);
+    }
+    return { ok: true, detail: '省いた: ' + out.join('・') };
+  }
+
+  // 1期＝1タップ（完了条件11）：足した欄（帯の4行目・ピンチの1行・スピンの上の欄）に押せるものを置かない
+  ui.registerSelfTest('練習：足した欄に押せるものがない（1期＝1タップ。T-513）', function (ctx) {
+    const areas = ctx.root.querySelectorAll('[data-goal-row], [data-notice="danger"], [data-outlook]');
+    for (const a of areas) {
+      const btn = a.querySelector('button, a, [role="button"], [data-action], input');
+      if (btn) return '「' + text(btn) + '」が押せるものになっています';
+    }
+    return { ok: true, detail: areas.length + ' か所' };
   }, { screen: 'practice' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

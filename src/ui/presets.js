@@ -938,6 +938,53 @@
     expect: (view, events) => dopaShowcase(view, events) || 'ドパ級の窓のある、計測が出る期のスピンの直後ではありません',
   }));
 
+  // ---- 練習 practice の目標・大一番の予告・ピンチ・前の期のまとめ（T-513。D-138・D-139）----
+  // どれもスピンの前（view.phase が term。最後の操作がスピンなら前の期の結果がリールに残っている）。シードは node で探した
+  // （advance で進め、狙った状態に初めて着いた期で止める。バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）
+  const termReady = (view) => view.phase === 'term';
+  const stakeOf = (view, key) => (view.nextFight && view.nextFight.stakes ? view.nextFight.stakes.filter((s) => s.key === key)[0] : null) || null;
+  // 次の期が王座戦（目標が「王座を獲る」で、次の試合が大一番の王座戦）。指名挑戦者
+  const bigFightShowcase = (view) => termReady(view) && !!view.goal && view.goal.key === 'titleFight' && !!view.nextFight && view.nextFight.big && !!stakeOf(view, 'title') && view.progress.stage === Dopa.config.career.ranking.stages[3];
+  // シード3・ウェルター級・町ジム（25歳秋、指名挑戦者。次は国内王座戦〔勝てば王者・負けると引退勧告のおそれ〕）
+  define('practice', 'bigfight', toPracticeAt('town', 3, 'welter', bigFightShowcase, 80, {
+    expect: (view) => bigFightShowcase(view) || '次の期が王座戦（大一番）のスピンの前ではありません',
+  }));
+  // 勝てば昇格の試合の前：C級で勝ちが2つ（あと1勝で B級）、次の試合に「勝てば B級に昇格」（KO でなくてよい）が懸かる大一番
+  const promoteBoutShowcase = (view) => {
+    if (!termReady(view) || view.career.classKey !== 'c' || !view.nextFight || !view.nextFight.big) return false;
+    const st = stakeOf(view, 'promote');
+    const wins = view.goal && view.goal.steps.filter((s) => s.kind === 'wins')[0];
+    return !!st && !st.koOnly && !!wins && wins.have === 2;
+  };
+  // シード2・ミドル級・町ジム（20歳春、C級。その級での勝ち2つ・KO 勝ち1つ）
+  define('practice', 'promote-bout', toPracticeAt('town', 2, 'middle', promoteBoutShowcase, 80, {
+    expect: (view) => promoteBoutShowcase(view) || 'C級で勝ち2つの、勝てば昇格の試合の前ではありません',
+  }));
+  // ピンチがいちばん多い状態：次に負けると勧告のおそれ（pinch）と、勧告の年齢まであと1〜2期・勧告をあと1回断るとジムを離れる
+  // （pinch が3つ）。warn も2つ（見込みが細い・怪我をしやすい状態）
+  const pinchShowcase = (view) => {
+    if (!termReady(view) || !view.danger || view.danger.level !== 'pinch') return false;
+    const items = view.danger.items;
+    const has = (key) => items.some((x) => x.key === key);
+    const dl = items.filter((x) => x.key === 'deadline')[0];
+    return has('adviceOnLoss') && has('refusals') && !!dl && dl.termsLeft >= 1 && dl.termsLeft <= 2 && items.filter((x) => x.level === 'pinch').length >= 3;
+  };
+  // シード40・ウェルター級・金満ジム（25歳秋、ランカー。次はランキング戦〔負けると引退勧告のおそれ〕）
+  define('practice', 'pinch', toPracticeAt('rich', 40, 'welter', pinchShowcase, 80, {
+    expect: (view) => pinchShowcase(view) || 'ピンチ（勧告のおそれ・勧告の年齢まで あと1〜2期・断るとジムを離れる）が重なったスピンの前ではありません',
+  }));
+  // 前の期のまとめがいちばん長い状態：試合の結果、順位の動き（圏外→ランカー）、出来事の札が3つ（ランカー入り・怪我2つ）
+  const recapShowcase = (view) => {
+    if (!termReady(view) || !view.recap) return false;
+    const r = view.recap;
+    const keys = r.events.map((ev) => ev.key);
+    return !!r.fight && !!r.rank && r.rank.before !== r.rank.after && r.events.length >= 3 && keys.indexOf('ranked') >= 0 && keys.indexOf('injury') >= 0 && r.top.length === Dopa.config.outlook.recapTop;
+  };
+  // シード9・バンタム級・出稽古ジム（25歳春。24歳秋のまとめ：判定勝ち、圏外→10位、ランカー入り・重い怪我・軽い怪我）
+  define('practice', 'recap', toPracticeAt('nomad', 9, 'bantam', recapShowcase, 80, {
+    expect: (view) => recapShowcase(view) || '前の期のまとめに、試合・順位の動き・ランカー入りと怪我を含む3つ以上の出来事がそろったスピンの前ではありません',
+  }));
+
   // ---- 試合 fight（T-211）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・先輩なし・町ジムで advance（上）で進め、狙った試合をした spin の直後（最後の操作が spin）で止める。

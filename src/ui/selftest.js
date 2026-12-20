@@ -611,6 +611,103 @@
     return listResult(r.bad, r.count + '個、最小 ' + min + 'px');
   });
 
+  // ---- 縦の空き（T-513。ユーザーの意見 D-138 (2)「画面が上に寄りすぎて、全体がスカスカに見える」。D-139 (e)・D-140 (5)）----
+  // 縦に長い画面（高さ VGAP_FROM 以上）で、画面の中のいちばん大きい縦の空き（何も描かれていない横の帯の高さ）が、
+  // 画面の高さの上限の割合以下か。上限は下の表 VGAP_LIMITS（画面の名前 → 割合）。表にない画面は検査しない（合格として「対象外」）。
+  // 表に足していくのは T-514（fight 0.15・promote 0.20）・T-515（知らせの画面 0.20）・T-516（選ぶ画面 0.20 と、表の外の画面）。
+  // 外す画面（上限を決めない）：中が縦に動く result・book・howto・sim と、ロゴの title（D-140 (5)）。満たせない画面は上限を緩めずに報告する。
+  //
+  // 測り方（ui.verticalGaps）：#app の中の見えている要素のうち、描かれているものの縦の範囲を集め、表示領域の上端（0）から
+  // 下端（innerHeight）までのうち、どれにも覆われていない帯を空きとして数える（上端の上・下端の下の空きも数える）。描かれているもの：
+  //   - 自分の文字（空白でない文字の子）を持つ要素、svg・img・canvas・input・button などの置き換えの要素 → 要素の箱
+  //   - 地の色か地の絵（background-color が透明でない・background-image がある）を持つ要素 → 要素の箱
+  //   - 枠の線：左右どちらかの線があれば箱の高さ全部、上の線・下の線はその線の太さだけ
+  // #app そのもの（画面の地）は数えない。見えていないもの（hidden・display:none・visibility:hidden・大きさ0）も数えない。
+  // 影（box-shadow）・疑似要素（::before・::after）・outline は数えない（地や線のない入れ物が広がっただけでは空きは埋まらない）
+  var VGAP_FROM = 700;
+  var VGAP_LIMITS = {
+    practice: 0.15,
+  };
+  var REPLACED = { svg: 1, img: 1, canvas: 1, input: 1, button: 1, select: 1, textarea: 1, video: 1 };
+
+  function painted(node, cs) {
+    var tag = node.tagName.toLowerCase();
+    if (REPLACED[tag]) return 'box';
+    var bg = cs.backgroundColor;
+    if ((bg && bg !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(bg)) || (cs.backgroundImage && cs.backgroundImage !== 'none')) return 'box';
+    for (var c = node.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3 && /\S/.test(c.nodeValue)) return 'box';
+    }
+    return null;
+  }
+
+  function borderSide(cs, side) {
+    var w = parseFloat(cs['border' + side + 'Width']) || 0;
+    var st = cs['border' + side + 'Style'];
+    var col = cs['border' + side + 'Color'];
+    if (w <= 0 || st === 'none' || st === 'hidden' || !col || col === 'transparent' || /^rgba\(.*,\s*0\)$/.test(col)) return 0;
+    return w;
+  }
+
+  // 描かれているものの縦の範囲を集めて、空きの帯の一覧（大きい順）を返す。{ gaps: [{ top, bottom, size }], height, spans }
+  ui.verticalGaps = function (root) {
+    var height = window.innerHeight;
+    var spans = [];
+    var nodes = root ? root.querySelectorAll('*') : [];
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      if (!isVisible(node)) continue;
+      var cs = getComputedStyle(node);
+      if (parseFloat(cs.opacity) === 0) continue;
+      var r = node.getBoundingClientRect();
+      if (painted(node, cs)) {
+        spans.push([r.top, r.bottom]);
+        continue;
+      }
+      if (borderSide(cs, 'Left') || borderSide(cs, 'Right')) {
+        spans.push([r.top, r.bottom]);
+        continue;
+      }
+      var bt = borderSide(cs, 'Top');
+      var bb = borderSide(cs, 'Bottom');
+      if (bt) spans.push([r.top, r.top + bt]);
+      if (bb) spans.push([r.bottom - bb, r.bottom]);
+    }
+    spans.sort(function (a, b) { return a[0] - b[0]; });
+    var gaps = [];
+    var at = 0;
+    for (var j = 0; j < spans.length; j++) {
+      var top = Math.max(0, spans[j][0]);
+      var bottom = Math.min(height, spans[j][1]);
+      if (bottom <= top) continue;
+      if (top > at) gaps.push({ top: at, bottom: top, size: top - at });
+      if (bottom > at) at = bottom;
+    }
+    if (height > at) gaps.push({ top: at, bottom: height, size: height - at });
+    gaps.sort(function (a, b) { return b.size - a.size; });
+    return { gaps: gaps, height: height, spans: spans.length };
+  };
+
+  // 表を読む口（画面の自己テストや e2e が上限を引けるように。値を2か所に書かない）
+  ui.verticalGapLimit = function (screen) {
+    return Object.prototype.hasOwnProperty.call(VGAP_LIMITS, screen) ? VGAP_LIMITS[screen] : null;
+  };
+  ui.verticalGapFrom = VGAP_FROM;
+
+  ui.registerSelfTest('縦の空きが上限以下（高さ700以上。D-138 (e)）', function (ctx) {
+    var limit = ui.verticalGapLimit(ctx.screen);
+    var height = window.innerHeight;
+    var g = ui.verticalGaps(ctx.root);
+    var big = g.gaps[0] || { top: 0, bottom: 0, size: 0 };
+    var ratio = height > 0 ? big.size / height : 0;
+    var where = 'いちばん大きい空き ' + Math.round(big.size) + 'px（' + (ratio * 100).toFixed(1) + '%。縦位置 ' + Math.round(big.top) + '〜' + Math.round(big.bottom) + '）';
+    if (limit === null) return { ok: true, detail: '対象外の画面（' + where + '）' };
+    if (height < VGAP_FROM) return { ok: true, detail: '高さ ' + height + ' は ' + VGAP_FROM + ' 未満で対象外（' + where + '）' };
+    var max = limit * height;
+    if (big.size > max + EPSILON_PX) return where + ' が上限 ' + Math.round(limit * 100) + '%（' + Math.round(max) + 'px）を越えています';
+    return { ok: true, detail: where + '、上限 ' + Math.round(limit * 100) + '%（' + Math.round(max) + 'px）' };
+  });
+
   // ---- 実行 ----
 
   // 画面が分けて計算している途中なら（ui.screenBusy に Promise を置く。バランス検証など）、終わるのを待ってから測る。

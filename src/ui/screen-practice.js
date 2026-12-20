@@ -37,8 +37,21 @@
 //     能力一覧は入れ物 .pr-lower（リールとスピンのあいだの残りの高さを埋める）の中。伸びの内訳（T-210）はこの上に重ねて開く
 //     （growthDetail の parts のうち 1.0 でないものと合計。成長型が判明する前は成長型の行を「？」。閉じるボタン。
 //     T-223 から、倍率の行の下に合計に入らない添えの行〔ドパゾーン・80以上の半減〕。detailPanel の説明）
+//   スピンの上の欄（.pr-outlook。T-513）：道のり（高さ 640 以上）・次の試合の予告（大一番は金の帯）・前の期のまとめ（card・line）。
+//     スピンの前だけ（止まったリールのあいだは出さない）
 //   主ボタン「スピン」（いちばん下）
 //   1画面に収まらないとき（帯の状態と知らせが重なったとき）だけ、描いたあとに測って詰める（fitToScreen。data-fit。T-210）
+//
+// 【T-513】目標・大一番の予告・ピンチ・前の期のまとめ（ユーザーの意見 D-138。D-139・D-140。docs/api.md 7節 E36〜E40）
+//   - 帯の4行目：スピンの前は view.goal の目標の言い方と距離（data-goal・data-goal-left）。止まったリールのあいだは帯の値の
+//     次の目標の名前だけ。行は増やさず、幅が足りなければ名札・距離の順に省く（data-goal-compact）
+//   - ピンチ（view.danger）：pinch は帯の縁を赤く（data-pinch）し、知らせの先頭にいちばん重いものの1行（省かない）。
+//     warn は控えめの1行（入らなければ省く）。「怪我をしやすい状態」は札の形（重さの言い方・傷病名・部位は出さない）
+//   - 入りきらないときは、道のり → まとめの card を line に → まとめ → warn の1行 → ふつうの試合の予告、の順に省く（data-omit）。
+//     pinch の1行と大一番の予告は省かない。詰めたあとに空いた分には、省いたものを戻す
+//   - 縦に長い画面（高さ 700 以上。D-138 (e)）：帯・リール・能力一覧（地の色の欄と値の棒）を大きくし、能力一覧の欄が残りの高さを
+//     受け取る。リールの窓は残りの高さの一部で大きくする（growReels）。自己テスト「縦の空きが上限以下」（src/ui/selftest.js）が見る
+//   - どれも押せるものを置かない（1期＝1タップ。企画書 V2）。押しっぱなしの道と待ち時間は変えない
 //
 // 【動き】1期＝1タップ（企画書 V2）
 //   - 「スピン」を押すと、game.act(data, spin, { screen: 'practice', draft: { stopped: true } }) で、スピンのあとの状態を
@@ -140,6 +153,26 @@
     return streak > 1;
   }
 
+  // 目標までの距離の書き方（T-513。docs/api.md 7節 E36 の view.goal。D-140 (1)：数で出すのは勝ち数・KO 勝ち数・順位・期の数・
+  // 確率の目安だけで、評価の点数と基準は出さない）。値は view.goal のまま並べるだけで、画面で数え直さない（K5）。
+  //   - steps（どれか1つを満たせば届く）：「あと2勝か2KO」（数は left、単位は config.outlook.stepUnits）。more が真なら「など」を添える
+  //     （数で出していない条件〔評価〕でも届く・評価も要る。評価の言葉と数は出さない）
+  //   - termsLeft（プロテストまで）：「あと6期」
+  //   - chance（挑戦の声を待つ）：「25%」（期の終わりに挑戦の声がかかる確率の目安。見せ方の丸めだけ）
+  //   - nextChoiceIn（王者）：「選択まで あと2期」
+  // どれもなければ空（王座戦が決まっている・いちばん上の王座の王者で選択の目安がない、など）。
+  // つなぎの字（「あと」「か」「など」「選択まで」）は画面が持つ（docs/api.md 7節「言葉」：つなぎの字と単位の付け方は画面が持ってよい）
+  function goalLeftText(goal, config) {
+    if (!goal) return '';
+    const units = (config.outlook && config.outlook.stepUnits) || {};
+    const steps = goal.steps || [];
+    if (steps.length) return 'あと' + steps.map((s) => s.left + (units[s.kind] || '')).join('か') + (goal.more ? 'など' : '');
+    if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + (units.terms || '');
+    if (typeof goal.chance === 'number') return Math.round(goal.chance * 100) + '%';
+    if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + (units.terms || '');
+    return '';
+  }
+
   // その期のリールの結果（能力のキー → reelStopped）と伸びの内訳。内訳に添える行（T-223。docs/api.md 7節 E15）のために、
   // その期にドパゾーンの中だったか（zoneEnter か zoneContinue があるか）と、80以上の半減がかかったリールがあるか
   // （reelStopped のどれかの halved が真か）。どちらもイベントにある事実を見るだけ（計算しない）
@@ -188,8 +221,10 @@
   }
 
   // 上の帯。values は view か、bandValues で試合に関わる項目を試合前の値に替えたもの（同じ形）。before が真なら
-  // 目印 data-band-before を立てる（T-423。fight の T-422 と同じ名前・同じ意味）。帯を作る所はここだけ
-  function band(values, config, before) {
+  // 目印 data-band-before を立てる（T-423。fight の T-422 と同じ名前・同じ意味）。帯を作る所はここだけ。
+  // goal（T-513）：スピンの前は view.goal（4行目に目標と距離）、止まったリールのあいだは null（帯の値の次の目標の名前だけ）。
+  // pinch（T-513）：view.danger.level が pinch（スピンの前だけ）なら、帯の縁を赤くする（目印 data-pinch）
+  function band(values, config, before, goal, pinch) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const boxer = values.boxer || {};
@@ -230,12 +265,22 @@
     if (marks.length) standing.push(el('span', { class: 'pr-standing-marks' }, marks));
     const row3 = el('div', { class: 'pr-band-row pr-standing' }, standing);
 
-    const row4 = el('div', { class: 'pr-band-row pr-progress' }, [
-      label('王座まで', { class: 'pr-band-name', 'data-nowrap': '' }),
+    // 4行目（T-513）：王座までの段階の札と、次の目標。スピンの前（goal があるとき）は view.goal の目標の言い方（label）と距離
+    // （goalLeftText）。止まったリールのあいだ（goal が null）は、帯の値の progress.nextGoal の名前だけ（試合前の値。T-423。
+    // 距離は決着が分かるので出さない）。行は増やさない：幅が足りなければ、描いたあとに測って名札（次の目標・王座まで）、
+    // 距離の順に省く（fitGoalRow）
+    const goalText = goal ? goal.label || '—' : progress.nextGoal || '—';
+    const goalAttrs = { class: 'pr-goal', 'data-next-goal': '', 'data-nowrap': '', text: goalText };
+    if (goal) goalAttrs['data-goal'] = goal.key || '';
+    const row4Parts = [
+      label('王座まで', { class: 'pr-band-name pr-stage-name', 'data-nowrap': '' }),
       el('span', { class: 'pr-distance', 'data-distance': '', 'data-nowrap': '', text: progress.stage || '' }),
       label('次の目標', { class: 'pr-band-name pr-goal-name', 'data-nowrap': '' }),
-      el('span', { class: 'pr-goal', 'data-next-goal': '', 'data-nowrap': '', text: progress.nextGoal || '—' }),
-    ]);
+      el('span', goalAttrs),
+    ];
+    const left = goal ? goalLeftText(goal, config) : '';
+    if (left) row4Parts.push(el('span', { class: 'pr-goal-left', 'data-goal-left': '', 'data-nowrap': '', text: left }));
+    const row4 = el('div', { class: 'pr-band-row pr-progress', 'data-goal-row': '' }, row4Parts);
 
     // 帯の下の行（T-209）：王座名（階級名つき）と通算の防衛の回数、年齢の印
     const extra = [];
@@ -251,6 +296,10 @@
 
     const attrs = { class: 'pr-band', 'data-band': '' };
     if (before) attrs['data-band-before'] = '';
+    if (pinch) {
+      attrs.class += ' pr-band-pinch';
+      attrs['data-pinch'] = '';
+    }
     if (undefeated(career.record)) {
       attrs.class += ' pr-band-undefeated';
       attrs['data-undefeated'] = '';
@@ -276,6 +325,9 @@
     const el = ui.parts.el;
     const label = ui.parts.label;
     const items = [];
+    // ピンチ（T-513）：スピンの前だけ、知らせの先頭に1行
+    const danger = stopped ? null : dangerLine(view, config);
+    if (danger) items.push(danger);
     const lottery = eventOf(events, 'gymLottery');
     if (lottery) {
       const tone = lottery.training > 1 ? ' pr-lottery-up' : lottery.training < 1 ? ' pr-lottery-down' : '';
@@ -314,6 +366,138 @@
       );
     }
     return el('div', { class: 'pr-notices', 'data-notices': '' }, items);
+  }
+
+  // ---- T-513：ピンチ・道のり・次の試合・前の期のまとめ（docs/api.md 7節 E36〜E40。D-138・D-139・D-140）----
+  // どれもスピンの前だけ描く（止まったリールのあいだは、その期の決着が分かるので出さない。D-109 と同じ考え。完了条件6）。
+  // 値と言葉は view と config.outlook のまま（画面で条件・確率・合計を計算し直さない。K5）。
+
+  // ピンチの1行（view.danger）：items のいちばん重いもの（先頭。エンジンが pinch を先に、同じ段は決まった順に並べる）の label。
+  // pinch はピンチの札（config.outlook.pinchLabel）と赤の1行（省かない）。warn は控えめの1行（入らなければ省く。fitToScreen）。
+  // 「怪我をしやすい状態」（injuryRisk。重さの言い方・傷病名・部位は出さない）は札の形で出し、いちばん重いものがほかの項目のときは
+  // 行の右に札を添える（幅が足りなければ札を省く。fitRows）。目印：data-notice="danger"・data-danger-item・data-danger-level・
+  // data-danger-label・data-injury-risk（添えた札）
+  function dangerLine(view, config) {
+    const el = ui.parts.el;
+    const d = view.danger;
+    if (!d || d.level === 'none' || !d.items || !d.items.length) return null;
+    const top = d.items[0];
+    const outlook = config.outlook || {};
+    const parts = [];
+    if (top.level === 'pinch') parts.push(el('span', { class: 'pr-notice-tag pr-pinch-tag', 'data-pinch-tag': '', 'data-nowrap': '', text: outlook.pinchLabel || '' }));
+    if (top.key === 'injuryRisk') {
+      parts.push(el('span', { class: 'pr-risk-chip', 'data-danger-label': '', 'data-nowrap': '', text: top.label || '' }));
+    } else {
+      parts.push(el('span', { class: 'pr-danger-label', 'data-danger-label': '', 'data-nowrap': '', text: top.label || '' }));
+      const risk = d.items.filter((x) => x.key === 'injuryRisk')[0];
+      if (risk) parts.push(el('span', { class: 'pr-risk-chip pr-risk-extra', 'data-injury-risk': '', 'data-nowrap': '', text: risk.label || '' }));
+    }
+    return el('div', { class: 'pr-notice pr-danger pr-danger-' + top.level, 'data-notice': 'danger', 'data-danger-item': top.key, 'data-danger-level': top.level }, parts);
+  }
+
+  // 道のり（view.goal.ladder）：段を左から並べ、済み・いま・次・先を見た目で分ける（data-state。いまの段がいちばん目立つ）。
+  // 高さ 640 以上だけ（fitToScreen が決める。入りきらなければ最初に省く）。幅が足りなければ、済みの段の名前を省いて棒だけにする（fitRows）。
+  // 目印：data-ladder・data-ladder-step（段のキー）・data-state
+  function ladder(goal) {
+    const el = ui.parts.el;
+    const steps = (goal && goal.ladder) || [];
+    if (!steps.length) return null;
+    return el(
+      'div',
+      { class: 'pr-ladder', 'data-ladder': '' },
+      steps.map((s) =>
+        el('div', { class: 'pr-step pr-step-' + s.state, 'data-ladder-step': s.key, 'data-state': s.state }, [
+          el('span', { class: 'pr-step-bar', 'aria-hidden': 'true' }),
+          el('span', { class: 'pr-step-name', 'data-nowrap': '', text: s.label || '' }),
+        ])
+      )
+    );
+  }
+
+  // 次の試合（view.nextFight）：種類とラウンドと懸かるもの（stakes の label）。大一番（big）は金の帯で「大一番」の札
+  // （config.outlook.bigLabel）を付け、省かない。ふつうの試合は入りきらなければ省く（fitToScreen）。
+  // 「負けると引退勧告のおそれ」（adviceRisk）は赤い字（負けられない一戦）。幅が足りなければ、ラウンド、後ろの懸かるものの順に省く（fitRows）。
+  // 目印：data-next-fight（試合の種類のキー）・data-big・data-next-fight-label・data-next-fight-rounds・data-stake
+  function nextFightEl(view, config) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const nf = view.nextFight;
+    if (!nf) return null;
+    const outlook = config.outlook || {};
+    const head = nf.big
+      ? el('span', { class: 'pr-next-tag pr-big-tag', 'data-big-tag': '', 'data-nowrap': '', text: outlook.bigLabel || '' })
+      : label('次の試合', { class: 'pr-next-tag', 'data-nowrap': '' });
+    const parts = [head, el('span', { class: 'pr-next-label', 'data-next-fight-label': '', 'data-nowrap': '', text: nf.label || '' })];
+    if (typeof nf.rounds === 'number') parts.push(el('span', { class: 'pr-next-rounds', 'data-next-fight-rounds': String(nf.rounds), 'data-nowrap': '', text: nf.rounds + 'R' }));
+    const stakes = (nf.stakes || []).map((s) => el('span', { class: 'pr-stake pr-stake-' + s.key, 'data-stake': s.key, 'data-nowrap': '', text: s.label || '' }));
+    if (stakes.length) parts.push(el('span', { class: 'pr-stakes' }, stakes));
+    const attrs = { class: 'pr-next' + (nf.big ? ' pr-next-big' : ''), 'data-next-fight': nf.kind || '' };
+    if (nf.big) attrs['data-big'] = '';
+    return el('div', attrs, parts);
+  }
+
+  // 差の書き方（まとめの総合の差。+4・−1・±0）
+  function signed(n) {
+    if (n > 0) return '+' + n;
+    if (n < 0) return '−' + Math.abs(n);
+    return '±0';
+  }
+
+  // 前の期のまとめ（view.recap）：見出し（recap.label）、総合の前後と差、いちばん伸びた能力（top）、試合の結果、順位の動き、出来事の札。
+  // 形は2つ（data-recap-form）：card（高さ 640 以上。全部）と line（それより低い画面。見出し・総合・試合の結果・順位の1行）。
+  // 入りきらなければ card → line → 出さない、の順に省く（fitToScreen）。line で幅が足りなければ、順位・試合の結果の順に省く（fitRows）。
+  // 順位の動きは、前後が同じとき（動いていない）と、王座の出来事のある期（王者の順位は画面に出さない内部の値。T-512 の報告）は出さない。
+  // 怪我の出来事は重さの言い方だけ（エンジンの label のまま）。目印：data-recap・data-recap-form・data-recap-title・data-recap-total
+  // （data-before・data-after・data-delta）・data-recap-top・data-recap-fight（data-outcome）・data-recap-rank・data-recap-event
+  function recapEl(view, config) {
+    const el = ui.parts.el;
+    const label = ui.parts.label;
+    const r = view.recap;
+    if (!r) return null;
+    const total = r.total || {};
+    const rankingStages = (config.career && config.career.ranking) || {};
+    const posText = (pos) => (pos > 0 ? pos + '位' : rankingStages.unrankedLabel || '');
+    const head = el('div', { class: 'pr-recap-head' }, [
+      el('span', { class: 'pr-recap-title', 'data-recap-title': '', 'data-nowrap': '', text: r.label || '' }),
+      el('span', { class: 'pr-recap-total', 'data-recap-total': '', 'data-before': String(total.before), 'data-after': String(total.after), 'data-delta': String(total.delta), 'data-nowrap': '' }, [
+        label('総合', { class: 'pr-recap-name', 'data-nowrap': '' }),
+        el('span', { class: 'pr-recap-values', 'data-nowrap': '', text: total.before + '→' + total.after }),
+        el('span', { class: 'pr-recap-delta' + (total.delta > 0 ? ' pr-up' : total.delta < 0 ? ' pr-down' : ''), 'data-nowrap': '', text: signed(total.delta) }),
+      ]),
+    ]);
+    const body = [];
+    if (r.fight) {
+      body.push(
+        el('span', { class: 'pr-recap-fight pr-outcome-' + (r.fight.outcome || ''), 'data-recap-fight': r.fight.result || '', 'data-outcome': r.fight.outcome || '', 'data-nowrap': '' }, [
+          el('span', { class: 'pr-recap-fight-kind', 'data-nowrap': '', text: r.fight.label || '' }),
+          el('span', { class: 'pr-recap-result', 'data-nowrap': '', text: r.fight.resultLabel || '' }),
+        ])
+      );
+    }
+    const events = r.events || [];
+    const titleEvent = events.some((ev) => /^title/.test(ev.key || ''));
+    if (r.rank && r.rank.before !== r.rank.after && !titleEvent) {
+      body.push(el('span', { class: 'pr-recap-rank', 'data-recap-rank': '', 'data-before': String(r.rank.before), 'data-after': String(r.rank.after), 'data-nowrap': '', text: posText(r.rank.before) + '→' + posText(r.rank.after) }));
+    }
+    const tops = (r.top || []).map((t) =>
+      el('span', { class: 'pr-recap-top', 'data-recap-top': t.key, 'data-nowrap': '' }, [
+        el('span', { class: 'pr-recap-top-name', 'data-nowrap': '', text: t.label || '' }),
+        el('span', { class: 'pr-recap-top-delta pr-up', 'data-nowrap': '', text: signed(t.delta) }),
+      ])
+    );
+    const chips = events.map((ev) => el('span', { class: 'pr-recap-event pr-recap-event-' + ev.key, 'data-recap-event': ev.key, 'data-nowrap': '', text: ev.label || '' }));
+    const rows = [head];
+    if (body.length) rows.push(el('div', { class: 'pr-recap-row pr-recap-main' }, body));
+    if (tops.length) rows.push(el('div', { class: 'pr-recap-row pr-recap-tops' }, tops));
+    if (chips.length) rows.push(el('div', { class: 'pr-recap-row pr-recap-events' }, chips));
+    return el('section', { class: 'pr-recap', 'data-recap': '', 'data-recap-form': 'card' }, rows);
+  }
+
+  // スピンの上の欄（T-513。.pr-outlook。data-outlook）：道のり・次の試合・前の期のまとめ。スピンの前だけ。どれもなければ null
+  function outlook(view, config) {
+    const el = ui.parts.el;
+    const parts = [ladder(view.goal), nextFightEl(view, config), recapEl(view, config)].filter(Boolean);
+    return parts.length ? el('div', { class: 'pr-outlook', 'data-outlook': '' }, parts) : null;
   }
 
   // 止まり方（T-401）：役の格を config.reel の境目（bigTierFrom・hugeTierFrom・superFrom）と比べて分ける。
@@ -560,6 +744,12 @@
     return { panel: el('div', attrs, body), close: close };
   }
 
+  // 値の棒の長さ（0〜1。値を能力の上限 config.abilityCap で割るだけ。見せ方の割合で、ゲームのルールは持たない）
+  function barFill(value, config) {
+    const cap = Number(config.abilityCap) || 100;
+    return String(Math.max(0, Math.min(1, Number(value) / cap)));
+  }
+
   // 能力一覧
   function abilities(view, config) {
     const el = ui.parts.el;
@@ -582,6 +772,8 @@
             el('span', { class: 'pr-ab-value', 'data-value': '', 'data-nowrap': '', text: String(ab.value) }),
             el('span', { class: 'pr-ab-rank pr-rank-letter-' + ab.rank, 'data-rank-letter': '', 'data-nowrap': '', text: ab.rank }),
             el('span', attrs),
+            // 値の棒（T-513。高さ 700 以上だけ見せる。読み上げない）：長さは値を config.abilityCap で割った割合（見せ方だけ）
+            el('span', { class: 'pr-ab-bar', 'data-ab-bar': '', 'aria-hidden': 'true', style: '--ab-fill: ' + barFill(ab.value, config) }, [el('span', { class: 'pr-ab-fill' })]),
           ])
         );
       }
@@ -727,21 +919,161 @@
   // 幅320・高さ568や幅360・高さ560で表示領域を越えることがある。描いたあとに高さを測り、越えていれば段1、
   // それでも越えていれば段2の詰め方（CSS の .pr-fit1・.pr-fit2）を付ける。収まっている画面には何も付けない（見た目は変わらない）。
   // 表示領域の大きさが変わったら（端末の向きなど）測り直す。目印は data-fit（"1" か "2"）
+  //
+  // T-513（D-139 (e)・完了条件2・5・9）：詰める前に、スピンの前の足した欄を高さで選び、入りきらなければ省く。
+  //   - 道のり（data-ladder）は高さ 640 以上だけ。前の期のまとめ（data-recap）は高さ 640 以上で card、それより低い画面で line
+  //   - 越えていれば、道のり → まとめの card を line に → まとめ → warn のピンチの1行 → ふつうの試合の予告、の順に省き
+  //     （省いたものは data-omit に空白区切りで ladder・recap-card・recap・warn・fight）、それでも越えていれば段1・段2で詰める。
+  //     pinch の1行と大一番の予告は省かない
+  //   - 1行の中身が行の幅を越えるもの（帯の4行目・次の試合・ピンチの1行・まとめの line・道のり）は、fitRows が行の中の
+  //     添えものから省く（省いた要素に data-cut。CSS で見せない）
+  const CUT = 'data-cut';
+  const overX = (node) => !!node && node.scrollWidth > node.clientWidth + 0.5;
+  const shown = (node) => !!node && !node.hasAttribute(CUT);
+  const cut = (node) => node && node.setAttribute(CUT, '');
+
+  // 行の中を、幅に収まるまで後ろの添えものから省く（T-513）。省く順は行ごとに決まっている。行が収まっていれば何もしない
+  function fitRows(wrap) {
+    // 帯の4行目：名札「次の目標」→ 名札「王座まで」→ 目標の距離（完了条件9 の省く順の最後。段の札と目標の名前は残す）。
+    // 段は data-goal-compact（1〜3）
+    const row = wrap.querySelector('[data-goal-row]');
+    if (row) {
+      row.removeAttribute('data-goal-compact');
+      const order = [row.querySelector('.pr-goal-name'), row.querySelector('.pr-stage-name'), row.querySelector('[data-goal-left]')];
+      order.forEach((n) => n && n.removeAttribute(CUT));
+      for (let i = 0; i < order.length && overX(row); i++) {
+        if (!order[i]) continue;
+        cut(order[i]);
+        row.setAttribute('data-goal-compact', String(i + 1));
+      }
+    }
+    // 次の試合：ラウンド → 後ろの懸かるもの（1つは残す）
+    const nf = wrap.querySelector('[data-next-fight]');
+    if (nf && shown(nf)) {
+      const rounds = nf.querySelector('[data-next-fight-rounds]');
+      const stakes = Array.prototype.slice.call(nf.querySelectorAll('[data-stake]'));
+      [rounds].concat(stakes).forEach((n) => n && n.removeAttribute(CUT));
+      if (overX(nf) && rounds) cut(rounds);
+      for (let i = stakes.length - 1; i > 0 && overX(nf); i--) cut(stakes[i]);
+    }
+    // ピンチの1行：添えた「怪我をしやすい状態」の札
+    const dl = wrap.querySelector('[data-notice="danger"]');
+    const risk = dl && dl.querySelector('[data-injury-risk]');
+    if (risk) {
+      risk.removeAttribute(CUT);
+      if (overX(dl)) cut(risk);
+    }
+    // まとめの line：順位 → 試合の結果
+    const recap = wrap.querySelector('[data-recap]');
+    if (recap) {
+      const main = recap.querySelector('.pr-recap-main');
+      const parts = [recap.querySelector('[data-recap-rank]'), recap.querySelector('[data-recap-fight]')];
+      parts.forEach((n) => n && n.removeAttribute(CUT));
+      if (recap.getAttribute('data-recap-form') === 'line') {
+        for (let i = 0; i < parts.length && overX(recap); i++) if (parts[i]) cut(parts[i]);
+        if (main && !main.querySelector('[data-nowrap]:not([' + CUT + '])')) cut(main);
+        else if (main) main.removeAttribute(CUT);
+      } else if (main) main.removeAttribute(CUT);
+    }
+    // 道のり：済みの段の名前 → 先の段の名前（棒は残す）。data-ladder-short（1・2）
+    const lad = wrap.querySelector('[data-ladder]');
+    if (lad && shown(lad)) {
+      lad.removeAttribute('data-ladder-short');
+      if (overX(lad)) lad.setAttribute('data-ladder-short', '1');
+      if (overX(lad)) lad.setAttribute('data-ladder-short', '2');
+    }
+  }
+
   function fitToScreen(wrap) {
     const doc = global.document && global.document.documentElement;
-    if (!doc || typeof global.innerHeight !== 'number') return;
-    const over = () => doc.scrollHeight > global.innerHeight + 0.5;
+    if (!doc || typeof global.innerHeight !== 'number') return null;
+    // 表示領域の高さ。描いた直後で行の中身が幅を越えているあいだは、スマホの表示が縮んで innerHeight が大きく出ることがある
+    // （幅320で 568 → 703。fitRows が行を詰めると戻る）ので、レイアウトの高さ（html の clientHeight）と小さいほうを使う（T-513）
+    const viewH = () => Math.min(global.innerHeight, doc.clientHeight || global.innerHeight);
+    const over = () => doc.scrollHeight > viewH() + 0.5;
     const measure = () => {
+      // 伸びの内訳を開いているあいだはスピンの上の欄を出さない（CSS）ので、閉じた見た目で測る（同じ処理の中で戻すので描かれない）
+      const open = wrap.hasAttribute('data-detail-open');
+      if (open) wrap.removeAttribute('data-detail-open');
+      measureClosed();
+      if (open) wrap.setAttribute('data-detail-open', '');
+    };
+    const measureClosed = () => {
       wrap.classList.remove('pr-fit1', 'pr-fit2');
       wrap.removeAttribute('data-fit');
+      wrap.removeAttribute('data-omit');
+      // 足した欄（T-513）を高さで選び直す（描き直さずに、見せる・見せないだけを切り替える）
+      const tall = viewH() >= TALL_FROM;
+      const lad = wrap.querySelector('[data-ladder]');
+      const recap = wrap.querySelector('[data-recap]');
+      const nf = wrap.querySelector('[data-next-fight]');
+      const dl = wrap.querySelector('[data-notice="danger"]');
+      const box = wrap.querySelector('[data-outlook]');
+      [lad, recap, nf, dl, box].forEach((n) => n && n.removeAttribute(CUT));
+      if (lad && !tall) cut(lad);
+      if (recap) recap.setAttribute('data-recap-form', tall ? 'card' : 'line');
+      fitRows(wrap);
+      // 省く順と、省いたものを戻す仕方
+      const card = (on) => {
+        recap.setAttribute('data-recap-form', on ? 'card' : 'line');
+        fitRows(wrap);
+      };
+      const steps = [
+        ['ladder', () => shown(lad), () => cut(lad), () => lad.removeAttribute(CUT)],
+        ['recap-card', () => !!recap && recap.getAttribute('data-recap-form') === 'card', () => card(false), () => card(true)],
+        ['recap', () => shown(recap), () => cut(recap), () => recap.removeAttribute(CUT)],
+        ['warn', () => shown(dl) && dl.getAttribute('data-danger-level') === 'warn', () => cut(dl), () => dl.removeAttribute(CUT)],
+        ['fight', () => shown(nf) && !nf.hasAttribute('data-big'), () => cut(nf), () => nf.removeAttribute(CUT)],
+      ];
+      const emptyBox = () => {
+        if (!box) return;
+        if (box.querySelector(':scope > :not([' + CUT + '])')) box.removeAttribute(CUT);
+        else cut(box);
+      };
+      const omitted = [];
+      for (const st of steps) {
+        if (!over()) break;
+        if (!st[1]()) continue;
+        st[2]();
+        emptyBox();
+        omitted.push(st);
+      }
       for (const level of [1, 2]) {
-        if (!over()) return;
+        if (!over()) break;
         wrap.classList.add('pr-fit' + level);
         wrap.setAttribute('data-fit', String(level));
       }
+      // 詰めたあとに空いた分へ、省いたものを後ろ（大事なほう）から戻してみる（戻して越えるなら省いたまま）
+      for (let i = omitted.length - 1; i >= 0; i--) {
+        omitted[i][3]();
+        emptyBox();
+        if (over()) {
+          omitted[i][2]();
+          emptyBox();
+        } else omitted.splice(i, 1);
+      }
+      if (omitted.length) wrap.setAttribute('data-omit', omitted.map((st) => st[0]).join(' '));
+      growReels();
+    };
+    // 縦に長い画面（高さ 700 以上。T-513 の (e)）：残った高さの一部（REEL_GROW_SHARE）をリールの窓に回す（2段なので半分ずつ。
+    // 1本あたり REEL_GROW_MAX まで。残りは能力一覧の欄が受け取る）。窓の高さは CSS 変数 --reel-grow（.pr-reels の style）で足す。
+    // 残りの高さは、能力一覧の欄を広げない形（.pr-measure）にして、スピンの下の端から表示領域の下の端までを測る
+    const reelsEl = wrap.querySelector('[data-reels]');
+    const growReels = () => {
+      if (!reelsEl) return;
+      reelsEl.style.removeProperty('--reel-grow');
+      if (!reelsEl.getAttribute('style')) reelsEl.removeAttribute('style');
+      if (viewH() < GROW_FROM || over()) return;
+      wrap.classList.add('pr-measure');
+      const last = wrap.lastElementChild;
+      const pad = parseFloat(global.getComputedStyle(wrap).paddingBottom) || 0;
+      const spare = last ? viewH() - (last.getBoundingClientRect().bottom + pad) : 0;
+      wrap.classList.remove('pr-measure');
+      const grow = Math.floor(Math.min(REEL_GROW_MAX, (spare * REEL_GROW_SHARE) / 2));
+      if (grow > 0) reelsEl.style.setProperty('--reel-grow', grow + 'px');
     };
     measure();
-    if (typeof global.addEventListener !== 'function') return;
+    if (typeof global.addEventListener !== 'function') return measure;
     const onResize = () => {
       if (!wrap.isConnected) {
         global.removeEventListener('resize', onResize);
@@ -750,7 +1082,15 @@
       measure();
     };
     global.addEventListener('resize', onResize);
+    return measure;
   }
+  // 道のりと、まとめの card を出す高さ（T-513 の完了条件2・5：高さ 640 以上。見せ方の決まりで、ゲームの数値ではない）
+  const TALL_FROM = 640;
+  // リールの窓を残りの高さで大きくする高さ（T-513 の (e)：高さ 700 以上。src/styles/practice.css の @media と同じ値）と、
+  // 残りの高さのうち窓に回す割合・1本あたりの上限（見せ方の決まり）
+  const GROW_FROM = 700;
+  const REEL_GROW_SHARE = 0.6;
+  const REEL_GROW_MAX = 56;
 
   function render(root, data, ctx) {
     const el = ui.parts.el;
@@ -768,23 +1108,29 @@
     // 内訳を開いたときも同じ）。スピンの前（前の期の試合のイベントが残っていても）・試合のない期・アマの大会の期は view
     const fightRes = stopped ? eventOf(data.events, 'fightResult') : null;
     const beforeFight = (fightRes && fightRes.beforeFight) || null;
-    const bandEl = band(bandValues(view, beforeFight), config, !!beforeFight);
+    // T-513：スピンの前だけ、帯の4行目に目標と距離（view.goal）、ピンチの赤（view.danger）。止まったリールのあいだは出さない（完了条件6）
+    const danger = (!stopped && view.danger) || null;
+    const bandEl = band(bandValues(view, beforeFight), config, !!beforeFight, stopped ? null : view.goal || null, !!(danger && danger.level === 'pinch'));
     const reelsEl = reels(view, config, spin);
     // 能力一覧の入れ物（.pr-lower）は、リールとスピンのあいだの残りの高さを埋める。伸びの内訳（T-210）はこの上に重ねて開く
     // （画面の高さを変えない。「伸び×」とスピンは隠さない）
     const abilitiesEl = abilities(view, config);
     const lower = el('div', { class: 'pr-lower' }, [abilitiesEl]);
+    // スピンの上の欄（T-513）：道のり・次の試合・前の期のまとめ。スピンの前だけ
+    const outlookEl = stopped ? null : outlook(view, config);
     const wrap = el('div', { class: 'pr' + (stopped ? ' pr-is-stopped' : ''), 'data-step': stopped ? 'stopped' : 'ready' }, [
       bandEl,
       notices(view, config, data.events, stopped),
       reelsEl,
       lower,
-      primary,
-    ]);
+    ].concat(outlookEl ? [outlookEl] : [], [primary]));
     if (view.zone && view.zone.active) wrap.setAttribute('data-zone-active', '');
+    if (danger) wrap.setAttribute('data-danger', danger.level || 'none');
 
     let done = false;
     let cancel = null;
+    // 1画面に収める測り直し（T-513：内訳を閉じたとき、スピンの上の欄が戻るので測り直す）
+    let refit = null;
 
     // 演出（T-401）：見本は draft.fx の段で止めて描く。進行が描いた止まったリールは、下で play() する
     const fx = stopped ? reelFx(view, config, spin, wrap, reelsEl, abilitiesEl) : null;
@@ -804,6 +1150,7 @@
         boostBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) wrap.setAttribute('data-detail-open', '');
         else wrap.removeAttribute('data-detail-open');
+        if (refit) refit();
         if (open && fx && fx.running()) fx.finish();
         if (open && (cancel || wrap.hasAttribute('data-auto'))) {
           if (cancel) cancel();
@@ -883,7 +1230,7 @@
       primary.addEventListener('click', () => spinNow(false));
     }
     root.appendChild(wrap);
-    fitToScreen(wrap);
+    refit = fitToScreen(wrap);
 
     // 押しっぱなし（T-404）：進行が描いた次の期の練習に着いたら、タップなしで続けて回す（描き終えてから。離していたら回さない）
     if (!stopped && action && game.live(data) && game.holding()) {
