@@ -1829,3 +1829,24 @@ test('T-514 の見本：fight:stakes・promote-win・big-loss・pinch が狙っ�
   assert.ok(stakeKeys(pn).includes('adviceRisk') && stakeKeys(pn).length >= 2, '勧告のおそれを含む懸かるもの2つ以上');
   assert.equal(outcome(pn), 'loss', '負けた');
 });
+
+// M5 の回14 の差し戻し（T-514 の8）：いちばん込み合う試合の見本 fight:crowded-stakes。懸かるもの2つ（王座と勧告のおそれ）の大一番の
+// 王座戦で、12R まで行に出て、ダウンのある行が複数、新王者（幅320×568 で懸かるものと相手が2行に折れ、結果の箱が大きくなる形）
+test('M5 の回14 の見本：fight:crowded-stakes が懸かるもの2つの12R の王座戦（大一番）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  assert.ok(P.list().map((x) => x.key).includes('fight:crowded-stakes'), 'fight:crowded-stakes の書き付けがない');
+  const b = P.build('fight', 'crowded-stakes', { seed: SEED });
+  const of = (t) => b.events.filter((ev) => ev.type === t);
+  assert.equal(b.draft, null, '演出の途中ではない（決着のあとの見た目）');
+  const s = of('fightStarted')[0];
+  assert.equal(s.big, true, '大一番');
+  assert.deepEqual(plain(s.stakes.map((x) => x.key).sort()), ['adviceRisk', 'title'], '懸かるものは王座と勧告のおそれの2つ');
+  assert.ok(C.career.titles.some((t) => t.fight === s.kind), '王座に挑む試合');
+  assert.equal(s.rounds, 12, '12R');
+  const rows = of('fightRound');
+  assert.equal(rows.length, 12, 'ラウンドの行が12');
+  assert.ok(rows.filter((r) => r.own.down || r.opponent.down).length >= 2, 'ダウンのある行が2つ以上');
+  assert.equal(of('titleWon').length, 1, '新王者');
+});

@@ -64,11 +64,15 @@ body {
   font-size: var(--fs-body);
 }
 
-/* 動きを減らす設定では演出を短くする（品質ゲートの「画面」で見る） */
+/* 動きを減らす設定では演出を短くする（品質ゲートの「画面」で見る）。
+   移り変わり（transition）は 0s にして出さない（M5 の回14）。0.001ms のような長さを付けると、transition-property が既定の all の
+   ままなので、どの要素でも値が変わるたびに移り変わりが始まり、WebKit では描いた直後に測る画面（練習の growReels・fitToScreen など）が
+   変わる前の値を読む（動きを減らす設定だけリールの窓が大きくならなかった。演出のない描き方は、設定によらず同じ DOM にする。F3） */
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }

@@ -754,10 +754,17 @@
   const TONE_SOUNDS = ['win', 'lose', 'draw'];
 
   // 1画面に収める（T-514）：描いたあとに高さを測り、表示領域を越えていれば、道のり（このあとの欄の中。高さ 700 以上だけ見せる）
-  // → このあとの1行、の順に省き（data-omit に空白区切りで ladder・goal。省いた要素に data-cut）、それでも越えていれば段1
-  // （.fi-fit1。data-fit="1"）で詰める。懸かるものの1行と、結果・伸びは省かない。収まっている画面には何も付けない。
-  // 道のりは幅も測る（parts.fitLadder）。表示領域の大きさが変わったら（端末の向きなど）測り直す
+  // → このあとの1行、の順に省き（data-omit に空白区切りで ladder・goal。省いた要素に data-cut）、それでも越えていれば段1から
+  // 順に詰める（.fi-fit1〜.fi-fit3 を重ねて付ける。data-fit="1"〜"3"。練習の画面の段と同じ考え方）。懸かるものの1行と、相手・
+  // ラウンドの行・結果・伸びは省かない（詰めて収める）。詰めたあとに空いた分へ、このあとの1行を戻してみる。
+  // 収まっている画面には何も付けない。道のりは幅も測る（parts.fitLadder）。表示領域の大きさが変わったら（端末の向きなど）測り直す
+  //   段1：すき間・ラウンドの行・結果の箱の上下を詰める
+  //   段2（M5 の回14：幅320×568 の、懸かるもの2つの12R の王座戦）：帯・見出し・懸かるもの・相手の上下の余白と、折れた行の間、
+  //     結果の言い方と札の行の高さを詰める
+  //   段3：ラウンドの行・見出し・懸かるもの・相手の名前・伸びの行の高さを詰め、主ボタンを少し低くする（タップの大きさは保つ）
   const CUT = 'data-cut';
+  // 詰め方の段（src/styles/fight.css の .fi-fit1〜.fi-fit3）
+  const FIT_LEVELS = [1, 2, 3];
   function fitToScreen(wrap) {
     const doc = global.document && global.document.documentElement;
     if (!doc || typeof global.innerHeight !== 'number') return;
@@ -765,7 +772,7 @@
     const viewH = () => Math.min(global.innerHeight, doc.clientHeight || global.innerHeight);
     const over = () => doc.scrollHeight > viewH() + 0.5;
     const measure = () => {
-      wrap.classList.remove('fi-fit1');
+      FIT_LEVELS.forEach((level) => wrap.classList.remove('fi-fit' + level));
       wrap.removeAttribute('data-fit');
       wrap.removeAttribute('data-omit');
       const goal = wrap.querySelector('[data-goal-panel]');
@@ -781,15 +788,18 @@
         goal.setAttribute(CUT, '');
         omitted.push('goal');
       }
-      if (over()) {
-        wrap.classList.add('fi-fit1');
-        wrap.setAttribute('data-fit', '1');
-        // 詰めたあとに空いた分へ、このあとの1行を戻してみる（戻して越えるなら省いたまま）
-        if (goal && goal.hasAttribute(CUT)) {
-          goal.removeAttribute(CUT);
-          if (over()) goal.setAttribute(CUT, '');
-          else omitted.splice(omitted.indexOf('goal'), 1);
-        }
+      let fitted = false;
+      for (const level of FIT_LEVELS) {
+        if (!over()) break;
+        wrap.classList.add('fi-fit' + level);
+        wrap.setAttribute('data-fit', String(level));
+        fitted = true;
+      }
+      // 詰めたあとに空いた分へ、このあとの1行を戻してみる（戻して越えるなら省いたまま）
+      if (fitted && goal && goal.hasAttribute(CUT)) {
+        goal.removeAttribute(CUT);
+        if (over()) goal.setAttribute(CUT, '');
+        else omitted.splice(omitted.indexOf('goal'), 1);
       }
       if (omitted.length) wrap.setAttribute('data-omit', omitted.join(' '));
     };

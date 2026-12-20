@@ -340,6 +340,27 @@
 .fi-fit1 { gap: 3px; }
 .fi-fit1 .fi-row { min-height: 16px; line-height: 1.25; }
 .fi-fit1 .fi-result { padding-top: 2px; padding-bottom: 3px; }
+/* 段2（M5 の回14。幅320×568 の、懸かるもの2つの12R の王座戦）：帯・見出し・懸かるもの・相手の上下の余白と、折れた行の間、
+   結果の言い方と札の行の高さを詰める（字の大きさは変えない） */
+.fi-fit2 { gap: 2px; padding-top: 3px; padding-bottom: 4px; }
+.fi-fit2 .fi-band { padding-top: 2px; padding-bottom: 2px; }
+.fi-fit2 .fi-head { padding-top: 2px; padding-bottom: 2px; }
+.fi-fit2 .fi-stakes { row-gap: 0; padding-top: 1px; padding-bottom: 1px; }
+.fi-fit2 .fi-opp { row-gap: 0; padding-top: 0; padding-bottom: 1px; }
+.fi-fit2 .fi-result { gap: 0; }
+.fi-fit2 .fi-result-label { line-height: 1.1; }
+.fi-fit2 .fi-note { line-height: 1.25; }
+/* 段3：ラウンドの行・見出し・懸かるもの・相手の名前・伸びの行の高さを詰め、主ボタンを少し低くする（タップの大きさ 44px 以上は保つ） */
+.fi-fit3 .fi-row { min-height: 15px; line-height: 1.15; }
+.fi-fit3 .fi-down { line-height: 1.2; }
+.fi-fit3 .fi-kind { line-height: 1.15; }
+.fi-fit3 .fi-title-at-stake { line-height: 1.2; }
+.fi-fit3 .fi-stake,
+.fi-fit3 .fi-pinch-tag,
+.fi-fit3 .fi-big-tag { line-height: 1.25; }
+.fi-fit3 .fi-opp-name { line-height: 1.2; }
+.fi-fit3 .fi-growth-value { line-height: 1.2; }
+.fi-fit3 .fi-next { height: 46px; }
 
 /* 高さに余裕があるとき（390×844 など。T-514 の縦の配り。D-138 (e)）：帯・見出し・相手・結果を大きくし、ラウンドの表は
    残りの高さで行を広げる（1行 34px まで。表の高さの上限は行の数 --fi-rows から）。広げきって余った高さは主ボタンの上に残る */

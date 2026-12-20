@@ -1098,6 +1098,15 @@
     return !!started.opponent && !started.big && keys.indexOf('adviceRisk') >= 0 && keys.length >= 2 && outcomeOf(result) === 'loss';
   });
   define('fight', 'pinch', toFight(10, 'light', pinchFightShowcase, 80));
+  // crowded-stakes：いちばん込み合う試合（M5 の回14 の差し戻し。T-514 の8）。懸かるものが2つ（「勝てば王者」と「負けると引退勧告の
+  // おそれ」）の大一番の国内王座戦で、12R まで行に出て（12R の TKO勝ち）、ダウンのある行が4つ、相手の名前が4文字、新王者の札
+  // （シード17・ミドル級。勝ったあとの局面は引退勧告 advice）。幅320×568 で、懸かるものと相手が2行に折れ、結果の箱が大きくなる形
+  const crowdedStakesShowcase = fightOf(null, (started, result, events) => {
+    const keys = stakeKeys(started);
+    return !!started.opponent && started.big === true && keys.indexOf('title') >= 0 && keys.indexOf('adviceRisk') >= 0 &&
+      events.filter((ev) => ev.type === 'fightRound').length >= 12 && events.some((ev) => ev.type === 'titleWon');
+  });
+  define('fight', 'crowded-stakes', toFight(17, 'middle', crowdedStakesShowcase, 80));
 
   // ---- 知らせ（1）：プロテスト protest・昇格とランキング promote・節目のまとめ milestone（T-212）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。

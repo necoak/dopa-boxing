@@ -451,9 +451,10 @@
     if (bandEl.hasAttribute('data-undefeated') !== want) return '無敗の目印が ' + bandEl.hasAttribute('data-undefeated') + '（戦績 ' + r.w + '勝' + r.l + '敗' + r.d + '分）';
     if (!want) return { ok: true, detail: '無敗ではない（' + r.w + '勝' + r.l + '敗' + r.d + '分）' };
     // 無敗の見た目を外したときと色が違う（いったん外して比べ、すぐ戻す）。
-    // 比べるあいだだけ色の移り変わり（transition）を止める。動きを減らす設定（base.css）は transition-duration だけを
-    // 縮めて transition-property は既定の all のままなので、WebKit では札を外した瞬間に色の移り変わりが始まり、
-    // 同じ処理の中で読むと変わる前の色が返る（回23 の差し戻し）。止めておけば、外した状態の色そのものが読める
+    // 比べるあいだだけ色の移り変わり（transition）を止める。動きを減らす設定（base.css）が transition-duration を
+    // 0.001ms に縮めていたころは、transition-property が既定の all のままなので、WebKit では札を外した瞬間に色の移り変わりが
+    // 始まり、同じ処理の中で読むと変わる前の色が返った（回23 の差し戻し）。M5 の回14 で base.css を 0s にしたが、
+    // 端末やほかの設定の移り変わりに左右されないよう、止めて読むのは残す
     const look = () => getComputedStyle(bandEl).backgroundColor + '/' + getComputedStyle(bandEl).borderLeftColor;
     const on = look();
     const before = bandEl.style.getPropertyValue('transition-property');

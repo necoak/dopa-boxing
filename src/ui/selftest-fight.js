@@ -617,4 +617,65 @@
     if (sc.getBoundingClientRect().bottom > primary.getBoundingClientRect().top + 1) return '予告の重ねが主ボタンにかかっています';
     return { ok: true, detail: text(kind) + '・' + text(opp) + '・' + stakesOfEv(s).map((x) => x.label).join('・') + '・timing stakes ' + t.normal + '/' + t.reduced + 'ms' };
   }, { screen: 'fight' });
+
+  // ---- 1画面に収める詰め方と省いたもの（T-514。M5 の回14 の差し戻し：幅320×568 の、懸かるもの2つの12R の王座戦で段2・3を足した）----
+  // 画面の fitToScreen と同じ測り方（表示領域の高さは innerHeight と html の clientHeight の小さいほう）
+  const fitOver = () => {
+    const doc = document.documentElement;
+    return doc.scrollHeight > Math.min(window.innerHeight, doc.clientHeight || window.innerHeight) + 0.5;
+  };
+  const FIT_CLASSES = ['fi-fit1', 'fi-fit2', 'fi-fit3'];
+
+  // 収まっている画面には付けない。付けたなら、いちばん上の段を外すと収まらない（外して測り、すぐ戻す）。段の印は段の数だけ重ねる
+  ui.registerSelfTest('試合：詰め方（data-fit）は収まらないときだけ、段を重ねる（M5 の回14）', function (ctx) {
+    const wrap = ctx.root.querySelector('.fi[data-fight]');
+    if (!wrap) return '試合の画面（.fi[data-fight]）がありません';
+    const level = wrap.getAttribute('data-fit');
+    const cls = FIT_CLASSES.filter((c) => wrap.classList.contains(c));
+    if (!level) return cls.length ? '詰めていないのに段の印 ' + cls.join(',') + ' があります' : { ok: true, detail: '詰めていない' };
+    if (fitOver()) return '詰めても収まっていません（段' + level + '）';
+    if (cls.join(',') !== FIT_CLASSES.slice(0, Number(level)).join(',')) return '段の印が ' + cls.join(',') + '（data-fit は ' + level + '）';
+    const top = 'fi-fit' + level;
+    wrap.classList.remove(top);
+    const before = fitOver();
+    wrap.classList.add(top);
+    if (!before) return '段' + level + 'を外しても収まるのに詰めています';
+    return { ok: true, detail: '段' + level + 'で収まった' + (wrap.getAttribute('data-omit') ? '（省いたもの ' + wrap.getAttribute('data-omit') + '）' : '') };
+  }, { screen: 'fight' });
+
+  // 省いてよいのは、このあとの欄の道のり（ladder）と、このあとの欄（goal）だけ。省いたものは data-cut で隠れていて、戻すと収まらない
+  // （戻して測り、すぐ戻す）。懸かるもの・相手・ラウンドの行・結果・伸び・主ボタンは省かない（詰めて収める）
+  ui.registerSelfTest('試合：省いたもの（data-omit）はこのあとの欄だけで、収まらないときだけ（M5 の回14）', function (ctx) {
+    const wrap = ctx.root.querySelector('.fi[data-fight]');
+    if (!wrap) return '試合の画面（.fi[data-fight]）がありません';
+    const cutKeep = Array.from(wrap.querySelectorAll('[data-cut]')).filter((n) => !n.matches('[data-goal-panel], [data-goal-ladder]'));
+    if (cutKeep.length) return '省いてはいけないもの（' + cutKeep.map((n) => n.className).join('・') + '）に data-cut があります';
+    const keep = ['[data-band]', '.fi-stakes', '.fi-opp', '[data-fight-growth]', '[data-primary]'];
+    for (const sel of keep) {
+      const n = wrap.querySelector(sel);
+      if (n && wrap.getAttribute('data-fx') !== 'stakes' && !shown(n) && !(sel === '[data-fight-growth]' && n.hasAttribute('data-fx-pending'))) return sel + ' が見えていません';
+    }
+    const omits = wrap.getAttribute('data-omit') ? wrap.getAttribute('data-omit').split(/\s+/) : [];
+    if (!omits.length) return { ok: true, detail: '省いていない' };
+    const goal = wrap.querySelector('[data-goal-panel]');
+    const lad = goal && goal.querySelector('[data-goal-ladder]');
+    const of = { goal: goal, ladder: lad };
+    for (const name of omits) {
+      if (!(name in of)) return '省いてはいけないもの ' + name + ' を省いています';
+      if (!of[name] || !of[name].hasAttribute('data-cut')) return name + ' を省いたのに data-cut がありません';
+    }
+    if (fitOver()) return '省いても収まっていません';
+    const out = [];
+    for (const name of omits) {
+      // 道のりは、このあとの欄の中なので、欄ごと戻して測る
+      const list = name === 'ladder' ? [goal, lad] : [goal];
+      const undo = list.filter((n) => n && n.hasAttribute('data-cut'));
+      undo.forEach((n) => n.removeAttribute('data-cut'));
+      const over = fitOver();
+      undo.forEach((n) => n.setAttribute('data-cut', ''));
+      if (!over) return name + ' を戻しても収まるのに省いています';
+      out.push(name);
+    }
+    return { ok: true, detail: '省いた ' + out.join('・') + '（戻すと収まらない）' };
+  }, { screen: 'fight' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
