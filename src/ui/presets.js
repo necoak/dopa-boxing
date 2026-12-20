@@ -995,6 +995,14 @@
   define('practice', 'recap', toPracticeAt('nomad', 9, 'bantam', recapShowcase, 80, {
     expect: (view) => recapShowcase(view) || '前の期のまとめに、試合・順位の動き・ランカー入りと怪我を含む3つ以上の出来事がそろったスピンの前ではありません',
   }));
+  // 縦にいちばん込んだスピンの前（T-513 の差し戻し2）：帯の下の行（年齢の印）・ピンチの1行・怪我の知らせ・帯の4行目・大一番の予告
+  // （どれも省かない）が重なる。幅320×568 で段2まで詰めても 2〜5px はみ出した期（シード1の35歳秋など）と同じ形。段3（.pr-fit3）が要る
+  const crowdedPinchShowcase = (view) =>
+    termReady(view) && !!view.danger && view.danger.level === 'pinch' && !!(view.boxer.agingLabel || view.career.title) && !!view.condition.injury && !!view.nextFight && view.nextFight.big;
+  // シード8・フライ級・町ジム（27歳秋、ピークを過ぎた。次に負けると引退勧告のおそれ・毎期勧告ほか。軽い怪我。次は国内王座戦）
+  define('practice', 'crowded-pinch', toPracticeAt('town', 8, 'fly', crowdedPinchShowcase, 120, {
+    expect: (view) => crowdedPinchShowcase(view) || '年齢の印か王座・pinch・怪我・大一番の予告が重なったスピンの前ではありません',
+  }));
 
   // ---- 試合 fight（T-211）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。

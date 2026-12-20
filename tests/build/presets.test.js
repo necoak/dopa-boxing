@@ -1743,6 +1743,26 @@ test('T-513 の見本：practice:pinch-long がいちばん長いピンチの言
   }
 });
 
+// T-513 の差し戻し2：幅320×568 で、帯の下の行（年齢の印）・ピンチの1行・怪我の知らせ・帯の4行目・大一番の予告が重なると、
+// 段2まで詰めても縦に 2〜5px はみ出した。同じ形の見本 practice:crowded-pinch が届くこと（収まるかは画面の自己テストが見る）
+test('T-513 の見本：practice:crowded-pinch が年齢の印・pinch・怪我・大一番の予告の重なったスピンの前に届く', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  assert.ok(P.list().some((x) => x.key === 'practice:crowded-pinch'), 'practice:crowded-pinch の書き付けがない');
+  for (const longName of [false, true]) {
+    const b = P.build('practice', 'crowded-pinch', { seed: SEED, longName });
+    const v = Dopa.engine.view(b.state);
+    assert.equal(v.phase, 'term', '練習の局面');
+    assert.equal(b.draft, null, 'スピンの前');
+    assert.ok(Dopa.engine.actions(b.state).some((a) => a.type === 'spin'), 'スピンできる');
+    assert.equal(v.danger.level, 'pinch', 'ピンチ（省かない1行）');
+    assert.ok(v.boxer.agingLabel || v.career.title, '帯の下の行（年齢の印か王座）がある');
+    assert.ok(v.condition.injury, '怪我の知らせがある');
+    assert.ok(v.goal, '帯の4行目（目標）がある');
+    assert.ok(v.nextFight && v.nextFight.big, '次の試合は大一番（省かない）');
+  }
+});
+
 // T-514（D-138・D-139）：試合の画面の懸かるもの・大一番・負けられない一戦の見本4つと、予告の段 stakes の長さ。
 // stakes は fight:title-win と同じ試合の段 stakes、promote-win は勝てば昇格の大一番に勝って昇格した期、big-loss は王座戦に負けた期、
 // pinch は勧告のおそれ（adviceRisk）を含む懸かるもの2つの、大一番でない試合に負けた期

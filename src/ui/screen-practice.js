@@ -40,7 +40,7 @@
 //   スピンの上の欄（.pr-outlook。T-513）：道のり（高さ 640 以上）・次の試合の予告（大一番は金の帯）・前の期のまとめ（card・line）。
 //     スピンの前だけ（止まったリールのあいだは出さない）
 //   主ボタン「スピン」（いちばん下）
-//   1画面に収まらないとき（帯の状態と知らせが重なったとき）だけ、描いたあとに測って詰める（fitToScreen。data-fit。T-210）
+//   1画面に収まらないとき（帯の状態と知らせが重なったとき）だけ、描いたあとに測って詰める（fitToScreen。data-fit は 1〜4。T-210）
 //
 // 【T-513】目標・大一番の予告・ピンチ・前の期のまとめ（ユーザーの意見 D-138。D-139・D-140。docs/api.md 7節 E36〜E40）
 //   - 帯の4行目：スピンの前は view.goal の目標の言い方と距離（data-goal・data-goal-left）。止まったリールのあいだは帯の値の
@@ -917,13 +917,15 @@
 
   // 1画面に収まらないときだけ詰める（T-210）。帯の状態（T-209）と知らせ（怪我・試合なし・当たり年）が重なると、
   // 幅320・高さ568や幅360・高さ560で表示領域を越えることがある。描いたあとに高さを測り、越えていれば段1、
-  // それでも越えていれば段2の詰め方（CSS の .pr-fit1・.pr-fit2）を付ける。収まっている画面には何も付けない（見た目は変わらない）。
-  // 表示領域の大きさが変わったら（端末の向きなど）測り直す。目印は data-fit（"1" か "2"）
+  // それでも越えていれば段2〜段4の詰め方（CSS の .pr-fit1〜.pr-fit4）を付ける。収まっている画面には何も付けない
+  // （見た目は変わらない）。段3は T-513 の差し戻し2：帯の下の行・ピンチの1行・怪我の知らせ・帯の4行目・大一番の予告（どれも省かない）が
+  // 重なると、幅320×568 で段2でも数px 越えた（見本 practice:crowded-pinch）。段4はそれより込んだときの備え
+  // 表示領域の大きさが変わったら（端末の向きなど）測り直す。目印は data-fit（"1"〜"4"）
   //
   // T-513（D-139 (e)・完了条件2・5・9）：詰める前に、スピンの前の足した欄を高さで選び、入りきらなければ省く。
   //   - 道のり（data-ladder）は高さ 640 以上だけ。前の期のまとめ（data-recap）は高さ 640 以上で card、それより低い画面で line
   //   - 越えていれば、道のり → まとめの card を line に → まとめ → warn のピンチの1行 → ふつうの試合の予告、の順に省き
-  //     （省いたものは data-omit に空白区切りで ladder・recap-card・recap・warn・fight）、それでも越えていれば段1・段2で詰める。
+  //     （省いたものは data-omit に空白区切りで ladder・recap-card・recap・warn・fight）、それでも越えていれば段1〜段4で詰める。
   //     pinch の1行と大一番の予告は省かない
   //   - 1行の中身が行の幅を越えるもの（帯の4行目・次の試合・ピンチの1行・まとめの line・道のり）は、fitRows が行の中の
   //     添えものから省く（省いた要素に data-cut。CSS で見せない）
@@ -1026,7 +1028,7 @@
       if (open) wrap.setAttribute('data-detail-open', '');
     };
     const measureClosed = () => {
-      wrap.classList.remove('pr-fit1', 'pr-fit2');
+      wrap.classList.remove('pr-fit1', 'pr-fit2', 'pr-fit3', 'pr-fit4');
       wrap.removeAttribute('data-fit');
       wrap.removeAttribute('data-omit');
       // 足した欄（T-513）を高さで選び直す（描き直さずに、見せる・見せないだけを切り替える）
@@ -1065,7 +1067,7 @@
         emptyBox();
         omitted.push(st);
       }
-      for (const level of [1, 2]) {
+      for (const level of [1, 2, 3, 4]) {
         if (!over()) break;
         wrap.classList.add('pr-fit' + level);
         wrap.setAttribute('data-fit', String(level));

@@ -4,7 +4,7 @@
    下段の4つ目の枠に「伸び×」）、能力一覧（幅の広い画面は2列、幅320は1列）、いちばん下に主ボタン「スピン」（企画書 V1）。
    役の格（data-tier）ごとに色を変える（伸びなし 灰 → 小 白 → 中 青 → 大 赤の枠 → 特大 赤 → 超特大 金 → ドパ級 黒地に金）。
    T-210：計測のない期の役の格の名前、ドパゾーンの札とリールの光、伸びの内訳（能力一覧の上に重ねる）、当たり年と試合なしの知らせ、
-   1画面に収まらないときだけの詰め方（.pr-fit1・.pr-fit2）。
+   1画面に収まらないときだけの詰め方（.pr-fit1・.pr-fit2。T-513 の差し戻し2で .pr-fit3・.pr-fit4）。
    絵の作り込み・回る動き・光は M4。 */
 
 .pr {
@@ -917,6 +917,30 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   .pr-fit1 { gap: 2px; }
   .pr-fit2 .pr-ab { line-height: 1.05; }
 }
+/* 段3（.pr-fit3。段2でも越えるとき。T-513 の差し戻し2）：帯の下の行・ピンチの1行・怪我の知らせ・帯の4行目・大一番の予告
+   （どれも省かない）が重なると、幅320×568 で段2でも数px 越えた。省かずに、上下の余白とすき間・リールの名前の行・リールの窓・
+   知らせの行・スピンの高さ（--tap-min まで）を詰める。窓の中身（指標名2行・計測・伸び）は詰めた窓に入る高さにする */
+.pr-fit3 { gap: 1px; padding-top: 2px; padding-bottom: 2px; }
+.pr-fit3 .pr-notices { gap: 1px; }
+.pr-fit3 .pr-notice-rate { line-height: 1.15; }
+.pr-fit3 .pr-reels { gap: 2px; }
+.pr-fit3 .pr-reel-name,
+.pr-fit3 .pr-zone-badge { line-height: 1.08; }
+.pr-fit3 .pr-reel-window,
+.pr-fit3 .pr-boost { height: 66px; }
+.pr-fit3 .pr-reel-window { padding-top: 2px; padding-bottom: 2px; }
+.pr-fit3 .pr-metric-label { height: 24px; line-height: 1; }
+.pr-fit3 .pr-metric { line-height: 1; }
+.pr-fit3 .pr-growth { line-height: 1.08; }
+.pr-fit3 .pr-spin { height: var(--tap-min); }
+/* 段4（.pr-fit4。段3でも越えるとき）：帯の行・知らせ・次の試合の行の高さを字の高さに近づける（ここまでの重なりは通しの道では
+   見つかっていない。知らせが3つ〔当たり年・怪我・ピンチ〕と大一番の予告と折れた帯の4行目が重なったときの備え） */
+.pr-fit4 .pr-band-row,
+.pr-fit4 .pr-notice,
+.pr-fit4 .pr-next { line-height: 1.15; }
+.pr-fit4 .pr-chip { line-height: 1.2; }
+.pr-fit4 .pr-band-extra { margin-top: 0; }
+.pr-fit4 .pr-notice-rate { line-height: 1; }
 
 /* ---- リールの止まり方とドパゾーンの演出（T-401。src/ui/screen-practice.js の reelFx。docs/api.md 9節「演出（M4）」）----
    演出の途中だけの見た目。止まり終えた見た目（data-fx のない .pr）には、ここの規則はどれも当たらない（F3）。

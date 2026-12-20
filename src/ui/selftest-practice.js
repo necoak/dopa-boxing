@@ -874,7 +874,7 @@
     const over = () => doc.scrollHeight > window.innerHeight + 0.5;
     if (!level) return { ok: true, detail: '詰めていない（scrollHeight=' + doc.scrollHeight + '）' };
     if (over()) return '詰めても収まっていません（段' + level + '）';
-    const cls = ['pr-fit1', 'pr-fit2'].filter((c) => wrap.classList.contains(c));
+    const cls = ['pr-fit1', 'pr-fit2', 'pr-fit3', 'pr-fit4'].filter((c) => wrap.classList.contains(c));
     const lower = 'pr-fit' + level;
     wrap.classList.remove(lower);
     const before = over();
