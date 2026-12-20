@@ -1,11 +1,12 @@
 # ドパ拳 エンジンとUIの約束
 
-更新日：2026-12-20（M6 の計画：PM が、M6 で変える予定の場所だけを冒頭の「M6 で変える予定」に書いた〔中身は M6 の回3。D-143〕。その前に、M5 の回8 のあとの組み直し：PM が、ユーザーの意見と決定 D-138 を受けて、view とイベントに足すもの E36〜E40〔`view.goal`・`view.nextFight`・`fightStarted` の `stakes`・`big`・`view.danger`・`view.recap`。言葉としきい値は `config.outlook`〕を「T-512 で足す（まだ実装していない）」と時点つきで書いた〔冒頭の「M5 の回8 のあとで書いたもの」、6節 `fightStarted`、7節の view の形と「M5 で足すもの」〕。D-139。その前に、同じ日の M5 の割り当て表の回7：PM が、PO の決定 D-135 を受けて、M5 で変える約束を「まだ実装していない」と時点つきで書いた〔冒頭の「M5 の回7 で書いたもの」、4節の `titleChoice` の出る期と `rankingBout` のずれの注、6節 `fightResult` の防衛戦の引き分けと `injury` の `note`、7節 E18・E25 の `config.injury.labels`・`note`、`view.result` の `rankHistory`〕。D-136。その前に、2026-12-19 の M4 の記録〔M4 の割り当て表の回60〕：PM が、M4 で入ったものを実物のとおりに書き足し、M4 の書きぶりを済んだ形にした〔冒頭の「M4 の記録で書いたもの」、7節 E32〜E35・8節の見出し、9節の「待ち時間」の演出の14場面の値、「演出（M4）」の持ち越すきっかけと演出の中の目印の表、「効果音と振動」の26個の名前、「押しっぱなし」、「共通の部品」の `parts.phrases`・`noticeFx`・`once`、折れの検査の道具、画面ごとの目印の M4 の行、V1 の absolute の枝のテスト〕。意味を変えたのは D-113 の写しの1か所。D-128。その前に、2026-12-15（M4 の T-407 のあと、T-403 の前に PM が、PO の返事 D-111 (2) を受けて 9節の「演出（M4）」に練習の帯の行、practice の目印に `data-band-before`〔T-423〕、7節 E35 の注に返事を書いた。足すだけ。D-115。その前に、M4 の T-402 のあと、T-407 の前に PM が、PO の決定 D-109 を受けて 7節に E35 `fightResult.beforeFight`〔T-421〕、6節の `fightResult` の行、9節の「演出（M4）」と fight の目印に `data-band-before`〔T-422〕を書いた。足すだけ。D-110。その前に、2026-12-14 に M4 の割り当て表の回4 で PM が、M4 の約束を書いた：T-405 で入ったものを済んだ形に、7節に E32〜E34〔T-414〕、8節に音と振動の設定の口〔T-403〕、9節に演出・効果音と振動・押しっぱなし・`parts.phrases`・名鑑の削除の失敗の1行・新しい見本と目印。足すだけ。D-103。その前に、M3 の記録〔M3 の割り当て表の回24〕で PM が、T-309・T-305 で入ったものを書き、M3 の書きぶりを済んだ形にした。D-097。その前に、M3 の T-302 のあと、T-309 の前に PM が宿題を片付けた：T-307・T-308・T-302 で入ったものを済んだ形に、PO の決定 D-089 を 8節・9節に写した。D-090〜D-092。その前に、2026-12-13 に M3 の割り当て表の回4 で PM が追記。M2 の記録〔割り当て表の回55〕で PM が追記。T-226 のあと、T-213 のあと、T-210 のあと、T-207 のあと、T-203 のあと、M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた））
+更新日：2026-12-20（M6 の回3：PM が、PO の決定 D-144 とシニアPM の返事を受けて、M6 で変える約束を「M6 で変える（まだ実装していない。2026-12-20 時点）」と時点つきで書いた〔冒頭のまとめ、7節の「M6 で変えるもの（M6-1〜M6-10。E41〜E47）」、3節・6節・7節 E1・E3・E4・E37・E39・8節・9.5節の注〕。あわせて、M5 の T-512 で決まった細部〔宿題の (a)〜(h)〕を 7節 E36〜E40 のあとに書き、E36〜E40 の見出しを実装済みにした。D-145。その前に、M6 の計画：PM が、M6 で変える予定の場所だけを冒頭の「M6 で変える予定」に書いた〔中身は M6 の回3。D-143〕。その前に、M5 の回8 のあとの組み直し：PM が、ユーザーの意見と決定 D-138 を受けて、view とイベントに足すもの E36〜E40〔`view.goal`・`view.nextFight`・`fightStarted` の `stakes`・`big`・`view.danger`・`view.recap`。言葉としきい値は `config.outlook`〕を「T-512 で足す（まだ実装していない）」と時点つきで書いた〔冒頭の「M5 の回8 のあとで書いたもの」、6節 `fightStarted`、7節の view の形と「M5 で足すもの」〕。D-139。その前に、同じ日の M5 の割り当て表の回7：PM が、PO の決定 D-135 を受けて、M5 で変える約束を「まだ実装していない」と時点つきで書いた〔冒頭の「M5 の回7 で書いたもの」、4節の `titleChoice` の出る期と `rankingBout` のずれの注、6節 `fightResult` の防衛戦の引き分けと `injury` の `note`、7節 E18・E25 の `config.injury.labels`・`note`、`view.result` の `rankHistory`〕。D-136。その前に、2026-12-19 の M4 の記録〔M4 の割り当て表の回60〕：PM が、M4 で入ったものを実物のとおりに書き足し、M4 の書きぶりを済んだ形にした〔冒頭の「M4 の記録で書いたもの」、7節 E32〜E35・8節の見出し、9節の「待ち時間」の演出の14場面の値、「演出（M4）」の持ち越すきっかけと演出の中の目印の表、「効果音と振動」の26個の名前、「押しっぱなし」、「共通の部品」の `parts.phrases`・`noticeFx`・`once`、折れの検査の道具、画面ごとの目印の M4 の行、V1 の absolute の枝のテスト〕。意味を変えたのは D-113 の写しの1か所。D-128。その前に、2026-12-15（M4 の T-407 のあと、T-403 の前に PM が、PO の返事 D-111 (2) を受けて 9節の「演出（M4）」に練習の帯の行、practice の目印に `data-band-before`〔T-423〕、7節 E35 の注に返事を書いた。足すだけ。D-115。その前に、M4 の T-402 のあと、T-407 の前に PM が、PO の決定 D-109 を受けて 7節に E35 `fightResult.beforeFight`〔T-421〕、6節の `fightResult` の行、9節の「演出（M4）」と fight の目印に `data-band-before`〔T-422〕を書いた。足すだけ。D-110。その前に、2026-12-14 に M4 の割り当て表の回4 で PM が、M4 の約束を書いた：T-405 で入ったものを済んだ形に、7節に E32〜E34〔T-414〕、8節に音と振動の設定の口〔T-403〕、9節に演出・効果音と振動・押しっぱなし・`parts.phrases`・名鑑の削除の失敗の1行・新しい見本と目印。足すだけ。D-103。その前に、M3 の記録〔M3 の割り当て表の回24〕で PM が、T-309・T-305 で入ったものを書き、M3 の書きぶりを済んだ形にした。D-097。その前に、M3 の T-302 のあと、T-309 の前に PM が宿題を片付けた：T-307・T-308・T-302 で入ったものを済んだ形に、PO の決定 D-089 を 8節・9節に写した。D-090〜D-092。その前に、2026-12-13 に M3 の割り当て表の回4 で PM が追記。M2 の記録〔割り当て表の回55〕で PM が追記。T-226 のあと、T-213 のあと、T-210 のあと、T-207 のあと、T-203 のあと、M2 の回3、M1 でも PM が追記。初版は M0 で PO が置いた））
 
-**M6 で変える予定（2026-12-20 の M6 の計画〔D-143〕の時点。まだ書いていない・まだ実装していない）**：M6「試合と育成の作り直し」（`docs/backlog.md` の M6 の節。D-142）で、次の約束を変える・足す。**中身はこの文書にまだ書いていない**。PO が「PO の判断が要ること（M6）」に答え、シニアPM に相談したあと（M6 の割り当て表の回2）、回3 の PM が各節に「M6 で変える（まだ実装していない）」と時点つきで書く。それまでは、この下の各節の約束がいまの実装の正。
+**M6 で変える（まだ実装していない。2026-12-20 時点。M6 の回3 で PM が書いた。D-142・D-144・D-145）**：M6「試合と育成の作り直し」（`docs/backlog.md` の M6 の節）で、次の約束を変える・足す。**中身は 7節の「M6 で変えるもの（M6-1〜M6-10。E41〜E47）」にまとめて書いた**。各節の該当する所には「M6 で変える」の短い注を置いた。**実装されるまでは、各節のいまの約束が実装の正**。実装はエンジンの T-603〜T-607（M6 の割り当て表の回5〜10）、画面が使うのは T-608〜T-613（回12〜17）。済んだ形に直すのは M5・M6 の記録（回35）。
 
-- 意味が変わる予定のもの（シニアPM に相談する）：3節の `mode`（選べるのは `normal` と、名前を「接待」にした `veryEasy` の2つにする案。`easy` の扱い）と 9.5節の `Dopa.sim` の `rowsByMode`、6節の `fightRound` の中身（ラウンドの計算の結果：体力・スタミナ・メンタル、取った側、起きたこと）、`fightStarted.opponent.strength` の言葉（`config.fight.strengthBands`。向きのある5つへ）と 7節 E1 の勝率の目安、7節の `seniorBonus`（`config.seniors.totalCap` と `fightPowerCap` を外す）、6節・7節 E18 の怪我の `note` と `config.injury.labels`（M5 の「T-509 で消す」を、M6 の T-603 で消す形に）、7節 E37 `view.nextFight`（相手と下馬評、埋もれの試合なし）
-- 足す予定のもの：`boxer.ceilings`（素質の天井）、`reelStopped` の MAX とあふれ、必殺技（`config.skills`・state・イベント・view・保存の記録）、対戦カード・下馬評・解説・決着のあとの一言（`config.commentary`）、`view.danger` の出し方の変更、帯の「王者」「ランカー」、高校の大会の予告
+- 意味を変えるもの（シニアPM に相談し、PO が決めた。D-144）：3節・5節の `mode`（`normal` と `veryEasy`〔名前は「接待」〕の2つ。`easy` は `config.legacyModes` に移し、`veryEasy` に読み替える。モードの `abilityCap` を消す）と 9.5節の `rowsByMode`（M6-1）、6節の `fightRound`（手数・当てた数・ダウンを名前も意味も残して**勝敗の元**にし、体力・スタミナ・メンタル・ラウンドの印・起きたことを足す。M6-5）、`fightStarted.opponent.strength` の言葉と切れ目（下馬評の帯から引く向きのある5語。キー5つは残す）と 7節 E1 の勝率の目安（下馬評と同じ作り。M6-8）、7節 E3 の `seniorBonus`（`config.seniors.totalCap`・`fightPowerCap` を消す。M6-3）、6節・7節 E18 の怪我の `note` と `config.injury.labels`（M5 の「T-509 で消す」を M6 の T-603 で消す。M6-4）、7節 E4 の `noFight`（`'buried'` が前もって決まる）と E37 `view.nextFight`（相手・対戦カード、埋もれの期は `null`。M6-6・M6-8）、6節の「相手の試合力の数は入らない」（対戦カードに戦力の数が入る。D-142 (6)。M6-8）、7節 E39 の `danger` の出し方（M6-8）、相手の試合力のモードの補正（一律の `opponentOffset` を試合の種類ごとの `opponentOffsetByKind` に。M6-6）
+- 足すもの：素質の天井（`state.boxer.ceilings`、`view.abilities` の `ceiling`・`ceilingRank`・`atCeiling`・`band`、`reelStopped` の `atCeiling`・`overflow`・`floored`。M6-2）、相手を前に決める `state.nextBout`・再起戦（M6-6）、必殺技（`config.skills`・`state.boxer.skills`・`skillGained`・`view.skills`・結果カードと保存の記録の `skills`。M6-7）、対戦カード・下馬評・解説・決着のあとの一言（E43〜E46）、帯の札 `career.badge`・目標の免除と再起戦（E47）、`Dopa.save.modeLabel`（M6-1）
+- 指紋：取り直しの決まり（段・変わらないはずの範囲・`MODES`・本の乱数を config によらない形に）は `docs/backlog.md` M6 の「指紋の取り直しの共通の決まり」
 
 M1 で足したもの（PM 承認。`docs/decisions.md` D-030）：phase `injury`、`term` での `quit`、イベント8種、view のいくつかの項目、`Dopa.save.summary`、`Dopa.sim` の入口。**消したもの・意味を変えたものはない**ので、M2 がこの約束で作った画面はそのまま動きます。
 
@@ -156,7 +157,7 @@ Dopa.engine.suggestName(state, n) -> name // 「おまかせ」の名前（M2 �
 | 名前 | 中身 |
 | --- | --- |
 | `seed` | 整数。省いたら呼び出し側が決める（UI は起動時に作る。`?seed=` があればそれ） |
-| `mode` | `'normal'` / `'easy'` / `'veryEasy'` |
+| `mode` | `'normal'` / `'easy'` / `'veryEasy'`（**M6 で変える**：`'normal'` / `'veryEasy'` の2つ。`'easy'` を渡すと `'veryEasy'` として扱う。7節「M6-1」） |
 | `saved` | 先輩に選べる選手の配列（`Dopa.save` が読んだもの）。省いたら空 |
 
 ### suggestName（M2 で追加。E5。T-202 で実装）
@@ -256,16 +257,16 @@ UI は events を順に演出します。エンジンは、演出に要る値を
 
 | type | 主な中身 |
 | --- | --- |
-| `reelStopped` | `ability`、`tier`、`growth`、`before`、`after`、`metric`（指標の名前・数字・単位）、`rankUp`、`halved` |
+| `reelStopped` | `ability`、`tier`、`growth`、`before`、`after`、`metric`（指標の名前・数字・単位）、`rankUp`、`halved`。**M6 で `atCeiling`・`overflow`・`floored` を足す**（7節「M6-2」） |
 | `growthDetail` | その期の伸びの内訳（ジムと序列、成長型、モード、先輩、ゾーン、怪我、階級変更、年齢、半減、上限） |
 | `zoneEnter` / `zoneContinue` / `zoneEnd` | — |
 | `gymLottery` | 出稽古ジムの当たり年（`key`、`label`、`training`。T-222 から `tag`〔7節 E17〕） |
 | `rankAnnounced` | `rank`（`ace` / `second` / `buried`）、`chance`（確率の目安） |
-| `fightStarted` | `kind`、`rounds`、`opponent`（名前・スタイル・強さの見た目）、`titleAtStake`、M5 の T-512 から（プロの試合だけ）`stakes`・`big`（その試合に懸かるもの。7節 E38。**まだ実装していない**） |
-| `fightRound` | `round`、`own`、`opponent`（手数・被弾・ダウン） |
+| `fightStarted` | `kind`、`rounds`、`opponent`（名前・スタイル・強さの見た目）、`titleAtStake`、M5 の T-512 から（プロの試合だけ）`stakes`・`big`（その試合に懸かるもの。7節 E38。T-512 で実装した）。**M6 で `gauges`・`card` を足す**（7節「M6-5」・E44） |
+| `fightRound` | `round`、`own`、`opponent`（手数・被弾・ダウン）。**M6 で変える（まだ実装していない）**：手数・当てた数・ダウンは名前も意味も残して**勝敗の元**にし、`hp`・`stamina`・`mental`・`winner`・`happenings` を足す（7節「M6-5」） |
 | `fightResult` | `result`、`rounds`、`growth`、`record`（通算戦績）、`rankDelta`、`rankAfter`、`beforeFight`（プロの試合だけ。試合の前の帯の値。M4 の T-421 で足した。7節 E35） |
 | `titleWon` / `titleLost` / `titleDefended` | `title`、`titleLabel`（王座の表示名。`config.career.titles` の `label`。M1 から出ていた。M2 の T-213 のあとで書いた）、`weightClass`、`defenses` |
-| `injury` | `severity`、`label`、`effect` |
+| `injury` | `severity`、`label`、`effect`。**M6 で `note` を消す**（7節「M6-4」） |
 | `perkGained` / `perkOvercome` / `perkInherited` | `perk`、`from`（継承のとき先輩） |
 | `declined` | `changes`（能力ごとの下がり幅） |
 | `promoted` | `from`、`to` |
@@ -298,8 +299,10 @@ M1 で足したイベント（どれも新しい知らせで、既存のもの�
 実物に合わせた細部（M2 の T-213 のあとで書いた。M1 から入っていたもの。D-070）：
 
 - `fightStarted`：プロは `kind`（`config.fight.kinds` のキー）・`label`・`rounds`・`titleAtStake`（王座戦と防衛戦は王座のキー、ほかは `null`）・`opponent`（`name`・`style`・`styleLabel`・`strength`。`strength` は `config.fight.strengthBands` の `label`。相手の試合力の数は入らない）。**アマの大会は `kind: 'amateur'`、`label` は大会名（`config.amateur.tournaments` の `label`）、`opponent: null`**。王座に挑む試合（国内・環太平洋・世界の王座戦）かどうかは、`kind` が `config.career.titles` のどれかの `fight` と同じかで見る（防衛戦の `kind` は `defense`。画面は config を引くだけで、判定を持たない）
+    - **M6 で変える（まだ実装していない。2026-12-20 時点）**：プロの `fightStarted` のいちばん後ろに `gauges`（T-604a）と `card`（対戦カード。戦力の数が入る。上の「相手の試合力の数は入らない」は D-142 (6) で改める。T-606）を足し、`opponent.strength` は下馬評の帯の言葉になる（7節「M6-5」「M6-8」）
 - `fightResult`：プロは `result`（`config.fight.results` のキー）・`label`・`rounds`（終わったラウンド）・`growth`（能力ごとの伸び）・`record`（通算戦績）・`rankDelta`（ランキングの動き。上がると正）・`rankAfter`（動いたあとの順位。ランカーでなければ0）・`streak`、M4 の T-421 から `beforeFight`（試合の前の帯の値。いちばん後ろに足す。7節 E35）。**防衛戦（`kind: 'defense'`）では、試合の結果で順位を動かさない：`rankDelta` は 0、`rankAfter` は試合の前の順位**（T-227。PO の決定。D-076。それまでは負けた防衛戦で順位が下がり、そのあとの `titleLost` で1位に戻していた）。防衛戦の引き分けは、負けと同じく王座を失う（`titleLost`。HEAD からある動き。企画書に引き分けの扱いがない。D-076 (2)）。**T-501 で、防衛戦の引き分けは王座を守り、防衛1回に数える形に変える（まだ実装していない。PO の決定 D-135 (1)(b)）**：引き分けた防衛戦のあとは、勝ったときと同じく `titleDefended`（`defenses` が1つ増える）を出し、`titleLost` は出さない。順位はいまと同じく動かない（`rankDelta` は 0、`rankAfter` は試合の前の順位）。戦績の引き分け（`record.d`）はいまと同じく1つ増える。**アマは `result`（`config.amateur.stages` のキー）・`label`・`stage`（段の番号。下から0）・`growth`・`record: null`・`license`（その時点までに得た、いちばん良いプロのライセンスのキー。なければ `null`）・`rounds`（回戦ごとの内部の値。相手の試合力を含むので、画面は出さない）**。試合のない期は `result: 'noFight'` と `reason`（7節 E16 のキー）
 - `injury`：`severity`・`label`・`note`・`at`（`'fight'` 試合のあと／`'training'` 練習中）・`effect`（`'retire'` ドクターストップ／`'noFight'` 重い怪我／`'training'` 軽い怪我）。ドクターストップは同じ `spin` のイベントに `retired` が続く。**T-509 で `note` を消す（まだ実装していない。D-135 (3)）**。消したあとの鍵は、並びの順に `type`・`severity`・`label`・`at`・`effect`
+    - **M6 で変える（まだ実装していない。2026-12-20 時点）**：`note` と `config.injury.labels` は T-509 でなく **M6 の T-603** で消す（7節「M6-4」）
 
 ## 7. view（画面が読む形）
 
@@ -334,7 +337,9 @@ M1 で足したイベント（どれも新しい知らせで、既存のもの�
   // current（phase が injury）に at・rankDelta・rankAfter。ほかは config に足した
   // M3 で足したもの（T-307 で実装した。下の「E27〜E31」）
   // result の rankHistory・fights・injuries の行に termLabel。ほかは config・Dopa.save・Dopa.sim に足した
-  // M5 で足すもの（T-512 で足す。まだ実装していない。下の「E36〜E40」）
+  // M5 で足したもの（T-512 で実装した。下の「E36〜E40」）
+  // M6 で変えるもの（まだ実装していない。2026-12-20 時点。下の「M6-1〜M6-10」）：abilities[] の天井、skills、
+  // nextFight の opponent・card、career.badge、goal の exempt・comeback。choices（局面 mode）から abilityCap を消す
   // goal（目標と距離・道のり）、nextFight（次の期の試合と懸かるもの）、danger（ピンチ）、recap（前の期のまとめ）
 }
 ```
@@ -353,6 +358,8 @@ M1 で足したイベント（どれも新しい知らせで、既存のもの�
 どれも足すだけ。**イベントは変えない**（`adviceOffered` などの中身もそのまま）。値を作るときに `state.rng` から乱数を引かない。
 
 #### E1：`choices`（phase が `titleChoice`）に、勝率の目安と相手の強さ
+
+（**M6 で変える**。まだ実装していない。2026-12-20 時点。7節「M6-8」の E46・「M6-6」：`odds` を足し、`chance`・`strength` は下馬評と同じ作り〔`strength` は下馬評の帯の言葉〕。モードの補正は試合の種類ごと〔`Dopa.fight.modeOffset`〕）
 
 | `key` | 足す項目 | 中身 |
 | --- | --- | --- |
@@ -382,11 +389,15 @@ M1 で足したイベント（どれも新しい知らせで、既存のもの�
 
 #### E3：`seniorBonus`
 
+（**M6 で変える**。まだ実装していない。2026-12-20 時点。7節「M6-3」：`config.seniors.totalCap`・`fightPowerCap` を消し、相性をかけた合計そのまま。下の「頭を打ったあと」は改める）
+
 選んだ先輩の成長ボーナスの合計（相性をかけ、`config.seniors.totalCap` で頭を打ったあと。`0.15` なら +15%）。練習の伸びと試合力に効いているのと同じ値。先輩を選ぶ前と、0人を選んだときは `0`。
 
 先輩選択の画面は、選ぼうとしている組を `Dopa.engine.apply(state, { type: 'chooseSeniors', ids })` に試しにかけ、返った state の `view` で読む（`apply` は渡した state を変えない）。画面で合計や上限を計算しない。
 
 #### E4：`condition`
+
+（**M6 で変える**。まだ実装していない。2026-12-20 時点。7節「M6-6」：`noFight` に `'buried'`〔前の期の終わりに埋もれで試合なしと決まった期〕を足す。下の「埋もれは前もってわからず、ここには入れない」は改める）
 
 この期（次に `spin` する期）の練習と試合に、前の期から持ち越して効いているもの。いつも入っている（何もない期は、下の4つが全部 `null`・`trainingRate` が `1`）。
 
@@ -525,7 +536,7 @@ M4 の画面が使う言葉と印のうち、キーごとに決まったもの�
 - 指紋（`tests/helpers/fingerprint.js`）は取り直さず、イベントの写しから `beforeFight` を除いてから測る（T-222・T-227 と同じ）
 - 練習の画面の帯（スピンのあとの止まったリールの時点で試合のあとの値を出している）にも使えるように、試合の画面の帯では使わない項目（`streak`・`titleLabel`・`defenses`・`nextGoal`）も入れた。練習の画面を直すかは PO の判断（`docs/backlog.md` M4 の「PO の判断が要ること（M4。D-110 の組み直しで出たもの）」の10）→ **PO の返事 D-111 (2)：直す**。M4 の T-423 で、練習の止まったリールの帯の試合に関わる項目を `beforeFight` で描いた（9節「演出（M4）」の練習の帯の行。エンジンの足しはない。D-115）
 
-### M5 で足すもの（E36〜E40。T-512 で足す。**まだ実装していない**。T-513・T-514・T-515 が画面で使う。D-138・D-139）
+### M5 で足したもの（E36〜E40。T-512 で実装した〔39be42d。M6 の回3 で見出しを直した。細部は下の「T-512 で決まった細部」〕。T-513・T-514・T-515 が画面で使う。D-138・D-139）
 
 ユーザーの意見（D-138）：「何をしているかわからないから、まだ進まないのか」「山谷感がない」。画面にいまの目標とそこまでの距離、次の試合に懸かるもの、危ない状態、前の期に起きたことを出し続ける。どれも**いま起きていること（今の規則と state）を見せるだけ**で、規則は変えない。画面が条件・確率・合計を計算し直すと画面がルールを持つことになる（K5）ので、エンジンが値と言葉を出す。
 
@@ -538,14 +549,150 @@ M4 の画面が使う言葉と印のうち、キーごとに決まったもの�
 | # | 足すもの | 中身 | 画面の切り替え |
 | --- | --- | --- | --- |
 | E36 | `view.goal` | いまの目標とそこまでの距離。`view.career` があるとき（局面 `result` では `null`）。`{ key, label, steps, more, termsLeft, chance, nextChoiceIn, honorable, deadline, ladder }`。**`key`**：`'proTest'`（高校）・`'promote'`（C級・B級）・`'ranked'`（A級でランカーでない）・`'challengeZone'`（ランカーで順位が `ranking.challengeFrom` より下）・`'challenge'`（挑戦圏で、挑戦の声を待つ）・`'titleFight'`（王座戦が決まっている。`career.nextFight`）・`'moveUp'`（王者で上の王座がある）・`'defend'`（いちばん上の王座の王者）。**`label`**：目標の言い方（言葉：proTest「プロテスト」、promote「{級の label}に昇格」、ranked「国内ランカー入り」、challengeZone「挑戦圏（{challengeFrom}位以内）」、challenge「王座挑戦の声」、titleFight「{王座の label}を獲る」、moveUp「{上の王座の label}へ」、defend「防衛を重ねる」）。**`steps`**：数えられる距離の並び `[{ kind, have, need, left }]`。並んだときは**どれか1つ**を満たせば届く。`kind` は `'wins'`（その級での勝ち。`career.classWins`）・`'koWins'`（その級での KO・TKO 勝ち。`classKoWins`）・`'noLoss'`（ランカー入りの「直近N戦に負けがない」の、いま続いている数）・`'rank'`（いまの順位 `have`、`need` は `challengeFrom`）。`left` は届くまでの数（`wins`・`koWins`・`noLoss` は `need − have`、`rank` は `have − need`）で、いつも1以上（届いていれば期の終わりの判定で次の段に進んでいる）。ない目標は `[]`。**`more`**：数で出していない条件（評価）でも届く・評価も要るときに `true`（B級の昇格、ランカー入り）。**`termsLeft`**：`proTest` のとき、プロテストまでの期の数（いまの期を含む。高1春で6）。ほかは `null`。**`chance`**：`challenge` のとき、期の終わりに挑戦の声がかかる確率の目安（`progress.chance` と同じ値）。ほかは `null`。**`nextChoiceIn`**：王者のとき、次に `titleChoice` が出るまでの期の数の目安（`titleTerms` が `config.career.titleChoiceEvery` の倍数になるまで。勇退の条件を新しく満たす期などで早まる）。ほかは `null`。**`honorable`**：王者のとき `{ met, defensesLeft, yearsLeft }`（勇退の条件〔`config.career.honorableRetire`〕を満たしているか、防衛であと何回、年齢であと何年。満たしていれば両方0）。ほかは `null`。**`deadline`**：王座のないプロのとき、勧告の条件「王座のないまま N 歳」（`advice.conditions` の `oldNoTitle` の `age` ＋ モードの `adviceAgeOffset`）までの `{ age, termsLeft }`（`termsLeft` は、その条件に当たる期の終わりまでの期の数。0 はもう当たっている）。高校では `null`。王座を獲ったことのある選手でも、いま王座がなければ出す。王者は `null`。**`ladder`**：道のり `[{ key, label, state }]`。`key` は `'highschool'`・`'c'`・`'b'`・`'a'`・`'ranked'`・`'challenge'`・`'domestic'`・`'pacific'`・`'world'`（この順）、`label` は短い言い方（言葉：高校・C級・B級・A級・ランカー・挑戦圏・国内王座・環太平洋・世界。級と王座は今の `label` から作ってもよい）、`state` は `'done'`（もう通った段。王座は `bestTitle` まで）・`'now'`（いまの段）・`'next'`（次の段）・`'later'` | T-513：練習の帯の「次の目標」の行（距離）と、高さ 640 以上の道のり。T-514：試合の決着のあと・昇格の画面の目標の1行。T-515：知らせの画面の目標の1行（高さ 700 以上） |
-| E37 | `view.nextFight` | 次の `spin` でする試合。**局面 `term` のときだけ**（ほかは `null`）。試合がないと前もって決まっている期（`view.condition.noFight` が `null` でない）も `null`。`{ kind, label, rounds, titleAtStake, stakes, big }`：`kind`・`label`・`rounds`・`titleAtStake` は、その `spin` の `fightStarted` と同じ作り（`Dopa.career.fightKindFor`。アマは `kind: 'amateur'`・大会名・`rounds: null`）。**`stakes`**：その試合に懸かるもの `[{ key, label, … }]`（この順に並べる）：`'title'`（王座戦。`{ title }`。言葉「勝てば王者」）、`'defense'`（防衛戦。`{ defenses }` は勝つか引き分けたときの通算の防衛の回数。言葉「勝てば{N}度目の防衛」）、`'promote'`（`{ to, koOnly }`。この試合に勝てば〔`koOnly` なら KO・TKO で勝てば〕期の終わりに `to` の級に昇格する。言葉「勝てば{級}に昇格」「KOで勝てば{級}に昇格」）、`'ranked'`（勝てば期の終わりにランカー入りする。言葉「勝てばランカー入り」）、`'challengeZone'`（`{ koOnly }`。勝てば順位が挑戦圏に入る見込み。言葉「勝てば挑戦圏」「KOで勝てば挑戦圏」）、`'adviceRisk'`（`{ reasons }`。負けると〔勝てないと〕期の終わりに勧告の条件 `losingStreak`・`noWin` に当たるおそれ。言葉「負けると引退勧告のおそれ」）。**`promote`・`ranked` は、勝てば必ず（ドクターストップの期を除く）そうなるときだけ立てる**（届くかが評価や劣化に左右されるなら立てない）。`title`・`defense`・`challengeZone`・`adviceRisk` は今の値からの見込み。アマの大会は `[]`。**`big`**：`stakes` に `config.outlook.bigStakes`（`['title', 'promote', 'ranked']`）のどれかがある | T-513：スピンの前の「次の試合」と大一番の予告 |
+| E37 | `view.nextFight` | 次の `spin` でする試合。**局面 `term` のときだけ**（ほかは `null`）。試合がないと前もって決まっている期（`view.condition.noFight` が `null` でない）も `null`。`{ kind, label, rounds, titleAtStake, stakes, big }`：`kind`・`label`・`rounds`・`titleAtStake` は、その `spin` の `fightStarted` と同じ作り（`Dopa.career.fightKindFor`。アマは `kind: 'amateur'`・大会名・`rounds: null`）。**`stakes`**：その試合に懸かるもの `[{ key, label, … }]`（この順に並べる）：`'title'`（王座戦。`{ title }`。言葉「勝てば王者」）、`'defense'`（防衛戦。`{ defenses }` は勝つか引き分けたときの通算の防衛の回数。言葉「勝てば{N}度目の防衛」）、`'promote'`（`{ to, koOnly }`。この試合に勝てば〔`koOnly` なら KO・TKO で勝てば〕期の終わりに `to` の級に昇格する。言葉「勝てば{級}に昇格」「KOで勝てば{級}に昇格」）、`'ranked'`（勝てば期の終わりにランカー入りする。言葉「勝てばランカー入り」）、`'challengeZone'`（`{ koOnly }`。勝てば順位が挑戦圏に入る見込み。言葉「勝てば挑戦圏」「KOで勝てば挑戦圏」）、`'adviceRisk'`（`{ reasons }`。負けると〔勝てないと〕期の終わりに勧告の条件 `losingStreak`・`noWin` に当たるおそれ。言葉「負けると引退勧告のおそれ」）。**`promote`・`ranked` は、勝てば必ず（ドクターストップの期を除く）そうなるときだけ立てる**（届くかが評価や劣化に左右されるなら立てない）。`title`・`defense`・`challengeZone`・`adviceRisk` は今の値からの見込み。アマの大会は `[]`。**`big`**：`stakes` に `config.outlook.bigStakes`（`['title', 'promote', 'ranked']`）のどれかがある | T-513：スピンの前の「次の試合」と大一番の予告 **M6 で変える（まだ実装していない。2026-12-20 時点）**：`opponent`・`card` を足す。序列が埋もれで試合なしと決まった期は `null`（7節「M6-6」・E43） |
 | E38 | プロの試合の `fightStarted` に `stakes`・`big` | その試合を始める時の `stakes`・`big`（E37 と同じ作り。その `spin` の直前の `view.nextFight` の `stakes`・`big` と同じ）。いちばん後ろに足す（既存の項目と並びは変えない）。**アマの大会の `fightStarted` には入れない**。`state.history.fights` と保存の記録には足さない。大一番に負けたときの言葉（「{懸かったもの}ならず」：title「王座ならず」、promote「昇格ならず」、ranked「ランカー入りならず」）は `config.outlook.missed` | T-514：見出しの下の懸かるもの、大一番の予告の段 `stakes`、勝ち負けで分けた結果 |
-| E39 | `view.danger` | ピンチ。`view.career` があるとき（局面 `result` では `null`）。`{ level, items }`。`items` は `[{ key, level, label, … }]`（`level` は `'warn'`・`'pinch'`。`pinch` を先に、同じ `level` は下の順）。`level` は `items` のいちばん重いもの（なければ `'none'`）。`key`：`'adviceOnLoss'`（pinch。王座のないプロで、次の試合に負けると〔勝てないと〕期の終わりに勧告の条件 `losingStreak` か `noWin` に当たる。`{ reasons }`。条件1の評価は真偽にだけ使う。言葉「次に負けると引退勧告のおそれ」）、`'deadline'`（E36 の `deadline`。`termsLeft` が `config.outlook.deadlineWarnTerms`〔4〕以下で warn、1以下で pinch。`{ age, termsLeft }`。言葉「王座のないまま{age}歳になると引退勧告 あと{N}期」、0 は「毎期、引退勧告が来る」）、`'refusals'`（勧告を断ったことがある。`{ refusals, left }`。`left` が1で pinch、ほかは warn。言葉「勧告をあと{N}回断るとジムを離れる」）、`'hopeless'`（warn。王座のないプロで、期の終わりの見込みが `hopelessRate` 未満の期が続いている〔`career.lowHopeTerms` が1以上〕。言葉「挑戦の見込みが細い」）、`'declining'`（warn。総合がピークから `config.outlook.declineWarn` 以上下がった。`{ drop, limit }`〔`limit` は勧告の条件4の `dropFromPeak`〕。言葉「ピークから総合が{N}下がった」）、`'defenseHard'`（warn。王者で、次の防衛戦の勝率の目安〔E1 の `defend` の `chance` と同じ作り〕が `config.outlook.defenseHardRate`〔0.5〕未満。`{ chance }`。言葉「防衛が苦しくなってきた」）、`'injuryRisk'`（warn。怪我をしやすい状態：今の怪我の確率の式〔`Dopa.injury.chance`。練習と試合。試合の結果の倍率は入れない〕の値が `config.outlook.injuryRiskAt` 以上。確率の数・重さの言い方・部位・傷病名は入れない。しきい値は T-512 が分布を測って、期のおよそ上位2割で立つ値にする。言葉「怪我をしやすい状態」）。ピンチの札の言葉「ピンチ」 | T-513：練習の帯の赤（pinch）といちばん重い1行。T-514：試合の「負けられない一戦」（E38 の `adviceRisk`）。T-515：勧告・王者の選択の強調 |
+| E39 | `view.danger` | ピンチ。`view.career` があるとき（局面 `result` では `null`）。`{ level, items }`。`items` は `[{ key, level, label, … }]`（`level` は `'warn'`・`'pinch'`。`pinch` を先に、同じ `level` は下の順）。`level` は `items` のいちばん重いもの（なければ `'none'`）。`key`：`'adviceOnLoss'`（pinch。王座のないプロで、次の試合に負けると〔勝てないと〕期の終わりに勧告の条件 `losingStreak` か `noWin` に当たる。`{ reasons }`。条件1の評価は真偽にだけ使う。言葉「次に負けると引退勧告のおそれ」）、`'deadline'`（E36 の `deadline`。`termsLeft` が `config.outlook.deadlineWarnTerms`〔4〕以下で warn、1以下で pinch。`{ age, termsLeft }`。言葉「王座のないまま{age}歳になると引退勧告 あと{N}期」、0 は「毎期、引退勧告が来る」）、`'refusals'`（勧告を断ったことがある。`{ refusals, left }`。`left` が1で pinch、ほかは warn。言葉「勧告をあと{N}回断るとジムを離れる」）、`'hopeless'`（warn。王座のないプロで、期の終わりの見込みが `hopelessRate` 未満の期が続いている〔`career.lowHopeTerms` が1以上〕。言葉「挑戦の見込みが細い」）、`'declining'`（warn。総合がピークから `config.outlook.declineWarn` 以上下がった。`{ drop, limit }`〔`limit` は勧告の条件4の `dropFromPeak`〕。言葉「ピークから総合が{N}下がった」）、`'defenseHard'`（warn。王者で、次の防衛戦の勝率の目安〔E1 の `defend` の `chance` と同じ作り〕が `config.outlook.defenseHardRate`〔0.5〕未満。`{ chance }`。言葉「防衛が苦しくなってきた」）、`'injuryRisk'`（warn。怪我をしやすい状態：今の怪我の確率の式〔`Dopa.injury.chance`。練習と試合。試合の結果の倍率は入れない〕の値が `config.outlook.injuryRiskAt` 以上。確率の数・重さの言い方・部位・傷病名は入れない。しきい値は T-512 が分布を測って、期のおよそ上位2割で立つ値にする。言葉「怪我をしやすい状態」）。ピンチの札の言葉「ピンチ」 | T-513：練習の帯の赤（pinch）といちばん重い1行。T-514：試合の「負けられない一戦」（E38 の `adviceRisk`）。T-515：勧告・王者の選択の強調 **M6 で変える（まだ実装していない。2026-12-20 時点）**：`hopeless`・`injuryRisk`・`declining` の出し方（7節「M6-8」の「警告の出し方を変える」） |
 | E40 | `view.recap` | 前の期のまとめ。**局面 `term` で、前の期があるときだけ**（1期目とほかの局面は `null`）。`{ term, termLabel, total, top, fight, rank, events }`：`term`・`termLabel` はまとめる期（いまの期の1つ前。`termLabel` は E28 と同じ作り）。`total` は `{ before, after, delta }`（その期の初めと終わりの総合。画面の総合と同じ切り捨て。`delta` は `after − before`）。`top` はその期にいちばん伸びた能力2つまで `[{ key, label, delta }]`（`delta` が正のものだけ。`view.abilities` の `delta` と同じ値）。`fight` はその期の試合（`state.history.fights` のその期の行。`{ kind, label, result, resultLabel, outcome }`。`outcome` は `config.fight.results`〔アマは `config.amateur.stages`〕の行の `outcome`）か、試合がなければ `null`。`rank` は、その期の初めと終わりの少なくとも一方でランカーなら `{ before, after }`（`career.rankHistory` から。圏外は0）、どちらも圏外なら `null`。`events` はその期に起きたことの札 `[{ key, label }]`（state から分かるものだけ：`'promoted'`〔級が上がった〕・`'ranked'`〔ランカー入り〕・`'challenge'`〔挑戦の声〕・`'titleWon'`・`'titleDefended'`・`'titleLost'`・`'injury'`〔重さの言い方だけ〕など。どれを入れたかは T-512 が報告する。言葉は今の config の言葉か `config.outlook.recapEvents`）。まとめの見出しの言葉「{期の呼び方}のまとめ」 | T-513：スピンの前の「前の期のまとめ」 |
 
 - 指紋（`tests/helpers/fingerprint.js`）は取り直さず、`toBeforeT512*` で view の4項目と `fightStarted` の2項目を除いてから測る（T-222・T-421 と同じ）
 - 正しさの確かめ（T-512 のテスト）：`nextFight` と次の `fightStarted` が合う、`promote`・`ranked` が立った試合に勝てば必ずそうなる（ドクターストップを除く）、`steps` が state と config に合う、`deadline` の `termsLeft` が0の期の終わりに（挑戦の声がかからなければ）勧告が出る、`recap` が `history` と合う、view を呼んでも乱数の位置が変わらない（`docs/backlog.md` M5 の T-512 の完了条件）
 - 画面が新しくキーで引く言葉が要ると分かったら、画面の担当が「エンジンに足してほしいもの」として報告し、PM がここに足して dev-engine のタスクにする（D-059）
+
+#### T-512 で決まった細部（M6 の回3 で PM が書いた。T-512 の報告〔2026-12-20〕で dev-engine が決めた所。宿題の「PM（M5 の回32）」の (a)〜(h)。D-145）
+
+- (a) E37：アマの大会の `view.nextFight` は `rounds: null`（大会の `fightStarted` は `rounds` に大会のラウンド数を持つ。E37 の「`fightStarted` と同じ作り」の例外）
+- (b) E40：`recap` に `label`（まとめの見出しの出来上がりの文。言葉は `config.outlook.recapTitle`「{期の呼び方}のまとめ」）がある
+- (c) E39 `refusals`：王座を持っている間は出さない（王者は断ってもジムを離れない）。`left` は最小1（王者のあいだに断った分で `maxRefusals` に届いていても、次に断ればジムを離れるので1）
+- (d) E36 `deadline.termsLeft`：いまの期を含めて数える。0 は「この期の終わりから勧告の条件に当たる」
+- (e) E36 `nextChoiceIn`：防衛の回数が今のままとしてなぞった目安。実際に `titleChoice` が出るのは、この期の数より遅くならない（勇退の条件を新しく満たす期などで早まることがある）
+- (f) E36 `key: 'ranked'`：直近 N 戦に負けがなければ `steps` は `[]` で `more` は `true`（数で見せる条件は満たしていて、残りは評価だけ。U9）
+- (g) E40 `recap.events`：入れるのは `promoted`・`ranked`・`challenge`・`titleWon`・`titleDefended`・`titleLost`・`injury`・`zone`・`declined`（この順）。入れないもの：試合のない期にかかった挑戦の声（state から見分けられない）、高校からプロに入ったこと（昇格に数えない）、王座のある期のランカー入り。同じ期に怪我が2つあれば `injury` が2つ入る（M5 の回16 の qa の所見のとおり）。`declined` は劣化の年齢の期に毎期入る（**M6 で、実際に下がった期だけに変える**。M6-8）
+- (h) 内部の口 `Dopa.outlook`（`src/engine/outlook.js`）：E36〜E40 と、E1 の勝率の目安の作り（`fightDiff`・`winChance`）を持つ。2節の表にない（エンジンの内部）。画面は呼ばない（K5。`tests/static/ui-engine-use.test.js`）
+- 埋もれ：序列が「埋もれ」の期は、`view.nextFight` が `null` でなくても試合がないことがある（スピンのときに25%で決まる。印は足さない）。**M6 の T-604b で、前の期の終わりに決まる形に変える**（M6-6）
+
+### M6 で変えるもの（M6-1〜M6-10。E41〜E47。**まだ実装していない。2026-12-20 時点**。M6 の回3 で PM が書いた。D-142・D-144・D-145）
+
+M6「試合と育成の作り直し」で変える約束と足す約束。**実装されるまでは、この文書のほかの節のいまの約束が実装の正**。実装のタスクは各項目の見出しに書いた（`docs/backlog.md` M6 の完了条件）。数はすべて `src/engine/config.js`、言葉も config（D-059）。下の config の鍵の名前は始めの形で、実装の担当が変えるときは報告し、PM がここを直す（意味を変えるときは PM の承認）。画面は確率・勝率・下馬評・合計を計算し直さない（K5）。
+
+共通の決まり：
+
+- **本の乱数（`state.rng`）から引く数を config の値によらない形にする**：試合と相手は1試合に種1つ（そこから作る子の乱数）、天井と必殺技の抽選はシードから作る別の流れ（`state` に乱数の位置を足さない）
+- 足す項目は、イベントと view の**いちばん後ろ**に足す（既存の項目の並びは変えない）
+- view を何回呼んでも乱数の位置は変わらない（E36〜E40 と同じ）
+
+#### M6-1 モードを2つに（3節・5節・7節・8節・9.5節。T-603。画面は T-612・T-613。D-144 (8)）
+
+- `config.modes` は `normal`（`label`「通常」）と `veryEasy`（`label`「接待」）の2つ。接待の中身は今の超接待を引き継ぐ。モードごとの `abilityCap` は消す（全体の `config.abilityCap` 100 は残す。能力の上限は素質の天井〔M6-2〕）
+- `config.legacyModes`：`[{ key: 'easy', label: '旧接待', replacedBy: 'veryEasy' }]`。選べない。モードの値（成長・相手など）は持たない
+- `Dopa.engine.create({ mode })` と操作 `chooseMode` に `'easy'` を渡すと、`'veryEasy'` として扱う（`state.mode` は `'veryEasy'`。読み替えは1か所で、`legacyModes` の `replacedBy` を引く）。新しいゲームの `state.mode` が `'easy'` になることはない
+- `view.modeLabel` は「通常」「接待」。局面 `mode` の `view.choices` は `[{ key, label, note }]` の2つ（`abilityCap` はなくなる）
+- 名前を引く口（足す）：`Dopa.save.modeLabel(key) -> string`。`config.modes` → `config.legacyModes` の順に `label` を引き、どちらにもなければ空文字。画面（名鑑・結果カード）が呼んでよい口（`Dopa.save.bestTitleLabel` と同じ扱い）。古い `easy` の記録は「旧接待」
+- 保存の記録の形は変えない（`mode` はそのまま。古い `easy` の記録も読める。`senior.evaluationScore` の `record.mode === 'normal'` の扱いも変えない）
+- 画面の「前回と同じ設定で」：`Dopa.ui.storage.cleanLast` は、`mode` のキーの検査の**前に** `legacyModes` の `replacedBy` で読み替える（`easy` が残っていれば接待で始める。T-612）
+- `Dopa.sim`：`options.mode` の `'easy'` も読み替える。`?sim` の `rowsByMode` は `{ normal, veryEasy }`
+
+#### M6-2 素質の天井（4節・6節・7節。T-603。画面は T-609・T-612。D-144 (2)(3)）
+
+- `state.boxer.ceilings`：7能力の素の天井 `{ power, speed, technique, defense, stamina, toughness, recovery }`（整数。帯の抽選＋成長型・天才型・モードの補正。〇〇の才の +5 は入れない。上限 `config.abilityCap`、初期の能力を下回らない）。選手作成の最後に別の流れで引く。**作成の結果（体格・初期能力・成長型・天才型・特殊能力・id）とジムの候補は、同じシードで今と同じ**
+- 判定と画面に使う天井＝素の天井＋持っている〇〇の才の +5（上限100）
+- `config.ceilings`（始めの形）：`bands`（`strong`・`normal`・`weakish`・`weak` の帯 `[下, 上]`）、`rates`（帯ごとの伸びの倍率）、`byStyle`（スタイルごとに7能力の帯）、`growthType`（早熟・晩成の補正）、`talent`（+5）、`overflowRate`（0.5）、`floors`（役のキー → 最低の伸び。特大1・超特大2・ドパ級3）、`salt`。天才型の補正とモードの補正は `config.modes[]`（`ceilingGenius`・`ceilingOffset`）
+- `view.abilities[]` に足す：`ceiling`（判定に使う天井。**画面は数を出さない**）、`ceilingRank`（天井の `config.ranks` の `label`。「伸びしろ」）、`atCeiling`（値が天井以上）、`band`（帯のキー）。局面 `created` から入る
+- `reelStopped` に足す：`atCeiling`（スピンの前の値が天井以上で、伸びが0。画面は「MAX」）、`overflow`（`{ to, amount }` か `null`。あふれの行き先の能力と量〔回した先の80以上の半減をかけたあと〕）、`floored`（特大以上の下限が効いたか）。`growth` はそのリールの能力の伸び（天井で止めたあと）、`after` はあふれを含まない。**あふれは7本のリールのあとに足す**ので、`to` の能力のリールの `after` にも入らない。`view.abilities[].delta` はあふれ込み
+- 試合の伸びが天井の能力に当たった分は捨てる（`fightResult.growth` は天井で止めたあと）
+- 80以上の半減（`halved`）は今のまま。伸びしろ無限は半減しないが天井で止まる
+- 保存の記録に天井は足さない
+
+#### M6-3 先輩の上限を消す（7節 E3。T-603。画面は T-612。D-142 (4)）
+
+- `config.seniors.totalCap`・`fightPowerCap` を鍵ごと消す。E3 の `seniorBonus` は「相性をかけた合計そのまま」（上限で頭を打たない）。試合力の上がりは `seniorBonus × 100 × config.seniors.fightPowerPerPercent`（上限なし）。連れていける人数（`config.seniors.max` 3）は今のまま
+
+#### M6-4 怪我の `note` と `config.injury.labels` を消す（6節・7節 E18。T-603。D-133 (3)・D-135 (3)・D-143）
+
+- 6節の「T-509 で消す」を **T-603 で消す**に改める（T-509 は M6 に吸収）。`config.injury.labels` と、イベント `injury` と `view.current`（局面 `injury`）の `note` を鍵ごと消す。消したあとのイベント `injury` の鍵は、並びの順に `type`・`severity`・`label`・`at`・`effect`。`toBeforeT509*` は作らない（指紋は T-603 の段の1つめで取り直す）
+
+#### M6-5 試合をラウンドで回す（6節 `fightStarted`・`fightRound`・`fightResult`。T-604a。画面は T-610。D-144 (1)）
+
+```js
+{ type: 'fightRound', round,
+  own:      { punches, landed, down, hp, stamina, mental },
+  opponent: { punches, landed, down, hp, stamina, mental },
+  winner,       // 'own' | 'opponent' | 'even'（そのラウンドを取った側。五分は even）
+  happenings }  // [{ key, side, skill? }]（そのラウンドに起きたこと）
+```
+
+- `punches`（手数）・`landed`（当てた数。`punches` 以下の整数）・`down`（そのラウンドにその側が奪われたダウンの数。0以上の整数）は、**名前も意味も今のまま**。「勝敗に効かない見せ方」から「**勝敗の元**」に変わる（`config.fight.roundShow` はなくなる）
+- `hp`・`stamina`・`mental`：そのラウンドの終わりの両者の体力・スタミナ・メンタル（0〜100の整数）。KO・TKO の最後の行では、負けた側の `hp` は 0
+- **ラウンドの印**：点 ＝（`own.landed` − `opponent.landed`）＋ `config.fight.bout.mark.downWeight` ×（`opponent.down` − `own.down`）。点の絶対値が `mark.evenMargin` 未満なら `winner` は `'even'`、正なら `'own'`、負なら `'opponent'`。**これだけで決まる**（ほかの値で決めない。テストで計算し直して100%一致）
+- **決着**：ダウンから立てなければ KO（`koWin`・`koLoss`）。1試合のダウンが `config.fight.bout.down.tkoDowns`（3）に達するか、体力が0になったら TKO（`tkoWin`・`tkoLoss`。体力0はそのラウンドのダウン1つに数える）。KO・TKO の試合は、最後の `fightRound` に負けた側の `down` が1以上で、`fightResult.rounds` はその行の `round`。最後まで行けば判定：取ったラウンドの数（`winner` の数）→ 奪われたダウンの合計の少ない方 → `landed` の合計の差が `config.fight.bout.decision.landedMargin` 以上なら多い方 → 引き分け
+- `happenings`：起きたことの並び。`key` は `'down'`（`side` がダウンを奪われた）、`'skill'`（`side` の必殺技が出た。`skill` に `config.skills` のキー。M6-7）、`'gassed'`（`side` のスタミナが `config.fight.bout.gassedBelow` 未満に初めて落ちた）。`side` は `'own'`・`'opponent'`。並びは config の順（始めは `down` → `skill` → `gassed`、同じ `key` は `own` が先）。画面はラウンドの行に先頭の1つを出す。何もなければ `[]`
+- `fightStarted`（プロ）のいちばん後ろに `gauges`：`{ own: { hp, stamina, mental }, opponent: { hp, stamina, mental } }`（始まりの値。上り調子などで `mental` が変わる）
+- `fightResult` の `result`（`config.fight.results` のキー）・`rounds`・`record` などは今のまま。勝ち負けは上の決まりから決まる
+- 1試合で本の乱数から引くのは種の1回だけ（相手の能力と試合の中身は子の乱数）。T-604b から、その種は前の期の終わりに引く（M6-6）
+- 相手の能力：試合力とスタイルから作る形（`config.fight.bout.opponentShape`）。100を超えてよい（対戦カードの棒は100で切る。E43）
+- 強さの釣り合い：試合力の差ごとの勝率が `logistic(差, config.fight.logisticScale)` から各点±5ポイント以内（T-604a の較正のテスト）
+- **アマの大会は今のまま**（`fightRound` を出さない。`fightStarted` の `gauges` もない）
+
+#### M6-6 相手を前に決める・埋もれ・再起戦・試合の種類ごとの補正（4節・7節 E1・E4・E37。T-604b。画面は T-611。D-144 (4)(5)(7)(12)）
+
+- `state.nextBout`（足す。**画面は読まない**。view を通す）：`{ key, seed, buried, opponent }`。`opponent` は `{ name, style, power, abilities }`（`power` はゆらぎ込みの試合力）か、アマの大会・試合なしなら `null`。`engine.apply` の最後で、局面が `term` になり、相手を決める材料（試合の種類・階級・挑む王座・防衛回数・順位・ジム・序列・階級のずれ・モード。`key`）が前と違えば（初めてなら）本の乱数から種を1つ引いて作る。1期に1回。スピンの試合はこの相手と種で回す。期の終わりで消す
+- `buried`：序列が「埋もれ」の期の試合なし（25%）を、ここで決める。立った期は、7節 E4 の `view.condition.noFight` が `'buried'`（**E4 の「埋もれは前もってわからず、ここには入れない」を改める**）、E37 の `view.nextFight` が `null`、スピンの `fightResult` は今と同じ `result: 'noFight'`・`reason: 'buried'`。予告が外れる期はない
+- E37 `view.nextFight` に `opponent`：プロは `{ name, style, styleLabel }`、アマの大会は `null`。**次の `fightStarted` の `opponent` の `name`・`style` と同じ**。対戦カードの数は E43
+- **再起戦**：`config.career.comebackWins`（始めの値1。0で切る）。王座戦（挑戦。防衛戦でない）に負けたら、`state.career.comebackLeft` にその数を入れ、プロの試合に勝つたびに1減らす。0になるまで挑戦の声の抽選をしない（`challengeOffered` は出ない。`progress.chance` は0）
+- **試合の種類ごとのモードの補正**：`config.modes[].opponentOffset`（一律）を `opponentOffsetByKind`（`{ rankingBout, titleDomestic, titlePacific, titleWorld, defense }`。始めの値は接待 −4／−12／−6／−4／−4、通常は全部0）に替える。引く口 `Dopa.fight.modeOffset(mode, kindKey)`。本番の試合・挑戦の声の見込み（`Dopa.career.titleHopeChance`）・E1 の勝率の目安・下馬評（E43〜E46）が同じ口を使う
+- 相手の試合力の基準（始めの値）：環太平洋王座戦 85・世界王座戦 95（`config.fight.kinds`）、階級の壁は縮めた値（`config.weightClasses` の `pacificWall`・`worldWall`）。最後の値は T-607
+
+#### M6-7 必殺技（6節・7節・8節。T-605〔発動の作りは T-604a〕。画面は T-609・T-610・T-613。D-144 (6)）
+
+- `config.skills`：11の技 `[{ key, label, line, note, upgradeOf, learn, …発動の条件と効き方, uses }]`。`line` は `'attack'`・`'guard'`・`'mental'`（系統。言い方は `config.skillLines`：攻撃・守り・メンタル）。`note` は説明（内部の点数の言葉を使わない。D-068）。`upgradeOf` は「超」の元の技のキー。`config.skillLearn`：系統の基本の率、帯の係数、能力の項の形、連勝の数など
+- `state.boxer.skills`：持っている技のキーの配列（覚えた順。系統ごとに1つ、3つまで。「超」に上がると元のキーを置き換える）。古い state・記録にはないので、ないときは `[]` と読む
+- イベント `skillGained`（足す）：`{ skill, label, line, lineLabel, from }`（`from` は「超」に上がったときの元の技のキー、新しく覚えたときは `null`）。プロの期の終わりに、空いている系統ごとに1回の抽選（別の流れ）で当たったとき。メンタルの系統は、その期に出来事（連勝が `skillLearn` の数に達した・KO 負けの次の試合に勝った・勧告を断った）があったときだけ抽選する。期の終わりのイベントの中の位置は T-605 が決めて報告し、PM がここに書く
+- `view.skills`（足す）：`[{ key, label, line, lineLabel, note }]`（覚えた順）
+- `view.result.skills`（足す）：`[{ key, label, line }]`。保存の記録（8節）に `skills`（キーの配列）を足す。古い記録は `[]` と読む
+- 試合：持っている技は M6-5 のラウンドの計算の中で発動し、`fightRound.happenings` に `{ key: 'skill', side: 'own', skill }` が入る。1つの技は1試合に `uses` 回まで。**相手は必殺技を持たない**（M6）
+
+#### M6-8 対戦カード・下馬評・解説・警告（6節・7節 E1・E2・E36・E39。T-606。画面は T-609〜T-611。D-144 (7)(11)）
+
+どれも足すだけで、**乱数を引かず、state を変えない**。
+
+**下馬評**（`odds`）の形と作り方（E43〜E46 で同じ）：
+
+```js
+odds: { chance, tenths, text, key, label }
+```
+
+- `chance`：勝率の目安（0〜1、小数3桁。引き分けは数えない）＝ `logistic(自分の試合力 − 相手の試合力, config.fight.logisticScale)`
+- `tenths`：`chance × 10` を四捨五入した整数（0〜10）
+- `text`：`tenths` が 0 なら「1割未満」、10 なら「9割超」、ほかは「7:3」の形（自分:相手）。言葉は `config.fight.oddsText`
+- `key`・`label`：`config.fight.strengthBands` の行（キーは今の5つ `clear`・`favored`・`even`・`tough`・`wall` のまま。**言葉と切れ目を替える**：`fromTenths` 9 以上＝圧倒的に有利、7＝有利、4＝互角、2＝不利、0＝圧倒的に不利。`tenths` に上から当てる）。画面はキーで色を分ける
+- `fightStarted.opponent.strength` は、その試合の `card.odds.label`（**意味が変わる**：試合力の差の帯から、下馬評の帯へ）
+
+| # | 足すもの | 中身 | 画面 |
+| --- | --- | --- | --- |
+| E41 | `view.abilities[]` の天井 | M6-2 | T-609・T-612 |
+| E42 | `view.skills`・`view.result.skills` | M6-7 | T-609・T-613 |
+| E43 | `view.nextFight` の `opponent`・`card` | `opponent` は M6-6。`card`（プロだけ。アマの大会は `null`）：`{ own: { power, bars }, opponent: { power, bars }, odds, commentary }`。`power` は試合力の整数（四捨五入）。自分は今の能力（ゾーンなし。相手のスタイルの相性は入れる）、相手は `state.nextBout.opponent.power`。`bars` は `{ attack, defense, body }`（攻＝パンチ力・スピード、守＝テクニック・ディフェンス、体＝スタミナ・タフネスの平均。整数、100で切る）。`commentary` は `{ key, text }`（解説の一言。`config.commentary` の文の表から規則で選ぶ。材料はスタイルの相性・いちばん差のある棒・ラウンド数とスタミナ・E37 の `stakes`・下馬評・自分の必殺技）。**`card.opponent` の `power`・`bars` は、次の `fightStarted.card.opponent` と同じ** | T-611（練習の「次の試合」） |
+| E44 | `fightStarted.card`（プロだけ。いちばん後ろ） | E43 と同じ形で、自分は**練習のあと・ゾーン込み**の試合力（この試合を回す値）。`before` を足す：そのスピンの直前の `view.nextFight.card.odds`（練習の前の下馬評。画面が「4:6 → 6:4」と動きを見せる）。伸びの期待値の式は入れない | T-610 |
+| E45 | `fightResult.comment`（プロだけ。いちばん後ろ） | 決着のあとの一言 `{ key, text }` か `null`。キー：`'upset'`（下馬評の `tenths` 3以下で勝った、7以上で負けた）、`'skill'`（決着のラウンドに自分の必殺技）、`'koRound'`（KO・TKO のラウンド）、`'close'`（判定で取ったラウンドの差が1以下）。当てる順と文は `config.commentary` | T-610 |
+| E46 | 王者の選択・勧告・挑戦の声の見込みの言い方 | E1 の `defend`・`moveUp` に `odds`（相手は未定なので相性なし。`chance` は `odds.chance` と同じ値、`strength` は `odds.label`）。**E1 の `strength` の意味が変わる**（下馬評の帯へ）。E2 の `current`（局面 `advice`）に `chanceText`（`current.chance` の1割刻みの言い方：「1割未満」「3割」「9割超」。言葉は `config.fight.oddsText`）。局面 `promote` の挑戦の声の `current` に `odds`（その王座戦の基準の相手〔ゆらぎなし・相性なし〕との下馬評。名前は入れない。相手は前の期の終わりに決まるので、この時はまだない） | T-611 |
+| E47 | 帯の札・目標 | `view.career.badge`：王者は `{ key: 'champion', label: '王者' }`、ランカーは `{ key: 'ranked', label: 'ランカー' }`、ほかは `null`（`classLabel` は変えない。言葉は `config.outlook`）。E36 `view.goal` に `exempt`（`key` が `'proTest'` で、アマの実績でプロテストが免除になる `career.license` を持っているとき `true`。`label` は `config.outlook` の免除の言い方）と `comeback`（再起戦のあいだ `{ left }`、ほかは `null`） | T-609・T-611 |
+
+**警告の出し方を変える**（E39 `view.danger`。意味を変える。D-144 (11)）：
+
+- `hopeless`：王座戦が決まっている期（`career.nextFight`）、2連勝以上の期、プロの最初の4期には出さない。それ以外で、見込みが `hopelessRate` 未満の期が2期続いたとき（`career.lowHopeTerms` が2以上）だけ出す
+- `injuryRisk`：しきい値をモード別に（`config.outlook.injuryRiskAtByMode`。各モードで出る期が15%以下になる値を T-606 が測って決める）
+- `declining`：その期に劣化で能力が実際に下がったときだけ（E40 の recap の `declined` も同じ）
+- 目安：練習の帯に注意かピンチが出る期が25%以下（不変条件 I21）
+
+#### M6-9 `Dopa.sim`（9.5節。T-603〜T-607）
+
+- `options.mode` は `'normal'`・`'veryEasy'`（`'easy'` は読み替え）。`rowsByMode` は `{ normal, veryEasy }`
+- 行（`playOne` の戻り）に足すもの（山の能力、技の数など。不変条件 I10・I18〜I23 の測りに使う）は、足したタスクが報告し、PM がここに書く。`Dopa.sim.stats` のいまの項目は変えない（`?sim` の画面が読む）
+
+#### M6-10 保存（8節。T-603・T-605）
+
+- 保存の記録の形は変えない。足すのは `skills`（M6-7）だけ。天井は足さない
+- `Dopa.save.modeLabel(key)`（M6-1）
+- 古い記録（`mode: 'easy'`、`skills` のない記録）を読んでも、名鑑・先輩選択・`summary` が動く
 
 ### view.result（結果カード。M1 の T-114 で入った形を、M2 の記録で実物に合わせて書いた）
 
@@ -574,6 +721,8 @@ M4 の画面が使う言葉と印のうち、キーごとに決まったもの�
 | `titles` | 称号の小札（`{ key, label, … }`。条件を満たしたものだけ。最大 `config.result.maxTitles`）。「最高総合更新」「連勝記録更新」は、`create` に渡した `saved` の記録の最高総合・最長連勝と比べる（8節） |
 
 ## 8. 保存
+
+（**M6 で変える**。まだ実装していない。2026-12-20 時点。7節「M6-10」：保存の記録に `skills` を足す。天井は足さない。`Dopa.save.modeLabel` を足す。ほかの形は変えない）
 
 ```js
 Dopa.save.toRecord(state) -> record | null   // 保存しない引退なら null
@@ -1239,6 +1388,8 @@ Dopa.ui.sim.data(preset) -> data  // 画面に渡す状態（null は既定 { co
 - 本番の人数の時間（node の測り。T-305 の qa）：1000人×3モードで約10秒、5000人で約43秒、20000人は約3分の見込み。小分けの人数と進み具合の出し方は変えない（PO の決定 D-100 (7)。M4 の T-410 で直したのは文の折れと、回す前の空の棒の見た目だけ）
 
 ## 9.5 バランス検証の入口（M1 で追加）
+
+（**M6 で変える**。まだ実装していない。2026-12-20 時点。7節「M6-9」：`mode` は `normal`・`veryEasy`〔`easy` は読み替え〕、`rowsByMode` は `{ normal, veryEasy }`）
 
 ```js
 Dopa.sim.playOne(options) -> summary     // 1人分の自動プレイ
