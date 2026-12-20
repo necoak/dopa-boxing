@@ -15,6 +15,8 @@
 // - 押したあとは、#app が描き変わり、タップなしで進む所（#app の [data-auto]）がなくなり、描き変わりが止まるまで待つ（落ち着いた所）
 // - Dopa.ui.show を包んで、進行が描いた画面を、途中の一瞬の画面（止まったリール・試合・序列の発表）まで全部ページの中で記録する。
 //   描いた直後に、知らない画面の目印（data-screen-unknown）と横スクロールも読む。中身は変えない（元の show をそのまま呼ぶ）
+//   M5 の回14 から、1画面に収める約束の画面（support.mjs の SHORT_SCREENS）は縦にはみ出していないか（ページの scrollHeight が
+//   画面の高さを越えないか）も、描いた直後と落ち着いた所の両方で読む（幅320×568 の差し戻し〔縦に数px はみ出す期〕の直しを通しで確かめる）
 // - 例外・Promise の拒否・console.error は support.mjs の guard が記録し、外部への通信は guard が止めて記録する
 // - T-404 の検証の回で足した：Dopa.ui.game.act を包んで、画面がかけた操作を記録する（中身は変えない）。「スピン」を押し始め
 //   （pointerdown）で回すようになったので、tap の1回で spin が二重にかからないか（押しのあとの click は進行が飲む）と、
@@ -28,7 +30,7 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { readFileSync } from 'node:fs';
-import { PAGE, guard, waitReady } from './support.mjs';
+import { PAGE, SHORT_SCREENS, guard, waitReady } from './support.mjs';
 
 // 「画面の名前」の表（docs/backlog.md M2）の画面名。通った画面名は全部この表にあるはず
 const SCREEN_TABLE = (() => {
@@ -71,8 +73,19 @@ const WAIT_MS = 8_000; // 押したあと、落ち着くまで待つ上限
 const envName = (browser) => browser.evaluate(() => `${/Chrome\//.test(navigator.userAgent) ? 'chromium' : 'webkit'}-${innerWidth}x${innerHeight}`);
 
 // Dopa.ui.show を包んで、描いた画面を全部 window.__dopaShown に記録する。待ち時間の倍率を決める
-const instrument = (browser, scale) => browser.evaluate((k) => {
+const instrument = (browser, scale) => browser.evaluate(({ k, short }) => {
   const D = globalThis.Dopa;
+  // M5 の回14：1画面に収める約束の画面（support.mjs の SHORT_SCREENS）が縦にはみ出していないか（ページが縦に動くか）も読む
+  window.__dopaShort = short;
+  // はみ出したときの切り分け用：試合なら種類・行の数・懸かるもの・省いたもの・詰め方（練習なら段と省いたもの・詰め方）
+  const overflowDetail = (root) => {
+    const fi = root.querySelector('.fi[data-fight]');
+    if (fi) return `${fi.getAttribute('data-fight')}・${fi.querySelectorAll('[data-round]').length}R・懸かるもの ${Array.from(fi.querySelectorAll('[data-stake]')).map((n) => n.getAttribute('data-stake')).join('+') || 'なし'}・大一番 ${fi.querySelector('[data-big]') ? 'あり' : 'なし'}・省いた ${fi.getAttribute('data-omit') || 'なし'}・詰め ${fi.getAttribute('data-fit') || 'なし'}`;
+    const pr = root.querySelector('.pr[data-step]');
+    if (pr) return `${pr.getAttribute('data-step')}・省いた ${pr.getAttribute('data-omit') || 'なし'}・詰め ${pr.getAttribute('data-fit') || 'なし'}`;
+    return '';
+  };
+  window.__dopaOverflowDetail = overflowDetail;
   const app = document.getElementById('app');
   const log = [];
   window.__dopaShown = log;
@@ -85,6 +98,8 @@ const instrument = (browser, scale) => browser.evaluate((k) => {
       screen: app.getAttribute('data-screen'),
       unknown: app.getAttribute('data-screen-unknown'),
       hscroll: document.documentElement.scrollWidth > innerWidth,
+      vscroll: short.includes(name) ? Math.max(0, Math.round(document.documentElement.scrollHeight - innerHeight)) : 0, // はみ出した px
+      vdetail: overflowDetail(app),
       term: v && v.boxer ? v.boxer.term : null,
     });
     return r;
@@ -103,7 +118,7 @@ const instrument = (browser, scale) => browser.evaluate((k) => {
   }, true);
   D.ui.timing.setScale(k);
   return true;
-}, scale);
+}, { k: scale, short: SHORT_SCREENS });
 
 // #app の目印と、エンジンの状態のうち確かめに使うものを読む
 const read = (browser) => browser.evaluate(() => {
@@ -138,6 +153,8 @@ const read = (browser) => browser.evaluate(() => {
     step: pr ? pr.getAttribute('data-step') : null,
     stop: !!(fi && fi.hasAttribute('data-stop')),
     hscroll: document.documentElement.scrollWidth > innerWidth,
+    vscroll: (window.__dopaShort || []).includes(screen) ? Math.max(0, Math.round(document.documentElement.scrollHeight - innerHeight)) : 0,
+    vdetail: window.__dopaOverflowDetail ? window.__dopaOverflowDetail(app) : '',
     html: app.outerHTML,
     seed: cur ? cur.state.seed : null,
     phase: cur ? cur.state.phase : null,
@@ -242,6 +259,7 @@ function note(rec, now) {
   if (now.unknown !== null) rec.trouble.push(`知らない画面の目印 data-screen-unknown="${now.unknown}"`);
   if (now.screen === null && now.unknown === null) rec.trouble.push('#app に data-screen がない');
   if (now.hscroll) rec.trouble.push(`${where(now)}：横スクロールがある`);
+  if (now.vscroll > 0) rec.trouble.push(`${where(now)}（期 ${now.term}）：縦に ${now.vscroll}px はみ出している（1画面に収める約束の画面。${now.vdetail}）`);
 }
 
 // 1回押す（主ボタンか、寄り道のボタン）。押す前と後の間に描いた画面を記録し、「スピン」なら1期＝1タップを確かめる
@@ -257,6 +275,7 @@ async function step(browser, rec, before, selector, what) {
     if (s.unknown !== null) rec.trouble.push(`${s.name} を描いたら data-screen-unknown="${s.unknown}"`);
     if (s.screen !== s.name.split(':')[0]) rec.trouble.push(`${s.name} を描いたのに data-screen="${s.screen}"`);
     if (s.hscroll) rec.trouble.push(`${s.name}（期 ${s.term}）を描いた直後に横スクロールがある`);
+    if (s.vscroll > 0) rec.trouble.push(`${s.name}（期 ${s.term}）を描いた直後に縦に ${s.vscroll}px はみ出している（1画面に収める約束の画面。${s.vdetail}）`);
   }
   // T-404：押した1回で spin の操作は、「スピン」なら1回、ほかの主ボタン・寄り道のボタンなら0回。落ち着いた所で押しっぱなしが残っていない
   const isSpin = before.screen === 'practice' && before.step === 'ready' && before.primary === 'spin' && selector.includes('[data-primary]');

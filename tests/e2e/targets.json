@@ -205,7 +205,15 @@
  },
  {
   "screen": "practice",
+  "preset": "pinch-long"
+ },
+ {
+  "screen": "practice",
   "preset": "recap"
+ },
+ {
+  "screen": "practice",
+  "preset": "crowded-pinch"
  },
  {
   "screen": "fight",

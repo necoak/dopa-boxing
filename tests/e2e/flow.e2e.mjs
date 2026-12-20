@@ -58,7 +58,7 @@
 // 基準画像は撮らない（見た目は screens.e2e.mjs が見る。flow result layout・flow t214 armed fit・flow book layout・flow howto layout は証拠の画像を attempt の screenshots/ に撮る）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { PAGE, SHORT_VIEWPORT, guard, waitReady } from './support.mjs';
+import { PAGE, SHORT_SCREENS, SHORT_VIEWPORT, guard, waitReady } from './support.mjs';
 
 // 主ボタンを押し続けて通るはずの画面（順に。同じ画面が続いたら1つに数える）。
 // gym の主ボタンのジムに序列があれば（view.choices の aceChance が null でない）、gym のあとに gymrank を通る（T-207）。
@@ -99,6 +99,12 @@ const look = (browser) => browser.evaluate(() => {
     primaries: Array.from(app.querySelectorAll('[data-primary]')).filter(shown).length,
     html: app.outerHTML,
     hscroll: document.documentElement.scrollWidth > innerWidth,
+    vscroll: Math.max(0, Math.round(document.documentElement.scrollHeight - innerHeight)), // はみ出した px。M5 の回14（flow primary が SHORT_SCREENS の画面で見る）
+    vdetail: (() => {
+      const fi = app.querySelector('.fi[data-fight]');
+      if (!fi) return '';
+      return `${fi.getAttribute('data-fight')}・${fi.querySelectorAll('[data-round]').length}R・懸かるもの ${Array.from(fi.querySelectorAll('[data-stake]')).map((n) => n.getAttribute('data-stake')).join('+') || 'なし'}・省いた ${fi.getAttribute('data-omit') || 'なし'}・詰め ${fi.getAttribute('data-fit') || 'なし'}`;
+    })(),
     state: cur ? { seed: cur.state.seed, phase: cur.state.phase, mode: cur.state.mode } : null,
     ending: cur ? cur.state.ending || null : null, // 引退の形（T-209 の「自分でやめる」で quit）
     // T-214：いまの王座（view.career.title）と、勧告を断った回数（state.career.refusals）。まだ選手がいなければ null
@@ -309,6 +315,8 @@ async function walkFrom(browser, start, maxSteps, stopAt) {
     }
     if (now.gymPrimary) gym = now.gymPrimary;
     if (now.hscroll) trouble.push(`${now.screen}：横スクロールがある`);
+    // M5 の回14：1画面に収める約束の画面（support.mjs の SHORT_SCREENS）は縦にもはみ出さない（幅320×568 の差し戻しの直しを通しで確かめる）
+    if (now.vscroll > 0 && SHORT_SCREENS.includes(now.screen)) trouble.push(`${now.screen}（期 ${now.term}）：縦に ${now.vscroll}px はみ出している（${now.vdetail}）`);
     if (now.primaries !== 1) {
       trouble.push(`${now.screen}：見えている主ボタンが ${now.primaries}個`);
       break;
@@ -2860,7 +2868,10 @@ test('flow fight next', async ({ app, browser }) => {
 // 王座に挑まない試合（防衛戦・ランキング戦の負け・アマの大会・6回戦）は data-auto で、押さずに本来の局面の画面へ進む
 const FIGHT_PROCEED = [
   { preset: 'title-win', fight: 'pro', stop: true, to: 'titlechoice' }, // T-214 から王座を獲ったあとの選択の画面（前は「準備中」の titleChoice）
-  { preset: 'defense', fight: 'pro', stop: false, to: 'titlechoice' },
+  // M5 の回14：T-501 の titleChoiceEvery 4（D-135 (1)(c)・D-137）と T-505 の見本の作り直し（シード2 の8度目 → 6度目の防衛）で、
+  // この防衛戦の期は王座を持ったまま数えた期の区切り（4期ごと）に当たらず、王座の選択（titlechoice）を出し直さない。
+  // そのまま次の期の練習へ進むのが規則どおり（engine.js の titleChoice の出し直し。前は titlechoice）
+  { preset: 'defense', fight: 'pro', stop: false, to: 'practice' },
   { preset: 'ko-loss', fight: 'pro', stop: false, to: 'practice' },
   { preset: 'amateur', fight: 'amateur', stop: false, to: 'practice' },
   { preset: null, fight: 'pro', stop: false, to: 'promote' }, // T-212 から昇格の画面（T-211 のときは「準備中」の promote）
