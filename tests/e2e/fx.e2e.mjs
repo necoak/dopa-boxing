@@ -2093,13 +2093,16 @@ test('fx fight scene presets', async ({ app, browser }) => {
 // (8) いまの flow・fx のテストは通す。T-422 の checkBand の「fight の外に立たない」は、D-111 (2) の形に書き直した（T-422 の節の頭のコメント）。
 //     walkTo に探し方 zoneFight・amateur・noFight を足しただけで、ほかの探し方は変えていない
 
-// 帯が試合前の値を出す practice の見本（docs/backlog.md M4 の T-423 の表。tests/build/presets.test.js の T-423 の見本のテストと同じ8つ）
-const PR_BEFORE_PRESETS = ['practice-stopped', 'practice-decline', 'practice-buried', 'practice-zone', 'practice-lottery', 'practice-spinning', 'practice-big-stop', 'practice-zone-in'];
+// 帯が試合前の値を出す practice の見本（docs/backlog.md M4 の T-423 の表。tests/build/presets.test.js の T-423 の見本のテストと同じ9つ。
+// M5 の回13：T-505 で足した practice:dopa〔止まったリールで、その期に試合がある〕を足した）
+const PR_BEFORE_PRESETS = ['practice-stopped', 'practice-decline', 'practice-buried', 'practice-zone', 'practice-lottery', 'practice-spinning', 'practice-big-stop', 'practice-zone-in', 'practice-dopa'];
 
 // 帯に出るはずのもの（テストの側で書く。画面の言葉の表を写さない）。v は試合に関わる項目の元（beforeFight か view の career・progress）、
 // vb は view のままの項目（peekPr の vb）。順位の札は「ランカーで王座がないとき」、KO は「勝ちがあるとき」、連勝の札は「2つ以上続いたとき」、
-// 王座の札は「王座があるとき」で、王座名の前に view の階級名、無敗の色は「1戦以上して負けがないとき」（docs/api.md 9節の practice の目印・企画書8節）
-function prWant(v, vb) {
+// 王座の札は「王座があるとき」で、王座名の前に view の階級名、無敗の色は「1戦以上して負けがないとき」（docs/api.md 9節の practice の目印・企画書8節）。
+// 次の目標（[data-next-goal]）は、スピンの前（ready が真）で view.goal があれば目標の言い方 view.goal.label、止まったリールのあいだと
+// view.goal のないときは progress.nextGoal の名前（T-513 の4行目。M5 の回13 で直した。前はいつも progress.nextGoal）
+function prWant(v, vb, { ready = false } = {}) {
   const c = (v && v.career) || {};
   const r = c.record || {};
   const g = (v && v.progress) || {};
@@ -2109,7 +2112,7 @@ function prWant(v, vb) {
     ranking: c.ranked && !c.title && c.ranking > 0 ? c.ranking : null,
     streak: c.streak > 1 ? c.streak : null,
     distance: g.stage || '',
-    nextGoal: g.nextGoal || '—',
+    nextGoal: ready && v && v.goal ? v.goal.label || '—' : g.nextGoal || '—',
     title: c.title || null,
     titleName: c.title ? [vb.weight, c.titleLabel].filter(Boolean).join(' ') : null,
     defenses: c.title ? String(c.defenses || 0) : null,
@@ -2231,7 +2234,8 @@ const peekPr = (browser, { spin }) => browser.evaluate((useSpin) => {
   const s = evs.find((e) => e.type === 'fightStarted') || null;
   const r = evs.find((e) => e.type === 'fightResult') || null;
   const row = r ? D.config.fight.results.find((x) => x.key === r.result) : null;
-  const pick = (v) => (v ? JSON.parse(JSON.stringify({ career: v.career, progress: v.progress })) : null);
+  // goal は view にだけある（T-512 の view.goal。beforeFight にはない）。帯の次の目標の期待値（prWant の ready）に使う
+  const pick = (v) => (v ? JSON.parse(JSON.stringify({ career: v.career, progress: v.progress, goal: v.goal ? { label: v.goal.label } : null })) : null);
   const b = view.boxer || {};
   const g = view.gym || {};
   const gymRow = (D.config.gyms || []).find((x) => x.key === g.key);
@@ -2360,7 +2364,7 @@ function checkPr(log, p, where, { fx = true } = {}) {
     if (x.anyBefore) lbad.push(`${x.at}ms ${x.screen}：data-band-before が ${x.anyBefore} 個`);
     if (x.screen === 'practice') {
       if (x.step !== 'ready') lbad.push(`${x.at}ms：fight のあとの練習が ${x.step}`);
-      if (x.band && !same(prPart(x.band), prWant(p.after, p.vb))) lbad.push(`${x.at}ms：fight のあとの練習の帯が ${JSON.stringify(prPart(x.band))}（試合後の ${JSON.stringify(prWant(p.after, p.vb))} のはず）`);
+      if (x.band && !same(prPart(x.band), prWant(p.after, p.vb, { ready: true }))) lbad.push(`${x.at}ms：fight のあとの練習の帯が ${JSON.stringify(prPart(x.band))}（試合後の ${JSON.stringify(prWant(p.after, p.vb, { ready: true }))} のはず）`);
     }
   }
   expect.soft(lbad, `${where}：fight を出たあと`).toEqual([]);
@@ -2480,7 +2484,7 @@ test('fx practice band none', async ({ app, browser }) => {
     expect.soft({ screen: now.screen, step: now.step, evBefore: now.evBefore, anyBefore: now.anyBefore, before: now.band && now.band.before, differ: !same(prWant(p.before, p.vb), prWant(p.after, p.vb)) }, `スピンの前（${p.term}期目。前の期の試合の beforeFight が data に残っていて、その値は view と違う）`).toEqual({
       screen: 'practice', step: 'ready', evBefore: true, anyBefore: 0, before: false, differ: true,
     });
-    expect.soft({ fight: prPart(now.band), view: viewPart(now.band) }, 'スピンの前の帯（view の値）').toEqual({ fight: prWant(p.after, p.vb), view: viewWant(p.vb) });
+    expect.soft({ fight: prPart(now.band), view: viewPart(now.band) }, 'スピンの前の帯（view の値）').toEqual({ fight: prWant(p.after, p.vb, { ready: true }), view: viewWant(p.vb) });
     probs.push(...(await problems(browser)).map((x) => `スピンの前：${x}`));
   }
   expect.soft([...probs, ...net]).toEqual([]);
@@ -2622,7 +2626,7 @@ test('fx practice band presets', async ({ app, browser }) => {
       if (!a.band || a.band.count !== 1) bad.push(`${t.name}：帯が ${a.band ? a.band.count : 0} 本`);
       else {
         if (a.band.before !== isBefore) bad.push(`${t.name}：帯の data-band-before が ${a.band.before}（${isBefore} のはず）`);
-        const want = prWant(isBefore ? p.before : p.after, p.vb);
+        const want = prWant(isBefore ? p.before : p.after, p.vb, { ready: a.step === 'ready' });
         if (!same(prPart(a.band), want)) bad.push(`${t.name}：帯が ${JSON.stringify(prPart(a.band))}（${isBefore ? '試合前' : 'view'}の ${JSON.stringify(want)} のはず）`);
         if (!same(viewPart(a.band), viewWant(p.vb))) bad.push(`${t.name}：期の呼び方などが ${JSON.stringify(viewPart(a.band))}（view の ${JSON.stringify(viewWant(p.vb))} のはず）`);
         bad.push(...prTexts(a.band, t.name));

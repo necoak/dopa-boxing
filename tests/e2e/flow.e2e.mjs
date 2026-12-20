@@ -23,7 +23,7 @@
 // protest:fail の「もう一度受ける」（主ボタン）→ 次の期の practice（試合なし：再受験）、「あきらめる」（上の段）は2回押しで結果カードへ、
 // 主ボタンだけを押し続けても「あきらめる」は押されない。T-213：ドクターストップは、試合のあと（fight）か試合のない期の止まったリールのあとに
 // 怪我の知らせ injury（stop の形）を挟み、「次へ」で結果カードへ。重い怪我は injury（notice の形）で「次へ」→ 次の期の practice、
-// 軽い怪我では injury を出さない、injury と transfer は自分では進まない、部位の言い方（config.injury.labels・イベントの note）を出さない、
+// 軽い怪我では injury を出さない、injury と transfer は自分では進まない、部位の言い方（決まった語 INJURY_WORDS と、まだあれば config.injury.labels・イベントの note）を出さない、
 // transfer の「断って残る」（主ボタン）→ 次の画面でジムはそのまま、「移籍する」（上の段）は2回押しで移る、主ボタンだけでは「移籍する」を押さない。
 // T-225：重い怪我の知らせの導入の文は怪我をした時（view.current.at・ドクターストップはイベントの at）で出し分け、ランキングの行は
 // view.current.rankDelta が0でないときだけ（動いたあとの順位は出さない）。3回目のプロテスト不合格は、引退の知らせと「次へ」だけで、
@@ -3182,9 +3182,14 @@ test('flow primary from protest fail', async ({ app, browser }) => {
 
 // ---- T-213 知らせ（2）：怪我の知らせ injury・移籍の話 transfer ----
 
-// 怪我の知らせの目印と、エンジンの状態を読む。部位の言い方（config.injury.labels の全部と、イベント・view.current の note）が
-// #app の文字に出ていないかも見る（notesShown。D-053・D-066）
-const readInjury = (browser) => browser.evaluate(() => {
+// 画面に出してはいけない傷病の言い方の決まった語（M5 の回13。T-509 の下ごしらえ。D-135 (3)(4)・D-136 (3)）。
+// T-509 で config.injury.labels と怪我のイベント・view.current の note が鍵ごと消えるので、config に頼らずに e2e の側で書く。
+// もとの config.injury.labels の3つの言い方（light・mid・severe）と、「骨折」「打撲」「肋骨」
+const INJURY_WORDS = ['カット・打撲', '拳・肋骨の骨折', '目・頭部の怪我', '骨折', '打撲', '肋骨'];
+
+// 怪我の知らせの目印と、エンジンの状態を読む。傷病の言い方（決まった語 INJURY_WORDS と、まだあれば config.injury.labels と
+// イベント・view.current の note）が #app の文字に出ていないかも見る（notesShown。D-053・D-066。labels・note は T-509 で消える）
+const readInjury = (browser) => browser.evaluate((fixed) => {
   const app = document.getElementById('app');
   const cfg = globalThis.Dopa.config;
   const cur = globalThis.Dopa.ui.game.current();
@@ -3195,7 +3200,8 @@ const readInjury = (browser) => browser.evaluate(() => {
   const below = pb ? Array.from(app.querySelectorAll('button')).filter((b) => b.getBoundingClientRect().top > pb.top + 0.5).length : null;
   const evs = cur ? (cur.events || []).filter((e) => e.type === 'injury') : [];
   const text = app.textContent;
-  const notes = [...Object.values(cfg.injury.labels), ...evs.map((e) => e.note), view && view.current ? view.current.note : null].filter(Boolean);
+  const labels = (cfg.injury && cfg.injury.labels) || {};
+  const notes = [...fixed, ...Object.values(labels), ...evs.map((e) => e.note), view && view.current ? view.current.note : null].filter(Boolean);
   const severity = attr('[data-injury]', 'data-injury');
   const row = cfg.injury.severity.find((x) => x.key === severity) || null;
   const end = view ? cfg.career.endings.find((x) => x.key === view.ending) : null;
@@ -3233,7 +3239,7 @@ const readInjury = (browser) => browser.evaluate(() => {
     same: !!cur && window.__dopaMark === cur,
     html: app.outerHTML,
   };
-});
+}, INJURY_WORDS);
 
 // 怪我の知らせの中身が形どおりか（where は失敗のときの見出し）。
 // notice（重い怪我。局面 injury）：札は view.current の重さと label（config.injury.severity の label）。次の期の試合なし（view.condition.noFight が injury）、
@@ -4550,7 +4556,7 @@ const AD_PRESETS = [
   { preset: null, form: 'normal', refusals: 0 },
   { preset: 'last', form: 'last', refusals: 2 },
   { preset: 'hopeless', form: 'hopeless', refusals: 0 },
-  { preset: 'champion', form: 'champion', refusals: 0 },
+  { preset: 'champion', form: 'champion', refusals: 1 }, // M5 の回13：T-505 で見本のシードが 1→16 になり、1回断ったあとの勧告になった
 ];
 test('flow advice shown', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -5457,7 +5463,7 @@ const storageOf = (browser) => browser.evaluate(() => {
 // T-216 の完了条件1・5・6・見本の表（book・book:some・book:full・book:delete）：?screen= で開いた名鑑の中身。
 // 画面が持つ記録は見本の作り方（Dopa.ui.presets.seniorRecords。本物のエンジンで作ったもの）のまま。通算の記録は Dopa.save.summary の値、
 // 最高位（通算とカード）は Dopa.save.bestTitleLabel の値、カードは保存の記録の値どおり。既定の並びは評価で、その順に並ぶ。
-// 上限の知らせは full だけ。book:delete は既定の並びの先頭（紅林武）の「削除」を1回押したところ。待っても自動では進まない
+// 上限の知らせは full だけ。book:delete は既定の並びの先頭（静間龍之介。M5 の回13：T-505 で先輩の見本のシードが変わり、前の紅林武から替わった）の「削除」を1回押したところ。待っても自動では進まない
 const BOOK_PRESETS = [
   { preset: null, n: 0 },
   { preset: 'some', n: 5 },
@@ -5500,7 +5506,7 @@ test('flow book shown', async ({ app, browser }) => {
     const armedName = b.cards.filter((c) => c.armed).map((c) => `${c.name}/${c.id}`);
     expect.soft({ armed: b.armed, armedCards: b.armedCards, armedTexts: b.armedTexts, who: armedName, first: b.cards.length ? b.cards[0].armed : false, stArmed: b.stArmed }, `${where}：削除の構え`).toEqual(
       t.preset === 'delete'
-        ? { armed: 1, armedCards: 1, armedTexts: 1, who: ['紅林武/b107-504864'], first: true, stArmed: 'b107-504864' }
+        ? { armed: 1, armedCards: 1, armedTexts: 1, who: ['静間龍之介/b206-35061'], first: true, stArmed: 'b206-35061' }
         : { armed: 0, armedCards: 0, armedTexts: 0, who: [], first: false, stArmed: null },
     );
     await expectStill(browser, readBook, 'book', where);
@@ -5554,7 +5560,7 @@ test('flow book sort', async ({ app, browser }) => {
 // - 構えた1枚目の「削除」をもう一度押すと、その選手が一覧から消える：.book[data-boxers="4"]・人数4、その id がない、残りの順は
 //   評価の順のまま、通算の記録が残った4人の Dopa.save.summary の値に変わる（通算戦績の値も変わる）。構えは残らない
 // - 構えてから並べ替えを押すと、構えが外れる（人数はそのまま）
-// - book:delete（紅林武を構えた見本）で構えたボタンを押すと、紅林武が消える
+// - book:delete（静間龍之介を構えた見本）で構えたボタンを押すと、静間龍之介が消える
 // - 構えたボタンをページの中で続けて2回 click しても、消えるのは1人だけ
 // - どの操作のあとも localStorage は変わらない（見本は stored を持たないので画面の中だけで消す。?screen= のページは本物の保存に触らない。D-089）
 test('flow book delete', async ({ app, browser }) => {
@@ -5605,16 +5611,16 @@ test('flow book delete', async ({ app, browser }) => {
   expect.soft(await storageOf(browser), 'book:some で消したあとの localStorage（変わらない）').toBe(store0);
   problems.push(...(await look(browser)).problems);
 
-  // book:delete：構えたボタン（紅林武）を押すと消える
+  // book:delete：構えたボタン（静間龍之介）を押すと消える
   await app.open(`${PAGE}?screen=book&preset=delete`);
   await waitReady(browser);
   const store1 = await storageOf(browser);
   const f = await readBook(browser);
   const armedId = f.cards.filter((x) => x.armed).map((x) => x.id)[0];
-  expect.soft(armedId, 'book:delete の構えたカード').toBe('b107-504864');
+  expect.soft(armedId, 'book:delete の構えたカード').toBe('b206-35061');
   await tap(browser, '#app [data-action="delete"][data-armed]', 'book:delete の構えた「削除」');
   const g = await readBook(browser);
-  expect.soft({ boxers: g.boxers, gone: !g.ids.includes('b107-504864'), names: g.cards.some((x) => x.name === '紅林武'), armed: g.armed, sumBad: g.sumBad, cardBad: g.cardBad }, 'book:delete で構えた「削除」を押したあと').toEqual({
+  expect.soft({ boxers: g.boxers, gone: !g.ids.includes('b206-35061'), names: g.cards.some((x) => x.name === '静間龍之介'), armed: g.armed, sumBad: g.sumBad, cardBad: g.cardBad }, 'book:delete で構えた「削除」を押したあと').toEqual({
     boxers: '4', gone: true, names: false, armed: 0, sumBad: [], cardBad: [],
   });
   expect.soft(await storageOf(browser), 'book:delete で消したあとの localStorage（変わらない）').toBe(store1);
@@ -5632,7 +5638,7 @@ test('flow book delete', async ({ app, browser }) => {
   });
   await pause(300);
   const h = await readBook(browser);
-  expect.soft({ ...twice, boxers: h.boxers, gone: !h.ids.includes('b107-504864'), sumBad: h.sumBad }, 'book:delete の構えた「削除」を続けて2回 click したあと（消えるのは1人）').toEqual({
+  expect.soft({ ...twice, boxers: h.boxers, gone: !h.ids.includes('b206-35061'), sumBad: h.sumBad }, 'book:delete の構えた「削除」を続けて2回 click したあと（消えるのは1人）').toEqual({
     found: true, boxers: '4', gone: true, sumBad: [],
   });
   problems.push(...(await look(browser)).problems);
@@ -5857,12 +5863,13 @@ const HOWTO_SECTIONS = [
 // 企画書14節の文（T-217 の完了条件1）
 const HOWTO_KEY_SENTENCE = '接待・超接待は王座を獲りやすい代わりに、育つ選手は小粒になる';
 // 画面に出してはいけない言葉：内部の点数（K9・D-068）と、傷病の言い方（CLAUDE.md「具体的な傷病名を画面に出さない」・D-053・D-066）。
-// config.injury.labels の値はそのまま、ほかに e2e の側で傷病の言葉を書く
+// 傷病の言い方は、決まった語 INJURY_WORDS（config に頼らない。M5 の回13）と、まだあれば config.injury.labels の値（T-509 で消える）と、
+// ここに e2e の側で書く言葉
 const HOWTO_NG_WORDS = ['試合力', '評価', 'ライン', '骨折', '打撲', 'カット', '肋骨', '頭部', '眼窩', '網膜', '脳', '靭帯', '脱臼', '捻挫', '裂傷'];
 
 // 遊び方の目印と、表の値（config から e2e の側で書いた期待値との食い違い）を読む。Dopa.ui.howto.model は使わない。
 // 書き方（確率は0.1%の単位で「20.2%」、伸びは「+2〜3」か「+1」、倍率は「×0.5」）は e2e の側で書く
-const readHowto = (browser) => browser.evaluate(({ sections, sentence, ng }) => {
+const readHowto = (browser) => browser.evaluate(({ sections, sentence, ng, fixed }) => {
   const app = document.getElementById('app');
   const C = globalThis.Dopa.config;
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -5936,7 +5943,7 @@ const readHowto = (browser) => browser.evaluate(({ sections, sentence, ng }) => 
   if (!t(app.querySelector('[data-section="save"]')).includes(`${C.storage.maxBoxers}人まで`)) bad.push(`保存の上限（${C.storage.maxBoxers}人まで）がない`);
   // 画面に出してはいけない言葉
   const all = app.textContent;
-  const words = [...Object.values(C.injury.labels), ...ng].filter((w) => all.includes(w));
+  const words = [...new Set([...fixed, ...Object.values((C.injury && C.injury.labels) || {}), ...ng])].filter((w) => all.includes(w));
   const prim = Array.from(app.querySelectorAll('[data-primary]'));
   return {
     screen: app.getAttribute('data-screen'),
@@ -5953,7 +5960,7 @@ const readHowto = (browser) => browser.evaluate(({ sections, sentence, ng }) => 
     game: !!globalThis.Dopa.ui.game.current(),
     html: app.outerHTML,
   };
-}, { sections: HOWTO_SECTIONS, sentence: HOWTO_KEY_SENTENCE, ng: HOWTO_NG_WORDS });
+}, { sections: HOWTO_SECTIONS, sentence: HOWTO_KEY_SENTENCE, ng: HOWTO_NG_WORDS, fixed: INJURY_WORDS });
 
 // T-217 の完了条件1・2・5・D-078 (2)(3)：?screen=howto の中身。7つの見出しが企画書17節の順で全部あり（4環境とも）、
 // 表の値（役の名前・伸び・確率、倍率の行、特殊能力の名前と説明、階級の値、ジムの★、怪我の重さと確率、保存の上限）は config のまま

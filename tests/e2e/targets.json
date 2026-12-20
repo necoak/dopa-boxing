@@ -188,6 +188,26 @@
   "preset": "zone-in"
  },
  {
+  "screen": "practice",
+  "preset": "dopa"
+ },
+ {
+  "screen": "practice",
+  "preset": "bigfight"
+ },
+ {
+  "screen": "practice",
+  "preset": "promote-bout"
+ },
+ {
+  "screen": "practice",
+  "preset": "pinch"
+ },
+ {
+  "screen": "practice",
+  "preset": "recap"
+ },
+ {
   "screen": "fight",
   "preset": null
  },
@@ -222,6 +242,22 @@
  {
   "screen": "fight",
   "preset": "defended"
+ },
+ {
+  "screen": "fight",
+  "preset": "stakes"
+ },
+ {
+  "screen": "fight",
+  "preset": "promote-win"
+ },
+ {
+  "screen": "fight",
+  "preset": "big-loss"
+ },
+ {
+  "screen": "fight",
+  "preset": "pinch"
  },
  {
   "screen": "protest",

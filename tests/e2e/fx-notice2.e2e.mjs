@@ -54,7 +54,7 @@ import { engine, noticeWalk, stateAfter } from './seeds/primary.mjs';
 
 const NOTICE = {
   stop: { seed: 9, at: 37, before: 'term', form: 'doctorStop', cue: 'direct' },
-  honor: { seed: 2, detour: 'retire', at: 39, before: 'titleChoice', form: 'honor', cue: 'direct' },
+  honor: { seed: 2, detour: 'retire', at: 38, before: 'titleChoice', form: 'honor', cue: 'direct' }, // M5 の回13：T-501 で 39→38（シードはそのまま）
   passDirect: { seed: 5, at: 13, before: 'term', form: 'protest:pass', cue: 'direct' },
   passMilestone: { seed: 4, at: 14, before: 'milestone', form: 'protest:pass', cue: 'carried' },
   passInjury: { seed: 21, at: 15, before: 'injury', form: 'protest:pass', cue: 'carried' },
