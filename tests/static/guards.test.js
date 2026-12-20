@@ -249,7 +249,7 @@ test('CSS：タップする場所の最小は 44px、文字の最小は 12px（�
   }
 });
 
-test('自己テスト：全画面に共通の13項目が登録されている（消えていない。T-203 で主ボタン・13pxを足した）', () => {
+test('自己テスト：全画面に共通の14項目が登録されている（消えていない。T-203 で主ボタン・13px、T-513 で縦の空きを足した）', () => {
   const code = read('src', 'ui', 'selftest.js');
   const names = [...code.matchAll(/ui\.registerSelfTest\('([^']+)',\s*function/g)].map((m) => m[1]);
   assert.deepEqual(names, [
@@ -267,10 +267,37 @@ test('自己テスト：全画面に共通の13項目が登録されている（
     // T-203（K7・K8）：どの画面にも主ボタンがちょうど1つ。ラベルと項目名は13px以上（企画書 U6）
     '主ボタンがちょうど1つある',
     'ラベルと項目名が13px以上（U6）',
+    // T-513（D-138 (e)・D-139・D-140 (5)）：縦に長い画面で、いちばん大きい縦の空きが画面ごとの上限以下（表 VGAP_LIMITS）
+    '縦の空きが上限以下（高さ700以上。D-138 (e)）',
   ]);
   // 共通の項目は、画面を絞らない（{ screen } を付けると、その画面でしか動かない）
   assert.ok(!/registerSelfTest\([^;]*\{\s*screen\s*:/.test(code.replace(/\/\/.*$/gm, '')), 'selftest.js の共通の項目に screen の絞り込みがある');
   assert.match(code, /var EPSILON_PX = 1;/, '誤差の許し（EPSILON_PX）は 1px');
+});
+
+test('縦の空きの検査：測る高さと上限の表と外す見本が完了条件のとおり（緩めていない。T-513・T-514・D-140 (5)・D-141）', () => {
+  const code = read('src', 'ui', 'selftest.js').replace(/\/\/.*$/gm, '');
+  // 高さ700以上だけで効く
+  assert.match(code, /var VGAP_FROM = 700;/, '縦の空きを測る高さ（700）が変わった');
+  // 上限の表：practice・fight は15%、promote は20%。ほかの画面は20%まで（T-515・T-516 が足す。15%・20%を上回る値は緩めになる）
+  const table = (code.match(/var VGAP_LIMITS = \{([\s\S]*?)\};/) || [])[1];
+  assert.ok(table, 'VGAP_LIMITS の表が見つからない');
+  const limits = {};
+  for (const m of table.matchAll(/(\w+)\s*:\s*([0-9.]+)/g)) limits[m[1]] = Number(m[2]);
+  assert.equal(limits.practice, 0.15, 'practice の上限は15%（T-513）');
+  assert.equal(limits.fight, 0.15, 'fight の上限は15%（T-514）');
+  assert.equal(limits.promote, 0.2, 'promote の上限は20%（T-514）');
+  for (const [name, v] of Object.entries(limits)) assert.ok(v <= 0.2, `${name} の上限 ${v} が20%を越えている`);
+  // 外す画面（result・book・howto・sim・title）は表に入れない。入れるのは検査する画面だけ
+  for (const name of ['result', 'book', 'howto', 'sim', 'title']) assert.ok(!(name in limits), `${name} は上限を決めない画面`);
+  // 演出の途中の見本で外してよいのは名前の2つだけ（D-141）。印や条件で広く外さない
+  const mid = (code.match(/var VGAP_MID_EFFECT = \[([^\]]*)\];/) || [])[1];
+  assert.ok(mid !== undefined, 'VGAP_MID_EFFECT の表が見つからない');
+  assert.deepEqual([...mid.matchAll(/'([^']+)'/g)].map((m) => m[1]), ['fight:rounds', 'promote:rise']);
+  assert.ok(!/VGAP_MID_EFFECT\s*=\s*VGAP_MID_EFFECT\.concat|VGAP_MID_EFFECT\.push/.test(code), '外す見本を後から足している');
+  // 検査そのものが、上限を越えたら不合格を返す形のまま（越えを合格にする分岐を足していない）
+  assert.match(code, /if \(big\.size > max \+ EPSILON_PX\) return where/, '上限を越えたら不合格にする行が変わった');
+  assert.match(code, /var EPSILON_PX = 1;/);
 });
 
 // ---- 持ち場（誰がどのファイルを書いてよいか） ----
