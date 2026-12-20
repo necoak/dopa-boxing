@@ -633,6 +633,12 @@
     fight: 0.15,
     promote: 0.2,
   };
+  // 縦の空きの検査から外す、演出の途中の見本（'画面:見本' の名前で並べる。D-141）。
+  // どれも演出の途中で、決まり（fight:rounds は T-402・D-109、promote:rise は T-409）どおり、これから出る中身を
+  // visibility で伏せたまま場所を取っている。伏せた中身は描かれていないので空きに数えられるが、演出が終われば埋まる。
+  // 外すのはここに名前を書いた見本だけ（印や条件で広く外さない）。同じ画面の落ち着いた見本（fight・promote など）は上限のまま検査する。
+  // 外した見本も空きは測り、結果に「対象外（演出の途中）」として値を出す（合格として扱う）
+  var VGAP_MID_EFFECT = ['fight:rounds', 'promote:rise'];
   var REPLACED = { svg: 1, img: 1, canvas: 1, input: 1, button: 1, select: 1, textarea: 1, video: 1 };
 
   function painted(node, cs, ground) {
@@ -698,6 +704,10 @@
     return Object.prototype.hasOwnProperty.call(VGAP_LIMITS, screen) ? VGAP_LIMITS[screen] : null;
   };
   ui.verticalGapFrom = VGAP_FROM;
+  // 外す見本の表を読む口（写しを返す。tests/build と e2e が中身を確かめられるように）
+  ui.verticalGapMidEffect = function () {
+    return VGAP_MID_EFFECT.slice();
+  };
 
   ui.registerSelfTest('縦の空きが上限以下（高さ700以上。D-138 (e)）', function (ctx) {
     var limit = ui.verticalGapLimit(ctx.screen);
@@ -709,6 +719,10 @@
     if (limit === null) return { ok: true, detail: '対象外の画面（' + where + '）' };
     if (height < VGAP_FROM) return { ok: true, detail: '高さ ' + height + ' は ' + VGAP_FROM + ' 未満で対象外（' + where + '）' };
     var max = limit * height;
+    var preset = document.documentElement.getAttribute('data-preset');
+    if (preset && VGAP_MID_EFFECT.indexOf(ctx.screen + ':' + preset) >= 0) {
+      return { ok: true, detail: '対象外（演出の途中。D-141）：' + where + '、上限 ' + Math.round(limit * 100) + '%（' + Math.round(max) + 'px）' };
+    }
     if (big.size > max + EPSILON_PX) return where + ' が上限 ' + Math.round(limit * 100) + '%（' + Math.round(max) + 'px）を越えています';
     return { ok: true, detail: where + '、上限 ' + Math.round(limit * 100) + '%（' + Math.round(max) + 'px）' };
   });
