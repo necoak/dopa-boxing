@@ -17,7 +17,7 @@ const at = (browser, width, height) => web({ browser, viewport: { width, height 
 export default {
   tests: 'tests/e2e/**/*.e2e.mjs', // tests/index.js が拾う *.test.js とは混ざらない
   retries: 0, // 落ちたら再実行で済ませず、原因を直す
-  workers: 2, // メモリの少ない環境でも回るように
+  workers: 4, // 4コアの環境で時間を半分近くにするため。メモリ不足で不安定なら2に戻す（T-507）
   targets: [
     { name: 'chromium-390x844', engine: at('chromium', 390, 844), app },
     { name: 'chromium-360x640', engine: at('chromium', 360, 640), app },
