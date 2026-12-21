@@ -89,7 +89,9 @@ function scan() {
         }
         // 王座を持っている間の重い怪我
         const flags = titledAtInjury(before, ev);
-        if (flags.some(Boolean)) {
+        // 同じ操作で引退した（年齢上限など）ときは、重い怪我の局面は積まれずに結果へ進むので数えない
+        // （T-604a で試合の結果が変わり、36歳の春の直前の期に王者が重い怪我をするシードが出た）
+        if (flags.some(Boolean) && !ev.some((e) => e.type === 'retired')) {
           assert.strictEqual(flags.length, 1, where + ' 1回の操作で重い怪我が2つ');
           const hurt = ev.find((e) => e.type === 'injury' && e.effect === 'noFight');
           const entry = out.state.queue.find((q) => q.phase === 'injury');

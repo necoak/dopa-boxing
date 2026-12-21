@@ -219,17 +219,18 @@ test('E37：nextFight が null の期は、次の spin に fightStarted がな�
   assert.ok(n >= 20, n);
 });
 
-test('E38：プロの fightStarted のいちばん後ろに stakes・big。アマの大会の fightStarted には入れない', () => {
+test('E38：プロの fightStarted の opponent のあとに stakes・big（T-604a からその後ろに gauges）。アマの大会の fightStarted には入れない', () => {
   for (const s of COLLECTED.spins) {
     for (const e of s.events) {
       if (e.type !== 'fightStarted') continue;
       const keys = Object.keys(e);
       if (e.kind === 'amateur') {
-        assert.ok(!('stakes' in e) && !('big' in e));
+        assert.ok(!('stakes' in e) && !('big' in e) && !('gauges' in e));
         continue;
       }
-      assert.deepStrictEqual(keys.slice(-2), ['stakes', 'big']);
-      assert.deepStrictEqual(keys.slice(0, -2), ['type', 'kind', 'label', 'rounds', 'titleAtStake', 'opponent']);
+      // T-604a（docs/api.md 7節 M6-5）で、その後ろに gauges（両者の始まりの値）を足した
+      assert.deepStrictEqual(keys.slice(-3), ['stakes', 'big', 'gauges']);
+      assert.deepStrictEqual(keys.slice(0, -3), ['type', 'kind', 'label', 'rounds', 'titleAtStake', 'opponent']);
       assert.strictEqual(e.big, e.stakes.some((st) => o.bigStakes.indexOf(st.key) >= 0));
     }
   }

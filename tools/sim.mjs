@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import vm from 'node:vm';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -482,6 +483,25 @@ ref('KO勝ちの割合（勝ちの中。先輩なし）', MODE_KEYS.map((m) => D
   return s.label + ' ' + pct(w ? ko / w : 0);
 }).join('/')).join('、'));
 ref('再起戦を切ったときの I10', 'まだ測れない', 'T-604b で再起戦を入れる');
+// M6 の T-604a：プロの試合の決着の割合（KO・TKO・判定・引き分け。先輩なし）と、試合の較正（試合力の差ごとの勝率と
+// logistic(差, logisticScale) のずれ。tests/engine/bout.test.js の較正のテストと同じ道具 tests/helpers/bout-calib.js）
+const FINISH = [['KO', ['koWin', 'koLoss']], ['TKO', ['tkoWin', 'tkoLoss']], ['判定', ['decisionWin', 'decisionLoss']], ['分', ['draw']]];
+for (const m of MODE_KEYS) {
+  ref('プロの試合の決着（' + Dopa.save.modeLabel(m) + '・先輩なし。KO/TKO/判定/分）', config.styles.map((s) => {
+    const sel = sets[m].filter((r) => r.style === s.key && r.results);
+    const all = sel.reduce((a, r) => a + Object.values(r.results).reduce((x, y) => x + y, 0), 0) || 1;
+    return s.label + ' ' + FINISH.map(([, keys]) => pct(sel.reduce((a, r) => a + keys.reduce((x, k) => x + r.results[k], 0), 0) / all)).join('/');
+  }).join('、'));
+}
+const calib = createRequire(import.meta.url)('../tests/helpers/bout-calib.js');
+const CALIB_N = args.quick ? 400 : 2000;
+const calibRow = (label, rows) => ref(
+  '試合の較正（' + label + '。差 ' + calib.DIFFS.join('・') + '）',
+  rows.map((r) => (r.winRate * 100).toFixed(1)).join(' ') + '（最大のずれ ' + (calib.worstGap(rows) * 100).toFixed(1) + 'pt、KO・TKO ' + rows.map((r) => Math.round(r.koRate * 100)).join('/') + '%）',
+  '目標 ' + calib.DIFFS.map((d) => (util.logistic(d, config.fight.logisticScale) * 100).toFixed(1)).join(' ') + '、各点±5pt'
+);
+calibRow('全ラウンド数', calib.measure(Dopa, { n: CALIB_N, seed: 604 }));
+for (const rounds of [4, 6, 10, 12]) calibRow(rounds + 'R', calib.measure(Dopa, { n: CALIB_N, rounds: [rounds], seed: 6040 + rounds }));
 
 // ---------------------------------------------------------------------------
 // 出す

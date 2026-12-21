@@ -822,7 +822,7 @@
       opponentStyle: opponent.style,
     });
 
-    events.push({
+    const started = {
       type: 'fightStarted',
       kind: kindKey,
       label: kind.label,
@@ -837,22 +837,32 @@
       // E38（T-512）：その試合に懸かるものと大一番か。いちばん後ろに足す。state.history.fights と保存の記録には足さない
       stakes: u().clone(stakes),
       big: Dopa.outlook.isBig(stakes),
-    });
+    };
+    events.push(started);
 
-    const outcome = Dopa.fight.resolve(rng, {
-      own: own.value,
-      opponentPower: opponent.power,
-      abilities: st.abilities,
-      weightClass: st.boxer.weightClass,
-      perks: st.perks,
+    // 試合の中身（docs/api.md 7節 M6-5。M6 の T-604a）：本の乱数からは種を1回だけ引き、相手の能力の形と
+    // ラウンドの計算は、その種から作る子の乱数で回す（試合の値を変えても、本の乱数の進み方は変わらない）
+    const brng = Dopa.rng.create(rng.int(config.fight.boutSeedRange));
+    const oppAbilities = Dopa.bout.opponentAbilities(brng, opponent.power, opponent.style, kind.rounds);
+    const outcome = Dopa.bout.run(brng, {
       rounds: kind.rounds,
+      weightClass: st.boxer.weightClass,
+      own: {
+        power: own.value,
+        abilities: st.abilities,
+        // 必殺技（docs/api.md 7節 M6-7）。覚えるのは T-605。ないか空なら発動しない
+        skills: st.boxer.skills || [],
+        perks: st.perks,
+        adviceRisk: stakes.some((x) => x.key === 'adviceRisk'),
+      },
+      // 相手は必殺技と特殊能力を持たない（M6）
+      opponent: { power: opponent.power, abilities: oppAbilities, skills: [], perks: [] },
     });
-    const log = Dopa.fight.roundLog(
-      rng,
-      { abilities: st.abilities, opponentPower: opponent.power, rounds: kind.rounds },
-      outcome
-    );
-    for (const row of log) events.push({ type: 'fightRound', round: row.round, own: row.own, opponent: row.opponent });
+    // fightStarted のいちばん後ろに gauges（両者の始まりの値。上り調子などでメンタルが変わる）
+    started.gauges = outcome.gauges;
+    for (const row of outcome.rows) {
+      events.push({ type: 'fightRound', round: row.round, own: row.own, opponent: row.opponent, winner: row.winner, happenings: row.happenings });
+    }
 
     const resultDef = Dopa.fight.result(outcome.key);
     const c = st.career;

@@ -486,12 +486,14 @@
     // 勝率：試合力の差 0 で50%、+5 で約85%、−5 で約15%
     logisticScale: 2.86,
     opponentJitter: 4, // 相手の試合力の乱数 ±4
-    drawRate: 0.05, // 差が小さく判定決着のとき、引き分けになる確率
-    drawDiffWindow: 3, // 引き分けが出る試合力の差の幅
     // ラウンド数ごとのスタミナの重み
     staminaWeightByRounds: { 3: 0.5, 4: 0.5, 6: 0.9, 8: 1.2, 10: 1.3, 12: 1.5 },
-    // 決着の形：KO の確率は「勝った側のパンチ力 − 負けた側のタフネス」と階級の koRate で決まる
-    ko: { base: 0.25, perDiff: 0.01, min: 0.03, max: 0.85, tkoShare: 0.5 },
+    // ラウンドで回す試合（企画書8節「勝敗の決め方」。docs/api.md 7節 M6-5。M6 の T-604a）。
+    // 元は T-602 の試作（docs/backlog.md M6「回1・回2 の測りの数」の T-602）。ラウンドの中の順は
+    // 出来 → 両者の手数と当てた数 → 被弾 → ダウン → スタミナ → ラウンドの印 → メンタル。
+    // 値は T-604a の較正（試合力の差ごとの勝率を logistic(差, logisticScale) に各点±5ポイント）で合わせた。
+    // 長いので、下の fight.bout に分けて置く。boutSeedRange は、1試合に本の乱数から1回だけ引く種の範囲（0 以上これ未満の整数）
+    boutSeedRange: 4294967296,
     // 試合の種類。opponent: 相手の試合力の基準。growth: その年の伸びの倍率。
     // opponentLabel: 試合の画面で相手を呼ぶ言い方（docs/api.md 7節 E20。T-224。D-071 (1)）。プロの全種類に置き、
     // 防衛戦だけ「指名挑戦者」。アマの大会は相手を出さないので null。上の帯の距離の段階の「指名挑戦者」
@@ -523,19 +525,6 @@
       { key: 'tough', label: '強敵', from: -6 },
       { key: 'wall', label: '格上', from: -999 },
     ],
-    // ラウンドごとの見せ方（企画書「試合の演出」：手数・被弾・ダウンを出す）。
-    // 勝敗には効かない。画面に出す数字を作るだけ
-    roundShow: {
-      punchesBase: 8,
-      punchesPerSpeed: 0.55,
-      punchJitter: 4,
-      landedBase: 0.12,
-      landedPerTechnique: 0.005,
-      takenBase: 0.32,
-      takenPerDefense: -0.004,
-      downRatePerDiff: 0.012, // 相手が倒れ気味のとき、ラウンドごとにダウンが出る確率
-      downRateMax: 0.25,
-    },
     // 結果ごとの伸び（試合の growth を掛ける前）、ランキングの動き、怪我の倍率。
     // outcome は勝ち負けの印 win・loss・draw（docs/api.md 7節 E22。T-224。画面が結果の色を決めるのに引く。
     // fightResult のイベントには入れない）
@@ -554,6 +543,87 @@
       { key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0, outcome: 'loss', ko: true },
     ],
   };
+
+  // ラウンドで回す試合の値（企画書8節「勝敗の決め方」の1〜6。docs/api.md 7節 M6-5）。数はすべて仮（T-607 で動かしてよい。
+  // 動かしたら tests/engine/bout.test.js の較正のテストを通す）。どれも本の乱数の進み方を変えない（試合は子の乱数で回す）
+  fight.bout = {
+    // ゲージの始まり（体力・スタミナ・メンタル。どれも 0〜100）
+    start: { hp: 100, stamina: 100, mental: 50 },
+    gaugeMax: 100,
+
+    // 1. ラウンドの出来（rating）＝ 試合力 ＋ 調子 ＋ メンタル − スタミナの不足 ＋ 必殺技 ＋ ラウンドのゆらぎ
+    // 調子：試合ごとに両者が1回引く（ロジスティック分布の尺度）。試合の勝率の曲線の形を作る主なゆらぎ。
+    // ラウンド数で回数が違うので、勝率の曲線をラウンド数によらずそろえるため、ラウンド数ごとに置く（表にない数は近いもの）
+    formScaleByRounds: { 3: 1.21, 4: 1.21, 6: 1.48, 8: 1.58, 10: 1.69, 12: 1.79 },
+    roundSd: 3.0, // ラウンドのゆらぎ（一様4つの和。ほぼ正規）の標準偏差
+    mentalPerPoint: 0.06, // 出来 += (メンタル − 50) × これ（メンタル100で +3）
+    staminaLow: 40, // スタミナがこれ未満だと出来と手数が落ちる
+    staminaPenaltyPerPoint: 0.12, // 出来 −= (staminaLow − スタミナ) × これ
+
+    // 2. 手数（punches）＝ (base ＋ (スピード − 50) × perSpeed ＋ ゆらぎ ±jitter) × スタミナの減り（staminaLow 未満で1点につき lowStaminaRate 減る）。最低 min
+    punches: { base: 40, perSpeed: 0.1, jitter: 3, min: 5, lowStaminaRate: 0.01 },
+    // 当てた数（landed）＝ 手数 × 当たる率（四捨五入。手数以下）。当たる率 ＝ base × exp(出来の差 / scale)（min〜max）
+    landed: { base: 0.3, scale: 18, min: 0.03, max: 0.8 },
+
+    // 3. 被弾（体力の減り）＝ ラウンド数ごとの基準 × (当てた数 ÷ landedRef) × (1 + (攻める側のパンチ力 − 受ける側のタフネス) × powerPerPoint)。
+    // 短い試合ほど1ラウンドが濃い（KO の割合をラウンド数によらずそろえる）
+    damage: { baseByRounds: { 3: 6, 4: 6, 6: 4.2, 8: 3.2, 10: 2.6, 12: 2.3 }, landedRef: 12, powerPerPoint: 0.004, powerMin: 0.3, max: 40 },
+    // 4. ダウン：ラウンド数ごとの基準 × (被弾 ÷ 被弾の基準)^damagePower × (1 + hpWeight × (1 − 体力/100)) × 階級の koRate × 特殊能力の倍率
+    // （鉄の顎・大振りの koLossRate、一発屋・大振りの koWinRate。企画書8節の4）。上限 max。
+    // ダウンしたら体力 −hpLoss。立てない（KO）確率 ＝ koOnDown × (1 + koHpWeight × (1 − 体力/100))
+    // × (1 + (倒した側のパンチ力 − 倒れた側のタフネス) × koPowerPerPoint〔最低 koPowerMin〕) × koRate（上限 koMax）。
+    // 1試合のダウンが tkoDowns に達するか、体力が0になったら TKO（体力0はそのラウンドのダウン1つに数える）
+    down: { baseByRounds: { 3: 0.102, 4: 0.102, 6: 0.0598, 8: 0.043, 10: 0.031, 12: 0.0254 }, damagePower: 1.4, hpWeight: 1.5, max: 0.6, hpLoss: 20, koOnDown: 0.08, koHpWeight: 2.5, koPowerPerPoint: 0.02, koPowerMin: 0.3, koMax: 0.9, tkoDowns: 3 },
+    // 5. スタミナ：ラウンドごとに drainBase ＋ 手数 × perPunch − (スタミナの能力 − 50) × drainPerAbility（最低 drainMin）と、被弾 × damageDrain 減る。
+    // インターバルで recoverBase ＋ (回復力 − 50) × recoverPerAbility 戻る
+    stamina: { drainBase: 7, perPunch: 0.1, drainPerAbility: 0.08, drainMin: 3, recoverBase: 3, recoverPerAbility: 0.05, damageDrain: 0.2 },
+    gassedBelow: 20, // スタミナがこれ未満に初めて落ちたラウンドに happenings の 'gassed'
+
+    // 6. ラウンドの印（企画書8節の3。docs/api.md 7節 M6-5）：点 ＝ (自分の当てた数 − 相手の当てた数) ＋ downWeight × (相手のダウン − 自分のダウン)。
+    // 点の絶対値が evenMargin 未満なら五分（even）、正なら自分（own）、負なら相手（opponent）。これだけで決まる
+    mark: { downWeight: 10, evenMargin: 2 },
+    // 判定：取ったラウンドの数 → 奪われたダウンの少ない方 → 当てた数の合計の差が landedMargin 以上なら多い方 → 引き分け
+    decision: { landedMargin: 5 },
+
+    // 7. メンタル：ラウンドを取る・ダウンを奪うと上がり、取られる・ダウン・体力の少なさ（lowHp 未満）で下がる。必殺技が出ると skill
+    mental: { roundWin: 6, roundLose: -6, downScored: 10, downTaken: -12, lowHp: 30, lowHpDrop: -3, skill: 6 },
+    // happenings の並び（docs/api.md 7節 M6-5。同じ key は own が先）
+    happeningOrder: ['down', 'skill', 'gassed'],
+
+    // 相手の能力の形（docs/api.md 7節 M6-5 の opponentShape）：試合力とスタイルの重みから作る。重み3 は +shape[3]、重み0 は +shape[0]。
+    // そのあと、合成（スタイルの重み）が相手の試合力にそろうよう全体をずらす。ゆらぎ ±opponentAbilityJitter。100 を超えてよい
+    opponentShape: { 3: 7, 2: 2, 1: -5, 0: -9 },
+    opponentAbilityJitter: 3,
+  };
+
+  // 必殺技（企画書10.5節。docs/api.md 7節 M6-7。発動と効き方は M6 の T-604a、覚え方・説明は T-605）。
+  // line は系統（attack・guard・mental）。upgradeOf は「超」の元の技。uses は1試合の上限。
+  // 発動：when の条件を満たしたラウンドで、chance ＝ base ＋ (メンタル − 50) × perMental の確率（試作の値）。
+  //   rush      ：スタミナが staminaAtLeast 以上 → 出来 +rating、手数 +punches
+  //   swing     ：相手の体力が oppHpAtMost 以下 → hit の確率で当たる（出来 +rating、体力を hitDamage 削り、ダウンの確率を downChance 以上に）。
+  //               外すとスタミナ −missCost、出来 −missRating
+  //   counter   ：劣勢（体力かメンタルが相手より下）→ 出来 +rating、体力を counterDamage 削る
+  //   dodge     ：そのラウンドの出来の差が trigger 未満（相手が上回る）→ 相手の当てた数 × takenRate
+  //   guard     ：体力が hpAtMost 以下か、前のラウンドを取られた → 相手の当てた数 × takenRate
+  //   rise      ：ダウンしたとき → 立って（KO にならない）体力 +recoverHp
+  //   start     ：試合の始め → メンタル +mental
+  //   desperate ：体力が hpAtMost 以下か、負けると引退勧告のおそれ → 出来 +rating
+  //   revive    ：KO・TKO で負けになる所 → 立って体力を reviveHp に、メンタル +mental、そのあとの出来 +rating
+  // cost は出たときのスタミナの減り。数はすべて仮（T-605・T-607 で動かす）。試作から変えたのは背水の陣だけ
+  // （試作の体力4割以下・0.15 では、T-604a の被弾の値で1試合の発動が0.00回だったので、体力8割以下・0.25 にした）
+  const skills = [
+    { key: 'rapid', label: '高速パンチ', line: 'attack', upgradeOf: null, uses: 2, when: 'rush', base: 0.07, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 14, punches: 8 },
+    { key: 'rapidPlus', label: '超高速パンチ', line: 'attack', upgradeOf: 'rapid', uses: 2, when: 'rush', base: 0.08, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 16, punches: 12 },
+    { key: 'fullSwing', label: 'フルスイング', line: 'attack', upgradeOf: null, uses: 2, when: 'swing', base: 0.11, perMental: 0.003, cost: 6, oppHpAtMost: 90, hit: 0.55, rating: 10, hitDamage: 15, downChance: 0.6, missCost: 12, missRating: 2 },
+    { key: 'fullSwingPlus', label: '超フルスイング', line: 'attack', upgradeOf: 'fullSwing', uses: 2, when: 'swing', base: 0.12, perMental: 0.003, cost: 6, oppHpAtMost: 90, hit: 0.6, rating: 12, hitDamage: 18, downChance: 0.75, missCost: 12, missRating: 2 },
+    { key: 'counter', label: '必殺カウンター', line: 'attack', upgradeOf: null, uses: 2, when: 'counter', base: 0.12, perMental: 0.003, cost: 5, rating: 12, counterDamage: 12 },
+    { key: 'lightStep', label: '軽快ステップ', line: 'guard', upgradeOf: null, uses: 2, when: 'dodge', base: 0.12, perMental: 0.003, cost: 5, trigger: -2, takenRate: 0.3 },
+    { key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.2, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.4 },
+    { key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 15 },
+    { key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 1, perMental: 0, cost: 0, mental: 8 },
+    { key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.25, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 11 },
+    { key: 'phoenix', label: '不死鳥', line: 'mental', upgradeOf: null, uses: 1, when: 'revive', base: 1, perMental: 0, cost: 0, reviveHp: 30, mental: 25, rating: 3 },
+  ];
 
   // アマ（高校）の大会（企画書「アマ（高校）の大会」）
   const amateur = {
@@ -1081,6 +1151,7 @@
     growthParts,
     growthExtras,
     fight,
+    skills,
     amateur,
     injury,
     perks,

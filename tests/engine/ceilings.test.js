@@ -225,7 +225,12 @@ test('あふれ：天井までの残りがいちばん大きい能力へ、素�
       if (!e.atCeiling || e.tier === 'none') continue;
       const rooms = config.abilityKeys.map((k) => ({ k, room: Dopa.boxer.ceilingOf(probe, k) - cur[k] })).filter((r) => r.room > EPS);
       if (!rooms.length) {
-        assert.strictEqual(e.overflow, null, '全部が天井なのにあふれた');
+        // 全部が天井（cur は丸めた growth から戻した値なので、残りが EPS 以下なら天井とみなす）。
+        // 残りが EPS 以下の能力へ回ったときは、量も EPS 以下（T-604a で試合の結果が変わり、そのシードが出た）
+        if (e.overflow) {
+          assert.ok(e.overflow.amount <= EPS, '全部が天井なのにあふれた ' + J(e.overflow));
+          cur[e.overflow.to] += e.overflow.amount;
+        }
         continue;
       }
       assert.ok(e.overflow, s.mode + ':' + s.seed + ' あふれがない ' + e.ability);
@@ -326,6 +331,12 @@ test('試合の伸びに帯の倍率がかかり、天井に着いた能力に�
   for (const s of collect()) {
     const fr = s.out.events.find((e) => e.type === 'fightResult' && e.growth);
     if (!fr) continue;
+    // 同じ操作の中で試合のあとに能力が下がった（期の終わりの劣化）ときは、操作のあとの能力から試合の直後の能力を
+    // 戻せないので数えない（T-604a で試合の結果が変わり、劣化の期に天井の手前と見誤るシードが出た）
+    if (s.out.events.some((e) => e.type === 'declined')) continue;
+    // 試合のあとに特殊能力を覚えたとき（〇〇の才なら天井が上がる）は、試合の時の天井を操作のあとの state から作れないので数えない
+    const after = s.out.events.slice(s.out.events.indexOf(fr));
+    if (after.some((e) => e.type === 'perkGained' || e.type === 'perkOvercome')) continue;
     const st = s.out.state;
     // 試合の伸びの元：天井にも半減にもかからない能力の growth / 帯の倍率 は同じ
     const per = [];

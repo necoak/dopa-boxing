@@ -576,12 +576,14 @@ const fight = {
 
 logisticScale: 2.86,
 opponentJitter: 4,
-drawRate: 0.05,
-drawDiffWindow: 3,
 
 staminaWeightByRounds: { 3: 0.5, 4: 0.5, 6: 0.9, 8: 1.2, 10: 1.3, 12: 1.5 },
 
-ko: { base: 0.25, perDiff: 0.01, min: 0.03, max: 0.85, tkoShare: 0.5 },
+
+
+
+
+boutSeedRange: 4294967296,
 
 
 
@@ -615,19 +617,6 @@ strengthBands: [
 ],
 
 
-roundShow: {
-punchesBase: 8,
-punchesPerSpeed: 0.55,
-punchJitter: 4,
-landedBase: 0.12,
-landedPerTechnique: 0.005,
-takenBase: 0.32,
-takenPerDefense: -0.004,
-downRatePerDiff: 0.012,
-downRateMax: 0.25,
-},
-
-
 
 
 
@@ -644,6 +633,87 @@ results: [
 { key: 'koLoss', label: 'KO負け', growth: 0, rankDelta: -3, injuryRate: 3.0, outcome: 'loss', ko: true },
 ],
 };
+
+
+
+fight.bout = {
+
+start: { hp: 100, stamina: 100, mental: 50 },
+gaugeMax: 100,
+
+
+
+
+formScaleByRounds: { 3: 1.21, 4: 1.21, 6: 1.48, 8: 1.58, 10: 1.69, 12: 1.79 },
+roundSd: 3.0,
+mentalPerPoint: 0.06,
+staminaLow: 40,
+staminaPenaltyPerPoint: 0.12,
+
+
+punches: { base: 40, perSpeed: 0.1, jitter: 3, min: 5, lowStaminaRate: 0.01 },
+
+landed: { base: 0.3, scale: 18, min: 0.03, max: 0.8 },
+
+
+
+damage: { baseByRounds: { 3: 6, 4: 6, 6: 4.2, 8: 3.2, 10: 2.6, 12: 2.3 }, landedRef: 12, powerPerPoint: 0.004, powerMin: 0.3, max: 40 },
+
+
+
+
+
+down: { baseByRounds: { 3: 0.102, 4: 0.102, 6: 0.0598, 8: 0.043, 10: 0.031, 12: 0.0254 }, damagePower: 1.4, hpWeight: 1.5, max: 0.6, hpLoss: 20, koOnDown: 0.08, koHpWeight: 2.5, koPowerPerPoint: 0.02, koPowerMin: 0.3, koMax: 0.9, tkoDowns: 3 },
+
+
+stamina: { drainBase: 7, perPunch: 0.1, drainPerAbility: 0.08, drainMin: 3, recoverBase: 3, recoverPerAbility: 0.05, damageDrain: 0.2 },
+gassedBelow: 20,
+
+
+
+mark: { downWeight: 10, evenMargin: 2 },
+
+decision: { landedMargin: 5 },
+
+
+mental: { roundWin: 6, roundLose: -6, downScored: 10, downTaken: -12, lowHp: 30, lowHpDrop: -3, skill: 6 },
+
+happeningOrder: ['down', 'skill', 'gassed'],
+
+
+
+opponentShape: { 3: 7, 2: 2, 1: -5, 0: -9 },
+opponentAbilityJitter: 3,
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const skills = [
+{ key: 'rapid', label: '高速パンチ', line: 'attack', upgradeOf: null, uses: 2, when: 'rush', base: 0.07, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 14, punches: 8 },
+{ key: 'rapidPlus', label: '超高速パンチ', line: 'attack', upgradeOf: 'rapid', uses: 2, when: 'rush', base: 0.08, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 16, punches: 12 },
+{ key: 'fullSwing', label: 'フルスイング', line: 'attack', upgradeOf: null, uses: 2, when: 'swing', base: 0.11, perMental: 0.003, cost: 6, oppHpAtMost: 90, hit: 0.55, rating: 10, hitDamage: 15, downChance: 0.6, missCost: 12, missRating: 2 },
+{ key: 'fullSwingPlus', label: '超フルスイング', line: 'attack', upgradeOf: 'fullSwing', uses: 2, when: 'swing', base: 0.12, perMental: 0.003, cost: 6, oppHpAtMost: 90, hit: 0.6, rating: 12, hitDamage: 18, downChance: 0.75, missCost: 12, missRating: 2 },
+{ key: 'counter', label: '必殺カウンター', line: 'attack', upgradeOf: null, uses: 2, when: 'counter', base: 0.12, perMental: 0.003, cost: 5, rating: 12, counterDamage: 12 },
+{ key: 'lightStep', label: '軽快ステップ', line: 'guard', upgradeOf: null, uses: 2, when: 'dodge', base: 0.12, perMental: 0.003, cost: 5, trigger: -2, takenRate: 0.3 },
+{ key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.2, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.4 },
+{ key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 15 },
+{ key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 1, perMental: 0, cost: 0, mental: 8 },
+{ key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.25, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 11 },
+{ key: 'phoenix', label: '不死鳥', line: 'mental', upgradeOf: null, uses: 1, when: 'revive', base: 1, perMental: 0, cost: 0, reviveHp: 30, mental: 25, rating: 3 },
+];
 
 
 const amateur = {
@@ -1171,6 +1241,7 @@ training,
 growthParts,
 growthExtras,
 fight,
+skills,
 amateur,
 injury,
 perks,
@@ -2195,78 +2266,7 @@ powerParts: power.parts,
 };
 
 
-fight.koChance = function (attackPower, defendToughness, weightClassKey, perks, forLoss) {
-const cfg = Dopa.config.fight.ko;
-const wc = Dopa.weight.get(weightClassKey);
-const has = (k) => (perks || []).indexOf(k) >= 0;
-let p = Dopa.util.clamp(cfg.base + (attackPower - defendToughness) * cfg.perDiff, cfg.min, cfg.max);
-p *= wc.koRate;
-if (forLoss) {
-if (has('ironChin')) p *= Dopa.util.find(Dopa.config.perks.rare, 'ironChin').effect.koLossRate;
-if (has('wildSwing')) p *= Dopa.util.find(Dopa.config.perks.minus, 'wildSwing').effect.koLossRate;
-} else {
-if (has('oneShot')) p *= Dopa.util.find(Dopa.config.perks.rare, 'oneShot').effect.koWinRate;
-if (has('wildSwing')) p *= Dopa.util.find(Dopa.config.perks.minus, 'wildSwing').effect.koWinRate;
-}
-return Dopa.util.clamp(p, 0, 1);
-};
 
-
-
-fight.resolve = function (rng, ctx) {
-const cfg = Dopa.config.fight;
-const diff = ctx.own - ctx.opponentPower;
-
-
-if (Math.abs(diff) <= cfg.drawDiffWindow && rng.chance(cfg.drawRate)) {
-return { key: 'draw', diff, finishRound: ctx.rounds, won: false, lost: false };
-}
-
-const won = rng.chance(Dopa.util.logistic(diff, cfg.logisticScale));
-if (won) {
-const p = fight.koChance(ctx.abilities.power, ctx.opponentPower, ctx.weightClass, ctx.perks, false);
-if (rng.chance(p)) {
-const tko = rng.chance(cfg.ko.tkoShare);
-return { key: tko ? 'tkoWin' : 'koWin', diff, finishRound: rng.between(1, ctx.rounds), won: true, lost: false };
-}
-return { key: 'decisionWin', diff, finishRound: ctx.rounds, won: true, lost: false };
-}
-const p = fight.koChance(ctx.opponentPower, ctx.abilities.toughness, ctx.weightClass, ctx.perks, true);
-if (rng.chance(p)) {
-const tko = rng.chance(cfg.ko.tkoShare);
-return { key: tko ? 'tkoLoss' : 'koLoss', diff, finishRound: rng.between(1, ctx.rounds), won: false, lost: true };
-}
-return { key: 'decisionLoss', diff, finishRound: ctx.rounds, won: false, lost: true };
-};
-
-
-fight.roundLog = function (rng, ctx, outcome) {
-const show = Dopa.config.fight.roundShow;
-const rounds = Math.min(outcome.finishRound, ctx.rounds);
-const log = [];
-const ownPunchBase = show.punchesBase + ctx.abilities.speed * show.punchesPerSpeed;
-const landRate = Dopa.util.clamp(show.landedBase + ctx.abilities.technique * show.landedPerTechnique, 0.05, 0.6);
-const takenRate = Dopa.util.clamp(show.takenBase + ctx.abilities.defense * show.takenPerDefense, 0.04, 0.6);
-const oppPunchBase = show.punchesBase + ctx.opponentPower * show.punchesPerSpeed;
-for (let r = 1; r <= rounds; r += 1) {
-const last = r === rounds;
-const ownPunches = Math.max(1, Math.round(ownPunchBase + rng.between(-show.punchJitter, show.punchJitter)));
-const oppPunches = Math.max(1, Math.round(oppPunchBase + rng.between(-show.punchJitter, show.punchJitter)));
-const downRate = Dopa.util.clamp(Math.abs(outcome.diff) * show.downRatePerDiff, 0, show.downRateMax);
-let ownDown = 0;
-let oppDown = 0;
-if (last && (outcome.key === 'koWin' || outcome.key === 'tkoWin')) oppDown = 1;
-else if (last && (outcome.key === 'koLoss' || outcome.key === 'tkoLoss')) ownDown = 1;
-else if (outcome.diff > 0 && rng.chance(downRate)) oppDown = 1;
-else if (outcome.diff < 0 && rng.chance(downRate)) ownDown = 1;
-log.push({
-round: r,
-own: { punches: ownPunches, landed: Math.round(ownPunches * landRate), down: ownDown },
-opponent: { punches: oppPunches, landed: Math.round(oppPunches * takenRate), down: oppDown },
-});
-}
-return log;
-};
 
 
 
@@ -2289,6 +2289,422 @@ return { stage: index, def: cfg.stages[index], rounds };
 Dopa.fight = fight;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/engine/fight.js
+</script>
+<script>
+/* ---- src/engine/bout.js ---- */
+'use strict';
+
+
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+const bout = {};
+
+const cfg = () => Dopa.config.fight.bout;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+
+function byRounds(table, rounds) {
+if (table[rounds] !== undefined) return table[rounds];
+let best = null;
+for (const k of Object.keys(table)) {
+if (best === null || Math.abs(Number(k) - rounds) < Math.abs(best - rounds)) best = Number(k);
+}
+return table[best];
+}
+
+bout.skill = function (key) {
+return Dopa.util.find(Dopa.config.skills, key);
+};
+
+
+bout.composite = function (abilities, styleKey, rounds) {
+const style = Dopa.boxer.style(styleKey);
+const sw = Dopa.fight.staminaWeight(rounds);
+let s = 0;
+let w = 0;
+for (const k of Dopa.config.abilityKeys) {
+let wk = style.weights[k] || 0;
+if (k === 'stamina') wk *= sw;
+s += abilities[k] * wk;
+w += wk;
+}
+return w > 0 ? s / w : 0;
+};
+
+
+
+bout.opponentAbilities = function (rng, power, styleKey, rounds) {
+const c = cfg();
+const style = Dopa.boxer.style(styleKey);
+const ab = {};
+for (const k of Dopa.config.abilityKeys) {
+const jitter = rng ? rng.between(-c.opponentAbilityJitter, c.opponentAbilityJitter) : 0;
+ab[k] = power + c.opponentShape[style.weights[k] || 0] + jitter;
+}
+const shift = power - bout.composite(ab, styleKey, rounds);
+for (const k of Dopa.config.abilityKeys) ab[k] = Dopa.util.round(ab[k] + shift, 1);
+return ab;
+};
+
+
+function logisticNoise(rng, s) {
+const u = clamp(rng.next(), 1e-6, 1 - 1e-6);
+return s * Math.log(u / (1 - u));
+}
+
+function roundNoise(rng, sd) {
+const x = rng.next() + rng.next() + rng.next() + rng.next() - 2;
+return x * sd * Math.sqrt(3);
+}
+
+
+function perkRate(perks, field) {
+let r = 1;
+for (const p of perks || []) {
+const def = Dopa.util.find(Dopa.config.perks.rare, p) || Dopa.util.find(Dopa.config.perks.minus, p);
+if (def && def.effect && def.effect[field] !== undefined) r *= def.effect[field];
+}
+return r;
+}
+
+function makeSide(rng, side, rounds, tag) {
+const c = cfg();
+return {
+tag,
+power: side.power,
+ab: side.abilities,
+skills: side.skills || [],
+perks: side.perks || [],
+adviceRisk: !!side.adviceRisk,
+uses: {},
+hp: c.start.hp,
+st: c.start.stamina,
+mt: c.start.mental,
+form: logisticNoise(rng, byRounds(c.formScaleByRounds, rounds)),
+downs: 0,
+roundsWon: 0,
+landedTotal: 0,
+lostLast: false,
+risen: false,
+gassed: false,
+};
+}
+
+
+function tryUse(rng, s, def) {
+if (!def || s.skills.indexOf(def.key) < 0) return false;
+if ((s.uses[def.key] || 0) >= def.uses) return false;
+const p = clamp(def.base + (s.mt - 50) * def.perMental, 0, 1);
+if (!rng.chance(p)) return false;
+s.uses[def.key] = (s.uses[def.key] || 0) + 1;
+s.st = clamp(s.st - (def.cost || 0), 0, cfg().gaugeMax);
+s.mt = clamp(s.mt + cfg().mental.skill, 0, cfg().gaugeMax);
+return true;
+}
+
+
+function skillsOf(s, when) {
+const out = [];
+for (const def of Dopa.config.skills) if (def.when === when && s.skills.indexOf(def.key) >= 0) out.push(def);
+return out;
+}
+
+
+
+
+
+
+bout.run = function (rng, ctx) {
+const c = cfg();
+const max = c.gaugeMax;
+const rounds = ctx.rounds;
+const wc = Dopa.weight.get(ctx.weightClass);
+const A = makeSide(rng, ctx.own, rounds, 'own');
+const B = makeSide(rng, ctx.opponent, rounds, 'opponent');
+const sides = [A, B];
+const other = (s) => (s === A ? B : A);
+const startHappen = { own: [], opponent: [] };
+
+
+for (const s of sides) {
+for (const def of skillsOf(s, 'start')) {
+if (tryUse(rng, s, def)) {
+s.mt = clamp(s.mt + def.mental, 0, max);
+startHappen[s.tag].push(def.key);
+}
+}
+}
+const gauges = {
+own: { hp: Math.round(A.hp), stamina: Math.round(A.st), mental: Math.round(A.mt) },
+opponent: { hp: Math.round(B.hp), stamina: Math.round(B.st), mental: Math.round(B.mt) },
+};
+
+const dBase = byRounds(c.damage.baseByRounds, rounds);
+const downBase = byRounds(c.down.baseByRounds, rounds);
+const rows = [];
+let finish = null;
+
+for (let r = 1; r <= rounds && !finish; r += 1) {
+const used = { own: r === 1 ? startHappen.own.slice() : [], opponent: r === 1 ? startHappen.opponent.slice() : [] };
+const fx = {};
+for (const s of sides) fx[s.tag] = { rating: 0, punches: 0, direct: 0, swingDown: 0, takenRate: 1 };
+
+
+const rating = {};
+for (const s of sides) {
+let v = s.power + s.form + (s.mt - 50) * c.mentalPerPoint;
+if (s.risen) v += bout.skill('phoenix').rating;
+if (s.st < c.staminaLow) v -= (c.staminaLow - s.st) * c.staminaPenaltyPerPoint;
+rating[s.tag] = v + roundNoise(rng, c.roundSd);
+}
+
+for (const s of sides) {
+const o = other(s);
+const f = fx[s.tag];
+for (const def of skillsOf(s, 'rush')) {
+if (s.st >= def.staminaAtLeast && tryUse(rng, s, def)) {
+f.rating += def.rating;
+f.punches += def.punches;
+used[s.tag].push(def.key);
+}
+}
+for (const def of skillsOf(s, 'counter')) {
+if ((s.hp < o.hp || s.mt < o.mt) && tryUse(rng, s, def)) {
+f.rating += def.rating;
+f.direct += def.counterDamage;
+used[s.tag].push(def.key);
+}
+}
+for (const def of skillsOf(s, 'desperate')) {
+if ((s.hp <= def.hpAtMost || s.adviceRisk) && tryUse(rng, s, def)) {
+f.rating += def.rating;
+used[s.tag].push(def.key);
+}
+}
+for (const def of skillsOf(s, 'swing')) {
+if (o.hp <= def.oppHpAtMost && tryUse(rng, s, def)) {
+used[s.tag].push(def.key);
+if (rng.chance(def.hit)) {
+f.rating += def.rating;
+f.direct += def.hitDamage;
+f.swingDown = def.downChance;
+} else {
+s.st = clamp(s.st - def.missCost, 0, max);
+f.rating -= def.missRating;
+}
+}
+}
+}
+for (const s of sides) rating[s.tag] += fx[s.tag].rating;
+const delta = rating.own - rating.opponent;
+
+
+for (const s of sides) {
+const mine = s === A ? delta : -delta;
+for (const def of skillsOf(s, 'dodge')) {
+if (mine < def.trigger && tryUse(rng, s, def)) {
+fx[s.tag].takenRate *= def.takenRate;
+used[s.tag].push(def.key);
+}
+}
+for (const def of skillsOf(s, 'guard')) {
+if ((s.lostLast || s.hp <= def.hpAtMost) && tryUse(rng, s, def)) {
+fx[s.tag].takenRate *= def.takenRate;
+used[s.tag].push(def.key);
+}
+}
+}
+
+
+const punches = {};
+const landed = {};
+for (const s of sides) {
+const p = c.punches;
+let n = p.base + ((s.ab.speed || 0) - 50) * p.perSpeed + rng.between(-p.jitter, p.jitter);
+if (s.st < c.staminaLow) n *= 1 - (c.staminaLow - s.st) * p.lowStaminaRate;
+punches[s.tag] = Math.max(p.min, Math.round(n + fx[s.tag].punches));
+}
+for (const s of sides) {
+const mine = s === A ? delta : -delta;
+const rate = clamp(c.landed.base * Math.exp(mine / c.landed.scale), c.landed.min, c.landed.max);
+const n = punches[s.tag] * rate * fx[other(s).tag].takenRate;
+landed[s.tag] = Math.min(punches[s.tag], Math.round(n));
+}
+
+
+const taken = {};
+for (const s of sides) {
+const att = other(s);
+const pf = Math.max(c.damage.powerMin, 1 + ((att.ab.power || 0) - (s.ab.toughness || 0)) * c.damage.powerPerPoint);
+const dmg = dBase * (landed[att.tag] / c.damage.landedRef) * pf + fx[att.tag].direct;
+taken[s.tag] = clamp(dmg, 0, c.damage.max);
+}
+for (const s of sides) {
+s.hp -= taken[s.tag];
+s.st = clamp(s.st - taken[s.tag] * c.stamina.damageDrain, 0, max);
+}
+
+
+const downs = { own: 0, opponent: 0 };
+const counted = { own: false, opponent: false };
+const draws = {};
+for (const s of sides) {
+const att = other(s);
+let p = downBase * Math.pow(taken[s.tag] / dBase, c.down.damagePower);
+p *= (1 + c.down.hpWeight * (1 - clamp(s.hp, 0, max) / max)) * wc.koRate;
+p *= perkRate(s.perks, 'koLossRate') * perkRate(att.perks, 'koWinRate');
+p = clamp(p, 0, c.down.max);
+if (fx[att.tag].swingDown) p = Math.max(p, fx[att.tag].swingDown);
+draws[s.tag] = rng.chance(p);
+}
+for (const s of sides) {
+if (!draws[s.tag]) continue;
+downs[s.tag] = 1;
+s.downs += 1;
+s.hp -= c.down.hpLoss;
+
+const punch = Math.max(c.down.koPowerMin, 1 + ((other(s).ab.power || 0) - (s.ab.toughness || 0)) * c.down.koPowerPerPoint);
+const q = clamp(c.down.koOnDown * (1 + c.down.koHpWeight * (1 - clamp(s.hp, 0, max) / max)) * punch * wc.koRate, 0, c.down.koMax);
+let out = rng.chance(q);
+s.mt = clamp(s.mt + c.mental.downTaken, 0, max);
+other(s).mt = clamp(other(s).mt + c.mental.downScored, 0, max);
+
+for (const def of skillsOf(s, 'rise')) {
+if (tryUse(rng, s, def)) {
+s.hp += def.recoverHp;
+out = false;
+used[s.tag].push(def.key);
+}
+}
+counted[s.tag] = out;
+}
+
+const lost = {};
+for (const s of sides) {
+let gone = counted[s.tag] || s.hp <= 0;
+
+if (gone) {
+for (const def of skillsOf(s, 'revive')) {
+if (tryUse(rng, s, def)) {
+s.hp = Math.max(s.hp, def.reviveHp);
+s.mt = clamp(s.mt + def.mental, 0, max);
+s.risen = true;
+counted[s.tag] = false;
+gone = false;
+used[s.tag].push(def.key);
+}
+}
+}
+if (s.hp <= 0 && !downs[s.tag]) {
+downs[s.tag] = 1;
+s.downs += 1;
+}
+lost[s.tag] = gone ? (counted[s.tag] ? 'ko' : 'tko') : null;
+}
+if (lost.own || lost.opponent) {
+
+const ownLost = lost.own && lost.opponent ? A.hp <= B.hp : !!lost.own;
+finish = { round: r, ownLost, how: ownLost ? lost.own : lost.opponent };
+} else if (A.downs >= c.down.tkoDowns || B.downs >= c.down.tkoDowns) {
+finish = { round: r, ownLost: A.downs >= c.down.tkoDowns, how: 'tko' };
+}
+
+
+for (const s of sides) {
+const drain = c.stamina.drainBase + punches[s.tag] * c.stamina.perPunch - ((s.ab.stamina || 0) - 50) * c.stamina.drainPerAbility;
+s.st = clamp(s.st - Math.max(c.stamina.drainMin, drain), 0, max);
+s.hp = clamp(s.hp, 0, max);
+}
+
+
+const score = landed.own - landed.opponent + c.mark.downWeight * (downs.opponent - downs.own);
+const winner = Math.abs(score) < c.mark.evenMargin ? 'even' : score > 0 ? 'own' : 'opponent';
+A.lostLast = winner === 'opponent';
+B.lostLast = winner === 'own';
+
+
+if (winner !== 'even') {
+const w = winner === 'own' ? A : B;
+w.roundsWon += 1;
+w.mt += c.mental.roundWin;
+other(w).mt += c.mental.roundLose;
+}
+for (const s of sides) {
+if (s.hp < c.mental.lowHp) s.mt += c.mental.lowHpDrop;
+s.mt = clamp(s.mt, 0, max);
+s.landedTotal += landed[s.tag];
+}
+
+
+const happen = { down: [], skill: [], gassed: [] };
+for (const s of sides) {
+if (downs[s.tag]) happen.down.push({ key: 'down', side: s.tag });
+for (const k of used[s.tag]) happen.skill.push({ key: 'skill', side: s.tag, skill: k });
+
+if (!s.gassed && Math.round(s.st) < c.gassedBelow) {
+s.gassed = true;
+happen.gassed.push({ key: 'gassed', side: s.tag });
+}
+}
+const happenings = [];
+for (const k of c.happeningOrder) for (const h of happen[k] || []) happenings.push(h);
+
+const row = { round: r, own: null, opponent: null, winner, happenings };
+for (const s of sides) {
+row[s.tag] = {
+punches: punches[s.tag],
+landed: landed[s.tag],
+down: downs[s.tag],
+hp: Math.round(s.hp),
+stamina: Math.round(s.st),
+mental: Math.round(s.mt),
+};
+}
+
+if (finish) row[finish.ownLost ? 'own' : 'opponent'].hp = 0;
+rows.push(row);
+
+
+if (!finish && r < rounds) {
+for (const s of sides) s.st = clamp(s.st + c.stamina.recoverBase + ((s.ab.recovery || 0) - 50) * c.stamina.recoverPerAbility, 0, max);
+}
+}
+
+let key;
+if (finish) {
+key = finish.how + (finish.ownLost ? 'Loss' : 'Win');
+} else if (A.roundsWon !== B.roundsWon) {
+key = A.roundsWon > B.roundsWon ? 'decisionWin' : 'decisionLoss';
+} else if (A.downs !== B.downs) {
+key = A.downs < B.downs ? 'decisionWin' : 'decisionLoss';
+} else if (Math.abs(A.landedTotal - B.landedTotal) >= c.decision.landedMargin) {
+key = A.landedTotal > B.landedTotal ? 'decisionWin' : 'decisionLoss';
+} else {
+key = 'draw';
+}
+return {
+key,
+won: /Win$/.test(key),
+lost: /Loss$/.test(key),
+finishRound: finish ? finish.round : rounds,
+rows,
+gauges,
+roundsWon: { own: A.roundsWon, opponent: B.roundsWon },
+downs: { own: A.downs, opponent: B.downs },
+landed: { own: A.landedTotal, opponent: B.landedTotal },
+uses: { own: A.uses, opponent: B.uses },
+};
+};
+
+Dopa.bout = bout;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/bout.js
 </script>
 <script>
 /* ---- src/engine/injury.js ---- */
@@ -4602,7 +5018,7 @@ big: !!kind.big,
 opponentStyle: opponent.style,
 });
 
-events.push({
+const started = {
 type: 'fightStarted',
 kind: kindKey,
 label: kind.label,
@@ -4617,22 +5033,32 @@ strength: strengthLabel(own.value - opponent.power),
 
 stakes: u().clone(stakes),
 big: Dopa.outlook.isBig(stakes),
+};
+events.push(started);
+
+
+
+const brng = Dopa.rng.create(rng.int(config.fight.boutSeedRange));
+const oppAbilities = Dopa.bout.opponentAbilities(brng, opponent.power, opponent.style, kind.rounds);
+const outcome = Dopa.bout.run(brng, {
+rounds: kind.rounds,
+weightClass: st.boxer.weightClass,
+own: {
+power: own.value,
+abilities: st.abilities,
+
+skills: st.boxer.skills || [],
+perks: st.perks,
+adviceRisk: stakes.some((x) => x.key === 'adviceRisk'),
+},
+
+opponent: { power: opponent.power, abilities: oppAbilities, skills: [], perks: [] },
 });
 
-const outcome = Dopa.fight.resolve(rng, {
-own: own.value,
-opponentPower: opponent.power,
-abilities: st.abilities,
-weightClass: st.boxer.weightClass,
-perks: st.perks,
-rounds: kind.rounds,
-});
-const log = Dopa.fight.roundLog(
-rng,
-{ abilities: st.abilities, opponentPower: opponent.power, rounds: kind.rounds },
-outcome
-);
-for (const row of log) events.push({ type: 'fightRound', round: row.round, own: row.own, opponent: row.opponent });
+started.gauges = outcome.gauges;
+for (const row of outcome.rows) {
+events.push({ type: 'fightRound', round: row.round, own: row.own, opponent: row.opponent, winner: row.winner, happenings: row.happenings });
+}
 
 const resultDef = Dopa.fight.result(outcome.key);
 const c = st.career;
@@ -5703,8 +6129,17 @@ zeroReels: reel.zeroReels,
 atCeilingReels: reel.atCeilingReels,
 hugeReels: reel.hugeReels,
 hugeUnder1: reel.hugeUnder1,
+
+results: resultCounts(st.history.fights),
 };
 };
+
+function resultCounts(fights) {
+const out = {};
+for (const r of Dopa.config.fight.results) out[r.key] = 0;
+for (const f of fights || []) if (out[f.result] !== undefined) out[f.result] += 1;
+return out;
+}
 
 
 function shown(abilities) {

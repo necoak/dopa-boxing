@@ -149,8 +149,17 @@
       atCeilingReels: reel.atCeilingReels,
       hugeReels: reel.hugeReels,
       hugeUnder1: reel.hugeUnder1,
+      // M6 の T-604a で足した：プロの試合の決着の数（config.fight.results のキーごと。KO・TKO・判定・引き分けの割合の参考の行）
+      results: resultCounts(st.history.fights),
     };
   };
+
+  function resultCounts(fights) {
+    const out = {};
+    for (const r of Dopa.config.fight.results) out[r.key] = 0;
+    for (const f of fights || []) if (out[f.result] !== undefined) out[f.result] += 1;
+    return out;
+  }
 
   // 能力の写し（画面と同じ切り捨て）
   function shown(abilities) {

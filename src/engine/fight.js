@@ -178,79 +178,8 @@
     };
   };
 
-  // KO の確率（企画書「勝敗の決め方」4）
-  fight.koChance = function (attackPower, defendToughness, weightClassKey, perks, forLoss) {
-    const cfg = Dopa.config.fight.ko;
-    const wc = Dopa.weight.get(weightClassKey);
-    const has = (k) => (perks || []).indexOf(k) >= 0;
-    let p = Dopa.util.clamp(cfg.base + (attackPower - defendToughness) * cfg.perDiff, cfg.min, cfg.max);
-    p *= wc.koRate;
-    if (forLoss) {
-      if (has('ironChin')) p *= Dopa.util.find(Dopa.config.perks.rare, 'ironChin').effect.koLossRate;
-      if (has('wildSwing')) p *= Dopa.util.find(Dopa.config.perks.minus, 'wildSwing').effect.koLossRate;
-    } else {
-      if (has('oneShot')) p *= Dopa.util.find(Dopa.config.perks.rare, 'oneShot').effect.koWinRate;
-      if (has('wildSwing')) p *= Dopa.util.find(Dopa.config.perks.minus, 'wildSwing').effect.koWinRate;
-    }
-    return Dopa.util.clamp(p, 0, 1);
-  };
-
-  // 勝敗と決着（企画書「勝敗の決め方」）
-  // ctx: { own, opponentPower, abilities, weightClass, perks, rounds }
-  fight.resolve = function (rng, ctx) {
-    const cfg = Dopa.config.fight;
-    const diff = ctx.own - ctx.opponentPower;
-
-    // 引き分けは、差が小さく判定決着になったときに数%
-    if (Math.abs(diff) <= cfg.drawDiffWindow && rng.chance(cfg.drawRate)) {
-      return { key: 'draw', diff, finishRound: ctx.rounds, won: false, lost: false };
-    }
-
-    const won = rng.chance(Dopa.util.logistic(diff, cfg.logisticScale));
-    if (won) {
-      const p = fight.koChance(ctx.abilities.power, ctx.opponentPower, ctx.weightClass, ctx.perks, false);
-      if (rng.chance(p)) {
-        const tko = rng.chance(cfg.ko.tkoShare);
-        return { key: tko ? 'tkoWin' : 'koWin', diff, finishRound: rng.between(1, ctx.rounds), won: true, lost: false };
-      }
-      return { key: 'decisionWin', diff, finishRound: ctx.rounds, won: true, lost: false };
-    }
-    const p = fight.koChance(ctx.opponentPower, ctx.abilities.toughness, ctx.weightClass, ctx.perks, true);
-    if (rng.chance(p)) {
-      const tko = rng.chance(cfg.ko.tkoShare);
-      return { key: tko ? 'tkoLoss' : 'koLoss', diff, finishRound: rng.between(1, ctx.rounds), won: false, lost: true };
-    }
-    return { key: 'decisionLoss', diff, finishRound: ctx.rounds, won: false, lost: true };
-  };
-
-  // ラウンドごとの見せ方（勝敗には効かない。画面に出す数字を作るだけ）
-  fight.roundLog = function (rng, ctx, outcome) {
-    const show = Dopa.config.fight.roundShow;
-    const rounds = Math.min(outcome.finishRound, ctx.rounds);
-    const log = [];
-    const ownPunchBase = show.punchesBase + ctx.abilities.speed * show.punchesPerSpeed;
-    const landRate = Dopa.util.clamp(show.landedBase + ctx.abilities.technique * show.landedPerTechnique, 0.05, 0.6);
-    const takenRate = Dopa.util.clamp(show.takenBase + ctx.abilities.defense * show.takenPerDefense, 0.04, 0.6);
-    const oppPunchBase = show.punchesBase + ctx.opponentPower * show.punchesPerSpeed;
-    for (let r = 1; r <= rounds; r += 1) {
-      const last = r === rounds;
-      const ownPunches = Math.max(1, Math.round(ownPunchBase + rng.between(-show.punchJitter, show.punchJitter)));
-      const oppPunches = Math.max(1, Math.round(oppPunchBase + rng.between(-show.punchJitter, show.punchJitter)));
-      const downRate = Dopa.util.clamp(Math.abs(outcome.diff) * show.downRatePerDiff, 0, show.downRateMax);
-      let ownDown = 0;
-      let oppDown = 0;
-      if (last && (outcome.key === 'koWin' || outcome.key === 'tkoWin')) oppDown = 1;
-      else if (last && (outcome.key === 'koLoss' || outcome.key === 'tkoLoss')) ownDown = 1;
-      else if (outcome.diff > 0 && rng.chance(downRate)) oppDown = 1;
-      else if (outcome.diff < 0 && rng.chance(downRate)) ownDown = 1;
-      log.push({
-        round: r,
-        own: { punches: ownPunches, landed: Math.round(ownPunches * landRate), down: ownDown },
-        opponent: { punches: oppPunches, landed: Math.round(oppPunches * takenRate), down: oppDown },
-      });
-    }
-    return log;
-  };
+  // 勝敗と決着、ラウンドごとの中身は Dopa.bout（src/engine/bout.js。M6 の T-604a）。
+  // 前の fight.resolve・roundLog・koChance（勝敗をロジスティックで決め、ラウンドは見せ方だけ）は消した
 
   // アマのトーナメント（企画書「アマ（高校）の大会」）。
   // 各回戦の相手に勝つたびに段が上がる。段 = 勝った回戦の数（0〜4）

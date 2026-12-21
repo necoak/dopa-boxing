@@ -589,51 +589,8 @@ test('勝率は試合力の差で決まり、差0で50%、+5で約85%', () => {
   assert.ok(Math.abs(p(-5) - 0.15) < 0.02, '-5: ' + p(-5));
 });
 
-test('resolve は、強いほど勝ち、弱いほど負ける', () => {
-  const count = (own, opp) => {
-    let wins = 0;
-    for (let seed = 1; seed <= 2000; seed += 1) {
-      const out = Dopa.fight.resolve(Dopa.rng.create(seed), {
-        own,
-        opponentPower: opp,
-        abilities: flatAbilities(own),
-        weightClass: 'feather',
-        perks: [],
-        rounds: 10,
-      });
-      if (out.won) wins += 1;
-    }
-    return wins / 2000;
-  };
-  assert.ok(count(70, 50) > 0.95, '圧倒的な差で勝てていない');
-  assert.ok(count(50, 70) < 0.05, '圧倒的な差で負けていない');
-  assert.ok(Math.abs(count(60, 60) - 0.5) < 0.08, '互角で五分にならない');
-});
-
-test('KO の確率は階級の koRate と特殊能力で変わる', () => {
-  const p = (key, perks, forLoss) => Dopa.fight.koChance(80, 40, key, perks, forLoss);
-  assert.ok(p('middle', [], false) > p('minimum', [], false), '重い階級ほどKOが出やすくなっていない');
-  assert.ok(p('feather', ['oneShot'], false) > p('feather', [], false), '一発屋が効いていない');
-  assert.ok(p('feather', ['ironChin'], true) < p('feather', [], true), '鉄の顎が効いていない');
-  assert.ok(p('feather', ['wildSwing'], true) > p('feather', [], true), '大振りが効いていない');
-});
-
-test('結果は必ず config の7つのどれかになり、勝ち負け引き分けのどれか1つ', () => {
-  const keys = config.fight.results.map((r) => r.key);
-  for (let seed = 1; seed <= 1500; seed += 1) {
-    const out = Dopa.fight.resolve(Dopa.rng.create(seed), {
-      own: 60,
-      opponentPower: 60,
-      abilities: flatAbilities(60),
-      weightClass: 'feather',
-      perks: [],
-      rounds: 10,
-    });
-    assert.ok(keys.indexOf(out.key) >= 0, '知らない結果: ' + out.key);
-    assert.ok(!(out.won && out.lost), '勝ちと負けが同時に立っている');
-    assert.ok(out.finishRound >= 1 && out.finishRound <= 10, 'ラウンドが範囲外: ' + out.finishRound);
-  }
-});
+// 勝敗と決着（前の fight.resolve・koChance）のテストは、M6 の T-604a で tests/engine/bout.test.js に移した
+// （強いほど勝つ・結果は7つのどれか・階級の koRate と特殊能力がダウンの起きやすさにかかる、ほか）
 
 test('アマのトーナメントは、強いほど上の段まで勝ち上がる', () => {
   const avg = (own) => {
