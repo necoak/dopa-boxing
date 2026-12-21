@@ -387,10 +387,14 @@ test('モードは通常と接待の2つで、接待ほど当たりやすく、�
   assert.ok(m.normal.ceilingOffset > m.veryEasy.ceilingOffset);
   // 相手は接待ほど弱く（試合の種類ごと。M6 の T-604b。一律の opponentOffset は消した）、怪我も少ない
   for (const x of config.modes) assert.ok(!('opponentOffset' in x), x.key + ' に opponentOffset が残っている');
-  for (const k of ['rankingBout', 'titleDomestic', 'titlePacific', 'titleWorld', 'defense']) {
-    assert.strictEqual(m.normal.opponentOffsetByKind[k], 0, '通常の ' + k);
-    assert.ok(m.veryEasy.opponentOffsetByKind[k] < 0, '接待の ' + k);
+  // 回10b（D-149 (4)(5)）で接待のランキング戦・防衛戦は 0 にし（ランキング戦は釣り合う相手を入れた）、4回戦・6回戦に補正を足した。
+  // 接待の補正は どの種類も 0 以下、王座戦と4回戦・6回戦は 0 より小さい。通常はどの種類も 0
+  for (const kind of config.fight.kinds) {
+    const k = kind.key;
+    assert.strictEqual(m.normal.opponentOffsetByKind[k] || 0, 0, '通常の ' + k);
+    assert.ok((m.veryEasy.opponentOffsetByKind[k] || 0) <= 0, '接待の ' + k);
   }
+  for (const k of ['c4', 'b6', 'titleDomestic', 'titlePacific', 'titleWorld']) assert.ok(m.veryEasy.opponentOffsetByKind[k] < 0, '接待の ' + k);
   assert.ok(m.normal.injuryRate > m.veryEasy.injuryRate);
   // 接待は重傷が出ない（ユーザーの決定、2026-12-08。前の超接待のもの）
   assert.strictEqual(m.normal.severeInjury, true);

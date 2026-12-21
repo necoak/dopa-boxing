@@ -164,6 +164,13 @@
     }).value;
   };
 
+  // 下馬評に足す技の分（D-149 (2)。M6 の回10b）：持っている必殺技の数 × config.fight.oddsPerSkill。乱数を引かない
+  outlook.oddsSkillBonus = function (st) {
+    const per = cfg().fight.oddsPerSkill || 0;
+    if (!per) return 0;
+    return Dopa.skill.keysOf(st).length * per;
+  };
+
   // 対戦カード（docs/api.md 7節 E43・E44）。プロの期で、前の期の終わりに相手が決まっている（state.nextBout）ときだけ。
   // ownPower を渡せばそれを自分の試合力にする（fightStarted が本番の値を渡す）。渡さなければ練習の前の値（ゾーンなし）。
   // stakes はその試合に懸かるもの（E37）
@@ -173,7 +180,8 @@
     if (!nb) return null;
     const kindKey = Dopa.career.fightKindFor(st);
     const own = ownPower === undefined ? outlook.cardOwnPower(st, kindKey, nb.style, false) : ownPower;
-    const odds = outlook.oddsOfDiff(own - nb.power);
+    // 下馬評だけ、自分の試合力に技の数 × config.fight.oddsPerSkill を足す（D-149 (2)）。own（カードの戦力の数）は変えない
+    const odds = outlook.oddsOfDiff(own + outlook.oddsSkillBonus(st) - nb.power);
     const ownSide = { power: Math.round(own), bars: outlook.bars(st.abilities) };
     const oppSide = { power: Math.round(nb.power), bars: outlook.bars(nb.abilities) };
     const commentary = outlook.commentary(st, { kindKey, stakes: stakes || [], odds, own: ownSide, opponent: oppSide, opponentStyle: nb.style, opponentAbilities: nb.abilities });
@@ -386,7 +394,7 @@
     const conds = u().keyed(config.career.advice.conditions);
     const age = Dopa.career.ageOf(st.term);
     const out = [];
-    if (c.lossStreak + 1 >= conds.losingStreak.streak) {
+    if (c.lossStreak + 1 >= mode.adviceLosingStreak) { // 連敗の数はモードごと（D-149 (4)）
       const base = config.career.adviceEvaluationBase[Dopa.career.stageOf(st)];
       const record = Object.assign({}, c.record, { l: c.record.l + 1 });
       const probe = { abilities: st.abilities, career: Object.assign({}, c, { record, streak: 0 }), gym: st.gym, perks: st.perks };

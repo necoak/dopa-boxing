@@ -223,7 +223,9 @@ test('勧告を断ったことは state.career.skillEvents に控え、次のプ
       assert.deepStrictEqual(plain(s.out.state.career.skillEvents), ['refused']);
       noted += 1;
     }
-    if (s.action.type === 'spin' && s.before.career && s.before.career.skillEvents && s.out.state.career) {
+    // その期の途中で引退した手（ドクターストップ。期の終わりの抽選がない）は数えない。上の「控える」側の ending と同じ。
+    // 回10b の値で、勧告を断った次の期にドクターストップになるシード（通常の29）が初めて出た
+    if (s.action.type === 'spin' && s.before.career && s.before.career.skillEvents && s.out.state.career && !s.out.state.ending) {
       assert.ok(!('skillEvents' in s.out.state.career) || s.out.events.some((e) => e.type === 'adviceRefused'), J(s.out.state.career.skillEvents));
       cleared += 1;
     }

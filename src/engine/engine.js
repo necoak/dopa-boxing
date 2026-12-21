@@ -220,6 +220,9 @@
       gymRank: st.gym.rank,
       shift: st.boxer.shift,
       mode: modeOf(st),
+      // 釣り合う相手（D-149 (1)。M6 の回10b）：相手を決める時点（前の期の終わり）の自分の試合力。ゾーン・相性なし。
+      // 重みのある種類（ランキング戦）のときだけ計算する（乱数は引かない）
+      ownPower: Dopa.fight.matchedOpponent(kindKey) ? Dopa.outlook.cardOwnPower(st, kindKey, null, false) : undefined,
     });
     const abilities = Dopa.bout.opponentAbilities(r, opp.power, opp.style, kind.rounds);
     st.nextBout = {

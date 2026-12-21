@@ -239,16 +239,26 @@ test('あふれ：天井までの残りがいちばん大きい能力へ、素�
       const tied = sorted.length > 1 && sorted[0].room - sorted[1].room < 0.1;
       if (!tied) assert.strictEqual(e.overflow.to, sorted[0].k, s.mode + ':' + s.seed + ' ' + J(rooms));
       const to = e.overflow.to;
-      const halve = !ignoreHalf && cur[to] >= config.halfGrowthAt;
-      if (halve) halvedSeen += 1;
       const tier = config.reel.tiers.find((t) => t.key === e.tier);
-      const unit = detail.parts.total * config.ceilings.overflowRate * (halve ? config.halfGrowthRate : 1);
       const reachedCap = Math.abs(cur[to] + e.overflow.amount - Dopa.boxer.ceilingOf(probe, to)) < EPS;
       // amount は小数2桁に丸めてあるので、素の伸びに戻すと ±0.005/unit ずれうる
-      const raw = e.overflow.amount / unit;
-      const slack = 0.0051 / unit + 1e-6;
-      if (!reachedCap) assert.ok(raw > tier.growth[0] - slack && raw < tier.growth[1] + slack, s.mode + ':' + s.seed + ' 量 ' + raw + ' ' + e.tier);
-      else assert.ok(raw < tier.growth[1] + slack);
+      const fits = (halve) => {
+        const unit = detail.parts.total * config.ceilings.overflowRate * (halve ? config.halfGrowthRate : 1);
+        const raw = e.overflow.amount / unit;
+        const slack = 0.0051 / unit + 1e-6;
+        return { raw, ok: reachedCap ? raw < tier.growth[1] + slack : raw > tier.growth[0] - slack && raw < tier.growth[1] + slack };
+      };
+      // cur は丸めた growth から戻した値なので、80 との差が EPS 以下のときは半減かどうかを決められない（上の tied と同じ扱い）。
+      // そのときは半減する・しないのどちらかに合えばよく、halvedSeen には数えない（回10b の値で、cur が 79.99 のシードが出た）
+      const nearHalf = !ignoreHalf && Math.abs(cur[to] - config.halfGrowthAt) <= EPS;
+      if (nearHalf) {
+        assert.ok(fits(true).ok || fits(false).ok, s.mode + ':' + s.seed + ' 量 ' + fits(false).raw + ' ' + e.tier + '（80の近く）');
+      } else {
+        const halve = !ignoreHalf && cur[to] >= config.halfGrowthAt;
+        if (halve) halvedSeen += 1;
+        const f = fits(halve);
+        assert.ok(f.ok, s.mode + ':' + s.seed + ' 量 ' + f.raw + ' ' + e.tier);
+      }
       cur[to] += e.overflow.amount;
       seen += 1;
     }

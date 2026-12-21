@@ -92,7 +92,7 @@
   // 相手の試合力から、ゆらぎ（config.fight.opponentJitter）だけを除いたもの。乱数を引かない。
   // 本番の試合（opponentPower）と、王座を獲ったあとの選択に出す勝率の目安（T-202 の E1）が
   // 同じ式を使うように分けた。ゆらぎは opponentPower が最後に1回だけ引く（引く順は分ける前と同じ）
-  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound }
+  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound, ownPower }
   fight.opponentBasePower = function (ctx) {
     const config = Dopa.config;
     const kind = fight.kind(ctx.kindKey);
@@ -152,6 +152,17 @@
       value += modeOff;
       parts.mode = modeOff;
     }
+    // 釣り合う相手（企画書8節「相手の決め方」。D-149 (1)。M6 の回10b）：ここまでの値（ゆらぎを足す前）に
+    // weight ×（自分の試合力 ＋ bias − ここまでの値）を足す。ctx.ownPower（前の期の終わりの Dopa.outlook.cardOwnPower）が
+    // あるときだけ。乱数は引かない。重みは試合の種類ごと（config.fight.matchedOpponentByKind。ランキング戦だけ）
+    const mm = fight.matchedOpponent(ctx.kindKey);
+    if (mm && typeof ctx.ownPower === 'number') {
+      const add = mm.weight * (ctx.ownPower + mm.bias - value);
+      if (add) {
+        value += add;
+        parts.match = Dopa.util.round(add, 2);
+      }
+    }
     return { value, parts };
   };
 
@@ -165,8 +176,16 @@
     return table[kindKey] || 0;
   };
 
+  // 釣り合う相手の行（config.fight.matchedOpponentByKind。D-149 (1)）。表にない種類・重み0は null
+  fight.matchedOpponent = function (kindKey) {
+    const table = Dopa.config.fight.matchedOpponentByKind;
+    const row = table && table[kindKey];
+    if (!row || !row.weight) return null;
+    return { weight: row.weight, bias: row.bias || 0 };
+  };
+
   // 相手の試合力（企画書「勝敗の決め方」2）＝ ゆらぎを除いた試合力 ＋ ゆらぎ
-  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound }
+  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound, ownPower }
   fight.opponentPower = function (rng, ctx) {
     const config = Dopa.config;
     const base = fight.opponentBasePower(ctx);

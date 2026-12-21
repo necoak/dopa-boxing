@@ -298,7 +298,7 @@ check(
 );
 
 // I10（M6。D-144 (4)）：世界王座。主＝接待のオールA以上（山が7つとも70以上）の世界35%以上。
-// 従＝接待の全体12〜25%・通常2〜5%。釣り合い＝接待の山の試合力の5分位で世界の率が単調に増え、下位2つ（下位4割）は10%以下。
+// 従＝接待の全体12〜25%・通常2〜5%。釣り合い＝接待の山の試合力の5分位で世界の率が単調に増え、下位4割（下位2つをまとめた率）は10%以下（D-149 (3)）。
 // 測り方は先輩なし・返上して上へ・勧告は受ける・必殺技あり（M6 の T-605 で入った。必殺技なしは参考の行に同じシードで出す）
 const allA = (r) => config.abilityKeys.every((k) => r.peakAbilities[k] >= 70);
 // I10 の数を、接待と通常の「返上して上へ」の集合から作る（参考の行の「再起戦を切ったとき」も同じ作り。M6 の T-604b）
@@ -313,16 +313,20 @@ function i10Of(veRows, nRows) {
     return sel.length ? sel.filter((r) => r.worldTitle).length / sel.length : 0;
   });
   const monotone = quint.every((v, i) => i === 0 || v >= quint[i - 1]);
-  const lowTwo = quint[0] <= 0.1 && quint[1] <= 0.1;
+  // 下位4割は、5分位の下位2つをまとめた率で読む（企画書16節の文言どおり。D-149 (3)。M6 の回10b で
+  // 「下位2つがそれぞれ10%以下」から改めた。それぞれの率は5分位の表示に残す）
+  const lowSel = byPower.slice(0, Math.floor((byPower.length * 2) / 5));
+  const lowRate = lowSel.length ? lowSel.filter((r) => r.worldTitle).length / lowSel.length : 0;
+  const lowTwo = lowRate <= 0.1;
   const text =
     '接待オールA以上 ' + pct(veAllAWorld) + '（n=' + veAllA.length + '）/ 接待 ' + pct(veWorld) + ' / 通常 ' + pct(nWorld) +
-    ' / 5分位 ' + quint.map((v) => (v * 100).toFixed(0)).join('/') + '%（単調 ' + monotone + '、下位2つ10%以下 ' + lowTwo + '）';
-  return { veAllA, veAllAWorld, veWorld, nWorld, quint, monotone, lowTwo, text };
+    ' / 5分位 ' + quint.map((v) => (v * 100).toFixed(0)).join('/') + '%（単調 ' + monotone + '、下位4割 ' + pct(lowRate) + ' 10%以下 ' + lowTwo + '）';
+  return { veAllA, veAllAWorld, veWorld, nWorld, quint, monotone, lowRate, lowTwo, text };
 }
 const { veAllA, veAllAWorld, veWorld, nWorld, monotone, lowTwo } = i10Of(sets.veryEasyUp, sets.normalUp);
 const i10Label = '世界王座：接待のオールA以上・全体・通常・山の試合力の5分位（必殺技あり）';
 const i10Actual = i10Of(sets.veryEasyUp, sets.normalUp).text;
-const i10Target = 'オールA以上35%以上、接待12〜25%、通常2〜5%、5分位が単調で下位2つ10%以下';
+const i10Target = 'オールA以上35%以上、接待12〜25%、通常2〜5%、5分位が単調で下位4割（下位2つをまとめた率）10%以下';
 if (veAllA.length >= 30) {
   check('I10', i10Label, veAllAWorld >= 0.35 && veWorld >= 0.12 && veWorld <= 0.25 && nWorld >= 0.02 && nWorld <= 0.05 && monotone && lowTwo, i10Actual, i10Target);
 } else {

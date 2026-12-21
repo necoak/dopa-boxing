@@ -620,6 +620,24 @@ defenseOpponentPerCount: 1.5,
 
 
 
+
+matchedOpponentByKind: {
+c4: { weight: 0, bias: 0 },
+b6: { weight: 0, bias: 0 },
+a10: { weight: 0, bias: 0 },
+rankingBout: { weight: 0.8, bias: 0 },
+titleDomestic: { weight: 0, bias: 0 },
+titlePacific: { weight: 0, bias: 0 },
+titleWorld: { weight: 0, bias: 0 },
+defense: { weight: 0, bias: 0 },
+},
+
+
+oddsPerSkill: 0.5,
+
+
+
+
 strengthBands: [
 { key: 'clear', label: '圧倒的に有利', fromTenths: 9 },
 { key: 'favored', label: '有利', fromTenths: 7 },
@@ -968,8 +986,9 @@ ranking: {
 entryPosition: 10,
 top: 1,
 challengeFrom: 3,
-challengeRate: 0.25,
-challengeRateAtTop: 0.5,
+
+challengeRate: 0.4,
+challengeRateAtTop: 0.7,
 
 
 opponentPerStep: 0.8,
@@ -1009,6 +1028,8 @@ honorableRetire: { minAge: 28, minDefenses: 3 },
 advice: {
 maxRefusals: 3,
 conditions: [
+
+
 
 { key: 'losingStreak', note: '2連敗以上で、その級で通用する力が見えない', streak: 2 },
 
@@ -1120,6 +1141,9 @@ proTestTotal: 28,
 declineStartAge: 26,
 adviceAgeOffset: 0,
 adviceNoWinTerms: 2,
+
+
+adviceLosingStreak: 2,
 geniusRate: 0.02,
 geniusBonus: 10,
 geniusHugeMultiplier: 1.5,
@@ -1136,13 +1160,18 @@ ceilingOffset: -4,
 ceilingGenius: 0,
 
 
-opponentOffsetByKind: { rankingBout: -4, titleDomestic: -12, titlePacific: -6, titleWorld: -4, defense: -4 },
+
+
+opponentOffsetByKind: { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -12, titlePacific: -6, titleWorld: -2, defense: 0 },
 injuryRate: 0.5,
 severeInjury: false,
 proTestTotal: 20,
 declineStartAge: 30,
 adviceAgeOffset: 4,
 adviceNoWinTerms: 4,
+
+
+adviceLosingStreak: 2,
 geniusRate: 0.20,
 geniusBonus: 5,
 geniusHugeMultiplier: 1.2,
@@ -2413,6 +2442,17 @@ if (modeOff) {
 value += modeOff;
 parts.mode = modeOff;
 }
+
+
+
+const mm = fight.matchedOpponent(ctx.kindKey);
+if (mm && typeof ctx.ownPower === 'number') {
+const add = mm.weight * (ctx.ownPower + mm.bias - value);
+if (add) {
+value += add;
+parts.match = Dopa.util.round(add, 2);
+}
+}
 return { value, parts };
 };
 
@@ -2424,6 +2464,14 @@ const def = typeof mode === 'string' ? Dopa.util.find(Dopa.config.modes, Dopa.ut
 const table = def && def.opponentOffsetByKind;
 if (!table) return 0;
 return table[kindKey] || 0;
+};
+
+
+fight.matchedOpponent = function (kindKey) {
+const table = Dopa.config.fight.matchedOpponentByKind;
+const row = table && table[kindKey];
+if (!row || !row.weight) return null;
+return { weight: row.weight, bias: row.bias || 0 };
 };
 
 
@@ -3620,7 +3668,7 @@ const age = career.ageOf(st.term);
 const out = [];
 
 const base = Dopa.config.career.adviceEvaluationBase[career.stageOf(st)];
-if (st.career.lossStreak >= conds.losingStreak.streak && career.evaluation(st) < base) out.push('losingStreak');
+if (st.career.lossStreak >= mode.adviceLosingStreak && career.evaluation(st) < base) out.push('losingStreak');
 if (age >= conds.noWin.age + mode.adviceAgeOffset && st.career.noWinTerms >= mode.adviceNoWinTerms) out.push('noWin');
 if (age >= conds.oldNoTitle.age + mode.adviceAgeOffset) out.push('oldNoTitle');
 if (st.peakTotal - Dopa.util.total(st.abilities) >= conds.declined.dropFromPeak) out.push('declined');
@@ -4148,6 +4196,13 @@ opponentStyle,
 };
 
 
+outlook.oddsSkillBonus = function (st) {
+const per = cfg().fight.oddsPerSkill || 0;
+if (!per) return 0;
+return Dopa.skill.keysOf(st).length * per;
+};
+
+
 
 
 outlook.card = function (st, mode, stakes, ownPower) {
@@ -4156,7 +4211,8 @@ const nb = st.nextBout && st.nextBout.opponent;
 if (!nb) return null;
 const kindKey = Dopa.career.fightKindFor(st);
 const own = ownPower === undefined ? outlook.cardOwnPower(st, kindKey, nb.style, false) : ownPower;
-const odds = outlook.oddsOfDiff(own - nb.power);
+
+const odds = outlook.oddsOfDiff(own + outlook.oddsSkillBonus(st) - nb.power);
 const ownSide = { power: Math.round(own), bars: outlook.bars(st.abilities) };
 const oppSide = { power: Math.round(nb.power), bars: outlook.bars(nb.abilities) };
 const commentary = outlook.commentary(st, { kindKey, stakes: stakes || [], odds, own: ownSide, opponent: oppSide, opponentStyle: nb.style, opponentAbilities: nb.abilities });
@@ -4369,7 +4425,7 @@ if (!isPro(st) || c.title) return [];
 const conds = u().keyed(config.career.advice.conditions);
 const age = Dopa.career.ageOf(st.term);
 const out = [];
-if (c.lossStreak + 1 >= conds.losingStreak.streak) {
+if (c.lossStreak + 1 >= mode.adviceLosingStreak) {
 const base = config.career.adviceEvaluationBase[Dopa.career.stageOf(st)];
 const record = Object.assign({}, c.record, { l: c.record.l + 1 });
 const probe = { abilities: st.abilities, career: Object.assign({}, c, { record, streak: 0 }), gym: st.gym, perks: st.perks };
@@ -5042,6 +5098,9 @@ rankPos: st.career.rankPos,
 gymRank: st.gym.rank,
 shift: st.boxer.shift,
 mode: modeOf(st),
+
+
+ownPower: Dopa.fight.matchedOpponent(kindKey) ? Dopa.outlook.cardOwnPower(st, kindKey, null, false) : undefined,
 });
 const abilities = Dopa.bout.opponentAbilities(r, opp.power, opp.style, kind.rounds);
 st.nextBout = {

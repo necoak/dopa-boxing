@@ -526,6 +526,24 @@
       { key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true, opponentLabel: '指名挑戦者' },
     ],
     defenseOpponentPerCount: 1.5, // 防衛戦：相手の試合力に「通算の防衛回数 × 1.5」
+    // 釣り合う相手（企画書8節「相手の決め方」。D-149 (1)。M6 の回10b）。試合の種類のキー → { weight（重み）, bias（ずらし） }。
+    // ゆらぎを足す前の相手の試合力 B に weight ×（自分の試合力 ＋ bias − B）を足す。自分の試合力は相手を決める時点
+    // （前の期の終わり）の Dopa.outlook.cardOwnPower（ゾーン・相性なし）。乱数は引かない。表にない種類と weight 0 は足さない。
+    // ランキング戦だけ値を持つ（王座戦は今までどおり全部の差が効く。防衛戦は混ぜない＝0）。
+    // 企画書の「マッチメイク」はジムの倍率の名前なので、この口の名前には使わない
+    matchedOpponentByKind: {
+      c4: { weight: 0, bias: 0 },
+      b6: { weight: 0, bias: 0 },
+      a10: { weight: 0, bias: 0 },
+      rankingBout: { weight: 0.8, bias: 0 }, // 始めの値 重み0.8・ずらし0（D-149 (1)。合わせは回10c で 0.7〜0.85・0〜+1）
+      titleDomestic: { weight: 0, bias: 0 },
+      titlePacific: { weight: 0, bias: 0 },
+      titleWorld: { weight: 0, bias: 0 },
+      defense: { weight: 0, bias: 0 },
+    },
+    // 下馬評に技（企画書8節「試合の前の対戦カード」。D-149 (2)。M6 の回10b）：下馬評（対戦カードの odds）を出すときだけ、
+    // 自分の試合力に「持っている必殺技の数 × この値」を足す。カードに出す戦力の数と、試合を回す値は変えない
+    oddsPerSkill: 0.5, // 始めの値（D-149 (2)）
     // 相手の強さの見た目（企画書8節「試合の前の対戦カード」の下馬評の5語。D-144 (7)。docs/api.md 7節 M6-8。M6 の T-606）。
     // 下馬評の帯 tenths（勝率の目安 × 10 を四捨五入した 0〜10）が fromTenths 以上なら、その帯。上から順に見る。
     // キーは M2 からの5つのまま（画面が色を分ける：緑・薄い緑・灰・橙・赤）。M6 の T-606 で、言葉と切れ目を
@@ -878,8 +896,9 @@
       entryPosition: 10,
       top: 1,
       challengeFrom: 3, // 3位以内で王座挑戦の抽選に入る
-      challengeRate: 0.25, // ジムの matchmaking 倍率を掛ける
-      challengeRateAtTop: 0.5, // 1位のとき
+      // M6 の回10b で 0.25・0.5 から 0.4・0.7 にした（D-149 (5)。釣り合う相手を入れたぶん、I1・I2・I14 を戻すため）
+      challengeRate: 0.4, // ジムの matchmaking 倍率を掛ける
+      challengeRateAtTop: 0.7, // 1位のとき
       // 相手の試合力は、上位に行くほど強くなる（企画書「勝敗の決め方」の「ランキング」の項）
       // 10位で +1×perStep、1位で +10×perStep
       opponentPerStep: 0.8,
@@ -920,6 +939,8 @@
       maxRefusals: 3, // 3回断るとジムを離れて引退
       conditions: [
         // losingStreak の note は T-224 で、内部の点数（評価）の言葉を使わない言い方にした（docs/api.md 7節 E24。D-068 (1)）
+        // 連敗の数は M6 の回10b からモードごとの modes[].adviceLosingStreak で読む（D-149 (4)。noWin の terms と adviceNoWinTerms と同じ形）。
+        // streak は note の「2連敗」の元の値として残す
         { key: 'losingStreak', note: '2連敗以上で、その級で通用する力が見えない', streak: 2 },
         // 年齢は T-117 で 28→26、30→28 に下げた。28歳・30歳では1プレイが25スピンを超え、
         // I12（中央値16〜22）と I13（引退年齢の中央値26〜30）を外れる
@@ -1030,6 +1051,9 @@
       declineStartAge: 26,
       adviceAgeOffset: 0,
       adviceNoWinTerms: 2,
+      // 勧告の条件 losingStreak の連敗の数（企画書「トレーナーからの引退勧告」。D-149 (4)。M6 の回10b で口を足した。
+      // 前は career.advice.conditions の losingStreak.streak〔2〕を両モードで読んでいた）
+      adviceLosingStreak: 2,
       geniusRate: 0.02,
       geniusBonus: 10,
       geniusHugeMultiplier: 1.5,
@@ -1046,13 +1070,18 @@
       ceilingGenius: 0, // 接待の天才型は天井を上げない（企画書3節。T-601：+5 では I3 が不合格）
       // 相手の試合力の補正（試合の種類のキー → 値）。M6 の T-604b で一律の −12 から替えた（企画書14節。D-144 (4)(5)）。
       // 接待の下駄は上に行くほど小さく、世界の相手はどのモードでもほぼ同じ。最後の合わせは T-607
-      opponentOffsetByKind: { rankingBout: -4, titleDomestic: -12, titlePacific: -6, titleWorld: -4, defense: -4 },
+      // M6 の回10b で D-149 (3)(4)(5) の始めの値にした（前は rankingBout −4・titleWorld −4・defense −4、c4・b6 はなし）：
+      // 4回戦 −6・6回戦 −3（接待の20歳引退を減らす）、ランキング戦 0（釣り合う相手を入れた）、世界 −2、防衛 0
+      opponentOffsetByKind: { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -12, titlePacific: -6, titleWorld: -2, defense: 0 },
       injuryRate: 0.5,
       severeInjury: false, // 重傷（ドクターストップ）が出ない（ユーザーの指示、2026-12-08）
       proTestTotal: 20, // T-117 で 30 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）
       declineStartAge: 30,
       adviceAgeOffset: 4,
       adviceNoWinTerms: 4,
+      // 勧告の条件 losingStreak の連敗の数（D-149 (4)。M6 の回10b で口を足した。値の合わせは回10c：
+      // 接待の20歳以下の引退が5%を超えるか I2 が82%を割るなら3にしてよい）
+      adviceLosingStreak: 2,
       geniusRate: 0.20,
       geniusBonus: 5, // 中身は控えめ。画面では同じ「天才型」と表示する
       geniusHugeMultiplier: 1.2,

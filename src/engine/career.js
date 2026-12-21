@@ -202,7 +202,7 @@
     const out = [];
 
     const base = Dopa.config.career.adviceEvaluationBase[career.stageOf(st)];
-    if (st.career.lossStreak >= conds.losingStreak.streak && career.evaluation(st) < base) out.push('losingStreak');
+    if (st.career.lossStreak >= mode.adviceLosingStreak && career.evaluation(st) < base) out.push('losingStreak'); // 連敗の数はモードごと（D-149 (4)）
     if (age >= conds.noWin.age + mode.adviceAgeOffset && st.career.noWinTerms >= mode.adviceNoWinTerms) out.push('noWin');
     if (age >= conds.oldNoTitle.age + mode.adviceAgeOffset) out.push('oldNoTitle');
     if (st.peakTotal - Dopa.util.total(st.abilities) >= conds.declined.dropFromPeak) out.push('declined');

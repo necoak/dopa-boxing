@@ -139,9 +139,12 @@ test('E43・E44：戦力は試合力の四捨五入、下馬評は logistic(自�
         zoneActive: false, shift: s.before.boxer.shift, rounds: kind.rounds, big: !!kind.big, opponentStyle: nb.opponent.style,
       }).value;
       const card = s.view.nextFight.card;
+      // 回10b（D-149 (2)）：下馬評だけ、自分の試合力に技の数 × config.fight.oddsPerSkill を足す（戦力の数は足さない）。
+      // 技は期の終わりに覚えるので、この期の試合の技は練習の前の state と同じ
+      const skillAdd = Dopa.skill.keysOf(s.before).length * config.fight.oddsPerSkill;
       assert.strictEqual(card.own.power, Math.round(ownBefore));
       assert.strictEqual(card.opponent.power, Math.round(nb.opponent.power));
-      assert.deepStrictEqual(plain(card.odds), plain(Dopa.outlook.odds(Dopa.util.round(Dopa.util.logistic(ownBefore - nb.opponent.power, config.fight.logisticScale), 3))));
+      assert.deepStrictEqual(plain(card.odds), plain(Dopa.outlook.odds(Dopa.util.round(Dopa.util.logistic(ownBefore + skillAdd - nb.opponent.power, config.fight.logisticScale), 3))));
       // fightStarted：同じ手を回し直し、Dopa.bout.run に渡された両者の試合力を読む
       const started = s.events.find((e) => e.type === 'fightStarted');
       if (!started || started.kind === 'amateur') continue;
@@ -154,7 +157,7 @@ test('E43・E44：戦力は試合力の四捨五入、下馬評は logistic(自�
       Dopa.bout.run = run;
       assert.strictEqual(started.card.own.power, Math.round(seen.own));
       assert.strictEqual(started.card.opponent.power, Math.round(seen.opp));
-      assert.strictEqual(started.card.odds.chance, Dopa.util.round(Dopa.util.logistic(seen.own - seen.opp, config.fight.logisticScale), 3));
+      assert.strictEqual(started.card.odds.chance, Dopa.util.round(Dopa.util.logistic(seen.own + skillAdd - seen.opp, config.fight.logisticScale), 3));
       n += 1;
     }
   } finally {

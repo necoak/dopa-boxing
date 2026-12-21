@@ -574,13 +574,15 @@ test('防衛戦の相手は、通算の防衛回数のぶん強くなる', () =>
   assert.strictEqual(b.value - a.value, 10 * config.fight.defenseOpponentPerCount);
 });
 
-test('接待では大きい試合の相手が弱くなり、ふつうの試合は変わらない（補正は試合の種類ごと。M6 の T-604b）', () => {
+// 回10b（D-149 (4)）で接待の4回戦・6回戦にも補正を足したので、「変わらない試合」の例を表にない10回戦にした
+test('接待では大きい試合の相手が弱くなり、表にない試合（10回戦）は変わらない（補正は試合の種類ごと。M6 の T-604b・回10b）', () => {
   const big = (m) =>
     Dopa.fight.opponentPower(Dopa.rng.create(1), { kindKey: 'titleDomestic', weightClass: 'feather', mode: mode(m) });
-  const small = (m) => Dopa.fight.opponentPower(Dopa.rng.create(1), { kindKey: 'c4', weightClass: 'feather', mode: mode(m) });
+  const small = (m) => Dopa.fight.opponentPower(Dopa.rng.create(1), { kindKey: 'a10', weightClass: 'feather', mode: mode(m) });
   assert.strictEqual(big('veryEasy').parts.mode, mode('veryEasy').opponentOffsetByKind.titleDomestic);
   assert.ok(big('veryEasy').parts.mode < 0);
   assert.strictEqual(big('normal').parts.mode, undefined);
+  assert.strictEqual(mode('veryEasy').opponentOffsetByKind.a10, undefined);
   assert.strictEqual(small('veryEasy').parts.mode, undefined);
 });
 

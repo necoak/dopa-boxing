@@ -256,8 +256,9 @@ test('再起戦は config.career.comebackWins 0 で切れる（comebackLeft を�
   assert.strictEqual(Dopa.career.inComeback({ career: { comebackLeft: 1 } }), true);
 });
 
-test('モードの相手の補正は試合の種類ごと（Dopa.fight.modeOffset）：接待はランキング戦 −4／国内 −12／環太平洋 −6／世界 −4／防衛 −4、通常は0', () => {
-  const want = { rankingBout: -4, titleDomestic: -12, titlePacific: -6, titleWorld: -4, defense: -4 };
+// 回10b（D-149 (3)(4)(5)）で接待の値を 4回戦 −6・6回戦 −3・ランキング戦 0・世界 −2・防衛 0 にした（前は ランキング戦 −4・世界 −4・防衛 −4）
+test('モードの相手の補正は試合の種類ごと（Dopa.fight.modeOffset）：接待は4回戦 −6／6回戦 −3／ランキング戦 0／国内 −12／環太平洋 −6／世界 −2／防衛 0、通常は0', () => {
+  const want = { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -12, titlePacific: -6, titleWorld: -2, defense: 0 };
   const veryEasy = config.modes.find((m) => m.key === 'veryEasy');
   const normal = config.modes.find((m) => m.key === 'normal');
   for (const kind of config.fight.kinds) {
@@ -272,7 +273,7 @@ test('モードの相手の補正は試合の種類ごと（Dopa.fight.modeOffse
     const ctx = { kindKey: k, weightClass: 'feather', titleKey: 'pacific', defenses: 0, mode: veryEasy };
     const a = Dopa.fight.opponentBasePower(ctx);
     const b = Dopa.fight.opponentBasePower(Object.assign({}, ctx, { mode: normal }));
-    assert.strictEqual(a.parts.mode, want[k]);
+    assert.strictEqual(a.parts.mode, want[k] || undefined); // 0 の種類は内訳に mode の項を足さない
     assert.strictEqual(a.value - b.value, want[k]);
   }
 });
