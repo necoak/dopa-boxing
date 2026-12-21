@@ -212,6 +212,27 @@ test('(iii) KO・TKO の試合は、最後の fightRound に負けた側の down
   assert.ok(n >= 500, n);
 });
 
+// D-152 (1)（回11 の qa の所見 L1）：体力が 0 より大きく 0.5 未満のとき、行の hp を 0 と丸めて出していた（ゲージが0なのに試合が続く）。
+// 体力が残っていれば行の hp は1以上。0と出るのは KO・TKO の決着の行の負けた側だけ（勝った側は1以上）。
+// この集まり（通しプレイ 2モード×120シードと、直接の3000試合）には、直す前のエンジンで 0 と出た行がある（回11b で写しに当てて確かめた）
+test('行の hp：0と出るのは KO・TKO の決着の行の負けた側だけ。途中の行・判定の最後の行・勝った側は1以上（D-152 (1)）', () => {
+  let ones = 0;
+  for (const b of allBouts()) {
+    const ko = KO_KEYS.indexOf(b.key) >= 0;
+    const loser = /Win$/.test(b.key) ? 'opponent' : 'own';
+    b.rows.forEach((r, i) => {
+      const finishRow = ko && i === b.rows.length - 1;
+      for (const side of ['own', 'opponent']) {
+        if (finishRow && side === loser) continue;
+        assert.ok(r[side].hp >= 1, b.where + ' ' + r.round + 'R ' + side + ' の hp が ' + r[side].hp + '（決着の行の負けた側でない）');
+        if (r[side].hp === 1) ones += 1;
+      }
+    });
+  }
+  // 1 と出る行（体力が少しだけ残った行）が出ていること。出ていなければ、この集まりで上の検査が効いていない
+  assert.ok(ones > 0, '体力1の行が出ていない');
+});
+
 test('KO・TKO と判定の分け方：ダウン3つは TKO、KO は立てなかったダウンで、体力0でない（TKO は3つ目のダウンか体力0）', () => {
   for (const b of allBouts()) {
     const loser = /Win$/.test(b.key) ? 'opponent' : 'own';

@@ -269,6 +269,49 @@ test('あふれ：天井までの残りがいちばん大きい能力へ、素�
   assert.ok(halvedSeen > 0, '80以上へのあふれ（半減）が出ていない');
 });
 
+// D-152 (1)（回11 の qa の所見 L5）：あふれの量が小数2桁で0になるとき { to, amount: 0 } と出していた。いまは null（行き先なしと同じ）。
+// 出す値だけで、能力に足す値は変えない（量0の行き先の能力も、その手のあとの state は直す前と同じ）
+test('あふれ：出る overflow の量はいつも0より大きい。量が0になるときは null（D-152 (1)）', () => {
+  let flows = 0;
+  for (const s of collect()) {
+    for (const e of s.out.events) {
+      if (e.type !== 'reelStopped' || !e.overflow) continue;
+      flows += 1;
+      assert.ok(e.overflow.amount > 0, s.mode + ':' + s.seed + ' 量0のあふれ ' + J(e.overflow));
+      assert.ok(config.abilityKeys.indexOf(e.overflow.to) >= 0, J(e.overflow));
+    }
+  }
+  assert.ok(flows > 100, 'あふれが少ない: ' + flows);
+});
+
+test('あふれ：量が小数2桁で0になる形（行き先の残りが0.005未満）では overflow は null（能力に足す値は前と同じ。回11b の指紋の段で state が同じことを確かめた）', () => {
+  // 選手を作ったところから、パワーだけ天井の0.001手前、ほかは天井ちょうどにして、1期回す。
+  // パワーのリールが空振りでなければパワーは天井に届く。天井に着いていたリールのあふれは、残りが0.001のパワーへ回るか（量0）、
+  // パワーが天井に届いたあとなら行き先がない。どちらでも overflow は null。ここではパワーのリールが空振りの形（行き先はパワー、量0.001）を見る
+  let checked = 0;
+  for (let seed = 1; seed <= 40 && checked < 5; seed += 1) {
+    let st = Dopa.engine.create({ seed, mode: 'normal', saved: [] });
+    st = Dopa.engine.apply(st, { type: 'chooseMode', mode: 'normal' }).state;
+    st = Dopa.engine.apply(st, { type: 'createBoxer', name: 'あふれ' + seed, style: 'fighter' }).state;
+    while (st.phase !== 'term') {
+      const acts = Dopa.engine.actions(st).filter((a) => a.type !== 'back' && a.type !== 'quit');
+      st = Dopa.engine.apply(st, acts[0]).state;
+    }
+    const probe = JSON.parse(J(st));
+    for (const k of config.abilityKeys) probe.abilities[k] = Dopa.boxer.ceilingOf(probe, k);
+    probe.abilities.power -= 0.001;
+    const spin = Dopa.engine.actions(probe).find((a) => a.type === 'spin');
+    const out = Dopa.engine.apply(probe, spin);
+    const reels = out.events.filter((e) => e.type === 'reelStopped');
+    const powerReel = reels.find((e) => e.ability === 'power');
+    // パワーのリールが空振りで、ほかに当たった天井のリールがある形だけを見る（あふれの行き先がパワーで、量が0.001）
+    if (powerReel.tier !== 'none' || !reels.some((e) => e.atCeiling && e.tier !== 'none')) continue;
+    for (const e of reels) assert.strictEqual(e.overflow, null, 'seed=' + seed + ' ' + J(e));
+    checked += 1;
+  }
+  assert.ok(checked > 0, '量0のあふれの形が作れなかった');
+});
+
 test('あふれの量が view.abilities[].delta に入る（試合も怪我も劣化もない期で、delta は reelStopped の growth とあふれの和）', () => {
   let checked = 0;
   for (const s of collect()) {

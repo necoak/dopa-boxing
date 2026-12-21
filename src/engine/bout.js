@@ -370,7 +370,8 @@
           punches: punches[s.tag],
           landed: landed[s.tag],
           down: downs[s.tag],
-          hp: Math.round(s.hp),
+          // 体力が残っていれば1以上と出す（0と出るのは KO・TKO の決着の行の負けた側だけ。D-152 (1)）。出す値だけで、試合の中身は変えない
+          hp: s.hp > 0 ? Math.max(1, Math.round(s.hp)) : 0,
           stamina: Math.round(s.st),
           mental: Math.round(s.mt),
         };

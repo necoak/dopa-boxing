@@ -713,7 +713,9 @@
       if (!ignoreHalf && st.abilities[to] >= config.halfGrowthAt) amount *= config.halfGrowthRate;
       const b0 = st.abilities[to];
       st.abilities[to] = Math.min(b0 + amount, Dopa.boxer.ceilingOf(st, to));
-      ov.reel.overflow = { to, amount: u().round(st.abilities[to] - b0, 2) };
+      // 出す量が0（小数2桁で0）なら、行き先なしと同じく null と出す（D-152 (1)）。能力に足す値は変えない（出す値だけ）
+      const shown = u().round(st.abilities[to] - b0, 2);
+      ov.reel.overflow = shown > 0 ? { to, amount: shown } : null;
     }
     events.push({ type: 'growthDetail', parts: mult.parts });
 
