@@ -112,6 +112,11 @@
         const def = Dopa.perk.get(key);
         return { key, label: def ? def.label : key, kind: Dopa.perk.kindOf(key) };
       }),
+      // E42（docs/api.md 7節 M6-7。M6 の T-605）：持っていた必殺技（覚えた順）
+      skills: Dopa.skill.keysOf(st).map((key) => {
+        const v = Dopa.skill.viewOf(key);
+        return { key, label: v.label, line: v.line };
+      }),
       growthType: st.boxer.growthType,
       growthTypeLabel: Dopa.util.find(Dopa.config.growthTypes, st.boxer.growthType).label,
       genius: st.boxer.genius,

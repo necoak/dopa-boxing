@@ -351,7 +351,9 @@ test('試合の伸びに帯の倍率がかかり、天井に着いた能力に�
       assert.ok(st.abilities[key] <= cap + 1e-9);
       const afterFight = st.abilities[key];
       const beforeFight = afterFight - g;
-      if (beforeFight >= config.halfGrowthAt || afterFight >= cap - EPS) continue;
+      // growth は小数2桁に丸めてあるので、戻した試合の前の値が80の手前 EPS 以内なら、80以上（半減）だったかもしれず数えない
+      // （M6 の T-605 で試合の結果が変わり、試合の前が 80.00x の能力のシードが出た）
+      if (beforeFight >= config.halfGrowthAt - EPS || afterFight >= cap - EPS) continue;
       per.push(g / config.ceilings.rates[Dopa.boxer.bandOf(st.boxer.style, key)]);
     }
     if (per.length >= 2) {

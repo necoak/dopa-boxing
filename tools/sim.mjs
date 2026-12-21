@@ -99,7 +99,7 @@ sets.normal = run({ mode: 'normal', seniorBonus: 0 }, N);
 sets.veryEasy = run({ mode: 'veryEasy', seniorBonus: 0 }, N);
 sets.normal9 = run({ mode: 'normal', seniorBonus: 0.09 }, N);
 sets.veryEasy9 = run({ mode: 'veryEasy', seniorBonus: 0.09 }, N);
-// I10 の測り方（D-144 (4)）：先輩なし・返上して上へ・勧告は受ける（・必殺技あり。T-605 までは必殺技なしの参考）
+// I10 の測り方（D-144 (4)）：先輩なし・返上して上へ・勧告は受ける・必殺技あり（M6 の T-605 から、選手は技を覚えて使う）
 // 参考の行「再起戦を切ったときの I10」が同じシードで回せるように、始めのシードを控える（M6 の T-604b）
 const upSeed0 = {};
 upSeed0.normal = seedCursor;
@@ -291,7 +291,7 @@ check(
 
 // I10（M6。D-144 (4)）：世界王座。主＝接待のオールA以上（山が7つとも70以上）の世界35%以上。
 // 従＝接待の全体12〜25%・通常2〜5%。釣り合い＝接待の山の試合力の5分位で世界の率が単調に増え、下位2つ（下位4割）は10%以下。
-// 測り方は先輩なし・返上して上へ・勧告は受ける・必殺技あり。必殺技は T-605 で入るので、それまでは必殺技なしの参考の値
+// 測り方は先輩なし・返上して上へ・勧告は受ける・必殺技あり（M6 の T-605 で入った。必殺技なしは参考の行に同じシードで出す）
 const allA = (r) => config.abilityKeys.every((k) => r.peakAbilities[k] >= 70);
 // I10 の数を、接待と通常の「返上して上へ」の集合から作る（参考の行の「再起戦を切ったとき」も同じ作り。M6 の T-604b）
 function i10Of(veRows, nRows) {
@@ -312,7 +312,7 @@ function i10Of(veRows, nRows) {
   return { veAllA, veAllAWorld, veWorld, nWorld, quint, monotone, lowTwo, text };
 }
 const { veAllA, veAllAWorld, veWorld, nWorld, monotone, lowTwo } = i10Of(sets.veryEasyUp, sets.normalUp);
-const i10Label = '世界王座：接待のオールA以上・全体・通常・山の試合力の5分位（必殺技なしの参考。必殺技ありは T-605）';
+const i10Label = '世界王座：接待のオールA以上・全体・通常・山の試合力の5分位（必殺技あり）';
 const i10Actual = i10Of(sets.veryEasyUp, sets.normalUp).text;
 const i10Target = 'オールA以上35%以上、接待12〜25%、通常2〜5%、5分位が単調で下位2つ10%以下';
 if (veAllA.length >= 30) {
@@ -450,7 +450,41 @@ check(
 // I20〜I23 は M6 の後のタスクが入れる（docs/backlog.md M6 の主な設計 H）
 unmeasured('I20', '試合の釣り合い（下馬評の帯）', '-', 'tenths 3〜7 が35%以上、9割以上が30%以下（両モード）', 'まだ測れない（T-606 で下馬評を入れる）');
 unmeasured('I21', '警告（注意かピンチが出る期・王座戦の期の「見込みが細い」）', '-', '25%以下・0%（両モード）', 'まだ測れない（T-606 で警告の出し方を変える）');
-unmeasured('I22', '必殺技（技の数・発動・勝率の上がり）', '-', '中央値 接待2以上・通常1以上ほか', 'まだ測れない（T-605 で必殺技を入れる）');
+// I22（M6 の T-605。D-144 (6)）：必殺技。技の数は先輩なし・勧告は受けるの集合の引退時。発動は同じ集合のプロの試合のうち、
+// 技を持って戦った試合の平均（と、3つの組を試合力80どうしで回したときの最大）。勝率の上がりは試合力80どうし・差0で、
+// 技を持たせた試合と技を外した同じ試合（同じ能力の形・同じ試合の種）を比べる（tests/helpers/skill-effect.js）
+const skillEffect = createRequire(import.meta.url)('../tests/helpers/skill-effect.js');
+const EFFECT_N = args.quick ? 1500 : 8000;
+const skillSingles = skillEffect.effectMany(Dopa, config.skills.map((d) => [d.key]), { diff: 0, n: EFFECT_N, seed: 605 });
+const skillTriples = skillEffect.effectMany(Dopa, skillEffect.triples(Dopa), { diff: 0, n: EFFECT_N, seed: 605 });
+const skillCount = (rows) => {
+  const c = [0, 0, 0, 0];
+  for (const r of rows) c[Math.min(3, r.skills.length)] += 1;
+  const sorted = rows.map((r) => r.skills.length).sort((a, b) => a - b);
+  return { share: c.map((v) => v / Math.max(1, rows.length)), median: sim.percentile(sorted, 0.5) };
+};
+const skN = skillCount(sets.normal);
+const skVE = skillCount(sets.veryEasy);
+const skillFightsAll = sets.normal.concat(sets.veryEasy);
+const usesPerFight = sumOf(skillFightsAll, 'skillFightUses') / Math.max(1, sumOf(skillFightsAll, 'skillFights'));
+const singleMin = Math.min(...skillSingles.map((x) => x.gain));
+const singleMax = Math.max(...skillSingles.map((x) => x.gain));
+const tripleMax = skillTriples.reduce((a, x) => (x.gain > a.gain ? x : a));
+const tripleUsesMax = skillTriples.reduce((a, x) => (x.uses > a.uses ? x : a));
+const skLabel = (key) => Dopa.skill.get(key).label;
+const shareText = (sk) => sk.share.map((v) => (v * 100).toFixed(1)).join('/') + '%（中央値 ' + sk.median + '）';
+check(
+  'I22',
+  '必殺技（引退時の技の数・発動・勝率の上がり）',
+  skVE.median >= 2 && skN.median >= 1 && skVE.share[3] <= 0.25 && skN.share[3] <= 0.25 && skVE.share[0] <= 0.1 &&
+    usesPerFight >= 0.5 && usesPerFight <= 1.5 && tripleUsesMax.uses <= 1.5 && singleMin >= 0.03 && singleMax <= 0.09 && tripleMax.gain <= 0.2,
+  '技の数 0/1/2/3 接待 ' + shareText(skVE) + '・通常 ' + shareText(skN) +
+    ' / 発動 ' + usesPerFight.toFixed(2) + '回（3つの組の最大 ' + tripleUsesMax.uses.toFixed(2) + '）' +
+    ' / 1つ ' + (singleMin * 100).toFixed(1) + '〜' + (singleMax * 100).toFixed(1) + 'pt（最小 ' +
+    skLabel(skillSingles.reduce((a, x) => (x.gain < a.gain ? x : a)).skills[0]) + '）' +
+    ' / 3つの最大 ' + (tripleMax.gain * 100).toFixed(1) + 'pt（' + tripleMax.skills.map(skLabel).join('・') + '）',
+  '中央値 接待2以上・通常1以上、3つ持ち25%以下、0個は接待10%以下、発動0.5〜1.5回（3つの組も）、1つ+3〜+9pt、3つ+20pt以下'
+);
 unmeasured('I23', '下馬評の当たり（帯ごとの実際の勝率との差）', '-', '±5ポイント以内（試合が200以上ある帯）', 'まだ測れない（T-606 で下馬評を入れる）');
 
 // 参考の行（合否に入れない。docs/backlog.md M6 の主な設計 H の「参考の行」）
@@ -492,6 +526,42 @@ ref('KO勝ちの割合（勝ちの中。先輩なし）', MODE_KEYS.map((m) => D
   const ko = sel.reduce((a, r) => a + r.record.ko, 0);
   return s.label + ' ' + pct(w ? ko / w : 0);
 }).join('/')).join('、'));
+// 必殺技（M6 の T-605。I22 の内訳）
+for (const m of MODE_KEYS) {
+  const rows = sets[m];
+  const have = {};
+  for (const r of rows) for (const k of r.skills) have[k] = (have[k] || 0) + 1;
+  const ups = config.skills.filter((d) => d.upgradeOf);
+  const upBase = rows.filter((r) => r.skills.some((k) => ups.some((d) => d.key === k || d.upgradeOf === k))).length;
+  const upGot = rows.filter((r) => r.skills.some((k) => ups.some((d) => d.key === k))).length;
+  ref('技ごとの引退時に持っていた割合（' + Dopa.save.modeLabel(m) + '・先輩なし）',
+    config.skills.map((d) => d.label + ' ' + pct((have[d.key] || 0) / Math.max(1, rows.length))).join(' / ') +
+      '、系統 ' + config.skillLines.map((l) => l.label + ' ' + pct(rows.filter((r) => r.skills.some((k) => Dopa.skill.get(k).line === l.key)).length / Math.max(1, rows.length))).join('・') +
+      '、「超」' + pct(upGot / Math.max(1, upBase)) + '（高速パンチ・フルスイングの系の中）');
+  ref('技が出た数（' + Dopa.save.modeLabel(m) + '。技を持って戦った試合1つあたり・全部の試合1つあたり・技を持って戦った試合の割合）',
+    (sumOf(rows, 'skillFightUses') / Math.max(1, sumOf(rows, 'skillFights'))).toFixed(2) + '回 / ' +
+      (sumOf(rows, 'skillFightUses') / Math.max(1, sumOf(rows, 'proFights'))).toFixed(2) + '回 / ' + pct(sumOf(rows, 'skillFights') / Math.max(1, sumOf(rows, 'proFights'))));
+}
+ref('技1つの勝率の上がりと1試合の発動（試合力80どうし・差0。技を外した同じ試合と比べる）',
+  skillSingles.map((x) => skLabel(x.skills[0]) + ' ' + (x.gain * 100).toFixed(1) + 'pt/' + x.uses.toFixed(2) + '回').join(' / '), '+3〜+9pt');
+{
+  const sorted = skillTriples.slice().sort((a, b) => b.gain - a.gain);
+  const fmt = (x) => x.skills.map(skLabel).join('・') + ' ' + (x.gain * 100).toFixed(1) + 'pt/' + x.uses.toFixed(2) + '回';
+  ref('3つの組（' + skillTriples.length + '組。差0）の勝率の上がり：上位3と下位2', sorted.slice(0, 3).map(fmt).join(' / ') + ' … ' + sorted.slice(-2).map(fmt).join(' / '), '+20pt以下');
+}
+// 必殺技なしの I10（覚える率を0にして、I10 と同じ集合を同じシードで回し直す。M6 の T-605）
+{
+  const keep = Object.assign({}, config.skillLearn.lineRates);
+  for (const k of Object.keys(config.skillLearn.lineRates)) config.skillLearn.lineRates[k] = 0;
+  const off = {};
+  for (const m of MODE_KEYS) off[m] = sim.many({ n: N, seed0: upSeed0[m], mode: m, seniorBonus: 0, policy: 'moveUp' });
+  Object.assign(config.skillLearn.lineRates, keep);
+  ref('必殺技なしの I10（覚える率0。同じシード）', i10Of(off.veryEasy, off.normal).text, '必殺技ありは I10 の行');
+  ref('国内以上／環太平洋以上／世界（返上して上へ・先輩なし・必殺技なし）', MODE_KEYS.map((m) => {
+    const st = sim.stats(off[m]);
+    return Dopa.save.modeLabel(m) + ' ' + pct(st.titleRate) + ' / ' + pct(st.pacificRate + st.worldRate) + ' / ' + pct(st.worldRate);
+  }).join('、'));
+}
 // 再起戦を切ったとき（config.career.comebackWins 0。I10 と同じ集合を同じシードで回し直す。M6 の T-604b）
 {
   const keep = config.career.comebackWins;

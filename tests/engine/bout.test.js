@@ -74,6 +74,8 @@ function played() {
         for (const b of boutsOf(out.events)) {
           b.where = mode + ':' + seed + ' term=' + before.term;
           b.recordBefore = before.career ? Object.assign({}, before.career.record) : null;
+          // その試合の前に持っていた必殺技（M6 の T-605 で、プロの期の終わりに覚えるようになった）
+          b.skills = (before.boxer && before.boxer.skills) || [];
           if (b.started.kind === 'amateur') s.amateur.push(b);
           else s.bouts.push(b);
         }
@@ -254,7 +256,7 @@ test('fightRound の形：round・own・opponent・winner・happenings。両者�
         assert.ok(x.down <= 1, b.where);
         for (const k of ['hp', 'stamina', 'mental']) assert.ok(x[k] <= B.gaugeMax, b.where);
       }
-      // happenings：down（ダウンした側）・gassed。T-604a のあいだは誰も技を持たないので skill は出ない
+      // happenings：down（ダウンした側）・skill・gassed。skill は自分の側だけで、その試合の前に持っていた技（M6 の T-605）
       let lastIndex = -1;
       for (const h of r.happenings) {
         const idx = order.indexOf(h.key);
@@ -262,7 +264,10 @@ test('fightRound の形：round・own・opponent・winner・happenings。両者�
         assert.ok(idx >= lastIndex, b.where + ' 並び ' + J(r.happenings));
         lastIndex = idx;
         assert.ok(h.side === 'own' || h.side === 'opponent', b.where);
-        assert.notStrictEqual(h.key, 'skill', b.where);
+        if (h.key === 'skill') {
+          assert.strictEqual(h.side, 'own', b.where + ' 相手は技を持たない');
+          assert.ok(b.skills.indexOf(h.skill) >= 0, b.where + ' 持っていない技 ' + J(h) + ' ' + J(b.skills));
+        }
         if (h.key === 'down') assert.strictEqual(r[h.side].down, 1, b.where);
       }
       for (const side of ['own', 'opponent']) {
@@ -286,8 +291,10 @@ test('fightStarted（プロ）のいちばん後ろに gauges（両者の始ま�
     const g = b.started.gauges;
     assert.deepStrictEqual(Object.keys(g), ['own', 'opponent']);
     for (const side of ['own', 'opponent']) {
-      // 技を持たない間は、config の始まりの値そのまま
-      assert.deepStrictEqual(JSON.parse(J(g[side])), { hp: B.start.hp, stamina: B.start.stamina, mental: B.start.mental }, b.where);
+      // config の始まりの値そのまま。上り調子が出た試合だけ、自分のメンタルが上り調子と技の出たぶん高い（M6 の T-605）
+      const rose = side === 'own' && b.rows.length && b.rows[0].happenings.some((h) => h.key === 'skill' && h.side === 'own' && h.skill === 'rising');
+      const mental = rose ? Math.min(B.gaugeMax, B.start.mental + Dopa.bout.skill('rising').mental + B.mental.skill) : B.start.mental;
+      assert.deepStrictEqual(JSON.parse(J(g[side])), { hp: B.start.hp, stamina: B.start.stamina, mental }, b.where);
     }
     // 判定まで行った試合はラウンドの行の数がラウンド数と同じ
     if (KO_KEYS.indexOf(b.result.result) < 0) assert.strictEqual(b.rows.length, b.started.rounds, b.where);
@@ -308,11 +315,13 @@ test('ゲージは原因の側で動く：被弾で体力が減り、ラウン�
     for (const r of b.rows) {
       for (const side of ['own', 'opponent']) {
         const other = side === 'own' ? 'opponent' : 'own';
-        // 相手が当てたら体力が減る（減らない・増えるのは不死鳥・超タフネスのときだけ。T-604a は誰も持たない）
-        if (r[other].landed > 0) assert.ok(r[side].hp <= prev[side].hp, b.where + ' ' + J(r));
+        // そのラウンドにその側の必殺技が出たか（技が出るとメンタルが上がり、超タフネス・不死鳥は体力が戻る。M6 の T-605）
+        const used = r.happenings.filter((h) => h.key === 'skill' && h.side === side).map((h) => h.skill);
+        // 相手が当てたら体力が減る（減らない・増えるのは不死鳥・超タフネスのときだけ）
+        if (r[other].landed > 0 && used.indexOf('superTough') < 0 && used.indexOf('phoenix') < 0) assert.ok(r[side].hp <= prev[side].hp, b.where + ' ' + J(r));
         if (r[side].hp < prev[side].hp) hpDrops += 1;
         // 取ったラウンドはメンタルが上がり、取られたラウンドは下がる（ダウンがない、体力が lowHp 以上のとき）
-        if (!r.own.down && !r.opponent.down && r[side].hp >= B.mental.lowHp && prev[side].mental > 0 && prev[side].mental < B.gaugeMax) {
+        if (!used.length && !r.own.down && !r.opponent.down && r[side].hp >= B.mental.lowHp && prev[side].mental > 0 && prev[side].mental < B.gaugeMax) {
           if (r.winner === side) {
             assert.ok(r[side].mental > prev[side].mental, b.where + ' ' + J(r));
             mentalUp += 1;
@@ -466,8 +475,25 @@ test('config.skills：11の技に key・label・line・upgradeOf・uses・when �
   assert.deepStrictEqual([by('attack'), by('guard'), by('mental')], [5, 3, 3]);
 });
 
-test('通しプレイでは、技を持たない（state.boxer.skills がないか空）ので技は出ない', () => {
-  for (const b of played().bouts) for (const r of b.rows) assert.ok(!r.happenings.some((h) => h.key === 'skill'), b.where);
+test('通しプレイで出る技は、自分がその試合の前に持っていた技だけ。持っていない間は出ず、1つの技は1試合に uses 回まで（M6 の T-605）', () => {
+  let withSkills = 0;
+  let fired = 0;
+  for (const b of played().bouts) {
+    const count = {};
+    for (const r of b.rows) {
+      for (const h of r.happenings) {
+        if (h.key !== 'skill') continue;
+        assert.strictEqual(h.side, 'own', b.where);
+        assert.ok(b.skills.indexOf(h.skill) >= 0, b.where);
+        count[h.skill] = (count[h.skill] || 0) + 1;
+        fired += 1;
+      }
+    }
+    for (const k of Object.keys(count)) assert.ok(count[k] <= Dopa.bout.skill(k).uses, b.where + ' ' + k);
+    if (b.skills.length) withSkills += 1;
+  }
+  // 通しプレイの中で技を持って戦う試合があり、技が出ている
+  assert.ok(withSkills > 200 && fired > 100, J({ withSkills, fired }));
 });
 
 // 技を持たせて直接回し、ラウンドごとの技の出方を集める
@@ -518,13 +544,17 @@ function startOf(res, i) {
 }
 
 test('必殺技の発動の条件：上り調子は試合の始め、フルスイングは相手の体力が減ってから、鉄壁ガード・背水の陣は体力が減ったか（前のラウンドを取られた／勧告のおそれ）', () => {
-  // 上り調子：1R の行に出て、始まりのメンタルが上がっている
+  // 上り調子：出るのは試合の始めだけ（1R の行）。出た試合は始まりのメンタルが上がり、出なかった試合は始まりの値のまま。
+  // 出る率は config の base（M6 の T-605 で、必ず出る形から確率にした）
   const rise = config.skills.find((s) => s.key === 'rising');
-  for (const res of withSkill('rising', 200)) {
-    assert.strictEqual(fired(res.rows[0], 'rising'), 1);
-    assert.strictEqual(res.gauges.own.mental, B.start.mental + rise.mental + B.mental.skill);
+  let rose = 0;
+  for (const res of withSkill('rising', 400)) {
+    const f = fired(res.rows[0], 'rising');
+    rose += f;
+    assert.strictEqual(res.gauges.own.mental, f ? Math.min(B.gaugeMax, B.start.mental + rise.mental + B.mental.skill) : B.start.mental);
     for (const r of res.rows.slice(1)) assert.strictEqual(fired(r, 'rising'), 0);
   }
+  assert.ok(Math.abs(rose / 400 - Math.min(1, rise.base)) < 0.08, rose);
   // フルスイング：相手の体力が oppHpAtMost 以下のラウンドだけ（ラウンドの始めの値）
   for (const key of ['fullSwing', 'fullSwingPlus']) {
     const def = config.skills.find((s) => s.key === key);

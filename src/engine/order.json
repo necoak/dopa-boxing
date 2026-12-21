@@ -8,6 +8,7 @@
   "slot.js",
   "fight.js",
   "bout.js",
+  "skill.js",
   "injury.js",
   "aging.js",
   "perk.js",

@@ -614,21 +614,71 @@
   //   start     ：試合の始め → メンタル +mental
   //   desperate ：体力が hpAtMost 以下か、負けると引退勧告のおそれ → 出来 +rating
   //   revive    ：KO・TKO で負けになる所 → 立って体力を reviveHp に、メンタル +mental、そのあとの出来 +rating
-  // cost は出たときのスタミナの減り。数はすべて仮（T-605・T-607 で動かす）。試作から変えたのは背水の陣だけ
-  // （試作の体力4割以下・0.15 では、T-604a の被弾の値で1試合の発動が0.00回だったので、体力8割以下・0.25 にした）
+  // cost は出たときのスタミナの減り。数はすべて仮（T-607 で動かす）。T-604a で試作から変えたのは背水の陣の発動
+  // （試作の体力4割以下・0.15 では、T-604a の被弾の値で1試合の発動が0.00回だったので、体力8割以下・0.25 にした）。
+  // M6 の T-605 で、不変条件 I22（技1つで差0の相手に勝率+3〜+9pt、3つで+20pt以下、1試合の発動0.5〜1.5回）に合わせて
+  // 値を動かした（tests/helpers/skill-effect.js で測る）：上り調子は必ず出る形から確率 0.4・メンタル +8→+22
+  // （3つの組の発動が2回を超えていた）、高速パンチ・超高速パンチは出る率を下げて出来を上げ、フルスイング・超フルスイングは
+  // 当たり・削り・出来を上げて外れの損を減らし、軽快ステップ・鉄壁ガードは被弾の減りを大きく、背水の陣・不死鳥は効きを上げた。
+  // 超タフネスは値だけでは+3pt に届かない（体力の戻りを100にしても+2.2pt。報告に書いた）
+  // note は説明（画面に出す。内部の点数の言葉〔試合力・評価〕を使わない。D-068）。
+  // learn は覚える条件（M6 の T-605。下の skillLearn と組で使う）：
+  //   abilities：元の能力（2つなら低い方の値と、その能力の帯で見る）、min：候補になる下限（「超」は上の段に上がるしきい値）、
+  //   weight：同じ系統で候補が2つ以上のときの重み（帯の係数と能力の項もかける）、
+  //   event：メンタルの技の出来事（streak 連勝が skillLearn.streakAt に達した／koComeback KO・TKO 負けの次の試合に勝った／
+  //   refused 引退勧告を断った）
   const skills = [
-    { key: 'rapid', label: '高速パンチ', line: 'attack', upgradeOf: null, uses: 2, when: 'rush', base: 0.07, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 14, punches: 8 },
-    { key: 'rapidPlus', label: '超高速パンチ', line: 'attack', upgradeOf: 'rapid', uses: 2, when: 'rush', base: 0.08, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 16, punches: 12 },
-    { key: 'fullSwing', label: 'フルスイング', line: 'attack', upgradeOf: null, uses: 2, when: 'swing', base: 0.11, perMental: 0.003, cost: 6, oppHpAtMost: 90, hit: 0.55, rating: 10, hitDamage: 15, downChance: 0.6, missCost: 12, missRating: 2 },
-    { key: 'fullSwingPlus', label: '超フルスイング', line: 'attack', upgradeOf: 'fullSwing', uses: 2, when: 'swing', base: 0.12, perMental: 0.003, cost: 6, oppHpAtMost: 90, hit: 0.6, rating: 12, hitDamage: 18, downChance: 0.75, missCost: 12, missRating: 2 },
-    { key: 'counter', label: '必殺カウンター', line: 'attack', upgradeOf: null, uses: 2, when: 'counter', base: 0.12, perMental: 0.003, cost: 5, rating: 12, counterDamage: 12 },
-    { key: 'lightStep', label: '軽快ステップ', line: 'guard', upgradeOf: null, uses: 2, when: 'dodge', base: 0.12, perMental: 0.003, cost: 5, trigger: -2, takenRate: 0.3 },
-    { key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.2, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.4 },
-    { key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 15 },
-    { key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 1, perMental: 0, cost: 0, mental: 8 },
-    { key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.25, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 11 },
-    { key: 'phoenix', label: '不死鳥', line: 'mental', upgradeOf: null, uses: 1, when: 'revive', base: 1, perMental: 0, cost: 0, reviveHp: 30, mental: 25, rating: 3 },
+    { key: 'rapid', label: '高速パンチ', line: 'attack', upgradeOf: null, uses: 2, when: 'rush', base: 0.06, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 20, punches: 8,
+      note: 'スタミナが半分以上あるラウンドで、手数を一気に増やして攻め立てる（1試合2回まで）', learn: { abilities: ['speed'], min: 55, weight: 1 } },
+    { key: 'rapidPlus', label: '超高速パンチ', line: 'attack', upgradeOf: 'rapid', uses: 2, when: 'rush', base: 0.06, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 22, punches: 12,
+      note: '高速パンチの上の段。手数がさらに増える（1試合2回まで）', learn: { abilities: ['speed'], min: 85, weight: 1 } },
+    { key: 'fullSwing', label: 'フルスイング', line: 'attack', upgradeOf: null, uses: 2, when: 'swing', base: 0.1, perMental: 0.003, cost: 2, oppHpAtMost: 90, hit: 0.75, rating: 20, hitDamage: 24, downChance: 0.8, missCost: 8, missRating: 0,
+      note: '相手の体力が減ってきたら、大振りの一撃を狙う。当たればダウンを奪いやすく、外すとスタミナを大きく失う（1試合2回まで）', learn: { abilities: ['power'], min: 55, weight: 1 } },
+    { key: 'fullSwingPlus', label: '超フルスイング', line: 'attack', upgradeOf: 'fullSwing', uses: 2, when: 'swing', base: 0.105, perMental: 0.003, cost: 2, oppHpAtMost: 90, hit: 0.75, rating: 22, hitDamage: 28, downChance: 0.85, missCost: 8, missRating: 0,
+      note: 'フルスイングの上の段。当たりやすく、当たればさらにダウンを奪いやすい（1試合2回まで）', learn: { abilities: ['power'], min: 85, weight: 1 } },
+    { key: 'counter', label: '必殺カウンター', line: 'attack', upgradeOf: null, uses: 2, when: 'counter', base: 0.12, perMental: 0.003, cost: 5, rating: 12, counterDamage: 12,
+      note: '押されているときに、相手の大きい一発に合わせて打ち返す（1試合2回まで）', learn: { abilities: ['technique'], min: 60, weight: 1 } },
+    { key: 'lightStep', label: '軽快ステップ', line: 'guard', upgradeOf: null, uses: 2, when: 'dodge', base: 0.12, perMental: 0.003, cost: 5, trigger: -2, takenRate: 0.2,
+      note: '相手に押されたラウンドで、足を使って被弾を大きく減らす（1試合2回まで）', learn: { abilities: ['speed', 'defense'], min: 65, weight: 1 } },
+    { key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.17, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.15,
+      note: '体力が減ったときや、前のラウンドを取られたあとに、守りを固めて被弾を減らす（1試合2回まで）', learn: { abilities: ['defense'], min: 66, weight: 1 } },
+    { key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 35,
+      note: 'ダウンしても、KO にならずに立ち上がり、体力を少し取り戻す（1試合1回。ダウンのしにくさは特殊能力の鉄の顎）', learn: { abilities: ['toughness'], min: 66, weight: 1 } },
+    { key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 0.4, perMental: 0, cost: 0, mental: 22,
+      note: '試合によって、気持ちが乗った状態で入り、メンタルが高い所から始まる（1試合1回）', learn: { event: 'streak', weight: 1 } },
+    { key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.3, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 15,
+      note: '体力が減ったときや、負けると引退が近づく試合で、攻めが強くなる（1試合2回まで）', learn: { event: 'refused', weight: 1 } },
+    { key: 'phoenix', label: '不死鳥', line: 'mental', upgradeOf: null, uses: 1, when: 'revive', base: 1, perMental: 0, cost: 0, reviveHp: 60, mental: 25, rating: 10,
+      note: 'KO・TKO で負けになる所で、一度だけ立ち上がり、気持ちを取り戻す（1試合1回）', learn: { event: 'koComeback', weight: 1 } },
   ];
+  // 必殺技の系統の言い方（docs/api.md 7節 M6-7）。並びは覚える抽選の順
+  const skillLines = [
+    { key: 'attack', label: '攻撃' },
+    { key: 'guard', label: '守り' },
+    { key: 'mental', label: 'メンタル' },
+  ];
+  // 必殺技の覚え方（企画書10.5節。D-144 (6)「系統に合わせた確率」。docs/api.md 7節 M6-7。M6 の T-605）。
+  // プロの期の終わりに、系統（skillLines の順）ごとに1回だけ抽選する。乱数は本の乱数（state.rng）から引かず、
+  // シードと期の数から作る別の流れ（salt）で引く（指紋の決まり d。state に乱数の位置を足さない）。
+  // - 空いている攻撃・守り：候補は learn.min 以上の技。当たる率 ＝ lineRates[系統] × 帯の係数 × 能力の項（候補のうち最大）。
+  //   当たったら、重み（learn.weight × 帯の係数 × 能力の項）で1つ選ぶ
+  // - 持っている技に「超」があり（upgradeOf）、元の能力が「超」の learn.min 以上：
+  //   当たる率 ＝ lineRates[系統] × upgradeRate × 帯の係数 × 能力の項（「超」の learn.min から測る）。当たったら上の段に替わる
+  // - 空いているメンタル：その期に出来事（learn.event）があったときだけ。当たる率 ＝ lineRates.mental（帯と能力の項なし）。
+  //   候補はその期の出来事に当たる技で、重みで1つ
+  // 帯の係数：元の能力のスタイルの帯（ceilings.byStyle）ごと。能力の項 ＝ atMin ＋ (能力 − 下限) × perPoint（上限 max）。
+  // 能力は画面と同じ切り捨ての値で見る。1人3つまで（系統ごとに1つ）。同じ系統で別の技に当たっても替えない。
+  // 値は M6 の T-605 で不変条件 I22（引退時の技の数の中央値 接待2以上・通常1以上、3つ持ち25%以下、0個は接待で10%以下）に
+  // 合わせた。接待には「プロの試合2つで勧告を受けて引退する」選手が約9%いて技を覚えようがないので、攻撃の下限を低くし率を高くした
+  const skillLearn = {
+    salt: 0x736b696c,
+    lineRates: { attack: 0.3, guard: 0.09, mental: 0.22 },
+    upgradeRate: 0.5,
+    bandRates: { strong: 1.5, normal: 1.0, weakish: 0.7, weak: 0.5 },
+    abilityTerm: { atMin: 0.5, perPoint: 0.05, max: 1.5 },
+    streakAt: 3, // 連勝がこの数に達した期（ちょうどこの数になった期）に、メンタルの抽選
+    koLosses: ['koLoss', 'tkoLoss'], // 「KO 負け」に数える試合の結果
+  };
 
   // アマ（高校）の大会（企画書「アマ（高校）の大会」）
   const amateur = {
@@ -693,11 +743,13 @@
       { key: 'talentToughness', label: '頑健の才', ability: 'toughness', evaluation: 0.5 },
       { key: 'talentRecovery', label: '快復の才', ability: 'recovery', evaluation: 0.5 },
     ],
+    // 鉄の顎・一発屋・大振りの note は M6 の T-605 で、ラウンドの中のダウンの起きやすさにかかる今の形（bout.js。M6 の T-604a）に
+    // 合わせて言い直した（前は「KO負けとTKO負けの確率が半分」など。docs/backlog.md M6 の宿題 dev-engine の (c)）
     rare: [
       { key: 'trainingDemon', label: '練習の鬼', evaluation: 1, effect: { noneTierRate: 0.5 }, note: '伸びなしの確率が半分' },
       { key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で、実力以上の力が出る' },
-      { key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: 'KO負けとTKO負けの確率が半分' },
-      { key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: 'KO勝ちの確率が1.5倍' },
+      { key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: '試合でダウンする確率が半分' },
+      { key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: '試合で相手からダウンを奪う確率が1.5倍' },
       { key: 'zoneBody', label: 'ゾーン体質', evaluation: 1, effect: { zoneRate: 2 }, note: 'ドパゾーンに入る確率が2倍' },
       { key: 'noCeiling', label: '伸びしろ無限', evaluation: 1, effect: { ignoreHalfGrowth: true }, note: '能力80以上でも伸びが半分にならない' },
       { key: 'weightMaster', label: '減量の達人', evaluation: 0.5, effect: { noDownPenalty: true }, note: '階級を下げるペナルティがなくなる' },
@@ -707,7 +759,7 @@
     minus: [
       { key: 'glassHands', label: 'ガラスの拳', evaluation: -1, effect: { handInjuryRate: 0.08 }, note: '毎期8%で手を痛め、次の期の試合がなくなる' },
       { key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で、実力を出し切れない' },
-      { key: 'wildSwing', label: '大振り', evaluation: -1, effect: { koWinRate: 1.3, koLossRate: 1.5 }, note: 'KO勝ちが1.3倍、KO負けが1.5倍' },
+      { key: 'wildSwing', label: '大振り', evaluation: -1, effect: { koWinRate: 1.3, koLossRate: 1.5 }, note: 'ダウンを奪う確率が1.3倍、ダウンする確率が1.5倍' },
       { key: 'fragile', label: '傷つきやすい', evaluation: -1, effect: { injuryRate: 1.5 }, note: '怪我の抽選が1.5倍' },
       { key: 'weightTrouble', label: '減量苦', evaluation: -1, effect: { downPenaltyMultiplier: 2 }, note: '階級を下げるペナルティが2倍' },
     ],
@@ -1164,6 +1216,8 @@
     growthExtras,
     fight,
     skills,
+    skillLines,
+    skillLearn,
     amateur,
     injury,
     perks,

@@ -706,19 +706,69 @@ opponentAbilityJitter: 3,
 
 
 
+
+
+
+
+
+
+
+
+
+
+
 const skills = [
-{ key: 'rapid', label: '高速パンチ', line: 'attack', upgradeOf: null, uses: 2, when: 'rush', base: 0.07, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 14, punches: 8 },
-{ key: 'rapidPlus', label: '超高速パンチ', line: 'attack', upgradeOf: 'rapid', uses: 2, when: 'rush', base: 0.08, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 16, punches: 12 },
-{ key: 'fullSwing', label: 'フルスイング', line: 'attack', upgradeOf: null, uses: 2, when: 'swing', base: 0.11, perMental: 0.003, cost: 6, oppHpAtMost: 90, hit: 0.55, rating: 10, hitDamage: 15, downChance: 0.6, missCost: 12, missRating: 2 },
-{ key: 'fullSwingPlus', label: '超フルスイング', line: 'attack', upgradeOf: 'fullSwing', uses: 2, when: 'swing', base: 0.12, perMental: 0.003, cost: 6, oppHpAtMost: 90, hit: 0.6, rating: 12, hitDamage: 18, downChance: 0.75, missCost: 12, missRating: 2 },
-{ key: 'counter', label: '必殺カウンター', line: 'attack', upgradeOf: null, uses: 2, when: 'counter', base: 0.12, perMental: 0.003, cost: 5, rating: 12, counterDamage: 12 },
-{ key: 'lightStep', label: '軽快ステップ', line: 'guard', upgradeOf: null, uses: 2, when: 'dodge', base: 0.12, perMental: 0.003, cost: 5, trigger: -2, takenRate: 0.3 },
-{ key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.2, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.4 },
-{ key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 15 },
-{ key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 1, perMental: 0, cost: 0, mental: 8 },
-{ key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.25, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 11 },
-{ key: 'phoenix', label: '不死鳥', line: 'mental', upgradeOf: null, uses: 1, when: 'revive', base: 1, perMental: 0, cost: 0, reviveHp: 30, mental: 25, rating: 3 },
+{ key: 'rapid', label: '高速パンチ', line: 'attack', upgradeOf: null, uses: 2, when: 'rush', base: 0.06, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 20, punches: 8,
+note: 'スタミナが半分以上あるラウンドで、手数を一気に増やして攻め立てる（1試合2回まで）', learn: { abilities: ['speed'], min: 55, weight: 1 } },
+{ key: 'rapidPlus', label: '超高速パンチ', line: 'attack', upgradeOf: 'rapid', uses: 2, when: 'rush', base: 0.06, perMental: 0.003, cost: 8, staminaAtLeast: 50, rating: 22, punches: 12,
+note: '高速パンチの上の段。手数がさらに増える（1試合2回まで）', learn: { abilities: ['speed'], min: 85, weight: 1 } },
+{ key: 'fullSwing', label: 'フルスイング', line: 'attack', upgradeOf: null, uses: 2, when: 'swing', base: 0.1, perMental: 0.003, cost: 2, oppHpAtMost: 90, hit: 0.75, rating: 20, hitDamage: 24, downChance: 0.8, missCost: 8, missRating: 0,
+note: '相手の体力が減ってきたら、大振りの一撃を狙う。当たればダウンを奪いやすく、外すとスタミナを大きく失う（1試合2回まで）', learn: { abilities: ['power'], min: 55, weight: 1 } },
+{ key: 'fullSwingPlus', label: '超フルスイング', line: 'attack', upgradeOf: 'fullSwing', uses: 2, when: 'swing', base: 0.105, perMental: 0.003, cost: 2, oppHpAtMost: 90, hit: 0.75, rating: 22, hitDamage: 28, downChance: 0.85, missCost: 8, missRating: 0,
+note: 'フルスイングの上の段。当たりやすく、当たればさらにダウンを奪いやすい（1試合2回まで）', learn: { abilities: ['power'], min: 85, weight: 1 } },
+{ key: 'counter', label: '必殺カウンター', line: 'attack', upgradeOf: null, uses: 2, when: 'counter', base: 0.12, perMental: 0.003, cost: 5, rating: 12, counterDamage: 12,
+note: '押されているときに、相手の大きい一発に合わせて打ち返す（1試合2回まで）', learn: { abilities: ['technique'], min: 60, weight: 1 } },
+{ key: 'lightStep', label: '軽快ステップ', line: 'guard', upgradeOf: null, uses: 2, when: 'dodge', base: 0.12, perMental: 0.003, cost: 5, trigger: -2, takenRate: 0.2,
+note: '相手に押されたラウンドで、足を使って被弾を大きく減らす（1試合2回まで）', learn: { abilities: ['speed', 'defense'], min: 65, weight: 1 } },
+{ key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.17, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.15,
+note: '体力が減ったときや、前のラウンドを取られたあとに、守りを固めて被弾を減らす（1試合2回まで）', learn: { abilities: ['defense'], min: 66, weight: 1 } },
+{ key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 35,
+note: 'ダウンしても、KO にならずに立ち上がり、体力を少し取り戻す（1試合1回。ダウンのしにくさは特殊能力の鉄の顎）', learn: { abilities: ['toughness'], min: 66, weight: 1 } },
+{ key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 0.4, perMental: 0, cost: 0, mental: 22,
+note: '試合によって、気持ちが乗った状態で入り、メンタルが高い所から始まる（1試合1回）', learn: { event: 'streak', weight: 1 } },
+{ key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.3, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 15,
+note: '体力が減ったときや、負けると引退が近づく試合で、攻めが強くなる（1試合2回まで）', learn: { event: 'refused', weight: 1 } },
+{ key: 'phoenix', label: '不死鳥', line: 'mental', upgradeOf: null, uses: 1, when: 'revive', base: 1, perMental: 0, cost: 0, reviveHp: 60, mental: 25, rating: 10,
+note: 'KO・TKO で負けになる所で、一度だけ立ち上がり、気持ちを取り戻す（1試合1回）', learn: { event: 'koComeback', weight: 1 } },
 ];
+
+const skillLines = [
+{ key: 'attack', label: '攻撃' },
+{ key: 'guard', label: '守り' },
+{ key: 'mental', label: 'メンタル' },
+];
+
+
+
+
+
+
+
+
+
+
+
+
+
+const skillLearn = {
+salt: 0x736b696c,
+lineRates: { attack: 0.3, guard: 0.09, mental: 0.22 },
+upgradeRate: 0.5,
+bandRates: { strong: 1.5, normal: 1.0, weakish: 0.7, weak: 0.5 },
+abilityTerm: { atMin: 0.5, perPoint: 0.05, max: 1.5 },
+streakAt: 3,
+koLosses: ['koLoss', 'tkoLoss'],
+};
 
 
 const amateur = {
@@ -783,11 +833,13 @@ talents: [
 { key: 'talentToughness', label: '頑健の才', ability: 'toughness', evaluation: 0.5 },
 { key: 'talentRecovery', label: '快復の才', ability: 'recovery', evaluation: 0.5 },
 ],
+
+
 rare: [
 { key: 'trainingDemon', label: '練習の鬼', evaluation: 1, effect: { noneTierRate: 0.5 }, note: '伸びなしの確率が半分' },
 { key: 'bigStage', label: '大舞台の男', evaluation: 1, effect: { bigFightPower: 4 }, note: 'ランキング戦と王座戦で、実力以上の力が出る' },
-{ key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: 'KO負けとTKO負けの確率が半分' },
-{ key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: 'KO勝ちの確率が1.5倍' },
+{ key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: '試合でダウンする確率が半分' },
+{ key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: '試合で相手からダウンを奪う確率が1.5倍' },
 { key: 'zoneBody', label: 'ゾーン体質', evaluation: 1, effect: { zoneRate: 2 }, note: 'ドパゾーンに入る確率が2倍' },
 { key: 'noCeiling', label: '伸びしろ無限', evaluation: 1, effect: { ignoreHalfGrowth: true }, note: '能力80以上でも伸びが半分にならない' },
 { key: 'weightMaster', label: '減量の達人', evaluation: 0.5, effect: { noDownPenalty: true }, note: '階級を下げるペナルティがなくなる' },
@@ -797,7 +849,7 @@ rare: [
 minus: [
 { key: 'glassHands', label: 'ガラスの拳', evaluation: -1, effect: { handInjuryRate: 0.08 }, note: '毎期8%で手を痛め、次の期の試合がなくなる' },
 { key: 'chokeUp', label: '本番に弱い', evaluation: -1, effect: { bigFightPower: -4 }, note: 'ランキング戦と王座戦で、実力を出し切れない' },
-{ key: 'wildSwing', label: '大振り', evaluation: -1, effect: { koWinRate: 1.3, koLossRate: 1.5 }, note: 'KO勝ちが1.3倍、KO負けが1.5倍' },
+{ key: 'wildSwing', label: '大振り', evaluation: -1, effect: { koWinRate: 1.3, koLossRate: 1.5 }, note: 'ダウンを奪う確率が1.3倍、ダウンする確率が1.5倍' },
 { key: 'fragile', label: '傷つきやすい', evaluation: -1, effect: { injuryRate: 1.5 }, note: '怪我の抽選が1.5倍' },
 { key: 'weightTrouble', label: '減量苦', evaluation: -1, effect: { downPenaltyMultiplier: 2 }, note: '階級を下げるペナルティが2倍' },
 ],
@@ -1254,6 +1306,8 @@ growthParts,
 growthExtras,
 fight,
 skills,
+skillLines,
+skillLearn,
 amateur,
 injury,
 perks,
@@ -1497,7 +1551,9 @@ const boxer = {};
 
 
 
-const FAMILY = ['鉄火', '風間', '岩倉', '黒瀬', '天童', '轟', '雷堂', '氷室', '紅林', '白鷺', '剛田', '疾川', '虎丸', '狼谷', '静間'];
+
+
+const FAMILY = ['鉄火', '風間', '岩倉', '黒瀬', '天童', '轟', '雷堂', '氷室', '紅林', '白鷺', '豪坂', '疾川', '虎丸', '狼谷', '静間'];
 const GIVEN = ['一真', '隼人', '拳正', '剛', '勇気', '大地', '誠', '海斗', '翔', '龍之介', '蓮', '武', '颯', '稜', '新'];
 
 boxer.randomName = function (rng) {
@@ -2732,6 +2788,171 @@ Dopa.bout = bout;
 //# sourceURL=src/engine/bout.js
 </script>
 <script>
+/* ---- src/engine/skill.js ---- */
+'use strict';
+
+
+
+
+
+
+(function (global) {
+const Dopa = (global.Dopa = global.Dopa || {});
+
+const skill = {};
+
+const cfg = () => Dopa.config;
+
+skill.get = function (key) {
+return Dopa.util.find(cfg().skills, key);
+};
+
+skill.lineLabel = function (line) {
+const def = Dopa.util.find(cfg().skillLines, line);
+return def ? def.label : '';
+};
+
+
+skill.keysOf = function (st) {
+return (st && st.boxer && Array.isArray(st.boxer.skills) ? st.boxer.skills : []).slice();
+};
+
+
+skill.keysOfRecord = function (row) {
+if (!row || !Array.isArray(row.skills)) return [];
+return row.skills.filter((key) => typeof key === 'string' && !!skill.get(key));
+};
+
+
+skill.viewOf = function (key) {
+const def = skill.get(key);
+if (!def) return { key, label: key, line: null, lineLabel: '', note: '' };
+return { key, label: def.label, line: def.line, lineLabel: skill.lineLabel(def.line), note: def.note || '' };
+};
+
+
+skill.rngFor = function (seed, term) {
+const salt = cfg().skillLearn.salt;
+return Dopa.rng.create(Dopa.rng.toSeed(Dopa.rng.toSeed(seed) + ':' + salt + ':' + term));
+};
+
+
+function sourceOf(st, learn) {
+let key = null;
+let value = Infinity;
+for (const k of learn.abilities || []) {
+const v = Dopa.util.show(st.abilities[k] || 0);
+if (v < value) {
+value = v;
+key = k;
+}
+}
+if (key === null) return null;
+const band = Dopa.boxer.bandOf(st.boxer.style, key);
+const rate = cfg().skillLearn.bandRates[band];
+return { key, value, band: rate === undefined ? 1 : rate };
+}
+
+
+function abilityTerm(value, min) {
+if (value < min) return 0;
+const t = cfg().skillLearn.abilityTerm;
+return Math.min(t.max, t.atMin + (value - min) * t.perPoint);
+}
+
+
+function scoreOf(st, def) {
+const src = sourceOf(st, def.learn || {});
+if (!src) return 0;
+return src.band * abilityTerm(src.value, def.learn.min);
+}
+
+
+
+skill.eventsOf = function (st, fight, prevResult) {
+const learn = cfg().skillLearn;
+const out = [];
+const won = !!fight && /Win$/.test(fight);
+if (won && st.career.streak === learn.streakAt) out.push('streak');
+if (won && prevResult && learn.koLosses.indexOf(prevResult) >= 0) out.push('koComeback');
+for (const e of st.career.skillEvents || []) if (out.indexOf(e) < 0) out.push(e);
+return out;
+};
+
+
+
+skill.noteRefusal = function (st) {
+const list = st.career.skillEvents || [];
+if (list.indexOf('refused') < 0) list.push('refused');
+st.career.skillEvents = list;
+};
+
+
+
+skill.draw = function (st, events) {
+const config = cfg();
+const learn = config.skillLearn;
+const rng = skill.rngFor(st.seed, st.term);
+const have = skill.keysOf(st);
+const gained = [];
+for (const lineDef of config.skillLines) {
+const line = lineDef.key;
+const ownedKey = have.find((k) => {
+const d = skill.get(k);
+return d && d.line === line;
+});
+const rate = learn.lineRates[line] || 0;
+if (ownedKey) {
+
+const up = config.skills.find((d) => d.upgradeOf === ownedKey);
+if (!up) continue;
+const score = scoreOf(st, up);
+if (score <= 0) continue;
+if (rng.chance(rate * learn.upgradeRate * score)) {
+have[have.indexOf(ownedKey)] = up.key;
+gained.push({ skill: up.key, from: ownedKey });
+}
+continue;
+}
+let cands;
+let p;
+if (line === 'mental') {
+cands = config.skills
+.filter((d) => d.line === line && !d.upgradeOf && d.learn && d.learn.event && events.indexOf(d.learn.event) >= 0)
+.map((d) => ({ def: d, w: d.learn.weight }));
+if (!cands.length) continue;
+p = rate;
+} else {
+cands = config.skills
+.filter((d) => d.line === line && !d.upgradeOf && d.learn)
+.map((d) => {
+const sc = scoreOf(st, d);
+return { def: d, sc, w: d.learn.weight * sc };
+})
+.filter((c) => c.sc > 0);
+if (!cands.length) continue;
+p = rate * Math.max.apply(null, cands.map((c) => c.sc));
+}
+if (!rng.chance(p)) continue;
+const got = cands.length === 1 ? cands[0] : rng.weighted(cands, (c) => c.w);
+have.push(got.def.key);
+gained.push({ skill: got.def.key, from: null });
+}
+st.boxer.skills = have;
+return gained;
+};
+
+
+skill.eventOf = function (row) {
+const def = skill.get(row.skill);
+return { type: 'skillGained', skill: row.skill, label: def.label, line: def.line, lineLabel: skill.lineLabel(def.line), from: row.from };
+};
+
+Dopa.skill = skill;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+//# sourceURL=src/engine/skill.js
+</script>
+<script>
 /* ---- src/engine/injury.js ---- */
 'use strict';
 
@@ -3454,6 +3675,11 @@ perks: st.perks.map((key) => {
 const def = Dopa.perk.get(key);
 return { key, label: def ? def.label : key, kind: Dopa.perk.kindOf(key) };
 }),
+
+skills: Dopa.skill.keysOf(st).map((key) => {
+const v = Dopa.skill.viewOf(key);
+return { key, label: v.label, line: v.line };
+}),
 growthType: st.boxer.growthType,
 growthTypeLabel: Dopa.util.find(Dopa.config.growthTypes, st.boxer.growthType).label,
 genius: st.boxer.genius,
@@ -3523,6 +3749,9 @@ createdTerm: state.spins,
 abilities: Object.assign({}, state.abilities),
 total: Dopa.util.show(total),
 perks: state.perks.slice(),
+
+
+skills: Dopa.skill.keysOf(state),
 growthType: state.boxer.growthType,
 genius: state.boxer.genius,
 gym: state.gym.key,
@@ -4646,6 +4875,8 @@ genius: rolled.genius,
 mode,
 abilities: rolled.abilities,
 });
+
+st.boxer.skills = [];
 st.peakTotal = u().total(st.abilities);
 st.phase = 'created';
 events.push({
@@ -4833,6 +5064,8 @@ const stage = Dopa.career.stageOf(st);
 const metricStage = Dopa.career.metricStageOf(st);
 const gymDef = Dopa.gym.get(st.gym.key);
 
+const proTerm = st.career.classKey !== 'highschool';
+
 
 const stakesBefore = st.career.classKey !== 'highschool' ? Dopa.outlook.stakes(st, mode) : null;
 st.spins += 1;
@@ -4989,6 +5222,17 @@ events.push({ type: 'declined', changes });
 if (st.perks.indexOf('glassHands') >= 0) {
 const rate = u().find(config.perks.minus, 'glassHands').effect.handInjuryRate;
 if (rng.chance(rate)) nextPending.handInjury = true;
+}
+
+
+
+
+if (proTerm) {
+const lr = st.career.lastResults;
+const prev = fightResultKey && lr.length >= 2 ? lr[lr.length - 2] : null;
+const learned = Dopa.skill.draw(st, Dopa.skill.eventsOf(st, fightResultKey, prev));
+delete st.career.skillEvents;
+for (const row of learned) events.push(Dopa.skill.eventOf(row));
 }
 
 
@@ -5627,6 +5871,8 @@ finish(st, events);
 return;
 }
 st.career.refusals += 1;
+
+Dopa.skill.noteRefusal(st);
 events.push({ type: 'adviceRefused', refusals: st.career.refusals, champion });
 
 if (!champion && st.career.refusals >= cfg().career.advice.maxRefusals) {
@@ -5918,6 +6164,8 @@ view.perks = st.perks.map((key) => {
 const def = Dopa.perk.get(key);
 return { key, label: def ? def.label : key, note: def ? def.note || '' : '', kind: Dopa.perk.kindOf(key) };
 });
+
+view.skills = Dopa.skill.keysOf(st).map(Dopa.skill.viewOf);
 if (st.gym) {
 const def = Dopa.gym.get(st.gym.key);
 view.gym = {
@@ -6167,6 +6415,8 @@ const hugeFrom = Dopa.slot.tierIndex(config.reel.hugeTierFrom);
 const peak = {};
 const reel = { reels: 0, zeroReels: 0, atCeilingReels: 0, hugeReels: 0, hugeUnder1: 0 };
 
+const skillUse = { proFights: 0, skillFights: 0, skillFightUses: 0, byKey: {} };
+
 while (st.phase !== 'result') {
 guard += 1;
 if (guard > 4000) throw new Error('自動プレイが終わらない（phase=' + st.phase + '）');
@@ -6192,7 +6442,21 @@ const out = Dopa.engine.apply(st, action);
 for (const e of out.events) {
 if (e.type === 'rejected') throw new Error('操作がはじかれた（phase=' + st.phase + ' / ' + action.type + ' / ' + e.reason + '）');
 }
+const had = st.boxer && Array.isArray(st.boxer.skills) ? st.boxer.skills.length : 0;
 st = out.state;
+for (const e of out.events) {
+if (e.type === 'fightStarted' && e.kind !== 'amateur') {
+skillUse.proFights += 1;
+if (had) skillUse.skillFights += 1;
+}
+if (e.type === 'fightRound') {
+for (const h of e.happenings) {
+if (h.key !== 'skill' || h.side !== 'own') continue;
+skillUse.skillFightUses += 1;
+skillUse.byKey[h.skill] = (skillUse.byKey[h.skill] || 0) + 1;
+}
+}
+}
 for (const e of out.events) {
 if (e.type !== 'reelStopped') continue;
 reel.reels += 1;
@@ -6261,6 +6525,12 @@ hugeReels: reel.hugeReels,
 hugeUnder1: reel.hugeUnder1,
 
 results: resultCounts(st.history.fights),
+
+skills: Dopa.skill.keysOf(st),
+proFights: skillUse.proFights,
+skillFights: skillUse.skillFights,
+skillFightUses: skillUse.skillFightUses,
+skillUsesByKey: skillUse.byKey,
 };
 };
 

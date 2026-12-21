@@ -56,6 +56,8 @@
     const hugeFrom = Dopa.slot.tierIndex(config.reel.hugeTierFrom);
     const peak = {};
     const reel = { reels: 0, zeroReels: 0, atCeilingReels: 0, hugeReels: 0, hugeUnder1: 0 };
+    // M6 の T-605（不変条件 I22）：プロの試合の数、技を持って戦った試合の数、その試合で出た技の数、技ごとの出た数
+    const skillUse = { proFights: 0, skillFights: 0, skillFightUses: 0, byKey: {} };
 
     while (st.phase !== 'result') {
       guard += 1;
@@ -82,7 +84,21 @@
       for (const e of out.events) {
         if (e.type === 'rejected') throw new Error('操作がはじかれた（phase=' + st.phase + ' / ' + action.type + ' / ' + e.reason + '）');
       }
+      const had = st.boxer && Array.isArray(st.boxer.skills) ? st.boxer.skills.length : 0;
       st = out.state;
+      for (const e of out.events) {
+        if (e.type === 'fightStarted' && e.kind !== 'amateur') {
+          skillUse.proFights += 1;
+          if (had) skillUse.skillFights += 1;
+        }
+        if (e.type === 'fightRound') {
+          for (const h of e.happenings) {
+            if (h.key !== 'skill' || h.side !== 'own') continue;
+            skillUse.skillFightUses += 1;
+            skillUse.byKey[h.skill] = (skillUse.byKey[h.skill] || 0) + 1;
+          }
+        }
+      }
       for (const e of out.events) {
         if (e.type !== 'reelStopped') continue;
         reel.reels += 1;
@@ -151,6 +167,12 @@
       hugeUnder1: reel.hugeUnder1,
       // M6 の T-604a で足した：プロの試合の決着の数（config.fight.results のキーごと。KO・TKO・判定・引き分けの割合の参考の行）
       results: resultCounts(st.history.fights),
+      // M6 の T-605 で足した（不変条件 I22）：引退時の必殺技のキー（覚えた順）と、試合で技が出た数
+      skills: Dopa.skill.keysOf(st),
+      proFights: skillUse.proFights,
+      skillFights: skillUse.skillFights,
+      skillFightUses: skillUse.skillFightUses,
+      skillUsesByKey: skillUse.byKey,
     };
   };
 

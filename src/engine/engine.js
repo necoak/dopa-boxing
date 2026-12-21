@@ -407,6 +407,8 @@
       mode,
       abilities: rolled.abilities,
     });
+    // 必殺技（docs/api.md 7節 M6-7。M6 の T-605）。持っている技のキー（覚えた順）。覚えるのはプロの期の終わり
+    st.boxer.skills = [];
     st.peakTotal = u().total(st.abilities);
     st.phase = 'created';
     events.push({
@@ -593,6 +595,8 @@
     const stage = Dopa.career.stageOf(st);
     const metricStage = Dopa.career.metricStageOf(st);
     const gymDef = Dopa.gym.get(st.gym.key);
+    // 必殺技を覚える抽選はプロの期だけ（M6 の T-605）。期の始めの級で決める
+    const proTerm = st.career.classKey !== 'highschool';
     // E38（docs/api.md 7節。T-512）：プロの試合に懸かるもの。練習で能力が伸びる前の state から作るので、
     // スピンの直前の view.nextFight の stakes・big と同じになる。乱数を引かず、state を変えない
     const stakesBefore = st.career.classKey !== 'highschool' ? Dopa.outlook.stakes(st, mode) : null;
@@ -750,6 +754,17 @@
     if (st.perks.indexOf('glassHands') >= 0) {
       const rate = u().find(config.perks.minus, 'glassHands').effect.handInjuryRate;
       if (rng.chance(rate)) nextPending.handInjury = true;
+    }
+
+    // 8.5 必殺技を覚える（企画書10.5節。docs/api.md 6節 skillGained・7節 M6-7。M6 の T-605）。プロの期の終わりに、
+    // 系統ごとに1回の抽選。別の流れの乱数で引くので、本の乱数の位置は変わらない。イベントは劣化（declined）のあと、
+    // 節目の進み（promoted・challengeOffered・titleChoice・adviceOffered など）の前
+    if (proTerm) {
+      const lr = st.career.lastResults;
+      const prev = fightResultKey && lr.length >= 2 ? lr[lr.length - 2] : null;
+      const learned = Dopa.skill.draw(st, Dopa.skill.eventsOf(st, fightResultKey, prev));
+      delete st.career.skillEvents;
+      for (const row of learned) events.push(Dopa.skill.eventOf(row));
     }
 
     // 9. 節目の進み（プロテスト・昇格・ランカー入り・挑戦の抽選・王座の選択・引退勧告）
@@ -1388,6 +1403,8 @@
       return;
     }
     st.career.refusals += 1;
+    // 必殺技（M6 の T-605）：勧告を断ったことを控え、次のプロの期の終わりにメンタルの抽選をする
+    Dopa.skill.noteRefusal(st);
     events.push({ type: 'adviceRefused', refusals: st.career.refusals, champion });
     // 王座を保持している選手は、断ってもジムを離れない（信頼だけが下がる）
     if (!champion && st.career.refusals >= cfg().career.advice.maxRefusals) {
@@ -1679,6 +1696,8 @@
       const def = Dopa.perk.get(key);
       return { key, label: def ? def.label : key, note: def ? def.note || '' : '', kind: Dopa.perk.kindOf(key) };
     });
+    // E42（docs/api.md 7節 M6-7。M6 の T-605）：持っている必殺技（覚えた順）
+    view.skills = Dopa.skill.keysOf(st).map(Dopa.skill.viewOf);
     if (st.gym) {
       const def = Dopa.gym.get(st.gym.key);
       view.gym = {

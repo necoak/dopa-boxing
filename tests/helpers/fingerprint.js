@@ -75,6 +75,9 @@
 // 指紋を取り直した（tests/engine/additions.test.js・text-tables.test.js の行の末尾のコメントと、その上の段の説明）。
 // T-604b の段は (1) 相手の姓の素材 → (2) 相手の値 → (3) 再起戦 → (4) 相手を前の期の終わりに決める
 
+// T-605（必殺技。名前の素材の差し替えを含む）でも、戻す道具を足さず、指紋を取り直した（tests/engine/additions.test.js・
+// text-tables.test.js の行の末尾のコメントと、その上の段の説明）。技を1つも覚えないシードは、イベントと乱数の位置が同じ
+
 // M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
 // seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
 const MODES = ['normal', 'veryEasy', 'veryEasy'];

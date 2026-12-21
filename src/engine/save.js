@@ -36,6 +36,9 @@
       abilities: Object.assign({}, state.abilities),
       total: Dopa.util.show(total),
       perks: state.perks.slice(),
+      // 必殺技のキー（覚えた順。docs/api.md 7節 M6-7・8節。M6 の T-605）。古い記録にはないので、読む側は
+      // Dopa.skill.keysOfRecord で [] と読む。isValid・summary は見ない（FORMAT は 1 のまま）
+      skills: Dopa.skill.keysOf(state),
       growthType: state.boxer.growthType,
       genius: state.boxer.genius,
       gym: state.gym.key,
