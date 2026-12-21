@@ -287,11 +287,20 @@ test('T-206 の見本：seniors は保存0人、three は保存5人で3人を選
   const picked = three.draft.ids.map((id) => v3.choices.find((c) => c.id === id));
   assert.ok(picked.some(champion) && picked.some((c) => !champion(c)), '王座経験者と王座なしを選んでいる');
   assert.equal(new Set(picked.map((c) => c.affinity)).size, 3, '相性がばらけている');
-  // 選びかけを試しにかけると通り、合計（view.seniorBonus）は0より大きく、上限以下
+  // 選びかけを試しにかけると通り、合計（view.seniorBonus）は0より大きく、相性をかけた和と同じ
+  // （M6 の T-608：先輩の合計の上限 totalCap は T-603 で消えた〔D-142 (4)〕。上限以下の検査を、和そのものと同じかの検査に替えた）。
+  // 和は config から計算し直す（評価ランクの%〔ジムの看板は +2%〕× 相性の倍率。エンジンの Dopa.senior は使わない）
   const res = Dopa.engine.apply(three.state, { type: 'chooseSeniors', ids: three.draft.ids });
   assert.ok(!res.events.some((e) => e.type === 'rejected'));
   const bonus = Dopa.engine.view(res.state).seniorBonus;
-  assert.ok(bonus > 0 && bonus <= Dopa.config.seniors.totalCap, `合計 ${bonus}`);
+  const S = Dopa.config.seniors;
+  const gymFace = Dopa.config.perks.rare.find((p) => p.key === 'gymFace').effect.seniorBonus;
+  const expected = picked.reduce((sum, c) => {
+    const rate = S.affinity.find((a) => a.key === c.affinity).rate;
+    return sum + (S.bonusByRank[c.rank] + (c.perks.includes('gymFace') ? gymFace : 0)) * rate;
+  }, 0);
+  assert.ok(bonus > 0, `合計 ${bonus}`);
+  assert.ok(Math.abs(bonus - Math.round(expected * 1e4) / 1e4) < 1e-9, `合計 ${bonus} が相性をかけた和 ${expected} と違う`);
   // 上限を超える人数は通らない（画面は上限の次を選ばせない）
   const over = Dopa.engine.apply(three.state, { type: 'chooseSeniors', ids: v3.choices.slice(0, Dopa.config.seniors.max + 1).map((c) => c.id) });
   assert.ok(over.events.some((e) => e.type === 'rejected'));

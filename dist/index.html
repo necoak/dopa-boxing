@@ -9623,27 +9623,31 @@ pick((a) => a.type === 'answer' && a.yes === yes)
 
 
 
+
+
+
+
 const SENIOR_PLANS = [
-{ seed: 117, style: 'fighter', policy: 'climb', longName: true, bestTitle: 'pacific', ending: 'advised' },
-{ seed: 223, style: 'boxer', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+{ seed: 165, style: 'fighter', policy: 'climb', longName: true, bestTitle: 'pacific', ending: 'advised' },
+{ seed: 148, style: 'boxer', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
 { seed: 126, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
 { seed: 101, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
-{ seed: 206, style: 'boxerFighter', policy: 'refuse', bestTitle: 'domestic', ending: 'ageLimit' },
+{ seed: 105, style: 'boxerFighter', policy: 'refuse', bestTitle: 'domestic', ending: 'ageLimit' },
 { seed: 142, style: 'boxer', policy: 'climb', bestTitle: 'pacific', ending: 'advised' },
 { seed: 102, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
 { seed: 118, style: 'boxer', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
-{ seed: 104, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
-{ seed: 112, style: 'boxer', policy: 'refuse', bestTitle: 'domestic', ending: 'gymLeft' },
-{ seed: 171, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
+{ seed: 106, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
+{ seed: 119, style: 'boxer', policy: 'refuse', bestTitle: 'domestic', ending: 'gymLeft' },
+{ seed: 104, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
 { seed: 204, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
 { seed: 134, style: 'boxerFighter', policy: 'refuse', bestTitle: 'none', ending: 'gymLeft' },
 { seed: 198, style: 'fighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
-{ seed: 156, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
-{ seed: 293, style: 'boxerFighter', policy: 'climb', bestTitle: 'pacific', ending: 'advised' },
-{ seed: 109, style: 'boxer', policy: 'retire', bestTitle: 'none', ending: 'advised' },
+{ seed: 114, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+{ seed: 116, style: 'boxerFighter', policy: 'climb', bestTitle: 'pacific', ending: 'advised' },
+{ seed: 130, style: 'boxer', policy: 'retire', bestTitle: 'none', ending: 'advised' },
 { seed: 100, style: 'fighter', policy: 'refuse', bestTitle: 'ranked', ending: 'gymLeft' },
-{ seed: 113, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
-{ seed: 128, style: 'boxerFighter', policy: 'refuse', bestTitle: 'ranked', ending: 'gymLeft' },
+{ seed: 115, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+{ seed: 103, style: 'boxerFighter', policy: 'refuse', bestTitle: 'ranked', ending: 'gymLeft' },
 ];
 
 
@@ -10075,6 +10079,7 @@ return true;
 
 
 
+
 const stoppedPro = (view, events) => {
 if (view.phase !== 'term' || !view.career || view.career.classKey === 'highschool') return false;
 const reels = reelsOf(events);
@@ -10094,7 +10099,7 @@ if (events.some((ev) => ev.type === 'gymLottery')) return false;
 return view.abilities.every((ab) => ab.delta >= 0) && view.abilities.some((ab) => ab.delta > 0);
 };
 define('practice', 'stopped', {
-seed: 70,
+seed: 5,
 mode: 'normal',
 steps: toGym('middle').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: stoppedShowcase, max: 80 }]),
 until: { phase: 'term' },
@@ -10156,15 +10161,15 @@ extra || {}
 define('practice', 'ranker', toPractice(3, 'middle', rankerShowcase, 80));
 
 
-define('practice', 'champion', toPractice(36, 'middle', championShowcase, 80));
+define('practice', 'champion', toPractice(78, 'middle', championShowcase, 80));
 
-define('practice', 'undefeated', toPractice(9, 'bantam', undefeatedShowcase, 80));
+define('practice', 'undefeated', toPractice(29, 'bantam', undefeatedShowcase, 80));
 
 
 
 define('practice', 'decline', toPractice(117, 'bantam', declineShowcase, 120, { draft: { stopped: true } }));
 
-define('practice', 'hurt', toPractice(1, 'light', hurtShowcase, 80));
+define('practice', 'hurt', toPractice(15, 'light', hurtShowcase, 80));
 
 
 
@@ -10195,7 +10200,7 @@ if (view.career.ranked || view.condition.injury || reels.some((r) => !r.metric |
 return reels.some((r) => tierIndex(r.tier) >= tierIndex('huge'));
 };
 
-define('practice', 'buried', toPracticeAt('rich', 3, 'middle', buriedShowcase, 80, { draft: { stopped: true } }));
+define('practice', 'buried', toPracticeAt('rich', 61, 'middle', buriedShowcase, 80, { draft: { stopped: true } }));
 
 
 const zoneShowcase = (view, events) => {
@@ -10218,7 +10223,8 @@ if (!view.boxer.growthType || !parts) return false;
 return Object.keys(parts).filter((k) => k !== 'total' && parts[k] !== 1).length >= 5;
 };
 
-define('practice', 'detail', toPracticeAt('town', 37, 'middle', detailShowcase, 80, { mode: 'easy', draft: { detail: true } }));
+
+define('practice', 'detail', toPracticeAt('town', 916, 'middle', detailShowcase, 80, { mode: 'veryEasy', draft: { detail: true } }));
 
 
 const detailHiddenShowcase = (view, events) =>
@@ -10236,7 +10242,8 @@ if (!view.boxer.growthType || c.injury || c.noFight || c.classChange || c.transf
 return zoneOf(events) && halvedOf(events);
 };
 
-define('practice', 'detail-extra', toPracticeAt('town', 33, 'middle', detailExtraShowcase, 80, { mode: 'easy', draft: { detail: true } }));
+
+define('practice', 'detail-extra', toPracticeAt('town', 11, 'middle', detailExtraShowcase, 80, { mode: 'veryEasy', draft: { detail: true } }));
 
 
 const noFightShowcase = (view, events) => {
@@ -10244,7 +10251,7 @@ const nf = noFightOf(events);
 return afterSpin(view, events) && !!nf && nf.reason === 'injury' && !view.zone.active && !lotteryOf(events) && plainBand(view);
 };
 
-define('practice', 'nofight', toPracticeAt('town', 2, 'middle', noFightShowcase, 120, { draft: { stopped: true } }));
+define('practice', 'nofight', toPracticeAt('town', 10, 'middle', noFightShowcase, 120, { draft: { stopped: true } }));
 
 
 
@@ -10255,7 +10262,7 @@ const parts = growthPartsOf(events);
 return !view.condition.injury && !view.condition.noFight && !!parts && parts.total > 1;
 };
 
-define('practice', 'lottery', toPracticeAt('nomad', 11, 'welter', lotteryShowcase, 80, { draft: { stopped: true } }));
+define('practice', 'lottery', toPracticeAt('nomad', 2, 'welter', lotteryShowcase, 80, { draft: { stopped: true } }));
 
 
 
@@ -10265,7 +10272,7 @@ const c = view.condition;
 return view.phase === 'term' && !!view.career.title && !!view.boxer.agingLabel && !!c.injury && c.noFight === 'injury' && view.zone.active;
 };
 
-define('practice', 'crowded', toPracticeAt('town', 41, 'middle', crowdedShowcase, 80));
+define('practice', 'crowded', toPracticeAt('town', 507, 'middle', crowdedShowcase, 80));
 
 
 
@@ -10327,7 +10334,7 @@ const stakeOf = (view, key) => (view.nextFight && view.nextFight.stakes ? view.n
 
 const bigFightShowcase = (view) => termReady(view) && !!view.goal && view.goal.key === 'titleFight' && !!view.nextFight && view.nextFight.big && !!stakeOf(view, 'title') && view.progress.stage === Dopa.config.career.ranking.stages[3];
 
-define('practice', 'bigfight', toPracticeAt('town', 3, 'welter', bigFightShowcase, 80, {
+define('practice', 'bigfight', toPracticeAt('town', 5, 'welter', bigFightShowcase, 80, {
 expect: (view) => bigFightShowcase(view) || '次の期が王座戦（大一番）のスピンの前ではありません',
 }));
 
@@ -10338,7 +10345,7 @@ const wins = view.goal && view.goal.steps.filter((s) => s.kind === 'wins')[0];
 return !!st && !st.koOnly && !!wins && wins.have === 2;
 };
 
-define('practice', 'promote-bout', toPracticeAt('town', 2, 'middle', promoteBoutShowcase, 80, {
+define('practice', 'promote-bout', toPracticeAt('town', 4, 'middle', promoteBoutShowcase, 80, {
 expect: (view) => promoteBoutShowcase(view) || 'C級で勝ち2つの、勝てば昇格の試合の前ではありません',
 }));
 
@@ -10351,7 +10358,7 @@ const dl = items.filter((x) => x.key === 'deadline')[0];
 return has('adviceOnLoss') && has('refusals') && !!dl && dl.termsLeft >= 1 && dl.termsLeft <= 2 && items.filter((x) => x.level === 'pinch').length >= 3;
 };
 
-define('practice', 'pinch', toPracticeAt('rich', 40, 'welter', pinchShowcase, 80, {
+define('practice', 'pinch', toPracticeAt('rich', 432, 'welter', pinchShowcase, 80, {
 expect: (view) => pinchShowcase(view) || 'ピンチ（勧告のおそれ・勧告の年齢まで あと1〜2期・断るとジムを離れる）が重なったスピンの前ではありません',
 }));
 
@@ -10362,7 +10369,9 @@ const items = view.danger.items;
 return items[0].key === 'deadline' && items[0].termsLeft >= 1 && items.some((x) => x.key === 'injuryRisk');
 };
 
-define('practice', 'pinch-long', toPracticeAt('town', 7, 'fly', pinchLongShowcase, 80, {
+
+
+define('practice', 'pinch-long', toPracticeAt('spirit', 213, 'fly', pinchLongShowcase, 80, {
 expect: (view) => pinchLongShowcase(view) || '勧告の年齢まで あと1期の pinch に「怪我をしやすい状態」が並び、次が大一番のスピンの前ではありません',
 }));
 
@@ -10373,7 +10382,7 @@ const keys = r.events.map((ev) => ev.key);
 return !!r.fight && !!r.rank && r.rank.before !== r.rank.after && r.events.length >= 3 && keys.indexOf('ranked') >= 0 && keys.indexOf('injury') >= 0 && r.top.length === Dopa.config.outlook.recapTop;
 };
 
-define('practice', 'recap', toPracticeAt('nomad', 9, 'bantam', recapShowcase, 80, {
+define('practice', 'recap', toPracticeAt('nomad', 151, 'bantam', recapShowcase, 80, {
 expect: (view) => recapShowcase(view) || '前の期のまとめに、試合・順位の動き・ランカー入りと怪我を含む3つ以上の出来事がそろったスピンの前ではありません',
 }));
 
@@ -10381,7 +10390,7 @@ expect: (view) => recapShowcase(view) || '前の期のまとめに、試合・�
 const crowdedPinchShowcase = (view) =>
 termReady(view) && !!view.danger && view.danger.level === 'pinch' && !!(view.boxer.agingLabel || view.career.title) && !!view.condition.injury && !!view.nextFight && view.nextFight.big;
 
-define('practice', 'crowded-pinch', toPracticeAt('town', 8, 'fly', crowdedPinchShowcase, 120, {
+define('practice', 'crowded-pinch', toPracticeAt('town', 86, 'fly', crowdedPinchShowcase, 120, {
 expect: (view) => crowdedPinchShowcase(view) || '年齢の印か王座・pinch・怪我・大一番の予告が重なったスピンの前ではありません',
 }));
 
@@ -10406,9 +10415,10 @@ until: until,
 });
 
 
+
 const fightShowcase = fightOf('b6', (started, result, events) =>
 !started.titleAtStake && result.result === 'decisionWin' && events.some((ev) => ev.type === 'fightRound' && (ev.own.down || ev.opponent.down)));
-define('fight', null, toFight(3, 'middle', fightShowcase, 80));
+define('fight', null, toFight(112, 'middle', fightShowcase, 80));
 
 
 const amateurShowcase = fightOf('amateur', (started, result) => !started.opponent && result.result === 'nationalBest8' && !!result.license);
@@ -10416,9 +10426,10 @@ define('fight', 'amateur', toFight(2, 'middle', amateurShowcase, 20));
 
 
 
+
 const koLossShowcase = fightOf(null, (started, result) =>
 !!started.opponent && !started.titleAtStake && (result.result === 'koLoss' || result.result === 'tkoLoss') && result.rankDelta < 0);
-define('fight', 'ko-loss', toFight(26, 'light', koLossShowcase, 80));
+define('fight', 'ko-loss', toFight(91, 'light', koLossShowcase, 80));
 
 
 const titleWinShowcase = fightOf(null, (started, result, events) =>
@@ -10438,13 +10449,13 @@ define('fight', 'defense', toFight(2, 'middle', defenseShowcase, 200));
 
 
 
-define('fight', 'rounds', Object.assign(toFight(3, 'middle', fightShowcase, 80), { draft: { fx: { stage: 'rounds', step: 2 } } }));
+define('fight', 'rounds', Object.assign(toFight(112, 'middle', fightShowcase, 80), { draft: { fx: { stage: 'rounds', step: 2 } } }));
 
 
 const koWinShowcase = fightOf(null, (started, result, events) =>
 !!started.opponent && !started.titleAtStake && result.result === 'koWin' && result.rankDelta > 0 &&
 events.some((ev) => ev.type === 'fightRound' && ev.round < result.rounds && ev.opponent.down));
-define('fight', 'ko-win', Object.assign(toFight(26, 'middle', koWinShowcase, 80), { draft: { fx: { stage: 'ko' } } }));
+define('fight', 'ko-win', Object.assign(toFight(5, 'middle', koWinShowcase, 80), { draft: { fx: { stage: 'ko' } } }));
 
 
 
@@ -10471,14 +10482,16 @@ define('fight', 'promote-win', toFight(2, 'middle', promoteWinShowcase, 80));
 
 const bigLossShowcase = fightOf(null, (started, result) =>
 !!started.opponent && started.big === true && stakeKeys(started).indexOf('title') >= 0 && outcomeOf(result) === 'loss');
-define('fight', 'big-loss', toFight(3, 'middle', bigLossShowcase, 80));
+define('fight', 'big-loss', toFight(5, 'middle', bigLossShowcase, 80));
 
 
 const pinchFightShowcase = fightOf(null, (started, result) => {
 const keys = stakeKeys(started);
 return !!started.opponent && !started.big && keys.indexOf('adviceRisk') >= 0 && keys.length >= 2 && outcomeOf(result) === 'loss';
 });
-define('fight', 'pinch', toFight(10, 'light', pinchFightShowcase, 80));
+define('fight', 'pinch', toFight(47, 'light', pinchFightShowcase, 80));
+
+
 
 
 
@@ -10487,7 +10500,7 @@ const keys = stakeKeys(started);
 return !!started.opponent && started.big === true && keys.indexOf('title') >= 0 && keys.indexOf('adviceRisk') >= 0 &&
 events.filter((ev) => ev.type === 'fightRound').length >= 12 && events.some((ev) => ev.type === 'titleWon');
 });
-define('fight', 'crowded-stakes', toFight(17, 'middle', crowdedStakesShowcase, 80));
+define('fight', 'crowded-stakes', toFight(413, 'middle', crowdedStakesShowcase, 80));
 
 
 
@@ -10580,7 +10593,7 @@ define('milestone', 'inherit', Object.assign({}, MILESTONE_MANY, { draft: { fx: 
 
 
 
-define('injury', null, toNotice(2, 'middle', 'injury', (c, view) =>
+define('injury', null, toNotice(10, 'middle', 'injury', (c, view) =>
 (c.severity === 'mid' && view.career.classKey !== 'highschool' && view.career.ranked && !view.career.title && view.condition.noFight === 'injury') ||
 'プロのランカーの重い怪我（次の期は試合なし）ではありません', 40));
 
@@ -10594,7 +10607,7 @@ const result = fightResultOf(events);
 return view.phase === 'result' && view.ending === 'doctorStop' && !!hurt && hurt.at === 'fight' && !!result && result.result === 'koLoss';
 };
 const INJURY_STOP = {
-seed: 23,
+seed: 2127,
 mode: 'normal',
 steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: (view, events) => view.phase === 'result' || stopShowcase(view, events), max: 60 }]),
 until: stopShowcase,
@@ -10607,7 +10620,7 @@ define('injury', 'stop-fade', Object.assign({}, INJURY_STOP, { draft: { fx: { st
 
 
 
-define('injury', 'training', toNotice(16, 'light', 'injury', (c, view) =>
+define('injury', 'training', toNotice(233, 'light', 'injury', (c, view) =>
 (c.severity === 'mid' && c.at === 'training' && c.rankDelta === 0 && view.career.classKey !== 'highschool' && view.career.ranked && !view.career.title &&
 view.condition.noFight === 'injury') ||
 '練習中の重い怪我（10位で順位が動かない）ではありません', 40));
@@ -10652,7 +10665,7 @@ define('titlechoice', 'confirm', toStop(2, 'middle', 'town', titleChoiceFour, 20
 const adviceOf = (test, why) => (view) => (view.phase === 'advice' && test(view.current)) || why;
 
 const adviceFirst = adviceOf((c) => !c.champion && c.refusals === 0 && !c.hopeless && !c.leavesIfRefused, '1回目の勧告（言い切らない）ではありません');
-define('advice', null, toStop(3, 'middle', 'town', adviceFirst, 200));
+define('advice', null, toStop(26, 'middle', 'town', adviceFirst, 200));
 
 const adviceLast = adviceOf(
 (c) => !c.champion && c.refusals === Dopa.config.career.advice.maxRefusals - 1 && c.leavesIfRefused && !c.hopeless && c.reasons.length >= 2,
@@ -10665,7 +10678,7 @@ define('advice', 'hopeless', toStop(5, 'middle', 'rich', adviceHopeless, 200));
 
 
 const adviceChampion = adviceOf((c) => !!c.champion && !c.leavesIfRefused && !c.hopeless, '王者への勧告ではありません');
-define('advice', 'champion', toStop(16, 'middle', 'science', adviceChampion, 200));
+define('advice', 'champion', toStop(25, 'middle', 'science', adviceChampion, 200));
 
 
 
@@ -10711,7 +10724,7 @@ toEnd(5, 'middle', 'rich', adviceHopeless, 200, { type: 'answer', yes: true }, e
 );
 
 define('result', 'stop', {
-seed: 23,
+seed: 2127,
 mode: 'normal',
 steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: (view, events) => view.phase === 'result' || stopShowcase(view, events), max: 60 }]),
 until: stopShowcase,
