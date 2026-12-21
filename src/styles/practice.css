@@ -96,6 +96,20 @@
   white-space: nowrap;
 }
 
+/* 帯の札（T-609。E47 view.career.badge。レビュー 2-19）：級のあとに「王者」「ランカー」。幅が足りなければ級を省く（画面の fitRows） */
+.pr-badge {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.pr-badge-champion { background: var(--gold); color: #ffffff; }
+.pr-badge-ranked { border: 1px solid var(--blue); background: var(--canvas); color: var(--blue); }
+.pr-class[data-cut] { display: none; }
+
 .pr-gym-kind {
   flex: 0 0 auto;
   padding: 0 6px;
@@ -228,6 +242,51 @@
   white-space: nowrap;
 }
 
+/* あふれの知らせ（T-609。止まったリールのあいだ）：札「あふれ」と「+N → 〇〇」。幅が足りなければ次の行に回る */
+.pr-notice-overflow {
+  flex-wrap: wrap;
+  row-gap: 0;
+  background: #fff7e0;
+  border: 1px solid #e2c27a;
+}
+.pr-overflow-tag { background: #7a5306; }
+.pr-overflow {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-overflow-from { color: var(--ink-weak); font-weight: 700; }
+.pr-overflow-amount { color: var(--win); font-size: var(--fs-body); font-weight: 900; }
+.pr-overflow-arrow { color: var(--ink-weak); font-size: var(--fs-label); }
+
+/* 必殺技を覚えた知らせ（T-609。スピンの前）：札「必殺技」と、技の名前（系統の色）「を覚えた」／「元の技 → 技」 */
+.pr-notice-skill {
+  flex-wrap: wrap;
+  row-gap: 0;
+  background: #f6f0ff;
+  border: 1px solid #b59ad8;
+}
+.pr-skill-tag { background: #6a3fa0; }
+.pr-learned {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pr-learned-name { font-size: var(--fs-body); font-weight: 900; }
+.pr-learned.pr-line-attack,
+.pr-learned.pr-line-guard,
+.pr-learned.pr-line-mental { background: none; }
+.pr-learned.pr-line-attack .pr-learned-name { color: #c0304a; }
+.pr-learned.pr-line-guard .pr-learned-name { color: #2f5f9c; }
+.pr-learned.pr-line-mental .pr-learned-name { color: #6a3fa0; }
+.pr-learned-from { color: var(--ink-weak); }
+
 .pr-notice-text {
   color: var(--ink);
   font-size: var(--fs-label);
@@ -317,6 +376,15 @@
 }
 
 .pr-mark { color: var(--red); }
+
+/* 天井に着いていたリール（T-609。reelStopped.atCeiling）：伸びの欄は「MAX」の札 */
+.pr-growth-max {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--gold);
+  color: #ffffff;
+  font-weight: 900;
+}
 
 /* まだ止まっていないリール */
 .pr-reel-idle .pr-reel-window {
@@ -780,26 +848,42 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   white-space: nowrap;
 }
 
-/* ---- 能力一覧（2列。左が上段のリール、右が下段のリールの能力） ---- */
+/* ---- 能力一覧（2列。左が上段のリール、右が下段のリールの能力） ----
+   T-609：行は 名前・値・ランク・伸びしろ（天井のランクの小札）・差。天井に着いた能力はランクと伸びしろの欄にまたがる「MAX」、
+   下がった能力は伸びしろと差の欄にまたがる「DOWN」。列の上に見出し「伸びしろ」の段（高さ 700 未満。詰める段1から出さない） */
 .pr-abilities {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(4, auto);
   grid-auto-flow: column;
-  column-gap: 12px;
+  column-gap: 10px;
   padding: 2px 4px;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
 
-.pr-ab {
+.pr-ab,
+.pr-ab-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px 14px 26px;
+  grid-template-columns: minmax(0, 1fr) 27px 13px 16px 23px;
   align-items: baseline;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
   line-height: 1.45;
 }
+
+/* 伸びしろの見出し：右の列の空いた4段目（幅320は8段目）。伸びしろの欄の下に、ランクから差の欄にかけて置く */
+.pr-ab-head-name {
+  grid-column: 3 / 6;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+/* 入りきらないとき（画面の fitToScreen の ceil-head）は見出しを出さない */
+.pr-abilities[data-head-cut] .pr-ab-head { display: none; }
 
 .pr-ab-name {
   font-size: var(--fs-label);
@@ -822,6 +906,46 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   white-space: nowrap;
 }
 
+/* 伸びしろ（天井のランクの字）：枠つきの小札。「伸びしろ」の字は高さ 700 以上の2段の行だけ */
+.pr-ab-ceil {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.pr-ab-ceil-name { display: none; }
+.pr-ab-ceil-rank {
+  display: inline-block;
+  min-width: 13px;
+  padding: 0 1px;
+  border: 1px solid #9fb3c8;
+  border-radius: 4px;
+  color: #3d5875;
+  font-size: var(--fs-min);
+  font-weight: 900;
+  line-height: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+/* 天井に着いた能力：ランクの欄を出さず、伸びしろの欄をランクの欄までのばして「MAX」 */
+.pr-ab[data-at-ceiling] .pr-ab-rank { display: none; }
+.pr-ab[data-at-ceiling] .pr-ab-ceil { grid-column: 3 / 5; }
+.pr-ab-max .pr-ab-ceil-rank {
+  padding: 0 1px;
+  border: 0;
+  background: var(--gold);
+  color: #ffffff;
+  letter-spacing: -0.04em;
+}
+/* 幅 380 未満の2列（幅360）：「ディフェンス」が欄に入るよう、列のあいだと欄のあいだを詰める */
+@media (max-width: 380px) and (min-width: 341px) {
+  .pr-abilities { column-gap: 6px; }
+  .pr-ab,
+  .pr-ab-head { gap: 1px; }
+}
+
 .pr-ab-delta {
   font-size: var(--fs-min);
   font-weight: 800;
@@ -831,15 +955,57 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
 .pr-up { color: var(--win); }
 .pr-down { color: var(--lose); }
 
-/* 下がった能力があるとき（劣化。T-209）：差の欄を広げて「DOWN」の印を入れる（ない期の見た目は変えない） */
-.pr-has-down { column-gap: 8px; }
-.pr-has-down .pr-ab {
-  grid-template-columns: minmax(0, 1fr) 28px 14px 38px;
-  gap: 1px;
-}
+/* 下がった能力（劣化。T-209）：伸びしろの欄を出さず、差の欄を伸びしろの欄までのばして「DOWN」 */
+.pr-ab[data-ab-down] .pr-ab-ceil { display: none; }
+.pr-ab[data-ab-down] .pr-ab-delta { grid-column: 4 / 6; }
 .pr-ab-delta[data-down] {
   letter-spacing: -0.04em;
 }
+
+/* ---- 必殺技の欄（T-609。企画書10.5節・17節）：能力一覧の下に1行。系統の色の小札（覚えた順）。技がなければ出さない ---- */
+.pr-skills {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 4px 0;
+  line-height: 1.35;
+}
+.pr-skills-name {
+  flex: 0 0 auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-skills-name[data-cut] { display: none; }
+.pr-skill-list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+}
+.pr-skills[data-wrap] .pr-skill-list { flex-wrap: wrap; row-gap: 2px; }
+.pr-skill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pr-skill-line { display: none; font-size: var(--fs-min); font-weight: 700; opacity: 0.9; }
+.pr-line-attack { background: #c0304a; }
+.pr-line-guard { background: #2f5f9c; }
+.pr-line-mental { background: #6a3fa0; }
+/* その期に覚えた技（スピンの前）：金の縁で目立たせる */
+.pr-skill[data-skill-new] { box-shadow: 0 0 0 2px #f4c14a; }
+.pr[data-detail-open]:not([data-detail-form="stack"]) .pr-skills { visibility: hidden; }
 
 /* ---- 主ボタン「スピン」：赤コーナーの色 ---- */
 .pr-spin {
@@ -1184,6 +1350,11 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   white-space: nowrap;
 }
 .pr-risk-extra { margin-left: auto; }
+/* 言葉と並べて入らないときは、札を次の行の右に回す（T-609。画面の fitRows が data-risk-wrap を付ける） */
+.pr-danger[data-risk-wrap] { flex-wrap: wrap; row-gap: 2px; }
+.pr-danger[data-risk-wrap] .pr-danger-label { flex: 1 1 0; min-width: 0; }
+.pr-danger[data-risk-wrap]::after { content: ''; flex-basis: 100%; order: 1; }
+.pr-danger[data-risk-wrap] .pr-risk-extra { order: 2; }
 
 /* スピンの上の欄 */
 .pr-outlook {
@@ -1468,10 +1639,8 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
     border-radius: 10px;
     background: #f6f8fb;
   }
-  .pr-ab { position: relative; grid-template-columns: minmax(0, 1fr) 34px 16px 26px; padding-bottom: 4px; }
-  .pr-has-down .pr-ab { grid-template-columns: minmax(0, 1fr) 34px 16px 38px; }
-  .pr-ab-name { font-size: var(--fs-label); }
-  .pr-ab-value { font-size: 17px; }
+  .pr-ab { position: relative; padding-bottom: 4px; }
+  .pr-abilities[data-ab-wide] .pr-ab-value { font-size: 17px; }
   .pr-ab-bar {
     position: absolute;
     right: 0;
@@ -1483,6 +1652,29 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
     background: #dde3ea;
     overflow: hidden;
   }
+  /* 2段の行（T-609。data-ab-wide。画面の fitToScreen が入りきるときだけ付ける）：1段目は 名前・値・ランク・差、
+     2段目は値の棒と「伸びしろ S」（天井なら「伸びしろ MAX」）。見出しの段は出さない（行の中に字がある） */
+  .pr-abilities[data-ab-wide] .pr-ab-head { display: none; }
+  .pr-abilities[data-ab-wide] .pr-ab {
+    grid-template-columns: minmax(0, 1fr) 34px 16px 30px;
+    grid-template-areas: "name value rank delta" "bar ceil ceil ceil";
+    row-gap: 1px;
+    padding-bottom: 0;
+  }
+  .pr-abilities[data-ab-wide] .pr-ab-name { grid-area: name; }
+  .pr-abilities[data-ab-wide] .pr-ab-value { grid-area: value; }
+  .pr-abilities[data-ab-wide] .pr-ab-rank { grid-area: rank; }
+  .pr-abilities[data-ab-wide] .pr-ab-delta { grid-area: delta; }
+  .pr-abilities[data-ab-wide] .pr-ab-ceil { grid-area: ceil; justify-content: flex-end; align-self: center; }
+  .pr-abilities[data-ab-wide] .pr-ab-ceil-name { display: inline; color: var(--ink-weak); font-size: var(--fs-min); font-weight: 700; white-space: nowrap; }
+  .pr-abilities[data-ab-wide] .pr-ab-bar { position: static; grid-area: bar; align-self: center; height: 4px; }
+  .pr-abilities[data-ab-wide] .pr-ab[data-at-ceiling] .pr-ab-rank { display: block; }
+  /* 下がった能力は、伸びしろを出さない2段目の右に「DOWN」 */
+  .pr-abilities[data-ab-wide] .pr-ab[data-ab-down] .pr-ab-delta { grid-area: ceil; justify-self: end; }
+  .pr-abilities[data-ab-wide] .pr-ab[data-at-ceiling] .pr-ab-fill { background: var(--gold); }
+  .pr-skills { padding: 2px 10px; }
+  .pr-skill { padding: 1px 8px; }
+  .pr-skill-line { display: inline; }
   .pr-ab-fill {
     display: block;
     width: calc(var(--ab-fill) * 100%);
@@ -1490,7 +1682,11 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
     border-radius: 2px;
     background: var(--blue);
   }
-  .pr-detail { bottom: 0; }
+  /* 伸びの内訳（T-609 の宿題 (a)）：中身の高さで能力一覧の上に置き、能力一覧を下に見せる（data-detail-form="stack"）。
+     入りきらないとき（"cover"）だけ、欄の高さいっぱいに重ねて能力一覧を伏せる */
+  .pr:not([data-detail-form="stack"]) .pr-detail { bottom: 0; }
+  .pr[data-detail-open][data-detail-form="stack"] .pr-lower { padding-top: calc(var(--detail-h, 0px) + 6px); }
+  .pr[data-detail-open][data-detail-form="stack"] .pr-abilities { visibility: visible; }
   .pr-outlook { gap: 8px; }
   .pr-next { padding: 7px 12px; }
   .pr-next-label { font-size: 16px; }

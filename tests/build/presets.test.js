@@ -1425,11 +1425,11 @@ test('T-422 の見本：fight:rounds の元の試合は beforeFight と view で
 // T-423：practice の見本のうち、止まったリール（draft.stopped）で、その期の fightResult に beforeFight（E35）があるもの（帯が試合前の値を
 // 出す見本）がちょうどこの8つで、どれも試合の前と後で戦績が違う（基準画像で、帯が試合前の値だと見分けられる）。
 // シードや config が動いて見本の元の期が変わったら、ここで気づく。スピンの前の見本は前の期の試合のイベントが残っていても対象外
-// T-505 で practice:dopa（試合のある期の止まったリール）を足して9つ
-test('T-423 の見本：practice の止まったリールで beforeFight を持つのは9つで、どれも試合の前と後で戦績が違う', () => {
+// T-505 で practice:dopa（試合のある期の止まったリール）を足して9つ。M6 の T-609 で practice:max（あふれのある期の止まったリール）を足して10
+test('T-423 の見本：practice の止まったリールで beforeFight を持つのは10で、どれも試合の前と後で戦績が違う', () => {
   const Dopa = load();
   const P = Dopa.ui.presets;
-  const WANT = ['practice:stopped', 'practice:decline', 'practice:buried', 'practice:zone', 'practice:lottery', 'practice:spinning', 'practice:big-stop', 'practice:zone-in', 'practice:dopa'];
+  const WANT = ['practice:stopped', 'practice:decline', 'practice:buried', 'practice:zone', 'practice:lottery', 'practice:spinning', 'practice:big-stop', 'practice:zone-in', 'practice:dopa', 'practice:max'];
   const found = [];
   for (const { key, screen, preset } of P.list()) {
     if (screen !== 'practice') continue;
@@ -1858,4 +1858,38 @@ test('M5 の回14 の見本：fight:crowded-stakes が懸かるもの2つの12R 
   assert.equal(rows.length, 12, 'ラウンドの行が12');
   assert.ok(rows.filter((r) => r.own.down || r.opponent.down).length >= 2, 'ダウンのある行が2つ以上');
   assert.equal(of('titleWon').length, 1, '新王者');
+});
+
+// M6 の T-609：練習の伸びしろと MAX・あふれ（practice:max）と、必殺技を覚えた期（practice:skill-gained）の見本
+test('T-609 の見本：practice:max は天井のリールとあふれ2つ、practice:skill-gained は技を覚えた期のスピンの前', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['practice:max', 'practice:skill-gained']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const reels = (events) => events.filter((e) => e.type === 'reelStopped');
+
+  const m = P.build('practice', 'max', { seed: SEED });
+  const mv = Dopa.engine.view(m.state);
+  assert.deepEqual(plain(m.draft), { stopped: true }, 'スピンの直後（止まったリール）');
+  assert.equal(mv.phase, 'term');
+  assert.ok(reels(m.events).every((r) => r.metric && r.metric.text !== null), '7本とも計測が出る');
+  const over = reels(m.events).filter((r) => r.overflow);
+  assert.ok(over.length >= 2, 'あふれが2つ以上');
+  for (const r of over) {
+    assert.equal(r.atCeiling, true, `${r.ability}：あふれは天井のリールから`);
+    assert.equal(r.growth, 0, `${r.ability}：天井のリールの伸びは0`);
+    assert.ok(r.overflow.amount > 0 && Dopa.config.abilityKeys.includes(r.overflow.to), `${r.ability}：あふれの量と行き先`);
+  }
+  assert.ok(mv.abilities.some((a) => a.atCeiling), '能力一覧に天井の能力がある');
+  assert.ok(mv.abilities.every((a) => typeof a.ceilingRank === 'string' && a.ceilingRank.length > 0), '伸びしろのランクがある');
+
+  const s = P.build('practice', 'skill-gained', { seed: SEED });
+  const sv = Dopa.engine.view(s.state);
+  assert.equal(s.draft, null, 'スピンの前');
+  assert.equal(sv.phase, 'term');
+  assert.equal(s.state.mode, 'veryEasy', '接待');
+  const gained = s.events.filter((e) => e.type === 'skillGained');
+  assert.ok(gained.length >= 1, 'その期に覚えた技がある');
+  assert.equal(sv.skills.length, 3, '技が3つ');
+  for (const g of gained) assert.ok(sv.skills.some((k) => k.key === g.skill), `${g.skill} が view.skills にある`);
 });

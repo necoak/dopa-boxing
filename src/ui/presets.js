@@ -1013,6 +1013,24 @@
     expect: (view) => crowdedPinchShowcase(view) || '年齢の印か王座・pinch・怪我・大一番の予告が重なったスピンの前ではありません',
   }));
 
+  // ---- 練習 practice の伸びしろと MAX・あふれ・必殺技（T-609。企画書3節・10.5節。docs/api.md 7節 M6-2・M6-7）----
+  // max：天井に着いたリールが「MAX」で、あふれ（reelStopped.overflow）が2つある期のスピンの直後（計測が出るプロ。ゾーン・当たり年・
+  // 王座・年齢の印・怪我なし）。シード33・ライト級・根性ジム（24歳春。スピード・タフネスのあふれがパンチ力へ。テクニックも天井）
+  const maxShowcase = (view, events) =>
+    afterSpin(view, events) && pro(view) && plainBand(view) && !view.zone.active && !lotteryOf(events) && !view.condition.injury &&
+    reelsOf(events).every((r) => r.metric && r.metric.text !== null) && reelsOf(events).filter((r) => r.overflow).length >= 2;
+  define('practice', 'max', toPracticeAt('spirit', 33, 'light', maxShowcase, 120, {
+    draft: { stopped: true },
+    expect: (view, events) => maxShowcase(view, events) || 'あふれが2つある、計測が出る期のスピンの直後ではありません',
+  }));
+  // skill-gained：その期の終わりに必殺技を覚えた（skillGained）次の期のスピンの前で、技が3つ（名前の長い超フルスイングを含む）。
+  // シード12・フライ級・町ジム・接待（27歳秋。上り調子を覚えて、超フルスイング・超タフネス・上り調子）
+  const skillShowcase = (view, events) => termReady(view) && events.some((ev) => ev.type === 'skillGained') && view.skills.length >= 3;
+  define('practice', 'skill-gained', toPracticeAt('town', 12, 'fly', skillShowcase, 120, {
+    mode: 'veryEasy',
+    expect: (view, events) => skillShowcase(view, events) || '必殺技を覚えた期のスピンの前（技3つ）ではありません',
+  }));
+
   // ---- 試合 fight（T-211）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・先輩なし・町ジムで advance（上）で進め、狙った試合をした spin の直後（最後の操作が spin）で止める。

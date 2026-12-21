@@ -154,7 +154,9 @@
       if (text(n.querySelector('[data-metric-label]')) !== m.label) return ev.ability + ' の指標名が「' + text(n.querySelector('[data-metric-label]')) + '」';
       if (m.text !== null && text(n.querySelector('[data-metric]')) !== m.text) return ev.ability + ' の計測が「' + text(n.querySelector('[data-metric]')) + '」（' + m.text + '）';
       const g = text(n.querySelector('[data-growth]'));
-      if (g !== '+' + Number(Number(ev.growth).toFixed(1))) return ev.ability + ' の伸びが「' + g + '」（growth は ' + ev.growth + '）';
+      // 天井に着いていたリール（T-609。atCeiling）は「MAX」（目印 data-max。伸びは 0）
+      const gWant = ev.atCeiling ? 'MAX' : '+' + Number(Number(ev.growth).toFixed(1));
+      if (g !== gWant || !!n.querySelector('[data-growth][data-max]') !== !!ev.atCeiling) return ev.ability + ' の伸びが「' + g + '」（growth は ' + ev.growth + '・atCeiling は ' + !!ev.atCeiling + '）';
       const mark = text(n.querySelector('[data-mark]'));
       if (mark !== (m.mark || '')) return ev.ability + ' の印が「' + mark + '」（' + m.mark + '）';
       tiers[ev.tier] = getComputedStyle(n.querySelector('.pr-reel-window')).backgroundColor + '/' + getComputedStyle(n.querySelector('.pr-reel-window')).borderTopColor;
@@ -279,7 +281,7 @@
       const growth = q(n, '.pr-growth');
       const r = growth ? growth.getBoundingClientRect() : null;
       if (!r || r.width < 1 || r.height < 1) return key + ' の伸びの行が見えていません';
-      const line = '+' + String(Number(Number(evs[key].growth).toFixed(1))) + (evs[key].metric && evs[key].metric.mark ? evs[key].metric.mark : '');
+      const line = (evs[key].atCeiling ? 'MAX' : '+' + String(Number(Number(evs[key].growth).toFixed(1)))) + (evs[key].metric && evs[key].metric.mark ? evs[key].metric.mark : '');
       if (text(growth).replace(/\s/g, '') !== line) return key + ' の伸びの行が「' + text(growth) + '」（イベントは「' + line + '」）';
       shown.push(key + '「' + text(growth) + '」グローブ' + gloves + '・星' + stars);
     }
@@ -1269,12 +1271,14 @@
   }, { screen: 'practice' });
 
   function omitCheck(wrap, omits, over) {
-    const OK = ['ladder', 'recap-card', 'recap', 'warn', 'fight'];
+    const OK = ['ab-compact', 'ladder', 'recap-card', 'recap', 'ceil-head', 'skills', 'risk', 'warn', 'fight'];
     if (over()) return '省いても収まっていません';
     const targets = {
       ladder: () => [q(wrap, '[data-ladder]')],
       recap: () => [q(wrap, '[data-recap]')],
       warn: () => [q(wrap, '[data-notice="danger"]')],
+      skills: () => [q(wrap, '[data-skills]')],
+      risk: () => [q(wrap, '[data-injury-risk]')],
       fight: () => [q(wrap, '[data-next-fight]')],
     };
     const out = [];
@@ -1287,7 +1291,15 @@
           undo.push(() => n.setAttribute('data-cut', ''));
         }
       };
-      if (name === 'recap-card') {
+      if (name === 'ab-compact' || name === 'ceil-head') {
+        // T-609：能力一覧の2段の行（data-ab-wide）を1段に戻した・伸びしろの見出しの段を出さない（data-head-cut）
+        const a = q(wrap, '[data-abilities]');
+        const on = name === 'ab-compact';
+        if (!a || (on ? a.hasAttribute('data-ab-wide') : !a.hasAttribute('data-head-cut'))) return name + ' の目印が違います';
+        if (on) a.setAttribute('data-ab-wide', '');
+        else a.removeAttribute('data-head-cut');
+        undo.push(() => (on ? a.removeAttribute('data-ab-wide') : a.setAttribute('data-head-cut', '')));
+      } else if (name === 'recap-card') {
         const r = q(wrap, '[data-recap]');
         if (!r || r.getAttribute('data-recap-form') !== 'line') return 'recap-card を省いたのにまとめが line でありません';
         if (r.hasAttribute('data-cut')) continue; // まとめごと省いたときは recap で見る
@@ -1439,5 +1451,104 @@
     if (doc.scrollWidth > global.innerWidth) bad.push('戻したあとに横スクロール');
     if (bad.length) return bad.slice(0, 4).join(' / ');
     return { ok: true, detail: (probed.length ? probed.join('・') : '足した行なし') + '（幅 ' + global.innerWidth + '）' };
+  }, { screen: 'practice' });
+
+  // ---- T-609：伸びしろと MAX・あふれ・必殺技・帯の札・計測の字とグローブ ----
+  const stoppedOf = (data) => !!(data.draft && data.draft.stopped);
+  const gainedOf = (data) => (data.events || []).filter((ev) => ev.type === 'skillGained');
+
+  // 能力一覧の伸びしろ（E41）：行ごとに ceilingRank の小札。天井（atCeiling）は MAX（ランクの代わり）、下がった能力は伸びしろを出さない
+  ui.registerSelfTest('練習：能力一覧の伸びしろが view.abilities の ceilingRank、天井は MAX（T-609）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    let max = 0;
+    for (const ab of data.view.abilities) {
+      const row = q(ctx.root, '[data-abilities] .pr-ab[data-ability="' + ab.key + '"]');
+      const ceil = row && q(row, '[data-ceil]');
+      if (!ceil) return ab.label + ' に伸びしろの欄がありません';
+      const down = ab.delta < 0;
+      const atMax = !!ab.atCeiling && !down;
+      if (ceil.getAttribute('data-ceil') !== ab.ceilingRank) return ab.label + ' の伸びしろが ' + ceil.getAttribute('data-ceil') + '（' + ab.ceilingRank + '）';
+      const shown = text(q(ceil, '.pr-ab-ceil-rank'));
+      if (shown !== (atMax ? 'MAX' : ab.ceilingRank) || ceil.hasAttribute('data-max') !== atMax) return ab.label + ' の伸びしろが「' + shown + '」（atCeiling ' + !!ab.atCeiling + '）';
+      // 内訳を開いて能力一覧を伏せているときは見え方を問わない
+      if (shownBox(row) && (down ? !!shownBox(ceil) : !shownBox(ceil))) return ab.label + ' の伸びしろの見え方';
+      if (/\d/.test(text(ceil))) return ab.label + ' の伸びしろに数';
+      if (atMax) max++;
+    }
+    return { ok: true, detail: data.view.abilities.map((a) => (a.atCeiling ? 'MAX' : a.ceilingRank)).join('') + '・MAX ' + max };
+  }, { screen: 'practice' });
+
+  // あふれ（M6-2）：止まったリールのあいだだけ、reelStopped.overflow のあるリールごとに「+N → 行き先の能力」。スピンの前は出さない
+  ui.registerSelfTest('練習：あふれの知らせが reelStopped.overflow のまま（T-609）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const want = stoppedOf(data) ? (data.events || []).filter((ev) => ev.type === 'reelStopped' && ev.overflow) : [];
+    const got = ctx.root.querySelectorAll('[data-notice="overflow"] [data-overflow]');
+    if (got.length !== want.length) return 'あふれが ' + got.length + ' 個（イベントは ' + want.length + '）';
+    for (const ev of want) {
+      const n = q(ctx.root, '[data-overflow="' + ev.ability + '"]');
+      const to = data.view.abilities.filter((a) => a.key === ev.overflow.to)[0];
+      if (!n || n.getAttribute('data-overflow-to') !== ev.overflow.to || !to || text(q(n, '.pr-overflow-to')) !== to.label) return ev.ability + ' のあふれの行き先が違います';
+      const amount = text(q(n, '.pr-overflow-amount'));
+      if (!/^\+\d/.test(amount) || Number(amount.slice(1)) <= 0 || Math.abs(Number(amount.slice(1)) - ev.overflow.amount) > 0.051) return ev.ability + ' のあふれの量が「' + amount + '」（' + ev.overflow.amount + '）';
+      if (!seen(n)) return ev.ability + ' のあふれが見えていません';
+    }
+    return { ok: true, detail: want.length ? Array.prototype.map.call(got, text).join('・') : 'あふれなし' };
+  }, { screen: 'practice' });
+
+  // 必殺技（M6-7）：欄は view.skills の順（止まったリールのあいだは、その期に覚えた技を伏せ、「超」は元の技）。
+  // 覚えた知らせはスピンの前だけ、その期の skillGained ごと
+  ui.registerSelfTest('練習：必殺技の欄と覚えた知らせが view.skills・skillGained のまま（T-609）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const stopped = stoppedOf(data);
+    const gained = gainedOf(data);
+    const defs = {};
+    for (const d of Dopa.config.skills || []) defs[d.key] = d;
+    const want = [];
+    for (const sk of data.view.skills || []) {
+      const g = stopped ? gained.filter((ev) => ev.skill === sk.key)[0] : null;
+      if (!g) want.push(sk.key + ':' + sk.label);
+      else if (g.from) want.push(g.from + ':' + defs[g.from].label);
+    }
+    const chips = Array.prototype.map.call(ctx.root.querySelectorAll('[data-skills] [data-skill]'), (n) => n.getAttribute('data-skill') + ':' + text(q(n, '.pr-skill-name')));
+    if (chips.join(',') !== want.join(',')) return '必殺技の欄が ' + (chips.join(',') || 'なし') + '（' + (want.join(',') || 'なし') + '）';
+    const notes = Array.prototype.map.call(ctx.root.querySelectorAll('[data-notice="skill"] [data-skill-gained]'), (n) => n.getAttribute('data-skill-gained') + (n.getAttribute('data-skill-from') || '') + ':' + text(n));
+    const nWant = stopped ? [] : gained.map((ev) => ev.skill + (ev.from || '') + ':' + (ev.from ? defs[ev.from].label + '→' + ev.label : ev.label + 'を覚えた'));
+    if (notes.join(',').replace(/\s/g, '') !== nWant.join(',')) return '覚えた知らせが ' + (notes.join(',') || 'なし') + '（' + (nWant.join(',') || 'なし') + '）';
+    const field = q(ctx.root, '[data-skills]');
+    const hid = ctx.root.querySelector('.pr[data-detail-open]:not([data-detail-form="stack"])');
+    if (field && !seen(field) && !hid && omitsOf(ctx.root).indexOf('skills') < 0) return '必殺技の欄が見えず data-omit に skills がない';
+    for (const n of ctx.root.querySelectorAll('[data-notice="skill"]')) if (!seen(n)) return '覚えた知らせが見えていません';
+    return { ok: true, detail: (want.join('・') || '技なし') + (nWant.length ? '・知らせ ' + nWant.length : '') };
+  }, { screen: 'practice' });
+
+  // 帯の札（E47。レビュー 2-19）：帯の値（試合のある期の止まったリールは試合前）の王者・ランカー。言葉は config.outlook.badgeLabels
+  ui.registerSelfTest('練習：帯の札が career.badge のまま（王者・ランカー。T-609）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const src = bandSource(data);
+    const c = src.career;
+    const key = src.before ? (c.badge !== undefined ? (c.badge || {}).key || null : c.title ? 'champion' : c.ranked ? 'ranked' : null) : (data.view.career.badge || {}).key || null;
+    const el = q(ctx.root, '[data-band] [data-badge]');
+    if (!key) return el ? '札がないはずなのに「' + text(el) + '」' : { ok: true, detail: '札なし' };
+    if (!el || el.getAttribute('data-badge') !== key || text(el) !== Dopa.config.outlook.badgeLabels[key] || !seen(el)) return '帯の札が「' + text(el) + '」（' + key + '）';
+    return { ok: true, detail: text(el) + '（' + src.name + '）' };
+  }, { screen: 'practice' });
+
+  // 計測の字とグローブ（宿題 (b)。M5 の回16 の qa）：止まったリールの計測の字（data-metric・data-tier-label）が、見えているグローブにかからない
+  ui.registerSelfTest('練習：計測の字が左右のグローブにかからない（T-609）', function (ctx) {
+    const out = [];
+    for (const n of ctx.root.querySelectorAll('[data-reels] .pr-reel[data-tier]')) {
+      const m = q(n, '[data-metric], [data-tier-label]');
+      if (!m) continue;
+      const r = m.getBoundingClientRect();
+      for (const g of n.querySelectorAll('[data-reel-art] .pr-art-glove')) {
+        if (artVisible(g) && crosses(r, g.getBoundingClientRect())) return n.getAttribute('data-ability') + ' の計測「' + text(m) + '」がグローブにかかっています';
+      }
+      if (m.hasAttribute('data-metric-fit')) out.push(text(m) + ' ' + m.getAttribute('data-metric-fit') + 'px');
+    }
+    return { ok: true, detail: out.length ? '小さくした: ' + out.join('・') : '小さくした字なし' };
   }, { screen: 'practice' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

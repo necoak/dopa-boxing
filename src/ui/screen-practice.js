@@ -56,6 +56,17 @@
 //     受け取る。リールの窓は残りの高さの一部で大きくする（growReels）。自己テスト「縦の空きが上限以下」（src/ui/selftest.js）が見る
 //   - どれも押せるものを置かない（1期＝1タップ。企画書 V2）。押しっぱなしの道と待ち時間は変えない
 //
+// 【T-609】伸びしろと MAX・あふれ・必殺技・帯の札・言い方（M6。D-142・D-144 (2)(3)(6)(7)。docs/api.md 7節 M6-2・M6-7・E47）
+//   - 能力一覧：行に伸びしろ（ceilingRank の小札。数は出さない）。天井は MAX、下がった能力は DOWN（abilities の説明）。見出し「伸びしろ」は
+//     2列では右の列の空いた4段目。高さ 700 以上で入りきるときは2段の行（data-ab-wide。2段目に値の棒と「伸びしろ S」）
+//   - 止まったリール：天井のリール（atCeiling）は伸びの欄が「MAX」。あふれ（overflow）は知らせの行「あふれ +N → 〇〇」（止まったリールのあいだ）
+//   - 必殺技の欄（能力一覧の下。view.skills）と、覚えた期の知らせ（その期の skillGained。スピンの前だけ。止まる画面を足さない）。
+//     止まったリールのあいだは、その期に覚えた技を伏せる（試合の決着が分かるので。T-423 と同じ考え）
+//   - 帯の1行目に札「王者」「ランカー」（career.badge。レビュー 2-19）。名札「ランキング」・「練習の伸び」（レビュー 2-21）
+//   - 宿題：(a) 内訳は高さ 700 以上で中身の高さにして能力一覧を下に見せる（layoutDetail）、(b) 計測の字がグローブにかからない（fitMetrics）、
+//     (c) 390 の止まったリールの能力一覧の空きを2段の行で使う。「怪我をしやすい状態」の札は、言葉と並ばなければ次の行に回す
+//   - 入りきらないときに省く順（data-omit）：ab-compact → ladder → recap-card → recap → ceil-head → skills → risk → warn → fight
+//
 // 【動き】1期＝1タップ（企画書 V2）
 //   - 「スピン」を押すと、game.act(data, spin, { screen: 'practice', draft: { stopped: true } }) で、スピンのあとの状態を
 //     （局面が何であっても）まず practice の「止まったリール」（data-step="stopped"）で描く
@@ -117,6 +128,20 @@
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
 
+  // 画面が持つ見出しの言葉（T-609。docs/api.md 7節「言葉」：見出しと札の言葉は画面が持ってよい。config に置くなら PM に報告）。
+  //   - STAGE_NAME：帯の4行目の段階（view.progress.stage）の名札。レビュー 2-21「王座まで 圏外」が分かりにくい → 「ランキング」
+  //   - BOOST_NAME：「伸び×」の枠の名前。レビュー 2-21「伸び ×1.54」が分かりにくい → 「練習の伸び」（知らせの当たり年と同じ言い方）
+  //   - CEIL_NAME：能力の素質の天井のランク（view.abilities[].ceilingRank）の見出し「伸びしろ」（企画書3節）
+  //   - MAX_WORD：天井に着いた能力（atCeiling）の印「MAX」（企画書3節）。OVERFLOW_NAME：あふれの知らせの札「あふれ」
+  //   - SKILL_NAME：必殺技の欄と、覚えた期の知らせの札「必殺技」（企画書10.5節）。LEARNED：覚えた技のあとに付ける字
+  const STAGE_NAME = 'ランキング';
+  const BOOST_NAME = '練習の伸び';
+  const CEIL_NAME = '伸びしろ';
+  const MAX_WORD = 'MAX';
+  const OVERFLOW_NAME = 'あふれ';
+  const SKILL_NAME = '必殺技';
+  const LEARNED = 'を覚えた';
+
   // 倍率の書き方（1.54 → 「×1.54」。小数2桁まで。見せ方の丸めだけ）
   function times(rate) {
     return '×' + String(Number(Number(rate).toFixed(2)));
@@ -125,6 +150,13 @@
   // 伸びの書き方（4.62 → 「+4.6」、0 → 「+0」。小数1桁まで。見せ方の丸めだけ）
   function growthText(growth) {
     return '+' + String(Number(Number(growth).toFixed(1)));
+  }
+
+  // あふれの量の書き方（T-609。reelStopped.overflow.amount は小数2桁）：小数1桁まで。1桁で 0 に見えるとき（0.04 など）だけ
+  // 小数2桁で出す（「あふれ +0」と出さない。D-152 (1) の L5。量が 0 のときはエンジンが overflow を null にする）。見せ方の丸めだけ
+  function overflowText(amount) {
+    const one = Number(Number(amount).toFixed(1));
+    return '+' + String(one > 0 ? one : Number(Number(amount).toFixed(2)));
   }
 
   // 前の期からの差の書き方（2 → 「+2」、-1 → 「−1」、0 → 空）
@@ -178,14 +210,40 @@
     let detail = null;
     let zone = false;
     let halved = false;
+    const skills = [];
     for (const ev of events || []) {
       if (ev.type === 'reelStopped') {
         reels[ev.ability] = ev;
         if (ev.halved) halved = true;
       } else if (ev.type === 'growthDetail') detail = ev;
       else if (ev.type === 'zoneEnter' || ev.type === 'zoneContinue') zone = true;
+      else if (ev.type === 'skillGained') skills.push(ev);
     }
-    return { reels: reels, detail: detail, extras: { zone: zone, halved: halved } };
+    // skills（T-609）：その期の終わりに覚えた必殺技（skillGained。docs/api.md 7節 M6-7）。並びはイベントの順
+    return { reels: reels, detail: detail, extras: { zone: zone, halved: halved }, skills: skills };
+  }
+
+  // 必殺技の欄に出す技（T-609。view.skills。覚えた順）。止まったリールのあいだ（stopped）は、その期の終わりに覚えた技
+  // （skillGained）を伏せる：新しく覚えた技は出さず、「超」に上がった技は元の技（from。config.skills の label・line）で出す。
+  // メンタルの技は試合の結果（連勝・KO 負けのあとの勝ち）で覚えるので、試合の決着より先に見せない（T-423 の帯と同じ考え）。
+  // 写し替えだけで、覚えるかの判定はしない
+  function skillsShown(view, config, gained, stopped) {
+    const list = (view.skills || []).slice();
+    if (!stopped || !gained.length) return list;
+    const defs = {};
+    for (const d of config.skills || []) defs[d.key] = d;
+    const lines = {};
+    for (const l of config.skillLines || []) lines[l.key] = l.label;
+    const out = [];
+    for (const sk of list) {
+      const g = gained.filter((ev) => ev.skill === sk.key)[0];
+      if (!g) out.push(sk);
+      else if (g.from && defs[g.from]) {
+        const d = defs[g.from];
+        out.push({ key: d.key, label: d.label, line: d.line, lineLabel: lines[d.line] || '', note: d.note });
+      }
+    }
+    return out;
   }
 
   function abilityOf(view, key) {
@@ -206,7 +264,7 @@
   // 帯に渡す値。before（fightResult.beforeFight）がなければ view そのもの。あれば、期の呼び方・年齢・級・ジム・序列・年齢の印・
   // 王座名の前の階級名（view.boxer・view.gym・view.career.classLabel）は view のまま、試合に関わる項目だけを before の値に替えた写し。
   // 値は写すだけで、画面で足し算・引き算をしない（K5・D-109）
-  function bandValues(view, before) {
+  function bandValues(view, before, config) {
     if (!before) return view;
     const career = Object.assign({}, view.career);
     const progress = Object.assign({}, view.progress);
@@ -214,7 +272,19 @@
     const bp = before.progress || {};
     for (const k of BAND_FIGHT_CAREER) career[k] = bc[k];
     for (const k of BAND_FIGHT_PROGRESS) progress[k] = bp[k];
+    career.badge = beforeBadge(bc, config);
     return Object.assign({}, view, { career: career, progress: progress });
+  }
+
+  // 試合前の帯の札（T-609。E47）：beforeFight（E35）に badge があればそれ。まだないあいだは、試合前の王座・ランカー（title・ranked）を
+  // E47 と同じ対応で札の言葉（config.outlook.badgeLabels）に置き換えるだけ（試合の決着で札が先に替わって見えないように。T-423 と同じ考え）。
+  // 写し替えで、判定はしない（王座と順位はエンジンの値）。エンジンに beforeFight.career.badge を足してもらうよう報告した
+  function beforeBadge(bc, config) {
+    if (bc.badge !== undefined) return bc.badge;
+    const labels = (config.outlook && config.outlook.badgeLabels) || {};
+    if (bc.title) return { key: 'champion', label: labels.champion || '' };
+    if (bc.ranked) return { key: 'ranked', label: labels.ranked || '' };
+    return null;
   }
 
   // 上の帯。values は view か、bandValues で試合に関わる項目を試合前の値に替えたもの（同じ形）。before が真なら
@@ -234,6 +304,10 @@
     const age = boxer.age + '歳';
     if (String(boxer.label || '').indexOf(age) < 0) when.push(el('span', { class: 'pr-age', 'data-age': '', 'data-nowrap': '', text: age }));
     when.push(el('span', { class: 'pr-class', 'data-class': '', 'data-nowrap': '', text: career.classLabel || '' }));
+    // 帯の札（T-609。E47 view.career.badge。レビュー 2-19）：王者は「王者」、ランカーは「ランカー」。級（classLabel）は変えずに、そのあとに添える
+    if (career.badge && career.badge.label) {
+      when.push(el('span', { class: 'pr-badge pr-badge-' + (career.badge.key || ''), 'data-badge': career.badge.key || '', 'data-nowrap': '', text: career.badge.label }));
+    }
     const row1 = el('div', { class: 'pr-band-row pr-when' }, [el('div', { class: 'pr-when-main' }, when), el('div', { class: 'pr-top', 'data-top-actions': '' })]);
 
     const gymParts = [
@@ -270,7 +344,7 @@
     const goalAttrs = { class: 'pr-goal', 'data-next-goal': '', 'data-nowrap': '', text: goalText };
     if (goal) goalAttrs['data-goal'] = goal.key || '';
     const row4Parts = [
-      label('王座まで', { class: 'pr-band-name pr-stage-name', 'data-nowrap': '' }),
+      label(STAGE_NAME, { class: 'pr-band-name pr-stage-name', 'data-nowrap': '' }),
       el('span', { class: 'pr-distance', 'data-distance': '', 'data-nowrap': '', text: progress.stage || '' }),
       label('次の目標', { class: 'pr-band-name pr-goal-name', 'data-nowrap': '' }),
       el('span', goalAttrs),
@@ -318,13 +392,16 @@
   //   - 当たり年（T-210。T-223）：出稽古ジムの抽選（gymLottery）の短い言い方（tag。大当たり・ふつう・外れ）と練習の倍率、
   //     そのあとに抽選の中身の文（label）。幅が足りなければ、文だけが次の行に回る（どれも折れない）。
   //     リールに出ている結果と同じ期の抽選
-  function notices(view, config, events, stopped) {
+  function notices(view, config, events, stopped, spin) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const items = [];
     // ピンチ（T-513）：スピンの前だけ、知らせの先頭に1行
     const danger = stopped ? null : dangerLine(view, config);
     if (danger) items.push(danger);
+    // 必殺技を覚えた（T-609）：スピンの前だけ（止まったリールのあいだは試合の決着が分かるので出さない）。省かない
+    const learned = stopped ? null : skillNotice(spin.skills, config);
+    if (learned) items.push(learned);
     const lottery = eventOf(events, 'gymLottery');
     if (lottery) {
       const tone = lottery.training > 1 ? ' pr-lottery-up' : lottery.training < 1 ? ' pr-lottery-down' : '';
@@ -362,7 +439,88 @@
         ])
       );
     }
+    // あふれ（T-609）：止まったリールのあいだだけ
+    const overflow = stopped ? overflowNotice(view, config, spin) : null;
+    if (overflow) items.push(overflow);
     return el('div', { class: 'pr-notices', 'data-notices': '' }, items);
+  }
+
+  // あふれの知らせ（T-609。企画書3節。docs/api.md 7節 M6-2）：その期の reelStopped のうち overflow（{ to, amount }）のあるもの。
+  // 「あふれ +N → 〇〇」（〇〇は行き先の能力の名前。view.abilities の label）。あふれが2つ以上の期は、どのリールのあふれかが
+  // 分かるように元の能力の名前を前に添える（「スピード +1.1 → パンチ力」）。量は足さない（K5）。幅が足りなければ次の行に回る。
+  // 目印：data-notice="overflow"・data-overflow（元の能力のキー）・data-overflow-to・data-overflow-amount
+  function overflowNotice(view, config, spin) {
+    const el = ui.parts.el;
+    const list = [];
+    for (const keys of config.reelRows || []) {
+      for (const key of keys) {
+        const ev = spin.reels[key];
+        if (ev && ev.overflow && ev.overflow.to) list.push(ev);
+      }
+    }
+    if (!list.length) return null;
+    const nameOf = (key) => (abilityOf(view, key) || {}).label || key;
+    const many = list.length > 1;
+    const chips = list.map((ev) => {
+      const parts = [];
+      if (many) parts.push(el('span', { class: 'pr-overflow-from', 'data-nowrap': '', text: nameOf(ev.ability) }));
+      parts.push(el('span', { class: 'pr-overflow-amount', 'data-nowrap': '', text: overflowText(ev.overflow.amount) }));
+      parts.push(el('span', { class: 'pr-overflow-arrow', 'aria-hidden': 'true', text: '→' }));
+      parts.push(el('span', { class: 'pr-overflow-to', 'data-nowrap': '', text: nameOf(ev.overflow.to) }));
+      return el('span', { class: 'pr-overflow', 'data-overflow': ev.ability, 'data-overflow-to': ev.overflow.to, 'data-overflow-amount': String(ev.overflow.amount), 'data-nowrap': '' }, parts);
+    });
+    return el('div', { class: 'pr-notice pr-notice-overflow', 'data-notice': 'overflow' }, [
+      el('span', { class: 'pr-notice-tag pr-overflow-tag', 'data-nowrap': '', text: OVERFLOW_NAME }),
+    ].concat(chips));
+  }
+
+  // 必殺技を覚えた知らせ（T-609。その期の skillGained。docs/api.md 7節 M6-7。止まる画面を足さない）：札「必殺技」と、
+  // 新しく覚えた技は「〇〇を覚えた」、「超」に上がった技は「元の技 → 〇〇」。言葉は skillGained の label と、元の技の
+  // config.skills の label。系統（line）で色を分ける。目印：data-notice="skill"・data-skill-gained（技のキー）・data-skill-from・data-skill-line
+  function skillNotice(gained, config) {
+    if (!gained || !gained.length) return null;
+    const el = ui.parts.el;
+    const defs = {};
+    for (const d of config.skills || []) defs[d.key] = d;
+    const chips = gained.map((ev) => {
+      const attrs = { class: 'pr-learned pr-line-' + (ev.line || ''), 'data-skill-gained': ev.skill || '', 'data-skill-line': ev.line || '', 'data-nowrap': '' };
+      const parts = [];
+      if (ev.from) {
+        attrs['data-skill-from'] = ev.from;
+        parts.push(el('span', { class: 'pr-learned-from', 'data-nowrap': '', text: (defs[ev.from] || {}).label || '' }));
+        parts.push(el('span', { class: 'pr-overflow-arrow', 'aria-hidden': 'true', text: '→' }));
+        parts.push(el('span', { class: 'pr-learned-name', 'data-nowrap': '', text: ev.label || '' }));
+      } else {
+        parts.push(el('span', { class: 'pr-learned-name', 'data-nowrap': '', text: ev.label || '' }));
+        parts.push(el('span', { class: 'pr-learned-tail', 'data-nowrap': '', text: LEARNED }));
+      }
+      return el('span', attrs, parts);
+    });
+    return el('div', { class: 'pr-notice pr-notice-skill', 'data-notice': 'skill' }, [
+      el('span', { class: 'pr-notice-tag pr-skill-tag', 'data-nowrap': '', text: SKILL_NAME }),
+    ].concat(chips));
+  }
+
+  // 必殺技の欄（T-609。企画書17節「下に能力一覧（伸びしろと MAX、必殺技）」）：札「必殺技」と、持っている技（skillsShown）を覚えた順に
+  // 系統（line）の色の小札で。技がなければ出さない。その期に覚えた技（スピンの前）は小札を目立たせる（data-skill-new）。
+  // 1行（折らない）。幅が足りなければ札「必殺技」を省く（fitRows）。高さが足りなければ欄ごと省く（fitToScreen の skills。省く順は
+  // まとめのあと・warn の1行の前）。高さ 700 以上は小札に系統の言葉を添える（skillLines の label）。
+  // 目印：data-skills・data-skill（技のキー）・data-skill-line
+  function skillsField(list, newKeys) {
+    if (!list.length) return null;
+    const el = ui.parts.el;
+    const chips = list.map((sk) => {
+      const attrs = { class: 'pr-skill pr-line-' + (sk.line || ''), 'data-skill': sk.key, 'data-skill-line': sk.line || '', 'data-nowrap': '' };
+      if (newKeys.indexOf(sk.key) >= 0) attrs['data-skill-new'] = '';
+      return el('span', attrs, [
+        el('span', { class: 'pr-skill-line', 'data-nowrap': '', text: sk.lineLabel || '' }),
+        el('span', { class: 'pr-skill-name', 'data-nowrap': '', text: sk.label || '' }),
+      ]);
+    });
+    return el('section', { class: 'pr-skills', 'data-skills': '' }, [
+      el('span', { class: 'pr-skills-name', 'data-nowrap': '', text: SKILL_NAME }),
+      el('span', { class: 'pr-skill-list' }, chips),
+    ]);
   }
 
   // ---- T-513：ピンチ・道のり・次の試合・前の期のまとめ（docs/api.md 7節 E36〜E40。D-138・D-139・D-140）----
@@ -628,7 +786,13 @@
       const m = stopped.metric || {};
       attrs['data-tier'] = stopped.tier;
       attrs.class += ' pr-tier-' + stopped.tier;
-      const growth = [el('span', { class: 'pr-growth-value', 'data-growth': '', text: growthText(stopped.growth) })];
+      if (stopped.atCeiling) attrs['data-at-ceiling'] = '';
+      // 天井に着いていたリール（atCeiling。T-609）は伸びの欄を「MAX」にする（伸びは 0。あふれは知らせの行）。目印 data-max
+      const growth = [
+        stopped.atCeiling
+          ? el('span', { class: 'pr-growth-value pr-growth-max', 'data-growth': '', 'data-max': '', text: MAX_WORD })
+          : el('span', { class: 'pr-growth-value', 'data-growth': '', text: growthText(stopped.growth) }),
+      ];
       if (m.mark) growth.push(el('span', { class: 'pr-mark', 'data-mark': '', text: m.mark }));
       // 計測のない期（埋もれ・試合のない期。metric.text が null。T-210）は、計測の数字の代わりに役の格の名前
       // （metric.tierLabel）を出す。指標名の欄には metric.label（「自主練」）が入る（企画書 V6）
@@ -663,7 +827,7 @@
     // 下段の空いた枠に「伸び×」（伸びの倍率の合計）。内訳があるとき（スピンのあと）は押せるボタンにして、押すと内訳が開く（T-210）
     const total = spin.detail && spin.detail.parts ? spin.detail.parts.total : null;
     const boostChildren = [
-      el('span', { class: 'pr-boost-name', 'data-label': '', 'data-nowrap': '', text: '伸び' }),
+      el('span', { class: 'pr-boost-name', 'data-label': '', 'data-nowrap': '', text: BOOST_NAME }),
       el('span', { class: 'pr-boost-value', 'data-boost-total': '', 'data-nowrap': '', text: typeof total === 'number' ? times(total) : '×—' }),
     ];
     const boost =
@@ -751,6 +915,12 @@
   }
 
   // 能力一覧
+  // T-609（企画書3節「素質の天井」。docs/api.md 7節 M6-2 の E41）：行に伸びしろ（ceilingRank。天井のランクの字。数は出さない）の小札
+  // （data-ceil）。天井に着いた能力（atCeiling）は、ランクと伸びしろの2つの欄にまたがる「MAX」の札（data-max。行に data-at-ceiling）。
+  // 下がった能力（DOWN）は、伸びしろと差の2つの欄にまたがる「DOWN」（劣化している能力の伸びしろは出さない。行に data-ab-down）。
+  // 伸びしろの見出し（data-ceil-head）は、いちばん後ろの能力のあとの1つ（2列では右の列の空いた4段目に入り、高さを足さない。幅320の
+  // 1列では8段目で、入りきらなければ出さない。fitToScreen の ceil-head）。高さ 700 以上で入りきるときは、行の2段目（値の棒の右）に
+  // 「伸びしろ」の字と小札を出す（見出しは出さない。入りきらなければ1段の形に戻す。fitToScreen の ab-compact）
   function abilities(view, config) {
     const el = ui.parts.el;
     const items = [];
@@ -761,16 +931,31 @@
         if (!ab) continue;
         // 下がった能力（劣化）は DOWN の印（T-209）。差の数は data-delta に残す
         const attrs = { class: 'pr-ab-delta' + (ab.delta > 0 ? ' pr-up' : ab.delta < 0 ? ' pr-down' : ''), 'data-delta': String(ab.delta || 0), 'data-nowrap': '', text: ab.delta < 0 ? 'DOWN' : deltaText(ab.delta) };
+        const row = { class: 'pr-ab', 'data-ability': key };
         if (ab.delta < 0) {
           attrs['data-down'] = '';
           attrs['aria-label'] = 'DOWN ' + deltaText(ab.delta);
+          row['data-ab-down'] = '';
           down = true;
         }
+        const max = !!ab.atCeiling && !(ab.delta < 0);
+        if (max) row['data-at-ceiling'] = '';
+        // 伸びしろ（天井のランク）の欄：天井なら MAX。高さ 700 以上で見せる「伸びしろ」の字は中に持ち、CSS が出し分ける
+        const ceil = max
+          ? el('span', { class: 'pr-ab-ceil pr-ab-max', 'data-ceil': ab.ceilingRank || '', 'data-max': '', 'data-nowrap': '' }, [
+              el('span', { class: 'pr-ab-ceil-name', 'data-nowrap': '', text: CEIL_NAME }),
+              el('span', { class: 'pr-ab-ceil-rank', 'data-nowrap': '', text: MAX_WORD }),
+            ])
+          : el('span', { class: 'pr-ab-ceil', 'data-ceil': ab.ceilingRank || '', 'data-nowrap': '' }, [
+              el('span', { class: 'pr-ab-ceil-name', 'data-nowrap': '', text: CEIL_NAME }),
+              el('span', { class: 'pr-ab-ceil-rank pr-rank-letter-' + (ab.ceilingRank || ''), 'data-nowrap': '', text: ab.ceilingRank || '' }),
+            ]);
         items.push(
-          el('div', { class: 'pr-ab', 'data-ability': key }, [
+          el('div', row, [
             el('span', { class: 'pr-ab-name', 'data-label': '', 'data-nowrap': '', text: ab.label }),
             el('span', { class: 'pr-ab-value', 'data-value': '', 'data-nowrap': '', text: String(ab.value) }),
             el('span', { class: 'pr-ab-rank pr-rank-letter-' + ab.rank, 'data-rank-letter': '', 'data-nowrap': '', text: ab.rank }),
+            ceil,
             el('span', attrs),
             // 値の棒（T-513。高さ 700 以上だけ見せる。読み上げない）：長さは値を config.abilityCap で割った割合（見せ方だけ）
             el('span', { class: 'pr-ab-bar', 'data-ab-bar': '', 'aria-hidden': 'true', style: '--ab-fill: ' + barFill(ab.value, config) }, [el('span', { class: 'pr-ab-fill' })]),
@@ -778,6 +963,8 @@
         );
       }
     }
+    // 伸びしろの見出し：いちばん後ろの能力のあと（2列では右の列の空いた4段目。高さを足さない。幅320の1列では8段目）
+    items.push(el('div', { class: 'pr-ab-head', 'data-ceil-head': '', 'aria-hidden': 'true' }, [el('span', { class: 'pr-ab-head-name', 'data-nowrap': '', text: CEIL_NAME })]));
     return el('section', { class: 'pr-abilities' + (down ? ' pr-has-down' : ''), 'data-abilities': '' }, items);
   }
 
@@ -957,7 +1144,14 @@
 
   // 行の中を、幅に収まるまで後ろの添えものから省く（T-513）。省く順は行ごとに決まっている。行が収まっていれば何もしない
   function fitRows(wrap) {
-    // 帯の4行目：名札「次の目標」→ 名札「王座まで」→ 目標の距離（完了条件9 の省く順の最後。段の札と目標の名前は残す）。
+    // 帯の1行目（T-609）：帯の札（王者・ランカー）があって幅を越えるときは、級（classLabel）を省く（札のほうが今の立場を言う）
+    const when = wrap.querySelector('.pr-when');
+    const cls = when && when.querySelector('[data-class]');
+    if (cls) {
+      cls.removeAttribute(CUT);
+      if (when.querySelector('[data-badge]') && (overX(when) || overX(when.querySelector('.pr-when-main')))) cut(cls);
+    }
+    // 帯の4行目：名札「次の目標」→ 名札「ランキング」（T-609 で「王座まで」から）→ 目標の距離（完了条件9 の省く順の最後。段の札と目標の名前は残す）。
     // 段は data-goal-compact（1〜3）
     const row = wrap.querySelector('[data-goal-row]');
     if (row) {
@@ -983,12 +1177,13 @@
       for (let i = stakes.length - 1; i > 0 && overX(nf); i--) cut(stakes[i]);
       wrapIfOver(nf);
     }
-    // ピンチの1行：添えた「怪我をしやすい状態」の札（言葉が折れるなら札を省く。省いても折れるなら、言葉は2行のまま。省かない）
+    // ピンチの1行：添えた「怪我をしやすい状態」の札。言葉と並べて折れるなら、札を次の行に回す（data-risk-wrap。T-609：幅390でも
+    // 札が省かれていた〔T-608 の見本 pinch-long〕）。札を省くのは高さが足りないときだけ（fitToScreen の risk）。言葉は省かない
     const dl = wrap.querySelector('[data-notice="danger"]');
     const risk = dl && dl.querySelector('[data-injury-risk]');
     if (risk) {
-      risk.removeAttribute(CUT);
-      if (overX(dl) || wrapped(dl)) cut(risk);
+      dl.removeAttribute('data-risk-wrap');
+      if (shown(risk) && (overX(dl) || wrapped(dl))) dl.setAttribute('data-risk-wrap', '');
     }
     // まとめの line：順位 → 試合の結果
     const recap = wrap.querySelector('[data-recap]');
@@ -1003,6 +1198,19 @@
         else if (main) main.removeAttribute(CUT);
         wrapIfOver(recap);
       } else if (main) main.removeAttribute(CUT);
+    }
+    // 必殺技の欄（T-609）：小札の系統の言葉（高さ 700 以上だけ見せる）→ 札「必殺技」の順に省く。技の名前は省かない
+    // （省き切っても幅を越えるときだけ折り返す。data-wrap）
+    const sk = wrap.querySelector('[data-skills]');
+    if (sk) {
+      const list = sk.querySelector('.pr-skill-list');
+      const over = () => overX(sk) || overX(list);
+      const order = Array.prototype.slice.call(sk.querySelectorAll('.pr-skill-line')).concat([sk.querySelector('.pr-skills-name')]);
+      order.forEach((n) => n && n.removeAttribute(CUT));
+      sk.removeAttribute(WRAP);
+      if (over()) sk.querySelectorAll('.pr-skill-line').forEach(cut);
+      if (over()) cut(order[order.length - 1]);
+      if (over()) sk.setAttribute(WRAP, '');
     }
     // 道のり：済みの段の名前 → 先の段の名前（棒は残す）。data-ladder-short（1・2）
     const lad = wrap.querySelector('[data-ladder]');
@@ -1026,6 +1234,7 @@
       if (open) wrap.removeAttribute('data-detail-open');
       measureClosed();
       if (open) wrap.setAttribute('data-detail-open', '');
+      layoutDetail(wrap);
     };
     const measureClosed = () => {
       wrap.classList.remove('pr-fit1', 'pr-fit2', 'pr-fit3', 'pr-fit4');
@@ -1038,8 +1247,17 @@
       const nf = wrap.querySelector('[data-next-fight]');
       const dl = wrap.querySelector('[data-notice="danger"]');
       const box = wrap.querySelector('[data-outlook]');
-      [lad, recap, nf, dl, box].forEach((n) => n && n.removeAttribute(CUT));
+      const sk = wrap.querySelector('[data-skills]');
+      const abs = wrap.querySelector('[data-abilities]');
+      const risk = dl && dl.querySelector('[data-injury-risk]');
+      [lad, recap, nf, dl, box, sk, risk].forEach((n) => n && n.removeAttribute(CUT));
       if (lad && !tall) cut(lad);
+      // 能力一覧の行の形（T-609）：高さ 700 以上は2段の行（data-ab-wide。2段目に値の棒と伸びしろ）。入りきらなければ1段に戻す（ab-compact）
+      if (abs) {
+        abs.removeAttribute('data-head-cut');
+        if (viewH() >= GROW_FROM) abs.setAttribute('data-ab-wide', '');
+        else abs.removeAttribute('data-ab-wide');
+      }
       if (recap) recap.setAttribute('data-recap-form', tall ? 'card' : 'line');
       fitRows(wrap);
       // 省く順と、省いたものを戻す仕方
@@ -1047,10 +1265,16 @@
         recap.setAttribute('data-recap-form', on ? 'card' : 'line');
         fitRows(wrap);
       };
+      // T-609：能力一覧の2段の行（ab-compact）をいちばん先に1段へ戻し、伸びしろの見出しの段（ceil-head）と必殺技の欄（skills）は
+      // まとめのあと・warn の前に省く
       const steps = [
+        ['ab-compact', () => !!abs && abs.hasAttribute('data-ab-wide'), () => abs.removeAttribute('data-ab-wide'), () => abs.setAttribute('data-ab-wide', '')],
         ['ladder', () => shown(lad), () => cut(lad), () => lad.removeAttribute(CUT)],
         ['recap-card', () => !!recap && recap.getAttribute('data-recap-form') === 'card', () => card(false), () => card(true)],
         ['recap', () => shown(recap), () => cut(recap), () => recap.removeAttribute(CUT)],
+        ['ceil-head', () => !!abs && !abs.hasAttribute('data-ab-wide') && !abs.hasAttribute('data-head-cut'), () => abs.setAttribute('data-head-cut', ''), () => abs.removeAttribute('data-head-cut')],
+        ['skills', () => shown(sk), () => cut(sk), () => sk.removeAttribute(CUT)],
+        ['risk', () => shown(risk) && !!dl && dl.hasAttribute('data-risk-wrap'), () => (cut(risk), fitRows(wrap)), () => (risk.removeAttribute(CUT), fitRows(wrap))],
         ['warn', () => shown(dl) && dl.getAttribute('data-danger-level') === 'warn', () => cut(dl), () => dl.removeAttribute(CUT)],
         ['fight', () => shown(nf) && !nf.hasAttribute('data-big'), () => cut(nf), () => nf.removeAttribute(CUT)],
       ];
@@ -1083,6 +1307,7 @@
       }
       if (omitted.length) wrap.setAttribute('data-omit', omitted.map((st) => st[0]).join(' '));
       growReels();
+      fitMetrics(wrap);
     };
     // 縦に長い画面（高さ 700 以上。T-513 の (e)）：残った高さの一部（REEL_GROW_SHARE）をリールの窓に回す（2段なので半分ずつ。
     // 1本あたり REEL_GROW_MAX まで。残りは能力一覧の欄が受け取る）。窓の高さは CSS 変数 --reel-grow（.pr-reels の style）で足す。
@@ -1113,6 +1338,80 @@
     global.addEventListener('resize', onResize);
     return measure;
   }
+  // 窓の計測の字（T-609 の宿題 (b)。M5 の回16 の qa）：役の格の絵のグローブ（窓の左右の下の列）に、計測の字（「240発」など。
+  // data-metric・data-tier-label）がかからないようにする。幅360・320の細い窓で、字の幅が左右のグローブの列のあいだより広いと
+  // かかった。描いたあと（窓の高さが決まったあと）に測り、かかっていれば字を1px ずつ小さくする（METRIC_MIN まで。目印 data-metric-fit に
+  // 小さくした大きさ）。かからない窓は何も付けない（見た目は変わらない）。自己テスト「計測の字が左右のグローブにかからない」が見る
+  const METRIC_MIN = 13;
+  function gloveRects(win) {
+    const out = [];
+    for (const g of win.querySelectorAll('[data-reel-art] .pr-art-glove')) {
+      let shownNow = true;
+      for (let n = g; n && n !== win; n = n.parentNode) {
+        if (n.nodeType === 1 && global.getComputedStyle(n).display === 'none') {
+          shownNow = false;
+          break;
+        }
+      }
+      if (!shownNow) continue;
+      const r = g.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push(r);
+    }
+    return out;
+  }
+  function crossesAny(r, rects) {
+    for (const b of rects) {
+      const ix = Math.min(b.right, r.right) - Math.max(b.left, r.left);
+      const iy = Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top);
+      if (ix > 0.5 && iy > 0.5) return true;
+    }
+    return false;
+  }
+  function fitMetrics(wrap) {
+    for (const reelEl of wrap.querySelectorAll('[data-reels] .pr-reel[data-tier]')) {
+      const metric = reelEl.querySelector('[data-metric], [data-tier-label]');
+      const win = reelEl.querySelector('.pr-reel-window');
+      if (!metric || !win) continue;
+      metric.style.removeProperty('font-size');
+      if (!metric.getAttribute('style')) metric.removeAttribute('style');
+      metric.removeAttribute('data-metric-fit');
+      const gloves = gloveRects(win);
+      if (!gloves.length) continue;
+      let size = parseFloat(global.getComputedStyle(metric).fontSize) || 0;
+      while (size > METRIC_MIN && crossesAny(metric.getBoundingClientRect(), gloves)) {
+        size -= 1;
+        metric.style.setProperty('font-size', size + 'px');
+        metric.setAttribute('data-metric-fit', String(size));
+      }
+    }
+  }
+
+  // 伸びの内訳の形（T-609 の宿題 (a)。M5 の回16 の qa：390 で内訳の欄が中身のないまま縦に伸びて大きな空の箱に見えた）。
+  // 高さ 700 以上で内訳を開いたとき、まず欄を中身の高さにして能力一覧の上に置き、能力一覧はその下に見せる（data-detail-form="stack"。
+  // 内訳の高さは CSS 変数 --detail-h で能力一覧の入れ物の上の余白にする）。それで1画面に収まらない（能力一覧が欄からはみ出す）ときは、
+  // 今までどおり欄を能力一覧の欄の高さいっぱいに重ね、能力一覧を伏せる（"cover"）。高さ 700 未満は今までどおり（形の目印なし）
+  function layoutDetail(wrap) {
+    const panel = wrap.querySelector('[data-detail]');
+    const lower = wrap.querySelector('.pr-lower');
+    if (!lower) return;
+    wrap.removeAttribute('data-detail-form');
+    lower.style.removeProperty('--detail-h');
+    if (!lower.getAttribute('style')) lower.removeAttribute('style');
+    if (!panel || panel.hasAttribute('hidden') || !wrap.hasAttribute('data-detail-open')) return;
+    const doc = global.document.documentElement;
+    const viewH = Math.min(global.innerHeight, doc.clientHeight || global.innerHeight);
+    if (viewH < GROW_FROM) return;
+    wrap.setAttribute('data-detail-form', 'stack');
+    lower.style.setProperty('--detail-h', Math.ceil(panel.getBoundingClientRect().height) + 'px');
+    const abs = wrap.querySelector('[data-abilities]');
+    const tooTall = abs && abs.scrollHeight > abs.clientHeight + 0.5;
+    if (doc.scrollHeight > viewH + 0.5 || tooTall) {
+      wrap.setAttribute('data-detail-form', 'cover');
+      lower.style.removeProperty('--detail-h');
+      if (!lower.getAttribute('style')) lower.removeAttribute('style');
+    }
+  }
+
   // 道のりと、まとめの card を出す高さ（T-513 の完了条件2・5：高さ 640 以上。見せ方の決まりで、ゲームの数値ではない）
   const TALL_FROM = 640;
   // リールの窓を残りの高さで大きくする高さ（T-513 の (e)：高さ 700 以上。src/styles/practice.css の @media と同じ値）と、
@@ -1139,17 +1438,20 @@
     const beforeFight = (fightRes && fightRes.beforeFight) || null;
     // T-513：スピンの前だけ、帯の4行目に目標と距離（view.goal）、ピンチの赤（view.danger）。止まったリールのあいだは出さない（完了条件6）
     const danger = (!stopped && view.danger) || null;
-    const bandEl = band(bandValues(view, beforeFight), config, !!beforeFight, stopped ? null : view.goal || null, !!(danger && danger.level === 'pinch'));
+    const bandEl = band(bandValues(view, beforeFight, config), config, !!beforeFight, stopped ? null : view.goal || null, !!(danger && danger.level === 'pinch'));
     const reelsEl = reels(view, config, spin);
     // 能力一覧の入れ物（.pr-lower）は、リールとスピンのあいだの残りの高さを埋める。伸びの内訳（T-210）はこの上に重ねて開く
     // （画面の高さを変えない。「伸び×」とスピンは隠さない）
     const abilitiesEl = abilities(view, config);
-    const lower = el('div', { class: 'pr-lower' }, [abilitiesEl]);
+    // 必殺技の欄（T-609）：能力一覧のすぐ下（入れ物 .pr-lower の中）。止まったリールのあいだは、その期に覚えた技を伏せる（skillsShown）。
+    // スピンの前は、その期に覚えた技（skillGained）の小札を目立たせる
+    const skillsEl = skillsField(skillsShown(view, config, spin.skills, stopped), stopped ? [] : spin.skills.map((ev) => ev.skill));
+    const lower = el('div', { class: 'pr-lower' }, skillsEl ? [abilitiesEl, skillsEl] : [abilitiesEl]);
     // スピンの上の欄（T-513）：道のり・次の試合・前の期のまとめ。スピンの前だけ
     const outlookEl = stopped ? null : outlook(view, config);
     const wrap = el('div', { class: 'pr' + (stopped ? ' pr-is-stopped' : ''), 'data-step': stopped ? 'stopped' : 'ready' }, [
       bandEl,
-      notices(view, config, data.events, stopped),
+      notices(view, config, data.events, stopped, spin),
       reelsEl,
       lower,
     ].concat(outlookEl ? [outlookEl] : [], [primary]));

@@ -1100,6 +1100,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（M6 の回35）【2026-12-21 に PO が足した。回10c の報告】 | `docs/api.md` に書く：(1) M6-8 と E46：E1 の chance／odds と挑戦の声の odds にも技の数×oddsPerSkill が入る（中は `Dopa.outlook.fightOdds`）、(2) E39 の defenseHard の「E1 の defend の chance と同じ作り」を「技を足す前の勝率（fightDiff）」に直す、(3) Dopa.outlook の口に fightOdds |
 | qa（M6 の回11）【2026-12-21 に PO が足した。回10c の報告。見込み外の落ち】 | `tests/flow/t202-additions.test.js` 72行「E1：目安は本番の相手の平均…に近い」が、D-150 で E1 の chance が技の数×0.5 だけ上がって落ちる（ずれ最大 0.124）。技の分を足した形で比べるように直す。あわせて I10 の主を両方のシードで見る（D-151 (2)） |
 | dev-ui（M6 の回14。T-610）【2026-12-21 に PO が足した。T-608 の報告】 | fight:crowded-stakes は、相手の名前4文字を優先したので勝ったあとの局面が引退勧告でなく王者の選択になった（勧告に着く候補はシード358・591 など。名前は4文字でない）。試合の画面を作り直すときに、どちらの見本がよいか選び直してよい。シードを替えていない見本でもコメントの説明（年齢・ラウンド）が古いもの（fight:title-win・defense・promote など）は、その画面のタスクで直す |
+| PM（M6 の回35）【2026-12-21 に PO が足した。T-609 の報告】 | `docs/api.md` 9節（practice）に書く：目印 data-badge・data-ceil・data-max・data-at-ceiling・data-ab-down・data-ceil-head・data-head-cut・data-ab-wide・data-notice="overflow"/"skill"・data-overflow(-to/-amount)・data-skills・data-skill・data-skill-line・data-skill-new・data-skill-gained・data-skill-from・data-metric-fit・data-detail-form と --detail-h・data-risk-wrap、省く順の名前 ab-compact・ceil-head・skills・risk |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -2910,7 +2911,7 @@ R の数（T-601 の `table-final.md`。各モード900人＝3スタイル×方�
 | T-606 | 対戦カード（戦力・3本の棒・下馬評・解説）を `view.nextFight` と `fightStarted` に、決着のあとの一言、strength の言葉と E1、挑戦の声と勧告の見込みの言い方、警告の整理、帯の「王者」「ランカー」、目標の免除と再起戦。I20・I21・I23。乱数を引かない・state を変えない | dev-engine | QA待ち |
 | T-607 | バランス調整：最初の回は何も動かさず全部を測る。config の値だけで I1〜I23 に合わせる。届かない・引っ張り合うときは動かさず PO に上げる | dev-engine | 作業中 |
 | T-608 | 見本のシードの探し直し（全部の見本）と `presets.test.js` の直し | dev-ui | QA待ち |
-| T-609 | 練習の画面：伸びしろと MAX・あふれ・当たりの下限、必殺技の欄と覚えた知らせ、帯の「王者」「ランカー」、言い方（2-21）、宿題（detail の空の箱、「240発」とグローブ、390 の能力一覧の間延び） | dev-ui | 作業中 |
+| T-609 | 練習の画面：伸びしろと MAX・あふれ・当たりの下限、必殺技の欄と覚えた知らせ、帯の「王者」「ランカー」、言い方（2-21）、宿題（detail の空の箱、「240発」とグローブ、390 の能力一覧の間延び） | dev-ui | QA待ち |
 | T-610 | 試合の画面の作り直し：対戦カードの段（`parts.matchCard`）、両者のゲージ3本、ラウンドの行、必殺技のカットイン、決着のあとの一言、「ピンチ」札の位置 | dev-ui | 未着手 |
 | T-611 | 練習の「次の試合」の小さい対戦カード、挑戦の声の下馬評、王者の選択と勧告の言い方、埋もれの試合なしの予告、再起戦の目標の行 | dev-ui | 未着手 |
 | T-612 | モード選択（2つ）と「前回と同じ設定で」の読み替え、選手作成の結果（伸びしろ）、先輩選択（上限なし）、遊び方 | dev-ui | 未着手 |
@@ -3161,10 +3162,12 @@ M2〜M5 と同じ進め方（実装 → 検証 → コミットを1つずつ。�
 | 11b | 体力0の丸めとあふれの量0（D-152 (1)） | dev-engine | — | 回11 の退避 | なし | 行の hp は 0 より大きければ1以上に切り上げる。overflow の amount が0なら null。m6-bout.test.js の todo を外せる形にする（tests/flow は qa の持ち場なので、todo を外すのは回20 の qa）。指紋は決まりどおり。PO が退避のコミット |
 | 12 | T-608 | dev-ui | — | 回11 | 変える：全部の見本（109見本・最大507枚。dev-ui が数えて報告） | T-608 の完了条件。回5〜10 の報告（見本の作り方、着く状態の変わり方）を渡す。基準画像は更新しない（回18・19）。PO が退避のコミット |
 | 13 | T-609 | dev-ui | — | 回12 の退避 | 変える：practice の全部。足す：`practice:max`・`practice:skill-gained` | T-609 の完了条件。PO が退避のコミット |
+| 13b | T-614（D-153。前倒し） | dev-ui | — | 回13 の退避 | なし（見た目を変えない） | T-614 の完了条件と D-153 の目安（本番 630KB 以下・検査用 980KB 以下。上限と見張りは緩めない）。PO が退避のコミット |
 | 14 | T-610 | dev-ui | — | 回13 の退避 | 変える：fight の全部。足す：`fight:card`・`fight:skill`・`fight:upset`・`fight:gauges-low` | T-610 の完了条件。PO が退避のコミット |
 | 15 | T-611 | dev-ui | — | 回14 の退避 | 変える：practice のスピンの前の見本、`promote:challenge`、titlechoice の全部、advice の見込みの行。足す：`practice:buried-nofight`・`practice:comeback` | T-611 の完了条件。回14 の `parts.matchCard` を使う。PO が退避のコミット |
 | 16 | T-612 | dev-ui | — | 回15 の退避 | 変える：mode・created・seniors・howto の全部。足す：`seniors:uncapped` | T-612 の完了条件。見込みの落ちの回16 の行を全部直す。PO が退避のコミット |
 | 17 | T-613 | dev-ui | — | 回16 の退避 | 変える：result・book・sim の全部。足す：`result:skills`・`book:legacy` | T-613 の完了条件。dist の大きさが 680KB を超える見込みなら、PO が T-614（dev-ui。実装と退避のコミット）を回17 のあとに足す。PO が退避のコミット |
+| 17b | 画面の言葉を config へ・E35 の badge（D-153） | dev-engine | — | 回17 の退避 | なし | 画面が持っている言葉（ランキング・練習の伸び・伸びしろ・MAX・あふれ・必殺技・を覚えた ほか、回13〜17 の dev-ui の報告にあるもの）を config に置き、E35 の beforeFight.career に badge を足す。画面の側の読み替えは回17c（dev-ui の小さな1回）で。PO が退避のコミット |
 | 18 | 検証（1）：シードと、プレイの画面のほかの基準画像 | e2e | — | 回17 | — | 通しのテストと演出のテストのシードを `search.mjs` で探し直す（ほぼ全部 ✗ の見込み。`DETOURS`、`--hold`・`--cue`・`--notice` の表も）。見込みの落ちの e2e の行（モード2つ、先輩の上限、能力の上限、`last.e2e.mjs` の `easy`）を直す。基準画像：practice・fight・promote・titlechoice 以外の見本を更新・追加し、差の画像を全部見る。報告：探し直したシード、更新した画像の一覧、回19 に渡すこと。**この回から回22 の終わりまで、ほかの誰にも作業ツリーを書かせない** |
 | 19 | 検証（2）：プレイの画面の基準画像と【動き】 | e2e（回18 とは別に起動） | — | 回18 | — | practice・fight・promote・titlechoice の基準画像を更新・追加し、差の画像を全部見る。【動き】をテストに足す（上の「検証の回の決まり」）。最後に `npm run e2e` の全部を何も変えずに2回続けて合格（約43分×2） |
 | 20 | 検証（3）：エンジンの側（T-603〜T-607） | qa | — | 回19 | — | 上の「検証の回の決まり」の qa（回20）。`node tools/gate.mjs`（全部）。`docs/qa/log.md` に T-603・T-604a・T-604b・T-605・T-606・T-607 の行 |
