@@ -517,7 +517,10 @@
       // 別のシードの組で 35.77% の不合格が出た（T-511）。74 で 33.7%。
       // M6 の T-607 で 74 から 77 にした（M6 の試合・天井・必殺技のあと、74 では I1 が 36.4%〔別のシードの組 36.5%〕。
       // 合わせ1 の 76 では 34.7%〔上限35%まで 0.3pt〕。77 で 32.3%、勧告の引退は 65.7%〔I14 の上限70%〕。78 では勧告が 68%）
-      { key: 'titleDomestic', label: '国内王座戦', opponent: 77, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+      // M6 の回10c（T-607 の2回目）で 77 から 76 に戻した（釣り合う相手のずらし +0.25 を入れたぶん、I14 の勧告を69%以下に保つため。
+      // 77 のままでは勧告 68.0%／別のシードの組 68.8%、76 で 66.1%／67.6%、I1 は 30.1%／29.2%）。接待は modes[].opponentOffsetByKind の
+      // titleDomestic を −12 から −11 にして、接待の国内王座戦の相手は前と同じ 65
+      { key: 'titleDomestic', label: '国内王座戦', opponent: 76, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
       // titlePacific・titleWorld は M6 の T-604b で 92・114 から 85・95 に下げた（企画書8節。D-144 (4)。主な設計 E）。
       // 階級の壁を縮めたのと組み。接待の補正は modes[].opponentOffsetByKind。最後の合わせは T-607
       { key: 'titlePacific', label: '環太平洋王座戦', opponent: 85, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
@@ -535,7 +538,9 @@
       c4: { weight: 0, bias: 0 },
       b6: { weight: 0, bias: 0 },
       a10: { weight: 0, bias: 0 },
-      rankingBout: { weight: 0.8, bias: 0 }, // 始めの値 重み0.8・ずらし0（D-149 (1)。合わせは回10c で 0.7〜0.85・0〜+1）
+      // 始めの値は重み0.8・ずらし0（D-149 (1)）。回10c（T-607 の2回目）で 0.85・+0.25 にした（D-149 (6) の幅 0.7〜0.85・0〜+1 の中。
+      // I20 の接待の「9割以上」を28%以下に：0.8・0 で 29.4%、0.85・0 で 27.9%、0.85・+0.25 で 26.3%。+0.5 では I1 が 28.8%・I21 の接待が 23.8%）
+      rankingBout: { weight: 0.85, bias: 0.25 },
       titleDomestic: { weight: 0, bias: 0 },
       titlePacific: { weight: 0, bias: 0 },
       titleWorld: { weight: 0, bias: 0 },
@@ -700,7 +705,9 @@
   // 合わせた。接待には「プロの試合2つで勧告を受けて引退する」選手が約9%いて技を覚えようがないので、攻撃の下限を低くし率を高くした
   const skillLearn = {
     salt: 0x736b696c,
-    lineRates: { attack: 0.3, guard: 0.09, mental: 0.22 },
+    // guard は回10c（T-607 の2回目）で 0.09 から 0.065 にした（I22 の接待の3つ持ちを24%以下に：0.09 で 26.1%〔別のシードの組 25.8%〕、
+    // 接待の連敗の数を3にしたあと 27.1%、0.065 で 22.4%〔22.0%〕。通常の中央値は2から1になる〔目安は1以上〕。発動 0.61→0.59 回）
+    lineRates: { attack: 0.3, guard: 0.065, mental: 0.22 },
     upgradeRate: 0.5,
     bandRates: { strong: 1.5, normal: 1.0, weakish: 0.7, weak: 0.5 },
     abilityTerm: { atMin: 0.5, perPoint: 0.05, max: 1.5 },
@@ -1072,7 +1079,10 @@
       // 接待の下駄は上に行くほど小さく、世界の相手はどのモードでもほぼ同じ。最後の合わせは T-607
       // M6 の回10b で D-149 (3)(4)(5) の始めの値にした（前は rankingBout −4・titleWorld −4・defense −4、c4・b6 はなし）：
       // 4回戦 −6・6回戦 −3（接待の20歳引退を減らす）、ランキング戦 0（釣り合う相手を入れた）、世界 −2、防衛 0
-      opponentOffsetByKind: { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -12, titlePacific: -6, titleWorld: -2, defense: 0 },
+      // 回10c（T-607 の2回目）：国内 −12 → −11（国内王座戦の相手を 77→76 にしたぶん。接待の国内王座戦の相手は 65 のまま）、
+      // 世界 −2 → −2.5（D-149 (3) の幅の端。I10 の主〔接待のオールA以上の世界35%以上〕を保つため。釣り合う相手・技の率・連敗の数のあと、
+      // −2 では別のシードの組で 33.9%）
+      opponentOffsetByKind: { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -11, titlePacific: -6, titleWorld: -2.5, defense: 0 },
       injuryRate: 0.5,
       severeInjury: false, // 重傷（ドクターストップ）が出ない（ユーザーの指示、2026-12-08）
       proTestTotal: 20, // T-117 で 30 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）
@@ -1080,8 +1090,9 @@
       adviceAgeOffset: 4,
       adviceNoWinTerms: 4,
       // 勧告の条件 losingStreak の連敗の数（D-149 (4)。M6 の回10b で口を足した。値の合わせは回10c：
-      // 接待の20歳以下の引退が5%を超えるか I2 が82%を割るなら3にしてよい）
-      adviceLosingStreak: 2,
+      // 接待の20歳以下の引退が5%を超えるか I2 が82%を割るなら3にしてよい）。回10c で 2 から 3 にした
+      // （2 のままでは接待の20歳以下の引退が 5.8%〔別のシードの組 5.3%〕で5%を超えた。3 で 2.3%〔2.0%〕、I2 は 82.0%→84.1%）
+      adviceLosingStreak: 3,
       geniusRate: 0.20,
       geniusBonus: 5, // 中身は控えめ。画面では同じ「天才型」と表示する
       geniusHugeMultiplier: 1.2,

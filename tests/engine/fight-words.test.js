@@ -142,7 +142,7 @@ test('E20：プロの8種類に opponentLabel（防衛戦は「指名挑戦者�
   for (const key of AMA_KINDS) assert.strictEqual(kinds.find((k) => k.key === key).opponentLabel, null, key);
   // 既存の値（キー・相手の基準・ラウンド・伸び）は変えていない（完了条件4）。titleDomestic の相手の基準だけは、
   // E20 のあとの T-501 のバランスの調整で 73 から 74 にした（D-135 (1)(d)。E20 で足した opponentLabel とは別の変更）。
-  // M6 の T-607 のバランスの調整で 74 から 77 にした（I1）
+  // M6 の T-607 のバランスの調整で 74 から 77 にした（I1）。回10c（T-607 の2回目）で 77 から 76 にした（I14）
   assert.deepStrictEqual(
     plain(kinds.map((k) => [k.key, k.label, k.opponent, k.rounds, k.growth, !!k.big])),
     [
@@ -152,7 +152,7 @@ test('E20：プロの8種類に opponentLabel（防衛戦は「指名挑戦者�
       ['b6', '6回戦', 50, 6, 1.2, false],
       ['a10', '10回戦', 58, 10, 1.5, false],
       ['rankingBout', 'ランキング戦', 65, 10, 1.6, true],
-      ['titleDomestic', '国内王座戦', 77, 12, 2.0, true], // T-501 で 73 → 74（バランスの調整。PO の決定 D-135 (1)(d)）、M6 の T-607 で 74 → 77（I1）
+      ['titleDomestic', '国内王座戦', 76, 12, 2.0, true], // T-501 で 73 → 74（バランスの調整。PO の決定 D-135 (1)(d)）、M6 の T-607 で 74 → 77（I1）、回10c で 77 → 76（I14）
       ['titlePacific', '環太平洋王座戦', 85, 12, 2.0, true], // M6 の T-604b で 92 → 85（D-144 (4)。主な設計 E）
       ['titleWorld', '世界王座戦', 95, 12, 2.0, true], // M6 の T-604b で 114 → 95（D-144 (4)。主な設計 E）
       ['defense', '防衛戦', null, 12, 1.8, true],

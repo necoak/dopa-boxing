@@ -171,6 +171,13 @@
     return Dopa.skill.keysOf(st).length * per;
   };
 
+  // 王座戦・防衛戦の基準の相手（ゆらぎなし・相性なし。fightDiff と同じ作り）との下馬評（D-150。M6 の回10c）。
+  // 挑戦の声の odds（E46）と王者の選択の odds（E1）が使う。対戦カード（E43）と同じく、下馬評だけ技の数 × config.fight.oddsPerSkill を足す。
+  // 警告（defenseHard・hopeless など）と挑戦の声の見込み（titleHopeChance）は fightDiff・winChance のままで、技を足さない（I21 を動かさない）
+  outlook.fightOdds = function (st, kindKey, mode) {
+    return outlook.oddsOfDiff(outlook.fightDiff(st, kindKey, mode) + outlook.oddsSkillBonus(st));
+  };
+
   // 対戦カード（docs/api.md 7節 E43・E44）。プロの期で、前の期の終わりに相手が決まっている（state.nextBout）ときだけ。
   // ownPower を渡せばそれを自分の試合力にする（fightStarted が本番の値を渡す）。渡さなければ練習の前の値（ゾーンなし）。
   // stakes はその試合に懸かるもの（E37）

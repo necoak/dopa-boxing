@@ -1816,7 +1816,8 @@
     if (!current || current.kind !== 'challenge' || !st.career) return;
     const def = Dopa.career.titleDef(current.title);
     if (!def) return;
-    current.odds = Dopa.outlook.oddsOfDiff(Dopa.outlook.fightDiff(st, def.fight, modeOf(st)));
+    // D-150（M6 の回10c）：対戦カードと同じく、下馬評に技の数 × config.fight.oddsPerSkill を足す（Dopa.outlook.fightOdds）
+    current.odds = Dopa.outlook.fightOdds(st, def.fight, modeOf(st));
   }
 
   // E1（docs/api.md 7節）。王座を獲ったあとの選択に出す勝率の目安。乱数を引かない。
@@ -1824,8 +1825,10 @@
   function titleOutlook(st, kindKey) {
     // 勝率の作りは Dopa.outlook.fightDiff（T-512 で、ピンチの defenseHard と同じ作りにするため移した。値は変えていない）
     // M6 の T-606（docs/api.md 7節 E46）：odds（下馬評と同じ作り。相手は未定なので相性なし）を足し、strength は odds.label
-    const diff = Dopa.outlook.fightDiff(st, kindKey, modeOf(st));
-    const odds = Dopa.outlook.oddsOfDiff(diff);
+    // D-150（M6 の回10c）：対戦カードと同じく、下馬評に技の数 × config.fight.oddsPerSkill を足す（Dopa.outlook.fightOdds）。
+    // chance は odds.chance と同じ値（docs/api.md 7節 E46）なので、技を持つ選手では chance も技の分だけ上がる。
+    // ピンチの defenseHard は Dopa.outlook.fightDiff のまま（技を足さない）
+    const odds = Dopa.outlook.fightOdds(st, kindKey, modeOf(st));
     return { chance: odds.chance, strength: odds.label, odds };
   }
 

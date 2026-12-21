@@ -330,7 +330,9 @@ test('E46：勧告の current.chanceText は current.chance の1割刻みの言�
       challenge += 1;
       const od = s.view.current.odds;
       const kindKey = Dopa.career.titleDef(s.view.current.title).fight;
-      assert.deepStrictEqual(plain(od), plain(Dopa.outlook.odds(Dopa.outlook.winChance(Dopa.outlook.fightDiff(s.before, kindKey, modeDef(s.mode))))));
+      // D-150（M6 の回10c）：対戦カードと同じく、下馬評に技の数 × config.fight.oddsPerSkill を足す
+      const skillAdd = Dopa.skill.keysOf(s.before).length * config.fight.oddsPerSkill;
+      assert.deepStrictEqual(plain(od), plain(Dopa.outlook.odds(Dopa.outlook.winChance(Dopa.outlook.fightDiff(s.before, kindKey, modeDef(s.mode)) + skillAdd))));
       assert.ok(!('name' in od));
     }
     if (s.before.phase === 'promote' && s.view.current.kind !== 'challenge') assert.ok(!('odds' in s.view.current));

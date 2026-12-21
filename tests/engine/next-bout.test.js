@@ -256,9 +256,10 @@ test('再起戦は config.career.comebackWins 0 で切れる（comebackLeft を�
   assert.strictEqual(Dopa.career.inComeback({ career: { comebackLeft: 1 } }), true);
 });
 
-// 回10b（D-149 (3)(4)(5)）で接待の値を 4回戦 −6・6回戦 −3・ランキング戦 0・世界 −2・防衛 0 にした（前は ランキング戦 −4・世界 −4・防衛 −4）
-test('モードの相手の補正は試合の種類ごと（Dopa.fight.modeOffset）：接待は4回戦 −6／6回戦 −3／ランキング戦 0／国内 −12／環太平洋 −6／世界 −2／防衛 0、通常は0', () => {
-  const want = { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -12, titlePacific: -6, titleWorld: -2, defense: 0 };
+// 回10b（D-149 (3)(4)(5)）で接待の値を 4回戦 −6・6回戦 −3・ランキング戦 0・世界 −2・防衛 0 にした（前は ランキング戦 −4・世界 −4・防衛 −4）。
+// 回10c（T-607 の2回目。D-149 (6)）で国内 −12 → −11（国内王座戦の相手 77 → 76 と組み）、世界 −2 → −2.5（I10 の主）
+test('モードの相手の補正は試合の種類ごと（Dopa.fight.modeOffset）：接待は4回戦 −6／6回戦 −3／ランキング戦 0／国内 −11／環太平洋 −6／世界 −2.5／防衛 0、通常は0', () => {
+  const want = { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -11, titlePacific: -6, titleWorld: -2.5, defense: 0 };
   const veryEasy = config.modes.find((m) => m.key === 'veryEasy');
   const normal = config.modes.find((m) => m.key === 'normal');
   for (const kind of config.fight.kinds) {

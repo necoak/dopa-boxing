@@ -4,6 +4,7 @@
 //   自分の試合力は相手を決める時点（前の期の終わり）の Dopa.outlook.cardOwnPower（ゾーン・相性なし）。乱数は引かない。
 //   config は試合の種類ごとの表（config.fight.matchedOpponentByKind）。重み0なら、口を入れる前と全部同じ
 // - 下馬評に技：対戦カードの odds だけ、自分の試合力に 技の数 × config.fight.oddsPerSkill を足す。カードの戦力の数と試合を回す値は変えない
+//   回10c（D-150）：挑戦の声の odds（E46）と王者の選択の odds（E1）にも同じく足す。警告（defenseHard・hopeless など）には足さない
 // - モードごとの連敗の数：勧告の条件 losingStreak の連敗の数は config.modes[].adviceLosingStreak（career.js と outlook.js の2か所で読む）
 
 const test = require('node:test');
@@ -70,12 +71,12 @@ test('config：釣り合う相手は試合の種類ごとの表で、ランキ�
     if (k === 'rankingBout') continue;
     assert.deepStrictEqual(table[k], { weight: 0, bias: 0 }, k);
   }
-  // 始めの値（D-149 (1)(2)。合わせは回10c）
-  assert.deepStrictEqual(table.rankingBout, { weight: 0.8, bias: 0 });
+  // 始めの値は重み0.8・ずらし0、連敗の数は両モード2（D-149 (1)(2)(4)）。回10c（T-607 の2回目）で重み0.85・ずらし+0.25、接待の連敗の数3（D-149 (6)）
+  assert.deepStrictEqual(table.rankingBout, { weight: 0.85, bias: 0.25 });
   assert.strictEqual(config.fight.oddsPerSkill, 0.5);
-  for (const m of config.modes) assert.strictEqual(m.adviceLosingStreak, 2, m.key);
+  assert.deepStrictEqual(plain(config.modes.map((m) => [m.key, m.adviceLosingStreak])), [['normal', 2], ['veryEasy', 3]]);
   // 重みのない種類の行は null（Dopa.fight.matchedOpponent）
-  assert.deepStrictEqual(plain(Dopa.fight.matchedOpponent('rankingBout')), { weight: 0.8, bias: 0 });
+  assert.deepStrictEqual(plain(Dopa.fight.matchedOpponent('rankingBout')), { weight: 0.85, bias: 0.25 });
   for (const k of pro.filter((x) => x !== 'rankingBout')) assert.strictEqual(Dopa.fight.matchedOpponent(k), null, k);
   assert.strictEqual(Dopa.fight.matchedOpponent('amaLocal'), null);
 });
@@ -93,7 +94,8 @@ test('釣り合う相手：ランキング戦だけ、ゆらぎを足す前の�
         const own = base.value + delta;
         const got = Dopa.fight.opponentBasePower(Object.assign({}, ctx, { ownPower: own }));
         if (kind.key === 'rankingBout') {
-          const add = 0.8 * (own + 0 - base.value);
+          const m = config.fight.matchedOpponentByKind.rankingBout;
+          const add = m.weight * (own + m.bias - base.value);
           assert.ok(Math.abs(got.value - (base.value + add)) < 1e-9, mode + ' ' + delta);
           assert.strictEqual(got.parts.match, Dopa.util.round(add, 2));
         } else {
@@ -131,7 +133,7 @@ test('釣り合う相手：重み0なら parts.match を足さず、通しプレ
   assert.ok(!('match' in zero.fight.opponentBasePower(ctx).parts));
 });
 
-test('釣り合う相手：乱数を引かない。同じ state と操作なら、重みを変えても本の乱数の位置・相手の名前とスタイルは同じで、ランキング戦の相手の試合力だけが 重み ×（自分 − B）だけ違う', () => {
+test('釣り合う相手：乱数を引かない。同じ state と操作なら、重みを変えても本の乱数の位置・相手の名前とスタイルは同じで、ランキング戦の相手の試合力だけが 重み ×（自分 ＋ ずらし − B）だけ違う', () => {
   const zero = engineWithWeight(0);
   let ranking = 0;
   let others = 0;
@@ -155,7 +157,8 @@ test('釣り合う相手：乱数を引かない。同じ state と操作なら�
         rankPos: st.career.rankPos, gymRank: st.gym.rank, shift: st.boxer.shift, mode: modeDef(Dopa, s.mode),
       }).value;
       const own = Dopa.outlook.cardOwnPower(st, kindKey, null, false);
-      assert.ok(Math.abs(na.opponent.power - nb.opponent.power - 0.8 * (own - B)) < 1e-9, s.mode + ':' + s.seed);
+      const m = config.fight.matchedOpponentByKind.rankingBout;
+      assert.ok(Math.abs(na.opponent.power - nb.opponent.power - m.weight * (own + m.bias - B)) < 1e-9, s.mode + ':' + s.seed);
       ranking += 1;
     } else {
       assert.strictEqual(na.opponent.power, nb.opponent.power, kindKey);
@@ -202,11 +205,98 @@ test('下馬評に技：対戦カードの odds は 自分 ＋ 技の数 × odds
   }
 });
 
+test('下馬評に技（D-150。回10c）：挑戦の声の odds（E46）と王者の選択の odds（E1）も、対戦カードと同じく 技の数 × oddsPerSkill を足す。警告と state は変わらない', () => {
+  const noSkill = loadEngine();
+  noSkill.config.fight.oddsPerSkill = 0;
+  const count = { choiceSkill: 0, choiceNone: 0, challengeSkill: 0, challengeNone: 0, danger: 0, defenseHard: 0 };
+  for (const s of collect()) {
+    const st = s.out.state;
+    const v = Dopa.engine.view(st);
+    const v0 = noSkill.engine.view(plain(st));
+    const m = modeDef(Dopa, s.mode);
+    const n = Dopa.skill.keysOf(st).length;
+    // 対戦カードと同じ口（Dopa.outlook.oddsSkillBonus）で足す
+    const want = (kindKey) => plain(Dopa.outlook.oddsOfDiff(Dopa.outlook.fightDiff(st, kindKey, m) + Dopa.outlook.oddsSkillBonus(st)));
+    if (st.phase === 'titleChoice') {
+      for (const c of v.choices.filter((x) => x.key === 'defend' || x.key === 'moveUp')) {
+        const kindKey = c.key === 'defend' ? 'defense' : Dopa.career.titleDef(Dopa.career.titleDef(st.career.title).next).fight;
+        assert.deepStrictEqual(plain(c.odds), want(kindKey), s.mode + ':' + s.seed + ':' + c.key);
+        assert.deepStrictEqual(plain(c.odds), plain(Dopa.outlook.fightOdds(st, kindKey, m)));
+        assert.strictEqual(c.chance, c.odds.chance);
+        assert.strictEqual(c.strength, c.odds.label);
+        const c0 = v0.choices.find((x) => x.key === c.key);
+        assert.deepStrictEqual(plain(c0.odds), plain(Dopa.outlook.oddsOfDiff(Dopa.outlook.fightDiff(st, kindKey, m))));
+        if (n) count.choiceSkill += 1;
+        else {
+          assert.deepStrictEqual(plain(c), plain(c0));
+          count.choiceNone += 1;
+        }
+      }
+    }
+    if (st.phase === 'promote' && v.current && v.current.kind === 'challenge') {
+      const kindKey = Dopa.career.titleDef(v.current.title).fight;
+      assert.deepStrictEqual(plain(v.current.odds), want(kindKey), s.mode + ':' + s.seed);
+      assert.deepStrictEqual(plain(v0.current.odds), plain(Dopa.outlook.oddsOfDiff(Dopa.outlook.fightDiff(st, kindKey, m))));
+      if (n) count.challengeSkill += 1;
+      else {
+        assert.deepStrictEqual(plain(v.current.odds), plain(v0.current.odds));
+        count.challengeNone += 1;
+      }
+    }
+    // 警告（defenseHard・hopeless など）は技を足さない：係数によらず同じ。defenseHard の chance は技なしの fightDiff の勝率
+    if (v.danger) {
+      assert.deepStrictEqual(plain(v.danger), plain(v0.danger), s.mode + ':' + s.seed);
+      const dh = v.danger.items.find((x) => x.key === 'defenseHard');
+      if (dh) {
+        assert.strictEqual(dh.chance, Dopa.outlook.winChance(Dopa.outlook.fightDiff(st, 'defense', m)));
+        count.defenseHard += 1;
+      }
+      count.danger += 1;
+    }
+    // view のほかの所（対戦カードの下馬評・解説、E1・E46 の odds と chance・strength を除く）も係数によらない
+    const strip = (x) => {
+      const c = plain(x);
+      if (c.nextFight && c.nextFight.card) {
+        delete c.nextFight.card.odds;
+        delete c.nextFight.card.commentary;
+      }
+      for (const ch of c.choices || []) if (ch.odds) {
+        delete ch.odds;
+        delete ch.chance;
+        delete ch.strength;
+      }
+      if (c.current) delete c.current.odds;
+      return J(c);
+    };
+    assert.strictEqual(strip(v), strip(v0), s.mode + ':' + s.seed);
+  }
+  // 技を持たない選手は前と同じ（王座に届く選手はほとんど技を持つので、技を外した state の写しでも確かめる）
+  for (const s of collect().filter((x) => x.out.state.phase === 'titleChoice' || (x.out.state.phase === 'promote' && Dopa.engine.view(x.out.state).current.kind === 'challenge'))) {
+    const st = plain(s.out.state);
+    st.boxer.skills = [];
+    const v = Dopa.engine.view(st);
+    const v0 = noSkill.engine.view(plain(st));
+    assert.strictEqual(J(v), J(v0), s.mode + ':' + s.seed);
+    if (st.phase === 'titleChoice') count.choiceNone += 1;
+    else count.challengeNone += 1;
+  }
+  assert.ok(count.choiceSkill >= 10 && count.choiceNone >= 10 && count.challengeSkill >= 10 && count.challengeNone >= 10 && count.danger >= 100 && count.defenseHard >= 1, J(count));
+  // 挑戦の声と王者の選択の手（state・乱数の位置）は係数によらない
+  for (const s of collect().filter((x) => x.before.phase === 'promote' || x.before.phase === 'titleChoice')) {
+    const b = noSkill.engine.apply(plain(s.before), plain(s.action));
+    assert.strictEqual(J(b.state), J(s.out.state), s.mode + ':' + s.seed);
+    assert.strictEqual(J(b.events), J(s.out.events), s.mode + ':' + s.seed);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // モードごとの連敗の数
 // ---------------------------------------------------------------------------
 
 test('モードごとの連敗の数：勧告の条件 losingStreak（career.adviceReasons）と、負けたら勧告のおそれ（outlook の adviceRisk）が modes[].adviceLosingStreak を読む', () => {
+  // 回10c で接待を3にしたので、2 と 3 を config の写しで比べる（両モードとも）
+  const two = loadEngine();
+  for (const m of two.config.modes) m.adviceLosingStreak = 2;
   const three = loadEngine();
   for (const m of three.config.modes) m.adviceLosingStreak = 3;
   let reasonsChecked = 0;
@@ -214,11 +304,11 @@ test('モードごとの連敗の数：勧告の条件 losingStreak（career.adv
   for (const s of collect()) {
     const st = s.out.state;
     if (!st.career || st.career.classKey === 'highschool' || st.career.title || st.ending) continue;
-    const m2 = modeDef(Dopa, s.mode);
+    const m2 = modeDef(two, s.mode);
     const m3 = modeDef(three, s.mode);
     // 期の終わりの判定：2連敗で losingStreak に当たる state は、3 にすると当たらない
     if (st.career.lossStreak === 2) {
-      const r2 = Dopa.career.adviceReasons(st, m2);
+      const r2 = two.career.adviceReasons(plain(st), m2);
       if (r2.indexOf('losingStreak') >= 0) {
         assert.ok(three.career.adviceReasons(plain(st), m3).indexOf('losingStreak') < 0);
         reasonsChecked += 1;
@@ -227,7 +317,7 @@ test('モードごとの連敗の数：勧告の条件 losingStreak（career.adv
     // 次の試合の懸かるもの：1連敗中に「負けたら losingStreak」のおそれが出る state は、3 にすると出ない（2連敗中なら出る）
     if (st.phase === 'term' && st.career.lossStreak === 1) {
       const risk = (D, m, x) => (D.outlook.stakes(x, m).find((k) => k.key === 'adviceRisk') || { reasons: [] }).reasons;
-      if (risk(Dopa, m2, st).indexOf('losingStreak') >= 0) {
+      if (risk(two, m2, plain(st)).indexOf('losingStreak') >= 0) {
         assert.ok(risk(three, m3, plain(st)).indexOf('losingStreak') < 0);
         const two = plain(st);
         two.career.lossStreak = 2;

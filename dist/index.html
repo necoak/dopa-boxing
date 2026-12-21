@@ -607,7 +607,10 @@ kinds: [
 
 
 
-{ key: 'titleDomestic', label: '国内王座戦', opponent: 77, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+
+
+
+{ key: 'titleDomestic', label: '国内王座戦', opponent: 76, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
 
 
 { key: 'titlePacific', label: '環太平洋王座戦', opponent: 85, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
@@ -625,7 +628,9 @@ matchedOpponentByKind: {
 c4: { weight: 0, bias: 0 },
 b6: { weight: 0, bias: 0 },
 a10: { weight: 0, bias: 0 },
-rankingBout: { weight: 0.8, bias: 0 },
+
+
+rankingBout: { weight: 0.85, bias: 0.25 },
 titleDomestic: { weight: 0, bias: 0 },
 titlePacific: { weight: 0, bias: 0 },
 titleWorld: { weight: 0, bias: 0 },
@@ -790,7 +795,9 @@ const skillLines = [
 
 const skillLearn = {
 salt: 0x736b696c,
-lineRates: { attack: 0.3, guard: 0.09, mental: 0.22 },
+
+
+lineRates: { attack: 0.3, guard: 0.065, mental: 0.22 },
 upgradeRate: 0.5,
 bandRates: { strong: 1.5, normal: 1.0, weakish: 0.7, weak: 0.5 },
 abilityTerm: { atMin: 0.5, perPoint: 0.05, max: 1.5 },
@@ -1162,7 +1169,10 @@ ceilingGenius: 0,
 
 
 
-opponentOffsetByKind: { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -12, titlePacific: -6, titleWorld: -2, defense: 0 },
+
+
+
+opponentOffsetByKind: { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -11, titlePacific: -6, titleWorld: -2.5, defense: 0 },
 injuryRate: 0.5,
 severeInjury: false,
 proTestTotal: 20,
@@ -1171,7 +1181,8 @@ adviceAgeOffset: 4,
 adviceNoWinTerms: 4,
 
 
-adviceLosingStreak: 2,
+
+adviceLosingStreak: 3,
 geniusRate: 0.20,
 geniusBonus: 5,
 geniusHugeMultiplier: 1.2,
@@ -4205,6 +4216,13 @@ return Dopa.skill.keysOf(st).length * per;
 
 
 
+outlook.fightOdds = function (st, kindKey, mode) {
+return outlook.oddsOfDiff(outlook.fightDiff(st, kindKey, mode) + outlook.oddsSkillBonus(st));
+};
+
+
+
+
 outlook.card = function (st, mode, stakes, ownPower) {
 if (!isPro(st) || !st.abilities) return null;
 const nb = st.nextBout && st.nextBout.opponent;
@@ -6694,7 +6712,8 @@ function addChallengeOdds(st, current) {
 if (!current || current.kind !== 'challenge' || !st.career) return;
 const def = Dopa.career.titleDef(current.title);
 if (!def) return;
-current.odds = Dopa.outlook.oddsOfDiff(Dopa.outlook.fightDiff(st, def.fight, modeOf(st)));
+
+current.odds = Dopa.outlook.fightOdds(st, def.fight, modeOf(st));
 }
 
 
@@ -6702,8 +6721,10 @@ current.odds = Dopa.outlook.oddsOfDiff(Dopa.outlook.fightDiff(st, def.fight, mod
 function titleOutlook(st, kindKey) {
 
 
-const diff = Dopa.outlook.fightDiff(st, kindKey, modeOf(st));
-const odds = Dopa.outlook.oddsOfDiff(diff);
+
+
+
+const odds = Dopa.outlook.fightOdds(st, kindKey, modeOf(st));
 return { chance: odds.chance, strength: odds.label, odds };
 }
 
