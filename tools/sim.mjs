@@ -465,6 +465,11 @@ const skillCount = (rows) => {
 };
 const skN = skillCount(sets.normal);
 const skVE = skillCount(sets.veryEasy);
+// 「0個は接待で10%以下」は、プロの試合が I22_MIN_PRO_FIGHTS 以上ある人の中で数える（D-148 (2)。プロの試合2つで引退する人は
+// 技を覚えようがないため。目安の10%は変えない）
+const I22_MIN_PRO_FIGHTS = 5;
+const veSettled = sets.veryEasy.filter((r) => r.proFights >= I22_MIN_PRO_FIGHTS);
+const veZeroSettled = veSettled.filter((r) => r.skills.length === 0).length / Math.max(1, veSettled.length);
 const skillFightsAll = sets.normal.concat(sets.veryEasy);
 const usesPerFight = sumOf(skillFightsAll, 'skillFightUses') / Math.max(1, sumOf(skillFightsAll, 'skillFights'));
 const singleMin = Math.min(...skillSingles.map((x) => x.gain));
@@ -476,14 +481,15 @@ const shareText = (sk) => sk.share.map((v) => (v * 100).toFixed(1)).join('/') + 
 check(
   'I22',
   '必殺技（引退時の技の数・発動・勝率の上がり）',
-  skVE.median >= 2 && skN.median >= 1 && skVE.share[3] <= 0.25 && skN.share[3] <= 0.25 && skVE.share[0] <= 0.1 &&
+  skVE.median >= 2 && skN.median >= 1 && skVE.share[3] <= 0.25 && skN.share[3] <= 0.25 && veZeroSettled <= 0.1 &&
     usesPerFight >= 0.5 && usesPerFight <= 1.5 && tripleUsesMax.uses <= 1.5 && singleMin >= 0.03 && singleMax <= 0.09 && tripleMax.gain <= 0.2,
   '技の数 0/1/2/3 接待 ' + shareText(skVE) + '・通常 ' + shareText(skN) +
+    ' / 接待の0個（プロの試合' + I22_MIN_PRO_FIGHTS + '以上 ' + veSettled.length + '人の中）' + pct(veZeroSettled) +
     ' / 発動 ' + usesPerFight.toFixed(2) + '回（3つの組の最大 ' + tripleUsesMax.uses.toFixed(2) + '）' +
     ' / 1つ ' + (singleMin * 100).toFixed(1) + '〜' + (singleMax * 100).toFixed(1) + 'pt（最小 ' +
     skLabel(skillSingles.reduce((a, x) => (x.gain < a.gain ? x : a)).skills[0]) + '）' +
     ' / 3つの最大 ' + (tripleMax.gain * 100).toFixed(1) + 'pt（' + tripleMax.skills.map(skLabel).join('・') + '）',
-  '中央値 接待2以上・通常1以上、3つ持ち25%以下、0個は接待10%以下、発動0.5〜1.5回（3つの組も）、1つ+3〜+9pt、3つ+20pt以下'
+  '中央値 接待2以上・通常1以上、3つ持ち25%以下、0個は接待10%以下（プロの試合' + I22_MIN_PRO_FIGHTS + '以上の人の中）、発動0.5〜1.5回（3つの組も）、1つ+3〜+9pt、3つ+20pt以下'
 );
 unmeasured('I23', '下馬評の当たり（帯ごとの実際の勝率との差）', '-', '±5ポイント以内（試合が200以上ある帯）', 'まだ測れない（T-606 で下馬評を入れる）');
 

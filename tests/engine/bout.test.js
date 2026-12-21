@@ -615,6 +615,52 @@ test('必殺技の発動の条件：超タフネスはダウンしたラウン�
   assert.ok(phoenix > 20, phoenix);
 });
 
+test('超タフネス（D-148）：立ったラウンドまでは出来の上がり（rating）に関係なく同じ。立ったあとのラウンドだけ出来が上がる。1試合1回', () => {
+  const def = config.skills.find((s) => s.key === 'superTough');
+  assert.ok(def.rating > 0 && def.uses === 1, J(def));
+  // rating を 0 と大きい値にして、同じ種で回し比べる（大きい値なら、立ったあとのラウンドは全部取る）
+  const BIG = 200;
+  const keep = def.rating;
+  let zero;
+  let big;
+  try {
+    def.rating = 0;
+    zero = withSkill('superTough', 400, { diff: -8, seed: 148 });
+    def.rating = BIG;
+    big = withSkill('superTough', 400, { diff: -8, seed: 148 });
+  } finally {
+    def.rating = keep;
+  }
+  let risen = 0;
+  let afterRounds = 0;
+  let laterDowns = 0;
+  let laterKo = 0;
+  zero.forEach((a, i) => {
+    const b = big[i];
+    const k = a.rows.findIndex((r) => fired(r, 'superTough'));
+    if (k < 0) {
+      // 出なかった試合は、rating に関係なく全部同じ
+      assert.strictEqual(J(b), J(a));
+      return;
+    }
+    risen += 1;
+    // 立ったラウンドまで（出来は立つ前に決まる）は同じ
+    assert.strictEqual(J(b.rows.slice(0, k + 1)), J(a.rows.slice(0, k + 1)), 'i=' + i);
+    assert.strictEqual(b.rows.findIndex((r) => fired(r, 'superTough')), k);
+    // 立ったあとのラウンドは、出来が上がる（大きい値なら全部取る）
+    for (const r of b.rows.slice(k + 1)) {
+      afterRounds += 1;
+      assert.strictEqual(r.winner, 'own', 'i=' + i + ' ' + J(r));
+    }
+    // 1試合1回：2つ目のダウンでは出ない。立てなければ KO・TKO で負ける
+    assert.strictEqual(a.rows.filter((r) => fired(r, 'superTough')).length, 1);
+    for (const r of a.rows.slice(k + 1)) laterDowns += r.own.down;
+    if (/^(ko|tko)Loss$/.test(a.key) && a.rows.length - 1 > k) laterKo += 1;
+  });
+  assert.ok(risen > 100 && afterRounds > 300, J({ risen, afterRounds }));
+  assert.ok(laterDowns > 50 && laterKo > 20, J({ laterDowns, laterKo }));
+});
+
 test('必殺技の効き方：技を持つと、差0の相手への勝率が上がる（技なしと同じ種で比べる）', () => {
   const winRate = (skills) => calib.measure(Dopa, { diffs: [0], n: 1500, seed: 4242, own: 'opp', skills })[0].winRate;
   const none = winRate([]);

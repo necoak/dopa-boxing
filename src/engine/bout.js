@@ -98,6 +98,7 @@
       landedTotal: 0,
       lostLast: false,
       risen: false,
+      toughened: false,
       gassed: false,
     };
   }
@@ -166,6 +167,7 @@
       for (const s of sides) {
         let v = s.power + s.form + (s.mt - 50) * c.mentalPerPoint;
         if (s.risen) v += bout.skill('phoenix').rating;
+        if (s.toughened) v += bout.skill('superTough').rating;
         if (s.st < c.staminaLow) v -= (c.staminaLow - s.st) * c.staminaPenaltyPerPoint;
         rating[s.tag] = v + roundNoise(rng, c.roundSd);
       }
@@ -280,11 +282,12 @@
         let out = rng.chance(q);
         s.mt = clamp(s.mt + c.mental.downTaken, 0, max);
         other(s).mt = clamp(other(s).mt + c.mental.downScored, 0, max);
-        // 超タフネス：ダウンしたとき、立って体力を戻す
+        // 超タフネス：ダウンしたとき、立って体力を戻す（1試合1回）。そのあとその試合の出来が上がる（D-148）
         for (const def of skillsOf(s, 'rise')) {
           if (tryUse(rng, s, def)) {
             s.hp += def.recoverHp;
             out = false;
+            s.toughened = true;
             used[s.tag].push(def.key);
           }
         }

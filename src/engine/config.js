@@ -610,7 +610,7 @@
   //   counter   ：劣勢（体力かメンタルが相手より下）→ 出来 +rating、体力を counterDamage 削る
   //   dodge     ：そのラウンドの出来の差が trigger 未満（相手が上回る）→ 相手の当てた数 × takenRate
   //   guard     ：体力が hpAtMost 以下か、前のラウンドを取られた → 相手の当てた数 × takenRate
-  //   rise      ：ダウンしたとき → 立って（KO にならない）体力 +recoverHp
+  //   rise      ：ダウンしたとき → 立って（KO にならない）体力 +recoverHp、そのあとその試合の出来 +rating（D-148）
   //   start     ：試合の始め → メンタル +mental
   //   desperate ：体力が hpAtMost 以下か、負けると引退勧告のおそれ → 出来 +rating
   //   revive    ：KO・TKO で負けになる所 → 立って体力を reviveHp に、メンタル +mental、そのあとの出来 +rating
@@ -620,7 +620,7 @@
   // 値を動かした（tests/helpers/skill-effect.js で測る）：上り調子は必ず出る形から確率 0.4・メンタル +8→+22
   // （3つの組の発動が2回を超えていた）、高速パンチ・超高速パンチは出る率を下げて出来を上げ、フルスイング・超フルスイングは
   // 当たり・削り・出来を上げて外れの損を減らし、軽快ステップ・鉄壁ガードは被弾の減りを大きく、背水の陣・不死鳥は効きを上げた。
-  // 超タフネスは値だけでは+3pt に届かない（体力の戻りを100にしても+2.2pt。報告に書いた）
+  // 超タフネスは値だけでは+3pt に届かない（体力の戻りを100にしても+2.2pt）ので、D-148 で効き方を「立ったあと、その試合の出来 +rating」にした
   // note は説明（画面に出す。内部の点数の言葉〔試合力・評価〕を使わない。D-068）。
   // learn は覚える条件（M6 の T-605。下の skillLearn と組で使う）：
   //   abilities：元の能力（2つなら低い方の値と、その能力の帯で見る）、min：候補になる下限（「超」は上の段に上がるしきい値）、
@@ -642,8 +642,8 @@
       note: '相手に押されたラウンドで、足を使って被弾を大きく減らす（1試合2回まで）', learn: { abilities: ['speed', 'defense'], min: 65, weight: 1 } },
     { key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.17, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.15,
       note: '体力が減ったときや、前のラウンドを取られたあとに、守りを固めて被弾を減らす（1試合2回まで）', learn: { abilities: ['defense'], min: 66, weight: 1 } },
-    { key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 35,
-      note: 'ダウンしても、KO にならずに立ち上がり、体力を少し取り戻す（1試合1回。ダウンのしにくさは特殊能力の鉄の顎）', learn: { abilities: ['toughness'], min: 66, weight: 1 } },
+    { key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 35, rating: 2,
+      note: 'ダウンしても、KO にならずに立ち上がって体力を少し取り戻し、そのあとは気迫で持ち直す（1試合1回。ダウンのしにくさは特殊能力の鉄の顎）', learn: { abilities: ['toughness'], min: 66, weight: 1 } },
     { key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 0.4, perMental: 0, cost: 0, mental: 22,
       note: '試合によって、気持ちが乗った状態で入り、メンタルが高い所から始まる（1試合1回）', learn: { event: 'streak', weight: 1 } },
     { key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.3, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 15,

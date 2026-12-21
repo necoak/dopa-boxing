@@ -732,8 +732,8 @@ note: '押されているときに、相手の大きい一発に合わせて打�
 note: '相手に押されたラウンドで、足を使って被弾を大きく減らす（1試合2回まで）', learn: { abilities: ['speed', 'defense'], min: 65, weight: 1 } },
 { key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.17, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.15,
 note: '体力が減ったときや、前のラウンドを取られたあとに、守りを固めて被弾を減らす（1試合2回まで）', learn: { abilities: ['defense'], min: 66, weight: 1 } },
-{ key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 35,
-note: 'ダウンしても、KO にならずに立ち上がり、体力を少し取り戻す（1試合1回。ダウンのしにくさは特殊能力の鉄の顎）', learn: { abilities: ['toughness'], min: 66, weight: 1 } },
+{ key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 35, rating: 2,
+note: 'ダウンしても、KO にならずに立ち上がって体力を少し取り戻し、そのあとは気迫で持ち直す（1試合1回。ダウンのしにくさは特殊能力の鉄の顎）', learn: { abilities: ['toughness'], min: 66, weight: 1 } },
 { key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 0.4, perMental: 0, cost: 0, mental: 22,
 note: '試合によって、気持ちが乗った状態で入り、メンタルが高い所から始まる（1試合1回）', learn: { event: 'streak', weight: 1 } },
 { key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.3, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 15,
@@ -2473,6 +2473,7 @@ roundsWon: 0,
 landedTotal: 0,
 lostLast: false,
 risen: false,
+toughened: false,
 gassed: false,
 };
 }
@@ -2541,6 +2542,7 @@ const rating = {};
 for (const s of sides) {
 let v = s.power + s.form + (s.mt - 50) * c.mentalPerPoint;
 if (s.risen) v += bout.skill('phoenix').rating;
+if (s.toughened) v += bout.skill('superTough').rating;
 if (s.st < c.staminaLow) v -= (c.staminaLow - s.st) * c.staminaPenaltyPerPoint;
 rating[s.tag] = v + roundNoise(rng, c.roundSd);
 }
@@ -2660,6 +2662,7 @@ for (const def of skillsOf(s, 'rise')) {
 if (tryUse(rng, s, def)) {
 s.hp += def.recoverHp;
 out = false;
+s.toughened = true;
 used[s.tag].push(def.key);
 }
 }
