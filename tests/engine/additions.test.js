@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadEngine } = require('../helpers/engine.js');
-const { toBeforeT222Events, toBeforeT227Events, toBeforeT421Events, toBeforeT512Events } = require('../helpers/fingerprint.js');
+const { toBeforeT222Events, toBeforeT227Events, toBeforeT421Events, toBeforeT512Events, toBeforeT606Events } = require('../helpers/fingerprint.js');
 
 const Dopa = loadEngine();
 const config = Dopa.config;
@@ -105,6 +105,10 @@ function fnv(text, h) {
 // イベントと乱数の位置が全部の手で同じで、前の値のまま。覚えたシードは、最初に食い違うのが最初に skillGained が出た手
 // （その手の乱数の位置は同じ。そのあとの試合で技が出て結果が変わる）。シードの数（24）・比べる部分（イベントと乱数の位置 / 操作の数）・
 // 上の toBefore* は変えていない。toBeforeT605* は作っていない（技が試合の結果を変え、そのあとの乱数の引き方が一通りに決まらない）
+// T-606（M6「対戦カード・下馬評・解説・警告」。docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の c）では指紋を取り直していない。
+// 足したのはプロの試合の fightStarted の card・fightResult の comment で、opponent.strength の言葉が下馬評の帯の言葉に変わった。
+// 乱数は引かず、ほかのイベント・乱数の位置・操作の数は変えない。測る前に toBeforeT606Events（card・comment を除き、strength を
+// T-605 のあとの言葉に戻す。差はその手を回し直して読む）をかける
 const FINGERPRINT_BEFORE_T202 = {
   1: '9e5f6452/46', // T-605 で取り直した（前は 473aaff0/70。技を覚えた）
   2: '119ef180/50', // T-605 で取り直した（前は 54591c19/50。技を覚えた）
@@ -141,7 +145,8 @@ test('T-202：同じシードと同じ操作なら、イベントと乱数の進
       name: '指紋' + seed,
       onStep(before, action, out) {
         steps += 1;
-        h = fnv(J(toBeforeT512Events(Dopa, toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))))) + '|' + out.state.rng, h);
+        const back = toBeforeT512Events(Dopa, toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))));
+        h = fnv(J(toBeforeT606Events(Dopa, back, { before, action })) + '|' + out.state.rng, h);
       },
     });
     assert.strictEqual(h.toString(16) + '/' + steps, FINGERPRINT_BEFORE_T202[seed], 'seed=' + seed);
@@ -210,7 +215,7 @@ function collectPhase(phase, seeds, choose) {
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const titleChoiceStates = collectPhase('titleChoice', range(1, 60));
 
-test('E1：defend に chance（0〜1、小数3桁）と strength（strengthBands の言い方）、moveUp に chance', () => {
+test('E1：defend に chance（0〜1、小数3桁）と strength（strengthBands の言い方）、moveUp に chance（M6 の T-606 で両方に odds、moveUp に strength）', () => {
   assert.ok(titleChoiceStates.length >= 10, 'titleChoice が少ない（seed を増やす）: ' + titleChoiceStates.length);
   const labels = config.fight.strengthBands.map((b) => b.label);
   let moveUps = 0;
@@ -221,6 +226,9 @@ test('E1：defend に chance（0〜1、小数3桁）と strength（strengthBands
     assert.strictEqual(defend.chance, Dopa.util.round(defend.chance, 3));
     assert.ok(labels.indexOf(defend.strength) >= 0, 'defend.strength=' + defend.strength);
     assert.strictEqual(defend.defenses, st.career.defenses, '既存の defenses が変わった');
+    // M6 の T-606（docs/api.md 7節 E46）：odds は下馬評と同じ作り。chance は odds.chance、strength は odds.label
+    assert.deepStrictEqual(defend.odds, Dopa.outlook.odds(defend.chance));
+    assert.strictEqual(defend.strength, defend.odds.label);
     const up = v.choices.find((c) => c.key === 'moveUp');
     const next = Dopa.career.titleDef(st.career.title).next;
     if (next) {
@@ -228,6 +236,8 @@ test('E1：defend に chance（0〜1、小数3桁）と strength（strengthBands
       assert.ok(up.chance >= 0 && up.chance <= 1);
       assert.strictEqual(up.chance, Dopa.util.round(up.chance, 3));
       assert.strictEqual(up.title, next, '既存の title が変わった');
+      assert.deepStrictEqual(up.odds, Dopa.outlook.odds(up.chance));
+      assert.strictEqual(up.strength, up.odds.label);
     } else {
       assert.strictEqual(up, undefined);
     }
@@ -266,8 +276,11 @@ test('E1：目安は、ゆらぎを除いた相手と、ゾーン・相性を入
     const defendDiff = own(Dopa.fight.kind('defense').rounds) - opp('defense');
     const defend = v.choices.find((x) => x.key === 'defend');
     assert.strictEqual(defend.chance, Dopa.util.round(Dopa.util.logistic(defendDiff, config.fight.logisticScale), 3));
-    const band = config.fight.strengthBands.find((b) => defendDiff >= b.from);
+    // M6 の T-606：strength は下馬評の帯（chance × 10 の四捨五入）を strengthBands の fromTenths に上から当てたもの
+    const tenths = Math.round(defend.chance * 10 + 1e-9);
+    const band = config.fight.strengthBands.find((b) => tenths >= b.fromTenths);
     assert.strictEqual(defend.strength, band.label);
+    assert.strictEqual(defend.odds.tenths, tenths);
     const next = Dopa.career.titleDef(c.title).next;
     if (next) {
       const kindKey = Dopa.career.titleDef(next).fight;

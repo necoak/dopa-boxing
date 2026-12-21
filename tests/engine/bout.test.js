@@ -283,11 +283,11 @@ test('fightRound の形：round・own・opponent・winner・happenings。両者�
   }
 });
 
-test('fightStarted（プロ）のいちばん後ろに gauges（両者の始まりの値）。アマの大会は fightRound も gauges も出さない', () => {
+test('fightStarted（プロ）のいちばん後ろに gauges（両者の始まりの値。M6 の T-606 からその後ろに card）。アマの大会は fightRound も gauges も出さない', () => {
   const s = played();
   for (const b of s.bouts) {
     const keys = Object.keys(b.started);
-    assert.strictEqual(keys[keys.length - 1], 'gauges', b.where);
+    assert.deepStrictEqual(keys.slice(-2), ['gauges', 'card'], b.where);
     const g = b.started.gauges;
     assert.deepStrictEqual(Object.keys(g), ['own', 'opponent']);
     for (const side of ['own', 'opponent']) {

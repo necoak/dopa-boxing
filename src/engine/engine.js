@@ -600,6 +600,9 @@
     // E38（docs/api.md 7節。T-512）：プロの試合に懸かるもの。練習で能力が伸びる前の state から作るので、
     // スピンの直前の view.nextFight の stakes・big と同じになる。乱数を引かず、state を変えない
     const stakesBefore = st.career.classKey !== 'highschool' ? Dopa.outlook.stakes(st, mode) : null;
+    // E44（docs/api.md 7節。M6 の T-606）：練習の前の下馬評（スピンの直前の view.nextFight.card.odds と同じ）。
+    // 練習で能力が伸びる前・ゾーンを決める前の state から作る。乱数を引かず、state を変えない
+    const cardBefore = stakesBefore ? Dopa.outlook.card(st, mode, stakesBefore) : null;
     st.spins += 1;
     // 画面が「前の期からの差」を描けるように、スピンの前の能力を控える（docs/api.md 7節）
     st.prevAbilities = u().clone(st.abilities);
@@ -716,7 +719,7 @@
     if (stage === 'highschool' && !st.career.retake) {
       runAmateur(st, events, rng, mode);
     } else if (!noFightReason) {
-      fightResultKey = runProFight(st, events, rng, mode, stakesBefore || []);
+      fightResultKey = runProFight(st, events, rng, mode, stakesBefore || [], cardBefore ? cardBefore.odds : null);
     } else {
       st.career.noWinTerms += 1;
       events.push({ type: 'fightResult', result: 'noFight', reason: noFightReason });
@@ -864,11 +867,6 @@
   // =========================================================================
   // プロの試合
   // =========================================================================
-  function strengthLabel(diff) {
-    for (const band of cfg().fight.strengthBands) if (diff >= band.from) return band.label;
-    return cfg().fight.strengthBands[cfg().fight.strengthBands.length - 1].label;
-  }
-
   // E35（docs/api.md 7節。T-421）：試合を始める前（fightStarted を積む前）の帯の値。
   // career の各項目は view.career の同じ名前の項目と、progress は view.progress と同じ作り方で作る。
   // 写しにして state の物を共有しない。乱数を引かない
@@ -888,7 +886,7 @@
     };
   }
 
-  function runProFight(st, events, rng, mode, stakes) {
+  function runProFight(st, events, rng, mode, stakes, oddsBefore) {
     const config = cfg();
     // E35：試合の前の帯の値（state を変える前、乱数を引く前に取る）
     const beforeFight = beforeFightOf(st);
@@ -917,6 +915,10 @@
       opponentStyle: opponent.style,
     });
 
+    // E44（docs/api.md 7節。M6 の T-606）：対戦カード。自分はこの試合を回す値（練習のあと・ゾーン込み）。
+    // 乱数を引かず、state を変えない。opponent.strength は下馬評の帯の言葉（6節。意味が M6 で変わった）
+    const card = Dopa.outlook.card(st, mode, stakes, own.value);
+    card.before = oddsBefore || null;
     const started = {
       type: 'fightStarted',
       kind: kindKey,
@@ -927,7 +929,7 @@
         name: opponent.name,
         style: opponent.style,
         styleLabel: opponent.styleLabel,
-        strength: strengthLabel(own.value - opponent.power),
+        strength: card.odds.label,
       },
       // E38（T-512）：その試合に懸かるものと大一番か。いちばん後ろに足す。state.history.fights と保存の記録には足さない
       stakes: u().clone(stakes),
@@ -953,8 +955,9 @@
       // 相手は必殺技と特殊能力を持たない（M6）
       opponent: { power: opponent.power, abilities: oppAbilities, skills: [], perks: [] },
     });
-    // fightStarted のいちばん後ろに gauges（両者の始まりの値。上り調子などでメンタルが変わる）
+    // fightStarted のいちばん後ろに gauges（両者の始まりの値。上り調子などでメンタルが変わる）と card（M6 の T-606）
     started.gauges = outcome.gauges;
+    started.card = card;
     for (const row of outcome.rows) {
       events.push({ type: 'fightRound', round: row.round, own: row.own, opponent: row.opponent, winner: row.winner, happenings: row.happenings });
     }
@@ -1029,6 +1032,8 @@
       streak: c.streak,
       // E35（T-421）：試合の前の帯の値。いちばん後ろに足す。state.history.fights と保存の記録には足さない
       beforeFight,
+      // E45（docs/api.md 7節。M6 の T-606）：決着のあとの一言か null。いちばん後ろに足す。乱数を引かない
+      comment: Dopa.outlook.afterComment({ odds: card.odds, outcome, rows: outcome.rows, opponentName: opponent.name }),
     });
 
     // 王座の得失
@@ -1648,6 +1653,7 @@
       condition: buildCondition(st),
     };
     if (st.queue.length && st.queue[0].phase === 'advice') addAdviceOutlook(st, view.current);
+    if (st.queue.length && st.queue[0].phase === 'promote') addChallengeOdds(st, view.current);
 
     if (st.boxer) {
       view.boxer = {
@@ -1734,6 +1740,12 @@
         // E7（docs/api.md 7節。T-220）：階級を変えられる残りの回数。0 より小さくしない
         classChangesLeft: Math.max(0, config.classShift.maxChanges - c.classChanges),
         evaluation: u().round(Dopa.career.evaluation(st), 2),
+        // E47（docs/api.md 7節。M6 の T-606）：帯の札。王者・ランカー、ほかは null（言葉は config.outlook.badgeLabels）
+        badge: c.title
+          ? { key: 'champion', label: config.outlook.badgeLabels.champion }
+          : c.ranked && c.classKey !== 'highschool'
+            ? { key: 'ranked', label: config.outlook.badgeLabels.ranked }
+            : null,
       };
       view.progress = Dopa.career.progress(st);
     }
@@ -1791,17 +1803,27 @@
     current.trustRate = u().round(Math.pow(config.training.distrustRate, refusals), 4);
     current.trustRateIfRefused = u().round(Math.pow(config.training.distrustRate, refusals + 1), 4);
     current.leavesIfRefused = !champion && refusals + 1 >= config.career.advice.maxRefusals;
+    // E46（docs/api.md 7節。M6 の T-606）：current.chance の1割刻みの言い方（「1割未満」「3割」「9割超」）
+    current.chanceText = Dopa.outlook.chanceTextOf(current.chance);
+  }
+
+  // E46（docs/api.md 7節。M6 の T-606）：挑戦の声（局面 promote の kind 'challenge'）に、その王座戦の基準の相手
+  // （ゆらぎなし・相性なし。E1 と同じ作り）との下馬評。相手は前の期の終わりに決まるので、名前は入れない。乱数を引かない
+  function addChallengeOdds(st, current) {
+    if (!current || current.kind !== 'challenge' || !st.career) return;
+    const def = Dopa.career.titleDef(current.title);
+    if (!def) return;
+    current.odds = Dopa.outlook.oddsOfDiff(Dopa.outlook.fightDiff(st, def.fight, modeOf(st)));
   }
 
   // E1（docs/api.md 7節）。王座を獲ったあとの選択に出す勝率の目安。乱数を引かない。
   // 自分：ゾーンと相手のスタイルの相性を入れない。相手：本番の試合の式からゆらぎだけを除く
   function titleOutlook(st, kindKey) {
     // 勝率の作りは Dopa.outlook.fightDiff（T-512 で、ピンチの defenseHard と同じ作りにするため移した。値は変えていない）
+    // M6 の T-606（docs/api.md 7節 E46）：odds（下馬評と同じ作り。相手は未定なので相性なし）を足し、strength は odds.label
     const diff = Dopa.outlook.fightDiff(st, kindKey, modeOf(st));
-    return {
-      chance: Dopa.outlook.winChance(diff),
-      strength: strengthLabel(diff),
-    };
+    const odds = Dopa.outlook.oddsOfDiff(diff);
+    return { chance: odds.chance, strength: odds.label, odds };
   }
 
   function buildChoices(st) {
@@ -1864,14 +1886,15 @@
         });
       case 'titleChoice': {
         // 王座がないまま titleChoice になることはないが、念のため目安を出さずに落ちないようにする
-        const defense = st.career.title ? titleOutlook(st, 'defense') : { chance: null, strength: null };
+        const defense = st.career.title ? titleOutlook(st, 'defense') : { chance: null, strength: null, odds: null };
         const out = [
-          { key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses, chance: defense.chance, strength: defense.strength },
+          { key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses, chance: defense.chance, strength: defense.strength, odds: defense.odds },
         ];
         const next = Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next;
         if (next) {
+          // 返上して上へ：その王座戦の基準の相手（ゆらぎなし・相性なし）との目安。odds・strength は M6 の T-606 で足した
           const up = titleOutlook(st, Dopa.career.titleDef(next).fight);
-          out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next, chance: up.chance });
+          out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next, chance: up.chance, odds: up.odds, strength: up.strength });
         }
         if (st.career.classChanges < config.classShift.maxChanges) out.push({ key: 'changeClass', label: '階級を変える' });
         if (Dopa.career.canHonorablyRetire(st)) out.push({ key: 'retire', label: '勇退する' });

@@ -78,6 +78,18 @@
 // T-605（必殺技。名前の素材の差し替えを含む）でも、戻す道具を足さず、指紋を取り直した（tests/engine/additions.test.js・
 // text-tables.test.js の行の末尾のコメントと、その上の段の説明）。技を1つも覚えないシードは、イベントと乱数の位置が同じ
 
+// T-606（M6「対戦カード・下馬評・解説・警告」。docs/api.md 7節 M6-8・E43〜E47。docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の c）
+// では指紋を取り直さず、測る前に下の toBeforeT606*（足す前の形に戻す）をかける。乱数を引かず、state・操作の数・乱数の位置と、
+// fightStarted・fightResult のほかのイベントは変えない：
+//   a. fightStarted から card（対戦カード）を除き、opponent.strength を T-605 のあとの言葉（試合力の差の帯。下の STRENGTH_BANDS_BEFORE_T606）
+//      に戻す。差（自分の試合力 − 相手の試合力）はイベントの丸めた数からは一通りに決まらない（下馬評の chance は小数3桁で、帯の
+//      切れ目の近くでは決まらない）ので、その手を同じ state と操作でもう一度回し（apply は渡した state を変えない）、Dopa.bout.run に
+//      渡された両者の試合力をそのまま読む。回し直した手のイベントが同じでなければ投げる
+//   b. fightResult から comment（決着のあとの一言）を除く
+//   c. view から career.badge（E47）、choices の odds（E46）と moveUp の strength、局面 advice の current.chanceText、局面 promote の
+//      current.odds を除き、choices の defend.strength を T-605 のあとの言葉（Dopa.outlook.fightDiff の差を STRENGTH_BANDS_BEFORE_T606 に
+//      当てる。T-605 のあとの E1 と同じ作り）に戻す。goal・nextFight・danger・recap は toBeforeT512View が除くので戻すものはない
+
 // M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
 // seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
 const MODES = ['normal', 'veryEasy', 'veryEasy'];
@@ -301,6 +313,76 @@ function playNoBack(Dopa, seed, saved, onStep) {
   return st;
 }
 
+// T-606 の前の、相手の強さの見た目（config.fight.strengthBands。自分の試合力 − 相手の試合力 が from 以上なら、その帯の言い方）
+const STRENGTH_BANDS_BEFORE_T606 = [
+  { label: '力の差がある', from: 6 },
+  { label: 'やや有利', from: 2 },
+  { label: '互角', from: -2 },
+  { label: '強敵', from: -6 },
+  { label: '格上', from: -999 },
+];
+
+function strengthBeforeT606(diff) {
+  for (const band of STRENGTH_BANDS_BEFORE_T606) if (diff >= band.from) return band.label;
+  return STRENGTH_BANDS_BEFORE_T606[STRENGTH_BANDS_BEFORE_T606.length - 1].label;
+}
+
+// その手（before に action をかけた apply）で Dopa.bout.run に渡された両者の試合力の差を、試合の順に返す
+function boutDiffs(Dopa, before, action, events) {
+  const run = Dopa.bout.run;
+  const diffs = [];
+  Dopa.bout.run = function (rng, ctx) {
+    diffs.push(ctx.own.power - ctx.opponent.power);
+    return run.apply(this, arguments);
+  };
+  let again;
+  try {
+    again = Dopa.engine.apply(before, action);
+  } finally {
+    Dopa.bout.run = run;
+  }
+  // 回し直した手の対戦カードが、渡されたイベントと同じか（ほかの toBefore* をかけたあとのイベントでも card はそのまま）
+  const cards = (list) => J(list.filter((ev) => ev.type === 'fightStarted' && ev.card).map((ev) => ev.card));
+  if (cards(again.events) !== cards(events)) throw new Error('toBeforeT606Events：回し直した手のイベントが違う');
+  return diffs;
+}
+
+// イベントの並びを T-606 の前の形に戻す（写しを返す）。上の T-606 の a・b。ctx は { before, action }（その手の前の state と操作）。
+// プロの試合のない手では ctx を使わない
+function toBeforeT606Events(Dopa, events, ctx) {
+  const copy = JSON.parse(J(events));
+  const started = copy.filter((ev) => ev.type === 'fightStarted' && ev.card);
+  if (started.length) {
+    if (!ctx || !ctx.before) throw new Error('toBeforeT606Events：プロの試合のある手には、その手の前の state と操作が要る');
+    const diffs = boutDiffs(Dopa, ctx.before, ctx.action, events);
+    if (diffs.length !== started.length) throw new Error('toBeforeT606Events：試合の数が合わない');
+    started.forEach((ev, i) => {
+      ev.opponent.strength = strengthBeforeT606(diffs[i]);
+      delete ev.card;
+    });
+  }
+  for (const ev of copy) if (ev.type === 'fightResult') delete ev.comment;
+  return copy;
+}
+
+// view（の写し）を T-606 の前の形に戻す。上の T-606 の c。st は view を作った state
+function toBeforeT606View(Dopa, copy, st) {
+  if (copy.career) delete copy.career.badge;
+  if (copy.phase === 'titleChoice') {
+    const mode = Dopa.config.modes.find((m) => m.key === st.mode);
+    for (const c of copy.choices || []) {
+      delete c.odds;
+      if (c.key === 'moveUp') delete c.strength;
+      if (c.key === 'defend' && st.career && st.career.title) c.strength = strengthBeforeT606(Dopa.outlook.fightDiff(st, 'defense', mode));
+    }
+  }
+  if (copy.current) {
+    if (copy.phase === 'advice') delete copy.current.chanceText;
+    if (copy.phase === 'promote') delete copy.current.odds;
+  }
+  return copy;
+}
+
 // 先輩に選べる保存の記録を作る（先輩なしで通しプレイし、保存される選手を count 人まで）
 function makeSaved(Dopa, count, fromSeed) {
   const saved = [];
@@ -324,12 +406,13 @@ function fingerprint(Dopa, seed, saved) {
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
   const viewBefore = (st) =>
-    toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st))))));
+    toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st)))))), st);
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
     hEvents = fnv(
-      J(toBeforeT512Events(Dopa, toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events))))) + '|' + out.state.rng,
+      J(toBeforeT606Events(Dopa, toBeforeT512Events(Dopa, toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, out.events)))), { before, action })) +
+        '|' + out.state.rng,
       hEvents
     );
     hState = fnv(J(toBeforeT307State(Dopa, toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state))))), hState);
@@ -357,6 +440,9 @@ module.exports = {
   toBeforeT421Events,
   toBeforeT512Events,
   toBeforeT512View,
+  STRENGTH_BANDS_BEFORE_T606,
+  toBeforeT606Events,
+  toBeforeT606View,
   toBeforeT307State,
   toBeforeT307View,
 };

@@ -1092,6 +1092,8 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | e2e（M6 の回18）【2026-12-21 に PO が足した。T-604b の報告】 | 階級の壁を縮めたので、階級選択・階級変更・遊び方の画面のバーの長さが変わる（フライは0に、ウェルターは 0.83→0.75）。見込みの落ちの表にないが、基準画像の撮り直しの対象に入れる（T-608 のあとはどのみちほぼ全部の画像が変わる） |
 | dev-engine（M6 の回10。T-607）【2026-12-21 に PO が足した。D-148 (2)】 | 接待で、プロの試合2つで勧告を受け20歳で引退する人が約9% いる（能力30前後のまま）。原因を測って報告する。遊びやすいモードで早すぎる終わりが多いなら、直す案を PO に上げる |
 | PM（M6 の回35）【2026-12-21 に PO が足した。T-605 の報告】 | `docs/api.md` に書く：(1) 6節 skillGained の位置（期の終わりの declined のあと、promoted・challengeOffered・titleChoice・adviceOffered・rankAnnounced などの前。系統の順 attack→guard→mental。プロの期だけ、ドクターストップの期には出ない）、(2) 勧告を断ったときは state.career.skillEvents に ['refused'] を控え次のプロの期の終わりの抽選で使って鍵ごと消す、連勝の出来事は「その期に勝って連勝がちょうど streakAt」、KO 負けからは「前のプロの試合が koLoss・tkoLoss でその期に勝った」、(3) config.skillLines は [{key, label}]、config.skillLearn（salt・lineRates・upgradeRate・bandRates・abilityTerm・streakAt・koLosses）、learn の形 {abilities, min, weight} か {event, weight}、(4) Dopa.skill（get・lineLabel・keysOf・keysOfRecord・viewOf・rngFor・eventsOf・noteRefusal・draw・eventOf）、(5) M6-9 の Dopa.sim の行に skills・proFights・skillFights・skillFightUses・skillUsesByKey、(6) 上り調子は試合の始めに確率で出る、(7) 超タフネスは立ったあとその試合の出来 +superTough.rating（D-148） |
+| PM（M6 の回35）【2026-12-21 に PO が足した。T-606 の報告】 | `docs/api.md` に書く：(1) E43 commentary.key（comeback・matchup・staminaLow／High・attack／defense／body の Up／Down・skill・favored／even／tough）、text は「1文目（懸かるものか下馬評）＋2文目（見所）」、`config.commentary` の形（lead・order・points・after としきい値）、(2) E45 の決め方（skill は KO・TKO 勝ちだけ、koRound は勝ち負けで文を分ける、close は引き分けを含む）、(3) E43 の棒は切り捨ての整数、アマの大会の view.nextFight にも `card: null`、(4) E46 moveUp にも strength（odds.label）、(5) E39：`injuryRiskAt` を消し `injuryRiskAtByMode`、hopeless の「2期」「2連勝」「プロの最初の4期」は config.outlook の3つの鍵（プロの期はいまの期を含めて数える）、declining は前の期に実際に下がったこと＋ピークから declineWarn 以上下がったこと、(6) `strengthBands[].from` を消し `fromTenths`、(7) M6-9 Dopa.sim の行に `odds`（[種類, tenths, chance, 勝ち負けの印]）と `warnings`（watch のときだけ）、(8) Dopa.outlook に足した関数（tenthsOf・odds・oddsOfDiff・oddsTextOf・chanceTextOf・bandOf・bars・cardOwnPower・card・commentary・afterComment・injuryRiskAt・proTermOf・declinedLastTerm） |
+| qa（M6 の回11）【2026-12-21 に PO が足した。T-606 の報告。見込み外の落ち】 | `tests/flow/spec.test.js` 379〜416「防衛戦の相手は、防衛を重ねるほど強くなる」が、古い strength の言葉5つを順位の表に持っていて落ちる（D-144 (7) で言葉を替えたため）。キー（clear〜wall）か fromTenths で順位を見る形に直す |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -2899,8 +2901,8 @@ R の数（T-601 の `table-final.md`。各モード900人＝3スタイル×方�
 | T-604a | 試合をラウンドで回す：体力・スタミナ・メンタル、手数・当てた数・ダウンからラウンドの印と勝敗、`fightRound` の新しい中身、3つのテストと較正、必殺技の発動と効き方の受け口 | dev-engine | QA待ち |
 | T-604b | 相手を前の期の終わりに決める（`state.nextBout`）・埋もれの試合なしを前に決める・再起戦・相手の値の始めの値（環太平洋85・世界95・壁・試合の種類ごとの接待の補正）・名前の素材（「猪狩」の差し替え。T-509 の1） | dev-engine | QA待ち |
 | T-605 | 必殺技：系統に合わせた確率で覚える（別の流れの乱数）、`skillGained`、view・結果カード・保存の記録、I22 と I10（必殺技あり） | dev-engine | QA待ち |
-| T-606 | 対戦カード（戦力・3本の棒・下馬評・解説）を `view.nextFight` と `fightStarted` に、決着のあとの一言、strength の言葉と E1、挑戦の声と勧告の見込みの言い方、警告の整理、帯の「王者」「ランカー」、目標の免除と再起戦。I20・I21・I23。乱数を引かない・state を変えない | dev-engine | 作業中 |
-| T-607 | バランス調整：最初の回は何も動かさず全部を測る。config の値だけで I1〜I23 に合わせる。届かない・引っ張り合うときは動かさず PO に上げる | dev-engine | 未着手 |
+| T-606 | 対戦カード（戦力・3本の棒・下馬評・解説）を `view.nextFight` と `fightStarted` に、決着のあとの一言、strength の言葉と E1、挑戦の声と勧告の見込みの言い方、警告の整理、帯の「王者」「ランカー」、目標の免除と再起戦。I20・I21・I23。乱数を引かない・state を変えない | dev-engine | QA待ち |
+| T-607 | バランス調整：最初の回は何も動かさず全部を測る。config の値だけで I1〜I23 に合わせる。届かない・引っ張り合うときは動かさず PO に上げる | dev-engine | 作業中 |
 | T-608 | 見本のシードの探し直し（全部の見本）と `presets.test.js` の直し | dev-ui | 未着手 |
 | T-609 | 練習の画面：伸びしろと MAX・あふれ・当たりの下限、必殺技の欄と覚えた知らせ、帯の「王者」「ランカー」、言い方（2-21）、宿題（detail の空の箱、「240発」とグローブ、390 の能力一覧の間延び） | dev-ui | 未着手 |
 | T-610 | 試合の画面の作り直し：対戦カードの段（`parts.matchCard`）、両者のゲージ3本、ラウンドの行、必殺技のカットイン、決着のあとの一言、「ピンチ」札の位置 | dev-ui | 未着手 |

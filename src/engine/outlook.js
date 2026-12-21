@@ -97,6 +97,199 @@
   };
 
   // =========================================================================
+  // 下馬評（docs/api.md 7節 M6-8。E43〜E46 で同じ形。M6 の T-606。D-144 (7)）。乱数を引かない
+  // =========================================================================
+  // 1割刻みの帯：chance（小数3桁）× 10 を四捨五入した 0〜10。小数の誤差が出ないように千分率の整数で数える
+  outlook.tenthsOf = function (chance) {
+    return Math.floor((Math.round(chance * 1000) + 50) / 100);
+  };
+
+  // 下馬評の言い方：0 は「1割未満」、10 は「9割超」、ほかは「7:3」（自分:相手）
+  outlook.oddsTextOf = function (tenths) {
+    const t = cfg().fight.oddsText;
+    if (tenths <= 0) return t.under;
+    if (tenths >= 10) return t.over;
+    return fill(t.ratio, { own: tenths, opp: 10 - tenths });
+  };
+
+  // 1割刻みの割合の言い方（E46 の勧告の chanceText）：0 は「1割未満」、10 は「9割超」、ほかは「3割」
+  outlook.chanceTextOf = function (chance) {
+    const t = cfg().fight.oddsText;
+    const tenths = outlook.tenthsOf(chance);
+    if (tenths <= 0) return t.under;
+    if (tenths >= 10) return t.over;
+    return fill(t.tenths, { n: tenths });
+  };
+
+  // 下馬評の帯の行（config.fight.strengthBands を tenths に上から当てる）
+  outlook.bandOf = function (tenths) {
+    const bands = cfg().fight.strengthBands;
+    for (const band of bands) if (tenths >= band.fromTenths) return band;
+    return bands[bands.length - 1];
+  };
+
+  // odds：{ chance, tenths, text, key, label }。chance は勝率の目安（小数3桁。引き分けは数えない）
+  outlook.odds = function (chance) {
+    const tenths = outlook.tenthsOf(chance);
+    const band = outlook.bandOf(tenths);
+    return { chance, tenths, text: outlook.oddsTextOf(tenths), key: band.key, label: band.label };
+  };
+
+  // 試合力の差から odds
+  outlook.oddsOfDiff = function (diff) {
+    return outlook.odds(outlook.winChance(diff));
+  };
+
+  // 攻・守・体の3本の棒（攻＝パンチ力・スピード、守＝テクニック・ディフェンス、体＝スタミナ・タフネスの平均。
+  // 画面と同じ切り捨ての整数で、100で切る。相手の能力は100を超えてよいが、棒は100で切る。docs/api.md 7節 E43）
+  outlook.bars = function (abilities) {
+    const bar = (a, b) => Math.min(cfg().abilityCap, u().show(((abilities[a] || 0) + (abilities[b] || 0)) / 2));
+    return { attack: bar('power', 'speed'), defense: bar('technique', 'defense'), body: bar('stamina', 'toughness') };
+  };
+
+  // 対戦カードの自分の試合力（Dopa.fight.ownPower）。zoneActive は view（練習の前）では false、
+  // fightStarted（この試合を回す値）では st.zone.active。相手のスタイルの相性は入れる。本番の試合と同じ big・rounds
+  outlook.cardOwnPower = function (st, kindKey, opponentStyle, zoneActive) {
+    const kind = Dopa.fight.kind(kindKey);
+    return Dopa.fight.ownPower({
+      abilities: st.abilities,
+      style: st.boxer.style,
+      perks: st.perks,
+      seniorBonus: st.seniorBonus,
+      zoneActive: !!zoneActive,
+      shift: st.boxer.shift,
+      rounds: kind.rounds,
+      big: !!kind.big,
+      opponentStyle,
+    }).value;
+  };
+
+  // 対戦カード（docs/api.md 7節 E43・E44）。プロの期で、前の期の終わりに相手が決まっている（state.nextBout）ときだけ。
+  // ownPower を渡せばそれを自分の試合力にする（fightStarted が本番の値を渡す）。渡さなければ練習の前の値（ゾーンなし）。
+  // stakes はその試合に懸かるもの（E37）
+  outlook.card = function (st, mode, stakes, ownPower) {
+    if (!isPro(st) || !st.abilities) return null;
+    const nb = st.nextBout && st.nextBout.opponent;
+    if (!nb) return null;
+    const kindKey = Dopa.career.fightKindFor(st);
+    const own = ownPower === undefined ? outlook.cardOwnPower(st, kindKey, nb.style, false) : ownPower;
+    const odds = outlook.oddsOfDiff(own - nb.power);
+    const ownSide = { power: Math.round(own), bars: outlook.bars(st.abilities) };
+    const oppSide = { power: Math.round(nb.power), bars: outlook.bars(nb.abilities) };
+    const commentary = outlook.commentary(st, { kindKey, stakes: stakes || [], odds, own: ownSide, opponent: oppSide, opponentStyle: nb.style, opponentAbilities: nb.abilities });
+    return { own: ownSide, opponent: oppSide, odds, commentary };
+  };
+
+  // 必殺技の label（覚えた順。preferLine の系統を先に）
+  function skillLabelFor(st, preferLine) {
+    const keys = Dopa.skill.keysOf(st);
+    if (!keys.length) return null;
+    const pick = (preferLine && keys.find((k) => Dopa.skill.get(k) && Dopa.skill.get(k).line === preferLine)) || keys[0];
+    const def = Dopa.skill.get(pick);
+    return def ? def.label : null;
+  }
+
+  // 解説の一言（docs/api.md 7節 E43）。1文目は懸かるもの（stakes の先頭）か下馬評、2文目は見所。乱数を引かない。
+  // ctx: { kindKey, stakes, odds, own: { bars }, opponent: { bars }, opponentStyle, opponentAbilities }
+  outlook.commentary = function (st, ctx) {
+    const config = cfg();
+    const cm = config.commentary;
+    const oddsText = ctx.odds.text;
+    // 1文目
+    let lead = null;
+    const first = ctx.stakes[0];
+    if (first && cm.lead.stakes[first.key]) {
+      const vars = { odds: oddsText, n: first.defenses };
+      if (first.key === 'promote') {
+        const def = Dopa.career.classDef(first.to);
+        vars.class = def ? def.label : '';
+      }
+      lead = fill(cm.lead.stakes[first.key], vars);
+    } else {
+      lead = fill(cm.lead.odds[ctx.odds.key], { odds: oddsText });
+    }
+    // 2文目（見所）
+    const tenths = ctx.odds.tenths;
+    const kind = Dopa.fight.kind(ctx.kindKey);
+    const cap = config.abilityCap;
+    let point = null;
+    for (const rule of cm.order) {
+      if (rule === 'comeback') {
+        const skill = tenths <= cm.comebackTenthsAtMost ? skillLabelFor(st, 'attack') : null;
+        if (skill) point = { key: 'comeback', text: fill(cm.points.comeback, { skill }) };
+      } else if (rule === 'matchup') {
+        if (config.styleMatchup.weakTo[st.boxer.style] === ctx.opponentStyle) {
+          point = { key: 'matchup', text: fill(cm.points.matchup, { style: Dopa.boxer.style(ctx.opponentStyle).label }) };
+        }
+      } else if (rule === 'stamina') {
+        if (kind.rounds >= cm.staminaRounds) {
+          const gap = Math.min(cap, u().show(st.abilities.stamina)) - Math.min(cap, u().show(ctx.opponentAbilities.stamina || 0));
+          if (gap <= -cm.staminaGap) point = { key: 'staminaLow', text: cm.points.staminaLow };
+          else if (gap >= cm.staminaGap) point = { key: 'staminaHigh', text: cm.points.staminaHigh };
+        }
+      } else if (rule === 'bar') {
+        let best = null;
+        for (const name of ['attack', 'defense', 'body']) {
+          const d = ctx.own.bars[name] - ctx.opponent.bars[name];
+          if (!best || Math.abs(d) > Math.abs(best.d)) best = { name, d };
+        }
+        if (best && Math.abs(best.d) >= cm.barGap) {
+          const key = best.name + (best.d > 0 ? 'Up' : 'Down');
+          point = { key, text: cm.points[key] };
+        }
+      } else if (rule === 'skill') {
+        const skill = skillLabelFor(st, null);
+        if (skill) point = { key: 'skill', text: fill(cm.points.skill, { skill }) };
+      } else if (rule === 'odds') {
+        const key = tenths >= config.fight.strengthBands.find((b) => b.key === 'favored').fromTenths ? 'favored' : tenths <= cm.comebackTenthsAtMost ? 'tough' : 'even';
+        point = { key, text: cm.points[key] };
+      }
+      if (point) break;
+    }
+    return { key: point.key, text: lead + point.text };
+  };
+
+  // 決着のあとの一言（docs/api.md 7節 E45）。当たらなければ null。乱数を引かない。
+  // ctx: { st, odds（対戦カードの下馬評）, outcome（Dopa.bout.run の戻り）, rows（fightRound の行）, opponentName }
+  outlook.afterComment = function (ctx) {
+    const cm = cfg().commentary;
+    const out = ctx.outcome;
+    const def = Dopa.fight.result(out.key);
+    const isKo = out.key === 'koWin' || out.key === 'tkoWin' || out.key === 'koLoss' || out.key === 'tkoLoss';
+    const last = ctx.rows[ctx.rows.length - 1] || null;
+    for (const rule of cm.afterOrder) {
+      if (rule === 'upset') {
+        if (out.won && ctx.odds.tenths <= cm.upsetWinAtMost) return { key: 'upset', text: fill(cm.after.upsetWin, { odds: ctx.odds.text }) };
+        if (out.lost && ctx.odds.tenths >= cm.upsetLossAtLeast) return { key: 'upset', text: fill(cm.after.upsetLoss, { odds: ctx.odds.text }) };
+      } else if (rule === 'skill') {
+        if (out.won && isKo && last) {
+          const h = last.happenings.find((x) => x.key === 'skill' && x.side === 'own');
+          const sk = h && Dopa.skill.get(h.skill);
+          if (sk) return { key: 'skill', text: fill(cm.after.skill, { skill: sk.label }) };
+        }
+      } else if (rule === 'koRound') {
+        if (isKo && last) {
+          return { key: 'koRound', text: fill(out.won ? cm.after.koWin : cm.after.koLoss, { n: last.round, opponent: ctx.opponentName }) };
+        }
+      } else if (rule === 'close') {
+        if (!isKo && def) {
+          let own = 0;
+          let opp = 0;
+          for (const r of ctx.rows) {
+            if (r.winner === 'own') own += 1;
+            else if (r.winner === 'opponent') opp += 1;
+          }
+          if (Math.abs(own - opp) <= cm.closeRoundsAtMost) {
+            const text = out.won ? cm.after.closeWin : out.lost ? cm.after.closeLoss : cm.after.closeDraw;
+            return { key: 'close', text };
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  // =========================================================================
   // 次の試合に懸かるもの（E37・E38 の stakes）。ctx: { st, mode }
   // 呼ぶのは view（局面 term）と runTerm のいちばん初め（練習の前）で、どちらも同じ state から同じ値になる。
   // 練習で能力が伸びたあとの state からは作らない（E38 の「直前の view.nextFight と同じ」を守るため）
@@ -213,7 +406,7 @@
     if (condition && condition.noFight) return null;
     if (!isPro(st)) {
       const tour = config.amateur.tournaments[st.term % config.amateur.tournaments.length];
-      return { kind: 'amateur', label: tour.label, rounds: null, titleAtStake: null, stakes: [], big: false, opponent: null };
+      return { kind: 'amateur', label: tour.label, rounds: null, titleAtStake: null, stakes: [], big: false, opponent: null, card: null };
     }
     const kindKey = Dopa.career.fightKindFor(st);
     const kind = Dopa.fight.kind(kindKey);
@@ -223,7 +416,10 @@
     // opponent の name・style と同じ。相手がまだ決まっていない state（apply を通っていないもの）では null
     const nb = st.nextBout && st.nextBout.opponent;
     const opponent = nb ? { name: nb.name, style: nb.style, styleLabel: Dopa.boxer.style(nb.style).label } : null;
-    return { kind: kindKey, label: kind.label, rounds: kind.rounds, titleAtStake, stakes, big: outlook.isBig(stakes), opponent };
+    // 対戦カード（docs/api.md 7節 E43。M6 の T-606）：自分は今の能力（ゾーンなし・相手のスタイルの相性は入れる）。
+    // 相手が決まっていない state では null
+    const card = outlook.card(st, mode, stakes);
+    return { kind: kindKey, label: kind.label, rounds: kind.rounds, titleAtStake, stakes, big: outlook.isBig(stakes), opponent, card };
   };
 
   // =========================================================================
@@ -344,10 +540,14 @@
       honorable: null,
       deadline: deadlineOf(st, mode),
       ladder: ladderOf(st),
+      // M6 の T-606（docs/api.md 7節 E47）：プロテストの免除（高校で、アマの実績のライセンスを持っている）と再起戦
+      exempt: false,
+      comeback: c.comebackLeft > 0 && !c.title ? { left: c.comebackLeft } : null,
     };
     if (c.classKey === 'highschool') {
       goal.key = 'proTest';
-      goal.label = labels.proTest;
+      goal.exempt = !!c.license;
+      goal.label = goal.exempt ? labels.proTestExempt : labels.proTest;
       goal.termsLeft = c.retake ? 1 : Math.max(0, config.career.highschoolTerms - st.term);
     } else if (c.title) {
       const next = Dopa.career.titleDef(c.title).next;
@@ -420,6 +620,39 @@
     return 1 - (1 - fight) * (1 - training);
   };
 
+  // 怪我をしやすい状態のしきい値（モード別。M6 の T-606。config.outlook.injuryRiskAtByMode）
+  outlook.injuryRiskAt = function (mode) {
+    const table = cfg().outlook.injuryRiskAtByMode;
+    const key = mode && typeof mode === 'object' ? mode.key : u().resolveMode(mode);
+    return table[key];
+  };
+
+  // いまの期がプロの何期目か（いまの期を含めて数える。高校の期は0）。終えた期の記録（state.history.terms）から数える
+  function proTermOf(st) {
+    if (!isPro(st)) return 0;
+    let n = 0;
+    for (const row of st.history.terms) if (row.classKey !== 'highschool') n += 1;
+    // 局面 term（スピンを待つ）なら、いまの期はまだ記録にない。ほかの局面（期の終わりの節目）では、終えた期が最後の行
+    return st.phase === 'term' ? n + 1 : n;
+  }
+  outlook.proTermOf = proTermOf;
+
+  // 前の期（終えた最後の期。state.history.terms の最後の行）に、劣化で能力が実際に下がったか（M6 の T-606。D-144 (11)）。
+  // 劣化の年齢の期で、劣化のかかる能力のどれかが、その期の初め（state.prevAbilities）より下がった（画面と同じ切り捨て）。
+  // 練習と試合では能力は下がらないので、下がったのは劣化のぶん。乱数を引かず、state に項目を足さない
+  outlook.declinedLastTerm = function (st, mode) {
+    if (!st.prevAbilities || !st.abilities || !st.history) return false;
+    const terms = st.history.terms;
+    const row = terms[terms.length - 1];
+    if (!row) return false;
+    const decline = Dopa.aging.decline(row.age, mode);
+    if (!decline) return false;
+    for (const key of Object.keys(decline)) {
+      if (u().show(st.abilities[key]) < u().show(st.prevAbilities[key])) return true;
+    }
+    return false;
+  };
+
   outlook.danger = function (st, mode, condition) {
     const config = cfg();
     if (!st.career || st.phase === 'result') return null;
@@ -455,8 +688,20 @@
         left,
       });
     }
-    if (isPro(st) && !c.title && (c.lowHopeTerms || 0) >= 1) items.push({ key: 'hopeless', level: 'warn', label: labels.hopeless });
-    if (st.abilities) {
+    // 挑戦の見込みが細い（M6 の T-606。D-144 (11)）：見込みが hopelessRate 未満の期が hopelessWarnTerms 期続いたときだけ。
+    // 王座戦が決まっている期・連勝中（hopelessQuietStreak 以上）・プロの最初の hopelessQuietProTerms 期には出さない
+    if (
+      isPro(st) &&
+      !c.title &&
+      !c.nextFight &&
+      (c.lowHopeTerms || 0) >= o.hopelessWarnTerms &&
+      c.streak < o.hopelessQuietStreak &&
+      proTermOf(st) > o.hopelessQuietProTerms
+    ) {
+      items.push({ key: 'hopeless', level: 'warn', label: labels.hopeless });
+    }
+    // 劣化（M6 の T-606。D-144 (11)）：ピークからの下がりに加えて、前の期に劣化で能力が実際に下がったときだけ
+    if (st.abilities && outlook.declinedLastTerm(st, mode)) {
       const dropRaw = st.peakTotal - u().total(st.abilities);
       if (dropRaw >= o.declineWarn) {
         const drop = u().show(dropRaw);
@@ -468,7 +713,7 @@
       const chance = outlook.winChance(outlook.fightDiff(st, 'defense', mode));
       if (chance < o.defenseHardRate) items.push({ key: 'defenseHard', level: 'warn', label: labels.defenseHard, chance });
     }
-    if (outlook.injuryRiskValue(st, mode, condition) >= o.injuryRiskAt) {
+    if (outlook.injuryRiskValue(st, mode, condition) >= outlook.injuryRiskAt(mode)) {
       items.push({ key: 'injuryRisk', level: 'warn', label: labels.injuryRisk });
     }
     items.sort((a, b) => {
@@ -569,8 +814,8 @@
     }
     // ドパゾーン（その期のスピンの初めに決まり、次のスピンまで変わらない）
     if (st.zone && st.zone.active) events.push({ key: 'zone', label: ev.zone });
-    // 劣化（その期の終わりに引いた。年齢とモードだけで決まる）
-    if (Dopa.aging.decline(row.age, mode)) events.push({ key: 'declined', label: ev.declined });
+    // 劣化（その期の終わりに引いた）。M6 の T-606 で、能力が実際に下がった期だけにした（D-144 (11)。docs/api.md 7節 M6-8）
+    if (outlook.declinedLastTerm(st, mode)) events.push({ key: 'declined', label: ev.declined });
     events.sort((a, b) => RECAP_ORDER.indexOf(a.key) - RECAP_ORDER.indexOf(b.key));
 
     const termLabel = Dopa.career.termLabelOf(term);

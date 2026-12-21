@@ -58,6 +58,12 @@
     const reel = { reels: 0, zeroReels: 0, atCeilingReels: 0, hugeReels: 0, hugeUnder1: 0 };
     // M6 の T-605（不変条件 I22）：プロの試合の数、技を持って戦った試合の数、その試合で出た技の数、技ごとの出た数
     const skillUse = { proFights: 0, skillFights: 0, skillFightUses: 0, byKey: {} };
+    // M6 の T-606（不変条件 I20・I23）：プロの試合ごとの [試合の種類, fightStarted の下馬評の帯 tenths, 勝率の目安 chance, 勝ち負けの印]
+    const odds = [];
+    // M6 の T-606（不変条件 I21。options.watch が真のときだけ。view を作るので遅くなる）：局面 term の期の警告の数え
+    const watch = o.watch
+      ? { terms: 0, proTerms: 0, dangerTerms: 0, proDangerTerms: 0, pinchTerms: 0, titleFightTerms: 0, titleFightHopeless: 0, byKey: {} }
+      : null;
 
     while (st.phase !== 'result') {
       guard += 1;
@@ -77,6 +83,7 @@
         }
       }
 
+      if (watch && st.phase === 'term') countWarnings(watch, st, Dopa.engine.view(st));
       const action = decide(st, { mode, policy, advice, style: o.style, weightClass: o.weightClass, gym: o.gym }, pick);
       if (!action) throw new Error('出せる操作がない（phase=' + st.phase + '）');
 
@@ -86,10 +93,17 @@
       }
       const had = st.boxer && Array.isArray(st.boxer.skills) ? st.boxer.skills.length : 0;
       st = out.state;
+      let started = null;
       for (const e of out.events) {
         if (e.type === 'fightStarted' && e.kind !== 'amateur') {
           skillUse.proFights += 1;
           if (had) skillUse.skillFights += 1;
+          started = e;
+        }
+        if (e.type === 'fightResult' && started && started.card && e.record) {
+          const def = Dopa.fight.result(e.result);
+          odds.push([started.kind, started.card.odds.tenths, started.card.odds.chance, def ? def.outcome : null]);
+          started = null;
         }
         if (e.type === 'fightRound') {
           for (const h of e.happenings) {
@@ -173,8 +187,31 @@
       skillFights: skillUse.skillFights,
       skillFightUses: skillUse.skillFightUses,
       skillUsesByKey: skillUse.byKey,
+      // M6 の T-606 で足した（不変条件 I20・I23）：プロの試合ごとの [試合の種類, 下馬評の tenths, chance, 'win'|'loss'|'draw']
+      odds,
+      // M6 の T-606 で足した（不変条件 I21。options.watch のときだけ。ほかは null）：局面 term の期の警告の数え
+      warnings: watch,
     };
   };
+
+  // 局面 term の view（スピンの前。練習の画面が描くもの）の警告を数える（I21）。帯に注意かピンチが出る期・種類ごと・
+  // 王座戦が決まった期（view.goal.key が titleFight）とそのうち「見込みが細い」が出た期
+  function countWarnings(w, st, view) {
+    const pro = !!(st.career && st.career.classKey !== 'highschool');
+    w.terms += 1;
+    if (pro) w.proTerms += 1;
+    const d = view.danger;
+    if (d && d.level !== 'none') {
+      w.dangerTerms += 1;
+      if (pro) w.proDangerTerms += 1;
+      if (d.level === 'pinch') w.pinchTerms += 1;
+      for (const it of d.items) w.byKey[it.key] = (w.byKey[it.key] || 0) + 1;
+    }
+    if (view.goal && view.goal.key === 'titleFight') {
+      w.titleFightTerms += 1;
+      if (d && d.items.some((it) => it.key === 'hopeless')) w.titleFightHopeless += 1;
+    }
+  }
 
   function resultCounts(fights) {
     const out = {};

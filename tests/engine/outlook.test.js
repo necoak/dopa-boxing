@@ -151,10 +151,16 @@ test('T-512：config.outlook に言葉としきい値がある（api.md E36〜E4
   for (const key of LADDER) assert.strictEqual(typeof o.ladderLabels[key], 'string', 'ladderLabels.' + key);
   for (const key of ['title', 'promote', 'ranked']) assert.strictEqual(typeof o.missed[key], 'string', 'missed.' + key);
   assert.deepStrictEqual(Array.from(o.bigStakes), ['title', 'promote', 'ranked']);
-  for (const key of ['deadlineWarnTerms', 'deadlinePinchTerms', 'refusalsPinchLeft', 'defenseHardRate', 'declineWarn', 'injuryRiskAt', 'recapTop']) {
+  for (const key of ['deadlineWarnTerms', 'deadlinePinchTerms', 'refusalsPinchLeft', 'defenseHardRate', 'declineWarn', 'recapTop',
+    'hopelessWarnTerms', 'hopelessQuietStreak', 'hopelessQuietProTerms']) {
     assert.strictEqual(typeof o[key], 'number', key);
   }
-  assert.ok(o.injuryRiskAt > 0 && o.injuryRiskAt < 1);
+  // M6 の T-606：怪我をしやすい状態のしきい値はモード別（config.outlook.injuryRiskAtByMode。D-144 (11)）
+  assert.deepStrictEqual([...Object.keys(o.injuryRiskAtByMode)].sort(), [...config.modes.map((m) => m.key)].sort());
+  for (const m of config.modes) assert.ok(o.injuryRiskAtByMode[m.key] > 0 && o.injuryRiskAtByMode[m.key] < 1, m.key);
+  assert.strictEqual(o.injuryRiskAt, undefined, 'モードで1つのしきい値は消した');
+  assert.strictEqual(typeof o.goalLabels.proTestExempt, 'string');
+  assert.deepStrictEqual([...Object.keys(o.badgeLabels)], ['champion', 'ranked']);
   // 道のりの級・ランカー・挑戦圏・国内王座は、今の config の言葉から作っている（2か所に書かない）
   for (const c of config.career.classes) assert.ok(c.label.startsWith(o.ladderLabels[c.key]), c.key);
   assert.strictEqual(o.ladderLabels.ranked, config.career.ranking.stages[1]);
@@ -228,9 +234,9 @@ test('E38：プロの fightStarted の opponent のあとに stakes・big（T-60
         assert.ok(!('stakes' in e) && !('big' in e) && !('gauges' in e));
         continue;
       }
-      // T-604a（docs/api.md 7節 M6-5）で、その後ろに gauges（両者の始まりの値）を足した
-      assert.deepStrictEqual(keys.slice(-3), ['stakes', 'big', 'gauges']);
-      assert.deepStrictEqual(keys.slice(0, -3), ['type', 'kind', 'label', 'rounds', 'titleAtStake', 'opponent']);
+      // T-604a（docs/api.md 7節 M6-5）で、その後ろに gauges（両者の始まりの値）を、M6 の T-606 で card（対戦カード）を足した
+      assert.deepStrictEqual(keys.slice(-4), ['stakes', 'big', 'gauges', 'card']);
+      assert.deepStrictEqual(keys.slice(0, -4), ['type', 'kind', 'label', 'rounds', 'titleAtStake', 'opponent']);
       assert.strictEqual(e.big, e.stakes.some((st) => o.bigStakes.indexOf(st.key) >= 0));
     }
   }
@@ -576,7 +582,7 @@ test('E39：adviceOnLoss が立った試合に負けた（勝てなかった）�
   assert.ok(advised / lost >= 0.5, advised + '/' + lost);
 });
 
-test('E39：injuryRisk は Dopa.outlook.injuryRiskValue が config.outlook.injuryRiskAt 以上のときだけ立つ（確率の数・重さの言い方・部位は入れない）', () => {
+test('E39：injuryRisk は Dopa.outlook.injuryRiskValue が config.outlook.injuryRiskAtByMode のそのモードの値以上のときだけ立つ（確率の数・重さの言い方・部位は入れない）', () => {
   let flagged = 0;
   let total = 0;
   for (const { seed, mode } of SEEDS.slice(0, 60)) {
@@ -586,7 +592,7 @@ test('E39：injuryRisk は Dopa.outlook.injuryRiskValue が config.outlook.injur
       total += 1;
       const item = v.danger.items.find((x) => x.key === 'injuryRisk');
       const value = Dopa.outlook.injuryRiskValue(before, md, v.condition);
-      assert.strictEqual(!!item, value >= o.injuryRiskAt);
+      assert.strictEqual(!!item, value >= o.injuryRiskAtByMode[mode]);
       if (item) {
         flagged += 1;
         assert.deepStrictEqual(Object.keys(item), ['key', 'level', 'label']);

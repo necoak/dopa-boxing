@@ -95,8 +95,9 @@ function run(options, n) {
 const t0 = Date.now();
 const sets = {};
 // M6 の T-603：モードは通常（normal）と接待（veryEasy）の2つ（D-144 (8)）。I1・I2・I9・I17・I19 は先輩なし・勧告は受ける
-sets.normal = run({ mode: 'normal', seniorBonus: 0 }, N);
-sets.veryEasy = run({ mode: 'veryEasy', seniorBonus: 0 }, N);
+// M6 の T-606：I21（警告）はこの2つの集合で、局面 term の期の view を見て数える（watch。view は乱数と state を変えないので結果は同じ）
+sets.normal = run({ mode: 'normal', seniorBonus: 0, watch: true }, N);
+sets.veryEasy = run({ mode: 'veryEasy', seniorBonus: 0, watch: true }, N);
 sets.normal9 = run({ mode: 'normal', seniorBonus: 0.09 }, N);
 sets.veryEasy9 = run({ mode: 'veryEasy', seniorBonus: 0.09 }, N);
 // I10 の測り方（D-144 (4)）：先輩なし・返上して上へ・勧告は受ける・必殺技あり（M6 の T-605 から、選手は技を覚えて使う）
@@ -447,9 +448,49 @@ check(
   '差18〜30、オールA以上10%未満、伸び0のリール5%以下'
 );
 
-// I20〜I23 は M6 の後のタスクが入れる（docs/backlog.md M6 の主な設計 H）
-unmeasured('I20', '試合の釣り合い（下馬評の帯）', '-', 'tenths 3〜7 が35%以上、9割以上が30%以下（両モード）', 'まだ測れない（T-606 で下馬評を入れる）');
-unmeasured('I21', '警告（注意かピンチが出る期・王座戦の期の「見込みが細い」）', '-', '25%以下・0%（両モード）', 'まだ測れない（T-606 で警告の出し方を変える）');
+// I20（M6 の T-606。D-144 (5)）：試合の釣り合い。ランキング戦と防衛戦で、fightStarted の下馬評の帯 tenths が3〜7の試合が35%以上、
+// 片方が9割以上（tenths が9以上か1以下。PM が決めたことの22）の試合が30%以下（両モード）。測る集合は「防衛」（a の方針）と
+// 「返上して上へ」（b の方針）の両方（先輩なし・勧告は受ける）。行は Dopa.sim の odds（[試合の種類, tenths, chance, 勝ち負けの印]）
+const I20_KINDS = ['rankingBout', 'defense'];
+const oddsOf = (rows) => rows.reduce((a, r) => a.concat(r.odds), []);
+const oddsByMode = {};
+for (const mode of MODE_KEYS) oddsByMode[mode] = oddsOf(sets[mode]).concat(oddsOf(sets[mode + 'Up']));
+const i20 = {};
+for (const mode of MODE_KEYS) {
+  const list = oddsByMode[mode].filter((x) => I20_KINDS.indexOf(x[0]) >= 0);
+  const close = list.filter((x) => x[1] >= 3 && x[1] <= 7).length / Math.max(1, list.length);
+  const lopsided = list.filter((x) => x[1] >= 9 || x[1] <= 1).length / Math.max(1, list.length);
+  i20[mode] = { n: list.length, close, lopsided };
+}
+check(
+  'I20',
+  '試合の釣り合い（ランキング戦と防衛戦の下馬評。3〜7の帯／9割以上）',
+  MODE_KEYS.every((m) => i20[m].close >= 0.35 && i20[m].lopsided <= 0.3),
+  MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + pct(i20[m].close) + ' / ' + pct(i20[m].lopsided) + '（' + i20[m].n + '試合）').join('、'),
+  '両モードとも 3〜7 が35%以上、9割以上（9以上か1以下）が30%以下'
+);
+
+// I21（M6 の T-606。D-144 (11)）：警告。練習の帯に注意かピンチが出る期（局面 term の view.danger の level が none でない期）が25%以下、
+// 王座戦が決まった期（view.goal.key が titleFight）の「見込みが細い」が0%（両モード）。測る集合は I12 と同じ（先輩なし・勧告は受ける）
+const sumWarn = (rows) => {
+  const out = { terms: 0, proTerms: 0, dangerTerms: 0, proDangerTerms: 0, pinchTerms: 0, titleFightTerms: 0, titleFightHopeless: 0, byKey: {} };
+  for (const r of rows) {
+    const w = r.warnings;
+    if (!w) continue;
+    for (const k of Object.keys(out)) if (k !== 'byKey') out[k] += w[k];
+    for (const k of Object.keys(w.byKey)) out.byKey[k] = (out.byKey[k] || 0) + w.byKey[k];
+  }
+  return out;
+};
+const warn = {};
+for (const mode of MODE_KEYS) warn[mode] = sumWarn(sets[mode]);
+check(
+  'I21',
+  '警告（練習の帯に注意かピンチが出る期・王座戦が決まった期の「見込みが細い」）',
+  MODE_KEYS.every((m) => warn[m].terms > 0 && warn[m].dangerTerms / warn[m].terms <= 0.25 && warn[m].titleFightHopeless === 0),
+  MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + pct(warn[m].dangerTerms / Math.max(1, warn[m].terms)) + ' / ' + warn[m].titleFightHopeless + '/' + warn[m].titleFightTerms + '期').join('、'),
+  '両モードとも 25%以下・0%'
+);
 // I22（M6 の T-605。D-144 (6)）：必殺技。技の数は先輩なし・勧告は受けるの集合の引退時。発動は同じ集合のプロの試合のうち、
 // 技を持って戦った試合の平均（と、3つの組を試合力80どうしで回したときの最大）。勝率の上がりは試合力80どうし・差0で、
 // 技を持たせた試合と技を外した同じ試合（同じ能力の形・同じ試合の種）を比べる（tests/helpers/skill-effect.js）
@@ -491,7 +532,40 @@ check(
     ' / 3つの最大 ' + (tripleMax.gain * 100).toFixed(1) + 'pt（' + tripleMax.skills.map(skLabel).join('・') + '）',
   '中央値 接待2以上・通常1以上、3つ持ち25%以下、0個は接待10%以下（プロの試合' + I22_MIN_PRO_FIGHTS + '以上の人の中）、発動0.5〜1.5回（3つの組も）、1つ+3〜+9pt、3つ+20pt以下'
 );
-unmeasured('I23', '下馬評の当たり（帯ごとの実際の勝率との差）', '-', '±5ポイント以内（試合が200以上ある帯）', 'まだ測れない（T-606 で下馬評を入れる）');
+// I23（M6 の T-606。D-144 (9)）：下馬評の当たり。fightStarted の下馬評の帯 tenths ごとに、実際の勝率（引き分けを除く）と、その帯の
+// 下馬評（帯の中の chance の平均）との差が±5ポイント以内（試合が200以上ある帯で）。測る集合は I20 と同じ（防衛と返上して上へ、全部の試合の種類）。
+// 両モードとも、モードごとに測る
+const I23_MIN = 200;
+function i23Of(list) {
+  const bands = [];
+  for (let t = 0; t <= 10; t += 1) {
+    const sel = list.filter((x) => x[1] === t && x[3] !== 'draw');
+    const wins = sel.filter((x) => x[3] === 'win').length;
+    const expect = sel.length ? util.average(sel.map((x) => x[2])) : 0;
+    bands.push({ t, n: sel.length, actual: sel.length ? wins / sel.length : 0, expect, gap: sel.length ? wins / sel.length - expect : 0 });
+  }
+  return bands;
+}
+const i23 = {};
+for (const mode of MODE_KEYS) i23[mode] = i23Of(oddsByMode[mode]);
+const i23Measured = MODE_KEYS.every((m) => i23[m].some((b) => b.n >= I23_MIN));
+const i23Worst = (m) => i23[m].filter((b) => b.n >= I23_MIN).reduce((a, b) => (Math.abs(b.gap) > Math.abs(a.gap) ? b : a), { t: '-', gap: 0 });
+const i23Label = '下馬評の当たり（帯ごとの実際の勝率と下馬評の差。試合が' + I23_MIN + '以上の帯）';
+if (i23Measured) {
+  check(
+    'I23',
+    i23Label,
+    MODE_KEYS.every((m) => i23[m].filter((b) => b.n >= I23_MIN).every((b) => Math.abs(b.gap) <= 0.05)),
+    MODE_KEYS.map((m) => {
+      const w = i23Worst(m);
+      const out = i23[m].filter((b) => b.n >= I23_MIN && Math.abs(b.gap) > 0.05).map((b) => b.t);
+      return Dopa.save.modeLabel(m) + ' 最大のずれ ' + (w.gap * 100).toFixed(1) + 'pt（帯' + w.t + '）' + (out.length ? '・外れた帯 ' + out.join('/') : '');
+    }).join('、'),
+    '両モードとも、試合が' + I23_MIN + '以上の帯がどれも±5pt以内'
+  );
+} else {
+  unmeasured('I23', i23Label, '-', '±5ポイント以内', '試合が' + I23_MIN + '以上ある帯がない');
+}
 
 // 参考の行（合否に入れない。docs/backlog.md M6 の主な設計 H の「参考の行」）
 const refs = [];
@@ -532,6 +606,25 @@ ref('KO勝ちの割合（勝ちの中。先輩なし）', MODE_KEYS.map((m) => D
   const ko = sel.reduce((a, r) => a + r.record.ko, 0);
   return s.label + ' ' + pct(w ? ko / w : 0);
 }).join('/')).join('、'));
+// 下馬評・警告（M6 の T-606。I20・I21・I23 の内訳）
+for (const m of MODE_KEYS) {
+  ref('下馬評の帯ごとの試合の数と実際の勝率／下馬評（' + Dopa.save.modeLabel(m) + '。防衛と返上して上へ。帯 0〜10）',
+    i23[m].filter((b) => b.n > 0).map((b) => b.t + ':' + b.n + '試合 ' + pct(b.actual) + '/' + pct(b.expect)).join(' '), '試合が' + I23_MIN + '以上の帯で±5pt');
+  const all = oddsByMode[m];
+  const dist = [];
+  for (let t = 0; t <= 10; t += 1) dist.push(pct(all.filter((x) => x[1] === t).length / Math.max(1, all.length)));
+  ref('下馬評の帯の分かれ方（' + Dopa.save.modeLabel(m) + '。全部の試合の種類。帯 0〜10）', dist.join(' '));
+  for (const kind of I20_KINDS) {
+    const list = all.filter((x) => x[0] === kind);
+    ref('I20 の内訳：' + Dopa.fight.kind(kind).label + '（' + Dopa.save.modeLabel(m) + '）', '3〜7 ' + pct(list.filter((x) => x[1] >= 3 && x[1] <= 7).length / Math.max(1, list.length)) +
+      ' / 9割以上 ' + pct(list.filter((x) => x[1] >= 9 || x[1] <= 1).length / Math.max(1, list.length)) + '（' + list.length + '試合）');
+  }
+  const w = warn[m];
+  ref('警告の出る期（' + Dopa.save.modeLabel(m) + '。局面 term の期 ' + w.terms + '、うちプロ ' + w.proTerms + '）',
+    '注意かピンチ ' + pct(w.dangerTerms / Math.max(1, w.terms)) + '（プロの期の中 ' + pct(w.proDangerTerms / Math.max(1, w.proTerms)) + '）・ピンチ ' + pct(w.pinchTerms / Math.max(1, w.terms)) + ' / ' +
+      Object.keys(config.outlook.dangerLabels).filter((k) => k !== 'deadlineNow').map((k) => k + ' ' + pct((w.byKey[k] || 0) / Math.max(1, w.terms))).join(' / '),
+    'injuryRisk は各15%以下');
+}
 // 必殺技（M6 の T-605。I22 の内訳）
 for (const m of MODE_KEYS) {
   const rows = sets[m];

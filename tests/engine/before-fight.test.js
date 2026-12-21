@@ -106,10 +106,11 @@ test('T-421 (a)：プロの試合の fightResult に beforeFight があり、形
     const where = r.mode + ' seed=' + r.seed + ' term=' + r.term;
     const ev = r.result;
     assert.ok(ev.beforeFight, where + '：beforeFight がない');
+    // M6 の T-606（docs/api.md 7節 E45）で、beforeFight の後ろに comment（決着のあとの一言）を足した
     const keys = Object.keys(ev);
-    assert.strictEqual(keys[keys.length - 1], 'beforeFight', where + '：いちばん後ろでない');
+    assert.deepStrictEqual(keys.slice(-2), ['beforeFight', 'comment'], where + '：beforeFight・comment がいちばん後ろでない');
     assert.deepStrictEqual(
-      keys.slice(0, -1),
+      keys.slice(0, -2),
       ['type', 'result', 'label', 'rounds', 'growth', 'record', 'rankDelta', 'rankAfter', 'streak'],
       where + '：既存の項目と並びが変わった'
     );

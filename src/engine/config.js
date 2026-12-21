@@ -521,15 +521,20 @@
       { key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true, opponentLabel: '指名挑戦者' },
     ],
     defenseOpponentPerCount: 1.5, // 防衛戦：相手の試合力に「通算の防衛回数 × 1.5」
-    // 相手の強さの見た目（企画書「ファイトスタイル」：相手は試合の前に出す）。
-    // 自分の試合力 − 相手の試合力 が from 以上なら、その帯の言い方を出す。上から順に見る
+    // 相手の強さの見た目（企画書8節「試合の前の対戦カード」の下馬評の5語。D-144 (7)。docs/api.md 7節 M6-8。M6 の T-606）。
+    // 下馬評の帯 tenths（勝率の目安 × 10 を四捨五入した 0〜10）が fromTenths 以上なら、その帯。上から順に見る。
+    // キーは M2 からの5つのまま（画面が色を分ける：緑・薄い緑・灰・橙・赤）。M6 の T-606 で、言葉と切れ目を
+    // 試合力の差の帯（from 6・2・−2・−6）から下馬評の帯に替えた（9:1以上・7:3と8:2・4:6〜6:4・2:8と3:7・1:9以下）
     strengthBands: [
-      { key: 'clear', label: '力の差がある', from: 6 },
-      { key: 'favored', label: 'やや有利', from: 2 },
-      { key: 'even', label: '互角', from: -2 },
-      { key: 'tough', label: '強敵', from: -6 },
-      { key: 'wall', label: '格上', from: -999 },
+      { key: 'clear', label: '圧倒的に有利', fromTenths: 9 },
+      { key: 'favored', label: '有利', fromTenths: 7 },
+      { key: 'even', label: '互角', fromTenths: 4 },
+      { key: 'tough', label: '不利', fromTenths: 2 },
+      { key: 'wall', label: '圧倒的に不利', fromTenths: 0 },
     ],
+    // 下馬評の言い方（docs/api.md 7節 M6-8・E46。M6 の T-606）。under：tenths が 0、over：tenths が 10、
+    // ratio：ほかの帯（{own} は自分の tenths、{opp} は 10 − tenths。「7:3」）、tenths：1割刻みの割合（勧告の見込みの chanceText。「3割」）
+    oddsText: { under: '1割未満', over: '9割超', ratio: '{own}:{opp}', tenths: '{n}割' },
     // 結果ごとの伸び（試合の growth を掛ける前）、ランキングの動き、怪我の倍率。
     // outcome は勝ち負けの印 win・loss・draw（docs/api.md 7節 E22。T-224。画面が結果の色を決めるのに引く。
     // fightResult のイベントには入れない）
@@ -1098,6 +1103,8 @@
     // E36 view.goal の label（目標の言い方）。{class} は次の級の label、{n} は ranking.challengeFrom、{title} は王座の label
     goalLabels: {
       proTest: 'プロテスト',
+      // アマの実績でプロテストが免除になるとき（goal.exempt が true。docs/api.md 7節 E47。M6 の T-606。M5 の回14 の宿題）
+      proTestExempt: 'プロテスト免除',
       promote: '{class}に昇格',
       ranked: '国内ランカー入り',
       challengeZone: '挑戦圏（{n}位以内）',
@@ -1106,6 +1113,8 @@
       moveUp: '{title}へ',
       defend: '防衛を重ねる',
     },
+    // E47 view.career.badge の label（王者・ランカー。M6 の T-606）
+    badgeLabels: { champion: '王者', ranked: 'ランカー' },
     // E36 goal.steps の kind ごとの単位（距離の数のあとに画面が付ける字。つなぎの「あと」は画面が持つ。D-100 (8) と同じ扱い）。
     // terms は goal.termsLeft・deadline.termsLeft・nextChoiceIn に付ける
     stepUnits: { wins: '勝', koWins: 'KO', noLoss: '戦', rank: '位', terms: '期' },
@@ -1150,13 +1159,22 @@
     refusalsPinchLeft: 1,
     // defenseHard：次の防衛戦の勝率の目安（E1 の defend の chance と同じ作り）がこの値未満で warn
     defenseHardRate: 0.5,
-    // declining：総合がピークからこの値以上下がったら warn（勧告の条件4 の dropFromPeak は 15）
+    // declining：総合がピークからこの値以上下がり、かつ前の期に劣化で能力が実際に下がったとき warn（勧告の条件4 の dropFromPeak は 15）。
+    // 「実際に下がった」は、劣化の年齢の期に、劣化のかかる能力のどれかが期の初めより下がった（画面と同じ切り捨て。M6 の T-606。D-144 (11)）
     declineWarn: 5,
     // injuryRisk：その期の怪我の確率（Dopa.injury.chance の練習と、試合のある期は試合〔結果の倍率は入れない〕を
     // 合わせた「どちらかで怪我をする」確率）がこの値以上で warn。確率の数・重さの言い方・部位は view に入れない。
-    // T-512 で、3モード×各1000人の主ボタン相当の通し（局面 term の期 94971）で値の分布を測り、上位およそ2割で立つ値にした
-    // （3モードを合わせた80%点が 0.0698。0.07 で立つ期は全体の19.9%、モード別は通常44.1%・接待20.9%・超接待2.3%）
-    injuryRiskAt: 0.07,
+    // M6 の T-606 でモード別にした（D-144 (11)。docs/api.md 7節 M6-8）。各モードで立つ期が15%以下になる値。
+    // T-606 の測り（各モード4000人の I12 と同じ通し〔先輩なし・勧告は受ける〕の局面 term の期。通常 76568・接待 87375）：
+    // 値の分布は通常 中央値 0.062・90%点 0.130、接待 中央値 0.033・90%点 0.065。立つ期は 通常 0.125 で 11.6%、接待 0.062 で 12.5%
+    // （T-512 の 0.07 では 通常 44.0%・接待 6.7%）
+    injuryRiskAtByMode: { normal: 0.125, veryEasy: 0.062 },
+    // hopeless（挑戦の見込みが細い。M6 の T-606。D-144 (11)。docs/api.md 7節 M6-8）：見込みが hopelessRate 未満の期が
+    // hopelessWarnTerms 期続いたときだけ出す。王座戦が決まっている期、連勝が hopelessQuietStreak 以上の期、
+    // プロの最初の hopelessQuietProTerms 期（いまの期を含めて数える）には出さない
+    hopelessWarnTerms: 2,
+    hopelessQuietStreak: 2,
+    hopelessQuietProTerms: 4,
     // E40 view.recap の見出し「{期の呼び方}のまとめ」と、いちばん伸びた能力の数
     recapTitle: '{term}のまとめ',
     recapTop: 2,
@@ -1170,6 +1188,80 @@
       titleDefended: '{title}を防衛',
       titleLost: '{title}を失った',
       declined: '劣化',
+    },
+  };
+
+  // =========================================================================
+  // 解説の一言と決着のあとの一言（企画書8節「試合の前の対戦カード」。D-144 (7)。docs/api.md 7節 E43〜E45。M6 の T-606）
+  // =========================================================================
+  // 乱数を引かず、state の値から規則で選ぶ（同じ state なら同じ文）。{…} はエンジンが値を入れる所。
+  // {odds} は下馬評の言い方（fight.oddsText。「7:3」「1割未満」）、{skill} は必殺技の label、{style} は相手のスタイルの label、
+  // {opponent} は相手の名前、{n} はラウンド・防衛の回数、{class} は昇格先の級の label。内部の点数の言葉（試合力・評価）は使わない（D-068）
+  const commentary = {
+    // 解説の1文目（前置き）：その試合の懸かるもの（stakes の先頭）が lead.stakes にあればその文、なければ下馬評の帯（strengthBands のキー）の文
+    lead: {
+      stakes: {
+        title: '王座がかかる一戦、下馬評は{odds}。',
+        defense: '{n}度目の防衛戦、下馬評は{odds}。',
+        promote: '勝てば{class}に昇格、下馬評は{odds}。',
+        ranked: '勝てばランカー入り、下馬評は{odds}。',
+        challengeZone: '勝てば挑戦圏、下馬評は{odds}。',
+        adviceRisk: '負ければ後がない一戦、下馬評は{odds}。',
+      },
+      odds: {
+        clear: '下馬評は{odds}の大本命。',
+        favored: '下馬評は{odds}で有利。',
+        even: '下馬評は{odds}の互角。',
+        tough: '下馬評は{odds}で分が悪い。',
+        wall: '下馬評は{odds}、大きな壁。',
+      },
+    },
+    // 解説の2文目（見所）：order の順に条件を見て、最初に当たったもの。commentary.key はこの見所のキー
+    //   comeback：下馬評の tenths が comebackTenthsAtMost 以下で、自分が必殺技を持つ（攻撃の技を先に）
+    //   matchup：自分のスタイルが相手のスタイルに不利（styleMatchup.weakTo）
+    //   stamina：ラウンド数が staminaRounds 以上で、スタミナ（100で切る）の差が staminaGap 以上
+    //   bar：攻・守・体の棒のいちばん大きい差（同じなら攻・守・体の順）が barGap 以上
+    //   skill：自分が必殺技を持つ（覚えた順の1つ目）
+    //   odds：どれにも当たらない（tenths が 7 以上で favored、3 以下で tough、ほかは even）
+    order: ['comeback', 'stamina', 'bar', 'matchup', 'skill', 'odds'],
+    comebackTenthsAtMost: 3,
+    staminaRounds: 10,
+    staminaGap: 12,
+    barGap: 8,
+    points: {
+      comeback: '{skill}で流れを変えたい。',
+      matchup: '相手の{style}は相性の悪いタイプ、気は抜けない。',
+      staminaLow: '長丁場、スタミナで劣るぶん前半が勝負。',
+      staminaHigh: '長丁場になるほど、スタミナで勝るこちらが有利。',
+      attackUp: '攻めの強さで上回る、打ち合いに持ち込みたい。',
+      attackDown: '相手の攻めは強烈、守りで凌げるか。',
+      defenseUp: '守りの堅さで上回る、空振りを誘いたい。',
+      defenseDown: '相手の守りは堅い、手数で崩せるか。',
+      bodyUp: '打たれ強さで上回る、粘り合いに持ち込みたい。',
+      bodyDown: '相手は打たれ強い、決定打をどう当てるか。',
+      skill: '{skill}がどこで出るかが見所。',
+      favored: '実力どおりに戦えば勝てる相手。',
+      even: '力は拮抗、出だしが鍵。',
+      tough: '真っ向勝負では分が悪い。',
+    },
+    // 決着のあとの一言（fightResult.comment）：afterOrder の順に条件を見て、最初に当たったもの。当たらなければ null
+    //   upset：対戦カードの下馬評の tenths が upsetWinAtMost 以下で勝った・upsetLossAtLeast 以上で負けた
+    //   skill：KO・TKO で勝ち、決着のラウンドに自分の必殺技が出た
+    //   koRound：KO・TKO の決着（勝ち負けで文を分ける）
+    //   close：判定（引き分けを含む）で、取ったラウンドの数の差が closeRoundsAtMost 以下
+    afterOrder: ['upset', 'skill', 'koRound', 'close'],
+    upsetWinAtMost: 3,
+    upsetLossAtLeast: 7,
+    closeRoundsAtMost: 1,
+    after: {
+      upsetWin: '下馬評{odds}を覆す番狂わせ。',
+      upsetLoss: '下馬評{odds}の本命が、まさかの敗戦。',
+      skill: '{skill}が決め手になった。',
+      koWin: '{n}回、{opponent}を仕留めた。',
+      koLoss: '{n}回、{opponent}の前に沈んだ。',
+      closeWin: '僅差の判定をものにした。',
+      closeLoss: '僅差の判定に泣いた。',
+      closeDraw: '一歩も譲らず、引き分け。',
     },
   };
 
@@ -1229,5 +1321,6 @@
     legacyModes,
     result,
     outlook,
+    commentary,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

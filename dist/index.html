@@ -613,13 +613,18 @@ kinds: [
 defenseOpponentPerCount: 1.5,
 
 
+
+
 strengthBands: [
-{ key: 'clear', label: '力の差がある', from: 6 },
-{ key: 'favored', label: 'やや有利', from: 2 },
-{ key: 'even', label: '互角', from: -2 },
-{ key: 'tough', label: '強敵', from: -6 },
-{ key: 'wall', label: '格上', from: -999 },
+{ key: 'clear', label: '圧倒的に有利', fromTenths: 9 },
+{ key: 'favored', label: '有利', fromTenths: 7 },
+{ key: 'even', label: '互角', fromTenths: 4 },
+{ key: 'tough', label: '不利', fromTenths: 2 },
+{ key: 'wall', label: '圧倒的に不利', fromTenths: 0 },
 ],
+
+
+oddsText: { under: '1割未満', over: '9割超', ratio: '{own}:{opp}', tenths: '{n}割' },
 
 
 
@@ -1188,6 +1193,8 @@ const outlook = {
 
 goalLabels: {
 proTest: 'プロテスト',
+
+proTestExempt: 'プロテスト免除',
 promote: '{class}に昇格',
 ranked: '国内ランカー入り',
 challengeZone: '挑戦圏（{n}位以内）',
@@ -1196,6 +1203,8 @@ titleFight: '{title}を獲る',
 moveUp: '{title}へ',
 defend: '防衛を重ねる',
 },
+
+badgeLabels: { champion: '王者', ranked: 'ランカー' },
 
 
 stepUnits: { wins: '勝', koWins: 'KO', noLoss: '戦', rank: '位', terms: '期' },
@@ -1241,12 +1250,21 @@ refusalsPinchLeft: 1,
 
 defenseHardRate: 0.5,
 
+
 declineWarn: 5,
 
 
 
 
-injuryRiskAt: 0.07,
+
+
+injuryRiskAtByMode: { normal: 0.125, veryEasy: 0.062 },
+
+
+
+hopelessWarnTerms: 2,
+hopelessQuietStreak: 2,
+hopelessQuietProTerms: 4,
 
 recapTitle: '{term}のまとめ',
 recapTop: 2,
@@ -1260,6 +1278,80 @@ titleWon: '{title}を獲った',
 titleDefended: '{title}を防衛',
 titleLost: '{title}を失った',
 declined: '劣化',
+},
+};
+
+
+
+
+
+
+
+const commentary = {
+
+lead: {
+stakes: {
+title: '王座がかかる一戦、下馬評は{odds}。',
+defense: '{n}度目の防衛戦、下馬評は{odds}。',
+promote: '勝てば{class}に昇格、下馬評は{odds}。',
+ranked: '勝てばランカー入り、下馬評は{odds}。',
+challengeZone: '勝てば挑戦圏、下馬評は{odds}。',
+adviceRisk: '負ければ後がない一戦、下馬評は{odds}。',
+},
+odds: {
+clear: '下馬評は{odds}の大本命。',
+favored: '下馬評は{odds}で有利。',
+even: '下馬評は{odds}の互角。',
+tough: '下馬評は{odds}で分が悪い。',
+wall: '下馬評は{odds}、大きな壁。',
+},
+},
+
+
+
+
+
+
+
+order: ['comeback', 'stamina', 'bar', 'matchup', 'skill', 'odds'],
+comebackTenthsAtMost: 3,
+staminaRounds: 10,
+staminaGap: 12,
+barGap: 8,
+points: {
+comeback: '{skill}で流れを変えたい。',
+matchup: '相手の{style}は相性の悪いタイプ、気は抜けない。',
+staminaLow: '長丁場、スタミナで劣るぶん前半が勝負。',
+staminaHigh: '長丁場になるほど、スタミナで勝るこちらが有利。',
+attackUp: '攻めの強さで上回る、打ち合いに持ち込みたい。',
+attackDown: '相手の攻めは強烈、守りで凌げるか。',
+defenseUp: '守りの堅さで上回る、空振りを誘いたい。',
+defenseDown: '相手の守りは堅い、手数で崩せるか。',
+bodyUp: '打たれ強さで上回る、粘り合いに持ち込みたい。',
+bodyDown: '相手は打たれ強い、決定打をどう当てるか。',
+skill: '{skill}がどこで出るかが見所。',
+favored: '実力どおりに戦えば勝てる相手。',
+even: '力は拮抗、出だしが鍵。',
+tough: '真っ向勝負では分が悪い。',
+},
+
+
+
+
+
+afterOrder: ['upset', 'skill', 'koRound', 'close'],
+upsetWinAtMost: 3,
+upsetLossAtLeast: 7,
+closeRoundsAtMost: 1,
+after: {
+upsetWin: '下馬評{odds}を覆す番狂わせ。',
+upsetLoss: '下馬評{odds}の本命が、まさかの敗戦。',
+skill: '{skill}が決め手になった。',
+koWin: '{n}回、{opponent}を仕留めた。',
+koLoss: '{n}回、{opponent}の前に沈んだ。',
+closeWin: '僅差の判定をものにした。',
+closeLoss: '僅差の判定に泣いた。',
+closeDraw: '一歩も譲らず、引き分け。',
 },
 };
 
@@ -1319,6 +1411,7 @@ modes,
 legacyModes,
 result,
 outlook,
+commentary,
 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 //# sourceURL=src/engine/config.js
@@ -3977,6 +4070,199 @@ return u().round(u().logistic(diff, cfg().fight.logisticScale), 3);
 
 
 
+outlook.tenthsOf = function (chance) {
+return Math.floor((Math.round(chance * 1000) + 50) / 100);
+};
+
+
+outlook.oddsTextOf = function (tenths) {
+const t = cfg().fight.oddsText;
+if (tenths <= 0) return t.under;
+if (tenths >= 10) return t.over;
+return fill(t.ratio, { own: tenths, opp: 10 - tenths });
+};
+
+
+outlook.chanceTextOf = function (chance) {
+const t = cfg().fight.oddsText;
+const tenths = outlook.tenthsOf(chance);
+if (tenths <= 0) return t.under;
+if (tenths >= 10) return t.over;
+return fill(t.tenths, { n: tenths });
+};
+
+
+outlook.bandOf = function (tenths) {
+const bands = cfg().fight.strengthBands;
+for (const band of bands) if (tenths >= band.fromTenths) return band;
+return bands[bands.length - 1];
+};
+
+
+outlook.odds = function (chance) {
+const tenths = outlook.tenthsOf(chance);
+const band = outlook.bandOf(tenths);
+return { chance, tenths, text: outlook.oddsTextOf(tenths), key: band.key, label: band.label };
+};
+
+
+outlook.oddsOfDiff = function (diff) {
+return outlook.odds(outlook.winChance(diff));
+};
+
+
+
+outlook.bars = function (abilities) {
+const bar = (a, b) => Math.min(cfg().abilityCap, u().show(((abilities[a] || 0) + (abilities[b] || 0)) / 2));
+return { attack: bar('power', 'speed'), defense: bar('technique', 'defense'), body: bar('stamina', 'toughness') };
+};
+
+
+
+outlook.cardOwnPower = function (st, kindKey, opponentStyle, zoneActive) {
+const kind = Dopa.fight.kind(kindKey);
+return Dopa.fight.ownPower({
+abilities: st.abilities,
+style: st.boxer.style,
+perks: st.perks,
+seniorBonus: st.seniorBonus,
+zoneActive: !!zoneActive,
+shift: st.boxer.shift,
+rounds: kind.rounds,
+big: !!kind.big,
+opponentStyle,
+}).value;
+};
+
+
+
+
+outlook.card = function (st, mode, stakes, ownPower) {
+if (!isPro(st) || !st.abilities) return null;
+const nb = st.nextBout && st.nextBout.opponent;
+if (!nb) return null;
+const kindKey = Dopa.career.fightKindFor(st);
+const own = ownPower === undefined ? outlook.cardOwnPower(st, kindKey, nb.style, false) : ownPower;
+const odds = outlook.oddsOfDiff(own - nb.power);
+const ownSide = { power: Math.round(own), bars: outlook.bars(st.abilities) };
+const oppSide = { power: Math.round(nb.power), bars: outlook.bars(nb.abilities) };
+const commentary = outlook.commentary(st, { kindKey, stakes: stakes || [], odds, own: ownSide, opponent: oppSide, opponentStyle: nb.style, opponentAbilities: nb.abilities });
+return { own: ownSide, opponent: oppSide, odds, commentary };
+};
+
+
+function skillLabelFor(st, preferLine) {
+const keys = Dopa.skill.keysOf(st);
+if (!keys.length) return null;
+const pick = (preferLine && keys.find((k) => Dopa.skill.get(k) && Dopa.skill.get(k).line === preferLine)) || keys[0];
+const def = Dopa.skill.get(pick);
+return def ? def.label : null;
+}
+
+
+
+outlook.commentary = function (st, ctx) {
+const config = cfg();
+const cm = config.commentary;
+const oddsText = ctx.odds.text;
+
+let lead = null;
+const first = ctx.stakes[0];
+if (first && cm.lead.stakes[first.key]) {
+const vars = { odds: oddsText, n: first.defenses };
+if (first.key === 'promote') {
+const def = Dopa.career.classDef(first.to);
+vars.class = def ? def.label : '';
+}
+lead = fill(cm.lead.stakes[first.key], vars);
+} else {
+lead = fill(cm.lead.odds[ctx.odds.key], { odds: oddsText });
+}
+
+const tenths = ctx.odds.tenths;
+const kind = Dopa.fight.kind(ctx.kindKey);
+const cap = config.abilityCap;
+let point = null;
+for (const rule of cm.order) {
+if (rule === 'comeback') {
+const skill = tenths <= cm.comebackTenthsAtMost ? skillLabelFor(st, 'attack') : null;
+if (skill) point = { key: 'comeback', text: fill(cm.points.comeback, { skill }) };
+} else if (rule === 'matchup') {
+if (config.styleMatchup.weakTo[st.boxer.style] === ctx.opponentStyle) {
+point = { key: 'matchup', text: fill(cm.points.matchup, { style: Dopa.boxer.style(ctx.opponentStyle).label }) };
+}
+} else if (rule === 'stamina') {
+if (kind.rounds >= cm.staminaRounds) {
+const gap = Math.min(cap, u().show(st.abilities.stamina)) - Math.min(cap, u().show(ctx.opponentAbilities.stamina || 0));
+if (gap <= -cm.staminaGap) point = { key: 'staminaLow', text: cm.points.staminaLow };
+else if (gap >= cm.staminaGap) point = { key: 'staminaHigh', text: cm.points.staminaHigh };
+}
+} else if (rule === 'bar') {
+let best = null;
+for (const name of ['attack', 'defense', 'body']) {
+const d = ctx.own.bars[name] - ctx.opponent.bars[name];
+if (!best || Math.abs(d) > Math.abs(best.d)) best = { name, d };
+}
+if (best && Math.abs(best.d) >= cm.barGap) {
+const key = best.name + (best.d > 0 ? 'Up' : 'Down');
+point = { key, text: cm.points[key] };
+}
+} else if (rule === 'skill') {
+const skill = skillLabelFor(st, null);
+if (skill) point = { key: 'skill', text: fill(cm.points.skill, { skill }) };
+} else if (rule === 'odds') {
+const key = tenths >= config.fight.strengthBands.find((b) => b.key === 'favored').fromTenths ? 'favored' : tenths <= cm.comebackTenthsAtMost ? 'tough' : 'even';
+point = { key, text: cm.points[key] };
+}
+if (point) break;
+}
+return { key: point.key, text: lead + point.text };
+};
+
+
+
+outlook.afterComment = function (ctx) {
+const cm = cfg().commentary;
+const out = ctx.outcome;
+const def = Dopa.fight.result(out.key);
+const isKo = out.key === 'koWin' || out.key === 'tkoWin' || out.key === 'koLoss' || out.key === 'tkoLoss';
+const last = ctx.rows[ctx.rows.length - 1] || null;
+for (const rule of cm.afterOrder) {
+if (rule === 'upset') {
+if (out.won && ctx.odds.tenths <= cm.upsetWinAtMost) return { key: 'upset', text: fill(cm.after.upsetWin, { odds: ctx.odds.text }) };
+if (out.lost && ctx.odds.tenths >= cm.upsetLossAtLeast) return { key: 'upset', text: fill(cm.after.upsetLoss, { odds: ctx.odds.text }) };
+} else if (rule === 'skill') {
+if (out.won && isKo && last) {
+const h = last.happenings.find((x) => x.key === 'skill' && x.side === 'own');
+const sk = h && Dopa.skill.get(h.skill);
+if (sk) return { key: 'skill', text: fill(cm.after.skill, { skill: sk.label }) };
+}
+} else if (rule === 'koRound') {
+if (isKo && last) {
+return { key: 'koRound', text: fill(out.won ? cm.after.koWin : cm.after.koLoss, { n: last.round, opponent: ctx.opponentName }) };
+}
+} else if (rule === 'close') {
+if (!isKo && def) {
+let own = 0;
+let opp = 0;
+for (const r of ctx.rows) {
+if (r.winner === 'own') own += 1;
+else if (r.winner === 'opponent') opp += 1;
+}
+if (Math.abs(own - opp) <= cm.closeRoundsAtMost) {
+const text = out.won ? cm.after.closeWin : out.lost ? cm.after.closeLoss : cm.after.closeDraw;
+return { key: 'close', text };
+}
+}
+}
+}
+return null;
+};
+
+
+
+
+
 
 outlook.stakes = function (st, mode) {
 const config = cfg();
@@ -4090,7 +4376,7 @@ if (st.phase !== 'term' || !st.career) return null;
 if (condition && condition.noFight) return null;
 if (!isPro(st)) {
 const tour = config.amateur.tournaments[st.term % config.amateur.tournaments.length];
-return { kind: 'amateur', label: tour.label, rounds: null, titleAtStake: null, stakes: [], big: false, opponent: null };
+return { kind: 'amateur', label: tour.label, rounds: null, titleAtStake: null, stakes: [], big: false, opponent: null, card: null };
 }
 const kindKey = Dopa.career.fightKindFor(st);
 const kind = Dopa.fight.kind(kindKey);
@@ -4100,7 +4386,10 @@ const stakes = outlook.stakes(st, mode);
 
 const nb = st.nextBout && st.nextBout.opponent;
 const opponent = nb ? { name: nb.name, style: nb.style, styleLabel: Dopa.boxer.style(nb.style).label } : null;
-return { kind: kindKey, label: kind.label, rounds: kind.rounds, titleAtStake, stakes, big: outlook.isBig(stakes), opponent };
+
+
+const card = outlook.card(st, mode, stakes);
+return { kind: kindKey, label: kind.label, rounds: kind.rounds, titleAtStake, stakes, big: outlook.isBig(stakes), opponent, card };
 };
 
 
@@ -4221,10 +4510,14 @@ nextChoiceIn: null,
 honorable: null,
 deadline: deadlineOf(st, mode),
 ladder: ladderOf(st),
+
+exempt: false,
+comeback: c.comebackLeft > 0 && !c.title ? { left: c.comebackLeft } : null,
 };
 if (c.classKey === 'highschool') {
 goal.key = 'proTest';
-goal.label = labels.proTest;
+goal.exempt = !!c.license;
+goal.label = goal.exempt ? labels.proTestExempt : labels.proTest;
 goal.termsLeft = c.retake ? 1 : Math.max(0, config.career.highschoolTerms - st.term);
 } else if (c.title) {
 const next = Dopa.career.titleDef(c.title).next;
@@ -4297,6 +4590,39 @@ const fight = isPro(st) && !(condition && condition.noFight) ? Dopa.injury.chanc
 return 1 - (1 - fight) * (1 - training);
 };
 
+
+outlook.injuryRiskAt = function (mode) {
+const table = cfg().outlook.injuryRiskAtByMode;
+const key = mode && typeof mode === 'object' ? mode.key : u().resolveMode(mode);
+return table[key];
+};
+
+
+function proTermOf(st) {
+if (!isPro(st)) return 0;
+let n = 0;
+for (const row of st.history.terms) if (row.classKey !== 'highschool') n += 1;
+
+return st.phase === 'term' ? n + 1 : n;
+}
+outlook.proTermOf = proTermOf;
+
+
+
+
+outlook.declinedLastTerm = function (st, mode) {
+if (!st.prevAbilities || !st.abilities || !st.history) return false;
+const terms = st.history.terms;
+const row = terms[terms.length - 1];
+if (!row) return false;
+const decline = Dopa.aging.decline(row.age, mode);
+if (!decline) return false;
+for (const key of Object.keys(decline)) {
+if (u().show(st.abilities[key]) < u().show(st.prevAbilities[key])) return true;
+}
+return false;
+};
+
 outlook.danger = function (st, mode, condition) {
 const config = cfg();
 if (!st.career || st.phase === 'result') return null;
@@ -4332,8 +4658,20 @@ refusals: c.refusals,
 left,
 });
 }
-if (isPro(st) && !c.title && (c.lowHopeTerms || 0) >= 1) items.push({ key: 'hopeless', level: 'warn', label: labels.hopeless });
-if (st.abilities) {
+
+
+if (
+isPro(st) &&
+!c.title &&
+!c.nextFight &&
+(c.lowHopeTerms || 0) >= o.hopelessWarnTerms &&
+c.streak < o.hopelessQuietStreak &&
+proTermOf(st) > o.hopelessQuietProTerms
+) {
+items.push({ key: 'hopeless', level: 'warn', label: labels.hopeless });
+}
+
+if (st.abilities && outlook.declinedLastTerm(st, mode)) {
 const dropRaw = st.peakTotal - u().total(st.abilities);
 if (dropRaw >= o.declineWarn) {
 const drop = u().show(dropRaw);
@@ -4345,7 +4683,7 @@ if (c.title && st.abilities) {
 const chance = outlook.winChance(outlook.fightDiff(st, 'defense', mode));
 if (chance < o.defenseHardRate) items.push({ key: 'defenseHard', level: 'warn', label: labels.defenseHard, chance });
 }
-if (outlook.injuryRiskValue(st, mode, condition) >= o.injuryRiskAt) {
+if (outlook.injuryRiskValue(st, mode, condition) >= outlook.injuryRiskAt(mode)) {
 items.push({ key: 'injuryRisk', level: 'warn', label: labels.injuryRisk });
 }
 items.sort((a, b) => {
@@ -4447,7 +4785,7 @@ events.push({ key: 'injury', label: def ? def.label : hurt.severity, severity: h
 
 if (st.zone && st.zone.active) events.push({ key: 'zone', label: ev.zone });
 
-if (Dopa.aging.decline(row.age, mode)) events.push({ key: 'declined', label: ev.declined });
+if (outlook.declinedLastTerm(st, mode)) events.push({ key: 'declined', label: ev.declined });
 events.sort((a, b) => RECAP_ORDER.indexOf(a.key) - RECAP_ORDER.indexOf(b.key));
 
 const termLabel = Dopa.career.termLabelOf(term);
@@ -5071,6 +5409,9 @@ const proTerm = st.career.classKey !== 'highschool';
 
 
 const stakesBefore = st.career.classKey !== 'highschool' ? Dopa.outlook.stakes(st, mode) : null;
+
+
+const cardBefore = stakesBefore ? Dopa.outlook.card(st, mode, stakesBefore) : null;
 st.spins += 1;
 
 st.prevAbilities = u().clone(st.abilities);
@@ -5187,7 +5528,7 @@ let fightResultKey = null;
 if (stage === 'highschool' && !st.career.retake) {
 runAmateur(st, events, rng, mode);
 } else if (!noFightReason) {
-fightResultKey = runProFight(st, events, rng, mode, stakesBefore || []);
+fightResultKey = runProFight(st, events, rng, mode, stakesBefore || [], cardBefore ? cardBefore.odds : null);
 } else {
 st.career.noWinTerms += 1;
 events.push({ type: 'fightResult', result: 'noFight', reason: noFightReason });
@@ -5335,11 +5676,6 @@ license: st.career.license,
 
 
 
-function strengthLabel(diff) {
-for (const band of cfg().fight.strengthBands) if (diff >= band.from) return band.label;
-return cfg().fight.strengthBands[cfg().fight.strengthBands.length - 1].label;
-}
-
 
 
 
@@ -5359,7 +5695,7 @@ progress: Object.assign({}, Dopa.career.progress(st)),
 };
 }
 
-function runProFight(st, events, rng, mode, stakes) {
+function runProFight(st, events, rng, mode, stakes, oddsBefore) {
 const config = cfg();
 
 const beforeFight = beforeFightOf(st);
@@ -5388,6 +5724,10 @@ big: !!kind.big,
 opponentStyle: opponent.style,
 });
 
+
+
+const card = Dopa.outlook.card(st, mode, stakes, own.value);
+card.before = oddsBefore || null;
 const started = {
 type: 'fightStarted',
 kind: kindKey,
@@ -5398,7 +5738,7 @@ opponent: {
 name: opponent.name,
 style: opponent.style,
 styleLabel: opponent.styleLabel,
-strength: strengthLabel(own.value - opponent.power),
+strength: card.odds.label,
 },
 
 stakes: u().clone(stakes),
@@ -5426,6 +5766,7 @@ opponent: { power: opponent.power, abilities: oppAbilities, skills: [], perks: [
 });
 
 started.gauges = outcome.gauges;
+started.card = card;
 for (const row of outcome.rows) {
 events.push({ type: 'fightRound', round: row.round, own: row.own, opponent: row.opponent, winner: row.winner, happenings: row.happenings });
 }
@@ -5500,6 +5841,8 @@ rankAfter: c.rankPos,
 streak: c.streak,
 
 beforeFight,
+
+comment: Dopa.outlook.afterComment({ odds: card.odds, outcome, rows: outcome.rows, opponentName: opponent.name }),
 });
 
 
@@ -6119,6 +6462,7 @@ seniorBonus: st.seniorBonus || 0,
 condition: buildCondition(st),
 };
 if (st.queue.length && st.queue[0].phase === 'advice') addAdviceOutlook(st, view.current);
+if (st.queue.length && st.queue[0].phase === 'promote') addChallengeOdds(st, view.current);
 
 if (st.boxer) {
 view.boxer = {
@@ -6205,6 +6549,12 @@ classChanges: c.classChanges,
 
 classChangesLeft: Math.max(0, config.classShift.maxChanges - c.classChanges),
 evaluation: u().round(Dopa.career.evaluation(st), 2),
+
+badge: c.title
+? { key: 'champion', label: config.outlook.badgeLabels.champion }
+: c.ranked && c.classKey !== 'highschool'
+? { key: 'ranked', label: config.outlook.badgeLabels.ranked }
+: null,
 };
 view.progress = Dopa.career.progress(st);
 }
@@ -6262,17 +6612,27 @@ current.hopeless = !champion && (c.lowHopeTerms || 0) >= config.career.advice.ho
 current.trustRate = u().round(Math.pow(config.training.distrustRate, refusals), 4);
 current.trustRateIfRefused = u().round(Math.pow(config.training.distrustRate, refusals + 1), 4);
 current.leavesIfRefused = !champion && refusals + 1 >= config.career.advice.maxRefusals;
+
+current.chanceText = Dopa.outlook.chanceTextOf(current.chance);
+}
+
+
+
+function addChallengeOdds(st, current) {
+if (!current || current.kind !== 'challenge' || !st.career) return;
+const def = Dopa.career.titleDef(current.title);
+if (!def) return;
+current.odds = Dopa.outlook.oddsOfDiff(Dopa.outlook.fightDiff(st, def.fight, modeOf(st)));
 }
 
 
 
 function titleOutlook(st, kindKey) {
 
+
 const diff = Dopa.outlook.fightDiff(st, kindKey, modeOf(st));
-return {
-chance: Dopa.outlook.winChance(diff),
-strength: strengthLabel(diff),
-};
+const odds = Dopa.outlook.oddsOfDiff(diff);
+return { chance: odds.chance, strength: odds.label, odds };
 }
 
 function buildChoices(st) {
@@ -6335,14 +6695,15 @@ trainingNote: def.stars.training === null ? def.trainingNote || null : null,
 });
 case 'titleChoice': {
 
-const defense = st.career.title ? titleOutlook(st, 'defense') : { chance: null, strength: null };
+const defense = st.career.title ? titleOutlook(st, 'defense') : { chance: null, strength: null, odds: null };
 const out = [
-{ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses, chance: defense.chance, strength: defense.strength },
+{ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses, chance: defense.chance, strength: defense.strength, odds: defense.odds },
 ];
 const next = Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next;
 if (next) {
+
 const up = titleOutlook(st, Dopa.career.titleDef(next).fight);
-out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next, chance: up.chance });
+out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next, chance: up.chance, odds: up.odds, strength: up.strength });
 }
 if (st.career.classChanges < config.classShift.maxChanges) out.push({ key: 'changeClass', label: '階級を変える' });
 if (Dopa.career.canHonorablyRetire(st)) out.push({ key: 'retire', label: '勇退する' });
@@ -6420,6 +6781,12 @@ const reel = { reels: 0, zeroReels: 0, atCeilingReels: 0, hugeReels: 0, hugeUnde
 
 const skillUse = { proFights: 0, skillFights: 0, skillFightUses: 0, byKey: {} };
 
+const odds = [];
+
+const watch = o.watch
+? { terms: 0, proTerms: 0, dangerTerms: 0, proDangerTerms: 0, pinchTerms: 0, titleFightTerms: 0, titleFightHopeless: 0, byKey: {} }
+: null;
+
 while (st.phase !== 'result') {
 guard += 1;
 if (guard > 4000) throw new Error('自動プレイが終わらない（phase=' + st.phase + '）');
@@ -6438,6 +6805,7 @@ st.boxer.fitClasses = [o.weightClass];
 }
 }
 
+if (watch && st.phase === 'term') countWarnings(watch, st, Dopa.engine.view(st));
 const action = decide(st, { mode, policy, advice, style: o.style, weightClass: o.weightClass, gym: o.gym }, pick);
 if (!action) throw new Error('出せる操作がない（phase=' + st.phase + '）');
 
@@ -6447,10 +6815,17 @@ if (e.type === 'rejected') throw new Error('操作がはじかれた（phase=' +
 }
 const had = st.boxer && Array.isArray(st.boxer.skills) ? st.boxer.skills.length : 0;
 st = out.state;
+let started = null;
 for (const e of out.events) {
 if (e.type === 'fightStarted' && e.kind !== 'amateur') {
 skillUse.proFights += 1;
 if (had) skillUse.skillFights += 1;
+started = e;
+}
+if (e.type === 'fightResult' && started && started.card && e.record) {
+const def = Dopa.fight.result(e.result);
+odds.push([started.kind, started.card.odds.tenths, started.card.odds.chance, def ? def.outcome : null]);
+started = null;
 }
 if (e.type === 'fightRound') {
 for (const h of e.happenings) {
@@ -6534,8 +6909,31 @@ proFights: skillUse.proFights,
 skillFights: skillUse.skillFights,
 skillFightUses: skillUse.skillFightUses,
 skillUsesByKey: skillUse.byKey,
+
+odds,
+
+warnings: watch,
 };
 };
+
+
+
+function countWarnings(w, st, view) {
+const pro = !!(st.career && st.career.classKey !== 'highschool');
+w.terms += 1;
+if (pro) w.proTerms += 1;
+const d = view.danger;
+if (d && d.level !== 'none') {
+w.dangerTerms += 1;
+if (pro) w.proDangerTerms += 1;
+if (d.level === 'pinch') w.pinchTerms += 1;
+for (const it of d.items) w.byKey[it.key] = (w.byKey[it.key] || 0) + 1;
+}
+if (view.goal && view.goal.key === 'titleFight') {
+w.titleFightTerms += 1;
+if (d && d.items.some((it) => it.key === 'hopeless')) w.titleFightHopeless += 1;
+}
+}
 
 function resultCounts(fights) {
 const out = {};
