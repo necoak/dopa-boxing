@@ -1094,6 +1094,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（M6 の回35）【2026-12-21 に PO が足した。T-605 の報告】 | `docs/api.md` に書く：(1) 6節 skillGained の位置（期の終わりの declined のあと、promoted・challengeOffered・titleChoice・adviceOffered・rankAnnounced などの前。系統の順 attack→guard→mental。プロの期だけ、ドクターストップの期には出ない）、(2) 勧告を断ったときは state.career.skillEvents に ['refused'] を控え次のプロの期の終わりの抽選で使って鍵ごと消す、連勝の出来事は「その期に勝って連勝がちょうど streakAt」、KO 負けからは「前のプロの試合が koLoss・tkoLoss でその期に勝った」、(3) config.skillLines は [{key, label}]、config.skillLearn（salt・lineRates・upgradeRate・bandRates・abilityTerm・streakAt・koLosses）、learn の形 {abilities, min, weight} か {event, weight}、(4) Dopa.skill（get・lineLabel・keysOf・keysOfRecord・viewOf・rngFor・eventsOf・noteRefusal・draw・eventOf）、(5) M6-9 の Dopa.sim の行に skills・proFights・skillFights・skillFightUses・skillUsesByKey、(6) 上り調子は試合の始めに確率で出る、(7) 超タフネスは立ったあとその試合の出来 +superTough.rating（D-148） |
 | PM（M6 の回35）【2026-12-21 に PO が足した。T-606 の報告】 | `docs/api.md` に書く：(1) E43 commentary.key（comeback・matchup・staminaLow／High・attack／defense／body の Up／Down・skill・favored／even／tough）、text は「1文目（懸かるものか下馬評）＋2文目（見所）」、`config.commentary` の形（lead・order・points・after としきい値）、(2) E45 の決め方（skill は KO・TKO 勝ちだけ、koRound は勝ち負けで文を分ける、close は引き分けを含む）、(3) E43 の棒は切り捨ての整数、アマの大会の view.nextFight にも `card: null`、(4) E46 moveUp にも strength（odds.label）、(5) E39：`injuryRiskAt` を消し `injuryRiskAtByMode`、hopeless の「2期」「2連勝」「プロの最初の4期」は config.outlook の3つの鍵（プロの期はいまの期を含めて数える）、declining は前の期に実際に下がったこと＋ピークから declineWarn 以上下がったこと、(6) `strengthBands[].from` を消し `fromTenths`、(7) M6-9 Dopa.sim の行に `odds`（[種類, tenths, chance, 勝ち負けの印]）と `warnings`（watch のときだけ）、(8) Dopa.outlook に足した関数（tenthsOf・odds・oddsOfDiff・oddsTextOf・chanceTextOf・bandOf・bars・cardOwnPower・card・commentary・afterComment・injuryRiskAt・proTermOf・declinedLastTerm） |
 | qa（M6 の回11）【2026-12-21 に PO が足した。T-606 の報告。見込み外の落ち】 | `tests/flow/spec.test.js` 379〜416「防衛戦の相手は、防衛を重ねるほど強くなる」が、古い strength の言葉5つを順位の表に持っていて落ちる（D-144 (7) で言葉を替えたため）。キー（clear〜wall）か fromTenths で順位を見る形に直す |
+| PM（M6 の回35）【2026-12-21 に PO が足した。D-149】 | `docs/api.md` の M6-6 に相手の内訳の「釣り合う相手」の項（ランキング戦だけ。重み・ずらしの config）、M6-8 に下馬評の技の項（技の数×係数。カードの戦力の数には入れない）、モードごとの連敗の数 `modes[].adviceLosingStreak` を書く。D-144 (5) を D-149 で改めたことも |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -2874,7 +2875,7 @@ R の数（T-601 の `table-final.md`。各モード900人＝3スタイル×方�
 | I4 | 階級差15ポイント以内、国内は重い階級・世界は軽い階級が高い | 今のまま | — |
 | I5〜I8 | ジム | 今のまま | — |
 | I9 | ドクターストップ 通常3〜8%、**接待0%** | 今のまま | T-603 |
-| I10 | **世界王座：主＝接待のオールA以上（山が7つとも70以上）の世界王座35%以上。従＝接待の全体12〜25%・通常2〜5%。釣り合い＝接待の山の試合力の5分位で世界の率が単調に増え、下位2つ（下位4割）は10%以下** | **先輩なし・返上して上へ・勧告は受ける・必殺技あり**（T-605 までは必殺技なしの参考の行） | T-603（定義）、T-605（必殺技あり） |
+| I10 | **世界王座：主＝接待のオールA以上（山が7つとも70以上）の世界王座35%以上。従＝接待の全体12〜25%・通常2〜5%。釣り合い＝接待の山の試合力の5分位で世界の率が単調に増え、下位4割（下位2つをまとめた率）は10%以下（D-149）** | **先輩なし・返上して上へ・勧告は受ける・必殺技あり**（T-605 までは必殺技なしの参考の行） | T-603（定義）、T-605（必殺技あり） |
 | I11 | 先輩の評価が3ルートで差8以内 | 今のまま（世界が増えるので測り直し） | — |
 | I12 | 通常のスピン数 中央値16〜22・90%点28以下・最大36以下 | 今のまま | — |
 | I13 | 引退の年齢 中央値26〜30、34歳以上5%未満（通常） | 今のまま | — |
@@ -3149,7 +3150,9 @@ M2〜M5 と同じ進め方（実装 → 検証 → コミットを1つずつ。�
 | 8 | T-605 | dev-engine | — | 回7 の退避 | なし | T-605 の完了条件。読むもの：主な設計 C、測りの数の T-602 の必殺技の表。PO が退避のコミット |
 | 9 | T-606 | dev-engine | — | 回8 の退避 | なし | T-606 の完了条件（乱数を引かない・state を変えない。指紋は c）。宿題の dev-engine の行（免除）、PO の行（`injuryRisk` など）を渡す。PO が退避のコミット |
 | 10 | T-607 | dev-engine | — | 回9 の退避 | なし | T-607 の完了条件。T-603〜T-606 の報告の数を渡す。**最初の回は何も動かさず全部を測る**。引っ張り合い・3回で届かないときは動かさず止めて報告（PO がシニアPM に相談）。PO が退避のコミット |
-| 11 | エンジンの中間の確かめと `tests/flow/` の直し | qa | — | 回10 の退避 | — | **必ず回す**（D-144 (14)。下書きの回10）。**合格の行は書かない**（所見だけ。合否は回20）。回11 の完了条件。見る項目に「勝敗が手数・被弾・ダウンから計算し直せる」「オールA以上の世界」。ビルドしない。触ってよいのは `tests/flow/` だけ。重い所見があれば、PO がエンジンのタスク（回5〜10 の担当）を起動し直してから回12 へ。PO が退避のコミット（`tests/flow/`） |
+| 10b | ランキング戦の「釣り合う相手」・下馬評に技・モードごとの連敗の数の口・sim の I10 の読み（D-149 (1)(2)(4)(6)） | dev-engine | — | 回10 の退避と D-149 | なし | D-149 の (6) のとおり。指紋は段1（中立の値で48/48が前と同じ）→段2（係数0.5）→段3（候補の値）。両方のシードで測って報告し、それ以上は合わせない。PO が退避のコミット |
+| 10c | T-607 の2回目（値だけ） | dev-engine | — | 回10b の退避 | なし | D-149 の (6) の動かしてよい値と余裕を取りたい所。3回で届かなければ止めて報告。PO が退避のコミット |
+| 11 | エンジンの中間の確かめと `tests/flow/` の直し | qa | — | 回10c の退避 | — | **必ず回す**（D-144 (14)。下書きの回10）。**合格の行は書かない**（所見だけ。合否は回20）。回11 の完了条件。見る項目に「勝敗が手数・被弾・ダウンから計算し直せる」「オールA以上の世界」。ビルドしない。触ってよいのは `tests/flow/` だけ。重い所見があれば、PO がエンジンのタスク（回5〜10 の担当）を起動し直してから回12 へ。PO が退避のコミット（`tests/flow/`） |
 | 12 | T-608 | dev-ui | — | 回11 | 変える：全部の見本（109見本・最大507枚。dev-ui が数えて報告） | T-608 の完了条件。回5〜10 の報告（見本の作り方、着く状態の変わり方）を渡す。基準画像は更新しない（回18・19）。PO が退避のコミット |
 | 13 | T-609 | dev-ui | — | 回12 の退避 | 変える：practice の全部。足す：`practice:max`・`practice:skill-gained` | T-609 の完了条件。PO が退避のコミット |
 | 14 | T-610 | dev-ui | — | 回13 の退避 | 変える：fight の全部。足す：`fight:card`・`fight:skill`・`fight:upset`・`fight:gauges-low` | T-610 の完了条件。PO が退避のコミット |
