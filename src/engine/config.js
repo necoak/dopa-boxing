@@ -343,7 +343,10 @@
       label: '科学ジム',
       nameSuffixes: ['アスリートラボ', 'ボクシングラボ'],
       hasRank: false,
-      training: { ace: 1.15, second: 1.15, buried: 1.15 }, // T-117 で 1.3 から下げた（I6：根性ジムが5ジム中最高にならなかった）
+      // T-117 で 1.3 から 1.15 に下げた（I6：根性ジムが5ジム中最高にならなかった）。M6 の T-607 で 1.15 から 1.17 にした
+      // （I7：1.15 では科学ジムと町ジムの差が帯によって 2.7pt〔3pt 未満〕に落ちるシードがあった。1.2 では科学ジムが全体で町ジムより +9pt と開きすぎ、
+      // 回復力60以上で根性ジムとの差も 4pt まで詰まる）
+      training: { ace: 1.17, second: 1.17, buried: 1.17 },
       insight: 0.5,
       matchmaking: 0.9,
       injury: 0.6,
@@ -511,8 +514,10 @@
       // opponent は T-117 で上げた。国内は I1（25〜35%）、環太平洋と世界は I10
       // （世界王座が10万人で5〜200人）に合わせるため。
       // titleDomestic は T-501 で 73 から 74 にした（PO の決定 D-135 (1)(d)）。73 では I1 が 34.7%（上限35%）で、
-      // 別のシードの組で 35.77% の不合格が出た（T-511）。74 で 33.7%
-      { key: 'titleDomestic', label: '国内王座戦', opponent: 74, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+      // 別のシードの組で 35.77% の不合格が出た（T-511）。74 で 33.7%。
+      // M6 の T-607 で 74 から 77 にした（M6 の試合・天井・必殺技のあと、74 では I1 が 36.4%〔別のシードの組 36.5%〕。
+      // 合わせ1 の 76 では 34.7%〔上限35%まで 0.3pt〕。77 で 32.3%、勧告の引退は 65.7%〔I14 の上限70%〕。78 では勧告が 68%）
+      { key: 'titleDomestic', label: '国内王座戦', opponent: 77, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
       // titlePacific・titleWorld は M6 の T-604b で 92・114 から 85・95 に下げた（企画書8節。D-144 (4)。主な設計 E）。
       // 階級の壁を縮めたのと組み。接待の補正は modes[].opponentOffsetByKind。最後の合わせは T-607
       { key: 'titlePacific', label: '環太平洋王座戦', opponent: 85, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
@@ -983,8 +988,11 @@
     salt: 0x6365696c,
     // 天井の帯 [下, 上]（帯の中で整数を1つ抽選）。企画書3節：得意 92〜100、ふつう 80〜90、苦手寄り 68〜78、苦手 64〜76
     bands: { strong: [92, 100], normal: [80, 90], weakish: [68, 78], weak: [64, 76] },
-    // 帯ごとの伸びの倍率（練習と試合の伸びの両方。企画書7節の「素質」）
-    rates: { strong: 1.1, normal: 1.0, weakish: 0.9, weak: 0.75 },
+    // 帯ごとの伸びの倍率（練習と試合の伸びの両方。企画書7節の「素質」）。
+    // M6 の T-607 で苦手寄りを 0.9 から 0.85 にした（苦手寄りはファイターだけが使う。I18 の通常のファイターが 15.01〔下限15〕で、
+    // ほかのシードの組では 14.6〜14.8 と下回った。0.85 で 16.1〜16.5。帯も 66〜76 に下げると 16.8〜17.2 になるが、
+    // I19 の接待の最高−最低の中央値が別のシードの組で 30〔上限〕に着いたので、帯は動かさない）
+    rates: { strong: 1.1, normal: 1.0, weakish: 0.85, weak: 0.75 },
     // スタイルごとの7能力の帯（企画書3節の表）
     byStyle: {
       fighter: { power: 'strong', toughness: 'normal', stamina: 'normal', recovery: 'normal', technique: 'weakish', speed: 'weakish', defense: 'weakish' },
@@ -1153,7 +1161,9 @@
     // ピンチの札の言葉（danger.level が pinch のとき）
     pinchLabel: 'ピンチ',
     // deadline：勧告の年齢まで「あと何期」から warn にするか、pinch にするか（termsLeft がこの値以下）
-    deadlineWarnTerms: 4,
+    // M6 の T-607 で deadlineWarnTerms を 4 から 2 にした（I21：練習の帯に注意かピンチが出る期を25%以下に。4 では通常の
+    // deadline だけで 17.0% の期に出ていた。2 で 9.3%）
+    deadlineWarnTerms: 2,
     deadlinePinchTerms: 1,
     // refusals：断れる残りの回数がこの値以下で pinch（ほかは warn）
     refusalsPinchLeft: 1,
@@ -1168,11 +1178,14 @@
     // T-606 の測り（各モード4000人の I12 と同じ通し〔先輩なし・勧告は受ける〕の局面 term の期。通常 76568・接待 87375）：
     // 値の分布は通常 中央値 0.062・90%点 0.130、接待 中央値 0.033・90%点 0.065。立つ期は 通常 0.125 で 11.6%、接待 0.062 で 12.5%
     // （T-512 の 0.07 では 通常 44.0%・接待 6.7%）
-    injuryRiskAtByMode: { normal: 0.125, veryEasy: 0.062 },
+    // M6 の T-607 で 0.125・0.062 から 0.16・0.08 にした（I21。立つ期は 通常 11.6% → 2.8%、接待 12.5% → 2.9%。
+    // 合わせ1 の 0.15・0.075 では通常の I21 が 24.2%〔上限25%まで 0.8pt〕）
+    injuryRiskAtByMode: { normal: 0.16, veryEasy: 0.08 },
     // hopeless（挑戦の見込みが細い。M6 の T-606。D-144 (11)。docs/api.md 7節 M6-8）：見込みが hopelessRate 未満の期が
     // hopelessWarnTerms 期続いたときだけ出す。王座戦が決まっている期、連勝が hopelessQuietStreak 以上の期、
     // プロの最初の hopelessQuietProTerms 期（いまの期を含めて数える）には出さない
-    hopelessWarnTerms: 2,
+    // M6 の T-607 で 2 から 3 にした（I21。通常の hopeless が出る期 14.2% → 12.4%）
+    hopelessWarnTerms: 3,
     hopelessQuietStreak: 2,
     hopelessQuietProTerms: 4,
     // E40 view.recap の見出し「{期の呼び方}のまとめ」と、いちばん伸びた能力の数

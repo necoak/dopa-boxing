@@ -6,6 +6,7 @@
 //   node tools/sim.mjs --quick             少ない人数で素早く見る（形の確認用）
 //   node tools/sim.mjs --rows              集合ごとの生の数字も出す
 //   node tools/sim.mjs --only I12,I13      見たい不変条件だけ出す（測るのは全部）
+//   node tools/sim.mjs --seed 1000001      始めのシードを変える（別のシードの組で確かめる。既定は1。M6 の T-607）
 //
 // 終了コード: 0 全部合格 / 1 1つでも不合格 / 2 道具の失敗
 //
@@ -41,7 +42,7 @@ function loadEngine() {
 // 引数
 // ---------------------------------------------------------------------------
 function parseArgs(argv) {
-  const out = { n: RECOMMENDED_N, rows: false, only: null, quick: false };
+  const out = { n: RECOMMENDED_N, rows: false, only: null, quick: false, seed: 1 };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--quick') out.quick = true;
@@ -50,6 +51,8 @@ function parseArgs(argv) {
     else if (a.startsWith('--n=')) out.n = Number(a.slice(4));
     else if (a === '--only') out.only = String(argv[(i += 1)]).split(',').map((s) => s.trim().toUpperCase());
     else if (a.startsWith('--only=')) out.only = a.slice(7).split(',').map((s) => s.trim().toUpperCase());
+    else if (a === '--seed') out.seed = Number(argv[(i += 1)]);
+    else if (a.startsWith('--seed=')) out.seed = Number(a.slice(7));
     else if (a === '--help' || a === '-h') out.help = true;
     else {
       process.stderr.write('知らない引数: ' + a + '\n');
@@ -57,6 +60,10 @@ function parseArgs(argv) {
     }
   }
   if (out.quick) out.n = 300;
+  if (!Number.isInteger(out.seed) || out.seed < 1) {
+    process.stderr.write('--seed は1以上の整数にしてください\n');
+    process.exit(2);
+  }
   if (!Number.isFinite(out.n) || out.n < 10) {
     process.stderr.write('--n は10以上の数にしてください\n');
     process.exit(2);
@@ -85,7 +92,7 @@ const N = args.n;
 const N_CLASS = Math.max(100, Math.round(N * 0.25));
 const N_GYM = Math.max(150, Math.round(N * 0.5));
 
-let seedCursor = 1;
+let seedCursor = args.seed;
 function run(options, n) {
   const rows = sim.many(Object.assign({ n, seed0: seedCursor }, options));
   seedCursor += n * 2;
@@ -496,8 +503,8 @@ check(
 // 技を持たせた試合と技を外した同じ試合（同じ能力の形・同じ試合の種）を比べる（tests/helpers/skill-effect.js）
 const skillEffect = createRequire(import.meta.url)('../tests/helpers/skill-effect.js');
 const EFFECT_N = args.quick ? 1500 : 8000;
-const skillSingles = skillEffect.effectMany(Dopa, config.skills.map((d) => [d.key]), { diff: 0, n: EFFECT_N, seed: 605 });
-const skillTriples = skillEffect.effectMany(Dopa, skillEffect.triples(Dopa), { diff: 0, n: EFFECT_N, seed: 605 });
+const skillSingles = skillEffect.effectMany(Dopa, config.skills.map((d) => [d.key]), { diff: 0, n: EFFECT_N, seed: 605 + args.seed - 1 });
+const skillTriples = skillEffect.effectMany(Dopa, skillEffect.triples(Dopa), { diff: 0, n: EFFECT_N, seed: 605 + args.seed - 1 });
 const skillCount = (rows) => {
   const c = [0, 0, 0, 0];
   for (const r of rows) c[Math.min(3, r.skills.length)] += 1;
@@ -625,6 +632,15 @@ for (const m of MODE_KEYS) {
       Object.keys(config.outlook.dangerLabels).filter((k) => k !== 'deadlineNow').map((k) => k + ' ' + pct((w.byKey[k] || 0) / Math.max(1, w.terms))).join(' / '),
     'injuryRisk は各15%以下');
 }
+// 早すぎる終わり（M6 の T-607。D-148 (2)：接待でプロの試合2つ・20歳で勧告を受けて引退する人の測り）。I12 と同じ集合（先輩なし・勧告は受ける）
+for (const m of MODE_KEYS) {
+  const rows = sets[m];
+  const early = rows.filter((r) => r.age <= 20);
+  const advised = early.filter((r) => r.ending === 'advised');
+  ref('20歳以下で引退（' + Dopa.save.modeLabel(m) + '・先輩なし・勧告は受ける）',
+    pct(early.length / Math.max(1, rows.length)) + '（うち勧告 ' + pct(advised.length / Math.max(1, rows.length)) + '、勧告のうちプロの試合2つ以下 ' +
+      pct(advised.filter((r) => r.proFights <= 2).length / Math.max(1, advised.length)) + '）');
+}
 // 必殺技（M6 の T-605。I22 の内訳）
 for (const m of MODE_KEYS) {
   const rows = sets[m];
@@ -691,8 +707,8 @@ const calibRow = (label, rows) => ref(
   rows.map((r) => (r.winRate * 100).toFixed(1)).join(' ') + '（最大のずれ ' + (calib.worstGap(rows) * 100).toFixed(1) + 'pt、KO・TKO ' + rows.map((r) => Math.round(r.koRate * 100)).join('/') + '%）',
   '目標 ' + calib.DIFFS.map((d) => (util.logistic(d, config.fight.logisticScale) * 100).toFixed(1)).join(' ') + '、各点±5pt'
 );
-calibRow('全ラウンド数', calib.measure(Dopa, { n: CALIB_N, seed: 604 }));
-for (const rounds of [4, 6, 10, 12]) calibRow(rounds + 'R', calib.measure(Dopa, { n: CALIB_N, rounds: [rounds], seed: 6040 + rounds }));
+calibRow('全ラウンド数', calib.measure(Dopa, { n: CALIB_N, seed: 604 + args.seed - 1 }));
+for (const rounds of [4, 6, 10, 12]) calibRow(rounds + 'R', calib.measure(Dopa, { n: CALIB_N, rounds: [rounds], seed: 6040 + rounds + args.seed - 1 }));
 
 // ---------------------------------------------------------------------------
 // 出す

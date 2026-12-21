@@ -79,8 +79,9 @@ function collect() {
 
 test('config.ceilings が企画書3節・7節の表と同じ（帯・倍率・スタイルごとの帯・成長型・才・あふれ・下限）', () => {
   const cc = plain(config.ceilings);
+  // 苦手寄りの倍率は M6 の T-607 のバランスの調整で ×0.9 から ×0.85 にした（I18 の通常のファイター）
   assert.deepStrictEqual(cc.bands, { strong: [92, 100], normal: [80, 90], weakish: [68, 78], weak: [64, 76] });
-  assert.deepStrictEqual(cc.rates, { strong: 1.1, normal: 1.0, weakish: 0.9, weak: 0.75 });
+  assert.deepStrictEqual(cc.rates, { strong: 1.1, normal: 1.0, weakish: 0.85, weak: 0.75 });
   assert.deepStrictEqual(cc.byStyle, {
     fighter: { power: 'strong', toughness: 'normal', stamina: 'normal', recovery: 'normal', technique: 'weakish', speed: 'weakish', defense: 'weakish' },
     boxer: { speed: 'strong', technique: 'strong', defense: 'normal', recovery: 'normal', stamina: 'weak', power: 'weak', toughness: 'weak' },
