@@ -1,6 +1,7 @@
 'use strict';
 // tools/minify.mjs（ビルドの「小さくする変換」）の回帰テスト（ドパ球の同じテストを移した。D-045）。
 // JS は「縮小後のコードを vm で評価した値が、縮小前と同じ」を確かめる。あわせて行数が変わらないことも見る。
+// 行の途中の空白を消す変換（T-614）は、消すと意味が変わる組（a + +b、1 .x など）を下の「行の途中の空白」で確かめる。
 // CSS は縮小後の文字列を答えと突き合わせる。
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -94,6 +95,24 @@ test('JS: 構文が壊れたら checkJs が MinifyError', () => {
   assert.throws(() => m.checkJs('var a = 1;\n', 'var a = ;\n', 'x.js'), (e) => e instanceof m.MinifyError);
   // 元から読めないときは縮小のせいではないので止めない
   assert.doesNotThrow(() => m.checkJs('var = ;\n', 'var = ;\n', 'x.js'));
+});
+
+// ---- 行の途中の空白（T-614）。要らない空白は消し、消すと意味が変わる所は残す ----
+
+same('続けると ++ / -- になる組', 'var a = 1, b = 2;\nvar r = [a + +b, a - -b, a + ++b, a++ + b, a - --b, a-- - b];\nr', [3, 3, 4, 4, 0, 0]);
+same('数のあとの .', 'var s = 1 .toString() + 2 .toFixed(1);\ns', '12.0');
+same('? と .5', 'var t = true;\nvar r = t ? .5 : 1;\nr', 0.5);
+same('return と typeof と in と instanceof', "function f(o) {\n  return typeof o + ('a' in o) + (o instanceof Object) + void 0;\n}\nf({ a: 1 })", 'objecttruetrueundefined');
+same('return のあとの正規表現とテンプレート', 'function f() {\n  return /a b/.test("a b");\n}\nfunction g(x) {\n  return `x${ x }y`;\n}\n[f(), g(1)]', [true, 'x1y']);
+same('割り算と正規表現が空白で隣りあう', 'var a = 8, b = 2;\nvar r = a / b / 2 + "x".replace(/x/g, "y");\nr', '2y');
+same('a < !--b と a-- > b', 'var a = 3, b = 2;\nvar r = [a < !--b, a-- > b];\nr', [false, true]);
+same('1行のブロックコメントが語の区切り', 'var/* c */a = 1;\nvar b = typeof/* c */a;\nb', 'number');
+same('正規表現のあとの語（フラグと読まれない）', 'var r = [/a/ instanceof RegExp, /b/g instanceof RegExp];\nr', [true, true]);
+same('< のあとの正規表現（</ を作らない）', 'var a = 1;\nvar r = a < /2/.source;\nr', true);
+same('文字列とキーワードのあいだ', "var o = { a: 1 };\nvar r = 'a' in o;\nr", true);
+
+test('JS: 記号の前後の空白は消え、語と語のあいだの空白は1つ残る', () => {
+  assert.equal(m.minifyJs('const  a = b  +  c ( d , e ) ;\nif (a) { return  x ; }\n', 'sp.js'), 'const a=b+c(d,e);\nif(a){return x;}\n');
 });
 
 // ---- CSS ----

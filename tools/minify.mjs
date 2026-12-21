@@ -2,7 +2,7 @@
 // Node.js の標準機能だけを使う。変換できないときは MinifyError を投げる（build.mjs がビルド失敗として止める）。
 //
 // - CSS: コメントを消し、空白をまとめ、{ } ; , の前後と : のあとの空白を消す。文字列の中は変えない
-// - JS: 行コメントとブロックコメントを消し、行頭の字下げと行末の空白を消す。改行は消さない
+// - JS: 行コメントとブロックコメントを消し、行頭の字下げと行末の空白、行の途中の要らない空白（記号の前後）を消す。改行は消さない
 //   （自動セミコロン挿入の意味を変えないため。行番号も src と同じに保ち、エラーの「ファイル名:行」がそのまま使える）。
 //   文字列・テンプレート文字列（本文の字下げ・行末の空白も含む）・正規表現の中は変えない。
 //   checkJs で、変換後に構文として読めるかを確かめる
@@ -80,7 +80,26 @@ const REGEX_AFTER_CHARS = new Set('(,=:[!&|?{};+-*%<>~^'.split(''));
 const REGEX_AFTER_WORDS = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'instanceof', 'yield', 'await']);
 const isIdentChar = (c) => /[A-Za-z0-9_$\u0080-￿]/.test(c);
 
-// JS: コメント、行頭の字下げ、行末の空白を消す。改行は残す（行番号を src と同じに保つ）。
+// 行の途中の空白（字と字のあいだ）を残す必要があるか。左の字 a と右の字 b で決める。
+// - 語と語（識別子・キーワード・数）のあいだ：「return x」「a in b」
+// - 数と .：「1 .toString()」（「1.toString()」は読めない）。? と .：「a ? .5 : 1」（「?.」と読まれうる）
+// - 続けると別の記号になる組：「a + +b」「a - -b」「a / /re/」「a < !--b」（HTML のコメント）「a-- > b」
+// - 正規表現のあとの語「/re/ in o」（フラグと読まれる）、「a < /re/」（</ になる）
+// それ以外（記号の前後、文字列・テンプレート・正規表現の前後）は消してよい
+function needSpace(a, b) {
+  if (isIdentChar(a) && isIdentChar(b)) return true;
+  if (b === '.' && (/[0-9]/.test(a) || a === '?')) return true;
+  if ((a === '+' && b === '+') || (a === '-' && b === '-')) return true;
+  // 正規表現の終わりの / と語：「/re/ instanceof RegExp」（続けるとフラグと読まれる）。割り算「a / b」の空白も残るが少ない
+  if (a === '/' && (b === '/' || b === '*' || isIdentChar(b))) return true;
+  // < と /：「a < /script/.source」（続けると </script になり、埋め込みのタグの書き換え〔escapeForTag〕に掛かる）
+  if (a === '<' && b === '/') return true;
+  if ((a === '<' && b === '!') || (a === '-' && b === '>')) return true;
+  return false;
+}
+
+// JS: コメント、行頭の字下げ、行末の空白を消し、行の途中の空白も要らないものは消す（needSpace）。
+// 改行は残す（行番号を src と同じに保つ）。
 // 文字列・テンプレート文字列・正規表現は中身をそのまま写す
 export function minifyJs(text, name = 'js') {
   const lines = []; // 出力の行
@@ -94,17 +113,26 @@ export function minifyJs(text, name = 'js') {
   let braces = 0;
   const where = (k) => `${name}:${text.slice(0, k).split('\n').length}`;
 
+  // 行の途中の空白は、すぐには写さず「空白があった」とだけ覚え、次の字を写すときに要るかを決める（needSpace）
+  let pendingSpace = false;
   const newline = () => {
     lines.push(line.replace(/[ \t]+$/, ''));
     line = '';
     atLineStart = true;
+    pendingSpace = false;
+  };
+  const flushSpace = (next) => {
+    if (pendingSpace && line !== '' && needSpace(line[line.length - 1], next)) line += ' ';
+    pendingSpace = false;
   };
   const put = (s) => {
+    flushSpace(s[0]);
     line += s;
     atLineStart = false;
   };
   // 複数行にまたがる文字の塊（テンプレート文字列など）はそのまま写す。中の改行で行を区切る（字下げと行末の空白は消さない）
   const putVerbatim = (s) => {
+    flushSpace(s[0]);
     const parts = s.split('\n');
     for (let k = 0; k < parts.length; k++) {
       if (k > 0) {
@@ -161,7 +189,7 @@ export function minifyJs(text, name = 'js') {
       continue;
     }
     if (c === ' ' || c === '\t' || c === '\r') {
-      if (!atLineStart && c !== '\r') put(c);
+      if (!atLineStart && c !== '\r') pendingSpace = true;
       i++;
       continue;
     }
@@ -177,7 +205,7 @@ export function minifyJs(text, name = 'js') {
       // 改行を含むコメントは改行として働く（自動セミコロン挿入）。行数も保つ
       const breaks = body.split('\n').length - 1;
       if (breaks === 0) {
-        if (!atLineStart) put(' ');
+        if (!atLineStart) pendingSpace = true;
       } else {
         for (let k = 0; k < breaks; k++) newline();
       }

@@ -23,6 +23,9 @@ function ensureBuilt() {
 }
 
 const built = ensureBuilt();
+// 走らせる仕組みの定義（src/ui/selftest.js の「ui.runSelfTest = function」）。
+// ビルドの縮小は記号の前後の空白を消す（T-614）ので、空白のあるなしによらず見つける
+const RUN_SELFTEST_DEF = /ui\.runSelfTest\s*=\s*function\b/;
 const read = (p) => fs.readFileSync(p, 'utf8');
 
 // 自己テストのファイルの <script> の塊（見出しのコメントが src/ui/selftest… で始まるもの）を、
@@ -66,7 +69,7 @@ test('本番の1枚に自己テストのファイルが入っていない', { sk
   // 走らせる仕組み（selftest.js）は入らないが、登録口（testapi.js）は入る
   assert.ok(main.includes('/* ---- src/ui/testapi.js ---- */'), '本番の1枚に登録口（testapi.js）がありません');
   assert.ok(main.includes('registerSelfTest'), '本番の1枚に ui.registerSelfTest がありません');
-  assert.ok(!main.includes('ui.runSelfTest = function'), '本番の1枚に自己テストを走らせる仕組みが入っています');
+  assert.ok(!RUN_SELFTEST_DEF.test(main), '本番の1枚に自己テストを走らせる仕組みが入っています');
 });
 
 test('検査用の1枚は自己テストのファイルを全部入れている', { skip: !built }, () => {
@@ -74,7 +77,7 @@ test('検査用の1枚は自己テストのファイルを全部入れている'
   for (const name of selfTestEntries()) {
     assert.ok(page.includes(`/* ---- src/ui/${name} ---- */`), `検査用の1枚に ${name} がありません`);
   }
-  assert.ok(page.includes('ui.runSelfTest = function'), '検査用の1枚に自己テストを走らせる仕組みがありません');
+  assert.ok(RUN_SELFTEST_DEF.test(page), '検査用の1枚に自己テストを走らせる仕組みがありません');
 });
 
 test('src/ui/order.json は登録口（testapi.js）を自己テストと画面より前に置いている', () => {
