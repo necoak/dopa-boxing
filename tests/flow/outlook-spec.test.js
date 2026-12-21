@@ -25,8 +25,8 @@ const Dopa = loadEngine();
 const J = (value) => JSON.stringify(value);
 // エンジンは別の実行環境（vm）で読み込むので、配列・オブジェクトの比べは JSON の文字列でする（deepStrictEqual は型の付き方が違うと落ちる）
 const same = (actual, expected, message) => assert.strictEqual(J(actual), J(expected), message);
-const MODES = ['normal', 'easy', 'veryEasy'];
-const AGE_LIMIT = { normal: 26, easy: 28, veryEasy: 30 }; // 企画書2節「ピンチ」：勧告の年齢（王座のないまま）
+const MODES = ['normal', 'veryEasy']; // M6：モードは通常と接待の2つ（easy は veryEasy に読み替える。D-144 (8)）
+const AGE_LIMIT = { normal: 26, veryEasy: 30 }; // 企画書2節「ピンチ」：勧告の年齢（王座のないまま。ふつう26歳・接待30歳）
 
 const ageOf = (term) => 16 + Math.floor(term / 2); // 企画書「年表」：高校1年の春が16歳、1期＝半年
 
@@ -76,7 +76,8 @@ function scan() {
   if (scanned) return scanned;
   const s = { views: [], spins: [], plays: 0 };
   for (const mode of MODES) {
-    for (let seed = 1; seed <= 90; seed += 1) {
+    // M6：モードが3つから2つになったので、プレイの数（270）を保つために1モード135人にした（防衛戦の引き分けは 0.2% と少なく、数が要る）
+    for (let seed = 1; seed <= 135; seed += 1) {
       s.plays += 1;
       let stepNo = 0;
       let lastSpin = null; // 直前の spin（前の期のまとめを確かめる）
@@ -120,7 +121,8 @@ function walk(value, path, visit) {
 // 1. 形
 // ---------------------------------------------------------------------------
 
-const GOAL_KEYS = ['chance', 'deadline', 'honorable', 'key', 'ladder', 'label', 'more', 'nextChoiceIn', 'steps', 'termsLeft'].sort();
+// M6 の T-606（api.md E47）で、いちばん後ろに exempt（プロテスト免除）と comeback（再起戦の残り）を足した
+const GOAL_KEYS = ['chance', 'comeback', 'deadline', 'exempt', 'honorable', 'key', 'ladder', 'label', 'more', 'nextChoiceIn', 'steps', 'termsLeft'].sort();
 const GOAL_KINDS = ['proTest', 'promote', 'ranked', 'challengeZone', 'challenge', 'titleFight', 'moveUp', 'defend'];
 const LADDER_KEYS = ['highschool', 'c', 'b', 'a', 'ranked', 'challenge', 'domestic', 'pacific', 'world'];
 const STEP_KINDS = ['wins', 'koWins', 'noLoss', 'rank'];
@@ -143,6 +145,14 @@ test('E36〜E40：4つの項目は、局面と career が合うときだけ値�
       seen.goal += 1;
       same(keysOf(view.goal), GOAL_KEYS, where);
       assert.ok(GOAL_KINDS.includes(view.goal.key), where + ' key ' + view.goal.key);
+      // E47：exempt は真偽。免除は高校のあいだの proTest の目標で、アマの実績（career.license）があるときだけ。comeback は再起戦のあいだだけ { left }
+      assert.strictEqual(typeof view.goal.exempt, 'boolean', where + ' exempt');
+      if (view.goal.exempt) assert.ok(view.goal.key === 'proTest' && !!st.career.license, where + ' 免除なのに proTest でない・ライセンスがない');
+      if (view.goal.comeback !== null) {
+        same(keysOf(view.goal.comeback), ['left'], where);
+        assert.ok(Number.isInteger(view.goal.comeback.left) && view.goal.comeback.left >= 1, where + ' 再起戦の残り');
+        assert.ok(st.career.comebackLeft >= 1, where + ' 再起戦でないのに comeback がある');
+      } else assert.ok(!(st.career.comebackLeft >= 1), where + ' 再起戦のあいだなのに comeback がない');
       assert.strictEqual(typeof view.goal.label, 'string', where);
       assert.strictEqual(typeof view.goal.more, 'boolean', where);
       assert.ok(Array.isArray(view.goal.steps), where);
@@ -163,7 +173,8 @@ test('E36〜E40：4つの項目は、局面と career が合うときだけ値�
     }
     if (view.nextFight) {
       seen.nextFight += 1;
-      same(keysOf(view.nextFight), ['big', 'kind', 'label', 'rounds', 'stakes', 'titleAtStake'], where);
+      // M6（api.md E37・M6-6・E43）：opponent（相手の名前・スタイル。アマの大会は null）と card（対戦カード。アマの大会は null）が足された
+      same(keysOf(view.nextFight), ['big', 'card', 'kind', 'label', 'opponent', 'rounds', 'stakes', 'titleAtStake'], where);
       assert.strictEqual(typeof view.nextFight.big, 'boolean', where);
       for (const k of view.nextFight.stakes) assert.ok(STAKES_KEYS.includes(k.key) && typeof k.label === 'string', where + ' ' + J(k));
       // big は、懸かるものに王座戦・昇格・ランカー入りのどれかがあるとき（api.md E37）
@@ -283,7 +294,7 @@ test('E36：C級・B級・A級・ランカー・挑戦圏・王座戦が決ま�
     }
     assert.strictEqual(g.honorable, null, where);
     assert.strictEqual(g.nextChoiceIn, null, where);
-    // 王座のないプロ：勧告の年齢（ふつう26・接待28・超接待30）までの期の数
+    // 王座のないプロ：勧告の年齢（ふつう26・接待30）までの期の数
     assert.strictEqual(g.deadline.age, AGE_LIMIT[mode], where + ' deadline.age');
     assert.strictEqual(g.deadline.termsLeft, Math.max(0, (AGE_LIMIT[mode] - 16) * 2 - st.term), where + ' deadline.termsLeft');
     if (c.nextFight) {
@@ -384,29 +395,34 @@ test('E36：世界王座の王者（いちばん上の王座）は key defend �
 // 3. 次の試合と懸かるもの（E37・E38）
 // ---------------------------------------------------------------------------
 
-test('E37・E38：nextFight が null でない期の spin は、プロなら fightStarted（kind・rounds・stakes・big が同じ）、アマの大会には stakes・big が入らない', () => {
+test('E37・E38：nextFight が null でない期の spin は必ずプロなら fightStarted（kind・rounds・stakes・big が同じ）、アマの大会には stakes・big が入らない。埋もれの試合なしは前もって決まっている', () => {
   const s = scan();
-  const seen = { pro: 0, amateur: 0, none: 0, buried: 0 };
+  const seen = { pro: 0, amateur: 0, none: 0, buried: 0, ama: 0 };
   for (const { where, view, events, before } of s.spins) {
     const started = events.find((e) => e.type === 'fightStarted');
     const next = view.nextFight;
     if (!next) {
       assert.strictEqual(started, undefined, where + ' nextFight が null なのに試合が始まった');
       seen.none += 1;
+      // M6（T-604b。api.md M6-6）：序列が「埋もれ」の期の試合なしは前の期の終わりに決まっていて、予告（view.condition.noFight）が 'buried'、
+      // nextFight は null。予告が出たのに試合がない、試合がないのに予告がない、はない
+      const result = events.find((e) => e.type === 'fightResult' && e.result === 'noFight');
+      if (result && result.reason === 'buried') {
+        assert.strictEqual(view.condition.noFight, 'buried', where + ' 埋もれの試合なしが前もって決まっていない');
+        assert.strictEqual(before.gym.rank, 'buried', where);
+        seen.buried += 1;
+      }
       continue;
     }
-    if (!started) {
-      // 序列が「埋もれ」の期は、スピンのときに乱数で試合がなくなることがある（engine.js の noFightReason 'buried'。
-      // 前もっては決まらないので nextFight は null にならない。dev-engine の報告 (h)。api.md との食い違いの一覧に入れる）
-      assert.strictEqual(before.gym.rank, 'buried', where + ' nextFight があるのに試合が始まらない（埋もれ以外）');
-      seen.buried += 1;
-      continue;
-    }
+    // nextFight がある期は、必ず試合が始まる（埋もれでも、予告が外れる期はない。M6-6）
+    assert.ok(started, where + ' nextFight があるのに試合が始まらない（序列 ' + before.gym.rank + '）');
     assert.strictEqual(started.kind, next.kind, where);
     if (next.kind === 'amateur' || started.kind === 'amaLocal' || next.rounds === null) {
-      assert.ok(!('stakes' in started) && !('big' in started), where + ' アマの fightStarted に stakes・big');
+      assert.ok(!('stakes' in started) && !('big' in started) && !('gauges' in started), where + ' アマの fightStarted に stakes・big・gauges');
       same(next.stakes, [], where);
       assert.strictEqual(next.big, false, where);
+      assert.strictEqual(next.card, null, where + ' アマの大会に対戦カード');
+      assert.strictEqual(next.opponent, null, where + ' アマの大会に相手の名前');
       seen.amateur += 1;
       continue;
     }
@@ -414,9 +430,12 @@ test('E37・E38：nextFight が null でない期の spin は、プロなら fig
     assert.strictEqual(started.titleAtStake, next.titleAtStake, where);
     same(started.stakes, next.stakes, where);
     assert.strictEqual(started.big, next.big, where);
-    // 2項目はいちばん後ろ
+    // 予告の相手の名前・スタイルが、試合の相手と同じ（相手は前の期の終わりに決まる。M6-6）
+    assert.strictEqual(started.opponent.name, next.opponent.name, where + ' 予告と試合の相手の名前');
+    assert.strictEqual(started.opponent.style, next.opponent.style, where + ' 予告と試合の相手のスタイル');
+    // 項目の並び：stakes・big のあとに gauges（M6-5）・card（M6-8）がいちばん後ろ
     const ks = Object.keys(started);
-    same(ks.slice(-2), ['stakes', 'big'], where + ' ' + ks.join(','));
+    same(ks.slice(-4), ['stakes', 'big', 'gauges', 'card'], where + ' ' + ks.join(','));
     seen.pro += 1;
   }
   assert.ok(seen.pro > 1500 && seen.amateur > 100 && seen.none > 50 && seen.buried > 5, J(seen));

@@ -16,11 +16,11 @@ const plain = (value) => structuredClone(value);
 // 王座を獲ったあとの選択（titleChoice）の局面を集める。「防衛戦に出る」を多めに選んで王座を持ち続ける
 function collectTitleChoices(seeds, want) {
   const found = [];
-  const modes = ['normal', 'easy', 'veryEasy'];
+  const modes = ['normal', 'veryEasy']; // M6：モードは2つ（easy は veryEasy に読み替える）
   for (const seed of seeds) {
     if (found.length >= want) break;
     const pick = Dopa.rng.create((seed * 2654435761) >>> 0);
-    const mode = modes[seed % 3];
+    const mode = modes[seed % 2];
     let st = Dopa.engine.create({ seed, mode });
     let guard = 0;
     while (st.phase !== 'result' && guard++ < 4000) {
@@ -73,6 +73,7 @@ test('E1：目安は、本番の相手（makeOpponent）の試合力の平均と
   const N = 1500;
   let checked = 0;
   let worst = 0;
+  let withSkills = 0;
   for (const st of titleChoices.slice(0, 12)) {
     const c = st.career;
     const mode = Dopa.util.find(config.modes, st.mode);
@@ -106,12 +107,25 @@ test('E1：目安は、本番の相手（makeOpponent）の試合力の平均と
           mode,
         }).power;
       }
-      const expected = Dopa.util.logistic(own - sum / N, config.fight.logisticScale);
+      // M6（D-149 (2)・D-150・D-151 (1)）：下馬評・目安は、自分の試合力に「持っている必殺技の数 × 係数」を足して出す
+      // （カードの戦力の数と試合を回す値には足さない）。係数は config.fight.oddsPerSkill
+      const skills = (st.boxer.skills || []).length;
+      const expected = Dopa.util.logistic(own + skills * config.fight.oddsPerSkill - sum / N, config.fight.logisticScale);
       worst = Math.max(worst, Math.abs(expected - ch.chance));
       checked += 1;
+      if (skills > 0) {
+        // 技の分が入っている（足さない勝率とは違う）
+        const plainChance = Dopa.util.logistic(own - sum / N, config.fight.logisticScale);
+        if (plainChance > 0.05 && plainChance < 0.95) {
+          assert.ok(ch.chance > plainChance + 0.005, '技を持っているのに目安が技の分だけ上がっていない: ' + ch.chance + ' / ' + plainChance);
+          withSkills += 1;
+        }
+      }
     }
   }
   assert.ok(checked >= 12, '確かめた目安が少ない: ' + checked);
+  assert.ok(config.fight.oddsPerSkill > 0, '下馬評の技の係数がない');
+  assert.ok(withSkills > 0, '必殺技を持つ選手の目安を確かめられていない');
   // ゆらぎ（opponentJitter）は左右対称なので、平均は基準に収まる。標本のばらつきぶんだけ許す
   assert.ok(worst < 0.02, '目安と本番の相手から出した勝率が離れている: ' + worst);
 });

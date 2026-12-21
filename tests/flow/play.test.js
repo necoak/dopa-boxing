@@ -10,6 +10,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadEngine } = require('../helpers/engine.js');
+const core = require('./through-core.js');
 
 const Dopa = loadEngine();
 const config = Dopa.config;
@@ -80,12 +81,13 @@ function checkFinished(st, seed) {
   assert.ok(st.result, '結果カードがない' + where);
   assert.strictEqual(st.result.ending, st.ending);
 
-  // 能力は 0 以上、モードの上限以下
-  const cap = Dopa.util.find(config.modes, st.mode).abilityCap;
+  // 能力は 0 以上、能力ごとの素質の天井（才込み、上限100）以下（M6：モードの一律の上限はなくなった）
+  assert.ok(st.mode === 'normal' || st.mode === 'veryEasy', '知らないモード: ' + st.mode + where);
   for (const key of config.abilityKeys) {
     const v = st.abilities[key];
     assert.ok(typeof v === 'number' && Number.isFinite(v), key + ' が数でない' + where);
-    assert.ok(v >= 0 && v <= cap, key + ' が範囲外: ' + v + where);
+    const cap = core.ceilingSpec(Dopa, st, key);
+    assert.ok(v >= 0 && v <= cap + 1e-9, key + ' が範囲外: ' + v + '（天井 ' + cap + '）' + where);
   }
 
   // 戦績の整合（勝＋敗＋分＝試合数）
@@ -111,8 +113,8 @@ function checkFinished(st, seed) {
   // 年齢は上限を越えない
   const age = Dopa.career.ageOf(st.term);
   assert.ok(age >= config.career.startAge && age <= config.career.hardRetireAge, '年齢が範囲外: ' + age + where);
-  // 超接待ではドクターストップにならない（D-006）
-  if (st.mode === 'veryEasy') assert.notStrictEqual(st.ending, 'doctorStop', '超接待でドクターストップ' + where);
+  // 接待（前の超接待）ではドクターストップにならない（D-006）
+  if (st.mode === 'veryEasy') assert.notStrictEqual(st.ending, 'doctorStop', '接待でドクターストップ' + where);
 
   // 保存はドクターストップ以外だけ（D-005）。保存データは往復できる
   const record = Dopa.save.toRecord(st);
@@ -146,7 +148,7 @@ test('ランダムな操作で600回、作成から引退まで例外なしで�
     if (record) records.push(record);
   }
 
-  // 3つのモードが回っている
+  // 2つのモードが回っている
   for (const key of MODE_KEYS) assert.ok(modes[key] > 50, key + ' がほとんど回っていない: ' + modes[key]);
   // スピンが1人あたり何回も起きている（1期＝1タップで進んでいる）
   assert.ok(spinSum / 600 > 5, '1人あたりのスピンが少なすぎる: ' + spinSum / 600);
@@ -180,12 +182,14 @@ test('保存した選手を先輩に連れていっても、最後まで遊べ�
     st = Dopa.engine.apply(st, { type: 'chooseMode', mode: 'normal' }).state;
     let guard = 0;
     let picked = false;
+    let ctx = null;
     while (st.phase !== 'result') {
       guard += 1;
       if (guard > 4000) throw new Error('終わらない（seed=' + seed + '）');
       let action;
       if (st.phase === 'seniors') {
         action = { type: 'chooseSeniors', ids: seniors.map((s) => s.id) };
+        ctx = { style: st.boxer.style, weightClass: st.boxer.weightClass };
         picked = true;
       } else {
         const forward = Dopa.engine.actions(st).filter((a) => a.type !== 'back' && a.type !== 'quit');
@@ -199,7 +203,9 @@ test('保存した選手を先輩に連れていっても、最後まで遊べ�
     assert.ok(picked, '先輩を選ぶ画面に来ていない');
     assert.strictEqual(st.seniors.length, 3);
     assert.ok(st.seniorBonus > 0, '先輩のボーナスが付いていない');
-    assert.ok(st.seniorBonus <= config.seniors.totalCap + 1e-9, '先輩のボーナスが上限を超えた');
+    // 合計は、1人ずつの「評価ランクの% × 相性」の和そのまま（上限はない。M6：D-142 (4)）
+    const expected = seniors.reduce((sum, s) => sum + core.seniorBonusSpec(Dopa, s, ctx), 0);
+    assert.ok(Math.abs(st.seniorBonus - expected) < 1e-9, '先輩のボーナスが相性をかけた和と違う: ' + st.seniorBonus + ' / ' + expected);
     checkFinished(st, seed);
   }
 });

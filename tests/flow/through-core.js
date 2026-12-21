@@ -178,14 +178,27 @@ function tallyAction(tally, st, action) {
   }
 }
 
+// 能力の天井（企画書3節「素質の天井」：選手作成で決めた素の天井 ＋ 持っている〇〇の才の +5、上限100）。
+// state.boxer.ceilings（docs/api.md 7節 M6-2）と特殊能力から、エンジンの関数を使わずに計算する
+const TALENT_BONUS = 5;
+const ABILITY_LIMIT = 100;
+function ceilingSpec(Dopa, st, key) {
+  const base = st.boxer.ceilings[key];
+  assert.ok(Number.isInteger(base) && base >= 1 && base <= ABILITY_LIMIT, 'state.boxer.ceilings.' + key + ' がおかしい: ' + base);
+  const talent = Dopa.config.perks.talents.find((t) => t.ability === key);
+  const own = talent && (st.perks || []).indexOf(talent.key) >= 0;
+  return Math.min(ABILITY_LIMIT, base + (own ? TALENT_BONUS : 0));
+}
+
 // 各手のあとに state が満たすべきこと（安いものだけ。毎手見る）
 function checkStep(Dopa, st, where) {
   if (st.boxer && st.abilities && st.mode) {
-    const cap = Dopa.util.find(Dopa.config.modes, st.mode).abilityCap;
     for (const key of Dopa.config.abilityKeys) {
       const v = st.abilities[key];
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > cap) {
-        assert.fail(key + ' が範囲外: ' + v + '（上限 ' + cap + '）' + where());
+      // M6：能力の上限は、モードの一律の上限ではなく、能力ごとの素質の天井（才込み、上限100）。天井は選手作成のあとにある
+      const cap = st.boxer.ceilings ? ceilingSpec(Dopa, st, key) : ABILITY_LIMIT;
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > cap + 1e-9) {
+        assert.fail(key + ' が範囲外: ' + v + '（天井 ' + cap + '）' + where());
       }
     }
   }
@@ -211,6 +224,7 @@ function playRun(Dopa, seed, pool, opts) {
 
   let st = withSeniors ? Dopa.engine.create({ seed, mode, saved: pool }) : Dopa.engine.create({ seed });
   let lastSeniors = null;
+  let seniorCtx = null;
   let guard = 0;
   // apply が渡した state を書き換えないことは、全部の手で JSON にして比べる（重い）ので、4回に1回（seed が4の倍数）の遊びで見る。
   // 1万回のうち2500回。ほかの検査は毎回、毎手見る。play.test.js の600回は全部の遊びで見ている
@@ -242,7 +256,10 @@ function playRun(Dopa, seed, pool, opts) {
 
     tallyAction(tally, st, action);
     actionsDone.push(action);
-    if (action.type === 'chooseSeniors') lastSeniors = action.ids.slice();
+    if (action.type === 'chooseSeniors') {
+      lastSeniors = action.ids.slice();
+      seniorCtx = { style: st.boxer.style, weightClass: st.boxer.weightClass }; // 先輩の相性は、選んだときの自分のスタイルと階級で決まる
+    }
 
     const before = checkMutation ? JSON.stringify(st) : null;
     const out = Dopa.engine.apply(st, action);
@@ -265,7 +282,19 @@ function playRun(Dopa, seed, pool, opts) {
   const fin = Dopa.engine.apply(st, last[0]);
   if (fin.events.some((e) => e.type === 'retired' || e.type === 'rejected')) assert.fail('finish で retired か rejected が出た' + where());
 
-  return { st, seed, mode, withSeniors, policy, actions: actionsDone, retiredEvents, lastSeniors, tally };
+  return { st, seed, mode, withSeniors, policy, actions: actionsDone, retiredEvents, lastSeniors, seniorCtx, tally };
+}
+
+// 先輩1人の成長ボーナス（企画書11節）。評価ランク別の%と、相性の倍率
+const SENIOR_PERCENT = { S: 0.05, A: 0.04, B: 0.03, C: 0.02, D: 0.01, E: 0.01, F: 0.01, G: 0.01 };
+const GYM_FACE = 0.02;
+function seniorBonusSpec(Dopa, rec, own) {
+  const order = Dopa.config.weightClasses.map((w) => w.key);
+  const near = Math.abs(order.indexOf(rec.weightClass) - order.indexOf(own.weightClass)) <= 1;
+  const same = rec.style === own.style;
+  const rate = same && near ? 1.5 : same ? 1.2 : near ? 0.9 : 0.6;
+  assert.ok(rec.rank in SENIOR_PERCENT, '先輩の評価ランクがおかしい: ' + rec.rank);
+  return (SENIOR_PERCENT[rec.rank] + ((rec.perks || []).indexOf('gymFace') >= 0 ? GYM_FACE : 0)) * rate;
 }
 
 // 引退したあとの確かめ。保存される選手は、保存の記録を返す
@@ -282,12 +311,13 @@ function checkRun(Dopa, run, pool) {
   assert.ok(st.result, '結果カードがない' + where());
   assert.strictEqual(st.result.ending, st.ending);
   assert.strictEqual(st.mode, mode);
+  assert.ok(st.mode === 'normal' || st.mode === 'veryEasy', '知らないモード（easy は veryEasy に読み替える）: ' + st.mode + where());
 
-  // 能力：0 以上、モードの上限以下（毎手も見ている。ここは最後の状態の念押し）
-  const cap = Dopa.util.find(config.modes, st.mode).abilityCap;
+  // 能力：0 以上、能力ごとの天井（才込み、上限100）以下（毎手も見ている。ここは最後の状態の念押し）
   for (const key of config.abilityKeys) {
     const v = st.abilities[key];
-    assert.ok(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= cap, key + ' が範囲外: ' + v + where());
+    const cap = ceilingSpec(Dopa, st, key);
+    assert.ok(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= cap + 1e-9, key + ' が範囲外: ' + v + '（天井 ' + cap + '）' + where());
   }
 
   // 戦績
@@ -309,14 +339,18 @@ function checkRun(Dopa, run, pool) {
   }
   const age = Dopa.career.ageOf(st.term);
   assert.ok(age >= config.career.startAge && age <= config.career.hardRetireAge, '年齢が範囲外: ' + age + where());
-  if (st.mode === 'veryEasy') assert.notStrictEqual(st.ending, 'doctorStop', '超接待でドクターストップ' + where());
+  if (st.mode === 'veryEasy') assert.notStrictEqual(st.ending, 'doctorStop', '接待でドクターストップ' + where());
 
   // 先輩
   const used = run.lastSeniors || [];
   eq(st.seniors.map((s) => s.id), used, '連れていった先輩が操作と違う' + where());
   if (used.length) {
     assert.ok(st.seniorBonus > 0, '先輩のボーナスが付いていない' + where());
-    assert.ok(st.seniorBonus <= config.seniors.totalCap + 1e-9, '先輩のボーナスが上限を超えた' + where());
+    // 先輩の成長ボーナスの合計は、1人ずつの「評価ランクの%（S5・A4・B3・C2・D以下1）× 相性（企画書11節）」の和そのまま
+    // （ジムの看板の +2% は、その人のランクの%に足す）。上限はない（M6：D-142 (4)）
+    assert.ok(run.seniorCtx, '先輩を選んだときの自分のスタイル・階級が控えられていない' + where());
+    const expected = used.reduce((sum, id) => sum + seniorBonusSpec(Dopa, pool.find((p) => p.id === id), run.seniorCtx), 0);
+    assert.ok(Math.abs(st.seniorBonus - expected) < 1e-9, '先輩のボーナスが相性をかけた和と違う: ' + st.seniorBonus + ' / ' + expected + where());
   } else {
     assert.ok(!st.seniorBonus, '先輩がいないのにボーナスがある' + where());
   }
@@ -541,6 +575,8 @@ function replay(Dopa, spec, pool) {
 
 module.exports = {
   termLabelSpec,
+  ceilingSpec,
+  seniorBonusSpec,
   RECORD_KEYS,
   makePolicy,
   buildPool,

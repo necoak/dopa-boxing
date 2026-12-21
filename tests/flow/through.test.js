@@ -2,7 +2,7 @@
 // 通しプレイの自動テスト1万回（T-303。docs/dev-plan.md 5節、docs/backlog.md M3 の完了条件1〜6）。
 //
 // エンジンをランダムな操作（戻る、自分でやめる、王座を獲ったあとの4つの選択、引退勧告を受ける・断る、移籍する・しない、
-// プロテストの再受験・あきらめる、階級を変える・変えない、先輩を連れていく）で、3モード合わせて1万回、
+// プロテストの再受験・あきらめる、階級を変える・変えない、先輩を連れていく）で、2モード合わせて1万回、
 // 作成から引退まで遊ばせる。確かめること：例外がない、能力が 0〜上限、勝＋敗＋分＝試合数、retired がちょうど1回、
 // 保存されるのはドクターストップ以外だけ、保存の記録が往復で同じに戻る（経歴の3つと termLabel も）、summary が記録の数と合う。
 // 中身は through-core.js、複数のワーカーに分ける所は through-worker.js（1万回を数十秒に収めるため。回数は減らさない）。
@@ -25,7 +25,7 @@ const config = Dopa.config;
 const MODE_KEYS = config.modes.map((m) => m.key);
 const ENDING_KEYS = config.career.endings.map((e) => e.key);
 
-const RUNS = 10000; // 3モード合わせて。減らさない（T-303 の完了条件1）
+const RUNS = 10000; // 2モード合わせて。減らさない（T-303 の完了条件1）
 const CHUNK = 250;
 
 // ---------------------------------------------------------------------------
@@ -111,7 +111,7 @@ function median(list) {
 // ---------------------------------------------------------------------------
 // 1. 1万回
 // ---------------------------------------------------------------------------
-test('ランダムな操作で1万回（3モード合わせて）、作成から引退まで例外なしで終わり、保存の往復も崩れない', async (t) => {
+test('ランダムな操作で1万回（2モード合わせて）、作成から引退まで例外なしで終わり、保存の往復も崩れない', async (t) => {
   const only = process.env.DOPA_THROUGH_SEED;
   if (only) {
     // 調べ直し：指定のシードだけを、このプロセスで回して操作の並びを出す
@@ -145,7 +145,7 @@ test('ランダムな操作で1万回（3モード合わせて）、作成から
   const withSeniors = results.reduce((n, r) => n + r.withSeniors, 0);
   const saved = results.reduce((n, r) => n + r.saved, 0);
 
-  // 3つのモードが同じくらい回っている（シードを3で割った余りでモードを決めている）
+  // 2つのモードが同じくらい回っている（シードを2で割った余りでモードを決めている）
   for (const key of MODE_KEYS) assert.ok(modes[key] >= Math.floor(RUNS / MODE_KEYS.length), key + ' の回数が足りない: ' + modes[key]);
   assert.strictEqual(MODE_KEYS.reduce((n, k) => n + modes[k], 0), RUNS);
   // 引退の形が全部出ている（1つの形に固まっていない。出ない形は、出る道が壊れている）
@@ -382,6 +382,30 @@ test('検査：retired が2回出る・出ない、能力が範囲外になる�
     }),
   });
   assert.throws(() => core.runOne(overCap, 8, poolOf()), /範囲外/);
+  // 能力が天井を1だけ越える（M6：上限は100でなく、能力ごとの素質の天井。100に届かない天井の能力を、天井+1にする）
+  const overCeiling = sabotage({
+    engine: Object.assign({}, Dopa.engine, {
+      apply: (st, action) => {
+        const out = Dopa.engine.apply(st, action);
+        if (action.type === 'spin' && out.state.boxer && out.state.boxer.ceilings && out.state.boxer.ceilings.speed < 99) {
+          out.state.abilities.speed = out.state.boxer.ceilings.speed + 1;
+        }
+        return out;
+      },
+    }),
+  });
+  assert.throws(() => core.runOne(overCeiling, 8, poolOf()), /範囲外/);
+  // 先輩のボーナスが相性をかけた和と違う（15% で頭を打つ・合計がずれる）：先輩を連れていく遊びで確かめる
+  const cappedSeniors = sabotage({
+    engine: Object.assign({}, Dopa.engine, {
+      apply: (st, action) => {
+        const out = Dopa.engine.apply(st, action);
+        if (out.state.seniorBonus) out.state.seniorBonus = Math.min(out.state.seniorBonus * 0.5, 0.15);
+        return out;
+      },
+    }),
+  });
+  assert.throws(() => core.runOne(cappedSeniors, 20002, poolOf(), { withSeniors: true }), /相性をかけた和/);
   // 能力が負になる
   const negative = sabotage({
     engine: Object.assign({}, Dopa.engine, {

@@ -81,7 +81,7 @@ function drive(D, o) {
   return { st, events };
 }
 
-// 王座を獲って、最初に「王座を獲ったあとの選択」が出た状態を返す。超接待の自動プレイで探す
+// 王座を獲って、最初に「王座を獲ったあとの選択」が出た状態を返す。接待（前の超接待）の自動プレイで探す
 function reachTitleChoice(seed, mode) {
   const { st } = drive(Dopa, { seed, mode: mode || 'veryEasy', stop: (s) => s.phase === 'titleChoice' });
   return st.phase === 'titleChoice' ? st : null;
@@ -234,10 +234,10 @@ test('ドクターストップだけが保存されない。結果は「無念�
 });
 
 // ---------------------------------------------------------------------------
-// D-006：超接待では重傷（ドクターストップ）が出ない
+// D-006：接待（前の超接待）では重傷（ドクターストップ）が出ない
 // ---------------------------------------------------------------------------
 
-test('超接待では、怪我を毎回して重傷だらけにしても、ドクターストップにならない。通常では必ずなる（D-006）', () => {
+test('接待（前の超接待）では、怪我を毎回して重傷だらけにしても、ドクターストップにならない。通常では必ずなる。前の接待（easy）は接待に読み替える（D-006・D-144 (8)）', () => {
   const rig = (D) => {
     D.config.injury.base.fight = 1;
     D.config.injury.base.training = 1;
@@ -248,24 +248,28 @@ test('超接待では、怪我を毎回して重傷だらけにしても、ド�
   let injuries = 0;
   for (let seed = 1; seed <= 40; seed += 1) {
     const { st, events } = drive(easy, { seed, mode: 'veryEasy', decide: (s) => (s.phase === 'advice' ? { type: 'answer', yes: false } : null) });
-    assert.notStrictEqual(st.ending, 'doctorStop', '超接待でドクターストップ seed=' + seed);
+    assert.notStrictEqual(st.ending, 'doctorStop', '接待でドクターストップ seed=' + seed);
     for (const e of events) {
       if (e.type === 'injury') {
         injuries += 1;
-        assert.notStrictEqual(e.severity, 'severe', '超接待で重傷が出た');
+        assert.notStrictEqual(e.severity, 'severe', '接待で重傷が出た');
       }
     }
-    assert.strictEqual(easy.save.toRecord(st) !== null, true, '超接待の引退は必ず名鑑に残る');
+    assert.strictEqual(easy.save.toRecord(st) !== null, true, '接待の引退は必ず名鑑に残る');
   }
   assert.ok(injuries > 100, '怪我が出ていない（梃子が効いていない）');
 
   const normal = loadEngine();
   rig(normal);
-  for (const mode of ['normal', 'easy']) {
-    for (let seed = 1; seed <= 10; seed += 1) {
-      const { st } = drive(normal, { seed, mode });
-      assert.strictEqual(st.ending, 'doctorStop', mode + ' では重傷が出るはず');
-    }
+  for (let seed = 1; seed <= 10; seed += 1) {
+    const { st } = drive(normal, { seed, mode: 'normal' });
+    assert.strictEqual(st.ending, 'doctorStop', '通常では重傷が出るはず');
+  }
+  // 前の接待（easy）は接待として読み替える（D-144 (8)）：ドクターストップは出ない。state.mode は veryEasy
+  for (let seed = 1; seed <= 10; seed += 1) {
+    const { st } = drive(normal, { seed, mode: 'easy' });
+    assert.strictEqual(st.mode, 'veryEasy', 'easy が接待に読み替えられていない');
+    assert.notStrictEqual(st.ending, 'doctorStop', '前の接待（easy）でドクターストップ seed=' + seed);
   }
 });
 
@@ -333,6 +337,7 @@ test('勇退の条件：28歳以上、または通算の防衛が3回以上。�
 test('防衛を選ぶと次の期は防衛戦になり、1タップ（spin 1回）で終わる。勝てば防衛回数 +1、負ければ王座を失い、ランキング1位に落ちるが最高位は残る', () => {
   let won = 0;
   let lost = 0;
+  let heavyAfterLoss = 0;
   for (const st0 of findTitleChoice(30)) {
     let st = Dopa.engine.apply(st0, { type: 'titleAction', choice: 'defend' }).state;
     assert.strictEqual(st.phase, 'term', '防衛を選んだあとは練習の画面に戻る');
@@ -365,7 +370,10 @@ test('防衛を選ぶと次の期は防衛戦になり、1タップ（spin 1回�
           // 負けた・引き分けのとき。引き分けなら王座は保持される（企画書に決めがないので王座の有無は問わない）
           if (fr.result !== 'draw') {
             assert.strictEqual(out.state.career.title, null, '防衛戦に負けても王座がある');
-            assert.strictEqual(out.state.career.rankPos, 1, '負けたらランキング1位に落ちる');
+            // 企画書9節：重い怪我は「ランキングが1つ下がる」。防衛戦に負けた同じ期（試合のあと・練習のあと）に重い怪我が出たら、そのぶん下に落ちる
+            const heavy = out.events.filter((e) => e.type === 'injury' && e.severity === 'mid').length;
+            assert.strictEqual(out.state.career.rankPos, 1 + heavy, '負けたらランキング1位に落ちる（重い怪我 ' + heavy + ' 回のぶん下がる）');
+            if (heavy > 0) heavyAfterLoss += 1;
           }
           assert.strictEqual(out.state.career.bestTitle, best, '最高位は失わない');
         }
@@ -391,7 +399,7 @@ test('防衛戦の相手は、防衛を重ねるほど強くなる（1回につ�
         rankPos: 1,
         gymRank: null,
         shift: { opponentBonus: 0 },
-        mode: { opponentOffset: 0 },
+        mode: { opponentOffsetByKind: {} },
       }).value;
     }
     return sum / n;
@@ -410,10 +418,15 @@ test('防衛戦の相手は、防衛を重ねるほど強くなる（1回につ�
   const pb = Dopa.engine.apply(Dopa.engine.apply(b, { type: 'titleAction', choice: 'defend' }).state, { type: 'spin' });
   const sa = pa.events.find((e) => e.type === 'fightStarted');
   const sb = pb.events.find((e) => e.type === 'fightStarted');
-  if (sa && sb) {
-    const rank = { 力の差がある: 4, やや有利: 3, 互角: 2, 強敵: 1, 格上: 0 };
-    assert.ok(rank[sb.opponent.strength] <= rank[sa.opponent.strength], '防衛を重ねたほうが相手が強く見える');
-  }
+  assert.ok(sa && sb, '防衛戦が始まらない（この状態は怪我で試合がない期にならないはず）');
+  // 下馬評（M6：strength のキー5つは残し、言葉は下馬評の帯。docs/api.md 7節 M6-8）。防衛を6回重ねた相手のほうが、対戦カードの戦力が高く、
+  // 下馬評は自分に不利な側（tenths が小さい）。同じ種・同じ自分の能力なので、戦力の差は 6 × 1.5 = 9 前後（四捨五入のぶんだけ許す）
+  const diff = sb.card.opponent.power - sa.card.opponent.power;
+  assert.ok(Math.abs(diff - 9) <= 1.01, '防衛を6回重ねたぶん相手の戦力が 9 上がるはず: ' + diff);
+  assert.ok(sb.card.odds.tenths <= sa.card.odds.tenths, '防衛を重ねたほうが下馬評が自分に不利になっていない');
+  const order = ['clear', 'favored', 'even', 'tough', 'wall']; // 圧倒的に有利 → 圧倒的に不利（キーは M2 から変わらない）
+  assert.ok(order.indexOf(sb.card.odds.key) >= order.indexOf(sa.card.odds.key), '防衛を重ねたほうが相手が強く見えない');
+  assert.strictEqual(sa.opponent.strength, sa.card.odds.label, 'fightStarted.opponent.strength は下馬評の言葉（D-144 (7)）');
 });
 
 test('防衛を続ける期は毎期は聞かない（V2）。聞かれるのは、獲ったとき・勇退の条件を満たしたとき・防衛を config の回数だけ重ねたとき', () => {
@@ -649,10 +662,11 @@ test('ジム内の序列（エース・二番手・埋もれ）があるのは�
 // 引退勧告（D-016）
 // ---------------------------------------------------------------------------
 
-test('引退勧告は王座を保持している間は出ない。年齢の条件は、接待・超接待ほど遅い', () => {
+test('引退勧告は王座を保持している間は出ない。年齢の条件は、接待ほど遅い（通常26歳・接待30歳。企画書2節「ピンチ」）', () => {
   const st0 = findTitleChoice(1)[0];
-  for (const mode of ['normal', 'easy', 'veryEasy']) {
+  for (const mode of ['normal', 'veryEasy']) {
     const m = Dopa.util.find(Dopa.config.modes, mode);
+    assert.ok(m, mode + ' のモードがない');
     for (let term = 0; term <= 40; term += 1) {
       const st = JSON.parse(JSON.stringify(st0));
       st.term = term;
@@ -676,9 +690,11 @@ test('引退勧告は王座を保持している間は出ない。年齢の条�
     return 99;
   };
   const a = firstAge('normal');
-  const b = firstAge('easy');
   const c = firstAge('veryEasy');
-  assert.ok(a < b && b < c, '勧告の年齢が 通常 < 接待 < 超接待 になっていない: ' + [a, b, c]);
+  // 企画書2節「ピンチ」：王座のないまま勧告の年齢（ふつう26歳・接待30歳）。12節の条件の表（28歳・30歳）と14節の表（接待 32歳・34歳）の
+  // 年齢は config（条件3は25歳・26歳、接待は +4）と食い違っている（M1 から。回11 の所見。T-502 で企画書を config に合わせる）
+  assert.strictEqual(a, 26, '通常で年齢だけを理由に勧告が出る最初の年齢: ' + a);
+  assert.strictEqual(c, 30, '接待で年齢だけを理由に勧告が出る最初の年齢: ' + c);
   // 通常でも、王座がなければ、10代・20代前半で年齢を理由に勧告されない（年齢で打ち切らない）
   assert.ok(a >= 24, '若すぎるうちから年齢で勧告される: ' + a);
 });
