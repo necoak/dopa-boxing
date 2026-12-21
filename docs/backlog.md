@@ -1087,6 +1087,9 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（M6 の回35）【2026-12-21 に PO が足した。T-604a の報告】 | `docs/api.md` に書く：`Dopa.bout`（run・opponentAbilities・composite・skill。画面は使わない）、`config.fight.bout` の鍵（punches・landed・damage・down・stamina・mental・happeningOrder・gaugeMax）と `config.fight.boutSeedRange`、`config.skills` の今の形（key・label・line・upgradeOf・uses・when と効き方の値。技のキーは rapid・rapidPlus・fullSwing・fullSwingPlus・counter・lightStep・ironWall・superTough・rising・lastStand・phoenix、系統は attack・guard・mental）、フルスイングを外しても happenings の skill に入ること、sim の行の `results`、`config.fight.roundShow`・`ko`・`drawRate`・`drawDiffWindow` を消したこと |
 | qa（M6 の回11）【2026-12-21 に PO が足した。T-604a の報告。見込み外の落ち】 | `tests/flow/outlook-spec.test.js` の「E37・E38：nextFight が null でない期の spin…」が、fightStarted の最後の2つの鍵を `["stakes","big"]` と比べていて落ちる（api.md M6-5 どおり gauges を足したため。エンジンの誤りではない）。M6-5 の形に合わせて直す |
 | dev-engine（M6 の回10。T-607）【2026-12-21 に PO が足した。T-604a の報告】 | (a) KO・TKO の割合が今より上がった（通常で約+8pt、接待で約+17〜27pt。勝ちのうち KO・TKO は接待で 54〜62%）。試合の伸びの元（KO 勝ち 1.2・判定勝ち 0.6）のままなので伸びも増えている。結果の伸びと down の基準を見直す（別の案 `fitJ` は TKO がほぼ0になるので採らない）。(b) ダウンのある試合が多い（互角の 4R で76%、12R で67%）。多すぎないかは回23 の版でユーザーに見てもらう（device-check）。(c) 特殊能力の説明文（鉄の顎の「KO負けとTKO負けの確率が半分」など）が、ダウンの起きやすさにかかる今の形と言い方が合わない（言葉は config。T-605 か T-607 で直す）。(d) 3つの技の組で発動 2.18回（I22 の上限1.5回を超える）は T-605 で調整 |
+| PM（M6 の回35）【2026-12-21 に PO が足した。T-604b の報告】 | `docs/api.md` に書く：(1) 再起戦のあいだの titleHopeChance（勧告の見込みと lowHopeTerms）は再起戦を見ない挑戦の確率で測る、(2) 再起戦は負けだけで始まり引き分けは数えない。comebackLeft は負けたときに初めて作る（0 で切れば作らない。古い state は 0 と読む）、(3) state.nextBout の書き方（高校の期と局面 term 以外では鍵ごとない。試合なしと分かっている期は {seed: null, buried: false, opponent: null} で本の乱数を引かない。埋もれのときは seed も null。key は材料の JSON 文字列）、(4) view.condition.noFight の 'buried' は局面 term のときだけ。apply を通っていない state では nextFight.opponent が null、(5) modeOffset はモードの定義でもキーでも受ける（'easy' は読み替える） |
+| qa（M6 の回11）【2026-12-21 に PO が足した。T-604b の報告。見込み外の落ち】 | `tests/flow/outlook-spec.test.js` 131「E36〜E40：…鍵と並びが api.md のとおり」が、`view.nextFight` の鍵に opponent が入って落ちる（api.md M6-6 どおり）。M6-6 の形に合わせて直す |
+| e2e（M6 の回18）【2026-12-21 に PO が足した。T-604b の報告】 | 階級の壁を縮めたので、階級選択・階級変更・遊び方の画面のバーの長さが変わる（フライは0に、ウェルターは 0.83→0.75）。見込みの落ちの表にないが、基準画像の撮り直しの対象に入れる（T-608 のあとはどのみちほぼ全部の画像が変わる） |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -2892,7 +2895,7 @@ R の数（T-601 の `table-final.md`。各モード900人＝3スタイル×方�
 | T-602 | 試合の試作と較正（何も書き換えない） | dev-engine | 完了（回1。同上） |
 | T-603 | 育成の作り直し：モードを2つに（`legacyModes`・読み替え・`abilityCap` を消す）、素質の天井（組 R）・伸びの倍率・MAX・あふれ・当たりの下限、先輩の上限を消す、`config.injury.labels` と怪我の `note` を消す（T-509 の2・3）、`sim.mjs` の不変条件の定義（I1〜I3・I9・I10・I17〜I19）、指紋の `MODES` | dev-engine | QA待ち |
 | T-604a | 試合をラウンドで回す：体力・スタミナ・メンタル、手数・当てた数・ダウンからラウンドの印と勝敗、`fightRound` の新しい中身、3つのテストと較正、必殺技の発動と効き方の受け口 | dev-engine | QA待ち |
-| T-604b | 相手を前の期の終わりに決める（`state.nextBout`）・埋もれの試合なしを前に決める・再起戦・相手の値の始めの値（環太平洋85・世界95・壁・試合の種類ごとの接待の補正）・名前の素材（「猪狩」の差し替え。T-509 の1） | dev-engine | 作業中 |
+| T-604b | 相手を前の期の終わりに決める（`state.nextBout`）・埋もれの試合なしを前に決める・再起戦・相手の値の始めの値（環太平洋85・世界95・壁・試合の種類ごとの接待の補正）・名前の素材（「猪狩」の差し替え。T-509 の1） | dev-engine | QA待ち |
 | T-605 | 必殺技：系統に合わせた確率で覚える（別の流れの乱数）、`skillGained`、view・結果カード・保存の記録、I22 と I10（必殺技あり） | dev-engine | 未着手 |
 | T-606 | 対戦カード（戦力・3本の棒・下馬評・解説）を `view.nextFight` と `fightStarted` に、決着のあとの一言、strength の言葉と E1、挑戦の声と勧告の見込みの言い方、警告の整理、帯の「王者」「ランカー」、目標の免除と再起戦。I20・I21・I23。乱数を引かない・state を変えない | dev-engine | 未着手 |
 | T-607 | バランス調整：最初の回は何も動かさず全部を測る。config の値だけで I1〜I23 に合わせる。届かない・引っ張り合うときは動かさず PO に上げる | dev-engine | 未着手 |

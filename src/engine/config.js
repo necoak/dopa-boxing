@@ -140,14 +140,17 @@
   const weightClasses = [
     // worldWall と pacificWall の幅は T-117 で広げた（D-028）。企画書の値では、
     // 重い階級の「国内の層が薄い・KOが出やすい」という有利さが世界の壁を打ち消して、
-    // I4 の「世界王座の獲得率は軽い階級が高い」が逆に出た
-    { key: 'minimum', label: 'ミニマム級', limitKg: 47.6, depth: 1, koRate: 0.7, domesticWall: 2, pacificWall: -2, worldWall: -9 },
-    { key: 'fly', label: 'フライ級', limitKg: 50.8, depth: 1, koRate: 0.8, domesticWall: 2, pacificWall: -2, worldWall: -8 },
-    { key: 'bantam', label: 'バンタム級', limitKg: 53.5, depth: 1, koRate: 0.9, domesticWall: 2, pacificWall: -1, worldWall: -6 },
-    { key: 'feather', label: 'フェザー級', limitKg: 57.2, depth: 1, koRate: 1.0, domesticWall: 1, pacificWall: 0, worldWall: -1 },
-    { key: 'light', label: 'ライト級', limitKg: 61.2, depth: 0, koRate: 1.1, domesticWall: 0, pacificWall: 2, worldWall: 5 },
-    { key: 'welter', label: 'ウェルター級', limitKg: 66.7, depth: -1, koRate: 1.2, domesticWall: -1, pacificWall: 4, worldWall: 10 },
-    { key: 'middle', label: 'ミドル級', limitKg: 72.6, depth: -1, koRate: 1.3, domesticWall: -1, pacificWall: 6, worldWall: 14 },
+    // I4 の「世界王座の獲得率は軽い階級が高い」が逆に出た。
+    // M6 の T-604b で縮めた（企画書5節。D-144 (4)。主な設計 E）：世界は T-117 の壁（−9・−8・−6・−1・5・10・14）を3で割って丸め、
+    // 環太平洋は T-117 の壁（−2・−2・−1・0・2・4・6）を2で割って丸めた（Math.round。−0.5 は 0）。
+    // 王座戦の相手の基準を環太平洋 85・世界 95 に下げたのと組み（下の fight.kinds）。最後の合わせは T-607
+    { key: 'minimum', label: 'ミニマム級', limitKg: 47.6, depth: 1, koRate: 0.7, domesticWall: 2, pacificWall: -1, worldWall: -3 },
+    { key: 'fly', label: 'フライ級', limitKg: 50.8, depth: 1, koRate: 0.8, domesticWall: 2, pacificWall: -1, worldWall: -3 },
+    { key: 'bantam', label: 'バンタム級', limitKg: 53.5, depth: 1, koRate: 0.9, domesticWall: 2, pacificWall: 0, worldWall: -2 },
+    { key: 'feather', label: 'フェザー級', limitKg: 57.2, depth: 1, koRate: 1.0, domesticWall: 1, pacificWall: 0, worldWall: 0 },
+    { key: 'light', label: 'ライト級', limitKg: 61.2, depth: 0, koRate: 1.1, domesticWall: 0, pacificWall: 1, worldWall: 2 },
+    { key: 'welter', label: 'ウェルター級', limitKg: 66.7, depth: -1, koRate: 1.2, domesticWall: -1, pacificWall: 2, worldWall: 3 },
+    { key: 'middle', label: 'ミドル級', limitKg: 72.6, depth: -1, koRate: 1.3, domesticWall: -1, pacificWall: 3, worldWall: 5 },
   ];
 
   // 階級選択で比べる3つの違いの名前と列の順（企画書「階級」の表の列。docs/api.md 7節 E12。T-220）。
@@ -510,8 +513,10 @@
       // titleDomestic は T-501 で 73 から 74 にした（PO の決定 D-135 (1)(d)）。73 では I1 が 34.7%（上限35%）で、
       // 別のシードの組で 35.77% の不合格が出た（T-511）。74 で 33.7%
       { key: 'titleDomestic', label: '国内王座戦', opponent: 74, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
-      { key: 'titlePacific', label: '環太平洋王座戦', opponent: 92, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
-      { key: 'titleWorld', label: '世界王座戦', opponent: 114, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+      // titlePacific・titleWorld は M6 の T-604b で 92・114 から 85・95 に下げた（企画書8節。D-144 (4)。主な設計 E）。
+      // 階級の壁を縮めたのと組み。接待の補正は modes[].opponentOffsetByKind。最後の合わせは T-607
+      { key: 'titlePacific', label: '環太平洋王座戦', opponent: 85, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
+      { key: 'titleWorld', label: '世界王座戦', opponent: 95, rounds: 12, growth: 2.0, big: true, opponentLabel: '相手' },
       // 基準はその王座の値
       { key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true, opponentLabel: '指名挑戦者' },
     ],
@@ -843,6 +848,9 @@
     // T-501 で 2 から 4 にした（PO の決定 D-135 (1)(c)）。2 だと初めての王座で獲った期と次の期に続けて出て
     // （王座経験者の 93.7%）、聞く回数が多かった。4 で 9.7%（T-511 の測り）。不変条件は変わらない
     titleChoiceEvery: 4,
+    // 再起戦（企画書8節。D-144 (4)。docs/api.md 7節 M6-6。M6 の T-604b）：王座戦（挑戦。防衛戦でない）に負けたら、
+    // プロの試合にこの数だけ勝つまで挑戦の声の抽選をしない（state.career.comebackLeft）。0 で切る。測りは T-607
+    comebackWins: 1,
     // 勇退の条件（どちらかを満たす）
     honorableRetire: { minAge: 28, minDefenses: 3 },
     // トレーナーからの引退勧告（企画書「トレーナーからの引退勧告」）
@@ -948,7 +956,9 @@
       growthRate: 1.0,
       ceilingOffset: 2, // 素質の天井の補正（企画書3節・14節。D-144 (2)）
       ceilingGenius: 5, // 天才型の天井の補正（企画書3節）
-      opponentOffset: 0,
+      // 相手の試合力の補正（試合の種類のキー → 値。表にない種類は 0）。M6 の T-604b で一律の opponentOffset から替えた
+      // （企画書14節。D-144 (4)(5)。docs/api.md 7節 M6-6）。引く口は Dopa.fight.modeOffset
+      opponentOffsetByKind: { rankingBout: 0, titleDomestic: 0, titlePacific: 0, titleWorld: 0, defense: 0 },
       injuryRate: 1.0,
       severeInjury: true,
       proTestTotal: 28, // T-117 で 40 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）
@@ -969,7 +979,9 @@
       growthRate: 0.8,
       ceilingOffset: -4, // 素質の天井の補正（企画書3節・14節。D-144 (2)）
       ceilingGenius: 0, // 接待の天才型は天井を上げない（企画書3節。T-601：+5 では I3 が不合格）
-      opponentOffset: -12,
+      // 相手の試合力の補正（試合の種類のキー → 値）。M6 の T-604b で一律の −12 から替えた（企画書14節。D-144 (4)(5)）。
+      // 接待の下駄は上に行くほど小さく、世界の相手はどのモードでもほぼ同じ。最後の合わせは T-607
+      opponentOffsetByKind: { rankingBout: -4, titleDomestic: -12, titlePacific: -6, titleWorld: -4, defense: -4 },
       injuryRate: 0.5,
       severeInjury: false, // 重傷（ドクターストップ）が出ない（ユーザーの指示、2026-12-08）
       proTestTotal: 20, // T-117 で 30 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）

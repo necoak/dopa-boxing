@@ -130,8 +130,21 @@
     return true;
   };
 
-  // 王座挑戦の抽選の確率（企画書「ランキング」）
+  // 再起戦のあいだか（docs/api.md 7節 M6-6。M6 の T-604b）。王座戦（挑戦）に負けたあと、config.career.comebackWins の数だけ
+  // プロの試合に勝つまで。古い state には comebackLeft がないので 0 と読む
+  career.inComeback = function (st) {
+    return (st.career.comebackLeft || 0) > 0;
+  };
+
+  // 王座挑戦の抽選の確率（企画書「ランキング」）。再起戦のあいだは 0（抽選しない。M6 の T-604b）
   career.challengeChance = function (st) {
+    if (career.inComeback(st)) return 0;
+    return baseChallengeChance(st);
+  };
+
+  // 再起戦を見ない挑戦の声の確率。続けた場合の見込み（titleHopeChance）は、再起戦のあいだもこちらで測る
+  // （再起戦は1勝で明けるので、そのあいだだけ見込みが細いと言い切らない）
+  function baseChallengeChance(st) {
     const cfg = Dopa.config.career.ranking;
     const c = st.career;
     if (!c.ranked || c.title || c.nextFight) return 0;
@@ -140,7 +153,7 @@
     // ジムのマッチメイクの強さに、ジム内の序列（上位から優先的に組まれる。D-039）をかける
     const rate = Dopa.gym.matchmakingRate(st.gym.key, st.gym.rank);
     return Dopa.util.clamp(base * rate * Dopa.perk.matchmakingRate(st.perks), 0, 1);
-  };
+  }
 
   // 上の帯に出す「王座までの距離」（企画書 U9。確率の目安で言い、ラインと内部の点数は出さない）
   career.progress = function (st) {
@@ -213,7 +226,7 @@
       const need = Dopa.config.career.rankedEntry.evaluation;
       return Dopa.util.round(Dopa.util.logistic(career.evaluation(st) - need, Dopa.config.fight.logisticScale) * 0.3, 3);
     }
-    const challenge = career.challengeChance(st);
+    const challenge = baseChallengeChance(st);
     const titleKind = career.titleDef(c.targetTitle).fight;
     const kind = Dopa.fight.kind(titleKind);
     const wc = Dopa.weight.get(st.boxer.weightClass);
@@ -228,7 +241,8 @@
       rounds: kind.rounds,
       big: true,
     }).value;
-    const win = Dopa.util.logistic(own - (kind.opponent + wall + mode.opponentOffset), Dopa.config.fight.logisticScale);
+    // モードの補正は本番の試合と同じ口（Dopa.fight.modeOffset。M6 の T-604b）
+    const win = Dopa.util.logistic(own - (kind.opponent + wall + Dopa.fight.modeOffset(mode, titleKind)), Dopa.config.fight.logisticScale);
     return Dopa.util.round(Math.max(challenge, 0.01) * win, 3);
   };
 

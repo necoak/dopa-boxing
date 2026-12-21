@@ -65,13 +65,15 @@ function titledAtInjury(before, events) {
   return out;
 }
 
-// 2モード × シードで1回だけ回し、記録を集める（いくつものテストが読む）
+// 2モード × シードで1回だけ回し、記録を集める（いくつものテストが読む）。
+// シードは M6 の T-604b で 200 → 320 に増やした（相手を前の期に決めると乱数の並びが変わり、200 では王者の重い怪我が15件で
+// 下の「20件以上」に届かなかった。しきい値は変えず、数を増やした）
 let scanned = null;
 function scan() {
   if (scanned) return scanned;
   const s = { championInjuries: [], defenses: [], titledSteps: [], ends: [] };
   for (const mode of MODES) {
-    for (let seed = 1; seed <= 200; seed += 1) {
+    for (let seed = 1; seed <= 320; seed += 1) {
       let titledBout = false;
       const end = play(seed, mode, (before, action, out) => {
         const ev = out.events;

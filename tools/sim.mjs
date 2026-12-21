@@ -100,7 +100,11 @@ sets.veryEasy = run({ mode: 'veryEasy', seniorBonus: 0 }, N);
 sets.normal9 = run({ mode: 'normal', seniorBonus: 0.09 }, N);
 sets.veryEasy9 = run({ mode: 'veryEasy', seniorBonus: 0.09 }, N);
 // I10 の測り方（D-144 (4)）：先輩なし・返上して上へ・勧告は受ける（・必殺技あり。T-605 までは必殺技なしの参考）
+// 参考の行「再起戦を切ったときの I10」が同じシードで回せるように、始めのシードを控える（M6 の T-604b）
+const upSeed0 = {};
+upSeed0.normal = seedCursor;
 sets.normalUp = run({ mode: 'normal', seniorBonus: 0, policy: 'moveUp' }, N);
+upSeed0.veryEasy = seedCursor;
 sets.veryEasyUp = run({ mode: 'veryEasy', seniorBonus: 0, policy: 'moveUp' }, N);
 sets.moveUp = run({ mode: 'normal', seniorBonus: 0.09, policy: 'moveUp' }, N);
 // 'mixed'：若いうちは上の王座に挑み、年がいったら勇退する「ふつうの遊び方」。
@@ -289,21 +293,27 @@ check(
 // 従＝接待の全体12〜25%・通常2〜5%。釣り合い＝接待の山の試合力の5分位で世界の率が単調に増え、下位2つ（下位4割）は10%以下。
 // 測り方は先輩なし・返上して上へ・勧告は受ける・必殺技あり。必殺技は T-605 で入るので、それまでは必殺技なしの参考の値
 const allA = (r) => config.abilityKeys.every((k) => r.peakAbilities[k] >= 70);
-const veAllA = sets.veryEasyUp.filter(allA);
-const veAllAWorld = veAllA.length ? veAllA.filter((r) => r.worldTitle).length / veAllA.length : 0;
-const veWorld = stats.veryEasyUp.worldRate;
-const nWorld = stats.normalUp.worldRate;
-const byPower = sets.veryEasyUp.slice().sort((a, b) => a.peakPower - b.peakPower);
-const quint = [0, 1, 2, 3, 4].map((q) => {
-  const sel = byPower.slice(Math.floor((byPower.length * q) / 5), Math.floor((byPower.length * (q + 1)) / 5));
-  return sel.length ? sel.filter((r) => r.worldTitle).length / sel.length : 0;
-});
-const monotone = quint.every((v, i) => i === 0 || v >= quint[i - 1]);
-const lowTwo = quint[0] <= 0.1 && quint[1] <= 0.1;
+// I10 の数を、接待と通常の「返上して上へ」の集合から作る（参考の行の「再起戦を切ったとき」も同じ作り。M6 の T-604b）
+function i10Of(veRows, nRows) {
+  const veAllA = veRows.filter(allA);
+  const veAllAWorld = veAllA.length ? veAllA.filter((r) => r.worldTitle).length / veAllA.length : 0;
+  const veWorld = sim.stats(veRows).worldRate;
+  const nWorld = sim.stats(nRows).worldRate;
+  const byPower = veRows.slice().sort((a, b) => a.peakPower - b.peakPower);
+  const quint = [0, 1, 2, 3, 4].map((q) => {
+    const sel = byPower.slice(Math.floor((byPower.length * q) / 5), Math.floor((byPower.length * (q + 1)) / 5));
+    return sel.length ? sel.filter((r) => r.worldTitle).length / sel.length : 0;
+  });
+  const monotone = quint.every((v, i) => i === 0 || v >= quint[i - 1]);
+  const lowTwo = quint[0] <= 0.1 && quint[1] <= 0.1;
+  const text =
+    '接待オールA以上 ' + pct(veAllAWorld) + '（n=' + veAllA.length + '）/ 接待 ' + pct(veWorld) + ' / 通常 ' + pct(nWorld) +
+    ' / 5分位 ' + quint.map((v) => (v * 100).toFixed(0)).join('/') + '%（単調 ' + monotone + '、下位2つ10%以下 ' + lowTwo + '）';
+  return { veAllA, veAllAWorld, veWorld, nWorld, quint, monotone, lowTwo, text };
+}
+const { veAllA, veAllAWorld, veWorld, nWorld, monotone, lowTwo } = i10Of(sets.veryEasyUp, sets.normalUp);
 const i10Label = '世界王座：接待のオールA以上・全体・通常・山の試合力の5分位（必殺技なしの参考。必殺技ありは T-605）';
-const i10Actual =
-  '接待オールA以上 ' + pct(veAllAWorld) + '（n=' + veAllA.length + '）/ 接待 ' + pct(veWorld) + ' / 通常 ' + pct(nWorld) +
-  ' / 5分位 ' + quint.map((v) => (v * 100).toFixed(0)).join('/') + '%（単調 ' + monotone + '、下位2つ10%以下 ' + lowTwo + '）';
+const i10Actual = i10Of(sets.veryEasyUp, sets.normalUp).text;
 const i10Target = 'オールA以上35%以上、接待12〜25%、通常2〜5%、5分位が単調で下位2つ10%以下';
 if (veAllA.length >= 30) {
   check('I10', i10Label, veAllAWorld >= 0.35 && veWorld >= 0.12 && veWorld <= 0.25 && nWorld >= 0.02 && nWorld <= 0.05 && monotone && lowTwo, i10Actual, i10Target);
@@ -482,7 +492,19 @@ ref('KO勝ちの割合（勝ちの中。先輩なし）', MODE_KEYS.map((m) => D
   const ko = sel.reduce((a, r) => a + r.record.ko, 0);
   return s.label + ' ' + pct(w ? ko / w : 0);
 }).join('/')).join('、'));
-ref('再起戦を切ったときの I10', 'まだ測れない', 'T-604b で再起戦を入れる');
+// 再起戦を切ったとき（config.career.comebackWins 0。I10 と同じ集合を同じシードで回し直す。M6 の T-604b）
+{
+  const keep = config.career.comebackWins;
+  config.career.comebackWins = 0;
+  const off = {};
+  for (const m of MODE_KEYS) off[m] = sim.many({ n: N, seed0: upSeed0[m], mode: m, seniorBonus: 0, policy: 'moveUp' });
+  config.career.comebackWins = keep;
+  ref('再起戦を切ったときの I10（comebackWins 0。同じシード）', i10Of(off.veryEasy, off.normal).text, '入れたまま（comebackWins ' + keep + '）は I10 の行');
+  ref('国内以上／環太平洋以上／世界（返上して上へ・先輩なし・再起戦なし）', MODE_KEYS.map((m) => {
+    const st = sim.stats(off[m]);
+    return Dopa.save.modeLabel(m) + ' ' + pct(st.titleRate) + ' / ' + pct(st.pacificRate + st.worldRate) + ' / ' + pct(st.worldRate);
+  }).join('、'));
+}
 // M6 の T-604a：プロの試合の決着の割合（KO・TKO・判定・引き分け。先輩なし）と、試合の較正（試合力の差ごとの勝率と
 // logistic(差, logisticScale) のずれ。tests/engine/bout.test.js の較正のテストと同じ道具 tests/helpers/bout-calib.js）
 const FINISH = [['KO', ['koWin', 'koLoss']], ['TKO', ['tkoWin', 'tkoLoss']], ['判定', ['decisionWin', 'decisionLoss']], ['分', ['draw']]];

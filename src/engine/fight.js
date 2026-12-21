@@ -8,8 +8,10 @@
 
   const fight = {};
 
-  // 相手の名前（架空の造語の姓 + 名）
-  const OPP_FAMILY = ['大峰', '鷲尾', '鬼頭', '神代', '荒木田', '猪狩', '月影', '釘宮', '竜崎', '岩戸', '颯崎', '虎走', '雷見', '銀林', '牙城', '闘馬'];
+  // 相手の名前（架空の造語の姓 + 名）。M6 の T-604b（M5 の T-509 の1。D-080 (1)）で、既存の作品の登場人物や
+  // 実在の有名人の姓と強く結びつく4つを造語の姓に替えた（猪狩 → 鋼原、月影 → 朧谷、釘宮 → 迅堂、竜崎 → 砕山）。
+  // 並びと数は変えない（引く乱数は同じ）
+  const OPP_FAMILY = ['大峰', '鷲尾', '鬼頭', '神代', '荒木田', '鋼原', '朧谷', '迅堂', '砕山', '岩戸', '颯崎', '虎走', '雷見', '銀林', '牙城', '闘馬'];
   const OPP_GIVEN = ['豪', '鉄平', '京介', '直人', '烈', '尊', '将太', '英明', '徹', '駿', '仁', '克也', '昇', '良', '巌'];
 
   fight.kind = function (key) {
@@ -144,12 +146,23 @@
       value += ctx.shift.opponentBonus;
       parts.classShift = ctx.shift.opponentBonus;
     }
-    // モード（王座戦・防衛戦とランキング戦）
-    if (kind.big && ctx.mode.opponentOffset) {
-      value += ctx.mode.opponentOffset;
-      parts.mode = ctx.mode.opponentOffset;
+    // モード（試合の種類ごと。M6 の T-604b。docs/api.md 7節 M6-6）
+    const modeOff = fight.modeOffset(ctx.mode, ctx.kindKey);
+    if (modeOff) {
+      value += modeOff;
+      parts.mode = modeOff;
     }
     return { value, parts };
+  };
+
+  // モードの相手の補正（docs/api.md 7節 M6-6。M6 の T-604b）。mode はモードの定義（config.modes の行）かキー。
+  // config.modes[].opponentOffsetByKind の、その試合の種類の値（表にない種類は 0）。本番の試合（opponentBasePower）・
+  // 挑戦の声の見込み（Dopa.career.titleHopeChance）・勝率の目安（E1。Dopa.outlook.fightDiff）が同じこの口を使う
+  fight.modeOffset = function (mode, kindKey) {
+    const def = typeof mode === 'string' ? Dopa.util.find(Dopa.config.modes, Dopa.util.resolveMode(mode)) : mode;
+    const table = def && def.opponentOffsetByKind;
+    if (!table) return 0;
+    return table[kindKey] || 0;
   };
 
   // 相手の試合力（企画書「勝敗の決め方」2）＝ ゆらぎを除いた試合力 ＋ ゆらぎ

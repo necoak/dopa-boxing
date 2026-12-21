@@ -385,8 +385,12 @@ test('モードは通常と接待の2つで、接待ほど当たりやすく、�
   assert.strictEqual(m.veryEasy.growthRate, 0.8);
   // 素質の天井の補正（企画書3節・14節：通常 +2、接待 −4）。いちばん強い選手は通常で作れる
   assert.ok(m.normal.ceilingOffset > m.veryEasy.ceilingOffset);
-  // 相手は接待ほど弱く、怪我も少ない
-  assert.ok(m.normal.opponentOffset > m.veryEasy.opponentOffset);
+  // 相手は接待ほど弱く（試合の種類ごと。M6 の T-604b。一律の opponentOffset は消した）、怪我も少ない
+  for (const x of config.modes) assert.ok(!('opponentOffset' in x), x.key + ' に opponentOffset が残っている');
+  for (const k of ['rankingBout', 'titleDomestic', 'titlePacific', 'titleWorld', 'defense']) {
+    assert.strictEqual(m.normal.opponentOffsetByKind[k], 0, '通常の ' + k);
+    assert.ok(m.veryEasy.opponentOffsetByKind[k] < 0, '接待の ' + k);
+  }
   assert.ok(m.normal.injuryRate > m.veryEasy.injuryRate);
   // 接待は重傷が出ない（ユーザーの決定、2026-12-08。前の超接待のもの）
   assert.strictEqual(m.normal.severeInjury, true);

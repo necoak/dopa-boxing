@@ -149,9 +149,86 @@
     const events = [];
     const rng = Dopa.rng.create(st.rng);
     handle(st, action || {}, events, rng);
+    prepareNextBout(st, rng);
     st.rng = rng.save();
     return { state: st, events };
   };
+
+  // =========================================================================
+  // 次の期の試合を前の期の終わりに決める（docs/api.md 7節 M6-6。M6 の T-604b。D-144 (7)(12)）
+  // =========================================================================
+  // 相手を決める材料（試合の種類・階級・挑む王座・防衛回数・順位・ジム・序列・階級のずれ・モード、
+  // 前もって分かっている試合なしの理由）。これが前に決めたときと同じなら引き直さない
+  function nextBoutKey(st) {
+    const c = st.career;
+    const kindKey = Dopa.career.fightKindFor(st);
+    return JSON.stringify([
+      kindKey,
+      st.boxer.weightClass,
+      kindKey === 'defense' ? c.title : c.targetTitle,
+      c.defenses,
+      c.ranked ? c.rankPos : 0,
+      st.gym.key,
+      st.gym.rank,
+      st.boxer.shift || null,
+      st.mode,
+      knownNoFight(st),
+    ]);
+  }
+
+  // 期の始めより前に分かっている、プロの期の試合なしの理由（埋もれを除く。runTerm と buildCondition と同じ順）
+  function knownNoFight(st) {
+    const p = st.pending || {};
+    if (st.career.retake) return 'retake';
+    if (p.noFight) return 'injury';
+    if (p.handInjury) return 'hand';
+    return null;
+  }
+
+  // engine.apply の最後に1か所だけ呼ぶ。局面が term（スピンを待つ）でプロの期なら、材料が前と違えば（初めてなら）
+  // 本の乱数から種を1つ引き、その種から作る子の乱数で、埋もれの試合なし（序列が埋もれのとき。config.gymRank.buried.noFightRate）、
+  // 相手（名前・スタイル・ゆらぎ込みの試合力・能力の形）、試合の種を決めて state.nextBout に持つ。
+  // term で出せる操作（spin・quit）は材料を変えないので、1期に引くのは1回。スピンの試合はこの相手と種で回す。
+  // 局面が term でないとき・高校の期・試合なしが前もって分かっている期は引かない（高校とプロテストまでの乱数は今までと同じ）。
+  // 局面が term でなくなったら（スピンのあと・引退）消す
+  function prepareNextBout(st, rng) {
+    if (st.phase !== 'term' || !st.career || st.ending || st.career.classKey === 'highschool') {
+      delete st.nextBout;
+      return;
+    }
+    const key = nextBoutKey(st);
+    if (st.nextBout && st.nextBout.key === key) return;
+    if (knownNoFight(st)) {
+      st.nextBout = { key, seed: null, buried: false, opponent: null };
+      return;
+    }
+    const config = cfg();
+    const r = Dopa.rng.create(rng.int(config.fight.boutSeedRange));
+    if (st.gym.rank === 'buried' && r.chance(config.gymRank.buried.noFightRate)) {
+      st.nextBout = { key, seed: null, buried: true, opponent: null };
+      return;
+    }
+    const kindKey = Dopa.career.fightKindFor(st);
+    const kind = Dopa.fight.kind(kindKey);
+    const opp = Dopa.fight.makeOpponent(r, {
+      kindKey,
+      weightClass: st.boxer.weightClass,
+      titleKey: kindKey === 'defense' ? st.career.title : st.career.targetTitle,
+      defenses: st.career.defenses,
+      ranked: st.career.ranked,
+      rankPos: st.career.rankPos,
+      gymRank: st.gym.rank,
+      shift: st.boxer.shift,
+      mode: modeOf(st),
+    });
+    const abilities = Dopa.bout.opponentAbilities(r, opp.power, opp.style, kind.rounds);
+    st.nextBout = {
+      key,
+      seed: r.int(config.fight.boutSeedRange),
+      buried: false,
+      opponent: { name: opp.name, style: opp.style, power: opp.power, abilities },
+    };
+  }
 
   function reject(events, reason) {
     events.push({ type: 'rejected', reason });
@@ -509,6 +586,9 @@
   // =========================================================================
   function runTerm(st, events, rng) {
     const config = cfg();
+    // 次の期の試合は前の apply の最後に決めてある（prepareNextBout）。材料が同じなら何もしない。
+    // それより前に作った state（nextBout のない局面 term）でも回せるように、ここでも呼ぶ
+    prepareNextBout(st, rng);
     const mode = modeOf(st);
     const stage = Dopa.career.stageOf(st);
     const metricStage = Dopa.career.metricStageOf(st);
@@ -536,12 +616,13 @@
     st.zone = z.zone;
     if (z.event) events.push({ type: z.event, terms: st.zone.terms });
 
-    // 3. その期に試合があるか（計測の見せ方にも効くので、スロットの前に決める）
-    let noFightReason = null;
-    if (st.career.retake) noFightReason = 'retake';
-    else if (st.pending.noFight) noFightReason = 'injury';
-    else if (st.pending.handInjury) noFightReason = 'hand';
-    else if (st.gym.rank === 'buried' && rng.chance(config.gymRank.buried.noFightRate)) noFightReason = 'buried';
+    // 3. その期に試合があるか（計測の見せ方にも効くので、スロットの前に決める）。埋もれの試合なしは、
+    // 前の期の終わりに state.nextBout で決めてある（M6 の T-604b。docs/api.md 7節 M6-6）
+    let noFightReason = knownNoFight(st);
+    if (!noFightReason && st.nextBout && st.nextBout.buried) noFightReason = 'buried';
+    // 高校の期で序列が埋もれのときは、前と同じ所で埋もれの抽選を1回引いて捨てる（高校の期は試合なしにならず、
+    // 計測も序列が埋もれなので出さない。結果は使わないが、高校の期の乱数の進み方を T-604b の前と同じにするため）
+    if (!noFightReason && stage === 'highschool' && st.gym.rank === 'buried') rng.chance(config.gymRank.buried.noFightRate);
     const showMetric = !(st.gym.rank === 'buried' || noFightReason);
 
     // 4. 練習のスロット（リール7本）
@@ -689,6 +770,8 @@
   }
 
   function finishTermBookkeeping(st, nextPending, mode, events, rng, stopped) {
+    // この期の試合の相手と種は使い終えた。次の期の相手は、この apply の最後（局面が term なら）で決め直す（M6 の T-604b）
+    delete st.nextBout;
     st.history.terms.push({
       term: st.term,
       age: Dopa.career.ageOf(st.term),
@@ -799,17 +882,14 @@
     const isTitleFight = /^title/.test(kindKey);
     const titleAtStake = kindKey === 'defense' ? st.career.title : isTitleFight ? titleKeyOfFight(kindKey) : null;
 
-    const opponent = Dopa.fight.makeOpponent(rng, {
-      kindKey,
-      weightClass: st.boxer.weightClass,
-      titleKey: kindKey === 'defense' ? st.career.title : st.career.targetTitle,
-      defenses: st.career.defenses,
-      ranked: st.career.ranked,
-      rankPos: st.career.rankPos,
-      gymRank: st.gym.rank,
-      shift: st.boxer.shift,
-      mode,
-    });
+    // 相手は前の期の終わりに決めてある（state.nextBout。M6 の T-604b。docs/api.md 7節 M6-6）
+    const nb = st.nextBout;
+    const opponent = {
+      name: nb.opponent.name,
+      style: nb.opponent.style,
+      styleLabel: Dopa.boxer.style(nb.opponent.style).label,
+      power: nb.opponent.power,
+    };
     const own = Dopa.fight.ownPower({
       abilities: st.abilities,
       style: st.boxer.style,
@@ -840,10 +920,10 @@
     };
     events.push(started);
 
-    // 試合の中身（docs/api.md 7節 M6-5。M6 の T-604a）：本の乱数からは種を1回だけ引き、相手の能力の形と
-    // ラウンドの計算は、その種から作る子の乱数で回す（試合の値を変えても、本の乱数の進み方は変わらない）
-    const brng = Dopa.rng.create(rng.int(config.fight.boutSeedRange));
-    const oppAbilities = Dopa.bout.opponentAbilities(brng, opponent.power, opponent.style, kind.rounds);
+    // 試合の中身（docs/api.md 7節 M6-5・M6-6）：本の乱数からは引かない。前の期の終わりに1回だけ引いた種から作った
+    // 相手の能力の形と試合の種（state.nextBout）で回す（試合の値を変えても、本の乱数の進み方は変わらない）
+    const brng = Dopa.rng.create(nb.seed);
+    const oppAbilities = nb.opponent.abilities;
     const outcome = Dopa.bout.run(brng, {
       rounds: kind.rounds,
       weightClass: st.boxer.weightClass,
@@ -881,6 +961,8 @@
       c.lossStreak = 0;
       c.noWinTerms = 0;
       if (c.refusals > 0) c.winAfterRefusal = true;
+      // 再起戦（docs/api.md 7節 M6-6。M6 の T-604b）：プロの試合に勝つたびに1減らす
+      if (c.comebackLeft > 0) c.comebackLeft -= 1;
     } else if (outcome.lost) {
       c.record.l += 1;
       c.streak = 0;
@@ -958,6 +1040,9 @@
         runMilestone(st, events, rng, 'titleWin');
       } else {
         c.targetTitle = titleKey;
+        // 再起戦（docs/api.md 7節 M6-6。M6 の T-604b）：王座戦（挑戦）に負けたら、config.career.comebackWins の数だけ
+        // プロの試合に勝つまで挑戦の声の抽選をしない。引き分けは負けに数えない。0 なら切る（state に項目を作らない）
+        if (outcome.lost && config.career.comebackWins > 0) c.comebackLeft = config.career.comebackWins;
       }
     } else if (kindKey === 'defense') {
       // 引き分けも王座を守り、防衛1回に数える（T-501。PO の決定 D-135 (1)(b)）。前は `outcome.won` で、
@@ -1666,6 +1751,8 @@
     else if (st.career && st.career.classKey !== 'highschool') {
       if (p.noFight) noFight = 'injury';
       else if (p.handInjury) noFight = 'hand';
+      // 序列が埋もれで試合なしと前の期の終わりに決まった期（state.nextBout.buried。M6 の T-604b。docs/api.md 7節 M6-6）
+      else if (st.phase === 'term' && st.nextBout && st.nextBout.buried) noFight = 'buried';
     }
     const classChange = p.classChangeTerm ? { trainingRate: config.classShift.changeTrainingRate } : null;
     const transfer = p.transferTerm ? { trainingRate: config.gymTransfer.trainingRate } : null;

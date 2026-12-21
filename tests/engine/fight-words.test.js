@@ -152,8 +152,8 @@ test('E20：プロの8種類に opponentLabel（防衛戦は「指名挑戦者�
       ['a10', '10回戦', 58, 10, 1.5, false],
       ['rankingBout', 'ランキング戦', 65, 10, 1.6, true],
       ['titleDomestic', '国内王座戦', 74, 12, 2.0, true], // T-501 で 73 → 74（バランスの調整。PO の決定 D-135 (1)(d)）
-      ['titlePacific', '環太平洋王座戦', 92, 12, 2.0, true],
-      ['titleWorld', '世界王座戦', 114, 12, 2.0, true],
+      ['titlePacific', '環太平洋王座戦', 85, 12, 2.0, true], // M6 の T-604b で 92 → 85（D-144 (4)。主な設計 E）
+      ['titleWorld', '世界王座戦', 95, 12, 2.0, true], // M6 の T-604b で 114 → 95（D-144 (4)。主な設計 E）
       ['defense', '防衛戦', null, 12, 1.8, true],
     ]
   );

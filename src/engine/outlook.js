@@ -213,13 +213,17 @@
     if (condition && condition.noFight) return null;
     if (!isPro(st)) {
       const tour = config.amateur.tournaments[st.term % config.amateur.tournaments.length];
-      return { kind: 'amateur', label: tour.label, rounds: null, titleAtStake: null, stakes: [], big: false };
+      return { kind: 'amateur', label: tour.label, rounds: null, titleAtStake: null, stakes: [], big: false, opponent: null };
     }
     const kindKey = Dopa.career.fightKindFor(st);
     const kind = Dopa.fight.kind(kindKey);
     const titleAtStake = kindKey === 'defense' ? st.career.title : titleKeyOfFight(kindKey);
     const stakes = outlook.stakes(st, mode);
-    return { kind: kindKey, label: kind.label, rounds: kind.rounds, titleAtStake, stakes, big: outlook.isBig(stakes) };
+    // 相手（docs/api.md 7節 M6-6。M6 の T-604b）：前の期の終わりに決めた state.nextBout の相手。次の fightStarted の
+    // opponent の name・style と同じ。相手がまだ決まっていない state（apply を通っていないもの）では null
+    const nb = st.nextBout && st.nextBout.opponent;
+    const opponent = nb ? { name: nb.name, style: nb.style, styleLabel: Dopa.boxer.style(nb.style).label } : null;
+    return { kind: kindKey, label: kind.label, rounds: kind.rounds, titleAtStake, stakes, big: outlook.isBig(stakes), opponent };
   };
 
   // =========================================================================
