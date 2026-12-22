@@ -423,20 +423,36 @@ test('(4) 必殺技：発動は自分だけ（相手は持たない）。その�
 
 // 企画書10.5節：超タフネス「立って体力を戻し」・不死鳥「KO 負けになる所で立ち上がる」（技の説明文も「KO・TKO で負けになる所で、
 // 一度だけ立ち上がり」）。技の名前を出したラウンドで、そのまま KO・TKO 負けにならないこと。
-// 回20 の差し戻し（T-605）：3つ目のダウンで不死鳥が出て、そのラウンドで TKO 負けになる（3ダウンの TKO が技より後に決まる）。
-// 再現：node でシード 3001〜3180 の通しプレイ（下の collect）。直ったら todo を外す（qa）
-test('(4) 立ち直りの技（超タフネス・不死鳥）が出たラウンドで、そのまま KO・TKO 負けにならない', { todo: '回20 の差し戻し（T-605）：3つ目のダウンで不死鳥が出て、同じラウンドで TKO 負け' }, () => {
-  let fired = 0;
+// 回20 の差し戻し（T-605）は回20b で直った（D-159 (1)：3度目のダウンでは超タフネス・不死鳥を出さない）。回21 の qa が todo を外し、
+// 3度目のダウンの行で2つの技が出ないことも、イベントだけから数えて見る（企画書8節 4「1試合のダウンが3つになるか」で TKO）
+test('(4) 立ち直りの技（超タフネス・不死鳥）が出たラウンドで、そのまま KO・TKO 負けにならない。3度目のダウンの行では出ない（D-159）', () => {
+  assert.strictEqual(B.down.tkoDowns, 3, '企画書8節：ダウン3つで TKO');
+  const RISE = ['superTough', 'phoenix'];
+  const fired = { superTough: 0, phoenix: 0 };
   const stopped = [];
+  const onThird = [];
+  let third = 0;
+  let holderThird = 0;
   for (const b of collect().bouts) {
+    let downs = 0;
     b.rows.forEach((r, i) => {
-      if (!r.happenings.some((h) => h.key === 'skill' && h.side === 'own' && (h.skill === 'superTough' || h.skill === 'phoenix'))) return;
-      fired += 1;
+      downs += r.own.down;
+      const used = r.happenings.filter((h) => h.key === 'skill' && h.side === 'own' && RISE.includes(h.skill));
+      if (r.own.down > 0 && downs >= 3) {
+        third += 1;
+        if (b.skillsBefore.some((k) => RISE.includes(k))) holderThird += 1;
+        if (used.length) onThird.push(b.where + ' ' + r.round + 'R ' + used.map((h) => h.skill).join(','));
+      }
+      if (!used.length) return;
+      used.forEach((h) => (fired[h.skill] += 1));
       if (i === b.rows.length - 1 && (b.result.result === 'koLoss' || b.result.result === 'tkoLoss')) stopped.push(b.where + ' ' + r.round + 'R ' + b.result.result);
     });
   }
-  assert.ok(fired > 20, '立ち直りの技の発動が少ない: ' + fired);
-  assert.strictEqual(stopped.length, 0, '立ち直りの技が出たラウンドで負けた: ' + stopped.length + '/' + fired + ' 例 ' + stopped.slice(0, 3).join(' / '));
+  assert.ok(fired.superTough > 20 && fired.phoenix > 0, '立ち直りの技の発動が少ない: ' + JSON.stringify(fired));
+  assert.ok(third > 20 && holderThird > 0, '3度目のダウンの行が少ない（空振り）: ' + third + ' / 技を持つ選手 ' + holderThird);
+  assert.strictEqual(stopped.length, 0, '立ち直りの技が出たラウンドで負けた: ' + stopped.length + ' 例 ' + stopped.slice(0, 3).join(' / '));
+  assert.strictEqual(onThird.length, 0, '3度目のダウンの行で立ち直りの技が出た: ' + onThird.length + ' 例 ' + onThird.slice(0, 3).join(' / '));
+  if (process.env.QA_PRINT) console.log(JSON.stringify({ fired, third, holderThird }));
 });
 
 test('(4) happenings：down は側がダウンを奪われたラウンドにだけ。並びは down → skill → gassed で、同じ種類は自分が先', () => {
