@@ -352,7 +352,111 @@
     if (over()) lad.setAttribute('data-ladder-short', '2');
   }
 
+  // ---- 対戦カード（T-610。docs/api.md 7節 E43・E44。企画書8節「試合の前の対戦カード」。D-142 (6)(7)。T-611 も使う）----
+  //   matchCard(card, opts) -> section.mc
+  //     card：fightStarted.card か view.nextFight.card（{ own: { power, bars }, opponent: { power, bars }, odds, commentary, before? }）
+  //     opts.own・opts.opponent：{ name, styleLabel, role }（名前・スタイル・呼び方。own を省くと相手の側だけ）
+  //     opts.before：練習の前の下馬評（fightStarted.card.before）。比が違えば「6:4 → 7:3」と動きを見せる
+  //     opts.bars：攻・守・体の3本の棒を描くか（既定 true）。opts.commentary：解説の一言を描くか（既定 true）
+  //     opts.dark：暗い幕の上に置く見た目（試合の画面の段 card・stakes の重ね）。opts.class：足すクラス
+  //   値はイベントのまま並べるだけ（戦力・棒・下馬評を計算し直さない。K5）。下馬評の色は odds.key（strengthBands のキー）で CSS が分ける。
+  //   目印：data-match-card（odds.key）・data-mc-side（own・opponent）・data-mc-name・data-mc-style・data-opponent（相手の側。
+  //   その中に data-opponent-role・data-opponent-name・data-opponent-style）・data-power（own・opponent）・data-mc-bars・data-bar（キー）・
+  //   data-bar-own・data-bar-opp・data-mc-odds（odds.key）・data-odds-before・data-odds-text・data-odds-label（data-strength も）・
+  //   data-mc-comment（commentary.key）。見た目は src/styles/parts.css の .mc-*
+  //   画面が持つ言葉（回17b で config に移す）：「戦力」「下馬評」「解説」「VS」と棒の名前「攻」「守」「体」
+  const MC_WORDS = { power: '戦力', odds: '下馬評', comment: '解説', vs: 'VS', bars: { attack: '攻', defense: '守', body: '体' } };
+  const MC_BARS = ['attack', 'defense', 'body'];
+
+  function mcSide(side, who, cls) {
+    const w = who || {};
+    const children = [];
+    const isOpp = side === 'opponent';
+    if (w.role) children.push(label(w.role, Object.assign({ class: 'mc-role', 'data-nowrap': '' }, isOpp ? { 'data-opponent-role': '' } : {})));
+    children.push(el('span', Object.assign({ class: 'mc-name', 'data-mc-name': side, 'data-name': '', 'data-nowrap': '', text: w.name || '' }, isOpp ? { 'data-opponent-name': '' } : {})));
+    children.push(el('span', Object.assign({ class: 'mc-style', 'data-mc-style': side, 'data-nowrap': '', text: w.styleLabel || '' }, isOpp ? { 'data-opponent-style': '' } : {})));
+    const attrs = { class: 'mc-side ' + cls, 'data-mc-side': side };
+    if (isOpp) attrs['data-opponent'] = '';
+    return el('div', attrs, children);
+  }
+
+  function mcPower(side, value) {
+    return el('div', { class: 'mc-power mc-power-' + side }, [
+      label(MC_WORDS.power, { class: 'mc-power-name', 'data-nowrap': '' }),
+      el('span', { class: 'mc-power-num', 'data-power': side, 'data-nowrap': '', text: String(value) }),
+    ]);
+  }
+
+  function matchCard(card, opts) {
+    const o = opts || {};
+    const c = card || {};
+    const own = c.own || {};
+    const opp = c.opponent || {};
+    const odds = c.odds || {};
+    const withOwn = !!o.own;
+    const children = [];
+    // 名前とスタイル（自分 VS 相手）
+    const sides = [];
+    if (withOwn) sides.push(mcSide('own', o.own, 'mc-own'));
+    // 真ん中の列：「VS」と、その下に下馬評の名前（下馬評の札は次の行のまん中。行を1つ減らすため名前だけ上の行に置く）
+    sides.push(
+      el('div', { class: 'mc-center' }, [
+        el('span', { class: 'mc-vs', 'aria-hidden': 'true', 'data-nowrap': '', text: MC_WORDS.vs }),
+        label(MC_WORDS.odds, { class: 'mc-odds-name', 'data-nowrap': '' }),
+      ])
+    );
+    sides.push(mcSide('opponent', o.opponent, 'mc-opp'));
+    children.push(el('div', { class: 'mc-sides' }, sides));
+    // 戦力と下馬評（自分の戦力｜下馬評の札｜相手の戦力）
+    const before = o.before && o.before.text && o.before.text !== odds.text ? o.before : null;
+    const oddsParts = [];
+    const chip = [];
+    if (before) {
+      chip.push(el('span', { class: 'mc-odds-before', 'data-odds-before': before.key || '', 'data-nowrap': '', text: before.text }));
+      chip.push(el('span', { class: 'mc-odds-arrow', 'aria-hidden': 'true', text: '→' }));
+    }
+    chip.push(el('span', { class: 'mc-odds-text', 'data-odds-text': '', 'data-nowrap': '', text: odds.text || '' }));
+    chip.push(el('span', { class: 'mc-odds-label', 'data-odds-label': '', 'data-strength': '', 'data-nowrap': '', text: odds.label || '' }));
+    oddsParts.push(el('span', { class: 'mc-odds-chip mc-odds-' + (odds.key || 'even'), 'data-nowrap': '' }, chip));
+    const mid = el('div', { class: 'mc-odds', 'data-mc-odds': odds.key || '' }, oddsParts);
+    const powerRow = [];
+    if (withOwn) powerRow.push(mcPower('own', own.power));
+    powerRow.push(mid, mcPower('opponent', opp.power));
+    children.push(el('div', { class: 'mc-mid' + (withOwn ? '' : ' mc-mid-opp') }, powerRow));
+    // 攻・守・体の3本の棒（自分の棒は右から左へ、相手の棒は左から右へ伸びる。値は 0〜100 の整数。E43）
+    if (o.bars !== false && withOwn) {
+      const ob = own.bars || {};
+      const pb = opp.bars || {};
+      children.push(
+        el(
+          'div',
+          { class: 'mc-bars', 'data-mc-bars': '' },
+          MC_BARS.map((k) =>
+            el('div', { class: 'mc-bar', 'data-bar': k }, [
+              el('span', { class: 'mc-bar-num', 'data-bar-own': String(ob[k]), 'data-nowrap': '', text: String(ob[k]) }),
+              el('span', { class: 'mc-track mc-track-own', 'aria-hidden': 'true' }, [el('span', { class: 'mc-fill', style: '--v: ' + ob[k] + '%' })]),
+              label(MC_WORDS.bars[k], { class: 'mc-bar-name', 'data-nowrap': '' }),
+              el('span', { class: 'mc-track mc-track-opp', 'aria-hidden': 'true' }, [el('span', { class: 'mc-fill', style: '--v: ' + pb[k] + '%' })]),
+              el('span', { class: 'mc-bar-num', 'data-bar-opp': String(pb[k]), 'data-nowrap': '', text: String(pb[k]) }),
+            ])
+          )
+        )
+      );
+    }
+    // 解説の一言（commentary.text。読点・句点のあとで折る）
+    if (o.commentary !== false && c.commentary && c.commentary.text) {
+      children.push(
+        el('div', { class: 'mc-comment', 'data-mc-comment': c.commentary.key || '' }, [
+          label(MC_WORDS.comment, { class: 'mc-comment-tag', 'data-nowrap': '' }),
+          phrases(c.commentary.text, { class: 'mc-comment-text' }),
+        ])
+      );
+    }
+    return el('section', { class: 'mc' + (o.dark ? ' mc-dark' : '') + (o.class ? ' ' + o.class : ''), 'data-match-card': odds.key || '' }, children);
+  }
+
   ui.parts = {
+    matchCard: matchCard,
     el: el,
     label: label,
     backButton: backButton,

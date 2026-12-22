@@ -312,3 +312,109 @@
   .gl-left { font-size: var(--fs-body); padding: 1px 8px; }
   .gl-ladder { display: flex; }
 }
+
+/* 対戦カード（T-610。parts.matchCard。試合の画面と、T-611 の練習の「次の試合」）。上から、名前とスタイル（自分 VS 相手）、
+   戦力と下馬評（自分の戦力｜下馬評｜相手の戦力）、攻・守・体の3本の棒（自分は右から左、相手は左から右へ伸びる）、解説の一言。
+   自分は赤コーナー、相手は青コーナーの色。下馬評の色は odds.key（strengthBands のキー）：圧倒的に有利＝緑、有利＝薄い緑、
+   互角＝灰、不利＝橙、圧倒的に不利＝赤。.mc-dark は暗い幕の上（試合の画面の段 card・stakes の重ね） */
+.mc {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 8px 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+.mc-sides { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 6px; }
+.mc-side { display: flex; flex-direction: column; min-width: 0; }
+.mc-own { align-items: flex-start; }
+.mc-opp { align-items: flex-end; text-align: right; }
+.mc-role { color: var(--blue); font-size: var(--fs-label); font-weight: 800; line-height: 1.3; white-space: nowrap; }
+.mc-name { font-size: 17px; font-weight: 900; line-height: 1.25; white-space: nowrap; }
+.mc-own .mc-name { color: #8f1f35; }
+.mc-opp .mc-name { color: #174a85; }
+.mc-style { color: var(--ink-weak); font-size: var(--fs-min); font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.mc-center { display: flex; flex-direction: column; align-items: center; align-self: end; }
+.mc-vs { color: var(--ink-weak); font-size: 15px; font-style: italic; font-weight: 900; letter-spacing: 0.06em; white-space: nowrap; }
+.mc-mid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.mc-mid-opp { grid-template-columns: minmax(0, 1fr) auto; }
+.mc-power { display: flex; align-items: baseline; gap: 3px; }
+.mc-power-opponent { flex-direction: row-reverse; }
+.mc-power-name { color: var(--ink-weak); font-size: var(--fs-label); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.mc-power-num { font-size: 24px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mc-power-own .mc-power-num { color: #8f1f35; }
+.mc-power-opponent .mc-power-num { color: #174a85; }
+.mc-odds { display: flex; justify-content: center; min-width: 0; }
+.mc-odds-name { color: var(--ink-weak); font-size: var(--fs-label); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+@media (max-width: 340px) {
+  .mc-name { font-size: 15px; }
+  .mc-power-num { font-size: 21px; }
+  .mc-odds-chip { gap: 4px; padding: 1px 8px; }
+}
+.mc-odds-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-weight: 900;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.mc-odds-text { font-size: 18px; font-variant-numeric: tabular-nums; }
+.mc-odds-label { font-size: 14px; }
+.mc-odds-before { font-size: var(--fs-label); font-weight: 800; opacity: 0.85; text-decoration: line-through; text-decoration-thickness: 1px; }
+.mc-odds-arrow { font-size: var(--fs-label); }
+.mc-odds-clear { background: #1d7a4b; color: #ffffff; }
+.mc-odds-favored { background: #d6efdf; color: #175a38; }
+.mc-odds-even { background: #e6e9ee; color: #333d49; }
+.mc-odds-tough { background: #fde3c8; color: #7f4306; }
+.mc-odds-wall { background: #b02a43; color: #ffffff; }
+.mc-bars { display: flex; flex-direction: column; gap: 1px; }
+.mc-bar {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) 4.6em minmax(0, 1fr) 2em;
+  align-items: center;
+  gap: 4px;
+}
+.mc-bar-num { font-size: var(--fs-min); font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mc-bar-num[data-bar-own] { text-align: right; }
+.mc-bar-name { color: var(--ink-weak); font-size: var(--fs-label); font-weight: 800; line-height: 1.3; text-align: center; white-space: nowrap; }
+.mc-track { display: flex; height: 7px; border-radius: 4px; background: #e3e8ee; overflow: hidden; }
+.mc-track-own { justify-content: flex-end; }
+.mc-fill { display: block; width: var(--v, 0%); height: 100%; border-radius: 4px; }
+.mc-track-own .mc-fill { background: #c0304a; }
+.mc-track-opp .mc-fill { background: #1f5fa8; }
+.mc-comment { display: flex; align-items: flex-start; gap: 6px; padding-top: 2px; border-top: 1px dashed var(--line); }
+.mc-comment-tag {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #1b2430;
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.mc-comment-text { font-size: var(--fs-label); font-weight: 700; line-height: 1.45; }
+
+/* 暗い幕の上（試合の画面の段 card・stakes の重ね） */
+.mc-dark { border-color: rgba(255, 255, 255, 0.28); background: rgba(10, 14, 22, 0.55); color: #ffffff; }
+.mc-dark .mc-role { color: #ffd36b; }
+.mc-dark .mc-own .mc-name,
+.mc-dark .mc-power-own .mc-power-num { color: #ffb3c0; }
+.mc-dark .mc-opp .mc-name,
+.mc-dark .mc-power-opponent .mc-power-num { color: #a9cdf5; }
+.mc-dark .mc-style,
+.mc-dark .mc-power-name,
+.mc-dark .mc-odds-name,
+.mc-dark .mc-bar-name,
+.mc-dark .mc-vs { color: #d7dde6; }
+.mc-dark .mc-track { background: rgba(255, 255, 255, 0.16); }
+.mc-dark .mc-track-own .mc-fill { background: #ef5f7a; }
+.mc-dark .mc-track-opp .mc-fill { background: #5a9be6; }
+.mc-dark .mc-comment { border-top-color: rgba(255, 255, 255, 0.28); }
+.mc-dark .mc-comment-tag { background: #ffd36b; color: #2a1d02; }

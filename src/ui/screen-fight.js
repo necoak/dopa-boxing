@@ -224,9 +224,12 @@
     const big = (outlook.bigStakes || []).slice();
     const risk = mustWin(started);
     const parts = [];
-    if (risk) parts.push(el('span', { class: 'fi-pinch-tag', 'data-pinch-tag': '', 'data-nowrap': '', text: outlook.pinchLabel || '' }));
     for (const s of stakes) {
-      parts.push(el('span', { class: 'fi-stake fi-stake-' + s.key + (big.indexOf(s.key) >= 0 ? ' fi-stake-big' : ''), 'data-stake': s.key, 'data-nowrap': '', text: s.label || '' }));
+      const item = el('span', { class: 'fi-stake fi-stake-' + s.key + (big.indexOf(s.key) >= 0 ? ' fi-stake-big' : ''), 'data-stake': s.key, 'data-nowrap': '', text: s.label || '' });
+      // T-610（宿題 qa の (d)）：ピンチの札は「負けると引退勧告のおそれ」の行（adviceRisk）の前に付け、札と行を1つの折れない組にする
+      if (s.key === 'adviceRisk') {
+        parts.push(el('span', { class: 'fi-stake-group', 'data-stake-group': s.key, 'data-nowrap': '' }, [el('span', { class: 'fi-pinch-tag', 'data-pinch-tag': '', 'data-nowrap': '', text: outlook.pinchLabel || '' }), item]));
+      } else parts.push(item);
     }
     const attrs = { class: 'fi-stakes' + (risk ? ' fi-stakes-risk' : '') + (isBig(started) ? ' fi-stakes-bigfight' : ''), 'data-stakes': '' };
     if (risk) attrs['data-must-win'] = '';
@@ -252,47 +255,181 @@
     return { result: got.length ? 'win' : 'loss', got: got, missed: missed };
   }
 
-  // 相手（プロだけ）：呼び方（config.fight.kinds の試合の種類の行の opponentLabel）・名前・スタイル・強さの言い方
-  function opponent(config, started) {
-    const el = ui.parts.el;
-    const label = ui.parts.label;
-    const o = started.opponent;
+  // ---- T-610：対戦カード・ゲージ・ラウンドの行（docs/api.md 7節 M6-5・M6-7・E44。企画書8節「試合の前の対戦カード」「試合の演出」）----
+  // 画面が持つ言葉（回17b で config に移す）：ラウンドの印「取った」「取られた」「五分」、起きたこと「ダウン」「相手ダウン」
+  // 「スタミナ切れ」「相手スタミナ切れ」、ゲージの名前「体力」「スタミナ」「メンタル」、カットインの札「必殺技」
+  const WORDS = {
+    marks: { own: '取った', opponent: '取られた', even: '五分' },
+    happen: { down: { own: 'ダウン', opponent: '相手ダウン' }, gassed: { own: 'スタミナ切れ', opponent: '相手スタミナ切れ' } },
+    gauges: { hp: '体力', stamina: 'スタミナ', mental: 'メンタル' },
+    skill: '必殺技',
+  };
+  const GAUGES = ['hp', 'stamina', 'mental'];
+
+  // 相手の呼び方（config.fight.kinds の試合の種類の行の opponentLabel。E20）
+  function roleOf(config, started) {
     const kind = findKey(config.fight.kinds, started.kind);
-    const role = (kind && kind.opponentLabel) || '';
-    return el('div', { class: 'fi-opp', 'data-opponent': '' }, [
-      label(role, { class: 'fi-opp-role', 'data-opponent-role': '', 'data-nowrap': '' }),
-      el('span', { class: 'fi-opp-name', 'data-opponent-name': '', 'data-nowrap': '', text: o.name || '' }),
-      el('span', { class: 'fi-opp-style', 'data-opponent-style': '', 'data-nowrap': '', text: o.styleLabel || '' }),
-      el('span', { class: 'fi-opp-strength', 'data-strength': '', 'data-nowrap': '', text: o.strength || '' }),
-    ]);
+    return (kind && kind.opponentLabel) || '';
   }
 
-  // ラウンドの行（プロだけ）：R・手数・被弾・ダウン
-  function rounds(events) {
+  // 対戦カード（parts.matchCard）。自分は view.boxer の名前とスタイル、相手は fightStarted.opponent。値は fightStarted.card（E44）。
+  // 練習の前の下馬評（card.before）と比が違えば「6:4 → 7:3」。opts は parts.matchCard へそのまま（dark・class・bars・commentary）
+  function card(view, config, started, opts) {
+    const o = started.opponent || {};
+    const boxer = view.boxer || {};
+    return ui.parts.matchCard(
+      started.card,
+      Object.assign(
+        {
+          own: { name: boxer.name || '', styleLabel: boxer.styleLabel || '' },
+          opponent: { name: o.name || '', styleLabel: o.styleLabel || '', role: roleOf(config, started) },
+          before: started.card && started.card.before,
+        },
+        opts || {}
+      )
+    );
+  }
+
+  // 必殺技の行（config.skills。M6-7）と系統の言い方（config.skillLines）
+  function skillRow(config, key) {
+    return findKey(config.skills, key);
+  }
+  function lineLabel(config, line) {
+    const row = findKey(config.skillLines, line);
+    return (row && row.label) || '';
+  }
+
+  // ゲージの低い印（見た目だけ。しきい値は config：体力はメンタルが下がり始める fight.bout.mental.lowHp、スタミナは
+  // スタミナ切れの fight.bout.gassedBelow）
+  function lowOf(config, key, value) {
+    const bout = (config.fight && config.fight.bout) || {};
+    if (key === 'hp') return value <= ((bout.mental && bout.mental.lowHp) || 0);
+    if (key === 'stamina') return value < (bout.gassedBelow || 0);
+    return false;
+  }
+
+  // 両者の体力・スタミナ・メンタルのゲージ（真ん中に名前、左に自分〔右から左へ伸びる〕、右に相手）。
+  // set(values, step) で値を入れ替える（values は fightStarted.gauges か fightRound の own・opponent。step は出たラウンドの数）
+  function gauges(config) {
     const el = ui.parts.el;
     const label = ui.parts.label;
+    const cells = {};
+    const rows = GAUGES.map((key) => {
+      const c = {
+        ownNum: el('span', { class: 'fi-gauge-num', 'data-gauge-own': '', 'data-nowrap': '' }),
+        ownFill: el('span', { class: 'fi-gauge-fill' }),
+        oppFill: el('span', { class: 'fi-gauge-fill' }),
+        oppNum: el('span', { class: 'fi-gauge-num', 'data-gauge-opp': '', 'data-nowrap': '' }),
+      };
+      cells[key] = c;
+      c.row = el('div', { class: 'fi-gauge fi-gauge-' + key, 'data-gauge': key }, [
+        c.ownNum,
+        el('span', { class: 'fi-gauge-track fi-gauge-track-own', 'aria-hidden': 'true' }, [c.ownFill]),
+        label(WORDS.gauges[key], { class: 'fi-gauge-name', 'data-nowrap': '' }),
+        el('span', { class: 'fi-gauge-track fi-gauge-track-opp', 'aria-hidden': 'true' }, [c.oppFill]),
+        c.oppNum,
+      ]);
+      return c.row;
+    });
+    const node = el('section', { class: 'fi-gauges', 'data-gauges': '' }, rows);
+    function set(values, step) {
+      const v = values || {};
+      const own = v.own || {};
+      const opp = v.opponent || {};
+      for (const key of GAUGES) {
+        const c = cells[key];
+        const a = Number(own[key]) || 0;
+        const b = Number(opp[key]) || 0;
+        c.ownNum.textContent = String(a);
+        c.oppNum.textContent = String(b);
+        c.ownFill.setAttribute('style', '--v: ' + a + '%');
+        c.oppFill.setAttribute('style', '--v: ' + b + '%');
+        if (lowOf(config, key, a)) c.ownNum.setAttribute('data-low', '');
+        else c.ownNum.removeAttribute('data-low');
+        if (lowOf(config, key, b)) c.oppNum.setAttribute('data-low', '');
+        else c.oppNum.removeAttribute('data-low');
+        c.row.setAttribute('data-own', String(a));
+        c.row.setAttribute('data-opp', String(b));
+      }
+      node.setAttribute('data-gauge-step', String(step || 0));
+    }
+    return { node: node, set: set };
+  }
+
+  // ラウンドの行に出す起きたこと：先頭（happenings の先頭）から並べ、ダウンは両者とも、必殺技は最初の1つ、スタミナ切れは
+  // ほかに何もないときだけ（先頭は必ず入る。並びはエンジンの happeningOrder のまま。画面で並べ替えない）
+  function shownHappenings(r) {
+    const list = r.happenings || [];
+    const out = [];
+    let skill = false;
+    for (const h of list) {
+      if (h.key === 'down') out.push(h);
+      else if (h.key === 'skill' && !skill) {
+        out.push(h);
+        skill = true;
+      }
+    }
+    if (!out.length && list.length) out.push(list[0]);
+    return out;
+  }
+
+  // ラウンドの行（プロだけ）：R・印（winner：取った・取られた・五分）・起きたこと（ダウン・必殺技・スタミナ切れ）。採点は出さない。
+  // 目印：data-round・data-winner・data-own-down・data-opp-down（その側のダウンの数）・data-happen（キー）・data-side・data-skill
+  function rounds(config, events) {
+    const el = ui.parts.el;
     const rows = eventsOf(events, 'fightRound');
-    const headRow = el('div', { class: 'fi-row fi-row-head' }, [
-      label('R', { class: 'fi-cell fi-cell-r', 'data-nowrap': '' }),
-      label('手数', { class: 'fi-cell', 'data-nowrap': '' }),
-      label('被弾', { class: 'fi-cell', 'data-nowrap': '' }),
-      label('ダウン', { class: 'fi-cell fi-cell-down', 'data-nowrap': '' }),
-    ]);
     const body = rows.map((r) => {
       const own = r.own || {};
       const opp = r.opponent || {};
-      const downs = [];
-      if (opp.down) downs.push(el('span', { class: 'fi-down fi-down-opp', 'data-down': 'opponent', 'data-nowrap': '', text: '相手' }));
-      if (own.down) downs.push(el('span', { class: 'fi-down fi-down-own', 'data-down': 'own', 'data-nowrap': '', text: '自分' }));
-      return el('div', { class: 'fi-row', 'data-round': String(r.round) }, [
-        el('span', { class: 'fi-cell fi-cell-r', 'data-nowrap': '', text: String(r.round) }),
-        el('span', { class: 'fi-cell', 'data-punches': '', 'data-nowrap': '', text: String(own.punches) }),
-        el('span', { class: 'fi-cell', 'data-taken': '', 'data-nowrap': '', text: String(opp.landed) }),
-        el('span', { class: 'fi-cell fi-cell-down', 'data-nowrap': '' }, downs),
+      const winner = r.winner || 'even';
+      const chips = shownHappenings(r).map((h) => {
+        const side = h.side || 'own';
+        if (h.key === 'skill') {
+          const sk = skillRow(config, h.skill) || {};
+          return el('span', { class: 'fi-happen fi-happen-skill fi-line-' + (sk.line || ''), 'data-happen': 'skill', 'data-side': side, 'data-skill': h.skill || '', 'data-nowrap': '', text: sk.label || '' });
+        }
+        const words = WORDS.happen[h.key] || {};
+        return el('span', { class: 'fi-happen fi-happen-' + h.key + ' fi-happen-' + side, 'data-happen': h.key, 'data-side': side, 'data-nowrap': '', text: words[side] || '' });
+      });
+      const attrs = { class: 'fi-row fi-row-' + winner, 'data-round': String(r.round), 'data-winner': winner };
+      if (own.down) attrs['data-own-down'] = String(own.down);
+      if (opp.down) attrs['data-opp-down'] = String(opp.down);
+      return el('div', attrs, [
+        el('span', { class: 'fi-row-r', 'data-nowrap': '', text: r.round + 'R' }),
+        el('span', { class: 'fi-mark fi-mark-' + winner, 'data-mark': winner, 'data-nowrap': '', text: WORDS.marks[winner] || '' }),
+        el('span', { class: 'fi-happens' }, chips),
       ]);
     });
-    // --fi-rows（T-514）：表の行の数（見出しの行を含む）。高さ 700 以上で、残りの高さに合わせて行を広げる上限に使う（CSS）
-    return el('section', { class: 'fi-rounds' + (rows.length > 10 ? ' fi-rounds-long' : ''), 'data-round-rows': String(rows.length), style: '--fi-rows: ' + (rows.length + 1) }, [headRow].concat(body));
+    // --fi-rows（T-514）：表の行の数。高さ 700 以上で、残りの高さに合わせて行を広げる上限に使う（CSS）
+    return el('section', { class: 'fi-rounds' + (rows.length > 10 ? ' fi-rounds-long' : ''), 'data-round-rows': String(rows.length), style: '--fi-rows: ' + rows.length }, body);
+  }
+
+  // 自分の必殺技が出たラウンド（1から数えた行の番号 → 出た技のキーの並び）。カットインの段 skill に使う
+  function skillRounds(events) {
+    const out = {};
+    eventsOf(events, 'fightRound').forEach((r, i) => {
+      const keys = (r.happenings || []).filter((h) => h.key === 'skill' && h.side === 'own').map((h) => h.skill);
+      if (keys.length) out[i + 1] = keys;
+    });
+    return out;
+  }
+
+  // 必殺技のカットイン（段 skill の重ね。data-fx-scene="skill"）：「必殺技」の札、技の名前を大きく、系統の言い方。
+  // 1つのラウンドに2つ出たら名前を並べる。重ねは段のあいだだけ画面の入れ物に足す（position:absolute。F3）
+  function cutin(config, keys) {
+    const el = ui.parts.el;
+    const first = skillRow(config, keys[0]) || {};
+    const names = keys.map((k) => {
+      const sk = skillRow(config, k) || {};
+      return el('span', { class: 'fi-cutin-name', 'data-cutin-name': k, 'data-nowrap': '', text: sk.label || '' });
+    });
+    return el('div', { class: 'fi-cutin fi-line-' + (first.line || ''), 'data-fx-scene': 'skill', 'data-cutin-skill': keys.join(' ') }, [
+      el('span', { class: 'fi-cutin-band', 'aria-hidden': 'true' }),
+      el('span', { class: 'fi-cutin-tag', 'data-nowrap': '' }, [
+        el('span', { 'data-nowrap': '', text: WORDS.skill }),
+        el('span', { class: 'fi-cutin-line', 'data-nowrap': '', text: lineLabel(config, first.line) }),
+      ]),
+    ].concat(names));
   }
 
   // アマの結果の段（config.amateur.stages を下から並べ、fightResult.stage の段に印）
@@ -396,6 +533,10 @@
       }
     }
     if (notes.length) children.push(el('div', { class: 'fi-notes', 'data-result-notes': '' }, notes));
+    // 決着のあとの一言（T-610。fightResult.comment。E45。プロだけ。null なら出さない）
+    if (!amateur && result.comment && result.comment.text) {
+      children.push(el('div', { class: 'fi-after', 'data-after-comment': result.comment.key || '' }, [ui.parts.phrases(result.comment.text, { class: 'fi-after-text' })]));
+    }
     if (amateur) children.push(ladder(config, result));
     const attrs = { class: 'fi-result fi-tone-' + tone, 'data-tone': tone, 'data-result-block': '' };
     if (bo) {
@@ -418,62 +559,74 @@
   // 試合の演出（T-402。docs/api.md 9節「演出（M4）」）。演出のない描き方（結果まで出そろった見た目）の上で、段ごとの見た目に切り替える。
   // show(stage, step) で、その段で止まった見た目にする（見本はこれだけ。時間で動かない）。play() は進行が描いた画面で、
   // Dopa.ui.timing の長さで段を進め、終わったら done() を呼ぶ。finish() は演出のない描き方と同じ DOM に戻す（F3）。
-  //   段 rounds（step＝出たラウンドの行の数）：行は1Rから順に出る（まだの行は data-fx-pending で畳む）。決着（結果の箱）と伸びは
-  //     まだ出さない（data-fx-pending。visibility で伏せるので高さは取ってあり、出たときに画面がずれない）。いちばん新しい行に
-  //     data-fx-new。ダウンのある行は、演出のあいだ色を付けて目立たせる（CSS）
+  //   段 card（T-610。ふつうのプロの試合）：対戦カードの重ね（x.card.node）。ラウンドの行はまだ出さず、ゲージは始まりの値
+  //   段 stakes（T-514。大一番だけ）：予告の重ね（x.ahead.node。T-610 から対戦カードを含む。大一番は段 card の代わりにこの段）
+  //   段 rounds（step＝出たラウンドの行の数）：行は1Rから順に出る（まだの行は data-fx-pending で畳む）。ゲージは出た行の値
+  //     （T-610。step 0 は始まりの値）。決着（結果の箱）と伸びはまだ出さない（data-fx-pending。visibility で伏せるので高さは取って
+  //     あり、出たときに画面がずれない）。いちばん新しい行に data-fx-new
+  //   段 skill（T-610。step＝自分の必殺技が出た行）：段 rounds の step と同じ見た目に、必殺技のカットインの重ね（x.cutins[step]）
   //   段 ko：決着が出たところで、結果の箱が光る（結果の箱に data-fx-flash="ko"）。KO勝ちだけ（koWin。呼ぶ側が config で決める）
   //   段 belt・defended（T-407）：決着が出たあと（KO勝ちなら段 ko のあと）、場面の絵（scene.node）を画面の入れ物に重ねる。
   //     scene は { stage: 'belt' | 'defended', node }（王座戦の勝利か防衛の成功のときだけ。呼ぶ側がイベントで決める）か null
-  //   上の帯：段 rounds のあいだだけ試合前の値（setBand(true)）、ほかの段と finish() では試合後の値（setBand(false)）。T-422
+  //   上の帯：決着を伏せている段（card・stakes・rounds・skill）だけ試合前の値（setBand(true)）、ほかの段と finish() では試合後の値。T-422
   // ゲームのルールは持たない（出す順はイベントの並び、光るかは config.fight.results の行の ko と outcome、長さは timing）
-  // 演出の長さを CSS へ渡す変数（行が1行出る間隔・KO の光。src/styles/fight.css が読む）
-  // （T-407 で、王座戦の勝利の場面・防衛の演出の長さを足した）
-  // （T-514 で、大一番の予告の段の長さ --fx-stakes を足した）
-  const FX_VARS = ['--fx-round', '--fx-ko', '--fx-belt', '--fx-defended', '--fx-stakes'];
+  // 演出の長さを CSS へ渡す変数（src/styles/fight.css が読む。T-407 で belt・defended、T-514 で stakes、T-610 で card・skill を足した）
+  const FX_VARS = ['--fx-round', '--fx-ko', '--fx-belt', '--fx-defended', '--fx-stakes', '--fx-card', '--fx-skill'];
 
   function fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand, scene, extra) {
     const rows = roundsEl ? Array.prototype.slice.call(roundsEl.querySelectorAll('[data-round]')) : [];
-    // T-514：伏せるものに「このあと」の欄（goal）を足し、大一番の予告の段の重ね（ahead。preview の戻り値か null）を受ける
+    // T-514：伏せるものに「このあと」の欄（goal）を足し、大一番の予告の段の重ね（ahead）を受ける。
+    // T-610：対戦カードの段の重ね（card）、ゲージ（gauges。{ set }）とその値（values：0 は始まり、k は k 行目のあと）、カットイン（cutins）
     const x = extra || {};
     const held = [resultEl, growthEl, x.goal].filter(Boolean);
     const ahead = x.ahead || null;
+    const cardScene = x.card || null;
+    const values = x.values || [];
+    const cutins = x.cutins || {};
     let timers = [];
     let running = false;
+    let cutNode = null;
 
     const mark = (node, name, on, value) => {
       if (on) node.setAttribute(name, value === undefined ? '' : value);
       else node.removeAttribute(name);
     };
 
+    // 重ね（position:absolute。入れ物のいちばん後ろ）を足す・取り除く
+    const overlay = (node, on) => {
+      if (!node) return;
+      if (on && !node.parentNode) wrap.appendChild(node);
+      else if (!on && node.parentNode) node.parentNode.removeChild(node);
+    };
+
+    function setGauges(n) {
+      if (x.gauges && values.length) x.gauges.set(values[Math.max(0, Math.min(values.length - 1, n))], n);
+    }
+
     function show(stage, step) {
-      // 決着を伏せている段：予告 stakes（T-514。ラウンドの行もまだ出さない）と rounds
-      const hidden = stage === 'rounds' || stage === 'stakes';
-      const n = stage === 'rounds' ? Math.max(0, Math.min(rows.length, Number(step) || 0)) : stage === 'stakes' ? 0 : rows.length;
+      // 決着を伏せている段：予告 stakes・対戦カード card（ラウンドの行もまだ出さない）と rounds・skill
+      const pre = stage === 'stakes' || stage === 'card';
+      const mid = stage === 'rounds' || stage === 'skill';
+      const hidden = pre || mid;
+      const n = mid ? Math.max(0, Math.min(rows.length, Number(step) || 0)) : pre ? 0 : rows.length;
       rows.forEach((row, i) => {
         mark(row, 'data-fx-pending', i >= n);
-        mark(row, 'data-fx-new', stage === 'rounds' && i === n - 1);
+        mark(row, 'data-fx-new', mid && i === n - 1);
       });
       for (const node of held) mark(node, 'data-fx-pending', hidden);
       mark(resultEl, 'data-fx-flash', stage === 'ko', 'ko');
+      setGauges(n);
       setBand(hidden);
-      setScene(!!scene && stage === scene.stage);
-      setAhead(!!ahead && stage === 'stakes');
+      overlay(scene && scene.node, !!scene && stage === scene.stage);
+      overlay(ahead && ahead.node, !!ahead && stage === 'stakes');
+      overlay(cardScene && cardScene.node, !!cardScene && stage === 'card');
+      const cut = stage === 'skill' ? cutins[n] || null : null;
+      if (cutNode !== cut) {
+        overlay(cutNode, false);
+        cutNode = cut;
+        overlay(cutNode, true);
+      }
       wrap.setAttribute('data-fx', stage);
-    }
-
-    // 予告の段の重ね（T-514）を重ねる・取り除く（場面の絵と同じく、入れ物のいちばん後ろ。position:absolute）
-    function setAhead(on) {
-      if (!ahead) return;
-      if (on && !ahead.node.parentNode) wrap.appendChild(ahead.node);
-      else if (!on && ahead.node.parentNode) ahead.node.parentNode.removeChild(ahead.node);
-    }
-
-    // 場面の絵（T-407）を重ねる・取り除く。重ねは入れ物のいちばん後ろ（主ボタンのあと）に置く（position:absolute なので
-    // 並びと位置は変わらない）
-    function setScene(on) {
-      if (!scene) return;
-      if (on && !scene.node.parentNode) wrap.appendChild(scene.node);
-      else if (!on && scene.node.parentNode) scene.node.parentNode.removeChild(scene.node);
     }
 
     function stop() {
@@ -490,9 +643,13 @@
       }
       for (const node of held) node.removeAttribute('data-fx-pending');
       resultEl.removeAttribute('data-fx-flash');
+      setGauges(rows.length);
       setBand(false);
-      setScene(false);
-      setAhead(false);
+      overlay(scene && scene.node, false);
+      overlay(ahead && ahead.node, false);
+      overlay(cardScene && cardScene.node, false);
+      overlay(cutNode, false);
+      cutNode = null;
       wrap.removeAttribute('data-fx');
       wrap.removeAttribute('data-fx-live');
       wrap.removeAttribute('style');
@@ -500,7 +657,7 @@
 
     // 進行が描いた画面の演出。長さが 0（動きを減らす設定・setScale(0)）なら演出を出さずに false。
     // cue（省略可）は区切りごとに呼ぶ（T-403 の音と振動）：ラウンドの行が出るたびに cue('round', 出た行の数)、決着が出た時に
-    // cue('result')、KO の光で cue('ko')、王座戦の勝利・防衛の場面で cue('scene')
+    // cue('result')、KO の光で cue('ko')、王座戦の勝利・防衛の場面で cue('scene')。対戦カード・カットインに音は足さない（D-144 (13)）
     function play(done, cue) {
       const say = (what, step) => {
         if (typeof cue === 'function') cue(what, step);
@@ -510,13 +667,17 @@
       const roundMs = rows.length ? ui.timing.wait('round', opts) : 0;
       const koMs = koWin ? ui.timing.wait('ko', opts) : 0;
       const sceneMs = scene ? ui.timing.wait(scene.stage, opts) : 0;
-      // 大一番の予告の段（T-514）。押しっぱなしでは半分（timing の HOLD_SCENES）。音は鳴らさない（D-140 (7)）
+      // 大一番の予告の段（T-514。対戦カードを含む）。押しっぱなしでは半分（timing の HOLD_SCENES）。音は鳴らさない（D-140 (7)）
       const aheadMs = ahead ? ui.timing.wait('stakes', opts) : 0;
-      if (roundMs <= 0 && koMs <= 0 && sceneMs <= 0 && aheadMs <= 0) return false;
+      // 対戦カードの段（T-610）：大一番でない試合だけ（大一番は予告の段が対戦カードを持つ）
+      const cardMs = !ahead && cardScene ? ui.timing.wait('card', opts) : 0;
+      // 必殺技のカットイン（T-610）：自分の技が出た行のあと
+      const skillMs = Object.keys(cutins).length ? ui.timing.wait('skill', opts) : 0;
+      if (roundMs <= 0 && koMs <= 0 && sceneMs <= 0 && aheadMs <= 0 && cardMs <= 0) return false;
       running = true;
       wrap.setAttribute('data-fx-live', '');
       // style 属性の文字で渡す（演出が終わった DOM を、演出のない描き方と同じにするため。practice の reelFx と同じ）
-      const lengths = [roundMs, koMs, scene && scene.stage === 'belt' ? sceneMs : 0, scene && scene.stage === 'defended' ? sceneMs : 0, aheadMs];
+      const lengths = [roundMs, koMs, scene && scene.stage === 'belt' ? sceneMs : 0, scene && scene.stage === 'defended' ? sceneMs : 0, aheadMs, cardMs, skillMs];
       wrap.setAttribute('style', FX_VARS.map((name, i) => name + ': ' + lengths[i] + 'ms').join('; '));
       const at = (ms, fn) => {
         timers.push(
@@ -532,24 +693,28 @@
         else fn();
       };
       let t = 0;
-      // 予告の段（T-514）：段 rounds の前
+      // 予告の段（T-514）か対戦カードの段（T-610）：段 rounds の前
       if (aheadMs > 0) {
         show('stakes');
         t = aheadMs;
+      } else if (cardMs > 0) {
+        show('card');
+        t = cardMs;
       }
       if (roundMs > 0) {
-        const t0 = t;
-        when(t0, () => {
-          show('rounds', 1);
-          say('round', 1);
-        });
-        for (let k = 2; k <= rows.length; k++) {
-          at(t0 + (k - 1) * roundMs, () => {
+        for (let k = 1; k <= rows.length; k++) {
+          when(t, () => {
             show('rounds', k);
             say('round', k);
           });
+          // 自分の必殺技が出た行は、行が出たところでカットイン（段 skill）を重ね、その長さだけ次の行を待つ
+          if (skillMs > 0 && cutins[k]) {
+            when(t, () => show('skill', k));
+            t += skillMs;
+            when(t, () => show('rounds', k));
+          }
+          t += roundMs;
         }
-        t = t0 + rows.length * roundMs;
       }
       // 決着が出る時（段 rounds が終わる時。続く段 ko・belt・defended か、演出の終わり）
       when(t, () => say('result'));
@@ -656,51 +821,45 @@
     return { stage: stage, node: el('div', { class: 'fi-cere fi-cere-' + stage, 'data-fx-scene': stage }, children) };
   }
 
-  // 大一番の予告の段 stakes の重ね（T-514。D-138 (b)）。相手と懸かるものを大きく出す：「大一番」の札（config.outlook.bigLabel）、
-  // 試合の種類とラウンド数、王座の懸かった試合は階級名つきの王座名、相手の呼び方（config.fight.kinds の opponentLabel）と名前、
-  // スタイルと強さの言い方、懸かるもの（stakes の label。勧告のおそれは赤）。言葉はイベントと config のまま。
-  // 重ねは段 stakes のあいだだけ画面の入れ物に足す（position:absolute。ほかの要素の位置を変えない。段が終わったら取り除く。F3）。
-  // 大一番でなければ null。目印：data-fx-scene="stakes"・data-preview-kind・data-preview-title・data-preview-opponent・data-preview-stake
-  function preview(view, config, started) {
-    if (!isBig(started)) return null;
+  // 大一番の予告の段 stakes の重ね（T-514。D-138 (b)）と、対戦カードの段 card の重ね（T-610。D-142 (6)(7)）。
+  // 大一番（big が真）：「大一番」の札（config.outlook.bigLabel）、試合の種類とラウンド数、王座の懸かった試合は階級名つきの王座名、
+  // 対戦カード（parts.matchCard の暗い見た目。名前・スタイル・戦力・下馬評・攻守体の棒・解説の一言）、懸かるもの（stakes の label。
+  // 勧告のおそれは赤）。大一番でない試合：試合の種類とラウンド数と対戦カードだけ。言葉はイベントと config のまま。
+  // 重ねは段のあいだだけ画面の入れ物に足す（position:absolute。ほかの要素の位置を変えない。段が終わったら取り除く。F3）。
+  // 戻り値 { stage: 'stakes' | 'card', node }。対戦カードの値がない試合（fightStarted.card がない）は null。
+  // 目印：data-fx-scene="stakes"|"card"・data-preview-kind・data-preview-title・data-preview-stake と、対戦カードの目印（parts.matchCard）
+  function preview(view, config, started, big) {
+    if (!started.opponent || !started.card) return null;
     const el = ui.parts.el;
     const outlook = config.outlook || {};
-    const o = started.opponent || {};
-    const kind = findKey(config.fight.kinds, started.kind);
-    const role = (kind && kind.opponentLabel) || '';
-    const title = started.titleAtStake ? titleRow(config, started.titleAtStake) : null;
-    const children = [
-      el('span', { class: 'fi-preview-rays', 'aria-hidden': 'true' }),
-      el('span', { class: 'fi-preview-tag', 'data-nowrap': '', text: outlook.bigLabel || '' }),
+    const title = big && started.titleAtStake ? titleRow(config, started.titleAtStake) : null;
+    const children = [el('span', { class: 'fi-preview-rays', 'aria-hidden': 'true' })];
+    if (big) children.push(el('span', { class: 'fi-preview-tag', 'data-nowrap': '', text: outlook.bigLabel || '' }));
+    children.push(
       el('span', { class: 'fi-preview-kind', 'data-preview-kind': started.kind || '', 'data-nowrap': '' }, [
         el('span', { class: 'fi-preview-kind-label', 'data-nowrap': '', text: started.label || '' }),
         el('span', { class: 'fi-preview-rounds', 'data-nowrap': '', text: started.rounds ? started.rounds + 'R' : '' }),
-      ]),
-    ];
+      ])
+    );
     if (title) {
       children.push(el('span', { class: 'fi-preview-title', 'data-preview-title': started.titleAtStake, 'data-nowrap': '', text: [view.boxer && view.boxer.weightClassLabel, title.label].filter(Boolean).join(' ') }));
     }
-    children.push(
-      el('span', { class: 'fi-preview-vs', 'aria-hidden': 'true', 'data-nowrap': '', text: 'VS' }),
-      el('span', { class: 'fi-preview-opp', 'data-preview-opponent': '' }, [
-        el('span', { class: 'fi-preview-role', 'data-nowrap': '', text: role }),
-        el('span', { class: 'fi-preview-name', 'data-nowrap': '', text: o.name || '' }),
-      ]),
-      el('span', { class: 'fi-preview-sub', 'data-nowrap': '' }, [
-        el('span', { class: 'fi-preview-style', 'data-nowrap': '', text: o.styleLabel || '' }),
-        el('span', { class: 'fi-preview-strength', 'data-nowrap': '', text: o.strength || '' }),
-      ]),
-      el(
-        'span',
-        { class: 'fi-preview-stakes' },
-        stakesOf(started).map((st) => el('span', { class: 'fi-preview-stake fi-preview-stake-' + st.key, 'data-preview-stake': st.key, 'data-nowrap': '', text: st.label || '' }))
-      )
-    );
-    return { stage: 'stakes', node: el('div', { class: 'fi-preview', 'data-fx-scene': 'stakes' }, children) };
+    children.push(card(view, config, started, { dark: true, class: 'fi-preview-mc' }));
+    if (big) {
+      children.push(
+        el(
+          'span',
+          { class: 'fi-preview-stakes' },
+          stakesOf(started).map((st) => el('span', { class: 'fi-preview-stake fi-preview-stake-' + st.key, 'data-preview-stake': st.key, 'data-nowrap': '', text: st.label || '' }))
+        )
+      );
+    }
+    const stage = big ? 'stakes' : 'card';
+    return { stage: stage, node: el('div', { class: 'fi-preview fi-scene-' + stage, 'data-fx-scene': stage }, children) };
   }
 
-  // T-514 で、大一番の予告の段 stakes を足した
-  const FX_DRAFT_STAGES = ['stakes', 'rounds', 'ko', 'belt', 'defended'];
+  // T-514 で大一番の予告の段 stakes を、T-610 で対戦カードの段 card と必殺技のカットインの段 skill を足した
+  const FX_DRAFT_STAGES = ['stakes', 'card', 'rounds', 'skill', 'ko', 'belt', 'defended'];
 
   // 効果音と振動（T-403。docs/api.md 9節「効果音と振動」）。鳴らすか・振動するかは Dopa.ui.sound が決める（設定・最初のタップ・端末）。
   // 振動は KO勝ち（koWin。E34）と王座戦の勝利（titleWon。scene の段 belt）だけ。ゲームのルールは持たない
@@ -753,15 +912,16 @@
   // 決着の音の名前（結果の箱の data-tone と同じ名前）
   const TONE_SOUNDS = ['win', 'lose', 'draw'];
 
-  // 1画面に収める（T-514）：描いたあとに高さを測り、表示領域を越えていれば、道のり（このあとの欄の中。高さ 700 以上だけ見せる）
-  // → このあとの1行、の順に省き（data-omit に空白区切りで ladder・goal。省いた要素に data-cut）、それでも越えていれば段1から
-  // 順に詰める（.fi-fit1〜.fi-fit3 を重ねて付ける。data-fit="1"〜"3"。練習の画面の段と同じ考え方）。懸かるものの1行と、相手・
-  // ラウンドの行・結果・伸びは省かない（詰めて収める）。詰めたあとに空いた分へ、このあとの1行を戻してみる。
-  // 収まっている画面には何も付けない。道のりは幅も測る（parts.fitLadder）。表示領域の大きさが変わったら（端末の向きなど）測り直す
+  // 1画面に収める（T-514。T-610 で対戦カードの解説と棒を足した）：描いたあとに高さを測り、表示領域を越えていれば、
+  // 道のり（このあとの欄の中。高さ 700 以上だけ見せる）→ 対戦カードの解説の一言 → 対戦カードの攻守体の棒 → このあとの1行、の順に
+  // 省き（data-omit に空白区切りで ladder・comment・bars・goal。省いた要素に data-cut）、それでも越えていれば段1から順に詰める
+  // （.fi-fit1〜.fi-fit3 を重ねて付ける。data-fit="1"〜"3"。練習の画面の段と同じ考え方）。懸かるものの1行と、対戦カードの名前・
+  // 戦力・下馬評、ゲージ、ラウンドの行・結果・伸びは省かない（詰めて収める）。詰めたあとに空いた分へ、このあとの1行 → 棒 → 解説の
+  // 順に戻してみる。収まっている画面には何も付けない。道のりは幅も測る（parts.fitLadder）。表示領域の大きさが変わったら測り直す
   //   段1：すき間・ラウンドの行・結果の箱の上下を詰める
-  //   段2（M5 の回14：幅320×568 の、懸かるもの2つの12R の王座戦）：帯・見出し・懸かるもの・相手の上下の余白と、折れた行の間、
+  //   段2（M5 の回14：幅320×568 の、懸かるもの2つの12R の王座戦）：帯・見出し・懸かるもの・対戦カードの上下の余白と、折れた行の間、
   //     結果の言い方と札の行の高さを詰める
-  //   段3：ラウンドの行・見出し・懸かるもの・相手の名前・伸びの行の高さを詰め、主ボタンを少し低くする（タップの大きさは保つ）
+  //   段3：ラウンドの行・見出し・懸かるもの・対戦カード・ゲージ・伸びの行の高さを詰め、主ボタンを少し低くする（タップの大きさは保つ）
   const CUT = 'data-cut';
   // 詰め方の段（src/styles/fight.css の .fi-fit1〜.fi-fit3）
   const FIT_LEVELS = [1, 2, 3];
@@ -777,16 +937,23 @@
       wrap.removeAttribute('data-omit');
       const goal = wrap.querySelector('[data-goal-panel]');
       const lad = goal && goal.querySelector('[data-goal-ladder]');
-      [goal, lad].forEach((n) => n && n.removeAttribute(CUT));
+      const fixed = wrap.querySelector('.fi-card');
+      const comment = fixed && fixed.querySelector('[data-mc-comment]');
+      const bars = fixed && fixed.querySelector('[data-mc-bars]');
+      // 省く順（名前 → 要素）
+      const order = [
+        ['ladder', lad && global.getComputedStyle(lad).display !== 'none' ? lad : null],
+        ['comment', comment],
+        ['bars', bars],
+        ['goal', goal],
+      ];
+      [goal, lad, comment, bars].forEach((n) => n && n.removeAttribute(CUT));
       ui.parts.fitLadder(wrap);
       const omitted = [];
-      if (over() && lad && global.getComputedStyle(lad).display !== 'none') {
-        lad.setAttribute(CUT, '');
-        omitted.push('ladder');
-      }
-      if (over() && goal) {
-        goal.setAttribute(CUT, '');
-        omitted.push('goal');
+      for (const [name, node] of order) {
+        if (!node || !over()) continue;
+        node.setAttribute(CUT, '');
+        omitted.push(name);
       }
       let fitted = false;
       for (const level of FIT_LEVELS) {
@@ -795,13 +962,15 @@
         wrap.setAttribute('data-fit', String(level));
         fitted = true;
       }
-      // 詰めたあとに空いた分へ、このあとの1行を戻してみる（戻して越えるなら省いたまま）
-      if (fitted && goal && goal.hasAttribute(CUT)) {
-        goal.removeAttribute(CUT);
-        if (over()) goal.setAttribute(CUT, '');
-        else omitted.splice(omitted.indexOf('goal'), 1);
+      // 空いた分へ戻してみる（このあとの1行 → 棒 → 解説。戻して越えるなら省いたまま）。道のりは戻さない
+      for (const [name, node] of order.slice(1).reverse()) {
+        if (!node || !node.hasAttribute(CUT)) continue;
+        node.removeAttribute(CUT);
+        if (over()) node.setAttribute(CUT, '');
+        else omitted.splice(omitted.indexOf(name), 1);
       }
       if (omitted.length) wrap.setAttribute('data-omit', omitted.join(' '));
+      return fitted;
     };
     measure();
     if (typeof global.addEventListener !== 'function') return;
@@ -841,8 +1010,17 @@
     // 懸かるものの1行（T-514）：見出しの下
     const stakesEl = stakesRow(config, started);
     if (stakesEl) parts.push(stakesEl);
-    const roundsEl = amateur ? null : rounds(data.events);
-    if (!amateur) parts.push(opponent(config, started), roundsEl);
+    // 対戦カード・ゲージ・ラウンドの行（T-610）。プロの試合だけ（アマの大会は今のまま。fightRound も card も gauges もない）
+    const roundsEl = amateur ? null : rounds(config, data.events);
+    const roundEvents = eventsOf(data.events, 'fightRound');
+    const gaugeBox = amateur ? null : gauges(config);
+    // ゲージの値：0 は始まり（fightStarted.gauges）、k は k 行目のラウンドの終わり（fightRound の own・opponent）
+    const gaugeValues = amateur ? [] : [started.gauges || {}].concat(roundEvents.map((r) => ({ own: r.own, opponent: r.opponent })));
+    if (gaugeBox) gaugeBox.set(gaugeValues[gaugeValues.length - 1], roundEvents.length);
+    if (!amateur) {
+      if (started.card) parts.push(card(view, config, started, { class: 'fi-card' }));
+      parts.push(gaugeBox.node, roundsEl);
+    }
     const resultEl = resultBlock(view, config, started, result, data.events);
     const growthEl = growthRow(result);
     parts.push(resultEl, growthEl);
@@ -853,7 +1031,7 @@
     const primary = el('button', { type: 'button', class: 'fi-next', 'data-primary': '', 'data-action': 'next' }, [el('span', { 'data-nowrap': '', text: '次へ' })]);
     parts.push(primary);
 
-    const attrs = { class: 'fi' + (amateur ? ' fi-amateur' : ' fi-pro') + (stop ? ' fi-is-stop' : ''), 'data-fight': amateur ? 'amateur' : 'pro' };
+    const attrs = { class: 'fi' + (amateur ? ' fi-amateur' : ' fi-pro') + (stop ? ' fi-is-stop' : '') + (roundEvents.length > 10 ? ' fi-long' : ''), 'data-fight': amateur ? 'amateur' : 'pro' };
     if (stop) attrs['data-stop'] = '';
     const wrap = el('div', attrs, parts);
 
@@ -861,12 +1039,23 @@
     // 王座戦の勝利・防衛の成功の場面（T-407）は、ラウンドの演出のあとに続ける
     const scene = amateur ? null : ceremony(view, config, started, data.events);
     const koWin = isKoWin(config, amateur, result);
-    // 大一番の予告の段（T-514）は、ラウンドの演出の前
-    const ahead = amateur ? null : preview(view, config, started);
-    const fx = amateur ? null : fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand, scene, { goal: goalEl, ahead: ahead });
+    // 大一番の予告の段（T-514）か対戦カードの段（T-610）は、ラウンドの演出の前（大一番は予告の段が対戦カードを持つ）
+    const big = isBig(started);
+    const ahead = amateur || !big ? null : preview(view, config, started, true);
+    const cardScene = amateur || big ? null : preview(view, config, started, false);
+    // 必殺技のカットイン（T-610）：自分の技が出た行の番号 → 重ね
+    const cutins = {};
+    if (!amateur) {
+      const sr = skillRounds(data.events);
+      for (const k of Object.keys(sr)) cutins[k] = cutin(config, sr[k]);
+    }
+    const fx = amateur
+      ? null
+      : fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand, scene, { goal: goalEl, ahead: ahead, card: cardScene, gauges: gaugeBox, values: gaugeValues, cutins: cutins });
     const cues = fightCues(data.events, resultEl, koWin, scene);
     const fxDraft = data.draft && data.draft.fx;
-    if (fx && fxDraft && FX_DRAFT_STAGES.indexOf(fxDraft.stage) >= 0 && (fxDraft.stage !== 'stakes' || ahead)) fx.show(fxDraft.stage, fxDraft.step);
+    const drawable = (st) => (st === 'stakes' ? !!ahead : st === 'card' ? !!cardScene : st === 'skill' ? !!cutins[fxDraft.step] : true);
+    const showDraft = fx && fxDraft && FX_DRAFT_STAGES.indexOf(fxDraft.stage) >= 0 && drawable(fxDraft.stage);
 
     // 先へ進むのは1回だけ（画面がもう入れ替わっていたら進まない）。進む先は、同じ状態とイベントのままの本来の局面の画面
     let done = false;
@@ -893,7 +1082,9 @@
       go();
     });
     root.appendChild(wrap);
+    // 1画面に収める測りは、出そろった見た目で行う（T-610：見本の段も、本物の演出と同じ省き方・詰め方で描く）
     fitToScreen(wrap);
+    if (showDraft) fx.show(fxDraft.stage, fxDraft.step);
 
     // タップなしで次へ（進行で来たときだけ。王座に挑む試合は止まる。?screen= で開いた見本は止まったまま）。
     // 演出（T-402）があるときは、決着が出て演出が終わってから待ち時間 fight を数える（data-auto は最初から立てる。D-106 (2)）

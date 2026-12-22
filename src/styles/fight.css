@@ -76,30 +76,35 @@
 .fi-head-title { background: linear-gradient(180deg, #2a2110 0%, #1b2430 100%); box-shadow: inset 0 0 0 2px var(--gold); }
 .fi-title-at-stake { color: #ffd36b; font-size: 14px; font-weight: 800; line-height: 1.35; white-space: nowrap; }
 
-/* ---- 相手 ---- */
-.fi-opp {
+/* ---- 対戦カード・ゲージ・ラウンドの行（T-610。src/ui/screen-fight.js）----
+   対戦カード（.fi-card）は共通の部品（src/styles/parts.css の .mc-*）。ゲージは対戦カードの棒と同じ並び（左に自分の数と右から
+   左へ伸びる棒、真ん中に名前、右に相手）。ラウンドの行は R・印（取った＝緑・取られた＝赤茶・五分＝灰）・起きたことの札 */
+.fi-gauges {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  padding: 2px 4px;
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #1b2430;
+  color: #ffffff;
 }
-.fi-opp-role { color: var(--blue); font-size: var(--fs-label); font-weight: 800; white-space: nowrap; }
-.fi-opp-name { font-size: 17px; font-weight: 900; white-space: nowrap; }
-.fi-opp-style { color: var(--ink-weak); font-size: var(--fs-label); font-weight: 700; white-space: nowrap; }
-.fi-opp-strength {
-  margin-left: auto;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: #fbe7ea;
-  color: var(--red);
-  font-size: var(--fs-label);
-  font-weight: 800;
-  white-space: nowrap;
+.fi-gauge {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) 4.6em minmax(0, 1fr) 2em;
+  align-items: center;
+  gap: 4px;
 }
+.fi-gauge-num { font-size: 13px; font-weight: 900; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fi-gauge-num[data-gauge-own] { text-align: right; }
+.fi-gauge-num[data-low] { color: #ff9aa9; }
+.fi-gauge-name { color: #d7dde6; font-size: var(--fs-label); font-weight: 800; line-height: 1.3; text-align: center; white-space: nowrap; }
+.fi-gauge-track { display: flex; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.fi-gauge-track-own { justify-content: flex-end; }
+.fi-gauge-fill { display: block; width: var(--v, 0%); height: 100%; border-radius: 5px; }
+.fi-gauge-hp .fi-gauge-fill { background: #4fc483; }
+.fi-gauge-stamina .fi-gauge-fill { background: #f2b33d; }
+.fi-gauge-mental .fi-gauge-fill { background: #b18cf0; }
 
-/* ---- ラウンドの行 ---- */
 .fi-rounds {
   display: flex;
   flex-direction: column;
@@ -109,26 +114,52 @@
 }
 .fi-row {
   display: grid;
-  grid-template-columns: 3em 1fr 1fr 1.4fr;
+  grid-template-columns: 2.6em 4.8em minmax(0, 1fr);
   align-items: center;
+  gap: 4px;
   min-height: 19px;
   padding: 0 8px;
   font-size: 13px;
   line-height: 1.4;
-  font-variant-numeric: tabular-nums;
 }
 .fi-row:nth-child(even) { background: #f5f7fa; }
-.fi-row-head { background: #e6ebf1; }
-.fi-row-head .fi-cell { color: var(--ink-weak); font-weight: 800; }
-.fi-cell { text-align: right; white-space: nowrap; }
-.fi-cell-r { text-align: left; font-weight: 800; }
-.fi-cell-down { display: flex; justify-content: flex-end; gap: 4px; }
-.fi-row-head .fi-cell-down { display: block; }
-.fi-down { padding: 0 5px; border-radius: 4px; font-size: var(--fs-min); font-weight: 800; line-height: 1.35; color: #ffffff; }
-.fi-down-opp { background: var(--win); }
-.fi-down-own { background: var(--lose); }
+.fi-row-r { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fi-mark {
+  justify-self: start;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: var(--fs-min);
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.fi-mark-own { background: var(--win); color: #ffffff; }
+.fi-mark-opponent { background: var(--lose); color: #ffffff; }
+.fi-mark-even { background: #dfe4ea; color: #333d49; }
+.fi-happens { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fi-happen {
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: var(--fs-min);
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.fi-happen-down.fi-happen-opponent { background: #dcefe3; color: #155c37; }
+.fi-happen-down.fi-happen-own { background: #f4dede; color: #7a2b2b; }
+.fi-happen-gassed { background: #fdecd3; color: #7f4306; }
+/* 必殺技の札（系統の色：攻撃＝赤、守り＝青、メンタル＝紫） */
+.fi-happen-skill { color: #ffffff; }
+.fi-happen-skill::before { content: '★'; margin-right: 2px; }
+.fi-line-attack.fi-happen-skill { background: #b02a43; }
+.fi-line-guard.fi-happen-skill { background: #1f5fa8; }
+.fi-line-mental.fi-happen-skill { background: #6b3fb5; }
 /* 12Rの防衛戦・王座戦（行が10を超える）は、行を少し詰める（360×560 で1画面に収める） */
 .fi-rounds-long .fi-row { min-height: 17px; line-height: 1.3; }
+
+/* 決着のあとの一言（fightResult.comment） */
+.fi-after { max-width: 100%; text-align: center; }
+.fi-after-text { color: var(--ink); font-size: var(--fs-label); font-weight: 800; line-height: 1.4; }
 
 /* ---- 結果 ---- */
 .fi-result {
@@ -219,7 +250,9 @@
   /* T-514：試合前の帯（順位と「指名挑戦者」の札が並ぶ大一番の前）でも1行に収まるよう、帯の中のすき間を詰める */
   .fi-band { gap: 4px; padding-left: 6px; padding-right: 6px; }
   .fi-band-left { gap: 4px; }
-  .fi-row { grid-template-columns: 2.6em 1fr 1fr 1.5fr; padding: 0 6px; }
+  .fi-row { grid-template-columns: 2.4em 4.6em minmax(0, 1fr); gap: 3px; padding: 0 6px; }
+  .fi-gauges { padding-left: 6px; padding-right: 6px; }
+  .mc { padding-left: 6px; padding-right: 6px; }
 }
 
 /* 高さが足りないとき（360×560 など）：すき間と見出しを詰める */
@@ -345,20 +378,39 @@
 .fi-fit2 { gap: 2px; padding-top: 3px; padding-bottom: 4px; }
 .fi-fit2 .fi-band { padding-top: 2px; padding-bottom: 2px; }
 .fi-fit2 .fi-head { padding-top: 2px; padding-bottom: 2px; }
-.fi-fit2 .fi-stakes { row-gap: 0; padding-top: 1px; padding-bottom: 1px; }
-.fi-fit2 .fi-opp { row-gap: 0; padding-top: 0; padding-bottom: 1px; }
+.fi-fit2 .fi-stakes { row-gap: 0; column-gap: 6px; padding: 1px 4px; }
+.fi-fit2 .fi-stake-group { gap: 3px; }
+.fi-fit2 .fi-stake { font-size: var(--fs-label); }
+.fi-fit2 .fi-gauges { gap: 0; }
+.fi-fit2 .fi-card { gap: 1px; padding-top: 2px; padding-bottom: 2px; }
+.fi-fit2 .fi-gauges { gap: 1px; padding-top: 2px; padding-bottom: 2px; }
 .fi-fit2 .fi-result { gap: 0; }
 .fi-fit2 .fi-result-label { line-height: 1.1; }
 .fi-fit2 .fi-note { line-height: 1.25; }
 /* 段3：ラウンドの行・見出し・懸かるもの・相手の名前・伸びの行の高さを詰め、主ボタンを少し低くする（タップの大きさ 44px 以上は保つ） */
 .fi-fit3 .fi-row { min-height: 15px; line-height: 1.15; }
-.fi-fit3 .fi-down { line-height: 1.2; }
+.fi-fit3 .fi-mark,
+.fi-fit3 .fi-happen { line-height: 1.12; }
+.fi-fit3 .fi-rounds-long .fi-row { min-height: 14px; line-height: 1.1; }
+.fi-fit3 .fi-result { gap: 0; }
+.fi-fit3 .fi-big-win { padding-top: 3px; padding-bottom: 4px; }
+.fi-fit3 .fi-big-win .fi-result-label { font-size: 28px; }
+.fi-fit3 .fi-after-text { line-height: 1.2; }
 .fi-fit3 .fi-kind { line-height: 1.15; }
 .fi-fit3 .fi-title-at-stake { line-height: 1.2; }
 .fi-fit3 .fi-stake,
 .fi-fit3 .fi-pinch-tag,
 .fi-fit3 .fi-big-tag { line-height: 1.25; }
-.fi-fit3 .fi-opp-name { line-height: 1.2; }
+.fi-fit3 .fi-card .mc-name,
+.fi-fit3 .fi-card .mc-style,
+.fi-fit3 .fi-card .mc-power-name,
+.fi-fit3 .fi-card .mc-odds-name { line-height: 1.1; }
+.fi-fit3 .fi-card .mc-power-num { font-size: 21px; line-height: 1.05; }
+.fi-fit3 .fi-card .mc-odds-chip { line-height: 1.2; }
+.fi-fit3 .fi-gauge-num,
+.fi-fit3 .fi-gauge-name { line-height: 1.1; }
+.fi-fit3 .fi-gauges { padding-top: 1px; padding-bottom: 1px; }
+.fi-fit3 .fi-card { padding-top: 1px; padding-bottom: 2px; }
 .fi-fit3 .fi-growth-value { line-height: 1.2; }
 .fi-fit3 .fi-next { height: 46px; }
 
@@ -375,11 +427,19 @@
   .fi-stakes { padding: 6px 12px; }
   .fi-stake { font-size: 16px; }
   .fi-pinch-tag { font-size: var(--fs-body); }
-  .fi-opp { padding: 4px 4px 6px; }
-  .fi-opp-name { font-size: 20px; }
+  .fi-card { gap: 5px; padding: 8px 10px; }
+  .fi-card .mc-name { font-size: 20px; }
+  .fi-card .mc-power-num { font-size: 28px; }
+  .fi-card .mc-odds-text { font-size: 20px; }
+  .fi-card .mc-track { height: 9px; }
+  .fi-card .mc-comment-text { font-size: 14px; }
+  .fi-gauges { gap: 4px; padding: 6px 10px; }
+  .fi-gauge-num { font-size: 15px; }
+  .fi-gauge-track { height: 11px; }
   .fi-rounds { flex: 1 1 auto; max-height: calc(var(--fi-rows, 8) * 40px + 2px); }
   .fi-rounds .fi-row { flex: 1 1 0; max-height: 40px; font-size: 16px; }
-  .fi-rounds .fi-down { font-size: var(--fs-label); padding: 1px 6px; }
+  .fi-rounds .fi-mark,
+  .fi-rounds .fi-happen { font-size: var(--fs-label); padding: 1px 6px; }
   /* アマの大会（相手とラウンドの行がない）：見出し・結果・結果の段を大きくする */
   .fi-amateur .fi-head { padding: 12px 8px; }
   .fi-amateur .fi-kind { font-size: 30px; }
@@ -414,10 +474,10 @@
 .fi-growth[data-fx-pending],
 .fi .gl[data-fx-pending] { visibility: hidden; }
 
-.fi[data-fx] .fi-row:has(.fi-down-opp) { background: #dcefe3; }
-.fi[data-fx] .fi-row:has(.fi-down-own) { background: #f4dede; }
+.fi[data-fx] .fi-row[data-opp-down] { background: #dcefe3; }
+.fi[data-fx] .fi-row[data-own-down] { background: #f4dede; }
 .fi[data-fx] .fi-row[data-fx-new] { box-shadow: inset 4px 0 0 var(--blue); }
-.fi[data-fx] .fi-row[data-fx-new] .fi-cell-r { color: var(--blue); }
+.fi[data-fx] .fi-row[data-fx-new] .fi-row-r { color: var(--blue); }
 
 /* 段 ko：結果の箱が金色に光り、そのまわりに光が広がる（光は影〔box-shadow〕なので、箱の大きさと位置は変わらず、
    横スクロールも出ない。箱を前に出して、光がまわりの行や伸びの上に薄くかかる） */
@@ -665,8 +725,11 @@
    重ねは position:absolute なので、ほかの要素の位置は変わらない。段が終わったら DOM から外れる（F3）。
    幕の下の端は .fi-cere と同じ（主ボタンの高さ＋入れ物の下の余白＋すき間。下の高さの段の値に合わせる）。
    動き（keyframes）は進行が描いた画面だけ（.fi[data-fx-live]）。長さは CSS 変数 --fx-stakes（Dopa.ui.timing の stakes） */
-.fi[data-fx='stakes'] { position: relative; }
-.fi[data-fx='stakes'] .fi-band { position: relative; z-index: 3; }
+.fi[data-fx='stakes'],
+.fi[data-fx='card'],
+.fi[data-fx='skill'] { position: relative; }
+.fi[data-fx='stakes'] .fi-band,
+.fi[data-fx='card'] .fi-band { position: relative; z-index: 3; }
 
 .fi-preview {
   position: absolute;
@@ -723,39 +786,6 @@
   white-space: nowrap;
 }
 .fi-preview-title { color: #ffd36b; font-size: 17px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
-.fi-preview-vs {
-  margin: 2px 0;
-  color: #ffd36b;
-  font-size: 22px;
-  font-style: italic;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.fi-preview-opp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 8px; }
-.fi-preview-role {
-  padding: 0 6px;
-  border: 1px solid #ffd36b;
-  border-radius: 6px;
-  color: #ffd36b;
-  font-size: var(--fs-label);
-  font-weight: 800;
-  line-height: 1.45;
-  white-space: nowrap;
-}
-.fi-preview-name { font-size: 24px; font-weight: 900; line-height: 1.3; white-space: nowrap; }
-.fi-preview-sub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 10px; }
-.fi-preview-style { color: #d7dde6; font-size: var(--fs-label); font-weight: 700; white-space: nowrap; }
-.fi-preview-strength {
-  padding: 0 6px;
-  border-radius: 6px;
-  background: #fbe7ea;
-  color: var(--red);
-  font-size: var(--fs-label);
-  font-weight: 800;
-  white-space: nowrap;
-}
 .fi-preview-stakes {
   display: flex;
   flex-direction: column;
@@ -782,15 +812,12 @@
 @media (max-width: 340px) {
   .fi-preview { padding-left: 8px; padding-right: 8px; }
   .fi-preview-kind { font-size: 24px; }
-  .fi-preview-name { font-size: 21px; }
   .fi-preview-stake { font-size: 18px; }
 }
 @media (max-height: 600px) {
   .fi-preview { bottom: 58px; /* 主ボタン 48px ＋ 下の余白 6px ＋ すき間 4px */ padding-top: 38px; gap: 3px; }
   .fi-preview-tag { font-size: 18px; }
   .fi-preview-kind { font-size: 24px; }
-  .fi-preview-vs { font-size: 18px; margin: 0; }
-  .fi-preview-name { font-size: 21px; }
   .fi-preview-stake { font-size: 18px; }
 }
 @media (min-height: 700px) {
@@ -798,8 +825,6 @@
   .fi-preview-tag { font-size: 26px; }
   .fi-preview-kind { font-size: 32px; }
   .fi-preview-title { font-size: 19px; }
-  .fi-preview-vs { font-size: 28px; margin: 6px 0; }
-  .fi-preview-name { font-size: 28px; }
   .fi-preview-stake { font-size: 24px; padding: 4px 18px; }
   .fi-preview-stake-adviceRisk,
   .fi-preview-stake-defense,
@@ -807,13 +832,15 @@
 }
 
 /* 動き（進行が描いた画面だけ）：幕が下りて、札・試合・相手・懸かるものの順に出る */
-.fi[data-fx-live] .fi-preview { animation: fi-fx-cere var(--fx-stakes) ease-out 1 both; }
+.fi[data-fx-live] .fi-scene-stakes { animation: fi-fx-cere var(--fx-stakes) ease-out 1 both; }
 .fi[data-fx-live] .fi-preview-tag { animation: fi-fx-preview-in var(--fx-stakes) ease-out 1 both; }
-.fi[data-fx-live] .fi-preview-kind,
+.fi[data-fx-live] .fi-scene-stakes .fi-preview-kind,
 .fi[data-fx-live] .fi-preview-title { animation: fi-fx-preview-in var(--fx-stakes) ease-out 1 both; }
-.fi[data-fx-live] .fi-preview-vs,
-.fi[data-fx-live] .fi-preview-opp,
-.fi[data-fx-live] .fi-preview-sub { animation: fi-fx-name var(--fx-stakes) ease-out 1 both; }
+/* 段 card（T-610）：幕が下りて、試合の種類、対戦カードの順に出る（長さは --fx-card） */
+.fi[data-fx-live] .fi-scene-card { animation: fi-fx-cere var(--fx-card) ease-out 1 both; }
+.fi[data-fx-live] .fi-scene-card .fi-preview-kind { animation: fi-fx-preview-in var(--fx-card) ease-out 1 both; }
+.fi[data-fx-live] .fi-scene-card .fi-preview-mc { animation: fi-fx-card-in var(--fx-card) ease-out 1 both; }
+.fi[data-fx-live] .fi-scene-stakes .fi-preview-mc { animation: fi-fx-name var(--fx-stakes) ease-out 1 both; }
 .fi[data-fx-live] .fi-preview-stakes { animation: fi-fx-preview-stakes var(--fx-stakes) ease-out 1 both; }
 
 @keyframes fi-fx-preview-in {
@@ -827,4 +854,139 @@
   45% { opacity: 0; transform: translateY(10px); }
   65% { opacity: 1; transform: translateY(0); }
   100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fi-fx-card-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  15% { opacity: 0; transform: translateY(10px); }
+  35% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- 対戦カードの段 card（T-610。src/ui/screen-fight.js の preview・fightFx）----
+   大一番でないプロの試合の、ラウンドの前の重ね（data-fx-scene="card"）。大一番の予告（.fi-scene-stakes）と同じ置き方で、幕の色は
+   紺。重ねの中の対戦カード（.fi-preview-mc）は暗い見た目（.mc-dark）で、幕の幅いっぱいに大きく出す。大一番の予告の重ねにも
+   同じ対戦カードが入る（予告の段が対戦カードの段を兼ねる） */
+.fi-scene-card { background: radial-gradient(ellipse 90% 55% at 50% 40%, #1d3a63 0%, #142236 55%, #0f1622 100%); }
+.fi-preview-mc { width: 100%; max-width: 380px; text-align: left; }
+.fi-preview-mc .mc-name { font-size: 19px; }
+.fi-preview-mc .mc-power-num { font-size: 28px; }
+.fi-preview-mc .mc-odds-text { font-size: 20px; }
+.fi-preview-mc .mc-comment-text { font-size: 14px; }
+@media (max-height: 600px) {
+  .fi-preview-mc .mc-power-num { font-size: 24px; }
+}
+@media (min-height: 700px) {
+  .fi-preview-mc { gap: 6px; padding: 10px 12px; }
+  .fi-preview-mc .mc-name { font-size: 22px; }
+  .fi-preview-mc .mc-power-num { font-size: 34px; }
+  .fi-preview-mc .mc-odds-text { font-size: 23px; }
+  .fi-preview-mc .mc-track { height: 10px; }
+  .fi-preview-mc .mc-comment-text { font-size: 15px; }
+}
+
+/* ---- 懸かるもの：ピンチの札と「負けると引退勧告のおそれ」の組（T-610。宿題 qa の (d)）---- */
+.fi-stake-group { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+/* ---- ゲージの動き（T-610）：進行が描いた画面の演出のあいだだけ、値が変わると棒が伸び縮みする（長さは行の間隔 --fx-round） ---- */
+.fi[data-fx-live] .fi-gauge-fill { transition: width var(--fx-round) ease-out; }
+
+/* ---- 必殺技のカットイン（段 skill。T-610。data-fx-scene="skill"）----
+   自分の必殺技が出たラウンドで、画面のまん中を横切る帯に技の名前を大きく出す。帯の色は系統（攻撃＝赤、守り＝青、メンタル＝紫）。
+   重ねは position:absolute なので、ほかの要素の位置は変わらない。段が終わったら DOM から外れる（F3）。動きを減らす設定では出さない
+   （timing の skill が 0）。動き（keyframes）は進行が描いた画面だけ（.fi[data-fx-live]）。長さは --fx-skill */
+.fi-cutin {
+  position: absolute;
+  top: 42%;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 12px 12px;
+  color: #ffffff;
+  text-align: center;
+  transform: translateY(-50%);
+  overflow: hidden;
+}
+.fi-cutin-band {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.12) 0 8px, rgba(255, 255, 255, 0) 8px 22px),
+    linear-gradient(90deg, #6e1324, #c0304a 50%, #6e1324);
+  box-shadow: 0 0 0 3px #ffd36b, 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.fi-cutin.fi-line-guard .fi-cutin-band {
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.12) 0 8px, rgba(255, 255, 255, 0) 8px 22px),
+    linear-gradient(90deg, #0f3463, #1f5fa8 50%, #0f3463);
+}
+.fi-cutin.fi-line-mental .fi-cutin-band {
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.12) 0 8px, rgba(255, 255, 255, 0) 8px 22px),
+    linear-gradient(90deg, #3a1f6b, #6b3fb5 50%, #3a1f6b);
+}
+.fi-cutin-tag {
+  display: inline-flex;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #ffd36b;
+  color: #2a1d02;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.fi-cutin-name {
+  font-size: 34px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 12px rgba(255, 211, 107, 0.7);
+}
+@media (max-width: 340px) {
+  .fi-cutin-name { font-size: 30px; }
+}
+@media (min-height: 700px) {
+  .fi-cutin { padding: 16px 12px 18px; gap: 4px; }
+  .fi-cutin-name { font-size: 40px; }
+}
+.fi[data-fx-live] .fi-cutin { animation: fi-fx-cutin var(--fx-skill) ease-out 1 both; }
+.fi[data-fx-live] .fi-cutin-name { animation: fi-fx-cutin-name var(--fx-skill) ease-out 1 both; }
+
+@keyframes fi-fx-cutin {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  18% { opacity: 1; clip-path: inset(0 0 0 0); }
+  85% { opacity: 1; clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); }
+}
+
+@keyframes fi-fx-cutin-name {
+  0% { transform: translateX(40px) scale(1.2); }
+  25% { transform: translateX(0) scale(1); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+/* ---- 長い試合（行が10を超える。.fi-rounds-long の入れ物 .fi-long。T-610）の高い画面：すき間・見出し・結果を少し抑え、
+   12R の行・対戦カード・ゲージを1画面に入れる（行を詰める段 fit に入らない） ---- */
+@media (min-height: 700px) {
+  .fi-long { gap: 6px; }
+  .fi-long .fi-head { padding: 4px 8px 5px; }
+  .fi-long .fi-kind { font-size: 24px; }
+  .fi-long .fi-result { padding: 6px 8px 8px; gap: 2px; }
+  .fi-long .fi-result-label { font-size: 28px; }
+  .fi-long .fi-big-win { padding: 8px 8px 10px; }
+  .fi-long .fi-big-win .fi-result-label { font-size: 32px; }
+  .fi-long .fi-rounds .fi-row { min-height: 20px; }
 }
