@@ -151,7 +151,7 @@ test('(2) 決着：KO・TKO は最後の行に負けた側のダウンと体力0
       for (const s of SIDES) cum[s] += r[s].down;
       const isLast = i === b.rows.length - 1;
       if (!isLast) {
-        // 途中のラウンドでは、ダウン3つがない（そうなったら試合が終わっている）。体力0は下の todo のテストで見る
+        // 途中のラウンドでは、ダウン3つがない（そうなったら試合が終わっている）。体力0は次のテストで見る
         for (const s of SIDES) {
           assert.ok(cum[s] < B.down.tkoDowns, b.where + ' ' + r.round + 'R 途中で ' + s + ' のダウンが' + cum[s]);
         }
@@ -170,16 +170,15 @@ test('(2) 決着：KO・TKO は最後の行に負けた側のダウンと体力0
       // 判定・引き分け：最後まで行き、どちらも体力が残っていて、ダウンは3つ未満
       assert.strictEqual(b.rows.length, b.started.rounds, b.where + ' 判定なのに最後まで行っていない');
       assert.strictEqual(b.result.rounds, b.started.rounds, b.where);
-      // 体力0と出るのは下の todo のテストで見る（丸め）。ここはダウン3つで終わっていないことだけ
+      // 体力0と出ないことは次のテストで見る。ここはダウン3つで終わっていないことだけ
       for (const s of SIDES) assert.ok(cum[s] < B.down.tkoDowns, b.where + ' 判定なのに ' + s + ' のダウンが ' + cum[s]);
     }
   }
   assert.ok(early > 1500, 'KO・TKO が少ない: ' + early);
 });
 
-// 仕様と食い違う（回11 の所見。軽い）：体力が0.5未満の正の数のとき、ゲージが 0 と出るのに試合は続く（bout.js 373行の Math.round）。
-// 企画書8節 4・api.md M6-5：体力が0になったら TKO。直ったら todo を外す
-test('(2) 決着：決着の行以外で体力が0と出ない（体力0は TKO。ゲージが0なのに試合が続かない）', { todo: '回11 の所見：体力が 0 より大きく 0.5 未満のとき 0 と丸めて出す。途中の行は0.2%・判定の最後の行は0.2% の試合' }, () => {
+// 企画書8節 4・api.md M6-5：体力が0になったら TKO。体力が残っていれば1以上と出す（D-152 (1)。回11 の所見を回11b で直した）
+test('(2) 決着：決着の行以外で体力が0と出ない（体力0は TKO。ゲージが0なのに試合が続かない）', () => {
   let bad = 0;
   for (const b of collect().bouts) {
     const ends = ENDS_EARLY.includes(b.result.result);
@@ -270,8 +269,7 @@ test('(3) ゲージ（体力）：ダウンしたラウンドは体力が減っ�
     for (const r of b.rows) {
       for (const s of SIDES) {
         const drop = prev[s] - r[s].hp;
-        // 体力がもう0と出ている（上の todo の丸め）ときは、減りようがないので数えない
-        if (r[s].down > 0 && prev[s] > 0 && !r.happenings.some((h) => h.key === 'skill' && h.side === s && (h.skill === 'superTough' || h.skill === 'phoenix'))) {
+        if (r[s].down > 0 && !r.happenings.some((h) => h.key === 'skill' && h.side === s && (h.skill === 'superTough' || h.skill === 'phoenix'))) {
           downRows += 1;
           assert.ok(drop > 0, b.where + ' ' + r.round + 'R ダウンしたのに体力が減っていない');
         }
@@ -421,6 +419,24 @@ test('(4) 必殺技：発動は自分だけ（相手は持たない）。その�
     for (const k of Object.keys(count)) assert.ok(count[k] <= (ONCE.includes(k) ? 1 : 2), b.where + ' ' + k + ' が ' + count[k] + ' 回');
   }
   assert.ok(fired > 1500, '技の発動が少ない: ' + fired);
+});
+
+// 企画書10.5節：超タフネス「立って体力を戻し」・不死鳥「KO 負けになる所で立ち上がる」（技の説明文も「KO・TKO で負けになる所で、
+// 一度だけ立ち上がり」）。技の名前を出したラウンドで、そのまま KO・TKO 負けにならないこと。
+// 回20 の差し戻し（T-605）：3つ目のダウンで不死鳥が出て、そのラウンドで TKO 負けになる（3ダウンの TKO が技より後に決まる）。
+// 再現：node でシード 3001〜3180 の通しプレイ（下の collect）。直ったら todo を外す（qa）
+test('(4) 立ち直りの技（超タフネス・不死鳥）が出たラウンドで、そのまま KO・TKO 負けにならない', { todo: '回20 の差し戻し（T-605）：3つ目のダウンで不死鳥が出て、同じラウンドで TKO 負け' }, () => {
+  let fired = 0;
+  const stopped = [];
+  for (const b of collect().bouts) {
+    b.rows.forEach((r, i) => {
+      if (!r.happenings.some((h) => h.key === 'skill' && h.side === 'own' && (h.skill === 'superTough' || h.skill === 'phoenix'))) return;
+      fired += 1;
+      if (i === b.rows.length - 1 && (b.result.result === 'koLoss' || b.result.result === 'tkoLoss')) stopped.push(b.where + ' ' + r.round + 'R ' + b.result.result);
+    });
+  }
+  assert.ok(fired > 20, '立ち直りの技の発動が少ない: ' + fired);
+  assert.strictEqual(stopped.length, 0, '立ち直りの技が出たラウンドで負けた: ' + stopped.length + '/' + fired + ' 例 ' + stopped.slice(0, 3).join(' / '));
 });
 
 test('(4) happenings：down は側がダウンを奪われたラウンドにだけ。並びは down → skill → gassed で、同じ種類は自分が先', () => {

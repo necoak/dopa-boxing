@@ -254,10 +254,11 @@ const FORBIDDEN = [
 ];
 
 // 具体的な傷病名（企画書「怪我」の節。ユーザーの決定、2026-12-08）。怪我は画面では
-// 「目の怪我」「頭部の怪我」「ドクターストップ」と出し、医学的な傷病名は成果物に入れない。
+// 重さの言い方と「ドクターストップ」だけを出し、医学的な傷病名は成果物に入れない。
+// 「骨折」「打撲」「肋骨」は、部位の言い方（もとの config.injury.labels）を M6 の T-603 で消したので足した（M6 の回20）。
 // 内部の識別子（severe・eyeInjury など）とコメント（minify で消える）は対象外。
 // 自己テストでこの一覧を持つときは、この検査に引っかからないよう文字コード（\u）で書く
-const INJURY_NAMES = ['網膜剥離', '急性硬膜下血腫', '硬膜下', '脳出血', '脳損傷', '失明', '眼底', 'パンチドランカー'];
+const INJURY_NAMES = ['網膜剥離', '急性硬膜下血腫', '硬膜下', '脳出血', '脳損傷', '失明', '眼底', 'パンチドランカー', '骨折', '打撲', '肋骨'];
 const INJURY_NAMES_RE = new RegExp(INJURY_NAMES.join('|'), 'u');
 
 const FORBIDDEN_COMPILED = FORBIDDEN.flatMap((g) =>
@@ -480,7 +481,7 @@ function findInjuryNames(text, label) {
     const line = lines[i].normalize('NFKC');
     const g = new RegExp(INJURY_NAMES_RE.source, 'gu');
     let m;
-    while ((m = g.exec(line))) problems.push({ where: `${label}:${i + 1}`, what: `「${m[0]}」（傷病名。画面には「目の怪我」「頭部の怪我」と出す）` });
+    while ((m = g.exec(line))) problems.push({ where: `${label}:${i + 1}`, what: `「${m[0]}」（傷病名。画面には重さの言い方と「ドクターストップ」だけを出す）` });
   }
   return problems;
 }
@@ -599,7 +600,7 @@ function main() {
     const vp = hasViewport(html);
     record('viewport の指定がある', label, vp.ok ? [] : [{ where: label, what: vp.detail }], vp.detail, vp.detail);
     record('禁止語がない', label, findForbiddenWords(html, label), `${FORBIDDEN_COMPILED.length}パターン`);
-    record('傷病名がない（網膜剥離・硬膜下・失明など）', label, findInjuryNames(html, label), `${INJURY_NAMES.length}語`);
+    record('傷病名がない（網膜剥離・硬膜下・失明・骨折など）', label, findInjuryNames(html, label), `${INJURY_NAMES.length}語`);
   }
 
   function checkSize(name, html, label, kb) {
