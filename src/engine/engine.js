@@ -696,7 +696,7 @@
       }
     }
     // あふれ（企画書3節。docs/api.md 7節 M6-2）：天井に着いていないうち、天井までの残りがいちばん大きい能力へ回す
-    // （同じ残りなら config.abilityKeys の前の能力）。回した先が80以上なら半減（伸びしろ無限は半減しない）。
+    // （同じ残りなら config.abilityKeys の前の能力）。回した先が80以上なら半減（noCeiling「高みへの伸び」は半減しない）。
     // 天井で止める。全部が天井なら回さない（overflow は null のまま）
     for (const ov of overflows) {
       let to = null;
@@ -872,9 +872,19 @@
   // =========================================================================
   // プロの試合
   // =========================================================================
+  // E47（docs/api.md 7節。M6 の T-606）：帯の札。王者・ランカー、ほかは null（言葉は config.outlook.badgeLabels）。
+  // view.career.badge と E35 の beforeFight.career.badge が使う。毎回新しい物を返す
+  function badgeOf(c) {
+    const labels = cfg().outlook.badgeLabels;
+    if (c.title) return { key: 'champion', label: labels.champion };
+    if (c.ranked && c.classKey !== 'highschool') return { key: 'ranked', label: labels.ranked };
+    return null;
+  }
+
   // E35（docs/api.md 7節。T-421）：試合を始める前（fightStarted を積む前）の帯の値。
   // career の各項目は view.career の同じ名前の項目と、progress は view.progress と同じ作り方で作る。
   // 写しにして state の物を共有しない。乱数を引かない
+  // 回17b（D-153）で career のいちばん後ろに badge（view.career.badge と同じ作り。E47）を足した
   function beforeFightOf(st) {
     const c = st.career;
     return {
@@ -886,6 +896,7 @@
         titleLabel: c.title ? Dopa.career.titleDef(c.title).label : null,
         defenses: c.defenses,
         streak: c.streak,
+        badge: badgeOf(c),
       },
       progress: Object.assign({}, Dopa.career.progress(st)),
     };
@@ -1693,9 +1704,10 @@
           // 前の期からの差（docs/api.md 7節）。画面に出すのと同じ丸めで引く。あふれを含む
           delta: st.prevAbilities ? u().show(st.abilities[key]) - u().show(st.prevAbilities[key]) : 0,
           // 素質の天井（docs/api.md 7節 M6-2・E41）。ceiling は判定に使う天井（画面は数を出さない）、
-          // ceilingRank は天井のランク（「伸びしろ」。config.ranks の rank）、atCeiling は値が天井以上、band は帯のキー
+          // ceilingRank は天井のランク（「伸びしろ」。回17b から、80以上は config.ceilings.rankSteps の細かい段 SS・S+・S〔D-156 (1)〕、
+          // 80未満は config.ranks の rank）、atCeiling は値が天井以上、band は帯のキー
           ceiling,
-          ceilingRank: u().rankOf(ceiling),
+          ceilingRank: u().ceilingRankOf(ceiling),
           atCeiling: st.abilities[key] >= ceiling,
           band: st.boxer ? Dopa.boxer.bandOf(st.boxer.style, key) : null,
         };
@@ -1746,11 +1758,7 @@
         classChangesLeft: Math.max(0, config.classShift.maxChanges - c.classChanges),
         evaluation: u().round(Dopa.career.evaluation(st), 2),
         // E47（docs/api.md 7節。M6 の T-606）：帯の札。王者・ランカー、ほかは null（言葉は config.outlook.badgeLabels）
-        badge: c.title
-          ? { key: 'champion', label: config.outlook.badgeLabels.champion }
-          : c.ranked && c.classKey !== 'highschool'
-            ? { key: 'ranked', label: config.outlook.badgeLabels.ranked }
-            : null,
+        badge: badgeOf(c),
       };
       view.progress = Dopa.career.progress(st);
     }

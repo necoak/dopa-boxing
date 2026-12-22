@@ -78,7 +78,7 @@
   ];
 
   const abilityCap = 100; // 全体の上限。能力ごとの上限は素質の天井（下の ceilings。M6 の T-603 でモードごとの上限を消した）
-  const halfGrowthAt = 80; // 80以上（Sランク）のリールは伸びが半分（「伸びしろ無限」で無効）
+  const halfGrowthAt = 80; // 80以上（Sランク）のリールは伸びが半分（特殊能力 noCeiling「高みへの伸び」で無効）
   const halfGrowthRate = 0.5;
 
   // =========================================================================
@@ -563,6 +563,9 @@
     // 下馬評の言い方（docs/api.md 7節 M6-8・E46。M6 の T-606）。under：tenths が 0、over：tenths が 10、
     // ratio：ほかの帯（{own} は自分の tenths、{opp} は 10 − tenths。「7:3」）、tenths：1割刻みの割合（勧告の見込みの chanceText。「3割」）
     oddsText: { under: '1割未満', over: '9割超', ratio: '{own}:{opp}', tenths: '{n}割' },
+    // 対戦カードの言葉（D-153・D-157 (3)。回17b。画面は config から引く）：power は戦力の数の名札、odds は下馬評の名札、
+    // comment は解説の一言の名札、vs は両者のあいだの字、bars は攻・守・体の棒（fightStarted.card の bars のキー）の名前
+    cardLabels: { power: '戦力', odds: '下馬評', comment: '解説', vs: 'VS', bars: { attack: '攻', defense: '守', body: '体' } },
     // 結果ごとの伸び（試合の growth を掛ける前）、ランキングの動き、怪我の倍率。
     // outcome は勝ち負けの印 win・loss・draw（docs/api.md 7節 E22。T-224。画面が結果の色を決めるのに引く。
     // fightResult のイベントには入れない）
@@ -627,6 +630,13 @@
     mental: { roundWin: 6, roundLose: -6, downScored: 10, downTaken: -12, lowHp: 30, lowHpDrop: -3, skill: 6 },
     // happenings の並び（docs/api.md 7節 M6-5。同じ key は own が先）
     happeningOrder: ['down', 'skill', 'gassed'],
+    // 画面の言葉（D-153・D-157 (3)。回17b。画面は config から引く）：
+    //   gaugeLabels はゲージ（start のキー）の名前。stamina は能力の「スタミナ」（abilities）と字が同じだが、ゲージの名前なので別に書く
+    //   markLabels はラウンドの印（fightRound の winner：own・opponent・even）の言い方
+    //   happeningLabels は起きたこと（happenings の key。skill は技の名前を出すので持たない）の、side ごとの言い方
+    gaugeLabels: { hp: '体力', stamina: 'スタミナ', mental: 'メンタル' },
+    markLabels: { own: '取った', opponent: '取られた', even: '五分' },
+    happeningLabels: { down: { own: 'ダウン', opponent: '相手ダウン' }, gassed: { own: 'スタミナ切れ', opponent: '相手スタミナ切れ' } },
 
     // 相手の能力の形（docs/api.md 7節 M6-5 の opponentShape）：試合力とスタイルの重みから作る。重み3 は +shape[3]、重み0 は +shape[0]。
     // そのあと、合成（スタイルの重み）が相手の試合力にそろうよう全体をずらす。ゆらぎ ±opponentAbilityJitter。100 を超えてよい
@@ -684,6 +694,9 @@
     { key: 'phoenix', label: '不死鳥', line: 'mental', upgradeOf: null, uses: 1, when: 'revive', base: 1, perMental: 0, cost: 0, reviveHp: 60, mental: 25, rating: 10,
       note: 'KO・TKO で負けになる所で、一度だけ立ち上がり、気持ちを取り戻す（1試合1回）', learn: { event: 'koComeback', weight: 1 } },
   ];
+  // 必殺技の画面の言葉（D-153・D-157 (3)。回17b。画面は config から引く）：label は必殺技そのものの呼び方（欄・知らせ・カットインの札）、
+  // lineLabel は系統（skillLines）の呼び方、learnedSuffix は覚えた技の名前のあとに付ける字（「高速パンチを覚えた」）
+  const skillLabels = { label: '必殺技', lineLabel: '系統', learnedSuffix: 'を覚えた' };
   // 必殺技の系統の言い方（docs/api.md 7節 M6-7）。並びは覚える抽選の順
   const skillLines = [
     { key: 'attack', label: '攻撃' },
@@ -786,7 +799,8 @@
       { key: 'ironChin', label: '鉄の顎', evaluation: 1, effect: { koLossRate: 0.5 }, note: '試合でダウンする確率が半分' },
       { key: 'oneShot', label: '一発屋', evaluation: 1, effect: { koWinRate: 1.5 }, note: '試合で相手からダウンを奪う確率が1.5倍' },
       { key: 'zoneBody', label: 'ゾーン体質', evaluation: 1, effect: { zoneRate: 2 }, note: 'ドパゾーンに入る確率が2倍' },
-      { key: 'noCeiling', label: '伸びしろ無限', evaluation: 1, effect: { ignoreHalfGrowth: true }, note: '能力80以上でも伸びが半分にならない' },
+      // 名前は回17b で「伸びしろ無限」から替えた（D-156 (2)。素質の天井の「伸びしろ」と紛れるため）。キーと効きは同じ（保存の記録はキーで読む）
+      { key: 'noCeiling', label: '高みへの伸び', evaluation: 1, effect: { ignoreHalfGrowth: true }, note: '能力80以上でも伸びが半分にならない（素質の天井では止まる）' },
       { key: 'weightMaster', label: '減量の達人', evaluation: 0.5, effect: { noDownPenalty: true }, note: '階級を下げるペナルティがなくなる' },
       { key: 'headliner', label: '興行の目玉', evaluation: 1, effect: { matchmaking: 1.4, evaluationBonus: 2 } }, // note は下で effect.matchmaking から作る（E24）
       { key: 'gymFace', label: 'ジムの看板', evaluation: 1, effect: { seniorBonus: 0.02 }, note: '先輩になったとき、成長ボーナスが+2%' },
@@ -930,6 +944,9 @@
       hand: perks.minus.find((p) => p.key === 'glassHands').label,
       retake: 'プロテストの再受験',
     },
+    // 次の試合の場所の「試合なし」の予告（D-153・D-157 (3)。回17b。M6 の T-611 の練習の画面の「次の試合 試合なし（序列が埋もれ）」。
+    // 画面は config から引く）：none は試合がないことの言い方、buried は埋もれで試合がないときの理由の言い方（立場の名前 gymRank.buried から作る）
+    noFightNextLabels: { none: '試合なし', buried: '序列が' + gymRank.buried.label },
     // 王座を持っている間、王座を持って終えた期の数（career.titleTerms）で何期ごとに
     // 選択（防衛／返上して上へ／階級／勇退）を出し直すか（D-056。防衛の回数ではなく期の数で数える）。
     // 0 なら出し直さない。毎期は聞かない（企画書 V2）が、0 にすると道が閉じる。
@@ -939,6 +956,8 @@
     // 再起戦（企画書8節。D-144 (4)。docs/api.md 7節 M6-6。M6 の T-604b）：王座戦（挑戦。防衛戦でない）に負けたら、
     // プロの試合にこの数だけ勝つまで挑戦の声の抽選をしない（state.career.comebackLeft）。0 で切る。測りは T-607
     comebackWins: 1,
+    // 再起戦のあいだの呼び方（D-153・D-157 (3)。回17b。帯の札「再起戦 あと1勝」の名前。画面は config から引く）
+    comebackLabel: '再起戦',
     // 勇退の条件（どちらかを満たす）
     honorableRetire: { minAge: 28, minDefenses: 3 },
     // トレーナーからの引退勧告（企画書「トレーナーからの引退勧告」）
@@ -1034,6 +1053,23 @@
     overflowRate: 0.5,
     // 特大以上の当たりの下限（役のキー → 最低の伸び。倍率をかけたあと。天井の手前だけ）
     floors: { huge: 1, superHuge: 2, dopa: 3 },
+    // 伸びしろの細かい段（D-156 (1)。docs/api.md 7節 M6-2 の ceilingRank。回17b）。判定に使う天井（画面と同じ切り捨て）が
+    // min 以上なら、その字。上から順に見る。どれにも当たらなければ ranks（能力のランク G〜A）の字。今の能力のランク（ranks）は変えない。
+    // 字の一覧は、ここの字と、ranks のうち min がここの最後の min より小さいもの（SS・S+・S・A・B・…・G の順に強い）。
+    // 選手作成の結果（モードごとに7能力×3スタイル×3000人。回17b の測り）：通常 得意 SS 83%・S+ 17%、ふつう SS 4%・S+ 43%・S 51%・A 3%、
+    // 接待 得意 SS 26%・S+ 64%・S 10%、ふつう S+ 6%・S 58%・A 36%
+    rankSteps: [
+      { rank: 'SS', min: 95 },
+      { rank: 'S+', min: 88 },
+      { rank: 'S', min: 80 },
+    ],
+    // 画面の言葉（D-153・D-157 (3)。回17b。画面は config から引く）：label は天井のランクの名前「伸びしろ」、maxLabel は天井に着いた能力
+    // （atCeiling）の印、overflowLabel はあふれ（reelStopped.overflow）の札、bandLabels は素質の帯（bands のキー）の名前。
+    // 帯の normal は企画書3節では「ふつう」だが、ジムの抽選の札（gyms の lottery の tag「ふつう」）と同じ字になるので「標準」と言う
+    label: '伸びしろ',
+    maxLabel: 'MAX',
+    overflowLabel: 'あふれ',
+    bandLabels: { strong: '得意', normal: '標準', weakish: '苦手寄り', weak: '苦手' },
   };
 
   // =========================================================================
@@ -1163,6 +1199,9 @@
     },
     // E47 view.career.badge の label（王者・ランカー。M6 の T-606）
     badgeLabels: { champion: '王者', ranked: 'ランカー' },
+    // 練習の画面の上の帯の名札（D-153・D-157 (3)。M6 の T-609 のレビュー 2-21。回17b。画面は config から引く）：
+    // stage は帯の4行目の段階（view.progress.stage）の名札、boost は練習の伸びの倍率の名札（ジムの序列の画面・怪我の知らせとも同じ言葉）
+    stripLabels: { stage: 'ランキング', boost: '練習の伸び' },
     // E36 goal.steps の kind ごとの単位（距離の数のあとに画面が付ける字。つなぎの「あと」は画面が持つ。D-100 (8) と同じ扱い）。
     // terms は goal.termsLeft・deadline.termsLeft・nextChoiceIn に付ける
     stepUnits: { wins: '勝', koWins: 'KO', noLoss: '戦', rank: '位', terms: '期' },
@@ -1361,6 +1400,7 @@
     growthExtras,
     fight,
     skills,
+    skillLabels,
     skillLines,
     skillLearn,
     amateur,

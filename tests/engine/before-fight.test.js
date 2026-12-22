@@ -15,7 +15,8 @@ const J = (value) => JSON.stringify(value);
 // M6 の T-603 でモードを通常と接待の2つにした（D-144 (8)。前は easy も回した）
 const MODES = ['normal', 'veryEasy'];
 const TITLE_FIGHTS = config.career.titles.map((t) => t.fight);
-const CAREER_KEYS = ['record', 'ranked', 'ranking', 'title', 'titleLabel', 'defenses', 'streak'];
+// 回17b（D-153）で、いちばん後ろに badge（帯の札。view.career.badge と同じ。E47）を足した
+const CAREER_KEYS = ['record', 'ranked', 'ranking', 'title', 'titleLabel', 'defenses', 'streak', 'badge'];
 
 // 通しプレイ（back と、まれな quit 以外は無作為）。王座を持ったら、たいてい防衛を選び、ときどき上に挑む。
 // 勧告はシードの半分で断る。再受験は聞かれたら受ける。
@@ -121,7 +122,7 @@ test('T-421 (a)：プロの試合の fightResult に beforeFight があり、形
   }
 });
 
-test('T-421 (a)：beforeFight.career の7項目と progress.stage・nextGoal が、その spin の直前の view と同じ', () => {
+test('T-421 (a)：beforeFight.career の8項目（回17b で badge を足した）と progress.stage・nextGoal が、その spin の直前の view と同じ', () => {
   const mismatches = [];
   for (const r of COLLECTED.pro) {
     assert.strictEqual(r.action, 'spin', 'プロの試合は spin で起きる');
@@ -241,4 +242,49 @@ test('T-421：beforeFight は state.history.fights と保存の記録には入�
     const rec = Dopa.save.toRecord(end);
     if (rec) assert.ok(!J(rec).includes('beforeFight'), '保存の記録に beforeFight が入った');
   }
+});
+
+test('回17b（D-153）：beforeFight.career.badge は試合の前の帯の札（王座戦に勝つ期は試合の前の札、王座を失う期は王者）', () => {
+  let champBefore = 0;
+  let rankedBefore = 0;
+  let wonTitle = 0;
+  let lostTitle = 0;
+  for (const r of COLLECTED.pro) {
+    const where = r.mode + ' seed=' + r.seed + ' term=' + r.term;
+    const bf = r.result.beforeFight;
+    const c = r.before.career;
+    const want = c.title
+      ? { key: 'champion', label: config.outlook.badgeLabels.champion }
+      : c.ranked && c.classKey !== 'highschool'
+        ? { key: 'ranked', label: config.outlook.badgeLabels.ranked }
+        : null;
+    assert.strictEqual(J(bf.career.badge), J(want), where);
+    if (want && want.key === 'champion') champBefore += 1;
+    if (want && want.key === 'ranked') rankedBefore += 1;
+    const evTypes = r.out.events.map((e) => e.type);
+    if (evTypes.includes('titleWon') && !c.title) {
+      wonTitle += 1;
+      assert.notStrictEqual(bf.career.badge && bf.career.badge.key, 'champion', where + '：王座を獲る試合の前に王者の札');
+    }
+    if (evTypes.includes('titleLost')) {
+      lostTitle += 1;
+      assert.strictEqual(bf.career.badge.key, 'champion', where + '：王座を失う試合の前は王者の札');
+    }
+  }
+  assert.ok(champBefore > 0 && rankedBefore > 0 && wonTitle > 0 && lostTitle > 0, '王者・ランカー・王座を獲る・失う試合がそろっていない');
+});
+
+test('回17b（D-153）：beforeFight.career.badge を書き換えても、view.career.badge と state は変わらない（物を共有しない）', () => {
+  // 集めたイベントは他のテストが読むので、同じ state から同じ spin をかけ直して、その結果を書き換える
+  const r = COLLECTED.pro.find((x) => x.result.beforeFight.career.badge);
+  const out = Dopa.engine.apply(r.before, { type: 'spin' });
+  assert.strictEqual(J(out.events), J(r.out.events), '同じ state と操作なのに結果が違う');
+  const st = out.state;
+  const before = J(st);
+  const viewBefore = J(Dopa.engine.view(st));
+  out.events.find((e) => e.type === 'fightResult' && e.beforeFight).beforeFight.career.badge.label = '書き換え';
+  assert.strictEqual(J(st), before);
+  assert.strictEqual(J(Dopa.engine.view(st)), viewBefore);
+  assert.notStrictEqual(config.outlook.badgeLabels.champion, '書き換え');
+  assert.notStrictEqual(config.outlook.badgeLabels.ranked, '書き換え');
 });

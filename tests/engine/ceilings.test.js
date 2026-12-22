@@ -451,8 +451,9 @@ test('view.abilities[]：既存の項目のあとに ceiling・ceilingRank・atC
   for (const a of v.abilities) {
     assert.deepStrictEqual(Object.keys(a), ['key', 'label', 'value', 'rank', 'delta', 'ceiling', 'ceilingRank', 'atCeiling', 'band']);
     assert.strictEqual(a.ceiling, Dopa.boxer.ceilingOf(st, a.key));
-    assert.strictEqual(a.ceilingRank, Dopa.util.rankOf(a.ceiling));
-    assert.ok(config.ranks.some((r) => r.rank === a.ceilingRank));
+    // 回17b（D-156 (1)）から、80以上は伸びしろの細かい段（config.ceilings.rankSteps）の字
+    assert.strictEqual(a.ceilingRank, Dopa.util.ceilingRankOf(a.ceiling));
+    assert.ok(config.ceilings.rankSteps.concat(config.ranks).some((r) => r.rank === a.ceilingRank));
     assert.strictEqual(a.atCeiling, st.abilities[a.key] >= a.ceiling);
     assert.strictEqual(a.band, config.ceilings.byStyle.boxer[a.key]);
   }

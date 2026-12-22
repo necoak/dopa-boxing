@@ -97,6 +97,9 @@
 //      current.odds を除き、choices の defend.strength を T-605 のあとの言葉（Dopa.outlook.fightDiff の差を STRENGTH_BANDS_BEFORE_T606 に
 //      当てる。T-605 のあとの E1 と同じ作り）に戻す。goal・nextFight・danger・recap は toBeforeT512View が除くので戻すものはない
 
+// 回17b（D-153・D-156・D-157）でも、戻す道具を足さず、変わったシードの指紋（text-tables.test.js の T-220。view の部分）を取り直した。
+// E35 の beforeFight.career に足した badge は toBeforeT421Events が beforeFight ごと除くので、イベントの部分は変わらない
+
 // M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
 // seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
 const MODES = ['normal', 'veryEasy', 'veryEasy'];

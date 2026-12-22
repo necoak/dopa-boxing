@@ -28,6 +28,14 @@
     return ranks[ranks.length - 1].rank;
   };
 
+  // 素質の天井 → 伸びしろの字（D-156 (1)。docs/api.md 7節 M6-2 の ceilingRank）。config.ceilings.rankSteps（SS・S+・S）を
+  // 上から見て、当たらなければ rankOf（G〜A）
+  util.ceilingRankOf = function (value) {
+    const v = util.show(value);
+    for (const r of Dopa.config.ceilings.rankSteps) if (v >= r.min) return r.rank;
+    return util.rankOf(value);
+  };
+
   // ランクの強さ（G=0 … S=7）。先輩の評価ランクの平均（I16）などの比較に使う
   util.rankScore = function (rank) {
     const ranks = Dopa.config.ranks;
