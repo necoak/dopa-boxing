@@ -906,7 +906,8 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   white-space: nowrap;
 }
 
-/* 伸びしろ（天井のランクの字）：枠つきの小札。「伸びしろ」の字は高さ 700 以上の2段の行だけ */
+/* 伸びしろ（天井のランクの字）：枠つきの小札。「伸びしろ」の字は高さ 700 以上の2段の行だけ。
+   字は1字（A〜G・S）か2字（S+・SS。D-158 (1)）。2字も 16px の欄に入るよう、左右の余白を取らず字の間を詰める */
 .pr-ab-ceil {
   display: inline-flex;
   align-items: baseline;
@@ -919,13 +920,14 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
 .pr-ab-ceil-rank {
   display: inline-block;
   min-width: 13px;
-  padding: 0 1px;
+  padding: 0;
   border: 1px solid #9fb3c8;
   border-radius: 4px;
   color: #3d5875;
   font-size: var(--fs-min);
   font-weight: 900;
   line-height: 12px;
+  letter-spacing: -0.06em;
   text-align: center;
   white-space: nowrap;
 }

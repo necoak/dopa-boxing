@@ -142,7 +142,7 @@
     if (kind === 'challenge' && c.odds) {
       badgeBody.push(
         el('div', { class: 'pm-odds', 'data-challenge-odds': c.odds.key || '' }, [
-          label('下馬評', { class: 'pm-odds-name', 'data-nowrap': '' }),
+          label(config.fight.cardLabels.odds, { class: 'pm-odds-name', 'data-nowrap': '' }),
           ui.parts.oddsChip(c.odds),
           el('span', { class: 'pm-odds-note', 'data-nowrap': '', text: '相手は次の期に決まる' }),
         ])

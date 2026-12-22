@@ -55,20 +55,22 @@
   }, { screen: 'created' });
 
   // 伸びしろ（M6 の T-612。企画書3節「素質の天井」。docs/api.md 7節 M6-2 の E41）：7能力それぞれに、いまのランクの札の右へ
-  // 伸びしろの札（view.abilities[].ceilingRank の字。天井に着いた能力は「MAX」）。数（ceiling）は出さない（札の字は config.ranks の
-  // ランクの字か MAX だけ）。札はランクの札と同じ行の高さに並び、ランクの札の右にくっついている。総合には伸びしろの札がない。
+  // 伸びしろの札（view.abilities[].ceilingRank の字。天井に着いた能力は config.ceilings.maxLabel）。数（ceiling）は出さない（札の字は
+  // 伸びしろの段の字〔config.ceilings.rankSteps の字と、config.ranks のうち min がその最後の min より小さいもの。D-158 (1)〕か MAX だけ）。札はランクの札と同じ行の高さに並び、ランクの札の右にくっついている。総合には伸びしろの札がない。
   // 凡例（ランク・伸びしろ）が能力の欄の中にある
   ui.registerSelfTest('抽選の結果：7能力の伸びしろが view の ceilingRank のとおりで、数は出さない（T-612）', function (ctx) {
     const view = viewOf();
     if (!view) return '画面の状態が読めません';
-    const letters = Dopa.config.ranks.map((r) => r.rank);
+    const ce = Dopa.config.ceilings;
+    const steps = ce.rankSteps;
+    const letters = steps.map((s) => s.rank).concat(Dopa.config.ranks.filter((r) => r.min < steps[steps.length - 1].min).map((r) => r.rank));
     const seen = [];
     for (const a of view.abilities) {
-      if (letters.indexOf(a.ceilingRank) < 0) return a.label + ' の view.abilities[].ceilingRank が ' + a.ceilingRank + '（ランクの字ではない）';
+      if (letters.indexOf(a.ceilingRank) < 0) return a.label + ' の view.abilities[].ceilingRank が ' + a.ceilingRank + '（伸びしろの段の字ではない）';
       const row = ctx.root.querySelector('[data-ability="' + a.key + '"]');
       const ceil = row && row.querySelector('[data-ceil]');
       if (!ceil) return a.label + ' に伸びしろの札がありません';
-      const want = a.atCeiling ? 'MAX' : a.ceilingRank;
+      const want = a.atCeiling ? ce.maxLabel : a.ceilingRank;
       if (text(ceil) !== want || ceil.getAttribute('data-ceil') !== want) return a.label + ' の伸びしろが「' + text(ceil) + '」（view は ' + want + '）';
       if (ceil.hasAttribute('data-max') !== !!a.atCeiling) return a.label + ' の MAX の印が違います';
       if (typeof a.ceiling === 'number' && text(row).indexOf(String(a.ceiling)) >= 0 && String(a.ceiling) !== String(a.value)) return a.label + ' の行に天井の数 ' + a.ceiling + ' が出ています';
@@ -79,7 +81,7 @@
     }
     if (ctx.root.querySelector('[data-total] [data-ceil]')) return '総合に伸びしろの札があります';
     const legend = ctx.root.querySelector('.created-abilities [data-legend]');
-    if (!legend || text(legend).indexOf('ランク') < 0 || text(legend).indexOf('伸びしろ') < 0) return '札の見方（ランク・伸びしろ）がありません';
+    if (!legend || text(legend).indexOf('ランク') < 0 || text(legend).indexOf(ce.label) < 0) return '札の見方（ランク・伸びしろ）がありません';
     return { ok: true, detail: seen.join(' ') };
   }, { screen: 'created' });
 

@@ -154,7 +154,7 @@
       );
     }
     if (!skills.length) skillList.appendChild(el('span', { class: 'res-none', 'data-skill-none': '', 'data-nowrap': '', text: 'なし' }));
-    const skillSec = section('必殺技', { class: 'res-sec res-skill-sec', 'data-skills': String(skills.length) }, [skillList]);
+    const skillSec = section(config.skillLabels.label, { class: 'res-sec res-skill-sec', 'data-skills': String(skills.length) }, [skillList]);
 
     // 5. 能力（総合と全能力）
     const abilities = el('div', { class: 'res-abilities' });

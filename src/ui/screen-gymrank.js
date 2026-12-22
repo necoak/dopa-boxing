@@ -65,7 +65,7 @@
     const fact = (name, value, attrs) =>
       el('div', { class: 'gr-fact' }, [label(name, { class: 'gr-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'gr-fact-value', 'data-nowrap': '', text: value }, attrs || {}))]);
     const facts = [
-      fact('練習の伸び', times(view.gym.trainingRate), { 'data-training-rate': '' }),
+      fact(config.outlook.stripLabels.boost, times(view.gym.trainingRate), { 'data-training-rate': '' }),
       fact('試合の相手', row.opponentLabel || '', { 'data-opponent': '' }),
       fact('挑戦の声', times(view.gym.matchmakingRate), { 'data-matchmaking': '' }),
     ];

@@ -108,9 +108,9 @@ test('parts.phrases：語のまとまりの小箱が語の途中で切れない'
 });
 
 test('parts.phrases：「」でくくった名前の中では切らない', () => {
-  const words = shape(parts.phrases('名鑑の「削除」でいらない選手を消す。「伸びしろ無限」があれば半分にならない')).boxes.flat();
+  const words = shape(parts.phrases('名鑑の「削除」でいらない選手を消す。「高みへの伸び」があれば半分にならない')).boxes.flat();
   assert.ok(words.some((w) => w.includes('「削除」')));
-  assert.ok(words.some((w) => w.includes('「伸びしろ無限」')));
+  assert.ok(words.some((w) => w.includes('「高みへの伸び」')));
 });
 
 test('parts.phrases：箱と箱・小箱と小箱のあいだに <wbr>。attrs は外側の span に付き、text は使わない', () => {

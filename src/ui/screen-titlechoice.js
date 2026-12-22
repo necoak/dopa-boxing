@@ -75,7 +75,7 @@
     const oddsBlock = (choice) => {
       const chip = ui.parts.oddsChip(choice.odds, null, { class: 'mc-odds-chip tc-odd-chip mc-odds-' + ((choice.odds && choice.odds.key) || 'even'), 'data-chance': String(choice.chance) });
       chip.removeAttribute('data-nowrap');
-      return el('span', { class: 'tc-odd-rate' }, [label('下馬評', { class: 'tc-odd-rate-name', 'data-nowrap': '' }), chip]);
+      return el('span', { class: 'tc-odd-rate' }, [label(config.fight.cardLabels.odds, { class: 'tc-odd-rate-name', 'data-nowrap': '' }), chip]);
     };
     const defenseKind = findKey(config.fight.kinds, 'defense');
     const odds = el('div', { class: 'tc-odds' + (moveUp ? '' : ' tc-odds-single'), 'data-odds-list': '' });

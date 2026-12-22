@@ -32,9 +32,9 @@
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
 
-  // 画面の言葉（練習の画面 screen-practice.js の CEIL_NAME と MAX の札と同じ。config に置くのは回17b〔D-153〕）
-  const CEIL_WORD = '伸びしろ';
-  const MAX_WORD = 'MAX';
+  // 伸びしろと MAX の言葉（config.ceilings.label・maxLabel。回17b〔D-153・D-157 (3)〕。練習の画面と同じ）
+  const CEIL_WORD = Dopa.config.ceilings.label;
+  const MAX_WORD = Dopa.config.ceilings.maxLabel;
 
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;

@@ -136,19 +136,20 @@
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
 
-  // 画面が持つ見出しの言葉（T-609。docs/api.md 7節「言葉」：見出しと札の言葉は画面が持ってよい。config に置くなら PM に報告）。
-  //   - STAGE_NAME：帯の4行目の段階（view.progress.stage）の名札。レビュー 2-21「王座まで 圏外」が分かりにくい → 「ランキング」
-  //   - BOOST_NAME：「伸び×」の枠の名前。レビュー 2-21「伸び ×1.54」が分かりにくい → 「練習の伸び」（知らせの当たり年と同じ言い方）
-  //   - CEIL_NAME：能力の素質の天井のランク（view.abilities[].ceilingRank）の見出し「伸びしろ」（企画書3節）
-  //   - MAX_WORD：天井に着いた能力（atCeiling）の印「MAX」（企画書3節）。OVERFLOW_NAME：あふれの知らせの札「あふれ」
-  //   - SKILL_NAME：必殺技の欄と、覚えた期の知らせの札「必殺技」（企画書10.5節）。LEARNED：覚えた技のあとに付ける字
-  const STAGE_NAME = 'ランキング';
-  const BOOST_NAME = '練習の伸び';
-  const CEIL_NAME = '伸びしろ';
-  const MAX_WORD = 'MAX';
-  const OVERFLOW_NAME = 'あふれ';
-  const SKILL_NAME = '必殺技';
-  const LEARNED = 'を覚えた';
+  // ゲームの用語（T-609 で画面に置き、回17b で config に移した。D-153・D-157 (3)。回17c で画面は config から引く）：
+  //   - STAGE_NAME：帯の4行目の段階（view.progress.stage）の名札（config.outlook.stripLabels.stage）
+  //   - BOOST_NAME：練習の伸びの倍率の名札（config.outlook.stripLabels.boost。知らせの当たり年・ジムの序列の画面と同じ言葉）
+  //   - CEIL_NAME：能力の素質の天井のランク（view.abilities[].ceilingRank）の名前（config.ceilings.label）
+  //   - MAX_WORD：天井に着いた能力（atCeiling）の印（config.ceilings.maxLabel）。OVERFLOW_NAME：あふれの札（config.ceilings.overflowLabel）
+  //   - SKILL_NAME：必殺技の欄と覚えた期の知らせの札（config.skillLabels.label）。LEARNED：覚えた技のあとに付ける字（learnedSuffix）
+  const TERMS = Dopa.config;
+  const STAGE_NAME = TERMS.outlook.stripLabels.stage;
+  const BOOST_NAME = TERMS.outlook.stripLabels.boost;
+  const CEIL_NAME = TERMS.ceilings.label;
+  const MAX_WORD = TERMS.ceilings.maxLabel;
+  const OVERFLOW_NAME = TERMS.ceilings.overflowLabel;
+  const SKILL_NAME = TERMS.skillLabels.label;
+  const LEARNED = TERMS.skillLabels.learnedSuffix;
 
   // 倍率の書き方（1.54 → 「×1.54」。小数2桁まで。見せ方の丸めだけ）
   function times(rate) {
@@ -272,7 +273,7 @@
   // 帯に渡す値。before（fightResult.beforeFight）がなければ view そのもの。あれば、期の呼び方・年齢・級・ジム・序列・年齢の印・
   // 王座名の前の階級名（view.boxer・view.gym・view.career.classLabel）は view のまま、試合に関わる項目だけを before の値に替えた写し。
   // 値は写すだけで、画面で足し算・引き算をしない（K5・D-109）
-  function bandValues(view, before, config) {
+  function bandValues(view, before) {
     if (!before) return view;
     const career = Object.assign({}, view.career);
     const progress = Object.assign({}, view.progress);
@@ -280,19 +281,10 @@
     const bp = before.progress || {};
     for (const k of BAND_FIGHT_CAREER) career[k] = bc[k];
     for (const k of BAND_FIGHT_PROGRESS) progress[k] = bp[k];
-    career.badge = beforeBadge(bc, config);
+    // 試合前の帯の札（T-609。E47）：beforeFight（E35）の career.badge（回17b でエンジンが足した。D-153）を写すだけ
+    // （試合の決着で札が先に替わって見えないように。T-423 と同じ考え）
+    career.badge = bc.badge || null;
     return Object.assign({}, view, { career: career, progress: progress });
-  }
-
-  // 試合前の帯の札（T-609。E47）：beforeFight（E35）に badge があればそれ。まだないあいだは、試合前の王座・ランカー（title・ranked）を
-  // E47 と同じ対応で札の言葉（config.outlook.badgeLabels）に置き換えるだけ（試合の決着で札が先に替わって見えないように。T-423 と同じ考え）。
-  // 写し替えで、判定はしない（王座と順位はエンジンの値）。エンジンに beforeFight.career.badge を足してもらうよう報告した
-  function beforeBadge(bc, config) {
-    if (bc.badge !== undefined) return bc.badge;
-    const labels = (config.outlook && config.outlook.badgeLabels) || {};
-    if (bc.title) return { key: 'champion', label: labels.champion || '' };
-    if (bc.ranked) return { key: 'ranked', label: labels.ranked || '' };
-    return null;
   }
 
   // 上の帯。values は view か、bandValues で試合に関わる項目を試合前の値に替えたもの（同じ形）。before が真なら
@@ -422,7 +414,7 @@
         el('div', { class: 'pr-notice pr-notice-lottery' + tone, 'data-notice': 'lottery', 'data-lottery': lottery.key || '' }, [
           el('span', { class: 'pr-notice-tag pr-lottery-tag', 'data-lottery-tag': '', 'data-nowrap': '', text: lottery.tag || '' }),
           el('span', { class: 'pr-notice-pair', 'data-nowrap': '' }, [
-            label('練習の伸び', { class: 'pr-notice-text', 'data-nowrap': '' }),
+            label(BOOST_NAME, { class: 'pr-notice-text', 'data-nowrap': '' }),
             el('span', { class: 'pr-notice-rate', 'data-lottery-rate': '', 'data-nowrap': '', text: times(lottery.training) }),
           ]),
           el('span', { class: 'pr-lottery-text', 'data-lottery-label': '', 'data-nowrap': '', text: lottery.label || '' }),
@@ -437,7 +429,7 @@
       const noFightLabels = (config.career && config.career.noFightLabels) || {};
       items.push(
         el('div', { class: 'pr-notice pr-notice-nofight', 'data-notice': 'nofight', 'data-reason': noFight }, [
-          el('span', { class: 'pr-notice-tag pr-nofight-tag', 'data-nowrap': '', text: '今期は試合なし' }),
+          el('span', { class: 'pr-notice-tag pr-nofight-tag', 'data-nowrap': '', text: '今期は' + NONE_WORDS.none }),
           label('理由', { class: 'pr-notice-text', 'data-nowrap': '' }),
           el('span', { class: 'pr-notice-reason', 'data-nofight-reason': '', 'data-nowrap': '', text: noFightLabels[noFight] || '' }),
         ])
@@ -448,7 +440,7 @@
       items.push(
         el('div', { class: 'pr-notice pr-notice-injury', 'data-notice': 'injury', 'data-injury': injury.severity || '' }, [
           el('span', { class: 'pr-notice-tag', 'data-injury-label': '', 'data-nowrap': '', text: injury.label || '' }),
-          label('今期の練習の伸び', { class: 'pr-notice-text', 'data-nowrap': '' }),
+          label('今期の' + BOOST_NAME, { class: 'pr-notice-text', 'data-nowrap': '' }),
           el('span', { class: 'pr-notice-rate', 'data-injury-rate': '', 'data-nowrap': '', text: times(injury.trainingRate) }),
         ])
       );
@@ -600,19 +592,18 @@
   //   「次の試合 試合なし（序列が埋もれ）」の行（data-next-fight="none"・data-nofight-next。省かない）。知らせの「今期は試合なし」は
   //   同じことを2回言わないので、スピンの前の埋もれでは出さない（notices）
   const MC_LINE_BELOW = 600;
-  const NONE_WORDS = { none: '試合なし', buried: '序列が' };
+  const NONE_WORDS = TERMS.career.noFightNextLabels;
   function nextFightEl(view, config) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const nf = view.nextFight;
     const reason = view.condition && view.condition.noFight;
     if (!nf && reason === 'buried') {
-      const noFightLabels = (config.career && config.career.noFightLabels) || {};
       return el('div', { class: 'pr-next pr-next-none', 'data-next-fight': 'none', 'data-nofight-next': reason }, [
         el('div', { class: 'pr-next-row' }, [
           label('次の試合', { class: 'pr-next-tag', 'data-nowrap': '' }),
           el('span', { class: 'pr-next-label', 'data-next-fight-label': '', 'data-nowrap': '', text: NONE_WORDS.none }),
-          el('span', { class: 'pr-next-reason', 'data-nofight-reason': '', 'data-nowrap': '', text: '（' + NONE_WORDS.buried + (noFightLabels[reason] || '') + '）' }),
+          el('span', { class: 'pr-next-reason', 'data-nofight-reason': '', 'data-nowrap': '', text: '（' + NONE_WORDS.buried + '）' }),
         ]),
       ]);
     }
@@ -1522,7 +1513,7 @@
     const beforeFight = (fightRes && fightRes.beforeFight) || null;
     // T-513：スピンの前だけ、帯の4行目に目標と距離（view.goal）、ピンチの赤（view.danger）。止まったリールのあいだは出さない（完了条件6）
     const danger = (!stopped && view.danger) || null;
-    const bandEl = band(bandValues(view, beforeFight, config), config, !!beforeFight, stopped ? null : view.goal || null, !!(danger && danger.level === 'pinch'));
+    const bandEl = band(bandValues(view, beforeFight), config, !!beforeFight, stopped ? null : view.goal || null, !!(danger && danger.level === 'pinch'));
     const reelsEl = reels(view, config, spin);
     // 能力一覧の入れ物（.pr-lower）は、リールとスピンのあいだの残りの高さを埋める。伸びの内訳（T-210）はこの上に重ねて開く
     // （画面の高さを変えない。「伸び×」とスピンは隠さない）

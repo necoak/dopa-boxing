@@ -92,7 +92,7 @@
       const facts = [];
       if (cond.noFight === 'injury') facts.push(fact('次の期の試合', 'なし', { 'data-effect': 'noFight' }));
       if (cond.injury && cond.injury.trainingRate !== undefined && cond.injury.trainingRate !== null) {
-        facts.push(fact('次の期の練習の伸び', times(cond.injury.trainingRate), { 'data-effect': 'training', 'data-rate': String(cond.injury.trainingRate) }));
+        facts.push(fact('次の期の' + config.outlook.stripLabels.boost, times(cond.injury.trainingRate), { 'data-effect': 'training', 'data-rate': String(cond.injury.trainingRate) }));
       }
       const delta = Number(hurt.rankDelta) || 0;
       if (delta !== 0) {

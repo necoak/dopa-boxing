@@ -318,13 +318,12 @@
   }
 
   // 再起戦の言い方（T-611）：「再起戦 あと1勝」（goal.comeback.left と config.outlook.stepUnits.wins）。再起戦でなければ ''。
-  // 「再起戦」は画面が持つ言葉（回17b で config に移す）
-  const COMEBACK_WORD = '再起戦';
+  // 「再起戦」は config.career.comebackLabel（回17b。D-157 (3)）
   function comebackText(goal, config) {
     const cb = goal && goal.comeback;
     if (!cb) return '';
     const units = (config.outlook && config.outlook.stepUnits) || {};
-    return COMEBACK_WORD + ' あと' + cb.left + (units.wins || '');
+    return config.career.comebackLabel + ' あと' + cb.left + (units.wins || '');
   }
 
   function goalLadder(goal) {
@@ -379,8 +378,9 @@
   //   その中に data-opponent-role・data-opponent-name・data-opponent-style）・data-power（own・opponent）・data-mc-bars・data-bar（キー）・
   //   data-bar-own・data-bar-opp・data-mc-odds（odds.key）・data-odds-before・data-odds-text・data-odds-label（data-strength も）・
   //   data-mc-comment（commentary.key）。見た目は src/styles/parts.css の .mc-*
-  //   画面が持つ言葉（回17b で config に移す）：「戦力」「下馬評」「解説」「VS」と棒の名前「攻」「守」「体」
-  const MC_WORDS = { power: '戦力', odds: '下馬評', comment: '解説', vs: 'VS', bars: { attack: '攻', defense: '守', body: '体' } };
+  //   言葉（戦力・下馬評・解説・VS と棒の名前）は config.fight.cardLabels（回17b。D-157 (3)）
+  // 読み込みの時には config を見ない（parts.js だけを読むテストがある。tests/build/phrases.test.js）
+  const mcWords = () => Dopa.config.fight.cardLabels;
   const MC_BARS = ['attack', 'defense', 'body'];
 
   function mcSide(side, who, cls) {
@@ -397,7 +397,7 @@
 
   function mcPower(side, value) {
     return el('div', { class: 'mc-power mc-power-' + side }, [
-      label(MC_WORDS.power, { class: 'mc-power-name', 'data-nowrap': '' }),
+      label(mcWords().power, { class: 'mc-power-name', 'data-nowrap': '' }),
       el('span', { class: 'mc-power-num', 'data-power': side, 'data-nowrap': '', text: String(value) }),
     ]);
   }
@@ -432,8 +432,8 @@
     // 真ん中の列：「VS」と、その下に下馬評の名前（下馬評の札は次の行のまん中。行を1つ減らすため名前だけ上の行に置く）
     sides.push(
       el('div', { class: 'mc-center' }, [
-        el('span', { class: 'mc-vs', 'aria-hidden': 'true', 'data-nowrap': '', text: MC_WORDS.vs }),
-        label(MC_WORDS.odds, { class: 'mc-odds-name', 'data-nowrap': '' }),
+        el('span', { class: 'mc-vs', 'aria-hidden': 'true', 'data-nowrap': '', text: mcWords().vs }),
+        label(mcWords().odds, { class: 'mc-odds-name', 'data-nowrap': '' }),
       ])
     );
     sides.push(mcSide('opponent', o.opponent, 'mc-opp'));
@@ -458,7 +458,7 @@
             el('div', { class: 'mc-bar', 'data-bar': k }, [
               el('span', { class: 'mc-bar-num', 'data-bar-own': String(ob[k]), 'data-nowrap': '', text: String(ob[k]) }),
               el('span', { class: 'mc-track mc-track-own', 'aria-hidden': 'true' }, [el('span', { class: 'mc-fill', style: '--v: ' + ob[k] + '%' })]),
-              label(MC_WORDS.bars[k], { class: 'mc-bar-name', 'data-nowrap': '' }),
+              label(mcWords().bars[k], { class: 'mc-bar-name', 'data-nowrap': '' }),
               el('span', { class: 'mc-track mc-track-opp', 'aria-hidden': 'true' }, [el('span', { class: 'mc-fill', style: '--v: ' + pb[k] + '%' })]),
               el('span', { class: 'mc-bar-num', 'data-bar-opp': String(pb[k]), 'data-nowrap': '', text: String(pb[k]) }),
             ])
@@ -470,7 +470,7 @@
     if (o.commentary !== false && c.commentary && c.commentary.text) {
       children.push(
         el('div', { class: 'mc-comment', 'data-mc-comment': c.commentary.key || '' }, [
-          label(MC_WORDS.comment, { class: 'mc-comment-tag', 'data-nowrap': '' }),
+          label(mcWords().comment, { class: 'mc-comment-tag', 'data-nowrap': '' }),
           phrases(c.commentary.text, { class: 'mc-comment-text' }),
         ])
       );

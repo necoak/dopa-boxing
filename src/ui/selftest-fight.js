@@ -99,7 +99,7 @@
     if (!!cm !== !!(c.commentary && c.commentary.text)) return '解説の一言の有無が card.commentary と違います';
     if (cm && (cm.getAttribute('data-mc-comment') !== c.commentary.key || text(cm).replace(/\s+/g, '').indexOf(c.commentary.text.replace(/\s+/g, '')) < 0)) return '解説の一言が「' + text(cm) + '」（' + c.commentary.text + '）';
     for (const n of [mc.querySelector('[data-power="own"]'), mc.querySelector('[data-power="opponent"]'), odds]) if (n.hasAttribute('data-cut') || !shown(n)) return '戦力か下馬評が見えていません';
-    const cut = [bars, cm].filter((n) => n && n.hasAttribute('data-cut')).map((n) => (n === bars ? '棒' : '解説'));
+    const cut = [bars, cm].filter((n) => n && n.hasAttribute('data-cut')).map((n) => (n === bars ? '棒' : Dopa.config.fight.cardLabels.comment));
     return { ok: true, detail: '戦力 ' + c.own.power + ' 対 ' + c.opponent.power + '・下馬評 ' + (wantBefore ? c.before.text + '→' : '') + c.odds.text + ' ' + c.odds.label + (cut.length ? '（省いた：' + cut.join('・') + '）' : '') };
   }, { screen: 'fight' });
 
@@ -118,6 +118,9 @@
       const row = rows[i];
       if (row.getAttribute('data-round') !== String(r.round)) return i + 1 + '本目のラウンドの番号が違います';
       if (row.getAttribute('data-winner') !== r.winner || !row.querySelector('[data-mark="' + r.winner + '"]')) return r.round + 'R の印が ' + row.getAttribute('data-winner') + '（winner は ' + r.winner + '）';
+      // 印と起きたことの言葉は config.fight.bout の markLabels・happeningLabels（回17b）
+      const bw = Dopa.config.fight.bout;
+      if (text(row.querySelector('[data-mark]')) !== bw.markLabels[r.winner]) return r.round + 'R の印が「' + text(row.querySelector('[data-mark]')) + '」（' + bw.markLabels[r.winner] + '）';
       if ((row.getAttribute('data-own-down') || '0') !== String(r.own.down || 0)) return r.round + 'R の自分のダウンが違います';
       if ((row.getAttribute('data-opp-down') || '0') !== String(r.opponent.down || 0)) return r.round + 'R の相手のダウンが違います';
       const hs = Array.from(row.querySelectorAll('[data-happen]'));
@@ -136,6 +139,7 @@
         const k = f.getAttribute('data-happen');
         if (!(r.happenings || []).some((h) => h.key === k && h.side === f.getAttribute('data-side') && (k !== 'skill' || h.skill === f.getAttribute('data-skill')))) return r.round + 'R の札 ' + k + ' が happenings にありません';
         if (k === 'skill') skills++;
+        else if (text(f) !== (bw.happeningLabels[k] || {})[f.getAttribute('data-side')]) return r.round + 'R の札 ' + k + ' の言葉が「' + text(f) + '」';
       }
       if (/\d/.test(text(row).replace(/^\d+R/, ''))) return r.round + 'R の行に数（採点・手数・被弾）が出ています';
     }
@@ -183,6 +187,7 @@
     for (const key of GAUGE_KEYS) {
       const row = box[0].querySelector('[data-gauge="' + key + '"]');
       if (!row) return 'ゲージ ' + key + ' がありません';
+      if (text(row.querySelector('.fi-gauge-name')) !== Dopa.config.fight.bout.gaugeLabels[key]) return 'ゲージ ' + key + ' の名前が「' + text(row.querySelector('.fi-gauge-name')) + '」';
       for (const side of ['own', 'opponent']) {
         const v = want.v[side][key];
         const num = row.querySelector(side === 'own' ? '[data-gauge-own]' : '[data-gauge-opp]');
@@ -693,8 +698,8 @@
     const units = Dopa.config.outlook.stepUnits;
     if (goal.steps && goal.steps.length) return 'あと' + goal.steps.map((x) => x.left + (units[x.kind] || '')).join('か') + (goal.more ? 'など' : '');
     if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + units.terms;
-    // 再起戦のあいだ（goal.comeback。T-611）は挑戦の声の%の代わりに「再起戦 あと1勝」（「再起戦」は画面が持つ言葉）
-    if (typeof goal.chance === 'number') return goal.comeback ? '再起戦 あと' + goal.comeback.left + units.wins : Math.round(goal.chance * 100) + '%';
+    // 再起戦のあいだ（goal.comeback。T-611）は挑戦の声の%の代わりに「再起戦 あと1勝」（「再起戦」は config.career.comebackLabel）
+    if (typeof goal.chance === 'number') return goal.comeback ? Dopa.config.career.comebackLabel + ' あと' + goal.comeback.left + units.wins : Math.round(goal.chance * 100) + '%';
     if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + units.terms;
     return '';
   };

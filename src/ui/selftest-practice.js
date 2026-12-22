@@ -155,7 +155,7 @@
       if (m.text !== null && text(n.querySelector('[data-metric]')) !== m.text) return ev.ability + ' の計測が「' + text(n.querySelector('[data-metric]')) + '」（' + m.text + '）';
       const g = text(n.querySelector('[data-growth]'));
       // 天井に着いていたリール（T-609。atCeiling）は「MAX」（目印 data-max。伸びは 0）
-      const gWant = ev.atCeiling ? 'MAX' : '+' + Number(Number(ev.growth).toFixed(1));
+      const gWant = ev.atCeiling ? Dopa.config.ceilings.maxLabel : '+' + Number(Number(ev.growth).toFixed(1));
       if (g !== gWant || !!n.querySelector('[data-growth][data-max]') !== !!ev.atCeiling) return ev.ability + ' の伸びが「' + g + '」（growth は ' + ev.growth + '・atCeiling は ' + !!ev.atCeiling + '）';
       const mark = text(n.querySelector('[data-mark]'));
       if (mark !== (m.mark || '')) return ev.ability + ' の印が「' + mark + '」（' + m.mark + '）';
@@ -281,7 +281,7 @@
       const growth = q(n, '.pr-growth');
       const r = growth ? growth.getBoundingClientRect() : null;
       if (!r || r.width < 1 || r.height < 1) return key + ' の伸びの行が見えていません';
-      const line = (evs[key].atCeiling ? 'MAX' : '+' + String(Number(Number(evs[key].growth).toFixed(1)))) + (evs[key].metric && evs[key].metric.mark ? evs[key].metric.mark : '');
+      const line = (evs[key].atCeiling ? Dopa.config.ceilings.maxLabel : '+' + String(Number(Number(evs[key].growth).toFixed(1)))) + (evs[key].metric && evs[key].metric.mark ? evs[key].metric.mark : '');
       if (text(growth).replace(/\s/g, '') !== line) return key + ' の伸びの行が「' + text(growth) + '」（イベントは「' + line + '」）';
       shown.push(key + '「' + text(growth) + '」グローブ' + gloves + '・星' + stars);
     }
@@ -790,7 +790,7 @@
     // T-611：スピンの前の埋もれは、次の試合の場所の予告が言う（自己テスト「次の試合の予告…」が見る）。知らせには出さない
     if (!stopped && reason === 'buried') return !n ? { ok: true, detail: '埋もれは次の試合の場所で予告' } : 'スピンの前の埋もれなのに知らせ「' + text(n) + '」';
     if (!n || !shownBox(n)) return '試合のない期（' + reason + '）なのに知らせがありません';
-    if (text(n).indexOf('今期は試合なし') !== 0) return '知らせが「' + text(n) + '」';
+    if (text(n).indexOf('今期は' + Dopa.config.career.noFightNextLabels.none) !== 0) return '知らせが「' + text(n) + '」';
     if (n.getAttribute('data-reason') !== reason) return '理由の目印が ' + n.getAttribute('data-reason') + '（' + reason + '）';
     const word = (Dopa.config.career.noFightLabels || {})[reason];
     if (!word) return '理由 ' + reason + ' の言い方が config.career.noFightLabels にありません';
@@ -1057,8 +1057,8 @@
     if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + (units.terms || '');
     return '';
   }
-  // 再起戦の札（T-611。view.goal.comeback）：「再起戦 あと1勝」。「再起戦」は画面が持つ言葉（回17b で config へ）
-  const COMEBACK_WORD = '再起戦';
+  // 再起戦の札（T-611。view.goal.comeback）：「再起戦 あと1勝」。「再起戦」は config.career.comebackLabel（回17b）
+  const COMEBACK_WORD = Dopa.config.career.comebackLabel;
   function comebackWant(goal) {
     const units = outlookWords().stepUnits || {};
     return goal && goal.comeback ? COMEBACK_WORD + ' あと' + goal.comeback.left + (units.wins || '') : '';
@@ -1160,8 +1160,10 @@
       if (!el || el.getAttribute('data-next-fight') !== 'none' || el.getAttribute('data-nofight-next') !== 'buried') return '埋もれで試合なしの予告（data-next-fight="none"）がありません';
       if (detailOpen(ctx.root)) return { ok: true, detail: '内訳を開いているあいだは出さない' };
       if (!seen(el)) return '埋もれで試合なしの予告が見えていません（省かない）';
-      const word = (Dopa.config.career.noFightLabels || {}).buried;
-      if (!word || text(q(el, '[data-nofight-reason]')).indexOf(word) < 0) return '予告の理由が「' + text(q(el, '[data-nofight-reason]')) + '」（' + word + ' を含むはず）';
+      // 言葉は config.career.noFightNextLabels（回17b。「試合なし」と「（序列が埋もれ）」）
+      const nw = Dopa.config.career.noFightNextLabels;
+      if (text(q(el, '[data-next-fight-label]')) !== nw.none) return '予告が「' + text(q(el, '[data-next-fight-label]')) + '」（' + nw.none + ' のはず）';
+      if (text(q(el, '[data-nofight-reason]')) !== '（' + nw.buried + '）') return '予告の理由が「' + text(q(el, '[data-nofight-reason]')) + '」（（' + nw.buried + '） のはず）';
       if (el.querySelector('[data-match-card]')) return '試合なしの予告に対戦カードがあります';
       if (el.scrollWidth > el.clientWidth + 0.5) return '予告が幅に収まっていません';
       return { ok: true, detail: text(el) };
@@ -1553,13 +1555,13 @@
       const atMax = !!ab.atCeiling && !down;
       if (ceil.getAttribute('data-ceil') !== ab.ceilingRank) return ab.label + ' の伸びしろが ' + ceil.getAttribute('data-ceil') + '（' + ab.ceilingRank + '）';
       const shown = text(q(ceil, '.pr-ab-ceil-rank'));
-      if (shown !== (atMax ? 'MAX' : ab.ceilingRank) || ceil.hasAttribute('data-max') !== atMax) return ab.label + ' の伸びしろが「' + shown + '」（atCeiling ' + !!ab.atCeiling + '）';
+      if (shown !== (atMax ? Dopa.config.ceilings.maxLabel : ab.ceilingRank) || ceil.hasAttribute('data-max') !== atMax) return ab.label + ' の伸びしろが「' + shown + '」（atCeiling ' + !!ab.atCeiling + '）';
       // 内訳を開いて能力一覧を伏せているときは見え方を問わない
       if (shownBox(row) && (down ? !!shownBox(ceil) : !shownBox(ceil))) return ab.label + ' の伸びしろの見え方';
       if (/\d/.test(text(ceil))) return ab.label + ' の伸びしろに数';
       if (atMax) max++;
     }
-    return { ok: true, detail: data.view.abilities.map((a) => (a.atCeiling ? 'MAX' : a.ceilingRank)).join('') + '・MAX ' + max };
+    return { ok: true, detail: data.view.abilities.map((a) => (a.atCeiling ? Dopa.config.ceilings.maxLabel : a.ceilingRank)).join('') + '・MAX ' + max };
   }, { screen: 'practice' });
 
   // あふれ（M6-2）：止まったリールのあいだだけ、reelStopped.overflow のあるリールごとに「+N → 行き先の能力」。スピンの前は出さない
@@ -1598,7 +1600,7 @@
     const chips = Array.prototype.map.call(ctx.root.querySelectorAll('[data-skills] [data-skill]'), (n) => n.getAttribute('data-skill') + ':' + text(q(n, '.pr-skill-name')));
     if (chips.join(',') !== want.join(',')) return '必殺技の欄が ' + (chips.join(',') || 'なし') + '（' + (want.join(',') || 'なし') + '）';
     const notes = Array.prototype.map.call(ctx.root.querySelectorAll('[data-notice="skill"] [data-skill-gained]'), (n) => n.getAttribute('data-skill-gained') + (n.getAttribute('data-skill-from') || '') + ':' + text(n));
-    const nWant = stopped ? [] : gained.map((ev) => ev.skill + (ev.from || '') + ':' + (ev.from ? defs[ev.from].label + '→' + ev.label : ev.label + 'を覚えた'));
+    const nWant = stopped ? [] : gained.map((ev) => ev.skill + (ev.from || '') + ':' + (ev.from ? defs[ev.from].label + '→' + ev.label : ev.label + Dopa.config.skillLabels.learnedSuffix));
     if (notes.join(',').replace(/\s/g, '') !== nWant.join(',')) return '覚えた知らせが ' + (notes.join(',') || 'なし') + '（' + (nWant.join(',') || 'なし') + '）';
     const field = q(ctx.root, '[data-skills]');
     const hid = ctx.root.querySelector('.pr[data-detail-open]:not([data-detail-form="stack"])');
@@ -1613,7 +1615,9 @@
     if (!data) return '画面の状態が読めません';
     const src = bandSource(data);
     const c = src.career;
-    const key = src.before ? (c.badge !== undefined ? (c.badge || {}).key || null : c.title ? 'champion' : c.ranked ? 'ranked' : null) : (data.view.career.badge || {}).key || null;
+    // 試合前の値は E35 の beforeFight.career.badge（回17b でエンジンが足した。D-153）
+    if (src.before && c.badge === undefined) return 'fightResult.beforeFight.career に badge がありません';
+    const key = ((src.before ? c.badge : data.view.career.badge) || {}).key || null;
     const el = q(ctx.root, '[data-band] [data-badge]');
     if (!key) return el ? '札がないはずなのに「' + text(el) + '」' : { ok: true, detail: '札なし' };
     if (!el || el.getAttribute('data-badge') !== key || text(el) !== Dopa.config.outlook.badgeLabels[key] || !seen(el)) return '帯の札が「' + text(el) + '」（' + key + '）';

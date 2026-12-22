@@ -185,7 +185,7 @@
 
       // 必殺技（覚えた順。目印 data-book-skills〔数〕・data-skill〔キー〕・data-skill-line）
       const owned = (Array.isArray(r.skills) ? r.skills : []).map((k) => findKey(config.skills, k)).filter(Boolean);
-      const skillRow = el('div', { class: 'bk-skills', 'data-book-skills': String(owned.length) }, [label('必殺技', { class: 'bk-fact-name', 'data-nowrap': '' })]);
+      const skillRow = el('div', { class: 'bk-skills', 'data-book-skills': String(owned.length) }, [label(config.skillLabels.label, { class: 'bk-fact-name', 'data-nowrap': '' })]);
       for (const d of owned) skillRow.appendChild(el('span', { class: 'bk-skill res-line-' + d.line, 'data-skill': d.key, 'data-skill-line': d.line, 'data-nowrap': '', text: d.label }));
       if (!owned.length) skillRow.appendChild(el('span', { class: 'bk-fact-value', 'data-skill-none': '', 'data-nowrap': '', text: 'なし' }));
 

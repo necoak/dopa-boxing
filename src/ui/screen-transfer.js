@@ -86,7 +86,7 @@
       el('div', { class: 'nt-fact' }, [label(name, { class: 'nt-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'nt-fact-value', 'data-nowrap': '', text: value }, attrs || {}))]);
 
     const facts = [
-      fact('移った期の練習の伸び', times(config.gymTransfer.trainingRate), { 'data-training-rate': String(config.gymTransfer.trainingRate) }),
+      fact('移った期の' + config.outlook.stripLabels.boost, times(config.gymTransfer.trainingRate), { 'data-training-rate': String(config.gymTransfer.trainingRate) }),
       fact('序列', def && def.hasRank ? '決め直し' : 'なし', { 'data-rank-reset': def && def.hasRank ? 'yes' : 'no' }),
       fact('断ったら', '何も失わない', { 'data-refuse-note': '' }),
     ];

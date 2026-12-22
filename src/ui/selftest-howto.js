@@ -52,10 +52,10 @@
     const want = [
       ['modes', (t) => t === 'モードの違い'],
       ['roles', (t) => t === '役の表'],
-      ['ceiling', (t) => t === '素質の天井と伸びしろ'],
+      ['ceiling', (t) => t === '素質の天井と' + C.ceilings.label],
       ['rates', (t) => t === '倍率の説明'],
       ['perks', (t) => t === '特殊能力の一覧'],
-      ['skills', (t) => t === '必殺技'],
+      ['skills', (t) => t === C.skillLabels.label],
       ['fight', (t) => t === '試合'],
       ['weight', (t) => t === '階級の選び方'],
       ['gyms', (t) => t === 'ジムの違い'],
@@ -132,7 +132,7 @@
     for (let i = 0; i < bands.length; i++) {
       const got = cells(rows[i]);
       const want = [ce.bands[bands[i]][0] + '〜' + ce.bands[bands[i]][1], '×' + ce.rates[bands[i]]];
-      if (!got[0] || got.slice(1).join('|') !== want.join('|')) return '帯の行が「' + got.join('・') + '」（' + want.join('・') + ' のはず）';
+      if (got[0] !== ce.bandLabels[bands[i]] || got.slice(1).join('|') !== want.join('|')) return '帯の行が「' + got.join('・') + '」（' + want.join('・') + ' のはず）';
     }
     const styles = rowsOf(ctx.root, 'styles');
     if (styles.length !== C.styles.length) return 'スタイルの行が ' + styles.length + '個';
@@ -146,12 +146,12 @@
     const all = text(sec);
     for (const g of C.growthTypes) if (ce.growthType[g.key] && all.indexOf(g.label + signed(ce.growthType[g.key])) < 0) return '成長型の補正「' + g.label + signed(ce.growthType[g.key]) + '」がありません';
     if (all.indexOf('天井' + signed(ce.talent)) < 0) return '才の補正（' + signed(ce.talent) + '）がありません';
-    if (all.indexOf('「MAX」') < 0 || all.indexOf('「あふれ」') < 0 || all.indexOf('×' + ce.overflowRate) < 0) return 'MAX とあふれ（×' + ce.overflowRate + '）の文がありません';
+    if (all.indexOf('「' + ce.maxLabel + '」') < 0 || all.indexOf('「' + ce.overflowLabel + '」') < 0 || all.indexOf('×' + ce.overflowRate) < 0) return 'MAX とあふれ（×' + ce.overflowRate + '）の文がありません';
     for (const k of Object.keys(ce.floors)) {
       const t = C.reel.tiers.find((x) => x.key === k);
       if (all.indexOf(t.label + '+' + ce.floors[k]) < 0) return '特大以上の下限「' + t.label + '+' + ce.floors[k] + '」がありません';
     }
-    if (all.indexOf('伸びしろ') < 0) return '「伸びしろ」の言葉がありません';
+    if (all.indexOf('「' + ce.label + '」') < 0) return '「' + ce.label + '」の言葉がありません';
     return { ok: true, detail: '帯' + rows.length + '・スタイル' + styles.length };
   }, { screen: 'howto' });
 
@@ -197,7 +197,7 @@
     const sec = ctx.root.querySelector('[data-section="fight"]');
     if (!sec) return '試合の節がありません';
     const g = rowsOf(ctx.root, 'gauges').map((r) => cells(r)[0]);
-    if (g.join('|') !== '体力|スタミナ|メンタル') return 'ゲージの行が「' + g.join('・') + '」';
+    if (g.join('|') !== ['hp', 'stamina', 'mental'].map((k) => b.gaugeLabels[k]).join('|')) return 'ゲージの行が「' + g.join('・') + '」';
     const all = text(sec);
     for (const want of ['当てた数' + b.mark.downWeight + 'つぶん', 'ダウンが' + b.down.tkoDowns + 'つ', '差が' + b.decision.landedMargin + '未満', '0〜' + b.gaugeMax]) {
       if (all.indexOf(want) < 0) return '「' + want + '」がありません';

@@ -8,7 +8,7 @@
 //   2. 役の表（roles）      : 役の名前・伸び・確率（config.reel.tiers）。確率は通常モードの目安。特大以上の確率のモードの倍率
 //                             （config.modes の hugeMultiplier）、才を得る当たり（reel.superFrom・talentFromReelRate）、80以上の半減
 //   3. 素質の天井と伸びしろ（ceiling）: 素質の帯（config.ceilings.bands・rates）、スタイルごとの素質（byStyle）、成長型と才の補正、
-//                             MAX とあふれ（overflowRate）、特大以上の下限（floors）、「伸びしろ無限」も天井で止まること
+//                             MAX とあふれ（overflowRate）、特大以上の下限（floors）、特殊能力 noCeiling（「高みへの伸び」。名前は config）も天井で止まること
 //   4. 倍率の説明（rates）  : 伸びにかかる倍率の行（名前と並びは config.growthParts。中身はそれぞれの元の値）、内訳に添える2行
 //                             （config.growthExtras）。先輩の合計に上限はない（M6）
 //   5. 特殊能力の一覧（perks）: 種類ごと（config.perks.kindLabels）に名前と説明（config.perks の talents・rare・minus の label・note）
@@ -64,14 +64,12 @@
     return keys.map((k) => (findKey(c.abilities, k) || { label: k }).label).join(join || '・');
   }
 
-  // 画面が持つ言葉（M6 の T-612。回17b で config に置く。D-153）：
-  //   素質の帯（config.ceilings.bands のキー）の名前、必殺技のメンタルの出来事（skills[].learn.event）の言い方。
-  //   帯の normal は企画書3節では「ふつう」だが、config のほかの言葉（ジムの抽選の札・成長型の「普通」）と同じ字になるので
-  //   （tests/static/ui-no-word-table.test.js。画面に config の言葉の表を持たない）、ここでは「標準」と言う。config に置くとき（回17b）に決め直す
-  const BAND_WORDS = { strong: '得意', normal: '標準', weakish: '苦手寄り', weak: '苦手' };
+  // ゲームの用語は config から（回17b。D-157 (3)・D-158 (3)）：素質の帯の名前（config.ceilings.bandLabels）、
+  // ゲージの名前（config.fight.bout.gaugeLabels。試合の画面と同じ）。伸びしろ・MAX・あふれ・必殺技・系統も config の言葉を文に入れる。
+  // 画面が持つ説明の言葉：必殺技のメンタルの出来事（skills[].learn.event）の言い方
+  const BAND_WORDS = Dopa.config.ceilings.bandLabels;
   const SKILL_EVENT_WORDS = { streak: '{n}連勝した期', koComeback: 'KO負けの次の試合に勝った期', refused: '引退勧告を断った期' };
-  // ゲージの名前（試合の画面 screen-fight.js の WORDS.gauges と同じ言葉）
-  const GAUGE_WORDS = { hp: '体力', stamina: 'スタミナ', mental: 'メンタル' };
+  const GAUGE_WORDS = Dopa.config.fight.bout.gaugeLabels;
 
   // 伸びの倍率の行（config.growthParts のキー）ごとの中身の文。数と名前はそれぞれの元の値から入れる。
   // 知らないキーの行は名前だけ出す（config に行が増えても落ちない）
@@ -122,8 +120,8 @@
     }
     const parts = [];
     if (s.noFight) parts.push('次の期は試合がない');
-    if (s.nextTrainingRate !== undefined) parts.push('次の期の練習の伸び' + times(s.nextTrainingRate));
-    if (s.trainingRate !== undefined) parts.push('練習の伸び' + times(s.trainingRate));
+    if (s.nextTrainingRate !== undefined) parts.push('次の期の' + c.outlook.stripLabels.boost + times(s.nextTrainingRate));
+    if (s.trainingRate !== undefined) parts.push(c.outlook.stripLabels.boost + times(s.trainingRate));
     if (s.rankDelta < 0) parts.push('ランキングが' + -s.rankDelta + 'つ下がる');
     return parts.join('。');
   }
@@ -152,7 +150,7 @@
     const always = c.gyms.filter((g) => g.always);
     const ranked = c.gyms.filter((g) => g.hasRank);
     const unsaved = c.career.endings.filter((e) => !e.saved);
-    const ceilingTitle = '素質の天井と伸びしろ';
+    const ceilingTitle = '素質の天井と' + c.ceilings.label;
 
     const roles = {
       key: 'roles',
@@ -238,7 +236,7 @@
       blocks: [
         {
           type: 'text',
-          text: c.abilities.length + 'つの能力には、それぞれ伸びて届く上限（素質の天井）がある。選手作成のときに決まり、画面では「伸びしろ」としてランクで出す（天井の数は出さない）',
+          text: c.abilities.length + 'つの能力には、それぞれ伸びて届く上限（素質の天井）がある。選手作成のときに決まり、画面では' + quote(ce.label) + 'としてランクで出す（天井の数は出さない）',
         },
         { type: 'text', text: 'スタイルごとに、能力の素質が' + bandKeys.map((k) => BAND_WORDS[k] || k).join('・') + 'に分かれる。素質で天井の高さと伸びの倍率が変わり、得意と苦手の差は最後まで残る' },
         {
@@ -270,7 +268,7 @@
         {
           type: 'text',
           tone: 'key',
-          text: '天井に着いた能力のリールは「MAX」と出る。その当たりは「あふれ」として、天井までの残りがいちばん大きい能力へ' + times(ce.overflowRate) + 'で回る',
+          text: '天井に着いた能力のリールは' + quote(ce.maxLabel) + 'と出る。その当たりは' + quote(ce.overflowLabel) + 'として、天井までの残りがいちばん大きい能力へ' + times(ce.overflowRate) + 'で回る',
         },
         {
           type: 'text',
@@ -291,11 +289,11 @@
     };
     const skills = {
       key: 'skills',
-      title: '必殺技',
+      title: c.skillLabels.label,
       blocks: [
         {
           type: 'text',
-          text: '特殊能力とは別に、必殺技を1人' + lines.length + 'つまで持てる（' + lines.map((l) => l.label).join('・') + 'の系統ごとに1つ）。選ぶ画面はなく、プロの期の終わりに、まだ技のない系統ごとに抽選がある',
+          text: '特殊能力とは別に、必殺技を1人' + lines.length + 'つまで持てる（' + lines.map((l) => l.label).join('・') + 'の' + c.skillLabels.lineLabel + 'ごとに1つ）。選ぶ画面はなく、プロの期の終わりに、まだ技のない系統ごとに抽選がある',
         },
         {
           type: 'text',

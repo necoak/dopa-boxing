@@ -174,7 +174,7 @@
   box-sizing: border-box;
   min-width: 18px;
   height: 20px;
-  padding: 0 2px;
+  padding: 0 1px;
   border: 1px solid #9fb3c8;
   border-left: 0;
   border-radius: 0 4px 4px 0;
@@ -183,8 +183,13 @@
   font-size: var(--fs-min);
   font-weight: 900;
   line-height: 18px;
+  letter-spacing: -0.04em;
   text-align: center;
   white-space: nowrap;
+}
+/* 幅 380 未満の2列（幅360）：伸びしろの2字（S+・SS。D-158 (1)）の札でも「ディフェンス」と値・2つの札が入るよう、項目のあいだを詰める */
+@media (max-width: 380px) and (min-width: 341px) {
+  .created-ability { gap: 3px; }
 }
 .created-ceil-none { visibility: hidden; }
 .created-ceil-max { border-color: var(--gold-deep); color: var(--gold-deep); }

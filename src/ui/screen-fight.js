@@ -262,13 +262,13 @@
   }
 
   // ---- T-610：対戦カード・ゲージ・ラウンドの行（docs/api.md 7節 M6-5・M6-7・E44。企画書8節「試合の前の対戦カード」「試合の演出」）----
-  // 画面が持つ言葉（回17b で config に移す）：ラウンドの印「取った」「取られた」「五分」、起きたこと「ダウン」「相手ダウン」
-  // 「スタミナ切れ」「相手スタミナ切れ」、ゲージの名前「体力」「スタミナ」「メンタル」、カットインの札「必殺技」
+  // 言葉は config から（回17b。D-157 (3)）：ラウンドの印（config.fight.bout.markLabels）、起きたこと（happeningLabels）、
+  // ゲージの名前（gaugeLabels）、カットインの札（config.skillLabels.label）
   const WORDS = {
-    marks: { own: '取った', opponent: '取られた', even: '五分' },
-    happen: { down: { own: 'ダウン', opponent: '相手ダウン' }, gassed: { own: 'スタミナ切れ', opponent: '相手スタミナ切れ' } },
-    gauges: { hp: '体力', stamina: 'スタミナ', mental: 'メンタル' },
-    skill: '必殺技',
+    marks: Dopa.config.fight.bout.markLabels,
+    happen: Dopa.config.fight.bout.happeningLabels,
+    gauges: Dopa.config.fight.bout.gaugeLabels,
+    skill: Dopa.config.skillLabels.label,
   };
   const GAUGES = ['hp', 'stamina', 'mental'];
 
