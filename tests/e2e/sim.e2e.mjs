@@ -20,6 +20,8 @@ import { expect } from 'e2e';
 import { PAGE, guard, settle, waitReady } from './support.mjs';
 
 const SMALL = 45; // 小さい人数（モードごと）。CHUNK（20）で 20・20・5 の3回に分かれる
+// モードの数（M6 の D-142 (1)・D-144 (8)：通常と接待〔normal・veryEasy〕の2つ。前は easy を入れて3つ）。回す人数の合計はモードの数×人数
+const MODE_COUNT = 2;
 const STEPS = ['mode', 'weight', 'gym'];
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -139,7 +141,8 @@ const shownTables = (browser) => browser.evaluate((parts) => {
 async function compareTables(browser, n, where) {
   const want = await expected(browser, n);
   const got = await shownTables(browser);
-  expect.soft(want.sizes, `${where}：期待値の行の数`).toEqual({ normal: n, easy: n, veryEasy: n });
+  // M6（D-144 (8)）：モードは通常と接待（normal・veryEasy）の2つ。前の接待 easy は回さない
+  expect.soft(want.sizes, `${where}：期待値の行の数`).toEqual({ normal: n, veryEasy: n });
   for (const part of [...STEPS, 'endings']) expect.soft(got[part], `${where}：表 ${part} の値（e2e が Dopa.sim.many・stats で作った期待値）`).toEqual(want[part]);
   return want;
 }
@@ -195,7 +198,7 @@ test('sim run small', { timeout: 120_000 }, async ({ app, browser }) => {
     const last = snap();
     return { first, callsAtStart, sameRun, seen, last, sizes: rows ? Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.length])) : null };
   }, SMALL);
-  const total = SMALL * 3;
+  const total = SMALL * MODE_COUNT;
   expect.soft(r.first, '回し始めた直後（回している形。主ボタンはちょうど1つで押せない、人数のボタンも押せない、表はない）').toEqual({
     state: 'running', done: 0, total, primaries: 1, disabled: true, countsDisabled: true, tables: 0,
   });
@@ -208,7 +211,7 @@ test('sim run small', { timeout: 120_000 }, async ({ app, browser }) => {
   expect.soft(r.last, '回し終えたあと（表が3つ、主ボタンは「回す」に戻って押せる）').toEqual({
     state: 'done', done: total, total, primaries: 1, disabled: false, countsDisabled: false, tables: 3,
   });
-  expect.soft({ sameRun: r.sameRun, sizes: r.sizes }, '途中でもう一度 run を呼んでも同じ回し（2本目は始まらない）').toEqual({ sameRun: true, sizes: { normal: SMALL, easy: SMALL, veryEasy: SMALL } });
+  expect.soft({ sameRun: r.sameRun, sizes: r.sizes }, '途中でもう一度 run を呼んでも同じ回し（2本目は始まらない）').toEqual({ sameRun: true, sizes: { normal: SMALL, veryEasy: SMALL } }); // M6：モード2つ
   const calls = await manyCalls(browser);
   const modes = await browser.evaluate(() => globalThis.Dopa.config.modes.map((m) => m.key));
   const wantCalls = [];
@@ -228,7 +231,7 @@ test('sim preset done', { timeout: 120_000 }, async ({ app, browser }) => {
   const n = await browser.evaluate(() => globalThis.Dopa.ui.sim.PRESET_COUNT);
   const s = await look(browser);
   expect.soft({ screen: s.screen, state: s.state, done: s.done, total: s.total, tables: s.tables, primaries: s.primaries, primary: s.primary }, '見本 sim:done').toEqual({
-    screen: 'sim', state: 'done', done: n * 3, total: n * 3, tables: STEPS, primaries: 1, primary: { action: 'run', disabled: false, text: '回す' },
+    screen: 'sim', state: 'done', done: n * MODE_COUNT, total: n * MODE_COUNT, tables: STEPS, primaries: 1, primary: { action: 'run', disabled: false, text: '回す' },
   });
   const want = await compareTables(browser, n, `見本 sim:done（${n} 人ずつ）`);
   // 見本の人数で、階級別・ジム別の組がどれも1人以上（dev-ui の報告。0人の組を出さない決まりの確かめにはならないので、数だけ見る）
@@ -261,10 +264,10 @@ test('sim buttons', { timeout: 120_000 }, async ({ app, browser }) => {
     s2 = await look(browser);
   }
   expect.soft({ state: s2.state, total: s2.total, primaries: s2.primaries, action: s2.primary && s2.primary.action, disabled: s2.primary && s2.primary.disabled, counts: s2.counts.map((c) => c.disabled), tables: s2.tables }, '「回す」を押したあと（回している形）').toEqual({
-    state: 'running', total: 3000, primaries: 1, action: 'run', disabled: true, counts: [true, true, true], tables: [],
+    state: 'running', total: 1000 * MODE_COUNT, primaries: 1, action: 'run', disabled: true, counts: [true, true, true], tables: [],
   });
   expect.soft(s2.primary && s2.primary.text !== '回す', `回しているあいだの主ボタンの文字（「${s2.primary && s2.primary.text}」）が「回す」でない`).toBe(true);
-  expect.soft(s2.done >= 60 && s2.done < 3000, `進み具合が進む（${s2.done} / ${s2.total}）`).toBe(true);
+  expect.soft(s2.done >= 60 && s2.done < 1000 * MODE_COUNT, `進み具合が進む（${s2.done} / ${s2.total}）`).toBe(true);
   // 押せない形の主ボタンを押しても、2本目は始まらない（ページの中の click。Playwright の tap は押せないボタンを待ってしまう）。
   // 画面を離れる（別の画面 howto を開く）。そのあと many の呼び出しが増えず、run の Promise が null で終わる
   const left = await browser.evaluate(async () => {
@@ -282,7 +285,7 @@ test('sim buttons', { timeout: 120_000 }, async ({ app, browser }) => {
   expect.soft(left.result, '画面を離れたときの run の Promise（止まって null）').toBe(null);
   expect.soft({ atEnd: left.callsAtEnd, later: left.callsLater }, `画面を離れたあと many が呼ばれない（離れる前 ${left.callsBefore} 回）`).toEqual({ atEnd: left.callsBefore, later: left.callsBefore });
   const calls = await manyCalls(browser);
-  expect.soft(calls.length < 150, `全部（3000人 = 150回）は回していない（${calls.length} 回）`).toBe(true);
+  expect.soft(calls.length < (1000 * MODE_COUNT) / 20, `全部（${1000 * MODE_COUNT}人 = ${(1000 * MODE_COUNT) / 20}回）は回していない（${calls.length} 回）`).toBe(true);
   expect.soft(calls.every((c, i) => c.n === 20 && c.seed0 === 1 + 20 * i && c.mode === 'normal' && c.policy === 'mixed'), '「回す」の道の many の呼び方（ふつうのモードから、20人ずつ seed0 をずらす、mixed）').toBe(true);
   expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
 });

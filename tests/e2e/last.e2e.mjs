@@ -29,7 +29,7 @@ const SEED = 13;
 const KEY = 'dopaken.v1';
 const LAST = 'dopaken.v1.last';
 const NAME = 'テスト拳';
-const MODE = 'easy'; // 主ボタンは normal
+const MODE = 'veryEasy'; // 主ボタンは normal。M6（D-144 (8)）：前の接待 easy は選べなくなり、veryEasy を「接待」と呼ぶ
 const STYLE = 'boxer'; // 主ボタン（控えの既定）は先頭の fighter
 const SETUP = ['mode', 'create', 'created', 'weightClass', 'seniors', 'gym'];
 // タイトルのボタン。先頭は「音と振動」の切り替え（T-403。主ボタンではない。ここでは設定を変えないので既定の「あり」。動きは sound.e2e.mjs）

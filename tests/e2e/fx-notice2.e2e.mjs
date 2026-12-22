@@ -53,23 +53,23 @@ import { PAGE, guard, waitReady } from './support.mjs';
 import { engine, noticeWalk, stateAfter } from './seeds/primary.mjs';
 
 const NOTICE = {
-  stop: { seed: 9, at: 37, before: 'term', form: 'doctorStop', cue: 'direct' },
-  honor: { seed: 2, detour: 'retire', at: 38, before: 'titleChoice', form: 'honor', cue: 'direct' }, // M5 の回13：T-501 で 39→38（シードはそのまま）
+  stop: { seed: 7, at: 50, before: 'term', form: 'doctorStop', cue: 'direct' }, // M6 の回18：シード9 → 7
+  honor: { seed: 2, detour: 'retire', at: 29, before: 'titleChoice', form: 'honor', cue: 'direct' }, // M5 の回13：T-501 で 39→38（シードはそのまま）。M6 の回18：38→29
   passDirect: { seed: 5, at: 13, before: 'term', form: 'protest:pass', cue: 'direct' },
   passMilestone: { seed: 4, at: 14, before: 'milestone', form: 'protest:pass', cue: 'carried' },
   passInjury: { seed: 21, at: 15, before: 'injury', form: 'protest:pass', cue: 'carried' },
   exemptDirect: { seed: 2, at: 13, before: 'term', form: 'protest:exempt', cue: 'direct' },
-  exemptMilestone: { seed: 1, at: 14, before: 'milestone', form: 'protest:exempt', cue: 'carried' },
+  exemptMilestone: { seed: 19, at: 14, before: 'milestone', form: 'protest:exempt', cue: 'carried' }, // M6 の回18：シード1 → 19
   failDirect: { seed: 27, at: 13, before: 'term', form: 'protest:ask', cue: 'direct' },
   failMilestone: { seed: 13, at: 12, before: 'milestone', form: 'protest:ask', cue: 'carried' },
   failInjury: { seed: 13, at: 15, before: 'injury', form: 'protest:ask', cue: 'carried' },
   failLast: { seed: 13, at: 17, before: 'term', form: 'protest:last', cue: 'direct' },
   classDirect: { seed: 3, at: 20, before: 'term', form: 'promote:class', cue: 'direct' },
-  classInjury: { seed: 78, at: 20, before: 'injury', form: 'promote:class', cue: 'carried' },
-  rankedDirect: { seed: 1, at: 18, before: 'term', form: 'promote:ranked', cue: 'direct' },
-  rankedInjury: { seed: 97, at: 27, before: 'injury', form: 'promote:ranked', cue: 'carried' },
-  challengeDirect: { seed: 1, at: 36, before: 'term', form: 'promote:challenge', cue: 'direct' },
-  challengeInjury: { seed: 15, at: 39, before: 'injury', form: 'promote:challenge', cue: 'carried' },
+  classInjury: { seed: 1, at: 20, before: 'injury', form: 'promote:class', cue: 'carried' }, // M6 の回18：シード78 → 1
+  rankedDirect: { seed: 1, at: 32, before: 'term', form: 'promote:ranked', cue: 'direct' }, // M6 の回18：18 → 32（シードはそのまま）
+  rankedInjury: { seed: 26, at: 28, before: 'injury', form: 'promote:ranked', cue: 'carried' }, // M6 の回18：シード97 → 26
+  challengeDirect: { seed: 2, at: 22, before: 'term', form: 'promote:challenge', cue: 'direct' }, // M6 の回18：シード1 → 2
+  challengeInjury: { seed: 61, at: 36, before: 'injury', form: 'promote:challenge', cue: 'carried' }, // M6 の回18：シード15 → 61
 };
 // 選んだわけ（search.mjs --notice の候補から。シード 1〜300 の主ボタンの道）：
 // stop：ドクターストップ（30個。どれも試合のあと。試合のない期の練習のドクターストップは主ボタンの道にない）のうち、dev-ui の挙げた 9
@@ -78,6 +78,11 @@ const NOTICE = {
 //   いちばん小さいシード。重い怪我の知らせのあとの合格は 21・210 の2つ、不合格は 13 の1つ。3回目の不合格は直接の3つ（13・137・251）だけ
 // 昇格：形（class・ranked・challenge）ごとに、直接のいちばん小さいシードと、重い怪我の知らせのあとのいちばん小さいシード
 //   （ranked は 97・166・276 の3つ、challenge は 15・20・33・158・188 の5つだけ）
+// M6 の回18（T-603〜T-607 で道が変わった）に search.mjs --notice で探し直した。決め方は上のとおり（形と道ごとのいちばん小さいシード）で、
+// 表のとおりでなくなった行だけを選び直した（表のまま着く行は変えない）：stop は 9 がドクターストップに着かなくなり、候補（37個）の
+// いちばん小さい 7。honor はシード2 のまま操作の番号 29。exemptMilestone は 1 が直接に着くようになり、節目のまとめのあとの 42個の
+// いちばん小さい 19。classInjury は 1（19個のいちばん小さい）、rankedDirect はシード1 のまま 32、rankedInjury は 26（8個のいちばん小さい）、
+// challengeDirect は 2（1 は王座挑戦の声に着かない）、challengeInjury は 61（6個のいちばん小さい）
 const E = engine();
 const PHASE_SCREEN = { term: 'practice', titleChoice: 'titlechoice', milestone: 'milestone', injury: 'injury', proTest: 'protest', promote: 'promote', result: 'result' };
 // 形ごとの画面・段・入れ物・CSS 変数・重ねのある所・締めくくりの音・音を鳴らす時（start：描いた時、after：溜めのあと）

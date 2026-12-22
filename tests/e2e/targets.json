@@ -77,6 +77,10 @@
  },
  {
   "screen": "seniors",
+  "preset": "uncapped"
+ },
+ {
+  "screen": "seniors",
   "preset": "last"
  },
  {
@@ -216,6 +220,22 @@
   "preset": "crowded-pinch"
  },
  {
+  "screen": "practice",
+  "preset": "max"
+ },
+ {
+  "screen": "practice",
+  "preset": "skill-gained"
+ },
+ {
+  "screen": "practice",
+  "preset": "buried-nofight"
+ },
+ {
+  "screen": "practice",
+  "preset": "comeback"
+ },
+ {
   "screen": "fight",
   "preset": null
  },
@@ -270,6 +290,22 @@
  {
   "screen": "fight",
   "preset": "crowded-stakes"
+ },
+ {
+  "screen": "fight",
+  "preset": "card"
+ },
+ {
+  "screen": "fight",
+  "preset": "skill"
+ },
+ {
+  "screen": "fight",
+  "preset": "upset"
+ },
+ {
+  "screen": "fight",
+  "preset": "gauges-low"
  },
  {
   "screen": "protest",
@@ -397,6 +433,10 @@
  },
  {
   "screen": "result",
+  "preset": "skills"
+ },
+ {
+  "screen": "result",
   "preset": "not-saved"
  },
  {
@@ -422,6 +462,10 @@
  {
   "screen": "book",
   "preset": "delete-failed"
+ },
+ {
+  "screen": "book",
+  "preset": "legacy"
  },
  {
   "screen": "howto",

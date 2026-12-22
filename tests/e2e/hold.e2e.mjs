@@ -53,14 +53,20 @@ import { engine, engineConfig, holdFrom, termState } from './seeds/primary.mjs';
 // stop：止まる画面（'fight:title' は王座に挑む試合）、end：止まったときの期
 const HOLD = {
   amateur: { seed: 3, term: 0, spins: 6, stop: 'protest', end: 6 },
-  pro: { seed: 2, term: 7, spins: 9, stop: 'promote', end: 16 },
-  defense: { seed: 2, term: 21, spins: 2, stop: 'titlechoice', end: 23 },
+  pro: { seed: 2, term: 7, spins: 4, stop: 'promote', end: 11 }, // M6 の回18：spin 9・期16 → 4・期11
+  defense: { seed: 2, term: 12, spins: 3, stop: 'titlechoice', end: 15 }, // M6 の回18：期21 → 12
   title: { seed: 2, term: 16, spins: 1, stop: 'fight:title', end: 17 },
   doctor: { seed: 35, term: 0, spins: 3, stop: 'injury:stop', end: 2 },
-  belt: { seed: 2, term: 19, spins: 1, stop: 'fight:title', end: 20 },
-  bigfight: { seed: 20, term: 8, spins: 2, stop: 'promote', end: 10 }, // M5 の回14（T-514）
+  belt: { seed: 2, term: 11, spins: 1, stop: 'fight:title', end: 12 }, // M6 の回18：期19 → 11
+  bigfight: { seed: 4, term: 8, spins: 2, stop: 'promote', end: 10 }, // M5 の回14（T-514）。M6 の回18：シード20 → 4
   outlook: { seed: 1, term: 19, spins: 2, stop: 'advice', end: 21 }, // M5 の回14（T-513 の11）
 };
+// M6 の回18（T-603〜T-607 で育ち方・試合・相手が変わった）に search.mjs --hold とスクラッチパッドの道具（シードの主ボタンの道の各期から
+// holdFrom で歩き、道の試合の種類・大一番・勝敗を出したもの）で探し直した。下の「選んだわけ」の決め方はそのままで、表が変わった
+// pro・defense・belt・bigfight だけ選び直した（amateur・title・doctor・outlook は表のとおりの道のまま）。
+// 回18 の時点の道：pro はシード2 の期7 から順位の試合4つ（KO勝ちあり）、defense は期12 から防衛戦3つ（KO勝ち・防衛あり）、
+// title は期16 の王座戦（いまは勝つ）、belt は期11 の王座戦（勝つ。シード2 で押しっぱなしで王座戦に着いて勝つ最初の期）、
+// bigfight はシード4 の期8（期9 の大一番〔4回戦〕に判定で負けて続き、期10 の大一番に KO で勝って昇格）
 // 選んだわけ：
 // amateur：アマの期の最初（期0）から、試合6つと序列の発表2つを越えてプロテストで止まる（序列の発表を2回越える道のうちいちばん小さいシード）
 // pro：プロの期で、ふつうの試合9つを越えて昇格で止まる（シード2の主ボタンの道でいちばん長い押しっぱなし。同じシードの title の前）
@@ -68,7 +74,7 @@ const HOLD = {
 //   pro・title と同じシード2でいちばん早い期）
 // title：王座に挑む試合で止まる。シード1〜300 の主ボタンの道では、王座に挑む試合の期の前はいつも止まる画面（昇格 promote 343 個・
 //   引退勧告 advice 4 個）なので、押しっぱなしで王座に挑む試合に着くのは、その画面のあとの1期だけ（search.mjs --hold の
-//   「王座に挑む試合で止まる道」の行。spin の数は最大1）。シード2は pro の道の続きで、昇格のあとの期16 で王座に挑む
+//   「王座に挑む試合で止まる道」の行。spin の数は最大1。M6 の回18 では最大2〔61:19 の1つだけ〕）。シード2は pro の道の続きで、昇格のあとの期16 で王座に挑む
 // doctor：ドクターストップ（重い怪我以上。injury のドクターストップの形）で止まる。序列の発表を越えて止まる道のうち、
 //   いちばん早く着くもの（シード35 の期0 から3期。search.mjs --hold の injury:stop の行）
 // belt：王座に挑む試合に勝つ（titleWon。ベルトの演出 belt）期で止まる。hold half fight belt で、押しっぱなしのあいだに描いた
@@ -596,7 +602,9 @@ test('hold preset', async ({ app, browser }) => {
 // ---- (4) 押しているあいだの待ち時間が半分（序列の発表は半分にしない） ----
 
 // 1回押して離した期（期 term）と、押しっぱなしの期（期 term+1 から止まるまで）の、画面ごとの出ていた長さを測る
-const HALF_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'stakes']; // D-107・D-108・D-114・D-117（gymrank は入れない）。stakes は T-514（D-140 (6)。M5 の回14）
+// D-107・D-108・D-114・D-117（gymrank は入れない）。stakes は T-514（D-140 (6)。M5 の回14）。card・skill は M6 の T-610（同じ試合の道の演出なので半分。
+// src/ui/timing.js の HOLD_SCENES）
+const HALF_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'stakes', 'card', 'skill'];
 
 for (const mode of ['reduced', 'motion']) {
   test(`hold half ${mode}`, { timeout: 240_000 }, async ({ app, browser }) => {
@@ -709,6 +717,9 @@ function fightsOf(key) {
         belt: r.events.some((e) => e.type === 'titleWon'),
         defended: r.events.some((e) => e.type === 'titleDefended'),
         big: !!started.big, // T-514：大一番（予告の段 stakes がある）
+        // M6 の T-610：大一番でないプロの試合は段 card（対戦カード）から。自分の必殺技が出た行の数だけ段 skill（カットイン）
+        card: !started.big && !!started.opponent && !!started.card,
+        skills: r.events.filter((e) => e.type === 'fightRound' && (e.happenings || []).some((h) => h.key === 'skill' && h.side === 'own')).length,
         title: (CONFIG.career.titles || []).some((t) => t.fight === started.kind),
       });
       out[out.length - 1].bigAuto = out[out.length - 1].big && !out[out.length - 1].title; // 王座に挑まない大一番（自動で進む）
@@ -728,9 +739,9 @@ for (const key of ['pro', 'defense', 'belt', 'bigfight']) {
     await openAt(app, browser, key, 1);
     const w = await browser.evaluate(() => {
       const T = globalThis.Dopa.ui.timing;
-      return Object.fromEntries(['round', 'ko', 'belt', 'defended', 'fight', 'stakes'].map((n) => [n, { normal: T.wait(n), hold: T.wait(n, { hold: true }) }]));
+      return Object.fromEntries(['round', 'ko', 'belt', 'defended', 'fight', 'stakes', 'card', 'skill'].map((n) => [n, { normal: T.wait(n), hold: T.wait(n, { hold: true }) }]));
     });
-    for (const n of ['round', 'ko', 'belt', 'defended', 'fight', 'stakes']) {
+    for (const n of ['round', 'ko', 'belt', 'defended', 'fight', 'stakes', 'card', 'skill']) {
       expect.soft(w[n].hold > 0 && w[n].hold === w[n].normal * 0.5, `演出が動く設定で wait('${n}', { hold: true }) ${w[n].hold}ms が wait('${n}') ${w[n].normal}ms の半分`).toBe(true);
     }
     await pressSpin(browser);
@@ -751,12 +762,13 @@ for (const key of ['pro', 'defense', 'belt', 'bigfight']) {
       const s = shown[k];
       if (!s) return;
       // T-514：大一番は段 rounds の前に予告の段 stakes（押しっぱなしでは半分。D-140 (6)）
-      const fxWant = (f.big ? w.stakes.hold : 0) + f.rows * w.round.hold + (f.ko ? w.ko.hold : 0) + (f.belt ? w.belt.hold : 0) + (f.defended ? w.defended.hold : 0);
+      // M6 の T-610：大一番でない試合は段 card（押しっぱなしでは半分）、技の出た行ごとに段 skill（半分）
+      const fxWant = (f.big ? w.stakes.hold : 0) + (f.card ? w.card.hold : 0) + f.rows * w.round.hold + f.skills * w.skill.hold + (f.ko ? w.ko.hold : 0) + (f.belt ? w.belt.hold : 0) + (f.defended ? w.defended.hold : 0);
       const fxMs = s.fxEnd === null ? null : Math.round(s.fxEnd - s.at);
       const next = log.shown[s.i + 1];
       const stay = next ? Math.round(next.at - s.at) : null;
       const stayWant = fxWant + w.fight.hold;
-      rows.push(`期 ${f.term} ${f.kind}${f.big ? '・大一番' : ''}${f.ko ? '・KO勝ち' : ''}${f.belt ? '・belt' : ''}${f.defended ? '・defended' : ''} ${f.rows}行：演出 ${fxMs}ms/${fxWant}ms、出ていた ${stay ?? '—'}ms/${s.stop ? '止まる' : stayWant}ms`);
+      rows.push(`期 ${f.term} ${f.kind}${f.big ? '・大一番' : ''}${f.card ? '・対戦カード' : ''}${f.skills ? `・技の行${f.skills}` : ''}${f.ko ? '・KO勝ち' : ''}${f.belt ? '・belt' : ''}${f.defended ? '・defended' : ''} ${f.rows}行：演出 ${fxMs}ms/${fxWant}ms、出ていた ${stay ?? '—'}ms/${s.stop ? '止まる' : stayWant}ms`);
       // 止まるのは王座に挑む試合だけ（D-140 (6)。昇格のかかった大一番は自動で進む）
       if (s.stop !== f.title) bad.push(`期 ${f.term} の試合（${f.kind}${f.big ? '・大一番' : ''}）の data-stop が ${s.stop}（${f.title} のはず）`);
       if (!s.holding) bad.push(`期 ${f.term} の試合を、押しっぱなしでないときに描いた`);
@@ -770,7 +782,8 @@ for (const key of ['pro', 'defense', 'belt', 'bigfight']) {
     });
     expect.soft(bad, `${where}（${rows.join('、')}）`).toEqual([]);
     // 確かめになっているか：測った試合に、行・KO勝ちの光・ベルト・防衛の演出のどれがあるか
-    const has = { pro: { ko: true }, defense: { ko: true, defended: true }, belt: { belt: true, big: true }, bigfight: { bigAuto: true } }[key];
+    // M6 の T-610：pro・defense の道には段 card の試合がある（ふつうのプロの試合）
+    const has = { pro: { ko: true, card: true }, defense: { ko: true, defended: true, card: true }, belt: { belt: true, big: true }, bigfight: { bigAuto: true } }[key];
     for (const [k, v] of Object.entries(has)) expect.soft(fights.some((f) => f[k]) === v, `${where}：道に ${k} の試合がない（表 HOLD.${key} を選び直す）`).toBe(true);
     expect.soft([...end.problems, ...net]).toEqual([]);
   });

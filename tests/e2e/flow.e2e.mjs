@@ -76,8 +76,12 @@ const ROUTE = {
   ranked: 'gymrank',
   after: ['practice', 'fight', 'gymrank', 'protest', 'promote', 'milestone', 'classchange', 'injury', 'transfer', 'titlechoice', 'advice'],
 };
-const END = { 1: 'ageLimit', 2: 'gymLeft', 3: 'gymLeft', 42: 'gymLeft', 20261212: 'gymLeft' };
-const SEEDS = [1, 2, 3, 42, 20261212];
+// M6 の回18（T-603〜T-607 で育ち方・試合・相手が変わった）：シード1 は ageLimit → gymLeft、シード42 は doctorStop に着くようになり
+// advice を通らない（この表の確かめ「advice を通る」が成り立たない）。42 の代わりに 55（主ボタンの道で年齢上限 ageLimit に着き、移籍の話
+// transfer・titlechoice・advice を通るシードのうち、through.e2e.mjs の PRIMARY_SEEDS が使わないいちばん小さいもの。
+// 探し方は search.mjs と、スクラッチパッドの道具〔primary.mjs の walk で、通った局面に transfer と advice があるシードを数えた〕）
+const END = { 1: 'gymLeft', 2: 'gymLeft', 3: 'gymLeft', 55: 'ageLimit', 20261212: 'gymLeft' };
+const SEEDS = [1, 2, 3, 55, 20261212];
 const MAX_STEPS = 200; // 押す回数の上限（着かずに回り続けるのを止める）
 const WAIT_MS = 5_000; // 押したあと、#app が描き変わるのを待つ上限
 
@@ -534,18 +538,28 @@ test('flow mode back', async ({ app, browser }) => {
   expect.soft([...now.problems, ...net]).toEqual([]);
 });
 
-// T-203 の完了条件3【動き】：mode で選ぶと次の局面（create）へ進む。3つのモードのどれでも、選んだモードが state に入る。
+// T-203 の完了条件3【動き】：mode で選ぶと次の局面（create）へ進む。どのモードでも、選んだモードが state に入る。
 // create の「戻る」→ mode（T-204 で create の画面ができたので、T-203 の「準備中」の受け皿の確かめは flow create decide back へ移した）
+// M6（D-142 (1)・D-144 (8)。T-603・T-612）：選べるモードは通常と接待の2つ。キーは normal・veryEasy のまま、veryEasy を「接待」と呼ぶ。
+// 前の接待（easy）は config.legacyModes へ移り、モード選択には出ない（カードは2枚で、easy のカードも「超接待」「旧接待」の字もない）
 const MODES = [
   { key: 'normal', label: '通常' },
-  { key: 'easy', label: '接待' },
-  { key: 'veryEasy', label: '超接待' },
+  { key: 'veryEasy', label: '接待' },
 ];
 for (const m of MODES) {
   test(`flow mode choose ${m.key}`, async ({ app, browser, screen }) => {
     const net = await guard(browser);
     await openTitle(app, browser, 'seed=9');
     await tap(browser, '#app [data-action="start"]', '「はじめる」');
+    const cards = await browser.evaluate(() => {
+      const app = document.getElementById('app');
+      return {
+        keys: Array.from(app.querySelectorAll('button[data-mode]')).map((b) => b.getAttribute('data-mode')).sort(), // 並びは画面が決める（見ない）
+        config: globalThis.Dopa.config.modes.map((x) => `${x.key}:${x.label}`),
+        legacy: app.textContent.includes('超接待') || app.textContent.includes('旧接待'),
+      };
+    });
+    expect.soft(cards, 'mode のカード（M6：通常と接待の2つ）').toEqual({ keys: MODES.map((x) => x.key).sort(), config: MODES.map((x) => `${x.key}:${x.label}`), legacy: false });
     const before = (await look(browser)).html;
     await screen.getByRole('button', new RegExp(`^${m.label}`)).tap();
     let now = await afterTap(browser, before);
@@ -1094,8 +1108,10 @@ const readSeniors = (browser) => browser.evaluate(() => {
     unknown: app.getAttribute('data-screen-unknown'),
     phase: cur ? cur.state.phase : null,
     max: cfg.max,
-    cap: pct(cfg.totalCap),
-    capText: num(text(app.querySelector('[data-cap]'))),
+    // M6（D-142 (4)。docs/api.md 7節 M6-3）：合計の上限はない。config に鍵がなく、画面に上限の目印も「上限」の字もない
+    capKey: Object.prototype.hasOwnProperty.call(cfg, 'totalCap'),
+    capMark: !!app.querySelector('[data-cap]'),
+    capWord: app.textContent.includes('上限'),
     cards: cards.map((n) => ({
       id: n.getAttribute('data-senior'),
       selected: n.hasAttribute('data-selected'),
@@ -1127,7 +1143,7 @@ function expectPicked(s, ids, where) {
     `${where}：選べないカード（aria-disabled="true"。上限 ${s.max} 人まで選んだときの、選んでいないカード）`,
   ).toEqual(full ? s.cards.filter((c) => !c.selected).map((c) => c.id).sort() : []);
   expect.soft(s.got, `${where}：「合計」が、試しにかけた先の view.seniorBonus（${s.want}%）と違う`).toBe(s.want);
-  expect.soft(s.got <= s.cap, `${where}：「合計」${s.got}% が上限 ${s.cap}% を超える`).toBe(true);
+  expect.soft({ capKey: s.capKey, capMark: s.capMark, capWord: s.capWord }, `${where}：合計の上限（M6 でなくした）の鍵・目印・字`).toEqual({ capKey: false, capMark: false, capWord: false });
   expect.soft({ primaries: s.primaries, primary: s.primary }, `${where}：主ボタン`).toEqual({ primaries: 1, primary: seniorsLabel(ids.length) });
 }
 
@@ -1162,7 +1178,6 @@ test('flow seniors choose', async ({ app, browser }) => {
   await waitReady(browser);
   let s = await readSeniors(browser);
   expect.soft({ screen: s.screen, phase: s.phase, cards: s.cards.length, max: s.max }, '開いた画面').toEqual({ screen: 'seniors', phase: 'seniors', cards: 20, max: 3 });
-  expect.soft(s.capText, '「上限」の数（config.seniors.totalCap）').toBe(s.cap);
   expectPicked(s, [], '開いたとき');
   const all = s.cards.map((c) => c.id);
   const picks = [all[0], all[2], all[3]];
@@ -1175,9 +1190,9 @@ test('flow seniors choose', async ({ app, browser }) => {
     ids.push(id);
     expectPicked(s, ids, `${ids.length}人目 ${id} を押したあと`);
   }
-  // 合計は1人ずつのボーナスの和か、上限（view の値をそのまま出していることは expectPicked が見る。ここは画面の数どうしの筋の確かめ）
+  // 合計は1人ずつのボーナスの和（M6 で上限をなくした。view の値をそのまま出していることは expectPicked が見る。ここは画面の数どうしの筋の確かめ）
   const sum = Math.round(s.cards.filter((c) => c.selected).reduce((a, c) => a + c.bonus, 0) * 10) / 10;
-  expect.soft(Math.abs(s.got - Math.min(sum, s.cap)) <= 0.1, `3人の合計 ${s.got}% が、カードのボーナスの和 ${sum}%（上限 ${s.cap}%）と合わない`).toBe(true);
+  expect.soft(Math.abs(s.got - sum) <= 0.1, `3人の合計 ${s.got}% が、カードのボーナスの和 ${sum}% と合わない`).toBe(true);
 
   // 上限まで選んだあと：選んでいないカード（2枚目）を押しても選ばれない。画面も変わらない
   const full = s;
@@ -1224,8 +1239,10 @@ test('flow seniors choose', async ({ app, browser }) => {
   expect.soft([...now.problems, ...net]).toEqual([]);
 });
 
-// T-206 の完了条件3（見本 seniors:full）：ボーナスの大きい順に上限の人数まで選んでも、合計は view の値のまま（上限を超えない）。
-// カードのボーナスの和が上限を超える組なら、合計は上限ちょうどになる（画面が和をそのまま出していないこと）
+// T-206 の完了条件3（見本 seniors:full）：ボーナスの大きい順に上限の人数まで選んでも、合計は view の値のまま。
+// M6（D-142 (4)「同僚連れて行った時の上限は不要」。docs/api.md 7節 M6-3）で合計の上限（前は +15%）をなくした：和が前の上限を超える組でも、
+// 合計はカードのボーナスの和そのもの（頭を打たない）。確かめになっているか：選んだ組の和が前の上限 15% を超えている
+const OLD_SENIOR_CAP = 15; // 前の config.seniors.totalCap（0.15）の%。M6 で鍵ごと消えたので、確かめの対照としてここに書く
 test('flow seniors cap', async ({ app, browser }) => {
   const net = await guard(browser);
   await app.open(`${PAGE}?screen=seniors&preset=full`);
@@ -1236,8 +1253,8 @@ test('flow seniors cap', async ({ app, browser }) => {
   s = await readSeniors(browser);
   expectPicked(s, top.map((t) => t.id), `ボーナスの大きい ${s.max} 人を選んだあと`);
   const sum = Math.round(top.reduce((a, t) => a + t.bonus, 0) * 10) / 10;
-  if (sum > s.cap) expect.soft(s.got, `和 ${sum}% が上限を超える組の合計`).toBe(s.cap);
-  else expect.soft(Math.abs(s.got - sum) <= 0.1, `和 ${sum}% が上限 ${s.cap}% 以下の組の合計 ${s.got}%`).toBe(true);
+  expect.soft(sum > OLD_SENIOR_CAP, `確かめになっているか：ボーナスの大きい ${s.max} 人の和 ${sum}% が前の上限 ${OLD_SENIOR_CAP}% を超える`).toBe(true);
+  expect.soft(Math.abs(s.got - sum) <= 0.1, `和 ${sum}% の組の合計 ${s.got}%（上限で頭を打たず、和のまま）`).toBe(true);
   const now = await look(browser);
   expect.soft([...now.problems, ...net]).toEqual([]);
 });
@@ -2635,6 +2652,9 @@ test('flow practice crowded resize', async ({ app, browser }) => {
 
 // T-223 の完了条件4・6【動き】（内訳に添える行は、その期のイベントに当たるものがあるときだけ出る）：
 // (1) 見本 lottery（大当たりの期のスピンの直後。ドパゾーン中）で「伸び×」を押すと、内訳が開き、添えの行は zone の1行だけ（その期に半減はない）。
+//     M6 の回18：T-608 で lottery の期が選び直され（シード11 → 2）、その期には半減もある（80以上の半減がかかったリールがある）。
+//     添えの行は、その期のイベントから作った期待（readExtras の want）のとおりで、zone を含む（大当たりはドパゾーンに入る）ことを見る。
+//     ゾーンだけ・半減だけ・どちらもない期は (2) が数える
 //     もう一度押すと閉じる（T-210 の開閉のまま）。見本 detail-extra（開いたところ）は zone と halved の2行。見本 detail（開いたところ）は
 //     添えの行がない（その期にゾーンも半減もない）。どれも、添えの行は合計（「伸び×」と内訳の合計）に入らない（checkExtras）
 // (2) 見本 zone・detail・detail-extra・lottery から、ページの中で game.act に spin と { screen: 'practice', draft: { stopped: true } } を渡して
@@ -2649,15 +2669,17 @@ test('flow practice t223 extras', async ({ app, browser }) => {
   const l0 = await readExtras(browser);
   const where0 = 'practice:lottery（閉じている）';
   checkExtras(l0, where0);
-  expect.soft({ panelShown: l0.panelShown, keys: l0.actual.map((r) => r.key) }, `${where0}：閉じていて、zone の行だけを持つ`).toEqual({ panelShown: false, keys: ['zone'] });
+  const lotKeys = ['zone'].concat(l0.want.halved ? ['halved'] : []);
+  expect.soft(!!l0.want.zone, `${where0}：その期のイベントにドパゾーンがある（大当たりはゾーンに入る）`).toBe(true);
+  expect.soft({ panelShown: l0.panelShown, keys: l0.actual.map((r) => r.key) }, `${where0}：閉じていて、zone の行（その期に半減があれば halved も）を持つ`).toEqual({ panelShown: false, keys: lotKeys });
   await browser.locator('#app button[data-boost]').tap();
   const l1 = await readExtras(browser);
   const where1 = 'practice:lottery で「伸び×」を押したあと';
   checkExtras(l1, where1);
-  expect.soft({ panelShown: l1.panelShown, keys: l1.actual.map((r) => r.key) }, `${where1}：内訳が開き、添えの行は zone の1行`).toEqual({ panelShown: true, keys: ['zone'] });
+  expect.soft({ panelShown: l1.panelShown, keys: l1.actual.map((r) => r.key) }, `${where1}：内訳が開き、添えの行は zone（と、その期に半減があれば halved）`).toEqual({ panelShown: true, keys: lotKeys });
   await browser.locator('#app button[data-boost]').tap();
   const l2 = await readExtras(browser);
-  expect.soft({ panelShown: l2.panelShown, keys: l2.actual.map((r) => r.key) }, 'practice:lottery でもう一度押したあと：閉じる').toEqual({ panelShown: false, keys: ['zone'] });
+  expect.soft({ panelShown: l2.panelShown, keys: l2.actual.map((r) => r.key) }, 'practice:lottery でもう一度押したあと：閉じる').toEqual({ panelShown: false, keys: lotKeys });
   problems.push(...(await look(browser)).problems);
   for (const [preset, keys] of [['detail-extra', ['zone', 'halved']], ['detail', []]]) {
     await app.open(`${PAGE}?screen=practice&preset=${preset}`);
@@ -2871,7 +2893,9 @@ const FIGHT_PROCEED = [
   // M5 の回14：T-501 の titleChoiceEvery 4（D-135 (1)(c)・D-137）と T-505 の見本の作り直し（シード2 の8度目 → 6度目の防衛）で、
   // この防衛戦の期は王座を持ったまま数えた期の区切り（4期ごと）に当たらず、王座の選択（titlechoice）を出し直さない。
   // そのまま次の期の練習へ進むのが規則どおり（engine.js の titleChoice の出し直し。前は titlechoice）
-  { preset: 'defense', fight: 'pro', stop: false, to: 'practice' },
+  // M6 の回18：T-608 で見本の作り直し（防衛戦の期が変わった）。いまの期（27期）は王座の選択を出し直す区切りに当たり、titlechoice へ進む
+  // （回18 の e2e で、見本の data を進行で描いて「次へ」の先が titlechoice だったのを見た。エンジンの局面のとおり）
+  { preset: 'defense', fight: 'pro', stop: false, to: 'titlechoice' },
   { preset: 'ko-loss', fight: 'pro', stop: false, to: 'practice' },
   { preset: 'amateur', fight: 'amateur', stop: false, to: 'practice' },
   { preset: null, fight: 'pro', stop: false, to: 'promote' }, // T-212 から昇格の画面（T-211 のときは「準備中」の promote）
@@ -2986,7 +3010,7 @@ const FIGHT_PRESETS = [
   { preset: null, fight: 'pro', stop: false, rows: 6 },
   { preset: 'amateur', fight: 'amateur', stop: false, rows: 0 },
   { preset: 'ko-loss', fight: 'pro', stop: false, rows: 9 },
-  { preset: 'title-win', fight: 'pro', stop: true, rows: 7 },
+  { preset: 'title-win', fight: 'pro', stop: true, rows: 9 }, // M6 の回18：T-608 の見本の作り直しで 7 → 9
   { preset: 'defense', fight: 'pro', stop: false, rows: 12 },
 ];
 test('flow fight still', async ({ app, browser }) => {
@@ -3078,7 +3102,8 @@ const mark = (browser) => browser.evaluate(() => {
 const NOTICE_NEXT = [
   { screen: 'protest', preset: null, mark: { result: 'pass', kind: null }, to: { screen: 'milestone', phase: 'milestone' } },
   { screen: 'protest', preset: 'exempt', mark: { result: 'exempt', kind: null }, to: { screen: 'milestone', phase: 'milestone' } },
-  { screen: 'promote', preset: null, mark: { result: null, kind: 'class' }, to: { screen: 'classchange', phase: 'classChange' } },
+  // M6 の回18：T-608 の見本の作り直しで、promote（既定）の期は節目のまとめも待ち行列にあり、「次へ」の先は milestone（前は classchange）
+  { screen: 'promote', preset: null, mark: { result: null, kind: 'class' }, to: { screen: 'milestone', phase: 'milestone' } },
   { screen: 'promote', preset: 'ranked', mark: { result: null, kind: 'ranked' }, to: { screen: 'practice', phase: 'term', step: 'ready' } },
   { screen: 'promote', preset: 'challenge', mark: { result: null, kind: 'challenge' }, to: { screen: 'practice', phase: 'term', step: 'ready' } },
   { screen: 'milestone', preset: null, mark: { result: null, kind: null }, to: { screen: 'classchange', phase: 'classChange' } },
@@ -3327,11 +3352,18 @@ async function setupGame(app, browser, seed, weightClass, style, gymKey) {
 //   シード3285・フライ級：7期（プロテストの再受験の期で試合なし）のスピンで、練習のドクターストップ（止まったリールのあとに injury:stop）
 //   シード2・ミドル級：16期のスピンで、試合のあと重い怪我（fight のあとに injury:notice、「次へ」で次の期の practice）
 //   シード1・ライト級：9期のスピンで、練習の軽い怪我（injury を出さずに fight → 次の期の practice）
+// M6 の回18（T-603〜T-607 で道が変わった）に探し直した（スクラッチパッドの道具で、setupTown と同じ選び方をエンジンで node から歩き、
+// 主ボタンの道の期ごとのスピンの怪我を数えた。形ごとに、それより前に injury を通らず、試合が王座に挑まない〔自動で進む〕いちばん小さいシード。
+// 階級は minimum・fly・light・middle。重い怪我・軽い怪我は、そのあと次の期の practice に着くもの）：
+//   シード32・ライト級：9期のスピンで、試合の重い怪我のドクターストップ（シード 1〜60 で試合のドクターストップはこれだけ）
+//   シード3285・フライ級：表のまま（シード 1〜20000 のフライ級で、練習のドクターストップはこれだけ）
+//   シード4・ミドル級：12期のスピンで、試合のあと中くらいの怪我（fight のあとに injury:notice、「次へ」で次の期の practice。1〔ライト・ミドル〕は「次へ」の先が promote）
+//   シード5・ミドル級：12期のスピンで、練習の軽い怪我（3・5〔1期〕は、軽い怪我の期のあとが titlechoice・序列の発表で、次の期の practice に着かない）
 const HURT_FLOWS = [
-  { seed: 23, weightClass: 'minimum', term: 12, kind: 'stop', fought: true, at: 'fight' },
+  { seed: 32, weightClass: 'light', term: 9, kind: 'stop', fought: true, at: 'fight' },
   { seed: 3285, weightClass: 'fly', term: 7, kind: 'stop', fought: false, at: 'training' },
-  { seed: 2, weightClass: 'middle', term: 16, kind: 'notice', fought: true, at: 'fight' },
-  { seed: 1, weightClass: 'light', term: 9, kind: 'light', fought: true, at: 'training' },
+  { seed: 4, weightClass: 'middle', term: 12, kind: 'notice', fought: true, at: 'fight' },
+  { seed: 5, weightClass: 'middle', term: 12, kind: 'light', fought: true, at: 'training' },
 ];
 
 // T-213 の完了条件1・2【動き】（本物のエンジン。1期＝1タップ）：title から画面を押して町ジムまで決め、主ボタンだけで怪我の出る期の
@@ -3557,14 +3589,15 @@ test('flow protest last real', async ({ app, browser }) => {
 });
 
 // T-225 の完了条件1・2【動き】（本物の起動。見本 injury:training と同じ選び方：シード16・ファイター・ライト級・先輩なし・町ジム）：
+// （M6 の回18：T-608 で見本 injury:training がシード16 → 233 になったので、ここも 233。主ボタンの道で最初の injury が10期の練習中の重い怪我）
 // 主ボタンだけで、練習中の重い怪我の injury（notice の形）まで進む。導入の文は練習中の文（data-intro が training）で、
 // 10位で順位が動かない（view.current.rankDelta が0）のでランキングの行がない。中身は見本 injury:training と同じ。
 // 途中で通った injury も含めて、導入の文とランキングの行はエンジンの値どおり（injuryTextRule）。「次へ」で次の期の practice（試合なし）
 test('flow injury training real', async ({ app, browser }) => {
   const net = await guard(browser);
-  const start = await setupTown(app, browser, 16, 'light');
+  const start = await setupTown(app, browser, 233, 'light');
   const r = await walkFrom(browser, start, 160, (n) => !!(n.injuryText && n.injuryText.form === 'notice' && n.injuryText.at === 'training'));
-  const where = `シード16（押した順：${r.steps.join(' → ')}）`;
+  const where = `シード233（押した順：${r.steps.join(' → ')}）`;
   expect.soft(r.trouble, where).toEqual([]);
   const now = await look(browser);
   const jt = now.injuryText;
@@ -3574,8 +3607,15 @@ test('flow injury training real', async ({ app, browser }) => {
   expect.soft(injuryTextOf(jt), `${where}：導入の文とランキングの行`).toEqual([]);
   expect.soft(injuryTextRule(r), `${where}：途中で通った injury の導入の文とランキングの行`).toEqual([]);
   // injuryRule は、着いた injury の手前で記録が切れるので使わない。代わりに、着く直前が止まったリールで、その期のイベントに重い怪我があることを見る
+  // M6 の回18：見本 injury:training（シード233・10期）の期は、練習中の重い怪我のあとも同じ期の試合がある（重い怪我の効き noFight は次の期）。
+  // その形では、着く直前はその期の試合（fight）で、その前がその期の止まったリール。どちらもその期のイベントに重い怪我
   const lastMark = r.marks[r.marks.length - 1];
-  expect.soft({ screen: lastMark && lastMark.screen, step: lastMark && lastMark.step, hurt: lastMark && lastMark.hurt }, `${where}：着く直前`).toEqual({ screen: 'practice', step: 'stopped', hurt: ['mid'] });
+  const fought = !!lastMark && lastMark.screen === 'fight';
+  const tail = r.marks.slice(fought ? -2 : -1).map((m) => ({ screen: m.screen, step: m.step, term: m.term, hurt: m.hurt }));
+  const t = lastMark ? lastMark.term : null;
+  const wantTail = [{ screen: 'practice', step: 'stopped', term: t, hurt: ['mid'] }].concat(fought ? [{ screen: 'fight', step: null, term: t, hurt: ['mid'] }] : []);
+  expect.soft(tail, `${where}：着く直前（試合のある期は、止まったリール → 試合）`).toEqual(wantTail);
+
   expectInjury(await readInjury(browser), 'notice', where);
   const real = await browser.evaluate(() => { const c = globalThis.Dopa.ui.game.current(); return JSON.stringify({ current: c.view.current, name: c.view.boxer.name, term: c.view.boxer.term }); });
   await mark(browser);
@@ -4138,7 +4178,7 @@ test('flow milestone stage names', async ({ app, browser }) => {
 // titlechoice・advice の目印と、エンジンの状態（view・config）を読み、中身が値どおりかを確かめる（bad に食い違いを入れる）。
 // 確かめること（完了条件1・2・4・5・7、K7、K9）：
 //   titlechoice：いまの王座（data-title が view.career.title、名前に階級名と王座名）、通算の防衛の回数（data-defenses）、期（data-term）、
-//     次の防衛戦の目安（data-chance が view.choices の defend.chance と同じ。文字は目安の丸め）、相手の強さ（defend.strength）、
+//     次の防衛戦の目安（data-chance が view.choices の defend.chance と同じ。文字は M6 の T-611 から下馬評 defend.odds の比と言葉）、相手の強さ（defend.strength）、
 //     相手の呼び方（config.fight.kinds の defense の opponentLabel）、上の王座戦（moveUp があるときだけ。data-up-title が moveUp.title、
 //     見出しが config の王座戦の名前、目安が moveUp.chance）、上の段のボタンは view.choices の defend 以外を順に（返上して上へ・階級を変える・
 //     勇退する）、返上と勇退だけ2回押し（data-confirm）、主ボタンは「防衛戦に出る」（defend の label）
@@ -4161,8 +4201,7 @@ const read214 = (browser) => browser.evaluate(() => {
   const attr = (sel, name) => { const n = q(sel); return n ? n.getAttribute(name) : null; };
   const text = (sel) => { const n = q(sel); return n ? n.textContent : null; };
   const same = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`${what}：${JSON.stringify(got)}（${JSON.stringify(want)} のはず）`); };
-  // 目安の丸め（PO が認めた見せ方：1%未満・99%超。0%・100% と言い切らない）
-  const pct = (r) => { const n = Math.round(r * 100); if (n < 1 && r > 0) return '1%未満'; if (n >= 100 && r < 1) return '99%超'; return `${n}%`; };
+  // 目安は M6 の T-611 から下馬評の形（%の丸めは使わない）
   const endingOf = (action) => {
     if (!action) return null;
     const v = g.preview(cur, action);
@@ -4227,7 +4266,12 @@ const read214 = (browser) => browser.evaluate(() => {
     if (!def || !dBox) bad.push(`防衛の目安：choices の defend ${!!def}、画面 ${!!dBox}`);
     else {
       same('次の防衛戦の目安（data-chance）', dBox.querySelector('[data-chance]') && dBox.querySelector('[data-chance]').getAttribute('data-chance'), String(def.chance));
-      same('次の防衛戦の目安の文字', dBox.querySelector('[data-chance]') && dBox.querySelector('[data-chance]').textContent, pct(def.chance));
+      // M6 の T-611（D-142 (6)。E46）：目安は%でなく下馬評の形（odds の比と言葉。parts.oddsChip）。札の文字は odds.text ＋ odds.label、
+      // 比の欄（data-odds-text）は odds.text、言葉（data-strength）は defend.strength と同じ
+      same('次の防衛戦の目安の文字（下馬評）', dBox.querySelector('[data-chance]') && dBox.querySelector('[data-chance]').textContent, def.odds ? `${def.odds.text}${def.odds.label}` : '（view の defend.odds がない）');
+      same('次の防衛戦の下馬評の比（data-odds-text）', dBox.querySelector('[data-odds-text]') && dBox.querySelector('[data-odds-text]').textContent, def.odds ? def.odds.text : null);
+      if (def.odds && def.odds.label !== def.strength) bad.push(`defend.odds.label「${def.odds.label}」が defend.strength「${def.strength}」と違う`);
+      if (/%/.test(dBox.textContent)) bad.push(`次の防衛戦の目安に%が出ている「${dBox.textContent}」`);
       same('次の防衛戦の相手の強さ', dBox.querySelector('[data-strength]') && dBox.querySelector('[data-strength]').textContent, def.strength);
       if (!cfg.fight.strengthBands.some((b) => b.label === def.strength)) bad.push(`defend.strength「${def.strength}」が config.fight.strengthBands にない`);
       same('次の防衛戦の相手の呼び方', dBox.querySelector('[data-opponent-role]') && dBox.querySelector('[data-opponent-role]').textContent, defKind.opponentLabel);
@@ -4238,7 +4282,9 @@ const read214 = (browser) => browser.evaluate(() => {
     if (up && uBox) {
       same('上の王座（data-up-title）', uBox.getAttribute('data-up-title'), up.title);
       same('上の王座戦の目安（data-chance）', uBox.querySelector('[data-chance]') && uBox.querySelector('[data-chance]').getAttribute('data-chance'), String(up.chance));
-      same('上の王座戦の目安の文字', uBox.querySelector('[data-chance]') && uBox.querySelector('[data-chance]').textContent, pct(up.chance));
+      same('上の王座戦の目安の文字（下馬評）', uBox.querySelector('[data-chance]') && uBox.querySelector('[data-chance]').textContent, up.odds ? `${up.odds.text}${up.odds.label}` : '（view の moveUp.odds がない）');
+      same('上の王座戦の下馬評の比（data-odds-text）', uBox.querySelector('[data-odds-text]') && uBox.querySelector('[data-odds-text]').textContent, up.odds ? up.odds.text : null);
+      if (/%/.test(uBox.textContent)) bad.push(`上の王座戦の目安に%が出ている「${uBox.textContent}」`);
       const t = cfg.career.titles.find((x) => x.key === up.title);
       const k = t && cfg.fight.kinds.find((x) => x.key === t.fight);
       const head = uBox.querySelector('.tc-odd-head');
@@ -4297,7 +4343,10 @@ const read214 = (browser) => browser.evaluate(() => {
       same('断っても', attr('[data-leaves]', 'data-leaves'), 'no');
     } else {
       same('続けた場合の見込み（data-chance）', ch && ch.getAttribute('data-chance'), String(c.chance));
-      same('続けた場合の見込みの文字', ch && ch.textContent, `目安 ${pct(c.chance)}`);
+      // M6 の T-611（E46）：見込みは1割刻みの言い方（view.current.chanceText：「2割」「1割未満」「9割超」）。%は出さない
+      same('続けた場合の見込みの文字', ch && ch.textContent, `目安 ${c.chanceText}`);
+      same('続けた場合の見込みの言い方（data-chance-text）', ch && ch.getAttribute('data-chance-text'), c.chanceText);
+      if (!c.chanceText) bad.push('view.current.chanceText がない');
       if (q('[data-accept-ending]')) bad.push('王者でない勧告に「受けたら」が出ている');
     }
     same('断った回数（data-refusals・data-max-refusals）', [attr('[data-refusals]', 'data-refusals'), attr('[data-max-refusals]', 'data-max-refusals')], [String(c.refusals), champion ? '' : String(cfg.career.advice.maxRefusals)]);
@@ -4567,7 +4616,8 @@ const AD_PRESETS = [
   { preset: null, form: 'normal', refusals: 0 },
   { preset: 'last', form: 'last', refusals: 2 },
   { preset: 'hopeless', form: 'hopeless', refusals: 0 },
-  { preset: 'champion', form: 'champion', refusals: 1 }, // M5 の回13：T-505 で見本のシードが 1→16 になり、1回断ったあとの勧告になった
+  // M5 の回13：T-505 で見本のシードが 1→16 になり、1回断ったあとの勧告になった。M6 の回18：T-608 でシード 16→25 になり、1回目の勧告（0回）
+  { preset: 'champion', form: 'champion', refusals: 0 },
 ];
 test('flow advice shown', async ({ app, browser }) => {
   const net = await guard(browser);
@@ -4960,7 +5010,7 @@ test('flow result without honor', async ({ app, browser }) => {
     // 「…名鑑に残らないわけの1行で、緑の「名鑑に残る」は出さない（data.saveStatus）」になった。数は6つのまま。
     // T-413 で「王座戦・防衛戦の行で相手の名前の欄が決めた幅以上（狭いときだけ下の段に回る）」が足されて7つ。T-413 の検証の回で 6 から 7 に直し、
     // 足された項目がその名前で回っていることも見る）
-    expect.soft({ screen: st.screen, failed: st.failed, own: st.own, t413: st.names.includes(T413_SELFTEST) }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 7, t413: true });
+    expect.soft({ screen: st.screen, failed: st.failed, own: st.own, t413: st.names.includes(T413_SELFTEST) }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 8, t413: true }); // M6 の回18：T-613 で結果カードの自己テストが1つ増えた（必殺技の節）。7 → 8
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);
@@ -5474,7 +5524,8 @@ const storageOf = (browser) => browser.evaluate(() => {
 // T-216 の完了条件1・5・6・見本の表（book・book:some・book:full・book:delete）：?screen= で開いた名鑑の中身。
 // 画面が持つ記録は見本の作り方（Dopa.ui.presets.seniorRecords。本物のエンジンで作ったもの）のまま。通算の記録は Dopa.save.summary の値、
 // 最高位（通算とカード）は Dopa.save.bestTitleLabel の値、カードは保存の記録の値どおり。既定の並びは評価で、その順に並ぶ。
-// 上限の知らせは full だけ。book:delete は既定の並びの先頭（静間龍之介。M5 の回13：T-505 で先輩の見本のシードが変わり、前の紅林武から替わった）の「削除」を1回押したところ。待っても自動では進まない
+// 上限の知らせは full だけ。book:delete は既定の並びの先頭（岩倉新。M5 の回13：T-505 で先輩の見本のシードが変わり、前の紅林武から替わった。
+// M6 の回18：T-608 で先輩の見本のシードが探し直され、静間龍之介〔b206-35061〕から岩倉新〔b105-943466〕に替わった）の「削除」を1回押したところ。待っても自動では進まない
 const BOOK_PRESETS = [
   { preset: null, n: 0 },
   { preset: 'some', n: 5 },
@@ -5517,7 +5568,7 @@ test('flow book shown', async ({ app, browser }) => {
     const armedName = b.cards.filter((c) => c.armed).map((c) => `${c.name}/${c.id}`);
     expect.soft({ armed: b.armed, armedCards: b.armedCards, armedTexts: b.armedTexts, who: armedName, first: b.cards.length ? b.cards[0].armed : false, stArmed: b.stArmed }, `${where}：削除の構え`).toEqual(
       t.preset === 'delete'
-        ? { armed: 1, armedCards: 1, armedTexts: 1, who: ['静間龍之介/b206-35061'], first: true, stArmed: 'b206-35061' }
+        ? { armed: 1, armedCards: 1, armedTexts: 1, who: ['岩倉新/b105-943466'], first: true, stArmed: 'b105-943466' }
         : { armed: 0, armedCards: 0, armedTexts: 0, who: [], first: false, stArmed: null },
     );
     await expectStill(browser, readBook, 'book', where);
@@ -5571,7 +5622,7 @@ test('flow book sort', async ({ app, browser }) => {
 // - 構えた1枚目の「削除」をもう一度押すと、その選手が一覧から消える：.book[data-boxers="4"]・人数4、その id がない、残りの順は
 //   評価の順のまま、通算の記録が残った4人の Dopa.save.summary の値に変わる（通算戦績の値も変わる）。構えは残らない
 // - 構えてから並べ替えを押すと、構えが外れる（人数はそのまま）
-// - book:delete（静間龍之介を構えた見本）で構えたボタンを押すと、静間龍之介が消える
+// - book:delete（岩倉新を構えた見本）で構えたボタンを押すと、岩倉新が消える
 // - 構えたボタンをページの中で続けて2回 click しても、消えるのは1人だけ
 // - どの操作のあとも localStorage は変わらない（見本は stored を持たないので画面の中だけで消す。?screen= のページは本物の保存に触らない。D-089）
 test('flow book delete', async ({ app, browser }) => {
@@ -5622,16 +5673,16 @@ test('flow book delete', async ({ app, browser }) => {
   expect.soft(await storageOf(browser), 'book:some で消したあとの localStorage（変わらない）').toBe(store0);
   problems.push(...(await look(browser)).problems);
 
-  // book:delete：構えたボタン（静間龍之介）を押すと消える
+  // book:delete：構えたボタン（岩倉新）を押すと消える
   await app.open(`${PAGE}?screen=book&preset=delete`);
   await waitReady(browser);
   const store1 = await storageOf(browser);
   const f = await readBook(browser);
   const armedId = f.cards.filter((x) => x.armed).map((x) => x.id)[0];
-  expect.soft(armedId, 'book:delete の構えたカード').toBe('b206-35061');
+  expect.soft(armedId, 'book:delete の構えたカード').toBe('b105-943466');
   await tap(browser, '#app [data-action="delete"][data-armed]', 'book:delete の構えた「削除」');
   const g = await readBook(browser);
-  expect.soft({ boxers: g.boxers, gone: !g.ids.includes('b206-35061'), names: g.cards.some((x) => x.name === '静間龍之介'), armed: g.armed, sumBad: g.sumBad, cardBad: g.cardBad }, 'book:delete で構えた「削除」を押したあと').toEqual({
+  expect.soft({ boxers: g.boxers, gone: !g.ids.includes('b105-943466'), names: g.cards.some((x) => x.name === '岩倉新'), armed: g.armed, sumBad: g.sumBad, cardBad: g.cardBad }, 'book:delete で構えた「削除」を押したあと').toEqual({
     boxers: '4', gone: true, names: false, armed: 0, sumBad: [], cardBad: [],
   });
   expect.soft(await storageOf(browser), 'book:delete で消したあとの localStorage（変わらない）').toBe(store1);
@@ -5649,7 +5700,7 @@ test('flow book delete', async ({ app, browser }) => {
   });
   await pause(300);
   const h = await readBook(browser);
-  expect.soft({ ...twice, boxers: h.boxers, gone: !h.ids.includes('b206-35061'), sumBad: h.sumBad }, 'book:delete の構えた「削除」を続けて2回 click したあと（消えるのは1人）').toEqual({
+  expect.soft({ ...twice, boxers: h.boxers, gone: !h.ids.includes('b105-943466'), sumBad: h.sumBad }, 'book:delete の構えた「削除」を続けて2回 click したあと（消えるのは1人）').toEqual({
     found: true, boxers: '4', gone: true, sumBad: [],
   });
   problems.push(...(await look(browser)).problems);
@@ -5861,18 +5912,25 @@ test('flow book layout', async ({ app, browser }) => {
 
 // ---- T-217 遊び方 howto と、「準備中」の受け皿を消したこと ----
 
-// 遊び方の7つの節（企画書17節「画面一覧」の遊び方の順）と見出しの文。怪我の節の見出しは D-078 (2) で認めた「怪我とドクターストップ」
+// 遊び方の節と見出しの文。怪我の節の見出しは D-078 (2) で認めた「怪我とドクターストップ」。
+// T-217 では企画書17節「画面一覧」の遊び方の7つの順。M6 の T-612（完了条件5。D-142・D-144）で、モードの違い・素質の天井と伸びしろ・
+// 必殺技・試合の4つの節が足され、11 になった（並びは T-612 の実装の順。企画書17節の表は7つのまま）
 const HOWTO_SECTIONS = [
+  ['modes', 'モードの違い'],
   ['roles', '役の表'],
+  ['ceiling', '素質の天井と伸びしろ'],
   ['rates', '倍率の説明'],
   ['perks', '特殊能力の一覧'],
+  ['skills', '必殺技'],
+  ['fight', '試合'],
   ['weight', '階級の選び方'],
   ['gyms', 'ジムの違い'],
   ['injury', '怪我とドクターストップ'],
   ['save', '保存の注意'],
 ];
-// 企画書14節の文（T-217 の完了条件1）
-const HOWTO_KEY_SENTENCE = '接待・超接待は王座を獲りやすい代わりに、育つ選手は小粒になる';
+// 企画書14節の文（T-217 の完了条件1。M6 で「接待は王座を獲りやすく、ドクターストップで終わらない。代わりに、育つ選手は小粒になる」に変わり、
+// モードの違いの節の、接待の1行の説明〔config.modes の note〕として出る）
+const HOWTO_KEY_SENTENCE = '接待は王座を獲りやすく、ドクターストップで終わらない。代わりに、育つ選手は小粒になる';
 // 画面に出してはいけない言葉：内部の点数（K9・D-068）と、傷病の言い方（CLAUDE.md「具体的な傷病名を画面に出さない」・D-053・D-066）。
 // 傷病の言い方は、決まった語 INJURY_WORDS（config に頼らない。M5 の回13）と、まだあれば config.injury.labels の値（T-509 で消える）と、
 // ここに e2e の側で書く言葉
@@ -5909,9 +5967,15 @@ const readHowto = (browser) => browser.evaluate(({ sections, sentence, ng, fixed
   }
   const modeRow = rates.find((r) => r.key === 'mode');
   for (const m of C.modes) if (!modeRow || !modeRow.cells[1].includes(`${m.label}×${m.growthRate}`)) bad.push(`モードの行に「${m.label}×${m.growthRate}」がない`);
-  const keyText = t(app.querySelector('[data-section="rates"] [data-text="key"]'));
+  // M6 の T-612：企画書14節の文はモードの違いの節（接待の行）。モードごとの説明が「モード名は＋config.modes の note」のまま。
+  // 能力の上限（モードの abilityCap）は M6 でなくなった（鍵がなく、倍率の説明にも上限の数を出さない）
+  const keyText = t(app.querySelector('[data-section="modes"] [data-text="key"]'));
   if (!keyText.startsWith(sentence)) bad.push(`企画書14節の文が「${keyText}」`);
-  for (const m of C.modes) if (!keyText.includes(`${m.label}${m.abilityCap}`)) bad.push(`能力の上限「${m.label}${m.abilityCap}」がない`);
+  const modeTexts = Array.from(app.querySelectorAll('[data-section="modes"] .hw-text')).map(t);
+  for (const m of C.modes) if (!modeTexts.includes(`${m.label}は${m.note}`)) bad.push(`モードの説明「${m.label}は${m.note}」がない（${modeTexts.join('／')}）`);
+  const modeHead = Array.from(app.querySelectorAll('[data-table="modes"] [role="columnheader"]')).map(t);
+  if (modeHead.join('|') !== ['違い', ...C.modes.map((m) => m.label)].join('|')) bad.push(`モードの違いの表の見出しが「${modeHead.join('・')}」`);
+  for (const m of C.modes) if ('abilityCap' in m) bad.push(`モード ${m.key} に能力の上限 abilityCap が残っている`);
   // 特殊能力の一覧：種類ごとの見出しが config.perks.kindLabels、名前と説明が config.perks の talents・rare・minus の並びのまま
   const perkCount = {};
   for (const [kind, list] of [['talent', C.perks.talents], ['rare', C.perks.rare], ['minus', C.perks.minus]]) {
@@ -5990,7 +6054,7 @@ test('flow howto shown', async ({ app, browser }) => {
   expect.soft({ screen: h.screen, unknown: h.unknown, preset: h.preset, primaries: h.primaries, primary: h.primary, game: h.game }, 'howto：開いた画面').toEqual({
     screen: 'howto', unknown: null, preset: null, primaries: 1, primary: 'title:戻る', game: false,
   });
-  expect.soft(h.heads, 'howto：7つの節と見出し（企画書17節の順）').toEqual(HOWTO_SECTIONS);
+  expect.soft(h.heads, `howto：${HOWTO_SECTIONS.length}つの節と見出し（M6 の T-612 の順）`).toEqual(HOWTO_SECTIONS);
   expect.soft(h.counts, 'howto：表の行の数（config の数）').toEqual({ roles: C.tiers, rates: C.rates, perks: C.perks, weights: C.weights, gyms: C.gyms, severity: C.severity });
   expect.soft(h.bad, 'howto：表の値が config と食い違うもの').toEqual([]);
   expect.soft(h.words, 'howto：画面に出ている傷病の言い方・内部の点数の言葉').toEqual([]);

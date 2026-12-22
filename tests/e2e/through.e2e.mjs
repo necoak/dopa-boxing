@@ -46,19 +46,21 @@ const SCREEN_TABLE = (() => {
 // 主ボタンだけで通すシード（完了条件1）。環境ごとに別々のシードを6個ずつ（4つの環境で24個）。着く引退の形を固定する
 // （年齢上限 ageLimit・ジムを離れた gymLeft・ドクターストップ doctorStop・3回目のプロテスト不合格 proTestFailed が、どの環境にも入るように選んだ）
 // M5 の回13（T-501 のあと。D-135 (1) で試合の勝ち負け・種類が変わり、前の 56・73・80・89 は gymLeft に着くようになった）に
-// search.mjs で探し直し、年齢上限の4つを 33・41・104・152 にした（どれも ageLimit のいちばん小さいシードの順。ほかの20個はそのまま）
+// search.mjs で探し直し、年齢上限の4つを 33・41・104・152 にした（どれも ageLimit のいちばん小さいシードの順。ほかの20個はそのまま）。
+// M6 の回18（T-603〜T-607 で育ち方・試合・相手が変わり、24個のうち 7・9・11・16・29・33・34・104・152 の引退の形が変わった）に、
+// search.mjs で探し直し、作り直した表（先頭のコメントの「選び方」どおり。flow.e2e.mjs の SEEDS は使わない）をそのまま写した
 const PRIMARY_SEEDS = {
-  'chromium-390x844': [33, 9, 13, 4, 5, 15],
-  'chromium-360x640': [41, 11, 137, 6, 7, 16],
-  'chromium-320x568': [104, 29, 251, 8, 10, 17],
-  'webkit-390x844': [152, 34, 35, 12, 14, 18],
+  'chromium-390x844': [16, 7, 13, 4, 5, 14],
+  'chromium-360x640': [20, 19, 27, 6, 8, 15],
+  'chromium-320x568': [31, 35, 137, 9, 10, 17],
+  'webkit-390x844': [41, 40, 175, 11, 12, 18],
 };
 const PRIMARY_END = {
-  33: 'ageLimit', 41: 'ageLimit', 104: 'ageLimit', 152: 'ageLimit',
-  9: 'doctorStop', 11: 'doctorStop', 29: 'doctorStop', 34: 'doctorStop', 35: 'doctorStop',
-  13: 'proTestFailed', 137: 'proTestFailed', 251: 'proTestFailed',
-  4: 'gymLeft', 5: 'gymLeft', 6: 'gymLeft', 7: 'gymLeft', 8: 'gymLeft', 10: 'gymLeft', 12: 'gymLeft', 14: 'gymLeft',
-  15: 'gymLeft', 16: 'gymLeft', 17: 'gymLeft', 18: 'gymLeft',
+  16: 'ageLimit', 20: 'ageLimit', 31: 'ageLimit', 41: 'ageLimit',
+  7: 'doctorStop', 19: 'doctorStop', 35: 'doctorStop', 40: 'doctorStop',
+  13: 'proTestFailed', 27: 'proTestFailed', 137: 'proTestFailed', 175: 'proTestFailed',
+  4: 'gymLeft', 5: 'gymLeft', 6: 'gymLeft', 8: 'gymLeft', 9: 'gymLeft', 10: 'gymLeft', 11: 'gymLeft', 12: 'gymLeft',
+  14: 'gymLeft', 15: 'gymLeft', 17: 'gymLeft', 18: 'gymLeft',
 };
 
 // 押したあとに落ち着いてよい画面（タップなしでは進まない画面）。止まったリール・自動で進む試合・序列の発表では落ち着かない
@@ -388,7 +390,8 @@ async function twice(browser, rec, now, selector, what) {
 // at(now)：主ボタンだけで歩いて、最初にこれが真になった所で寄り道する。go：寄り道（確かめを含む）。end：着く引退の形
 const DETOURS = [
   {
-    name: 'retire', what: '勇退する → honor → result', seed: 1, end: 'honorable',
+    // M6 の回18：シード1 は titlechoice を通らなくなった。シード2（search.mjs の候補の1番目。fx-notice2.e2e.mjs の NOTICE.honor と同じ）
+    name: 'retire', what: '勇退する → honor → result', seed: 2, end: 'honorable',
     at: (n) => n.screen === 'titlechoice' && n.choices.includes('retire'),
     go: async (browser, rec, now) => {
       const h = await twice(browser, rec, now, '#app button[data-choice="retire"]', '「勇退する」');

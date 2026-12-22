@@ -47,14 +47,18 @@
 //   アマの大会 6期、王座に挑まない KO・TKO勝ち 11・15・17期目、王座戦の負け（TKO負け）16期目、王座戦の判定勝ち 19期目、
 //   防衛の KO・TKO勝ち 21・25・26・32期目、防衛戦の KO負け（王座を失う）27期目、王座戦の KO勝ち 29期目（6ラウンド）。
 //   シード 1（fx.e2e.mjs の FIGHT_FROM）は KO負けがないので使わない
+// M6 の回18（T-603〜T-607 で道が変わった）：シード 2 は防衛の判定勝ちと王座戦の負けを通らなくなった。同じ決め方（シード 1〜300 の
+// 主ボタンの道で、下の checkVibrations の試合の種類〔アマ・KO勝ち・王座戦の KO勝ち・判定勝ち・防衛の KO勝ち・判定勝ち・KO負け・
+// 王座戦の負け・判定勝ち〕が全部ある、いちばん小さいシード）で 11 にした（gymLeft、操作75回。最初の王座戦の KO勝ちは 49 番目の操作。
+// fx.e2e.mjs の FIGHT_FROM と同じ）。上の期ごとの試合の並びはシード 2 のときのもの
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, guard, waitReady } from './support.mjs';
 import { engine, engineConfig, stateAfter, walk } from './seeds/primary.mjs';
 
-const SEED = 2;
+const SEED = 11; // M6 の回18：2 → 11（上のコメント）
 const SOUND_KEY = 'dopaken.v1.sound';
-const WALK_TAPS = 200; // 主ボタンを押す回数の上限（シード 2 は操作62回で結果カード）
+const WALK_TAPS = 200; // 主ボタンを押す回数の上限（シード 11 は操作75回で結果カード）
 const VIBRATIONS = { ko: [80, 50, 160], title: [120, 60, 120, 60, 320] }; // sound.js の振動の型（api.md 9節に書く値）
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -631,8 +635,10 @@ for (const kind of ['broken', 'denied', 'full']) {
 }
 
 // ---- D-121：試合の引き分けの音 draw と、抽選の1項目の音 drawItem ----
-const DRAW_SEED = 3; // 主ボタンの道の 27 番目の操作（スピン）が A級10回戦の引き分け（node で確かめる）
-const DRAW_AT = 27;
+// M6 の回18：シード 3 の 27 番目は引き分けでなくなった。シード 1〜300 の主ボタンの道で、プロの試合の引き分けがあるいちばん小さいシード 9
+// （39 番目の操作のスピン）にした（node で確かめる）
+const DRAW_SEED = 9; // 主ボタンの道の 39 番目の操作（スピン）がプロの試合の引き分け
+const DRAW_AT = 39;
 test('sound fight draw', { timeout: 180_000 }, async ({ app, browser }) => {
   const net = await guard(browser, { active: true }); // 最初のタップのあと：鳴らせる端末では本当に鳴らす
   const probs = [];

@@ -808,9 +808,9 @@ test('fx notice off', async ({ app, browser }) => {
 const CUE = {
   injury: { seed: 91, seniors: 0, at: 9, before: 'injury', arrive: 'rankAnnounce' },
   proTest: { seed: 51, seniors: 0, at: 14, before: 'proTest', arrive: 'rankAnnounce' },
-  promote: { seed: 1, seniors: 3, at: 20, before: 'promote', arrive: 'milestone' },
+  promote: { seed: 1, seniors: 3, at: 19, before: 'promote', arrive: 'milestone' }, // M6 の回18：at 20 → 19（シードはそのまま）
   stale: { seed: 115, seniors: 0, at: 8, before: 'injury', arrive: 'rankAnnounce' },
-  drop: { seed: 1196, seniors: 0, at: 19, before: 'proTest', arrive: 'result' },
+  drop: { seed: 332, seniors: 0, at: 18, before: 'proTest', arrive: 'result' }, // M6 の回18：シード1196 → 332
 };
 // 選んだわけ：
 // injury：主ボタンの道（シード 1〜300）で、知らせ injury のあとに序列の発表に着く5つ（91・115・119・213・243）のうち、いちばん小さいシード
@@ -819,7 +819,10 @@ const CUE = {
 // promote：先輩を候補の先頭3人まで連れた道（シード 1〜20）で、昇格の知らせのあとに受け継いだ節目のまとめに着く所のいちばん小さいシード
 // stale：injury のあとの2つ目（115）。toTitle・begin のあとと、その対照に使う（proTest の51 と合わせて、dev-ui の挙げた 51・115）
 // drop：主ボタンの道で、持ち越したきっかけを着く前に捨てる所（3回目のプロテスト不合格で引退。待ち行列が [proTest, rankAnnounce]）。
-//   シード 1〜300 にはなく、dev-ui の挙げた 1196（search.mjs --cue --to 1200 の「捨てる所」の行）
+//   シード 1〜300 にはなく、dev-ui の挙げた 1196（search.mjs --cue --to 1200 の「捨てる所」の行）。
+//   M6 の回18（T-603〜T-607 で道が変わった）：1196 は捨てる所を通らなくなった。search.mjs --cue の「捨てる所」の rankAnnounced・proTest → result の
+//   行（332・943 の2つ）のいちばん小さいシード 332
+// M6 の回18 の search.mjs --cue：injury（91）・proTest（51）・stale（115）は表のまま。promote（シード1・先輩3人）は操作の番号だけ 20 → 19
 const E = engine();
 const PHASE_SCREEN = { injury: 'injury', proTest: 'protest', promote: 'promote', milestone: 'milestone', rankAnnounce: 'gymrank', result: 'result' };
 
@@ -1099,7 +1102,7 @@ test('fx notice carried stale', { timeout: 240_000 }, async ({ app, browser }) =
   expect.soft([...probs, ...net]).toEqual([]);
 });
 
-// D-120：引退で、持ち越したきっかけを捨てる（シード1196）。そのあと（タイトルにも新しいゲームにも行かずに）序列の発表に着いても動かない
+// D-120：引退で、持ち越したきっかけを捨てる（表 CUE.drop のシード）。そのあと（タイトルにも新しいゲームにも行かずに）序列の発表に着いても動かない
 test('fx notice carried drop', { timeout: 180_000 }, async ({ app, browser }) => {
   const net = await guard(browser);
   const c = CUE.drop;

@@ -29,14 +29,16 @@
 //   13：主ボタンだけで3回目のプロテスト不合格（proTestFailed。名鑑に残る形。短い）
 //   1 ：titlechoice で「勇退する」が出る（through の寄り道 retire と同じ）
 //   9 ：主ボタンだけでドクターストップ（doctorStop。名鑑に残らない）
+// M6 の回18（T-603〜T-607 で道が変わった）：1 は titlechoice を通らなくなり、9 は gymLeft に着くようになった。
+//   RETIRE_SEED は 2（through.e2e.mjs の寄り道 retire と同じ）、STOP_SEED は 7（through.e2e.mjs の PRIMARY_SEEDS の doctorStop のいちばん小さいもの）
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, guard, readSelftest, waitReady } from './support.mjs';
 
 const SEED = 13;
 const SEED_END = 'proTestFailed';
-const RETIRE_SEED = 1;
-const STOP_SEED = 9;
+const RETIRE_SEED = 2;
+const STOP_SEED = 7;
 const KEY = 'dopaken.v1';
 const BAK = 'dopaken.v1.bak';
 const LAST = 'dopaken.v1.last'; // 前回の設定（T-309。chooseGym のあとに書く。中身は last.e2e.mjs が見る）
