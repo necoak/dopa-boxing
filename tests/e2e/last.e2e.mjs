@@ -16,6 +16,8 @@
 //   見本・既定の状態（gym:last・gym）からかけた chooseGym では書かない
 // - last double press：「前回と同じ設定で」を続けて2回押しても beginLast は1回。「選手名鑑」と止めを共有する。
 //   見本 title:returning で押すと mode（ページのメモリに前回の設定がない）
+// - last legacy easy（M6 の回19 で足した【動き】）：前回の設定のモードが前の接待 easy でも、ボタンが出て、押すと接待（veryEasy）で
+//   始まる。読むだけでは書き換えず、chooseGym のあとに書く前回の設定は veryEasy（D-144 (8)・docs/api.md 7節 M6-1）
 //
 // シードの固定は storage.e2e.mjs と同じ（URL の ?seed= は保存しないので使えない。init script で crypto.getRandomValues の
 // 長さ1の Uint32Array にだけ決まった値を入れる）。ここでは引いた回数も数える（「前回と同じ設定で」が新しいシードを引くことを見る）。
@@ -429,6 +431,58 @@ test('last not shown', { timeout: 180_000 }, async ({ app, browser }) => {
     await walk(browser, m, where, { onSetup: (s) => { seen.push(s.phase); noMarks(where)(s); } });
     expect.soft(seen, `${where}：通った局面`).toEqual(SETUP);
   }
+  expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
+});
+
+// ---- 前の接待 easy が残った前回の設定（M6 の【動き】。回19 で足した） ----
+// D-144 (8)・docs/api.md 7節 M6-1：モードは通常と接待（キー veryEasy）の2つ。前の接待 easy は config.legacyModes にあり、
+// 読み替え先は veryEasy。「前回と同じ設定で」に easy が残っていても、ボタンは出て、押すと接待で始まる（ほかの5つの項目は前回のまま）。
+// タイトルで読むだけでは本物を書き換えず、chooseGym のあとに書く前回の設定は接待（veryEasy）になる
+test('last legacy easy', { timeout: 180_000 }, async ({ app, browser }) => {
+  const net = await guard(browser);
+  await fixSeed(browser, SEED);
+  await openTitle(app, browser, '', '下ごしらえ');
+  const recs = await records(browser, 3);
+  const saved = await serialize(browser, recs);
+  const where = '前回の設定のモードが easy（前の接待）';
+  const prev = { ...VALID, mode: 'easy', seniors: [recs[1].id] };
+  const items = { [KEY]: saved, [LAST]: JSON.stringify(prev) };
+  await setReal(browser, items);
+  // 前提：easy は選べるモードになく、前のモードの表で veryEasy に読み替える。veryEasy の名前は「接待」
+  const modes = await browser.evaluate(() => {
+    const C = globalThis.Dopa.config;
+    return { keys: C.modes.map((m) => m.key), legacy: C.legacyModes.map((m) => ({ key: m.key, replacedBy: m.replacedBy })), label: (C.modes.find((m) => m.key === 'veryEasy') || {}).label };
+  });
+  expect.soft(modes, `${where}：前提（モード2つと前のモードの表）`).toEqual({ keys: ['normal', 'veryEasy'], legacy: [{ key: 'easy', replacedBy: 'veryEasy' }], label: '接待' });
+  const t = await reloadTitle(browser, where);
+  expectTitle(t, true, where);
+  expect.soft(await realStorage(browser), `${where}：タイトルで読むだけでは書き換えない`).toEqual(items);
+  let n = await tap(browser, '#app [data-action="last"]', `${where}：「前回と同じ設定で」`);
+  const want = { ...prev, mode: 'veryEasy' };
+  expect.soft({
+    screen: n.screen, phase: n.phase, seedDraws: n.seedDraws, mode: n.mode, boxer: n.boxer && { name: n.boxer.name, style: n.boxer.style }, last: n.last, problems: n.problems,
+  }, `${where}：押したあと（接待で抽選の結果へ）`).toEqual({
+    screen: 'created', phase: 'created', seedDraws: 1, mode: 'veryEasy', boxer: { name: NAME, style: STYLE }, last: want, problems: [],
+  });
+  await slow(browser);
+  // 前回と同じ階級・先輩・ジムを選んで進めると、書く前回の設定は接待
+  n = await tap(browser, '#app [data-primary]', `${where}：created の「次へ」`);
+  expect(n.screen, `${where}：階級選択`).toBe('weight');
+  expectMarks(n, where);
+  const weight = n.want[0] || n.primaryKey;
+  n = await tap(browser, `#app [data-weight="${weight}"]`, `${where}：階級 ${weight}`);
+  expect(n.screen, `${where}：先輩選択`).toBe('seniors');
+  expect.soft(n.want, `${where}：印の正解（前回の先輩）`).toEqual([recs[1].id]);
+  expectMarks(n, where);
+  for (const id of n.want) n = await tap(browser, `#app [data-senior="${id}"][data-last]`, `${where}：印の先輩 ${id}`);
+  n = await tap(browser, '#app [data-primary]', `${where}：先輩を決める`);
+  expect(n.screen, `${where}：ジム選択`).toBe('gym');
+  expectMarks(n, where);
+  const gym = n.want[0] || n.primaryKey;
+  n = await chooseGym(browser, n, gym, where);
+  expect.soft({ left: !SETUP.includes(n.phase), mode: n.mode }, `${where}：ジムを決めたあと（接待のまま）`).toEqual({ left: true, mode: 'veryEasy' });
+  const got = await realLast(browser);
+  expect.soft(got && got.mode, `${where}：chooseGym のあとの本物の ${LAST} のモード`).toBe('veryEasy');
   expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
 });
 

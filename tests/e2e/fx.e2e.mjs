@@ -68,6 +68,10 @@
 //   画面は移らず、次の1回で進む。昇格のかかった試合（fight:promote-win の data。自動で進む）は、すぐ次の画面へ1回だけ（fx fight tap の (e)(f)）
 // - 見本 fight:stakes（draft.fx の段 stakes）は動かず、帯は試合前の値（FX_PRESETS・fx fight band presets・fx fight scene presets）
 // 王座の場面の重ね（belt・defended）と予告の重ね（stakes）は、記録の上で分けて数える（recordScene の scenes は王座の場面だけ、ahead は予告だけ）
+//
+// M6 の回19（【動き】。docs/backlog.md M6 の「M6 の検証の回の決まり」）：fx fight off に見本 fight:card・fight:skill を足し、
+// 動きを減らす設定と setScale(0) で、対戦カードの段の重ねもカットインも出ず（段 card・skill の長さ 0 は fx fight timing）、対戦カードは
+// 試合の画面の中に1つ出たまま（相手の名前）、必殺技は行の中の札（技の名前）だけになることを見る
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { PAGE, guard, loadTargets, waitReady } from './support.mjs';
@@ -1212,7 +1216,9 @@ test('fx fight off', async ({ app, browser }) => {
   const net = await guard(browser);
   const probs = [];
   // T-514 の2：大一番（title-win・promote-win）でも、段 stakes と予告の重ねは一度も出ない
-  for (const preset of ['ko-win', null, 'title-win', 'promote-win']) {
+  // M6 の回19（【動き】）：対戦カードの見本 card と、自分の必殺技が出る見本 skill も。動きを減らす設定では、段 card の重ねも
+  // カットインも一度も出ず、必殺技は行の中の字（[data-happen="skill"][data-side="own"] の札）だけ（企画書8節「試合の演出」）
+  for (const preset of ['ko-win', null, 'title-win', 'promote-win', 'card', 'skill']) {
     const label = preset ? `fight:${preset}` : 'fight';
     const htmls = {};
     for (const mode of ['reduce', 'scale0']) {
@@ -1225,6 +1231,31 @@ test('fx fight off', async ({ app, browser }) => {
       expect.soft(f.length > 0 && f.every((x) => !x.fx && x.marks === 0 && !x.live && x.style === null && x.aheads === 0 && x.cards === 0 && x.cutins === 0), `${label}（${mode}）：data-fx か演出の目印か予告・対戦カード・カットインの重ねが立った`).toBe(true);
       expect.soft(f.length ? f[0].shown : null, `${label}（${mode}）：最初から全部の行が見えている`).toEqual(p.rounds);
       htmls[mode] = f.length ? f[0].html : null;
+      // 対戦カードの段を出さなくても、カード（両者の名前・下馬評）は試合の画面の中に1つ出ている（段が短いだけで、カードは省かない）
+      // 自動で進む試合は読むころには次の画面にいるので、記録した最初の .fi（html）から読む
+      const cardIn = await browser.evaluate((html) => {
+        const box = document.createElement('template');
+        box.innerHTML = html || '';
+        const mc = box.content.querySelectorAll('[data-match-card]');
+        const name = mc.length === 1 ? mc[0].querySelector('[data-mc-side="opponent"] [data-mc-name]') : null;
+        return { count: mc.length, opponent: name ? name.textContent.trim() : null };
+      }, htmls[mode]);
+      expect.soft(cardIn, `${label}（${mode}）：試合の画面の中の対戦カード`).toEqual({ count: 1, opponent: (p.card || p.ahead || {}).opponent });
+      if (mode === 'reduce' && preset === 'skill') {
+        // 必殺技の行：カットインは出ず、その行に技の札（名前は config.skills の label）がある
+        const want = p.skills.map((x) => ({ row: x.row, keys: x.keys.slice(0, 1) }));
+        const got = await browser.evaluate((html) => {
+          const C = globalThis.Dopa.config;
+          const box = document.createElement('template');
+          box.innerHTML = html || '';
+          return Array.from(box.content.querySelectorAll('[data-round]')).map((n) => {
+            const tags = Array.from(n.querySelectorAll('[data-happen="skill"][data-side="own"]'));
+            return { row: Number(n.getAttribute('data-round')), keys: tags.map((t) => t.getAttribute('data-skill')), ok: tags.every((t) => { const k = C.skills.find((x) => x.key === t.getAttribute('data-skill')); return !!k && t.textContent.trim() === k.label; }) };
+          }).filter((x) => x.keys.length);
+        }, htmls[mode]);
+        expect.soft(want.length > 0, `${label}：見本に自分の必殺技が出る行がない`).toBe(true);
+        expect.soft(got, `${label}（${mode}）：必殺技は行の中の字だけ（技の札と名前）`).toEqual(want.map((x) => ({ ...x, ok: true })));
+      }
       probs.push(...(await problems(browser)).map((x) => `${label}（${mode}）：${x}`));
     }
     // 新しいページを開くたびに emulateMedia は残るので、次の見本のために動きを減らす設定へ戻す
