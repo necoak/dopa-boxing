@@ -10,7 +10,9 @@
 //   3. 上限（config.storage.maxBoxers）に達しているときだけ、その知らせ
 //   4. 「並べ替え」と人数、並べ替えのボタン4つ（評価・最高位・防衛回数・作成日。押すと一覧の順が変わる。既定は評価）
 //   5. 選手のカードの一覧：名前、王座経験者の印（最高位が王座のキー。config.career.titles）、評価のランクの札（保存の記録の rank）、
-//      終わり方（config.career.endings の label）、スタイルと階級、最高位（Dopa.save.bestTitleLabel）、防衛の回数、戦績、「削除」
+//      終わり方（config.career.endings の label）と作成モードの印（通常のほかだけ。Dopa.save.modeLabel。前の接待の記録は「旧接待」。T-613）、
+//      スタイルと階級、最高位（Dopa.save.bestTitleLabel）、防衛の回数、必殺技（記録の skills を config.skills の label で。
+//      鍵のない古い記録・知らないキーは技なし〔Dopa.skill.keysOfRecord と同じ読み方〕。なければ「なし」。いつも1行。T-613）、戦績、「削除」
 //   6. 主ボタン「タイトルへ戻る」（いちばん下）→ タイトル（Dopa.ui.game.toTitle。1回だけ）
 // 保存0人のときは、2〜5 の代わりに選手がまだいないことの1行だけを出す（?screen=book の既定はこの形）。
 // 保存が使えないとき（data.unavailable。T-302）は、その上に保存が使えないことの1行（config.storage.unavailableLabel。data-no-storage）。
@@ -163,8 +165,11 @@
         ])
       );
 
+      const tags = el('div', { class: 'bk-tags' }, [el('span', { class: 'bk-ending bk-ending-' + r.ending, 'data-ending': r.ending, 'data-nowrap': '', text: ending ? ending.label : r.ending })]);
+      const modeText = r.mode === 'normal' ? '' : Dopa.save.modeLabel(r.mode);
+      if (modeText) tags.appendChild(el('span', { class: 'bk-mode bk-mode-' + r.mode, 'data-book-mode': r.mode, 'data-nowrap': '', text: modeText }));
       const meta = el('div', { class: 'bk-meta' }, [
-        el('span', { class: 'bk-ending bk-ending-' + r.ending, 'data-ending': r.ending, 'data-nowrap': '', text: ending ? ending.label : r.ending }),
+        tags,
         el('span', { class: 'bk-style', 'data-meta': '', 'data-nowrap': '', text: (styleDef ? styleDef.label : r.style) + '・' + (classDef ? classDef.label : r.weightClass) }),
       ]);
 
@@ -178,6 +183,12 @@
         fact('defenses', '防衛', (r.defenses || 0) + '回', { 'data-defenses': String(r.defenses || 0) }),
       ]);
 
+      // 必殺技（覚えた順。目印 data-book-skills〔数〕・data-skill〔キー〕・data-skill-line）
+      const owned = (Array.isArray(r.skills) ? r.skills : []).map((k) => findKey(config.skills, k)).filter(Boolean);
+      const skillRow = el('div', { class: 'bk-skills', 'data-book-skills': String(owned.length) }, [label('必殺技', { class: 'bk-fact-name', 'data-nowrap': '' })]);
+      for (const d of owned) skillRow.appendChild(el('span', { class: 'bk-skill res-line-' + d.line, 'data-skill': d.key, 'data-skill-line': d.line, 'data-nowrap': '', text: d.label }));
+      if (!owned.length) skillRow.appendChild(el('span', { class: 'bk-fact-value', 'data-skill-none': '', 'data-nowrap': '', text: 'なし' }));
+
       const del = el('button', { type: 'button', class: 'bk-del', 'data-action': 'delete', 'data-delete': r.id }, [
         el('span', { class: 'bk-del-plain', 'data-nowrap': '', text: '削除' }),
         el('span', { class: 'bk-del-armed', 'data-nowrap': '', text: 'もう一度で削除' }),
@@ -186,7 +197,7 @@
 
       const attrs = { class: 'bk-card' + (best.champion ? ' bk-card-champion' : ''), 'data-boxer': r.id };
       if (best.champion) attrs['data-champion'] = '';
-      const node = el('div', attrs, [top, meta, facts, bottom]);
+      const node = el('div', attrs, [top, meta, facts, skillRow, bottom]);
       group.add(
         del,
         () => {

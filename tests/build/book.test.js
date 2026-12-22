@@ -25,9 +25,9 @@ function load() {
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
-test('T-216・T-302・T-415：名鑑の見本は some・full・delete・no-storage・delete-failed の5つ（と既定の保存0人）', () => {
+test('T-216・T-302・T-415・T-613：名鑑の見本は some・full・delete・no-storage・delete-failed・legacy の6つ（と既定の保存0人）', () => {
   const Dopa = load();
-  assert.deepEqual(plain(Dopa.ui.presets.BOOK_PRESETS), ['some', 'full', 'delete', 'no-storage', 'delete-failed']);
+  assert.deepEqual(plain(Dopa.ui.presets.BOOK_PRESETS), ['some', 'full', 'delete', 'no-storage', 'delete-failed', 'legacy']);
   assert.deepEqual(plain(Dopa.ui.presets.bookData('no-storage')), { records: [], stored: false, unavailable: true }, '保存が使えない0人（T-302）');
   assert.deepEqual(plain(Dopa.ui.presets.bookData(null)), { records: [] }, '既定（?screen=book）は保存0人で、stored を持たない（「削除」で保存に触らない）');
   assert.throws(() => Dopa.ui.presets.bookData('nope'), /名鑑の見本がありません/);
@@ -79,7 +79,7 @@ test('T-216：book:delete は book:some の5人で、構えるのは評価がい
 test('T-216：名鑑の見本は何度作っても同じ（K3）', () => {
   const a = load().ui.presets;
   const b = load().ui.presets;
-  for (const name of [null, 'some', 'full', 'delete', 'no-storage', 'delete-failed']) assert.deepEqual(plain(a.bookData(name)), plain(b.bookData(name)), `${name} が2回で違う`);
+  for (const name of [null, 'some', 'full', 'delete', 'no-storage', 'delete-failed', 'legacy']) assert.deepEqual(plain(a.bookData(name)), plain(b.bookData(name)), `${name} が2回で違う`);
 });
 
 test('T-415：book:delete-failed は book:some の5人から book:delete で構えた選手（既定の並びの先頭）を消した4人で、削除の失敗の1行を出す形', () => {
@@ -94,4 +94,25 @@ test('T-415：book:delete-failed は book:some の5人から book:delete で構�
   assert.equal(data.stored, undefined, '見本は stored を持たない（「削除」で保存に触らない）');
   assert.equal(data.unavailable, undefined);
   assert.equal(typeof Dopa.config.storage.deleteFailedLabel, 'string', '1行の文（config.storage.deleteFailedLabel。E33）がない');
+});
+
+test('T-613：book:legacy は古い記録（前の接待 easy・skills の鍵なし）と接待の選手がまざった5人で、どれも保存の形として読める', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const records = P.bookData('legacy').records;
+  const four = P.seniorRecords(4);
+  assert.equal(records.length, 5);
+  assert.equal(records[1].mode, 'easy');
+  assert.equal(Dopa.save.modeLabel('easy'), '旧接待', '前の接待は「旧接待」（config.legacyModes）');
+  assert.ok(!('skills' in records[1]) && !('skills' in records[3]), '2人目と4人目は skills の鍵がない（M6 の前の形）');
+  assert.deepEqual(plain(Object.assign({}, records[0])), plain(four[0]), '1人目は seniorRecords のまま');
+  assert.equal(records[4].mode, 'veryEasy', '5人目は接待の本物の選手');
+  assert.ok(Dopa.skill.keysOfRecord(records[4]).length > 0, '5人目は必殺技を持つ');
+  for (const r of records) {
+    assert.ok(Dopa.save.isValid(r), `${r.id} が保存の形として読めない`);
+    assert.deepEqual(plain(Dopa.skill.keysOfRecord(r)), plain(r.skills || []), `${r.id} の技のキーの読み`);
+  }
+  assert.equal(new Set(records.map((r) => r.id)).size, records.length, 'id が重なっている');
+  const s = Dopa.save.summary(records);
+  assert.ok(s.titleHolders > 0, '古い記録がまざっても通算の記録が読める');
 });

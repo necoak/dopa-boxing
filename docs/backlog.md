@@ -1106,6 +1106,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | PM（M6 の回35）【2026-12-22 に PO が足した。T-611 の報告】 | `docs/api.md` 9節に書く：practice（.pr-next-row、data-mc-form〔card・line〕、data-wrap、自分の名前の側なしの対戦カード〔data-power="own"〕、data-next-fight="none"・data-nofight-next・data-nofight-reason、data-goal-comeback、data-goal-compact の 4、省く順の comment・mc-line、スピンの前の埋もれは知らせに出さない）、promote（data-challenge-odds）、titlechoice（data-chance は下馬評の札〔比と言葉。% は出さない〕、data-strength）、advice（data-chance-text）、parts（oddsChip、matchCard の opts.ownPower、comebackText、goalLeft の再起戦の言い方） |
 | PM（M6 の回35）【2026-12-22 に PO が足した。T-612 の報告】 | `docs/api.md` に書く：M6-1 の読み替えは画面からは `Dopa.util.resolveMode` を使えない（K5）ので cleanLast は config.legacyModes を自分で引く（画面から呼べる口にするかは PM が決める）。9節 mode・created・seniors・howto の目印の変化（mode-card-cap を消した、created の伸びしろの札と凡例、seniors の上限の字を消した、howto の節が11） |
 | qa（M6 の回22）【2026-12-22 に PO が足した。D-156 (4)】 | 値の抜け（undefined・NaN）の検査を全画面の共通の項目に入れる（道具 ui.holeProblems は selftest.js。tests/static/guards.test.js の共通の項目の数を直す）。HEAD 時点では mode と seniors の undefined・NaN がどの自己テストにも落ちていなかった |
+| PM（M6 の回35）【2026-12-22 に PO が足した。T-613 の報告】 | `docs/api.md` 9節に書く：result（data-skills〔数〕・data-skill・data-skill-line・data-skill-none）、book（data-book-mode・data-book-skills・data-skill・data-skill-line・data-skill-none）。M6-7 の「名鑑は Dopa.skill.keysOfRecord で古い記録を [] と読む」は、画面からは K5 で呼べないので「config.skills で同じ読み方をする」に直す |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -2920,7 +2921,7 @@ R の数（T-601 の `table-final.md`。各モード900人＝3スタイル×方�
 | T-610 | 試合の画面の作り直し：対戦カードの段（`parts.matchCard`）、両者のゲージ3本、ラウンドの行、必殺技のカットイン、決着のあとの一言、「ピンチ」札の位置 | dev-ui | QA待ち |
 | T-611 | 練習の「次の試合」の小さい対戦カード、挑戦の声の下馬評、王者の選択と勧告の言い方、埋もれの試合なしの予告、再起戦の目標の行 | dev-ui | QA待ち |
 | T-612 | モード選択（2つ）と「前回と同じ設定で」の読み替え、選手作成の結果（伸びしろ）、先輩選択（上限なし）、遊び方 | dev-ui | QA待ち |
-| T-613 | 結果カード・名鑑・`?sim`：必殺技、旧接待の印、モード2つ | dev-ui | 作業中 |
+| T-613 | 結果カード・名鑑・`?sim`：必殺技、旧接待の印、モード2つ | dev-ui | QA待ち |
 | T-614 | （予備。`dist/index.html` が 680KB を超える見込みのときだけ回す）dist を軽くする。上限 700KB は緩めない | dev-ui | QA待ち |
 
 ### タスクごとの完了条件（回3 で確定。D-145）

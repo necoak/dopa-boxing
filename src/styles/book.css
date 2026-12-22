@@ -333,6 +333,34 @@
 
 .bk-ending-honorable { border-color: var(--gold); background: #fff8e6; color: #6b4a05; }
 
+/* 終わり方の札の横の作成モードの印（通常のほかだけ。T-613）：接待は青の地、旧接待は淡い青 */
+.bk-tags { display: flex; gap: 4px; }
+.bk-mode {
+  padding: 0 6px;
+  border: 1px solid var(--blue);
+  border-radius: 4px;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.bk-mode-easy { background: #eef4fb; color: var(--blue); }
+
+/* 必殺技の行（T-613）：いつも1行（どのカードも同じ高さ）。小札の色は系統（.res-line-*。src/styles/result.css） */
+.bk-skills { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.bk-skills .bk-fact-name { margin-right: 2px; }
+.bk-skill {
+  padding: 0 5px;
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
 .bk-style {
   color: var(--ink-weak);
   font-size: var(--fs-label);
@@ -452,4 +480,6 @@
   .bk-sum-grid { column-gap: 6px; }
   .bk-card { padding-left: 10px; padding-right: 8px; }
   .bk-card-champion { padding-left: 6px; }
+  .bk-skills { gap: 3px; }
+  .bk-skill { padding: 0 3px; }
 }

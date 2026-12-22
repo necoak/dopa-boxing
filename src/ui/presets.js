@@ -1498,6 +1498,21 @@
     }),
   });
 
+  // 必殺技を3つ持った選手（T-613）：シード333・ファイター・ミニマム級・町ジムの通常。勇退できるときに勇退（retirePolicy の retire）。
+  // 攻撃・守り・メンタルが1つずつで、「超」の付く技（超フルスイング）がある
+  define('result', 'skills', {
+    seed: 333,
+    mode: 'normal',
+    steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: retirePolicy('retire'), until: (view) => view.phase === 'result', max: 400 }]),
+    until: { phase: 'result' },
+    expect: endedAs('honorable', (r) => {
+      const lines = r.skills.map((k) => k.line).sort().join(',');
+      if (lines !== 'attack,guard,mental') return '必殺技の系統が ' + lines + '（狙いは3つ）';
+      if (!r.skills.some((k) => /Plus$/.test(k.key))) return '「超」の付く技がありません';
+      return true;
+    }),
+  });
+
   // 保存できなかった結果カード（T-302。D-085 (3)）：result の既定と同じ選手（名鑑に残る形）で、data.saveStatus が 'failed'
   // （保存が使えない・書けなかった）。終わり方の行は「名鑑に残る」のまま、その下に名鑑に残らないわけの1行が出る
   define('result', 'not-saved', Object.assign({}, resultDefault, { saveStatus: 'failed' }));
@@ -1519,8 +1534,13 @@
   //                 保存を読んで開いた名鑑で「削除」の2回目の Dopa.ui.storage.remove(id) が false だったあとと同じ見た目
   // data の形：{ records: [記録], draft: { armed, deleteFailed } | なし, stored, unavailable }（stored・unavailable は T-302。docs/api.md 8節
   // 「名鑑の開き方」。見本と既定の状態は stored を持たないので、「削除」は画面の中だけで消える）。tests/build/book.test.js が node で確かめる
-  const BOOK_PRESETS = ['some', 'full', 'delete', 'no-storage', 'delete-failed'];
+  //   book:legacy : 古い記録がまざった名鑑（T-613。M6-1・M6-10）。seniorRecords(4) の2人目を前の接待（mode 'easy'。「旧接待」）の
+  //                 必殺技のない記録（skills の鍵がない。M6 の前の保存の形）に、4人目も skills の鍵のない記録にし、5人目に接待（veryEasy）の
+  //                 本物の選手（LEGACY_VERY_EASY）を足した5人
+  const BOOK_PRESETS = ['some', 'full', 'delete', 'no-storage', 'delete-failed', 'legacy'];
   const BOOK_ARMED = 4;
+  // book:legacy の接待の選手：シード301・ボクサー・ライト級・町ジム。勇退（国内王者・天才型・必殺技2つ）
+  const LEGACY_VERY_EASY = { seed: 301, style: 'boxer', policy: 'retire', mode: 'veryEasy' };
 
   function bookData(preset) {
     const max = Dopa.config.storage.maxBoxers;
@@ -1536,6 +1556,14 @@
       const records = seniorRecords(5);
       const gone = records[BOOK_ARMED].id;
       return { records: records.filter((r) => r.id !== gone), draft: { deleteFailed: true } };
+    }
+    if (preset === 'legacy') {
+      const records = seniorRecords(4);
+      records[1].mode = 'easy';
+      delete records[1].skills;
+      delete records[3].skills;
+      records.push(retireRecord(LEGACY_VERY_EASY, 4));
+      return { records: records };
     }
     throw new Error('名鑑の見本がありません: ' + preset);
   }

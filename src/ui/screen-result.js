@@ -6,7 +6,7 @@
 // 年齢・順位・戦績などを画面で足し引きしない（ドクターストップの期は view.boxer.term が進まないので、view.boxer からは作らない）。
 // 並び（上から。経歴は能力より上。企画書17節）：
 //   1. 名前と二つ名（view.result.name・nickname）、評価のランクの札（view.result.seniorRank。名鑑・先輩選択と同じ札）、
-//      作成モード（view.result.mode を config.modes の label に）と天才型の印（view.result.genius のときだけ）
+//      作成モード（view.result.mode を Dopa.save.modeLabel で。前の接待は「旧接待」。M6-1）と天才型の印（view.result.genius のときだけ）
 //   2. 終わり方（view.result.endingLabel）と、名鑑に残るか（view.result.saved。目印 data-saved は終わり方の行に置く。T-405）。
 //      名鑑に残る形の選手なのに保存できなかったとき（data.saveStatus が 'seed'〔?seed= で保存しない〕か 'failed'〔保存が使えない・
 //      書けなかった〕。T-302）だけ、「この選手は名鑑に残る」を出さず、その代わりに名鑑に残らないわけの1行
@@ -15,6 +15,7 @@
 //   3. 経歴：スタイル、階級（変更の履歴があれば「→」でつなぐ。階級名は config.weightClasses）、ジム（移籍の履歴があればジムの名前を
 //      「→」でつなぐ）、引退時の年齢、通算戦績（Dopa.ui.seniorCard.recordText）、最高位（view.result.bestTitleLabel）、通算の防衛の回数
 //   4. 称号の小札（view.result.titles の label。条件を満たしたものだけエンジンが入れる）
+//   4b. 必殺技（view.result.skills。覚えた順。系統 line の色の小札に config.skillLines の label を添える。なければ「なし」。T-613）
 //   ここまでが最初の1画面（幅390×高さ844）に入る。下は中の箱を動かして読む（基準画像には写らない。自己テストが「項目が全部ある」を見る）
 //   5. 能力：総合（view.result.total・totalRank）と全能力（view.result.abilities の label・rank・value）
 //   6. 特殊能力（view.result.perks の label。種類は kind。種類ごとの色は先輩選択のカードと同じ形）
@@ -86,8 +87,7 @@
     };
 
     // 1. 名前と二つ名、評価のランク、作成モードと天才型
-    const mode = findKey(config.modes, r.mode);
-    const marks = el('div', { class: 'res-marks' }, [el('span', { class: 'res-mark res-mark-mode', 'data-mode': r.mode || '', 'data-nowrap': '', text: mode ? mode.label : r.mode || '' })]);
+    const marks = el('div', { class: 'res-marks' }, [el('span', { class: 'res-mark res-mark-mode', 'data-mode': r.mode || '', 'data-nowrap': '', text: Dopa.save.modeLabel(r.mode) })]);
     if (r.genius) marks.appendChild(el('span', { class: 'res-mark res-mark-genius', 'data-genius': '', 'data-nowrap': '', text: '天才型' }));
     const who = el('div', { class: 'res-who' }, [
       el('div', { class: 'res-names' }, [
@@ -140,6 +140,21 @@
     for (const t of titles) badges.appendChild(el('span', { class: 'res-badge res-badge-' + t.key, 'data-badge': t.key, 'data-nowrap': '', text: t.label }));
     if (!titles.length) badges.appendChild(el('span', { class: 'res-none', 'data-badge-none': '', 'data-nowrap': '', text: 'なし' }));
     const honors = section('称号', { class: 'res-sec res-honors', 'data-honors': '' }, [badges]);
+
+    // 4b. 必殺技（覚えた順。目印 data-skills〔数〕・data-skill〔キー〕・data-skill-line）
+    const skills = r.skills || [];
+    const skillList = el('div', { class: 'res-skills' });
+    for (const k of skills) {
+      const line = findKey(config.skillLines, k.line);
+      skillList.appendChild(
+        el('span', { class: 'res-skill res-line-' + k.line, 'data-skill': k.key, 'data-skill-line': k.line || '', 'data-nowrap': '' }, [
+          el('span', { class: 'res-skill-line', text: line ? line.label : '' }),
+          el('span', { class: 'res-skill-name', text: k.label }),
+        ])
+      );
+    }
+    if (!skills.length) skillList.appendChild(el('span', { class: 'res-none', 'data-skill-none': '', 'data-nowrap': '', text: 'なし' }));
+    const skillSec = section('必殺技', { class: 'res-sec res-skill-sec', 'data-skills': String(skills.length) }, [skillList]);
 
     // 5. 能力（総合と全能力）
     const abilities = el('div', { class: 'res-abilities' });
@@ -209,7 +224,7 @@
     const fightSec = section('王座戦と防衛戦', { class: 'res-sec res-fight-sec', 'data-title-fights': String(titleFights.length) }, [fightList]);
 
     const scroll = el('div', { class: 'res-scroll scroll', 'data-card': '' }, [
-      el('div', { class: 'res-card' + (r.saved ? '' : ' res-card-lost') }, [who, end, career, honors, abilitySec, perkSec, nature, rankSec, fightSec]),
+      el('div', { class: 'res-card' + (r.saved ? '' : ' res-card-lost') }, [who, end, career, honors, skillSec, abilitySec, perkSec, nature, rankSec, fightSec]),
     ]);
 
     // ボタン：上の段に「タイトルへ」、いちばん下に「もう一度遊ぶ」（主ボタン）。どちらも1回だけ

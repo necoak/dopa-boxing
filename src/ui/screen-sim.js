@@ -8,7 +8,7 @@
 //     config.modes の順に各モード Dopa.sim.many({ n, seed0: SEED0, mode, policy: POLICY }) を回す
 //   - 固まらないように、CHUNK 人ずつ seed0 をずらして many を呼び（つなげると1回で呼んだのと同じ行になる）、
 //     1回ごとに setTimeout で手を離して進み具合を描き直す
-//   - 回し終えたら、表を3つ出す：モード別（3行と引退の形の割合）、階級別・ジム別（ふつうのモードの行を分けて組ごとに stats。人数0の組は出さない）
+//   - 回し終えたら、表を3つ出す：モード別（config.modes の行。M6 は通常・接待の2つ。T-613。と引退の形の割合）、階級別・ジム別（ふつうのモードの行を分けて組ごとに stats。人数0の組は出さない）
 //   - 率を画面で計算し直さない。出すのは Dopa.sim.stats の値だけ（%にするのは見せ方。小数1桁）
 // 中身の形は Dopa.ui.sim.tables(rowsByMode)（DOM に触らない。node から読める。tests/build/sim.test.js）で作り、render がそれを描く。
 // 名前（モード・階級・ジム・王座・引退の形）は config の label から引く（画面に言葉の表を持たない。D-059）。
@@ -114,7 +114,7 @@
     return out;
   }
 
-  // rowsByMode：{ normal: rows, easy: rows, veryEasy: rows }（Dopa.sim.many の行）
+  // rowsByMode：{ normal: rows, veryEasy: rows }（Dopa.sim.many の行。キーは config.modes。M6-9）
   function tables(rowsByMode, configArg) {
     const config = configArg || Dopa.config;
     const by = rowsByMode || {};

@@ -346,6 +346,26 @@
 .res-grade-A { color: var(--red); }
 .res-grade-B { color: #b4532a; }
 
+/* 4b. 必殺技（T-613）：系統の色（練習の画面と同じ色）の小札に、系統の言葉を添える */
+.res-skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.res-skill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--ink-weak);
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.res-skill-line { font-weight: 700; }
+.res-line-attack { background: #c0304a; }
+.res-line-guard { background: #2f5f9c; }
+.res-line-mental { background: #6a3fa0; }
+
 /* 6. 特殊能力（先輩選択のカードと同じ色分け） */
 .res-perks {
   display: flex;

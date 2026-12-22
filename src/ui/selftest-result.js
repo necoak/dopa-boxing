@@ -47,13 +47,28 @@
     if (savedAll.length !== 1 || saved !== end) return '目印 data-saved が終わり方の行に1つだけではありません（' + savedAll.length + 'つ）';
     if (saved.getAttribute('data-saved') !== (r.saved ? 'yes' : 'no') || r.saved !== !!ending.saved) return '名鑑に残るかが view・config と違います';
     const mode = ctx.root.querySelector('[data-mode]');
-    const modeDef = findKey(C.modes, r.mode);
-    if (!mode || mode.getAttribute('data-mode') !== r.mode || !modeDef || text(mode) !== modeDef.label) return '作成モードが「' + text(mode) + '」';
+    if (!mode || mode.getAttribute('data-mode') !== r.mode || !text(mode) || text(mode) !== Dopa.save.modeLabel(r.mode)) return '作成モードが「' + text(mode) + '」';
     if (!!ctx.root.querySelector('[data-genius]') !== !!r.genius) return '天才型の印が view と違います';
     const rank = ctx.root.querySelector('[data-senior-rank]');
     if (!rank || rank.getAttribute('data-senior-rank') !== r.seniorRank) return '評価の札が view と違います';
     const line = saved.querySelector('.res-saved') || saved.querySelector('[data-save-note]');
     return { ok: true, detail: r.endingLabel + '・' + text(line) + '・' + text(mode) + (r.genius ? '・天才型' : '') };
+  }, { screen: 'result' });
+
+  // 必殺技（T-613）：view.result.skills のまま（覚えた順・系統の言葉）。なければ「なし」。称号の下・能力の上
+  ui.registerSelfTest('結果カード：必殺技が view.result.skills のまま（覚えた順・系統）で、称号と能力のあいだ', function (ctx) {
+    const r = resultOf();
+    if (!r) return '画面の状態（view.result）が読めません';
+    const sec = ctx.root.querySelector('[data-skills]');
+    if (!sec || sec.getAttribute('data-skills') !== String(r.skills.length)) return '必殺技の節がないか、数が view と違います';
+    const got = Array.from(sec.querySelectorAll('[data-skill]')).map((n) => n.getAttribute('data-skill') + ':' + n.getAttribute('data-skill-line') + ':' + Array.from(n.children).map(text).join(' ')).join('|');
+    const want = r.skills.map((k) => k.key + ':' + k.line + ':' + findKey(Dopa.config.skillLines, k.line).label + ' ' + k.label).join('|');
+    if (got !== want) return '必殺技が「' + got + '」（' + want + '）';
+    if (!r.skills.length && text(sec.querySelector('[data-skill-none]')) !== 'なし') return '技がないときの「なし」がありません';
+    const prev = sec.previousElementSibling;
+    const next = sec.nextElementSibling;
+    if (!prev || !prev.hasAttribute('data-honors') || !next || !next.hasAttribute('data-abilities')) return '必殺技の節が称号と能力のあいだにありません';
+    return { ok: true, detail: r.skills.length ? r.skills.map((k) => k.label).join('・') : 'なし' };
   }, { screen: 'result' });
 
   // 経歴：スタイル・階級（履歴）・ジム（履歴）・引退時の年齢・通算戦績・最高位・通算の防衛が view.result のまま（画面で足し引きしない）

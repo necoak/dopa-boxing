@@ -1244,6 +1244,20 @@ test('T-215 の見本：honor と result は勇退、plain は王座に届かな
   }
 });
 
+// ---- T-613 結果カードの必殺技 ----
+test('T-613：result:skills は必殺技を3つ（攻撃・守り・メンタル。「超」の技を含む）持った選手の勇退で、何度作っても同じ', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  assert.ok(P.list().some((x) => x.key === 'result:skills'), 'result:skills の書き付けがない');
+  const b = P.build('result', 'skills', { seed: SEED });
+  const r = plain(Dopa.engine.view(b.state).result);
+  assert.equal(r.ending, 'honorable');
+  assert.deepEqual(r.skills.map((k) => k.line).sort(), ['attack', 'guard', 'mental']);
+  assert.ok(r.skills.some((k) => /Plus$/.test(k.key)), '「超」の付く技がある');
+  for (const k of r.skills) assert.equal(k.label, Dopa.config.skills.find((d) => d.key === k.key).label);
+  assert.deepEqual(plain(load().ui.presets.build('result', 'skills', { seed: SEED }).state), plain(b.state), '2回で違う');
+});
+
 // ---- T-401 リールの止まり方とドパゾーン ----
 
 // 演出の場面 reels・zone の長さ（src/ui/timing.js。docs/backlog.md M4 の F2）：どれも動きを減らす設定の短い値を持ち、

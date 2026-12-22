@@ -282,10 +282,11 @@
       const e = ending.getBoundingClientRect();
       const m = meta.getBoundingClientRect();
       if (m.top < e.bottom - 1) return who + 'のスタイル・階級が終わり方の札の下の行にありません';
-      if (ending.parentNode !== meta.parentNode) return who + 'の札とスタイル・階級が同じ行の箱にありません';
-      const box = ending.parentNode.getBoundingClientRect();
+      const row = meta.parentNode;
+      if (!row.contains(ending)) return who + 'の札とスタイル・階級が同じ行の箱にありません';
+      const box = row.getBoundingClientRect();
       if (m.right > box.right + 1 || e.right > box.right + 1) return who + 'の2行目が横にはみ出しています';
-      for (const n of c.querySelectorAll('.bk-top, .bk-meta, .bk-facts, .bk-bottom')) {
+      for (const n of c.querySelectorAll('.bk-top, .bk-meta, .bk-tags, .bk-facts, .bk-skills, .bk-bottom')) {
         if (n.scrollWidth > n.clientWidth + 1) return who + 'の ' + n.className + ' が横にはみ出しています';
       }
       heights.push(Math.round(c.getBoundingClientRect().height * 10) / 10);
@@ -294,6 +295,32 @@
     const max = Math.max.apply(null, heights);
     if (max - min > 1) return 'カードの高さがそろっていません（' + min + '〜' + max + 'px）';
     return { ok: true, detail: cards.length + '枚、高さ ' + min + 'px' };
+  }, { screen: 'book' });
+
+  // 必殺技と作成モードの印（T-613。M6-1・M6-10）：必殺技は記録の skills を config.skills の label で（鍵のない古い記録・知らないキーは
+  // 技なしの「なし」）。印は通常のほかだけで Dopa.save.modeLabel（前の接待 'easy' は config.legacyModes の「旧接待」）
+  ui.registerSelfTest('名鑑：必殺技と作成モードの印が保存の記録のまま（古い記録は技なし・旧接待）', function (ctx) {
+    const st = stateOf();
+    if (!st) return '名鑑の状態が読めません';
+    const C = Dopa.config;
+    let legacy = 0;
+    for (const r of st.records) {
+      const c = ctx.root.querySelector('[data-boxer="' + r.id + '"]');
+      if (!c) return r.name + 'のカードがありません';
+      const keys = (Array.isArray(r.skills) ? r.skills : []).filter((k) => !!findKey(C.skills, k));
+      const row = c.querySelector('[data-book-skills]');
+      const got = row ? Array.from(row.querySelectorAll('[data-skill]')).map((n) => n.getAttribute('data-skill') + ':' + text(n)).join('|') : null;
+      if (got !== keys.map((k) => k + ':' + findKey(C.skills, k).label).join('|')) return r.name + 'の必殺技が「' + got + '」';
+      if (!keys.length && text(row.querySelector('[data-skill-none]')) !== 'なし') return r.name + 'に技がないときの「なし」がありません';
+      const mark = c.querySelector('[data-book-mode]');
+      const want = r.mode === 'normal' ? '' : Dopa.save.modeLabel(r.mode);
+      if ((mark ? text(mark) : '') !== want) return r.name + 'の作成モードの印が「' + text(mark) + '」（' + want + '）';
+      if (r.mode === 'easy') {
+        if (want !== findKey(C.legacyModes, 'easy').label) return '前の接待の印が config.legacyModes の label ではありません';
+        legacy++;
+      }
+    }
+    return { ok: true, detail: st.records.length + '人、旧接待 ' + legacy + '人' };
   }, { screen: 'book' });
 
   // 主ボタン：「タイトルへ戻る」で、いちばん下（ほかのどのボタンより下）。通算の記録とカードの外にある
