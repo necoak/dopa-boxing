@@ -4,7 +4,8 @@
 // 画面の下に、選んだ先輩の「合計 +N%」と主ボタン（いつも見えている）。
 // - カードには、名前、評価ランク、スタイルと階級、最高位、戦績（N勝N敗N分 NKO）、特殊能力、相性、相性をかけたあとのボーナス（%）
 // - カードを押すと選ばれ、もう一度押すと外れる。選べるのは config.seniors.max 人まで（その次は選べない。ほかのカードは押しても変わらない）
-// - 合計は、選んでいる組を chooseSeniors に試しにかけた先の view.seniorBonus（game.preview。docs/api.md 7節 E3）。画面で足したり上限をかけたりしない
+// - 合計は、選んでいる組を chooseSeniors に試しにかけた先の view.seniorBonus（game.preview。docs/api.md 7節 E3）。画面で足したり上限をかけたりしない。
+//   合計の上限の字は M6 の T-612 で消した（上限がなくなった。docs/api.md 7節 M6-3。見本 seniors:uncapped は合計が前の上限 15% を超える形）
 // - 主ボタン：選んでいなければ「先輩なしで進む」、選んでいれば「先輩N人と進む」。押すと chooseSeniors をかけて次の局面（ジム選択）へ
 // - 「戻る」は back をかけて階級選択へ
 // - 「前回と同じ設定で」で始めたゲーム（data.last。T-309）では、前回連れていった先輩のカードに「前回」の印（data-last と、
@@ -183,11 +184,8 @@
       }
       body.push(list);
       totalValue = el('span', { class: 'seniors-total-value', 'data-total': '', 'data-nowrap': '', text: percent(0) });
-      const total = el('p', { class: 'seniors-total' }, [
-        label('合計', { class: 'seniors-total-name', 'data-nowrap': '' }),
-        totalValue,
-        el('span', { class: 'seniors-total-cap', 'data-cap': '', 'data-nowrap': '', text: '上限 ' + percent(config.seniors.totalCap) }),
-      ]);
+      // 合計の上限の字は出さない（M6 の T-612。先輩の合計の上限はなくなった。D-142 (4)「同僚連れて行った時の上限は不要」。docs/api.md 7節 M6-3）
+      const total = el('p', { class: 'seniors-total' }, [label('合計', { class: 'seniors-total-name', 'data-nowrap': '' }), totalValue]);
       body.push(el('div', { class: 'seniors-foot' }, [total, primary]));
     } else {
       body.push(el('p', { class: 'seniors-empty', 'data-empty': '' }, [ui.parts.phrases('まだ先輩がいません。引退した選手が、次から先輩になります')]));

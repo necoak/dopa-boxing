@@ -92,6 +92,35 @@
     return { ok: true, detail: got };
   });
 
+  // 値の抜けを探す道具（M6 の T-612。回5 でエンジンが鍵を消したとき、mode の「能力の上限 undefined」と seniors の「上限 +NaN%」が、
+  // どの自己テストにも落ちずに画面に出ていた）：画面の文字（textContent）と、文字を持つ属性（aria-label・title・alt）に
+  // undefined・NaN・null・Infinity・[object …] が出ていれば、その場所の並び（なければ空）。画面の言葉に英字のこれらの語はない。
+  // 全画面の共通の項目にはせず（共通の項目の並びは tests/static/guards.test.js〔qa の持ち場〕が決めている）、T-612 の画面
+  // （mode・created・seniors・howto）の自己テストが呼ぶ。全画面に広げるのは qa と相談（報告に書いた）
+  var HOLE_WORDS = /\bundefined\b|\bNaN\b|\bnull\b|\bInfinity\b|\[object [A-Za-z]+\]/;
+  ui.holeProblems = function (root) {
+    var bad = [];
+    if (!root) return ['#app がありません'];
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    for (var t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (HOLE_WORDS.test(t.nodeValue)) bad.push((t.parentNode && t.parentNode.tagName ? t.parentNode.tagName.toLowerCase() : '') + '「' + t.nodeValue.replace(/\s+/g, ' ').trim().slice(0, 30) + '」');
+    }
+    var nodes = root.querySelectorAll('[aria-label], [title], [alt]');
+    var attrs = ['aria-label', 'title', 'alt'];
+    for (var i = 0; i < nodes.length; i++) {
+      for (var j = 0; j < attrs.length; j++) {
+        var v = nodes[i].getAttribute(attrs[j]);
+        if (v && HOLE_WORDS.test(v)) bad.push(nodes[i].tagName.toLowerCase() + ' の ' + attrs[j] + '「' + v.slice(0, 30) + '」');
+      }
+    }
+    return bad;
+  };
+  // 自己テストの戻り値にする（なければ合格）
+  ui.holeResult = function (root) {
+    var bad = ui.holeProblems(root);
+    return bad.length ? bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '') : { ok: true, detail: '抜けなし' };
+  };
+
   ui.registerSelfTest('横スクロールなし', function () {
     var sw = document.documentElement.scrollWidth;
     var vw = window.innerWidth;

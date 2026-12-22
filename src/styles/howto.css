@@ -77,7 +77,7 @@
   text-wrap: pretty;
 }
 
-/* 目立たせる文（接待・超接待の文）：金色の左の帯 */
+/* 目立たせる文（モードの説明・素質の天井・必殺技・試合の要点の文。T-612）：金色の左の帯 */
 .hw-text-key {
   padding: 6px 10px;
   border-left: 4px solid var(--gold);
@@ -166,6 +166,109 @@
 .hw-table-injury .hw-th:nth-child(2) { text-align: right; }
 .hw-table-injury .hw-td-2 { color: var(--ink); }
 .hw-table-injury [data-row="severe"] .hw-td-0 { color: var(--red); }
+
+/* モードの違い（T-612）：違いの名前と、モードごとの値（短い。右寄せ） */
+.hw-table-modes { --hw-cols: minmax(0, 1fr) max-content max-content; }
+.hw-table-modes .hw-td-0 { font-weight: 700; white-space: normal; }
+.hw-table-modes .hw-td:not(.hw-td-0),
+.hw-table-modes .hw-th:not(:first-child) { font-weight: 800; text-align: right; white-space: nowrap; }
+
+/* 素質の帯（T-612）：素質・天井・伸び */
+.hw-table-bands { --hw-cols: minmax(0, 1fr) max-content max-content; }
+.hw-table-bands .hw-td-1,
+.hw-table-bands .hw-td-2,
+.hw-table-bands .hw-th:nth-child(2),
+.hw-table-bands .hw-th:nth-child(3) { text-align: right; white-space: nowrap; }
+.hw-table-bands .hw-td-2 { font-weight: 800; color: var(--win); }
+
+/* スタイルごとの素質（T-612）：1列。スタイルの名前の下に文（「ボクサーファイター」の名前で文の欄が細くならないように）。
+   ゲージの動き方：名前と文（文は折り返してよい） */
+.hw-table-styles { --hw-cols: minmax(0, 1fr); }
+.hw-table-styles .hw-td-1 { padding-left: 10px; }
+.hw-table-gauges { --hw-cols: max-content minmax(0, 1fr); }
+.hw-table-styles .hw-td-1,
+.hw-table-gauges .hw-td-1 {
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+/* ---- 必殺技（T-612）。系統の色は練習の画面の必殺技の札（practice.css の .pr-line-*）と同じ ---- */
+
+.hw-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hw-skill-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hw-skill-head {
+  margin: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.hw-skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 技1つ：名前の札の行の下に、説明と覚える条件（幅320でも文の欄が細くならないように縦に積む） */
+.hw-skill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.hw-skill-name {
+  padding: 0 6px;
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.hw-skill-attack { background: #c0304a; }
+.hw-skill-guard { background: #2f5f9c; }
+.hw-skill-mental { background: #6a3fa0; }
+
+.hw-skill-note,
+.hw-skill-learn {
+  align-self: stretch;
+  min-width: 0;
+  padding-left: 8px;
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.hw-skill-learn { color: var(--ink-weak); }
+
+/* ---- 下馬評の5つの言葉（T-612）：対戦カードと同じ札（parts.css の .mc-odds-chip）を縦に並べる（上から有利な順） ---- */
+
+.hw-odds {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.hw-odds-row { display: flex; }
 
 /* ---- 特殊能力の一覧 ---- */
 

@@ -2000,3 +2000,38 @@ test('T-611 の見本：practice:buried-nofight・practice:comeback が狙った
   const ad = Dopa.engine.view(P.build('advice', null, { seed: SEED }).state);
   assert.ok(typeof ad.current.chanceText === 'string' && ad.current.chanceText.length > 0, '勧告の見込みの1割刻みの言い方（E46）');
 });
+
+// T-612（D-142 (4)「同僚連れて行った時の上限は不要」。docs/api.md 7節 M6-3）：先輩選択の seniors:uncapped は、保存20人
+// （seniors:full と同じ）から評価 S の3人を選びかけ、試しにかけた合計（view.seniorBonus）が前の上限 15% を超える。
+// 合計は相性をかけた和そのもの（頭を打たない）。和は config から計算し直す（T-206 の見本のテストと同じ形。エンジンの Dopa.senior は使わない）
+test('T-612 の見本：seniors:uncapped は評価 S の3人を選び、合計が前の上限 15% を超え、相性をかけた和そのもの', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  assert.ok(P.list().some((x) => x.key === 'seniors:uncapped'), 'seniors:uncapped の書き付けがない');
+  const OLD_CAP = 0.15; // M5 までの config.seniors.totalCap（T-603 で消えた）
+  assert.equal(Dopa.config.seniors.totalCap, undefined, 'config.seniors.totalCap が残っている');
+  const u = P.build('seniors', 'uncapped', { seed: SEED });
+  const v = Dopa.engine.view(u.state);
+  assert.equal(v.phase, 'seniors');
+  assert.equal(v.choices.length, Dopa.config.storage.maxBoxers);
+  assert.equal(u.draft.ids.length, Dopa.config.seniors.max, '選べる上限の3人');
+  const picked = u.draft.ids.map((id) => v.choices.find((c) => c.id === id));
+  assert.ok(picked.every((c) => c && c.rank === 'S'), '評価 S の3人');
+  const res = Dopa.engine.apply(u.state, { type: 'chooseSeniors', ids: u.draft.ids });
+  assert.ok(!res.events.some((e) => e.type === 'rejected'));
+  const bonus = Dopa.engine.view(res.state).seniorBonus;
+  assert.ok(bonus > OLD_CAP, `合計 ${bonus} が前の上限 ${OLD_CAP} を超えない`);
+  const S = Dopa.config.seniors;
+  const gymFace = Dopa.config.perks.rare.find((p) => p.key === 'gymFace').effect.seniorBonus;
+  const expected = picked.reduce((sum, c) => sum + (S.bonusByRank[c.rank] + (c.perks.includes('gymFace') ? gymFace : 0)) * S.affinity.find((a) => a.key === c.affinity).rate, 0);
+  assert.ok(Math.abs(bonus - Math.round(expected * 1e4) / 1e4) < 1e-9, `合計 ${bonus} が相性をかけた和 ${expected} と違う`);
+  // 3人のうち1人を外すと合計は下がる（頭を打っていない）
+  const two = Dopa.engine.view(Dopa.engine.apply(u.state, { type: 'chooseSeniors', ids: u.draft.ids.slice(0, 2) }).state).seniorBonus;
+  assert.ok(two < bonus, `2人の合計 ${two} が3人の合計 ${bonus} より小さくない`);
+  // seniors:full と同じ選手・同じ候補（保存の並びと選びかけのほかは同じ）。選んだ3人は一覧の先頭
+  const vf = Dopa.engine.view(P.build('seniors', 'full', { seed: SEED }).state);
+  const byId = (list) => plain(list.slice().sort((a, b) => (a.id < b.id ? -1 : 1)));
+  assert.deepEqual(byId(v.choices), byId(vf.choices));
+  assert.deepEqual(plain(Object.assign({}, v, { choices: [] })), plain(Object.assign({}, vf, { choices: [] })));
+  assert.deepEqual(plain(u.draft.ids), plain(v.choices.slice(0, 3).map((c) => c.id)), '選んだ3人は一覧の先頭');
+});

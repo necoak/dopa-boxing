@@ -1,7 +1,7 @@
 'use strict';
 // モード選択の画面だけの自己テスト（T-203）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
-// 正は config（Dopa.config.modes の label・note・abilityCap）。画面がそれをそのまま出しているかを見る。
+// 正は config（Dopa.config.modes の label・note。M6 の T-612 で abilityCap の項目を消した）。画面がそれをそのまま出しているかを見る。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -11,8 +11,10 @@
     return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
   }
 
-  // 3つのモードのボタンがそろい、それぞれに config の名前・1行の説明・能力の上限が出ている
-  ui.registerSelfTest('モード選択：モードごとに説明と能力の上限が出ている', function (ctx) {
+  // モードのボタンが config.modes の数（M6 で通常・接待の2つ）だけそろい、それぞれに config の名前と1行の説明が出ている。
+  // 能力の上限の字は出さない（M6 の T-612。モードの abilityCap はなくなり、能力の上限は選手ごとの素質の天井になった。D-144 (8)）。
+  // 前のモード（config.legacyModes の「旧接待」）は選べないので、ボタンも名前も出ない
+  ui.registerSelfTest('モード選択：モードごとに名前と1行の説明が出て、能力の上限と前のモードは出ない', function (ctx) {
     const modes = Dopa.config && Dopa.config.modes;
     if (!modes || !modes.length) return 'Dopa.config.modes が読めません';
     const cards = ctx.root.querySelectorAll('button[data-mode]');
@@ -25,11 +27,17 @@
       if (label !== m.label) return m.key + ' の名前が「' + label + '」（config は「' + m.label + '」）';
       const note = text(card.querySelector('[data-note]'));
       if (!m.note || note !== m.note) return m.label + ' の説明が「' + note + '」（config は「' + m.note + '」）';
-      const cap = text(card.querySelector('[data-cap]'));
-      if (cap !== String(m.abilityCap)) return m.label + ' の能力の上限が「' + cap + '」（config は ' + m.abilityCap + '）';
-      seen.push(m.label + ' ' + cap);
+      // ボタンの字は名前と説明だけ（上限の数などを足していない）
+      if (text(card).replace(/ /g, '') !== (label + note).replace(/ /g, '')) return m.label + ' のボタンに名前と説明のほかの字があります：' + text(card);
+      seen.push(m.label);
     }
-    return { ok: true, detail: seen.join('、') };
+    const all = text(ctx.root);
+    if (ctx.root.querySelector('[data-cap]') || all.indexOf('上限') >= 0) return '能力の上限が出ています';
+    for (const old of Dopa.config.legacyModes || []) {
+      if (ctx.root.querySelector('button[data-mode="' + old.key + '"]')) return '前のモード ' + old.key + ' のボタンがあります';
+      if (all.indexOf(old.label) >= 0) return '前のモードの名前「' + old.label + '」が出ています';
+    }
+    return { ok: true, detail: seen.join('・') };
   }, { screen: 'mode' });
 
   // 主ボタンは「通常」（エンジンの既定のモード＝config の先頭）で、モードのボタンのうちいちばん下。
@@ -78,5 +86,10 @@
     // 説明ごとの行の数（読点・句点の箱の上端の数。detail に出すだけ）
     const lines = notes.map((n) => new Set(Array.prototype.map.call(n.querySelectorAll('.phrase'), (p) => Math.round(p.getBoundingClientRect().top))).size);
     return { ok: true, detail: '説明' + notes.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の数 ' + lines.join('/') + '・主ボタンの下端 ' + Math.round(bottom) + '／' + window.innerHeight };
+  }, { screen: 'mode' });
+
+  // 値の抜け（M6 の T-612）：画面の文字に undefined・NaN・null などが出ていない（道具は src/ui/selftest.js の ui.holeProblems）
+  ui.registerSelfTest('モード選択：値の抜け（undefined・NaN など）が文字に出ていない', function (ctx) {
+    return ui.holeResult(ctx.root);
   }, { screen: 'mode' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

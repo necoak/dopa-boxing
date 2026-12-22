@@ -13,7 +13,8 @@
 //   Dopa.ui.storage.create(backend, opts) -> 上の7つの口を持つ入れ物（テストと、ページの入れ物を作るため）
 //   Dopa.ui.storage.kind() -> 'local' | 'memory' | 'seed'          ページの入れ物がいま何を backend にしているか（D-089）
 //   Dopa.ui.storage.cleanLast(last) -> last | null                 last の形が正しければその写し、違えば null（T-309。
-//                                                                  readLast・writeLast と同じ検査。進行の game.beginLast が使う。読み書きはしない）
+//                                                                  readLast・writeLast と同じ検査。進行の game.beginLast が使う。読み書きはしない。
+//                                                                  前のモード〔easy〕は接待〔veryEasy〕に読み替えた写し。T-612）
 //
 // ページの入れ物（Dopa.ui.storage）が読み書きする先は URL の引数で決める（D-089。docs/decisions.md）
 //   - URL に ?seed=・?screen=・?preset=・?selftest のどれも付かない本物の起動だけが、本物の localStorage を読み書きする（'local'）
@@ -61,18 +62,29 @@
     return false;
   }
 
-  // last の形が正しければ、その写し（決まった項目だけ）。違えば null
+  // 前のモードのキー（config.legacyModes）なら、その replacedBy。ほかはそのまま（M6 の T-612。docs/api.md 7節 M6-1）。
+  // エンジンの読み替え（Dopa.util.resolveMode）は画面から使えない口なので（K5）、api.md の約束どおり config.legacyModes を引く
+  function replacedMode(key) {
+    if (hasKey(Dopa.config.modes, key)) return key;
+    for (const x of Dopa.config.legacyModes || []) if (x && x.key === key) return x.replacedBy;
+    return key;
+  }
+
+  // last の形が正しければ、その写し（決まった項目だけ）。違えば null。
+  // mode は、キーの検査の前に前のモード（config.legacyModes の replacedBy）を読み替える（M6 の T-612。docs/api.md 7節 M6-1。
+  // 前の接待 easy が残っていれば接待 veryEasy で始める）
   function cleanLast(last) {
     const config = Dopa.config;
     if (!last || typeof last !== 'object' || Array.isArray(last)) return null;
-    if (!hasKey(config.modes, last.mode)) return null;
+    const mode = replacedMode(last.mode);
+    if (!hasKey(config.modes, mode)) return null;
     if (typeof last.name !== 'string' || !last.name || Array.from(last.name).length > config.create.nameMaxLength) return null;
     if (!hasKey(config.styles, last.style)) return null;
     if (!hasKey(config.weightClasses, last.weightClass)) return null;
     if (!hasKey(config.gyms, last.gym)) return null;
     if (!Array.isArray(last.seniors) || last.seniors.length > config.seniors.max) return null;
     for (const id of last.seniors) if (typeof id !== 'string' || !id) return null;
-    return { mode: last.mode, name: last.name, style: last.style, weightClass: last.weightClass, gym: last.gym, seniors: last.seniors.slice() };
+    return { mode: mode, name: last.name, style: last.style, weightClass: last.weightClass, gym: last.gym, seniors: last.seniors.slice() };
   }
 
   function create(backend, opts) {

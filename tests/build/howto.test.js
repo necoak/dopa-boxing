@@ -98,10 +98,11 @@ test('T-217：エンジンのどの局面にも画面がある（「準備中」
   for (const css of ['parts.css']) assert.ok(!/\.pending/.test(fs.readFileSync(path.join(ROOT, 'src', 'styles', css), 'utf8')), `${css} に .pending が残っている`);
 });
 
-test('T-217：遊び方は7つの節（企画書17節の順）で、見本は既定だけ', () => {
+// M6 の T-612：企画書17節の7つの節に、モードの違い（modes）・素質の天井と伸びしろ（ceiling）・必殺技（skills）・試合（fight）を足して11
+test('T-217・T-612：遊び方は11の節（企画書17節の7つの順に、M6 で足した4つ）で、見本は既定だけ', () => {
   const Dopa = load();
   const sections = Dopa.ui.howto.model(Dopa.config);
-  assert.deepEqual(plain(sections.map((s) => s.key)), ['roles', 'rates', 'perks', 'weight', 'gyms', 'injury', 'save']);
+  assert.deepEqual(plain(sections.map((s) => s.key)), ['modes', 'roles', 'ceiling', 'rates', 'perks', 'skills', 'fight', 'weight', 'gyms', 'injury', 'save']);
   for (const s of sections) {
     assert.ok(s.title, `${s.key} に見出しがない`);
     assert.ok(s.blocks.length > 0, `${s.key} に中身がない`);
@@ -109,7 +110,7 @@ test('T-217：遊び方は7つの節（企画書17節の順）で、見本は既
   assert.deepEqual(plain(Dopa.ui.listPresets().filter((p) => p.screen === 'howto')), []);
 });
 
-test('T-217：役の表・特殊能力・階級・ジム・怪我の表は config のまま（行の数と並び）', () => {
+test('T-217・T-612：役の表・特殊能力・階級・ジム・怪我・モード・素質・必殺技・下馬評の表は config のまま（行の数と並び）', () => {
   const Dopa = load();
   const C = Dopa.config;
   const sections = Dopa.ui.howto.model(C);
@@ -122,6 +123,18 @@ test('T-217：役の表・特殊能力・階級・ジム・怪我の表は confi
   assert.deepEqual(plain(block('weight', 'weights').rows.map((r) => r.key)), plain(C.weightClasses.map((w) => w.key)));
   assert.deepEqual(plain(block('gyms', 'gyms').rows.map((g) => [g.key, g.stars])), plain(C.gyms.map((g) => [g.key, g.stars])));
   assert.deepEqual(plain(block('injury', 'table').rows.map((r) => r.cells[0])), plain(C.injury.severity.map((s) => s.label)));
+  // T-612
+  const modes = block('modes', 'table');
+  assert.deepEqual(plain(modes.head.slice(1)), plain(C.modes.map((m) => m.label)), 'モードの表の列はモードの数');
+  for (const r of modes.rows) assert.equal(r.cells.length, C.modes.length + 1, `モードの表の ${r.key} の行`);
+  assert.deepEqual(plain(block('ceiling', 'table').rows.map((r) => r.key)), plain(Object.keys(C.ceilings.bands)));
+  const styles = sections.find((s) => s.key === 'ceiling').blocks.filter((b) => b.type === 'table')[1];
+  assert.deepEqual(plain(styles.rows.map((r) => r.key)), plain(C.styles.map((st) => st.key)));
+  const skills = block('skills', 'skills').groups;
+  assert.deepEqual(plain(skills.map((g) => g.line)), plain(C.skillLines.map((l) => l.key)));
+  assert.deepEqual(plain(skills.flatMap((g) => g.items.map((k) => [k.key, k.label, k.note]))), plain(C.skillLines.flatMap((l) => C.skills.filter((k) => k.line === l.key).map((k) => [k.key, k.label, k.note]))));
+  assert.equal(skills.flatMap((g) => g.items).length, C.skills.length, '必殺技は全部');
+  assert.deepEqual(plain(block('fight', 'odds').rows.map((r) => [r.key, r.label])), plain(C.fight.strengthBands.map((b) => [b.key, b.label])));
 });
 
 test('T-217：表の数字と名前は config から出す（config を変えると、遊び方の中身も変わる）', () => {
@@ -132,7 +145,22 @@ test('T-217：表の数字と名前は config から出す（config を変える
   C.reel.tiers[3].growth = [7, 9];
   C.reel.tiers[1].label = '小さめ';
   C.modes[1].growthRate = 0.77;
-  C.modes[2].abilityCap = 66;
+  // T-612（M6）：モードの abilityCap と seniors.totalCap はなくなった（T-603）。代わりに、M6 で足した節の値を変える
+  C.modes[1].note = '試しのモードの説明';
+  C.modes[1].ceilingOffset = -7;
+  C.modes[0].declineStartAge = 27;
+  C.ceilings.bands.strong = [91, 99];
+  C.ceilings.rates.weak = 0.65;
+  C.ceilings.overflowRate = 0.4;
+  C.ceilings.floors.dopa = 4;
+  C.skills[0].label = '試しの技';
+  C.skills[0].learn.min = 57;
+  C.skillLearn.streakAt = 4;
+  C.fight.bout.mark.downWeight = 9;
+  C.fight.bout.down.tkoDowns = 4;
+  C.fight.strengthBands[1].label = '試しの有利';
+  C.career.comebackWins = 2;
+  C.legacyModes[0].label = '試しの旧モード';
   C.storage.maxBoxers = 17;
   C.perks.max = 4;
   C.perks.rare[0].note = '試しの説明';
@@ -141,7 +169,7 @@ test('T-217：表の数字と名前は config から出す（config を変える
   C.injury.severity[0].rate = 0.55;
   C.injury.base.fight = 0.12;
   C.classShift.maxChanges = 5;
-  C.seniors.totalCap = 0.2;
+  C.seniors.max = 4;
   const sections = Dopa.ui.howto.model(C);
   const table = (key) => sections.find((s) => s.key === key).blocks.find((b) => b.type === 'table');
   const roles = table('roles').rows;
@@ -150,9 +178,18 @@ test('T-217：表の数字と名前は config から出す（config を変える
   assert.equal(roles[1].cells[0], '小さめ');
   const rates = table('rates').rows;
   assert.ok(rates.find((r) => r.key === 'mode').cells[1].includes(C.modes[1].label + '×0.77'));
-  assert.ok(rates.find((r) => r.key === 'seniors').cells[1].includes('+20%'));
+  assert.ok(rates.find((r) => r.key === 'seniors').cells[1].includes('4人まで'));
+  const modesTable = table('modes').rows;
+  assert.deepEqual(plain(modesTable.find((r) => r.key === 'ceiling').cells.slice(1)), ['+2', '−7']);
+  assert.equal(modesTable.find((r) => r.key === 'decline').cells[1], '27歳');
+  const bands = table('ceiling').rows;
+  assert.deepEqual(plain(bands[0].cells.slice(1)), ['91〜99', '×1.1']);
+  assert.equal(bands.find((r) => r.key === 'weak').cells[2], '×0.65');
   const text = allText(sections);
-  for (const want of [C.modes[2].label + '66', '17人まで', '1人4つまで', '試しの説明', '試しのひとこと', '（12%）', '1プレイで5回まで']) {
+  for (const want of [
+    '17人まで', '1人4つまで', '試しの説明', '試しのひとこと', '（12%）', '1プレイで5回まで',
+    C.modes[1].label + 'は試しのモードの説明', '×0.4で回る', 'ドパ級+4', '試しの技', '57以上', '4連勝した期', '当てた数9つぶん', 'ダウンが4つ', '試しの有利', '2勝するまで', '「試しの旧モード」',
+  ]) {
     assert.ok(text.includes(want), `config を変えたのに「${want}」が出ていない`);
   }
   assert.equal(table('injury').rows[0].cells[1], '55%');
@@ -160,13 +197,17 @@ test('T-217：表の数字と名前は config から出す（config を変える
   assert.equal(gym.stars.training, 1);
 });
 
-test('T-217：接待・超接待の文（企画書14節）があり、傷病名と内部の点数の言葉がない', () => {
+// M6 の T-612：企画書14節の文は「接待は王座を獲りやすく、ドクターストップで終わらない。代わりに、育つ選手は小粒になる」になった
+// （モードの違いの節。config.modes の note から）。能力の上限（前の abilityCap）と先輩の合計の上限は出さない
+test('T-217・T-612：接待の文（企画書14節）があり、能力の上限・先輩の上限・傷病名・内部の点数の言葉がない', () => {
   const Dopa = load();
   const C = Dopa.config;
   const sections = Dopa.ui.howto.model(C);
   const text = allText(sections);
-  const easy = C.modes.filter((m) => m.key !== 'normal').map((m) => m.label).join('・');
-  assert.ok(text.includes(easy + 'は王座を獲りやすい代わりに、育つ選手は小粒になる'), '企画書14節の文がない');
+  const easy = C.modes.find((m) => m.key === 'veryEasy');
+  assert.equal(easy.label, '接待');
+  assert.ok(text.includes('接待は王座を獲りやすく、ドクターストップで終わらない。代わりに、育つ選手は小粒になる'), '企画書14節の文がない');
+  for (const w of ['能力の上限', '最大+', 'undefined', 'NaN', '超接待']) assert.ok(!text.includes(w), `「${w}」が出ている`);
   const labels = C.injury.labels || {};
   for (const k of Object.keys(labels)) assert.ok(!text.includes(labels[k]), `傷病の言い方「${labels[k]}」が出ている`);
   for (const w of INJURY_WORDS) assert.ok(!text.includes(w), `傷病の言い方「${w}」が出ている`);

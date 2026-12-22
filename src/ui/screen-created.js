@@ -1,6 +1,7 @@
 'use strict';
 // 選手作成（抽選の結果）の画面（企画書3節・17節「画面一覧」の選手作成。T-204）。
-// 名前、スタイル、天才型の印（天才型のときだけ。金色）、身長とリーチ（cm）、適性階級（階級名）、7能力の数値とランク、総合、
+// 名前、スタイル、天才型の印（天才型のときだけ。金色）、身長とリーチ（cm）、適性階級（階級名）、7能力の数値とランクと伸びしろ
+// （素質の天井のランク。view.abilities[].ceilingRank。数は出さない。M6 の T-612。企画書3節）、総合、
 // 特殊能力（名前と説明。マイナス能力は見分けがつく形）、「次へ」（主ボタン、いちばん下）、「戻る」（上の行）。
 // - 成長型は出さない（プロテストまで伏せる。view.boxer.growthType は null）
 // - 「戻る」は back をかけて入力（create）へ戻る。入れていた名前と選んでいたスタイルは、入力の画面が控えから出し直す
@@ -30,6 +31,10 @@
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
+
+  // 画面の言葉（練習の画面 screen-practice.js の CEIL_NAME と MAX の札と同じ。config に置くのは回17b〔D-153〕）
+  const CEIL_WORD = '伸びしろ';
+  const MAX_WORD = 'MAX';
 
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;
@@ -74,14 +79,21 @@
       fact('適性階級', classLabels(config, boxer.fitClasses), { 'data-fit': '' }),
     ]);
 
-    // 7能力と総合
+    // 7能力と総合。能力ごとに、いまのランク（塗りの札）と、その右にくっつけて伸びしろ（素質の天井のランク。枠の札。view.abilities[].ceilingRank。
+    // 数は出さない。企画書3節「素質の天井」。M6 の T-612）。天井に着いている能力（atCeiling）は伸びしろの札が「MAX」（練習の画面と同じ言葉）。
+    // 伸びしろの札も抽選の演出の項目の中（能力と一緒に出る）。総合には伸びしろがないので、同じ幅の空きの札で並びをそろえる。
+    // 2つの札をくっつけた1つの箱（created-ranks）にするのは、幅320で「ディフェンス」の字と並べて2列に入れるため
     const grid = el('div', { class: 'created-abilities' });
     for (const a of view.abilities) {
+      const ceil = a.atCeiling ? MAX_WORD : a.ceilingRank || '';
       grid.appendChild(
         el('div', { class: 'created-ability', 'data-ability': a.key, 'data-draw-item': '' }, [
           label(a.label, { class: 'created-ability-name', 'data-nowrap': '' }),
           el('span', { class: 'created-ability-value', 'data-value': '', 'data-draw-value': '', text: String(a.value) }),
-          el('span', { class: 'created-rank created-rank-' + a.rank, 'data-rank': '', 'data-draw-value': '', text: a.rank }),
+          el('span', { class: 'created-ranks' }, [
+            el('span', { class: 'created-rank created-rank-' + a.rank, 'data-rank': '', 'data-draw-value': '', text: a.rank }),
+            el('span', Object.assign({ class: 'created-ceil' + (a.atCeiling ? ' created-ceil-max' : ''), 'data-ceil': ceil, 'data-draw-value': '', 'data-nowrap': '', text: ceil }, a.atCeiling ? { 'data-max': '' } : {})),
+          ]),
         ])
       );
     }
@@ -89,9 +101,18 @@
       el('div', { class: 'created-ability created-total', 'data-total': '', 'data-draw-item': '' }, [
         label('総合', { class: 'created-ability-name', 'data-nowrap': '' }),
         el('span', { class: 'created-ability-value', 'data-value': '', 'data-draw-value': '', text: String(view.total) }),
-        el('span', { class: 'created-rank created-rank-' + view.totalRank, 'data-rank': '', 'data-draw-value': '', text: view.totalRank }),
+        el('span', { class: 'created-ranks' }, [
+          el('span', { class: 'created-rank created-rank-' + view.totalRank, 'data-rank': '', 'data-draw-value': '', text: view.totalRank }),
+          el('span', { class: 'created-ceil created-ceil-none', 'aria-hidden': 'true' }),
+        ]),
       ])
     );
+    // 札の見方（凡例）：塗りの札がいまのランク、枠の札が伸びしろ。能力の欄のいちばん上の行（右寄せ）
+    const legend = el('div', { class: 'created-legend', 'data-legend': '', 'aria-hidden': 'true' }, [
+      el('span', { class: 'created-legend-item' }, [el('span', { class: 'created-legend-rank' }), label('ランク', { class: 'created-legend-name', 'data-nowrap': '' })]),
+      el('span', { class: 'created-legend-item' }, [el('span', { class: 'created-legend-ceil' }), label(CEIL_WORD, { class: 'created-legend-name', 'data-nowrap': '' })]),
+    ]);
+    grid.insertBefore(legend, grid.firstChild);
 
     const body = [profile, facts, grid];
 

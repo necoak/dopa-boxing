@@ -258,6 +258,51 @@ test('T-309：beginLast(null)・形が違う・操作が rejected のときは b
   assert.deepEqual(errors, []);
 });
 
+// T-612（docs/api.md 7節 M6-1。D-144 (8)）：前の接待（easy。config.legacyModes）が「前回と同じ設定で」に残っていたら、接待（veryEasy）で始める。
+// cleanLast はキーの検査の前に legacyModes の replacedBy で読み替える（readLast・titleData・beginLast・data.last のどれも読み替えた形）。
+// 読み替えられないモード（どちらの表にもないキー・前のモードの名前の「旧接待」）は今までどおり形が違うもの
+test('T-612：前回の設定に前の接待（easy）が残っていたら接待（veryEasy）で始める（cleanLast が読み替える）', () => {
+  const page = load({ localStorage: memory() });
+  const { Dopa } = page;
+  const C = Dopa.config;
+  const old = (C.legacyModes || []).find((m) => m.key === 'easy');
+  assert.ok(old, 'config.legacyModes に easy がない');
+  assert.equal(old.replacedBy, 'veryEasy');
+  assert.ok(!C.modes.some((m) => m.key === 'easy'), 'easy が config.modes に残っている');
+  const good = { mode: 'easy', name: 'マエカイ', style: 'fighter', weightClass: 'feather', gym: 'spirit', seniors: [] };
+  const clean = Dopa.ui.storage.cleanLast(good);
+  assert.ok(clean, 'easy の前回の設定が形の違うものになった');
+  assert.equal(clean.mode, 'veryEasy');
+  assert.deepEqual(plain(Object.assign({}, clean, { mode: 'easy' })), good, 'mode のほかは同じ');
+  assert.equal(good.mode, 'easy', '渡したものを書き換えない');
+  // 今のモードはそのまま。どちらの表にもないキーと、前のモードの名前は形が違う
+  assert.equal(Dopa.ui.storage.cleanLast(Object.assign({}, good, { mode: 'normal' })).mode, 'normal');
+  assert.equal(Dopa.ui.storage.cleanLast(Object.assign({}, good, { mode: 'veryEasy' })).mode, 'veryEasy');
+  for (const bad of ['nope', old.label, '', 1, null]) assert.equal(Dopa.ui.storage.cleanLast(Object.assign({}, good, { mode: bad })), null, String(bad));
+
+  // 保存に easy が残っている：readLast・titleData は読み替えた形で読める（保存は書き換えない）
+  const K = lastKey(Dopa);
+  const mem = memory({ [K]: JSON.stringify(good) });
+  const p = load({ localStorage: mem });
+  assert.equal(p.Dopa.ui.storage.readLast().mode, 'veryEasy');
+  assert.deepEqual(plain(p.Dopa.ui.game.titleData()), { hasLast: true, sound: 'on' });
+  // beginLast：接待で抽選の結果へ進み、data.last も接待
+  p.Dopa.ui.game.beginLast(p.Dopa.ui.storage.readLast());
+  assert.equal(p.top().name, 'created');
+  const data = p.top().data;
+  assert.equal(data.view.mode, 'veryEasy');
+  assert.equal(data.state.mode, 'veryEasy');
+  assert.equal(data.last.mode, 'veryEasy');
+  assert.equal(data.view.boxer.name, 'マエカイ');
+  // 渡したものが easy のままでも同じ（beginLast の中で cleanLast を通す）
+  p.Dopa.ui.game.beginLast(good);
+  assert.equal(p.top().name, 'created');
+  assert.equal(p.top().data.view.mode, 'veryEasy');
+  assert.deepEqual(mem.writes, [], '読むだけでは書かない');
+  assert.deepEqual(p.errors, []);
+  assert.deepEqual(page.errors, []);
+});
+
 test('T-309：lastMarks は前回と同じものがいまの候補にあるときだけ（消えた先輩・出なかったジム・選べない階級には付けない）', () => {
   const { Dopa } = load();
   const P = Dopa.ui.presets;

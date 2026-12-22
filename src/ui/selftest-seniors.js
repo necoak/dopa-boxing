@@ -95,6 +95,23 @@
     return { ok: true, detail: '合計 ' + total + '・' + label };
   }, { screen: 'seniors' });
 
+  // 合計の上限がない（M6 の T-612。D-142 (4)。docs/api.md 7節 M6-3）：画面に上限の字がなく、選びかけの合計（view.seniorBonus）が
+  // 選んだカードのボーナス（view.choices[].bonus）の和そのもの（頭を打っていない）。見本 uncapped では和が前の上限 15% を超えている
+  ui.registerSelfTest('先輩選択：合計に上限の字がなく、選んだカードのボーナスの和のまま', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    if (ctx.root.querySelector('[data-cap]') || text(ctx.root).indexOf('上限') >= 0) return '上限の字が出ています';
+    if (!data.view.choices.length) return { ok: true, detail: '先輩なし' };
+    const ids = data.draft && Array.isArray(data.draft.ids) ? data.draft.ids : [];
+    let sum = 0;
+    for (const id of ids) sum += data.view.choices.filter((c) => c.id === id)[0].bonus;
+    const after = ui.game.preview(data, { type: 'chooseSeniors', ids: ids });
+    if (!after) return '選んだ組が試しにかけられません';
+    if (Math.abs(after.seniorBonus - sum) > 0.0005) return '合計 ' + after.seniorBonus + ' が選んだカードの和 ' + Math.round(sum * 1e4) / 1e4 + ' と違います（頭を打っている）';
+    if ((ctx.params && ctx.params.preset) === 'uncapped' && !(after.seniorBonus > 0.15)) return '見本 uncapped の合計 ' + pct(after.seniorBonus) + ' が前の上限 +15% を超えていません';
+    return { ok: true, detail: '合計 ' + pct(after.seniorBonus) + '（' + ids.length + '人の和）' };
+  }, { screen: 'seniors' });
+
   // 一覧は中で縦に動く箱。主ボタンは画面の下に見えていて、いちばん下にある。0人のときは先輩がいないことの1行
   ui.registerSelfTest('先輩選択：主ボタンが画面の下に見えている（一覧は中で動く）', function (ctx) {
     const data = dataOf();
@@ -158,5 +175,10 @@
     const bad = r.bad.concat(f.bad);
     if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
     return { ok: true, detail: '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks };
+  }, { screen: 'seniors' });
+
+  // 値の抜け（M6 の T-612）：画面の文字に undefined・NaN・null などが出ていない（道具は src/ui/selftest.js の ui.holeProblems）
+  ui.registerSelfTest('先輩選択：値の抜け（undefined・NaN など）が文字に出ていない', function (ctx) {
+    return ui.holeResult(ctx.root);
   }, { screen: 'seniors' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

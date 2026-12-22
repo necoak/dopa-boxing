@@ -1,9 +1,10 @@
 'use strict';
 // モード選択の画面（企画書14節・17節「画面一覧」のモード選択。T-203）。
-// 通常・接待・超接待の大きなボタン3つ。それぞれに1行の説明と能力の上限（view.choices の note・abilityCap）。
+// 通常・接待の大きなボタン2つ。それぞれに1行の説明（view.choices の note。M6 の T-612 でモードを2つにし、能力の上限の字を消した。
+// 能力の上限はモードでなく選手ごとの素質の天井〔企画書3節〕になったので、ここには出さない。D-142 (1)・D-144 (8)。docs/api.md 7節 M6-1）。
 // 説明の文は Dopa.ui.parts.phrases の折れない箱（ふつうの形。読点・句点のあとでだけ折れる。T-415。持ち越しの3 の残り）。
 // 主ボタンはエンジンの既定のモード（新しい状態の view.mode。いまは「通常」）で、いちばん下に置く（企画書 V1）。
-// ほかのモードは上に、上限の小さい順（config の並びの逆）に並べる。「戻る」は画面の上の行で、タイトルへ帰る
+// ほかのモードは上に、config の並びの逆に並べる。「戻る」は画面の上の行で、タイトルへ帰る
 // （局面 mode にはエンジンの back がないので、エンジンの外へ出る。back があればそれをかける）。
 // 選んだら Dopa.ui.game.act で chooseMode をかけ、次の局面の画面へ進む。
 //
@@ -19,13 +20,7 @@
     const attrs = { type: 'button', class: 'mode-card' + (primary ? ' mode-card-primary' : ''), 'data-mode': choice.key };
     if (primary) attrs['data-primary'] = '';
     const node = el('button', attrs, [
-      el('span', { class: 'mode-card-top' }, [
-        el('span', { class: 'mode-card-label', 'data-label': '', 'data-nowrap': '', text: choice.label }),
-        el('span', { class: 'mode-card-cap', 'data-nowrap': '' }, [
-          el('span', { class: 'mode-card-cap-name', 'data-label': '', text: '能力の上限' }),
-          el('span', { class: 'mode-card-cap-value', 'data-cap': '', text: String(choice.abilityCap) }),
-        ]),
-      ]),
+      el('span', { class: 'mode-card-top' }, [el('span', { class: 'mode-card-label', 'data-label': '', 'data-nowrap': '', text: choice.label })]),
       // 説明の文は折れない箱（parts.phrases のふつうの形。T-415。WebKit の「ドクタース/トップ」を作らない）
       el('span', { class: 'mode-card-note', 'data-note': '' }, [ui.parts.phrases(choice.note)]),
     ]);

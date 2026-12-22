@@ -317,14 +317,6 @@
   white-space: nowrap;
 }
 
-.seniors-total-cap {
-  margin-left: auto;
-  color: var(--ink-weak);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 /* 主ボタン：赤コーナーの色 */
 .seniors-go {
   display: flex;

@@ -1,5 +1,5 @@
 /* モード選択の画面（T-203）。
-   上の行に「戻る」と見出し。下に大きなボタン3つ（親指の届く下寄せ）。主ボタン（通常）をいちばん下に置く（企画書 V1）。
+   上の行に「戻る」と見出し。下に大きなボタン2つ（親指の届く下寄せ。M6 の T-612 で3つから2つにし、能力の上限の字を消した）。主ボタン（通常）をいちばん下に置く（企画書 V1）。
    主ボタンはタイトルの「はじめる」と同じ赤コーナーの色。動きはない（M4 で演出を足す）。 */
 
 .mode {
@@ -56,24 +56,6 @@
   white-space: nowrap;
 }
 
-.mode-card-cap {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.mode-card-cap-name {
-  color: var(--ink-weak);
-  font-size: var(--fs-label);
-  font-weight: 700;
-}
-
-.mode-card-cap-value {
-  font-size: var(--fs-head);
-  font-weight: 800;
-  line-height: 1.2;
-}
 
 .mode-card-note {
   color: var(--ink-weak);
@@ -90,7 +72,6 @@
   color: #ffffff;
 }
 
-.mode-card-primary .mode-card-cap-name,
 .mode-card-primary .mode-card-note { color: #ffffff; }
 
 .mode-card-primary:active { background: #a32840; }

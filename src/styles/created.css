@@ -160,6 +160,66 @@
 
 .created-total .created-ability-name { color: var(--ink); font-weight: 900; }
 
+/* 伸びしろ（素質の天井のランク。M6 の T-612。企画書3節）：いまのランクの札（塗り）の右にくっつけた枠の札（2つで1つの箱 .created-ranks。
+   幅320でも「ディフェンス」と並べて2列に入るように、札のあいだを空けない）。練習の画面の伸びしろの小札（practice.css の
+   .pr-ab-ceil-rank）と同じ枠の色。総合には空きの札（created-ceil-none）で並びをそろえる */
+.created-ranks {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.created-ranks .created-rank { border-radius: 4px 0 0 4px; }
+.created-ceil {
+  display: inline-block;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 20px;
+  padding: 0 2px;
+  border: 1px solid #9fb3c8;
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--canvas);
+  color: #3d5875;
+  font-size: var(--fs-min);
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+.created-ceil-none { visibility: hidden; }
+.created-ceil-max { border-color: var(--gold-deep); color: var(--gold-deep); }
+
+/* 札の見方（凡例）：能力の欄のいちばん上の行に右寄せ。塗りの小さな四角＝ランク、枠の小さな四角＝伸びしろ */
+.created-legend {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: -2px;
+}
+.created-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.created-legend-rank,
+.created-legend-ceil {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.created-legend-rank { background: var(--ink-weak); }
+.created-legend-ceil { border: 1px solid #9fb3c8; }
+.created-legend-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
 /* 特殊能力 */
 .created-perks {
   display: flex;
@@ -272,6 +332,8 @@
 }
 .created [data-draw-item][data-fx-pending] .created-rank { background: var(--line); }
 .created [data-draw-item][data-fx-pending] .created-rank::after { content: ''; }
+.created [data-draw-item][data-fx-pending] .created-ceil { border-color: var(--line); }
+.created [data-draw-item][data-fx-pending] .created-ceil::after { content: ''; }
 .created .created-perk[data-fx-pending],
 .created .created-genius[data-fx-pending] { visibility: hidden; }
 .created[data-fx] [data-draw-item][data-fx-new] .created-fact-value,
@@ -354,8 +416,11 @@
 }
 
 @media (max-width: 340px) {
-  .created { padding-left: 10px; padding-right: 10px; }
-  .created-abilities { column-gap: 8px; padding-left: 8px; padding-right: 8px; }
+  .created { padding-left: 8px; padding-right: 8px; }
+  /* 伸びしろの札（T-612）のぶん、能力の欄の余白と項目のあいだを詰める（「ディフェンス」と値・2つの札が2列に入るように） */
+  .created-abilities { column-gap: 6px; padding-left: 5px; padding-right: 5px; }
+  .created-ability { gap: 3px; }
+  .created-rank { width: 18px; }
   /* 8文字の名前と「天才型」の印が1行に並ぶように（字の幅が広いフォントでも余裕を残す） */
   .created-name { font-size: 20px; }
 }

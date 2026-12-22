@@ -528,6 +528,30 @@
       return true;
     },
   });
+  // 合計の上限がない（M6 の T-612。D-142 (4)。docs/api.md 7節 M6-3）：seniors:full と同じ20人から、評価 S の3人を選んだところ。
+  // 選ぶのは表の1・15・7人目（8文字の名前の環太平洋王者・ジムの看板を持つ国内王者・国内王者。どれも同じスタイル）で、
+  // 3人が一覧の最初の画面に見えるように、保存の並びの先頭に置く（ほかの17人はそのあとに表の順）。
+  // 合計（試しにかけた先の view.seniorBonus）が前の上限 15% を超える（tests/build/presets.test.js が確かめる）。
+  // いちばん合計が大きい組の1つで、合計の字が長くなる形（「+21.9%」）
+  const UNCAPPED_SENIORS = [0, 14, 6];
+  define('seniors', 'uncapped', {
+    seed: 1,
+    mode: 'normal',
+    saved: () => {
+      const all = seniorRecords(Dopa.config.storage.maxBoxers);
+      return UNCAPPED_SENIORS.map((i) => all[i]).concat(all.filter((r, i) => UNCAPPED_SENIORS.indexOf(i) < 0));
+    },
+    steps: SETUP_SENIORS,
+    until: { phase: 'seniors' },
+    draft: (view) => ({ ids: view.choices.slice(0, UNCAPPED_SENIORS.length).map((c) => c.id) }),
+    expect: (view) => {
+      const max = Dopa.config.storage.maxBoxers;
+      if (view.choices.length !== max) return '保存した選手が ' + view.choices.length + '人（狙いは ' + max + '人）';
+      const picked = view.choices.slice(0, UNCAPPED_SENIORS.length);
+      if (!picked.every((c) => c.rank === 'S')) return '選んだ3人の評価が ' + picked.map((c) => c.rank).join('・') + '（狙いは S が3人）';
+      return true;
+    },
+  });
   // 「前回と同じ設定で」で始めたゲーム（T-309。data.last）：seniors:full と同じ20人で、選んでいない（合計は0のまま）。
   // 前回連れていった先輩は1人目（8文字の名前の環太平洋王者）と3人目と、もう保存にいない人（消えた先輩。印は付かない）
   const LAST_GONE_SENIOR = 'gone-senior';
@@ -1433,8 +1457,8 @@
     until: { phase: 'result' },
     expect: endedAs('proTestFailed', (r) => (r.record.fights === 0 && r.saved && r.rankHistory.every((h) => !h.pos)) || 'プロの戦績のない、名鑑に残る不合格の引退ではありません'),
   });
-  // いちばん文字が多い結果カード：8文字の名前、二つ名、称号3つ、特殊能力3つ以上、移籍の履歴、超接待で作った天才型（作成モードと天才型の印）。
-  // シード266・ボクサーファイター・ミドル級・町ジムの超接待。移籍の話は受け、王座を獲ったら勇退できるときに勇退する（できなければ防衛）。
+  // いちばん文字が多い結果カード：8文字の名前、二つ名、称号3つ、特殊能力3つ以上、移籍の履歴、接待（M6 の前の超接待）で作った天才型（作成モードと天才型の印）。
+  // シード266・ボクサーファイター・ミドル級・町ジムの接待（veryEasy）。移籍の話は受け、王座を獲ったら勇退できるときに勇退する（できなければ防衛）。
   // 引退勧告とプロテストの再受験は受け、階級の変更は「変えない」
   function honorPolicy(view, actions) {
     const pick = (test) => {
@@ -1469,7 +1493,7 @@
       if (r.titles.length !== Dopa.config.result.maxTitles) return '称号が ' + r.titles.length + 'つ';
       if (r.perks.length < 3) return '特殊能力が ' + r.perks.length + 'つ';
       if (!(r.gymHistory.length > 1 || r.classHistory.length > 1)) return '移籍・階級の変更の履歴がありません';
-      if (!r.genius || r.mode !== 'veryEasy') return '超接待の天才型ではありません';
+      if (!r.genius || r.mode !== 'veryEasy') return '接待の天才型ではありません';
       return true;
     }),
   });
