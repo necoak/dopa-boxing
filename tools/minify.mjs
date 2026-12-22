@@ -2,9 +2,10 @@
 // Node.js の標準機能だけを使う。変換できないときは MinifyError を投げる（build.mjs がビルド失敗として止める）。
 //
 // - CSS: コメントを消し、空白をまとめ、{ } ; , の前後と : のあとの空白を消す。文字列の中は変えない
-// - JS: 行コメントとブロックコメントを消し、行頭の字下げと行末の空白、行の途中の要らない空白（記号の前後）を消す。改行は消さない
-//   （自動セミコロン挿入の意味を変えないため。行番号も src と同じに保ち、エラーの「ファイル名:行」がそのまま使える）。
-//   文字列・テンプレート文字列（本文の字下げ・行末の空白も含む）・正規表現の中は変えない。
+// - JS: 行コメントとブロックコメントを消し、行頭の字下げと行末の空白、行の途中の要らない空白（記号の前後）を消す。
+//   改行は、自動セミコロン挿入の意味を変えない所だけつなぎ（joinAfter・joinBefore。T-614b）、空の行は消す。
+//   行番号は src と合わなくなる（D-155。エラーの「ファイル名:行」は --no-minify のビルドで確かめる）。
+//   文字列・テンプレート文字列（本文の改行・字下げ・行末の空白も含む）・正規表現の中は変えない。
 //   checkJs で、変換後に構文として読めるかを確かめる
 //
 // 割り算と正規表現の見分け：直前の意味のある文字（コメントと空白を除く）で決める。
@@ -98,13 +99,38 @@ function needSpace(a, b) {
   return false;
 }
 
+// 改行をつないでよいか（T-614b。D-155）。改行は自動セミコロン挿入（ASI）の手がかりなので、次のどちらかのときだけつなぐ。
+// (1) 行末（直前の意味のある字 a）が、式も文も終われない記号：; , { ( [ . ? : = ! ~ * % & | ^ < > と、単独の + -。
+//     このあとに ; を補うと構文として成り立たないので、ASI は起きていない。改行は空白と同じ。
+//     ++ と -- は後置もあり（「i++\nf()」は ASI が効く）、つながない（直前の字を ) として持つので、ここで外れる）。
+//     ) ] } 語 数 文字列 テンプレート 正規表現 で終わる行は、このあとで ASI が効きうるのでつながない
+// (2) 次の行の頭（次の意味のある字 b と、その次の字 b2）が、前の行の続きにしかなれない記号：} ) ] ; , : ? と、
+//     数でない .（「.5」は数）、=> でない =、& | ^ % < > *、!= の !。
+//     ASI はこの字の前に ; を補わない（補うと構文として成り立たない。} の前は改行がなくても補う）。
+//     return・throw・break・continue・yield の直後（改行があると値を取らない）でも、これらの字は値の頭になれないので意味は同じ。
+//     後置の ++ --（次の行の頭）、=>（前に改行を置けない）、( [ ` + - / ! 語 で始まる行はつながない
+// つないだ所の空白は、ほかの空白と同じく needSpace で要るかを決める（「a +\n+b」は「a+ +b」）。
+// 文字列・テンプレート文字列の中の改行は写すだけで、ここを通らない。
+// つないだあとに ASI を頼る所が残っていれば構文として読めなくなり、checkJs が止める
+const JOIN_AFTER = new Set(';,{([.?:=!~*%&|^<>+-'.split(''));
+const JOIN_BEFORE = new Set('})];,:?&|^%<>*'.split(''));
+function joinAfter(a) {
+  return JOIN_AFTER.has(a);
+}
+function joinBefore(b, b2) {
+  if (JOIN_BEFORE.has(b)) return true;
+  if (b === '.') return !/[0-9]/.test(b2 || '');
+  if (b === '=') return b2 !== '>';
+  if (b === '!') return b2 === '=';
+  return false;
+}
+
 // JS: コメント、行頭の字下げ、行末の空白を消し、行の途中の空白も要らないものは消す（needSpace）。
-// 改行は残す（行番号を src と同じに保つ）。
+// 改行も、ASI の意味を変えない所（joinAfter・joinBefore）はつなぐ。空の行は消す。行番号は src と合わなくなる（D-155）。
 // 文字列・テンプレート文字列・正規表現は中身をそのまま写す
 export function minifyJs(text, name = 'js') {
   const lines = []; // 出力の行
   let line = ''; // いまの行
-  let atLineStart = true; // 行頭の字下げを読み飛ばしている途中
   let i = 0;
   const n = text.length;
   let prev = ''; // 直前の意味のある文字（コメントと空白を除く）
@@ -115,10 +141,24 @@ export function minifyJs(text, name = 'js') {
 
   // 行の途中の空白は、すぐには写さず「空白があった」とだけ覚え、次の字を写すときに要るかを決める（needSpace）
   let pendingSpace = false;
+  // つながなかった改行。次の意味のある字を見て、つなぐか（joinBefore）を決める
+  let pendingBreak = false;
+  // コードの改行（コメントの中の改行も同じ）。行が空なら何もしない（空の行を作らない）
   const newline = () => {
-    lines.push(line.replace(/[ \t]+$/, ''));
+    if (line === '' || pendingBreak) return;
+    if (joinAfter(prev)) pendingSpace = true;
+    else pendingBreak = true;
+  };
+  // 次の意味のある字（b と b2）が来たとき、残っている改行を決める
+  const resolveBreak = (b, b2) => {
+    if (!pendingBreak) return;
+    pendingBreak = false;
+    if (joinBefore(b, b2)) {
+      pendingSpace = true;
+      return;
+    }
+    lines.push(line);
     line = '';
-    atLineStart = true;
     pendingSpace = false;
   };
   const flushSpace = (next) => {
@@ -128,7 +168,6 @@ export function minifyJs(text, name = 'js') {
   const put = (s) => {
     flushSpace(s[0]);
     line += s;
-    atLineStart = false;
   };
   // 複数行にまたがる文字の塊（テンプレート文字列など）はそのまま写す。中の改行で行を区切る（字下げと行末の空白は消さない）
   const putVerbatim = (s) => {
@@ -141,7 +180,6 @@ export function minifyJs(text, name = 'js') {
       }
       line += parts[k];
     }
-    atLineStart = false;
   };
 
   // テンプレート文字列の本文を、閉じる ` か ${ まで写す（i からそこまで）。${ で止まったら true。
@@ -189,7 +227,7 @@ export function minifyJs(text, name = 'js') {
       continue;
     }
     if (c === ' ' || c === '\t' || c === '\r') {
-      if (!atLineStart && c !== '\r') pendingSpace = true;
+      if (c !== '\r') pendingSpace = true;
       i++;
       continue;
     }
@@ -201,17 +239,13 @@ export function minifyJs(text, name = 'js') {
     if (c === '/' && d === '*') {
       const end = text.indexOf('*/', i + 2);
       if (end < 0) fail(`${where(i)} 閉じていないコメントがあります`);
-      const body = text.slice(i, end + 2);
-      // 改行を含むコメントは改行として働く（自動セミコロン挿入）。行数も保つ
-      const breaks = body.split('\n').length - 1;
-      if (breaks === 0) {
-        if (!atLineStart) pendingSpace = true;
-      } else {
-        for (let k = 0; k < breaks; k++) newline();
-      }
+      // 改行を含むコメントは改行として働く（自動セミコロン挿入）。含まないものは空白として働く
+      if (text.slice(i, end + 2).includes('\n')) newline();
+      else pendingSpace = true;
       i = end + 2;
       continue;
     }
+    resolveBreak(c, d);
     if (c === '"' || c === "'") {
       let j = i + 1;
       while (j < n && text[j] !== c) {
@@ -292,8 +326,7 @@ export function minifyJs(text, name = 'js') {
     i++;
   }
   if (templateDepth.length > 0) fail(`${name}: テンプレート文字列の \${ が閉じていません`);
-  lines.push(line.replace(/[ \t]+$/, ''));
-  // 末尾の空行は1つにまとめる（行番号には響かない）
+  lines.push(line);
   return lines.join('\n').replace(/\n+$/, '') + '\n';
 }
 

@@ -1,7 +1,9 @@
 'use strict';
 // tools/minify.mjs（ビルドの「小さくする変換」）の回帰テスト（ドパ球の同じテストを移した。D-045）。
-// JS は「縮小後のコードを vm で評価した値が、縮小前と同じ」を確かめる。あわせて行数が変わらないことも見る。
+// JS は「縮小後のコードを vm で評価した値が、縮小前と同じ」を確かめる。あわせて行数が増えないことも見る
+// （改行をつなぐので行数は減る。T-614b。D-155 で行番号が src と合わないことは認めた）。
 // 行の途中の空白を消す変換（T-614）は、消すと意味が変わる組（a + +b、1 .x など）を下の「行の途中の空白」で確かめる。
+// 改行をつなぐ変換（T-614b）は、自動セミコロン挿入（ASI）が効く所と効かない所の組を下の「改行のつなぎ」で確かめる。
 // CSS は縮小後の文字列を答えと突き合わせる。
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +24,7 @@ function run(code) {
   return JSON.parse(JSON.stringify({ v: value === undefined ? null : value }));
 }
 
-// 縮小の前後で評価した値が同じで、縮小後も構文として読め、行数が同じ
+// 縮小の前後で評価した値が同じで、縮小後も構文として読め、行数が増えない
 function same(name, code, expectedValue) {
   test(`JS: ${name}`, () => {
     const out = m.minifyJs(code, name);
@@ -31,7 +33,7 @@ function same(name, code, expectedValue) {
     const after = run(out);
     assert.deepEqual(after, before, `縮小後の値が違う\n--- 縮小後 ---\n${out}`);
     if (expectedValue !== undefined) assert.deepEqual(before.v, expectedValue, '縮小前の値が想定と違う（テストの書き誤り）');
-    assert.equal(out.replace(/\n$/, '').split('\n').length, code.replace(/\n+$/, '').split('\n').length, '行数が変わった');
+    assert.ok(out.replace(/\n$/, '').split('\n').length <= code.replace(/\n+$/, '').split('\n').length, `行数が増えた\n--- 縮小後 ---\n${out}`);
   });
 }
 
@@ -112,7 +114,59 @@ same('< のあとの正規表現（</ を作らない）', 'var a = 1;\nvar r = 
 same('文字列とキーワードのあいだ', "var o = { a: 1 };\nvar r = 'a' in o;\nr", true);
 
 test('JS: 記号の前後の空白は消え、語と語のあいだの空白は1つ残る', () => {
-  assert.equal(m.minifyJs('const  a = b  +  c ( d , e ) ;\nif (a) { return  x ; }\n', 'sp.js'), 'const a=b+c(d,e);\nif(a){return x;}\n');
+  assert.equal(m.minifyJs('const  a = b  +  c ( d , e ) ;\nif (a) { return  x ; }\n', 'sp.js'), 'const a=b+c(d,e);if(a){return x;}\n');
+});
+
+// ---- 改行のつなぎ（T-614b）。ASI が効く所の改行は残し、効かない所だけつなぐ ----
+
+// ASI が効く（改行が文の区切りになる）所。つなぐと意味が変わるか、読めなくなる
+same('return の直後の改行（値を返さない）', 'function f() {\n  var x = 1;\n  return\n  x;\n}\nf()', null);
+same('return の直後の改行と }', 'function f() {\n  return\n}\n[f()]', [null]);
+same('break の直後の改行', 'var n = 0;\nfor (;;) {\n  n++\n  break\n}\nn', 1);
+same('次の行の頭の ++（前置。前の行の後置にしない）', 'var a = 1, b = 2;\na\n++b;\n[a, b]', [1, 3]);
+same('行末の後置の ++ と --', 'var i = 1, j = 5;\ni++\nj--\n;[i, j]', [2, 4]);
+same(') と語の行（ASI）', 'var a = [];\na.push(1)\na.push(2)\na', [1, 2]);
+same('} と語の行（オブジェクトのあとの ASI）', 'var o = {}\nvar p = { a: 1 }\no.x = p.a\no', { x: 1 });
+same('正規表現で終わる行', 'var r = /a/g\nvar s = "aa".replace(r, "b")\ns', 'bb');
+same('次の行の頭の .5（数。ASI が効く）', 'var a = 1\nvar b = a\n.5\n;[a, b]', [1, 1]);
+same('次の行の頭の !（前置。ASI が効く）', 'var a = 1\nvar b = a\n!0\n;[b]', [1]);
+// ASI が効かない（改行は空白と同じ）所。残しても、つないでも同じ
+same('次の行の頭の (（前の行の値を呼ぶ）', 'var f = function (x) { return x * 2; }\n(3)\nf', 6);
+same('次の行の頭の [（前の行の値を引く）', 'var a = [1, 2]\n[0]\na', 1);
+same('次の行の頭の / と +（割り算と足し算）', 'var a = 8, g = 2\nvar r = a\n/ g\n/ 2\nvar b = a\n+1\n;[r, b]', [2, 9]);
+same('次の行の頭の . の続き', 'var r = [3, 1, 2]\n  .sort()\n  .join("-")\nr', '1-2-3');
+same('次の行の頭の ? と :', 'var a = 0\nvar r = a\n  ? "y"\n  : "n"\nr', 'n');
+same('次の行の頭の != と && と ||', 'var a = 1\nvar r = [a\n!= 2, a\n&& 3, 0\n|| 4]\nr', [true, 3, 4]);
+same('次の行の頭の } ) ]', 'var r = [1, 2].map(function (v) {\n  return v + 1\n}\n)\nvar s = [r\n]\ns', [[2, 3]]);
+same('行末の ; , { ( [ = : と演算子', 'var a = {\n  x: [\n    1,\n    2\n  ],\n  y: (\n    3\n  ) *\n    2\n};\nvar t = a.y >\n  5 ?\n  "big" :\n  "small";\n[a.x, a.y, t]', [[1, 2], 6, 'big']);
+same('行末の => と { と ,', 'var f = (x) =>\n  x + 1;\nvar g = function () {\n  return 2;\n};\n[f(1),\n g()]', [2, 2]);
+// つないだ所で続けると別の字になる組は空白を残す（needSpace）
+same('行末の + と次の行の頭の +b', 'var a = 1, b = 2\nvar r = a +\n+b\nr', 3);
+same('行末の - と次の行の頭の -b', 'var a = 1, b = 2\nvar r = a -\n-b\nr', 3);
+same('行末の ? と次の行の頭の .5', 'var t = true\nvar r = t ?\n.5 : 1\nr', 0.5);
+same('行末の < と次の行の頭の !--b', 'var a = 3, b = 2\nvar r = [a <\n!--b, b]\nr', [false, 1]);
+same('数で終わる行と次の行の頭の .（1 .x）', 'var s = 1\n.toString()\ns', '1');
+same('改行を含むコメントのあとの ASI（行末が語）', 'var a = 1\nvar b = a /*\n*/ ++a\n;[a, b]', [2, 1]);
+same('改行を含むコメントは行末の , ではつなぐ', 'var r = [1, /*\n*/ 2]\nr', [1, 2]);
+same('テンプレートの本文の改行はつながない', 'var t = `a,\n{b;\n\n(c`;\nt', 'a,\n{b;\n\n(c');
+same('文字列の行の継続はそのまま', "var s = 'a,\\\n  b';\ns", 'a,  b');
+
+test('JS: つないでよい改行はつなぎ、空の行とコメントの行は消える', () => {
+  const code = 'var a = 1;\n\n// c\nvar b = {\n  x: a,\n  y: [\n    1,\n    2\n  ]\n};\nfoo(b)\n';
+  assert.equal(m.minifyJs(code, 'join.js'), 'var a=1;var b={x:a,y:[1,2]};foo(b)\n');
+});
+
+test('JS: ASI が効きうる改行（) ] } 語 数 ++ で終わる行と、( [ ` + - / ! 語で始まる行の組）は残る', () => {
+  const code = 'a()\nb()\nvar o = {}\nc()\nx++\ny\nz = 1\n[0]\nw\n(1)\nv\n`t`\nu\n+1\ns\n/2/\nr\n!q\n';
+  assert.equal(m.minifyJs(code, 'keep.js'), 'a()\nb()\nvar o={}\nc()\nx++\ny\nz=1\n[0]\nw\n(1)\nv\n`t`\nu\n+1\ns\n/2/\nr\n!q\n');
+});
+
+test('JS: ファイルの頭のコメントと空の行は、空の行を残さない', () => {
+  assert.equal(m.minifyJs('// 見出し\n\n/* 説明\n */\n\na()\n\n\nb()\n\n', 'head.js'), 'a()\nb()\n');
+});
+
+test('JS: return の直後の改行は残り、次の行の頭の } ではつなぐ', () => {
+  assert.equal(m.minifyJs('function f() {\n  return\n  1\n}\n', 'ret.js'), 'function f(){return\n1}\n');
 });
 
 // ---- CSS ----
