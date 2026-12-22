@@ -653,10 +653,12 @@
   //   counter   ：劣勢（体力かメンタルが相手より下）→ 出来 +rating、体力を counterDamage 削る
   //   dodge     ：そのラウンドの出来の差が trigger 未満（相手が上回る）→ 相手の当てた数 × takenRate
   //   guard     ：体力が hpAtMost 以下か、前のラウンドを取られた → 相手の当てた数 × takenRate
-  //   rise      ：ダウンしたとき → 立って（KO にならない）体力 +recoverHp、そのあとその試合の出来 +rating（D-148）
+  //   rise      ：ダウンしたとき → 立って（KO にならない）体力 +recoverHp、そのあとその試合の出来 +rating（D-148）。
+  //               3度目のダウン（そのダウンで down.tkoDowns に届く）では出さず、抽選もしない（D-159 (1)）
   //   start     ：試合の始め → メンタル +mental
   //   desperate ：体力が hpAtMost 以下か、負けると引退勧告のおそれ → 出来 +rating
-  //   revive    ：KO・TKO で負けになる所 → 立って体力を reviveHp に、メンタル +mental、そのあとの出来 +rating
+  //   revive    ：KO・TKO で負けになる所 → 立って体力を reviveHp に、メンタル +mental、そのあとの出来 +rating。
+  //               3度目のダウン（そのダウンで down.tkoDowns に届く）では出さず、抽選もしない（3ダウンの TKO は防げない。D-159 (1)）
   // cost は出たときのスタミナの減り。数はすべて仮（T-607 で動かす）。T-604a で試作から変えたのは背水の陣の発動
   // （試作の体力4割以下・0.15 では、T-604a の被弾の値で1試合の発動が0.00回だったので、体力8割以下・0.25 にした）。
   // M6 の T-605 で、不変条件 I22（技1つで差0の相手に勝率+3〜+9pt、3つで+20pt以下、1試合の発動0.5〜1.5回）に合わせて
@@ -686,13 +688,13 @@
     { key: 'ironWall', label: '鉄壁ガード', line: 'guard', upgradeOf: null, uses: 2, when: 'guard', base: 0.17, perMental: 0.003, cost: 4, hpAtMost: 60, takenRate: 0.15,
       note: '体力が減ったときや、前のラウンドを取られたあとに、守りを固めて被弾を減らす（1試合2回まで）', learn: { abilities: ['defense'], min: 66, weight: 1 } },
     { key: 'superTough', label: '超タフネス', line: 'guard', upgradeOf: null, uses: 1, when: 'rise', base: 1, perMental: 0, cost: 0, recoverHp: 35, rating: 2,
-      note: 'ダウンしても、KO にならずに立ち上がって体力を少し取り戻し、そのあとは気迫で持ち直す（1試合1回。ダウンのしにくさは特殊能力の鉄の顎）', learn: { abilities: ['toughness'], min: 66, weight: 1 } },
+      note: 'ダウンしても、KO にならずに立ち上がって体力を少し取り戻し、そのあとは気迫で持ち直す（1試合1回。3度目のダウンは除く。ダウンのしにくさは特殊能力の鉄の顎）', learn: { abilities: ['toughness'], min: 66, weight: 1 } },
     { key: 'rising', label: '上り調子', line: 'mental', upgradeOf: null, uses: 1, when: 'start', base: 0.4, perMental: 0, cost: 0, mental: 22,
       note: '試合によって、気持ちが乗った状態で入り、メンタルが高い所から始まる（1試合1回）', learn: { event: 'streak', weight: 1 } },
     { key: 'lastStand', label: '背水の陣', line: 'mental', upgradeOf: null, uses: 2, when: 'desperate', base: 0.3, perMental: 0.003, cost: 4, hpAtMost: 80, rating: 15,
       note: '体力が減ったときや、負けると引退が近づく試合で、攻めが強くなる（1試合2回まで）', learn: { event: 'refused', weight: 1 } },
     { key: 'phoenix', label: '不死鳥', line: 'mental', upgradeOf: null, uses: 1, when: 'revive', base: 1, perMental: 0, cost: 0, reviveHp: 60, mental: 25, rating: 10,
-      note: 'KO・TKO で負けになる所で、一度だけ立ち上がり、気持ちを取り戻す（1試合1回）', learn: { event: 'koComeback', weight: 1 } },
+      note: 'KO・TKO で負けになる所で、一度だけ立ち上がり、気持ちを取り戻す（1試合1回。3度目のダウンは防げない）', learn: { event: 'koComeback', weight: 1 } },
   ];
   // 必殺技の画面の言葉（D-153・D-157 (3)。回17b。画面は config から引く）：label は必殺技そのものの呼び方（欄・知らせ・カットインの札）、
   // lineLabel は系統（skillLines）の呼び方、learnedSuffix は覚えた技の名前のあとに付ける字（「高速パンチを覚えた」）

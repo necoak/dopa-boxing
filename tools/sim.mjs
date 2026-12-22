@@ -23,6 +23,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // 既定の人数。これより少ないと、めったに起きないこと（世界王座・天才型×金満ジムのエース・
 // 入門時の総合が高い帯）の人数が足りず、I4・I5・I8・I11 が測れない（T-117 で分かった）
 const RECOMMENDED_N = 4000;
+// I10 の主（接待のオールA以上の世界王座。目安35%以上）は、ほかの項目と別の人数で測る（D-159 (3)）。
+// 基準の人数の4000人では対象（オールA以上）が約430人しかなく、母平均約38%でも約1割の確率で35%を割る。
+// 接待・返上して上への集合（sets.veryEasyUp）に、同じ測り方の集合を足して、基準の人数の I10_MAIN_SCALE 倍にする
+// （4000人なら2万人。対象は約2150人）。対象が I10_MAIN_MIN 人に届かなければ、I10 は「測れていない」にする
+const I10_MAIN_SCALE = 5;
+const I10_MAIN_MIN = 2000;
 const ENGINE_DIR = join(ROOT, 'src', 'engine');
 
 function loadEngine() {
@@ -149,6 +155,9 @@ for (const mode of MODE_KEYS) {
 // 参考の行：接待で強い先輩3人（Sランク・同じスタイル・階級が1つ以内で +22.5%）
 const N_REF = Math.max(150, Math.round(N * 0.25));
 const strongSeniors = run({ mode: 'veryEasy', seniorBonus: 0.225 }, N_REF);
+// I10 の主を測る集合（D-159 (3)）：sets.veryEasyUp と同じ測り方（接待・先輩なし・返上して上へ・勧告は受ける・必殺技あり）で、
+// 足りない分を足す。ほかの集合のシードを動かさないように、いちばん最後に回す
+const veryEasyUpMain = sets.veryEasyUp.concat(run({ mode: 'veryEasy', seniorBonus: 0, policy: 'moveUp' }, N * (I10_MAIN_SCALE - 1)));
 
 const stats = {};
 for (const key of Object.keys(sets)) stats[key] = sim.stats(sets[key]);
@@ -323,14 +332,20 @@ function i10Of(veRows, nRows) {
     ' / 5分位 ' + quint.map((v) => (v * 100).toFixed(0)).join('/') + '%（単調 ' + monotone + '、下位4割 ' + pct(lowRate) + ' 10%以下 ' + lowTwo + '）';
   return { veAllA, veAllAWorld, veWorld, nWorld, quint, monotone, lowRate, lowTwo, text };
 }
-const { veAllA, veAllAWorld, veWorld, nWorld, monotone, lowTwo } = i10Of(sets.veryEasyUp, sets.normalUp);
+// 従・釣り合いは基準の集合（sets.veryEasyUp・sets.normalUp）で、主は別の人数の集合（veryEasyUpMain）で測る（D-159 (3)）
+const i10Base = i10Of(sets.veryEasyUp, sets.normalUp);
+const { veWorld, nWorld, monotone, lowTwo } = i10Base;
+const veAllAMain = veryEasyUpMain.filter(allA);
+const veAllAWorld = veAllAMain.length ? veAllAMain.filter((r) => r.worldTitle).length / veAllAMain.length : 0;
 const i10Label = '世界王座：接待のオールA以上・全体・通常・山の試合力の5分位（必殺技あり）';
-const i10Actual = i10Of(sets.veryEasyUp, sets.normalUp).text;
-const i10Target = 'オールA以上35%以上、接待12〜25%、通常2〜5%、5分位が単調で下位4割（下位2つをまとめた率）10%以下';
-if (veAllA.length >= 30) {
+const i10Actual =
+  '接待オールA以上 ' + pct(veAllAWorld) + '（対象 ' + veAllAMain.length + '人／接待 ' + veryEasyUpMain.length + '人で測る。D-159 (3)）/ ' +
+  i10Base.text.replace(/^接待オールA以上 [^/]*\/ /, '') + '（基準の ' + N + '人。その中のオールA以上は ' + pct(i10Base.veAllAWorld) + '・' + i10Base.veAllA.length + '人）';
+const i10Target = 'オールA以上35%以上（対象' + I10_MAIN_MIN + '人以上で測る）、接待12〜25%、通常2〜5%、5分位が単調で下位4割（下位2つをまとめた率）10%以下';
+if (veAllAMain.length >= I10_MAIN_MIN) {
   check('I10', i10Label, veAllAWorld >= 0.35 && veWorld >= 0.12 && veWorld <= 0.25 && nWorld >= 0.02 && nWorld <= 0.05 && monotone && lowTwo, i10Actual, i10Target);
 } else {
-  unmeasured('I10', i10Label, i10Actual, i10Target, '接待のオールA以上の人数が足りない（--n を増やす）');
+  unmeasured('I10', i10Label, i10Actual, i10Target, '接待のオールA以上の人数が ' + I10_MAIN_MIN + '人に届かない（--n を増やす）');
 }
 
 // I11：先輩としての評価の平均が、国内・環太平洋・世界で極端に開かない
@@ -734,7 +749,7 @@ function pad(text, to) {
 
 process.stdout.write(
   'ドパ拳 バランス検証（基準の集合 ' + N + '人 × ' + Object.keys(sets).length + '、階級ごと ' + N_CLASS + '人 × 14、ジムごと ' + N_GYM + '人 × ' + config.gyms.length +
-    '、スタイルごと ' + N_STYLE + '人 × ' + MODE_KEYS.length * config.styles.length + '、参考 ' + N_REF + '人／' + elapsed + '秒）\n\n'
+    '、スタイルごと ' + N_STYLE + '人 × ' + MODE_KEYS.length * config.styles.length + '、参考 ' + N_REF + '人、I10 の主 ' + veryEasyUpMain.length + '人／' + elapsed + '秒）\n\n'
 );
 
 if (N < RECOMMENDED_N) {

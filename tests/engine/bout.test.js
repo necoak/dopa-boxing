@@ -612,7 +612,7 @@ test('必殺技の発動の条件：上り調子は試合の始め、フルス�
   }
 });
 
-test('必殺技の発動の条件：超タフネスはダウンしたラウンドだけ、不死鳥は負けになる所（出たあと試合が続くか、3つ目のダウンの TKO）', () => {
+test('必殺技の発動の条件：超タフネスはダウンしたラウンドだけ、不死鳥は負けになる所（出たラウンドで KO・TKO 負けにならず、試合が続く）', () => {
   for (const res of withSkill('superTough', 600, { diff: -8 })) {
     res.rows.forEach((r) => {
       if (fired(r, 'superTough')) assert.strictEqual(r.own.down, 1, J(r));
@@ -623,17 +623,154 @@ test('必殺技の発動の条件：超タフネスはダウンしたラウン�
     res.rows.forEach((r, i) => {
       if (!fired(r, 'phoenix')) return;
       phoenix += 1;
+      // 不死鳥が出たラウンドでは負けない（3度目のダウンでは出ないので、3ダウンの TKO にもならない。D-159 (1)）
       const isLast = i === res.rows.length - 1;
-      if (isLast && /^(ko|tko)Loss$/.test(res.key)) {
-        // 不死鳥のあとで負けたのは、3つ目のダウンの TKO だけ
-        assert.strictEqual(res.key, 'tkoLoss');
-        assert.ok(res.downs.own >= B.down.tkoDowns, J(res.downs));
-      } else {
-        assert.ok(r.own.hp > 0, J(r));
-      }
+      assert.ok(!(isLast && /^(ko|tko)Loss$/.test(res.key)), res.key + ' ' + J(r));
+      assert.ok(r.own.hp > 0, J(r));
     });
   }
   assert.ok(phoenix > 20, phoenix);
+});
+
+// 自分に skills を持たせて Dopa.bout.run を回す。乱数の chance を包み、確率が mark の抽選の数を数える（draws）。
+// 技の base を mark（ほかの抽選と重ならない値）にしておけば、その技の抽選の数になる
+function drawsWith(skills, n, extra) {
+  const e = extra || {};
+  const rng = Dopa.rng.create(e.seed || 159);
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const rounds = [4, 6, 10, 12][i % 4];
+    const d = e.diff !== undefined ? e.diff : (i % 13) - 6;
+    const own = Dopa.bout.opponentAbilities(rng, 75, STYLES[i % 3], rounds);
+    const opp = Dopa.bout.opponentAbilities(rng, 75 - d, STYLES[(i + 1) % 3], rounds);
+    const seed = rng.int(4294967296);
+    const ctx = {
+      rounds,
+      weightClass: WEIGHTS[i % 7],
+      own: { power: 75, abilities: own, skills, perks: [], adviceRisk: false },
+      opponent: { power: 75 - d, abilities: opp, skills: [], perks: [] },
+    };
+    const r = Dopa.rng.create(seed);
+    const chance = r.chance;
+    let draws = 0;
+    r.chance = (p) => {
+      if (p === e.mark) draws += 1;
+      return chance(p);
+    };
+    out.push({ res: Dopa.bout.run(r, ctx), draws, ctx, seed });
+  }
+  return out;
+}
+// 行ごとの、その行までの自分のダウンの数（体力0のダウンを含む。試合の中の s.downs と同じ）
+function downsSoFar(res) {
+  let n = 0;
+  return res.rows.map((r) => (n += r.own.down));
+}
+// config の技の値を一時的に変えて fn を回す
+function withDef(key, patch, fn) {
+  const def = config.skills.find((s) => s.key === key);
+  const keep = {};
+  for (const k of Object.keys(patch)) keep[k] = def[k];
+  try {
+    Object.assign(def, patch);
+    return fn(def);
+  } finally {
+    Object.assign(def, keep);
+  }
+}
+const MARK = 0.3137;
+
+test('D-159 (1)：3度目のダウン（そのダウンで tkoDowns に届く）では、不死鳥も超タフネスも出ない。体力0と3度目でないダウンは不死鳥が防ぐ', () => {
+  const tko = B.down.tkoDowns;
+  // 不死鳥（いまの値）：3度目のダウンの行では出ない。出るのは、3度目でないダウンで立てない所と、体力0の所
+  let third = 0;
+  let thirdKo = 0;
+  let savedDown = 0;
+  let savedHp = 0;
+  for (const { res } of drawsWith(['phoenix'], 2000, { diff: -10 })) {
+    const so = downsSoFar(res);
+    res.rows.forEach((r, i) => {
+      if (r.own.down === 1 && so[i] >= tko) {
+        third += 1;
+        assert.strictEqual(fired(r, 'phoenix'), 0, '3度目のダウンで不死鳥が出た ' + J(r));
+        if (res.key === 'koLoss' && i === res.rows.length - 1) thirdKo += 1;
+      }
+      if (fired(r, 'phoenix')) {
+        if (r.own.down === 1) savedDown += 1;
+        else savedHp += 1;
+      }
+    });
+  }
+  assert.ok(third > 100 && thirdKo > 10, J({ third, thirdKo }));
+  assert.ok(savedDown > 20 && savedHp > 20, J({ savedDown, savedHp }));
+
+  // 超タフネスはいまの値（base 1）では最初のダウンで必ず出るので、base を下げて3度目のダウンまで残る試合を作る
+  withDef('superTough', { base: MARK }, () => {
+    let left = 0;
+    for (const { res } of drawsWith(['superTough'], 2000, { diff: -10, mark: MARK })) {
+      const so = downsSoFar(res);
+      let usedYet = false;
+      res.rows.forEach((r, i) => {
+        if (r.own.down === 1 && so[i] >= tko) {
+          assert.strictEqual(fired(r, 'superTough'), 0, '3度目のダウンで超タフネスが出た ' + J(r));
+          if (!usedYet) left += 1;
+        }
+        if (fired(r, 'superTough')) usedYet = true;
+      });
+    }
+    assert.ok(left > 100, '超タフネスを残したまま3度目のダウンになった試合が少ない: ' + left);
+  });
+});
+
+test('D-159 (1)：3度目のダウンでは、不死鳥・超タフネスの抽選もしない（1試合1回の権利を使わない）', () => {
+  const tko = B.down.tkoDowns;
+  // 不死鳥（base を MARK に下げる）：抽選は KO・TKO で負けになる所で、まだ使っていないときだけ（出れば権利を使い、外れれば負けて終わる）。
+  // 3度目のダウンで立てずに KO 負けした試合（koLoss で、最後の行が3度目のダウン）では抽選しない
+  withDef('phoenix', { base: MARK }, () => {
+    let ko3 = 0;
+    for (const { res, draws } of drawsWith(['phoenix'], 3000, { diff: -10, mark: MARK })) {
+      assert.ok(draws <= 1, J({ draws, key: res.key }));
+      const so = downsSoFar(res);
+      const lastI = res.rows.length - 1;
+      const firedAny = res.rows.some((r) => fired(r, 'phoenix'));
+      if (firedAny) assert.strictEqual(draws, 1);
+      if (!firedAny && res.key === 'koLoss' && res.rows[lastI].own.down === 1 && so[lastI] >= tko) {
+        ko3 += 1;
+        assert.strictEqual(draws, 0, '3度目のダウンで不死鳥の抽選をした ' + J(res.rows[lastI]));
+        assert.ok(!res.uses.own.phoenix, J(res.uses));
+      }
+    }
+    assert.ok(ko3 > 10, '3度目のダウンで KO 負けした試合が少ない: ' + ko3);
+  });
+  // 不死鳥（いまの値）：3度目のダウンで負けた試合は、技を持たない同じ種の試合と1手も違わない（抽選も効きもない）
+  let same = 0;
+  for (const { res, ctx, seed } of drawsWith(['phoenix'], 1500, { diff: -10 })) {
+    if (res.rows.some((r) => fired(r, 'phoenix'))) continue;
+    const plain = Dopa.bout.run(Dopa.rng.create(seed), Object.assign({}, ctx, { own: Object.assign({}, ctx.own, { skills: [] }) }));
+    const so = downsSoFar(res);
+    const lastI = res.rows.length - 1;
+    if (res.lost && res.rows[lastI].own.down === 1 && so[lastI] >= tko) same += 1;
+    assert.strictEqual(J(Object.assign({}, res, { uses: null })), J(Object.assign({}, plain, { uses: null })));
+  }
+  assert.ok(same > 50, same);
+  // 超タフネス（base を MARK に下げる）：抽選はダウンしたラウンドで、まだ使っていず、そのダウンが3度目でないときだけ。
+  // 抽選の数は「最初に出るまでの、3度目でないダウンの行」の数（最後の行が体力0だけのダウンなら1つ少ない）
+  withDef('superTough', { base: MARK }, () => {
+    let left = 0;
+    for (const { res, draws } of drawsWith(['superTough'], 2000, { diff: -10, mark: MARK })) {
+      const so = downsSoFar(res);
+      let expected = 0;
+      let usedYet = false;
+      res.rows.forEach((r, i) => {
+        if (usedYet || r.own.down !== 1) return;
+        if (so[i] < tko) expected += 1;
+        else left += 1;
+        if (fired(r, 'superTough')) usedYet = true;
+      });
+      assert.ok(draws === expected || draws === expected - 1, J({ draws, expected, key: res.key }));
+    }
+    assert.ok(left > 100, left);
+  });
 });
 
 test('超タフネス（D-148）：立ったラウンドまでは出来の上がり（rating）に関係なく同じ。立ったあとのラウンドだけ出来が上がる。1試合1回', () => {

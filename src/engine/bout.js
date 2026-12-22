@@ -282,8 +282,10 @@
         let out = rng.chance(q);
         s.mt = clamp(s.mt + c.mental.downTaken, 0, max);
         other(s).mt = clamp(other(s).mt + c.mental.downScored, 0, max);
-        // 超タフネス：ダウンしたとき、立って体力を戻す（1試合1回）。そのあとその試合の出来が上がる（D-148）
-        for (const def of skillsOf(s, 'rise')) {
+        // 超タフネス：ダウンしたとき、立って体力を戻す（1試合1回）。そのあとその試合の出来が上がる（D-148）。
+        // 3度目のダウン（そのダウンで tkoDowns に届く）では出さない。抽選もしないので、1試合1回の権利も使わない（D-159 (1)）
+        const thirdDown = s.downs >= c.down.tkoDowns;
+        for (const def of thirdDown ? [] : skillsOf(s, 'rise')) {
           if (tryUse(rng, s, def)) {
             s.hp += def.recoverHp;
             out = false;
@@ -297,8 +299,10 @@
       const lost = {};
       for (const s of sides) {
         let gone = counted[s.tag] || s.hp <= 0;
-        // 不死鳥：KO・TKO で負けになる所で、立ち上がる（1試合1回）
-        if (gone) {
+        // 不死鳥：KO・TKO で負けになる所で、立ち上がる（1試合1回）。
+        // そのラウンドのダウンで tkoDowns に届いた（3度目のダウン）ときは出さない。3ダウンの TKO は防げないので、
+        // 抽選もせず、1試合1回の権利も使わない（D-159 (1)）。体力0の TKO と、3度目でないダウンで立てない KO は今までどおり防ぐ
+        if (gone && !(downs[s.tag] && s.downs >= c.down.tkoDowns)) {
           for (const def of skillsOf(s, 'revive')) {
             if (tryUse(rng, s, def)) {
               s.hp = Math.max(s.hp, def.reviveHp);
