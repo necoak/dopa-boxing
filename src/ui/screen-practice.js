@@ -65,7 +65,15 @@
 //   - 帯の1行目に札「王者」「ランカー」（career.badge。レビュー 2-19）。名札「ランキング」・「練習の伸び」（レビュー 2-21）
 //   - 宿題：(a) 内訳は高さ 700 以上で中身の高さにして能力一覧を下に見せる（layoutDetail）、(b) 計測の字がグローブにかからない（fitMetrics）、
 //     (c) 390 の止まったリールの能力一覧の空きを2段の行で使う。「怪我をしやすい状態」の札は、言葉と並ばなければ次の行に回す
-//   - 入りきらないときに省く順（data-omit）：ab-compact → ladder → recap-card → recap → ceil-head → skills → risk → warn → fight
+//   - 入りきらないときに省く順（data-omit）：ab-compact → comment → ladder → recap-card → recap → ceil-head → skills → mc-line → risk → warn → fight
+//     （comment・mc-line は T-611）
+//
+// 【T-611】次の試合の小さい対戦カード・埋もれで試合なしの予告・再起戦（M6。D-144 (7)(12)。docs/api.md 7節 M6-6・E43・E47）
+//   - 次の試合（.pr-next）に parts.matchCard（相手の名前・スタイル・戦力〔自分と相手〕・下馬評・解説の一言）。高さ 600 以上は card
+//     （2行と解説。解説は省く順 comment）、600 未満と省く順 mc-line では line（1行目と並べて1行。nextFightEl の説明）
+//   - 埋もれで試合なしと決まった期（view.condition.noFight が 'buried'）は、次の試合の場所に「試合なし（序列が埋もれ）」（省かない）。
+//     スピンの前の知らせの「今期は試合なし」には出さない（同じことを2回言わない）
+//   - 再起戦のあいだ（view.goal.comeback）は帯の4行目に札「再起戦 あと1勝」（挑戦の声の%は出さない。幅が足りなければ最後に省く）
 //
 // 【動き】1期＝1タップ（企画書 V2）
 //   - 「スピン」を押すと、game.act(data, spin, { screen: 'practice', draft: { stopped: true } }) で、スピンのあとの状態を
@@ -349,8 +357,12 @@
       label('次の目標', { class: 'pr-band-name pr-goal-name', 'data-nowrap': '' }),
       el('span', goalAttrs),
     ];
-    const left = goal ? goalLeftText(goal, config) : '';
+    // 再起戦のあいだ（goal.comeback。T-611。E47）は、距離のあとに札「再起戦 あと1勝」（parts.comebackText）。挑戦の声を待つ目標
+    // （goal.chance）の%は、再起戦のあいだは抽選がない（0）ので出さず、札だけにする
+    const comeback = goal && goal.comeback ? ui.parts.comebackText(goal, config) : '';
+    const left = goal && !(comeback && typeof goal.chance === 'number') ? goalLeftText(goal, config) : '';
     if (left) row4Parts.push(el('span', { class: 'pr-goal-left', 'data-goal-left': '', 'data-nowrap': '', text: left }));
+    if (comeback) row4Parts.push(el('span', { class: 'pr-comeback', 'data-goal-comeback': String(goal.comeback.left), 'data-nowrap': '', text: comeback }));
     const row4 = el('div', { class: 'pr-band-row pr-progress', 'data-goal-row': '' }, row4Parts);
 
     // 帯の下の行（T-209）：王座名（階級名つき）と通算の防衛の回数、年齢の印
@@ -387,7 +399,8 @@
   //   - 怪我（T-209）：前の期から持ち越した怪我（view.condition.injury）。重さの言い方と、今期の練習の倍率だけを出す
   //     （部位や傷病の言い方は出さない。D-053）
   //   - 試合なし（T-210）：止まったリールを見せているあいだは、その期の fightResult が noFight なら「今期は試合なし」と理由。
-  //     スピンの前は、前もって決まっている view.condition.noFight（E4）。スピンの前に出ている結果は前の期のものなので、
+  //     スピンの前は、前もって決まっている view.condition.noFight（E4。埋もれ 'buried' は次の試合の場所の予告が言うので出さない。T-611）。
+  //     スピンの前に出ている結果は前の期のものなので、
   //     前の期の試合なしは「今期」と言わない（出さない）
   //   - 当たり年（T-210。T-223）：出稽古ジムの抽選（gymLottery）の短い言い方（tag。大当たり・ふつう・外れ）と練習の倍率、
   //     そのあとに抽選の中身の文（label）。幅が足りなければ、文だけが次の行に回る（どれも折れない）。
@@ -418,7 +431,8 @@
     }
     const fight = eventOf(events, 'fightResult');
     const noFight = stopped ? (fight && fight.result === 'noFight' ? fight.reason || '' : null) : (view.condition && view.condition.noFight) || null;
-    if (noFight !== null) {
+    // スピンの前の埋もれ（T-611）は、次の試合の場所の予告（nextFightEl）が言うので、ここには出さない
+    if (noFight !== null && !(!stopped && noFight === 'buried')) {
       // 理由の言い方は、理由のキーで config.career.noFightLabels を引く（docs/api.md 7節 E16。怪我は重さの言い方だけ。D-053）
       const noFightLabels = (config.career && config.career.noFightLabels) || {};
       items.push(
@@ -576,10 +590,32 @@
   // （config.outlook.bigLabel）を付け、省かない。ふつうの試合は入りきらなければ省く（fitToScreen）。
   // 「負けると引退勧告のおそれ」（adviceRisk）は赤い字（負けられない一戦）。幅が足りなければ、ラウンド、後ろの懸かるものの順に省く（fitRows）。
   // 目印：data-next-fight（試合の種類のキー）・data-big・data-next-fight-label・data-next-fight-rounds・data-stake
+  // 【T-611】小さい対戦カード（view.nextFight.card。プロだけ。docs/api.md 7節 E43。企画書8節「試合の前の対戦カード」）：1行目
+  //   （.pr-next-row：札・試合名・ラウンド・懸かるもの）の下に parts.matchCard（相手の側だけ＋自分の戦力 ownPower。自分の名前は帯にある）。
+  //   形は2つ（.pr-next の data-mc-form。fitToScreen が高さで決める）：card（高さ 600 以上。「VS 相手の名前 スタイル」の行と
+  //   「戦力 自分 ［下馬評］ 相手 戦力」の行。解説の一言は入りきれば3行目〔省く順の最初 comment〕）と line（高さ 600 未満。
+  //   「VS 名前 スタイル ［下馬評］ 戦力」の1行。幅が足りなければスタイル、相手の戦力の名札の順に省く〔fitRows〕）。
+  //   値は view のまま並べる（戦力・下馬評を計算し直さない。K5）。大一番の金の帯の中では白い地の小箱に置く
+  // 【T-611】埋もれで試合なしの予告（view.condition.noFight が 'buried'。前の期の終わりに決まる。M6-6）：次の試合の場所に
+  //   「次の試合 試合なし（序列が埋もれ）」の行（data-next-fight="none"・data-nofight-next。省かない）。知らせの「今期は試合なし」は
+  //   同じことを2回言わないので、スピンの前の埋もれでは出さない（notices）
+  const MC_LINE_BELOW = 600;
+  const NONE_WORDS = { none: '試合なし', buried: '序列が' };
   function nextFightEl(view, config) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const nf = view.nextFight;
+    const reason = view.condition && view.condition.noFight;
+    if (!nf && reason === 'buried') {
+      const noFightLabels = (config.career && config.career.noFightLabels) || {};
+      return el('div', { class: 'pr-next pr-next-none', 'data-next-fight': 'none', 'data-nofight-next': reason }, [
+        el('div', { class: 'pr-next-row' }, [
+          label('次の試合', { class: 'pr-next-tag', 'data-nowrap': '' }),
+          el('span', { class: 'pr-next-label', 'data-next-fight-label': '', 'data-nowrap': '', text: NONE_WORDS.none }),
+          el('span', { class: 'pr-next-reason', 'data-nofight-reason': '', 'data-nowrap': '', text: '（' + NONE_WORDS.buried + (noFightLabels[reason] || '') + '）' }),
+        ]),
+      ]);
+    }
     if (!nf) return null;
     const outlook = config.outlook || {};
     const head = nf.big
@@ -591,7 +627,13 @@
     if (stakes.length) parts.push(el('span', { class: 'pr-stakes' }, stakes));
     const attrs = { class: 'pr-next' + (nf.big ? ' pr-next-big' : ''), 'data-next-fight': nf.kind || '' };
     if (nf.big) attrs['data-big'] = '';
-    return el('div', attrs, parts);
+    const children = [el('div', { class: 'pr-next-row' }, parts)];
+    if (nf.card) {
+      const opp = nf.opponent || {};
+      children.push(ui.parts.matchCard(nf.card, { opponent: { name: opp.name, styleLabel: opp.styleLabel }, ownPower: true, bars: false, class: 'pr-mc' }));
+      attrs['data-mc-form'] = 'card';
+    }
+    return el('div', attrs, children);
   }
 
   // 差の書き方（まとめの総合の差。+4・−1・±0）
@@ -1157,7 +1199,8 @@
     if (row) {
       row.removeAttribute('data-goal-compact');
       row.removeAttribute(WRAP);
-      const order = [row.querySelector('.pr-goal-name'), row.querySelector('.pr-stage-name'), row.querySelector('[data-goal-left]')];
+      // 再起戦の札（T-611）は距離のあと（いちばん最後）に省く
+      const order = [row.querySelector('.pr-goal-name'), row.querySelector('.pr-stage-name'), row.querySelector('[data-goal-left]'), row.querySelector('[data-goal-comeback]')];
       order.forEach((n) => n && n.removeAttribute(CUT));
       for (let i = 0; i < order.length && overX(row); i++) {
         if (!order[i]) continue;
@@ -1167,15 +1210,41 @@
       wrapIfOver(row);
     }
     // 次の試合：ラウンド → 後ろの懸かるもの（1つは残す）
+    // （T-611 から1行目 .pr-next-row を測る）。対戦カードの line の形（高さ 600 未満）は、1行目とカードを1行に並べ、
+    // ラウンド → スタイル → 相手の戦力 → 懸かるもの（後ろから。1つは残す）→ 札「次の試合」（大一番の札は残す）→ VS と相手の名前、
+    // の順に省く。試合の名前・1つ目の懸かるもの・下馬評は省かない（省き切っても幅を越えるときだけ2行に折り返す。data-wrap）
     const nf = wrap.querySelector('[data-next-fight]');
-    if (nf && shown(nf)) {
-      const rounds = nf.querySelector('[data-next-fight-rounds]');
-      const stakes = Array.prototype.slice.call(nf.querySelectorAll('[data-stake]'));
-      [rounds].concat(stakes).forEach((n) => n && n.removeAttribute(CUT));
+    const nfRow = nf && nf.querySelector('.pr-next-row');
+    if (nfRow && shown(nf)) {
+      const rounds = nfRow.querySelector('[data-next-fight-rounds]');
+      const stakes = Array.prototype.slice.call(nfRow.querySelectorAll('[data-stake]'));
+      const mc = nf.querySelector('[data-match-card]');
+      const q = (sel) => (mc ? mc.querySelector(sel) : null);
+      const mcParts = [q('[data-mc-style]'), q('.mc-power-opponent'), q('.mc-vs'), q('[data-mc-name]')];
+      const tag = nfRow.querySelector('.pr-next-tag:not([data-big-tag])');
+      [rounds, tag].concat(stakes, mcParts).forEach((n) => n && n.removeAttribute(CUT));
+      nfRow.removeAttribute(WRAP);
       nf.removeAttribute(WRAP);
-      if (overX(nf) && rounds) cut(rounds);
-      for (let i = stakes.length - 1; i > 0 && overX(nf); i--) cut(stakes[i]);
-      wrapIfOver(nf);
+      if (mc && nf.getAttribute('data-mc-form') === 'line') {
+        const order = [rounds, mcParts[0], mcParts[1]].concat(stakes.slice(1).reverse(), [tag]);
+        for (let i = 0; i < order.length && overX(nf); i++) if (order[i]) cut(order[i]);
+        if (overX(nf)) {
+          cut(mcParts[2]);
+          cut(mcParts[3]);
+        }
+        wrapIfOver(nf);
+        // 2行に折ったときは、カードが2行目に回るので、VS と相手の名前 → 相手の戦力 → スタイルの順に、入るものを戻す
+        if (nf.hasAttribute(WRAP)) {
+          for (const back of [[mcParts[2], mcParts[3]], [mcParts[1]], [mcParts[0]]]) {
+            back.forEach((n) => n && n.removeAttribute(CUT));
+            if (overX(nf)) back.forEach(cut);
+          }
+        }
+      } else {
+        if (overX(nfRow) && rounds) cut(rounds);
+        for (let i = stakes.length - 1; i > 0 && overX(nfRow); i--) cut(stakes[i]);
+        wrapIfOver(nfRow);
+      }
     }
     // ピンチの1行：添えた「怪我をしやすい状態」の札。言葉と並べて折れるなら、札を次の行に回す（data-risk-wrap。T-609：幅390でも
     // 札が省かれていた〔T-608 の見本 pinch-long〕）。札を省くのは高さが足りないときだけ（fitToScreen の risk）。言葉は省かない
@@ -1259,6 +1328,13 @@
         else abs.removeAttribute('data-ab-wide');
       }
       if (recap) recap.setAttribute('data-recap-form', tall ? 'card' : 'line');
+      // 次の試合の対戦カード（T-611）：高さ 600 以上は card（2行と解説）、それより低い画面は line（1行）
+      const mcComment = nf && nf.querySelector('[data-mc-comment]');
+      if (mcComment) mcComment.removeAttribute(CUT);
+      const mcForm = (form) => {
+        if (nf && nf.hasAttribute('data-mc-form')) nf.setAttribute('data-mc-form', form);
+      };
+      mcForm(viewH() >= MC_LINE_BELOW ? 'card' : 'line');
       fitRows(wrap);
       // 省く順と、省いたものを戻す仕方
       const card = (on) => {
@@ -1267,16 +1343,24 @@
       };
       // T-609：能力一覧の2段の行（ab-compact）をいちばん先に1段へ戻し、伸びしろの見出しの段（ceil-head）と必殺技の欄（skills）は
       // まとめのあと・warn の前に省く
+      const mcCard = () => !!nf && shown(nf) && nf.getAttribute('data-mc-form') === 'card';
+      const mcSet = (form) => {
+        mcForm(form);
+        fitRows(wrap);
+      };
+      // T-611：解説の一言（comment）は能力一覧の2段の行のあと・道のりの前に、対戦カードを1行に（mc-line）は必殺技の欄のあと・risk の前に
       const steps = [
         ['ab-compact', () => !!abs && abs.hasAttribute('data-ab-wide'), () => abs.removeAttribute('data-ab-wide'), () => abs.setAttribute('data-ab-wide', '')],
+        ['comment', () => mcCard() && shown(mcComment), () => cut(mcComment), () => mcComment.removeAttribute(CUT)],
         ['ladder', () => shown(lad), () => cut(lad), () => lad.removeAttribute(CUT)],
         ['recap-card', () => !!recap && recap.getAttribute('data-recap-form') === 'card', () => card(false), () => card(true)],
         ['recap', () => shown(recap), () => cut(recap), () => recap.removeAttribute(CUT)],
         ['ceil-head', () => !!abs && !abs.hasAttribute('data-ab-wide') && !abs.hasAttribute('data-head-cut'), () => abs.setAttribute('data-head-cut', ''), () => abs.removeAttribute('data-head-cut')],
         ['skills', () => shown(sk), () => cut(sk), () => sk.removeAttribute(CUT)],
+        ['mc-line', () => mcCard(), () => mcSet('line'), () => mcSet('card')],
         ['risk', () => shown(risk) && !!dl && dl.hasAttribute('data-risk-wrap'), () => (cut(risk), fitRows(wrap)), () => (risk.removeAttribute(CUT), fitRows(wrap))],
         ['warn', () => shown(dl) && dl.getAttribute('data-danger-level') === 'warn', () => cut(dl), () => dl.removeAttribute(CUT)],
-        ['fight', () => shown(nf) && !nf.hasAttribute('data-big'), () => cut(nf), () => nf.removeAttribute(CUT)],
+        ['fight', () => shown(nf) && !nf.hasAttribute('data-big') && !nf.hasAttribute('data-nofight-next'), () => cut(nf), () => nf.removeAttribute(CUT)],
       ];
       const emptyBox = () => {
         if (!box) return;

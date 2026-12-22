@@ -693,7 +693,8 @@
     const units = Dopa.config.outlook.stepUnits;
     if (goal.steps && goal.steps.length) return 'あと' + goal.steps.map((x) => x.left + (units[x.kind] || '')).join('か') + (goal.more ? 'など' : '');
     if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + units.terms;
-    if (typeof goal.chance === 'number') return Math.round(goal.chance * 100) + '%';
+    // 再起戦のあいだ（goal.comeback。T-611）は挑戦の声の%の代わりに「再起戦 あと1勝」（「再起戦」は画面が持つ言葉）
+    if (typeof goal.chance === 'number') return goal.comeback ? '再起戦 あと' + goal.comeback.left + units.wins : Math.round(goal.chance * 100) + '%';
     if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + units.terms;
     return '';
   };

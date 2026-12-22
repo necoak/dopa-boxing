@@ -22,12 +22,19 @@
     return data && data.view && data.view.phase === 'titleChoice' ? data : null;
   }
 
-  // 目安の%として読めるか（丸めた数の%、または端の「1%未満」「99%超」）
-  function percentOk(shown, rate) {
-    const n = Math.round(rate * 100);
-    if (n < 1 && rate > 0) return shown === '1%未満';
-    if (n >= 100 && rate < 1) return shown === '99%超';
-    return shown === n + '%';
+  // 下馬評の札（T-611。E46 の odds）：data-chance が E1 の chance、比・言葉が odds の text・label、色が odds.key、strength が odds.label。
+  // 戻すのは食い違いの理由（合っていれば ''）
+  function oddsWrong(box, choice) {
+    const odds = choice.odds;
+    if (!odds) return 'view に odds がありません';
+    const chip = box.querySelector('[data-chance]');
+    if (!chip || chip.getAttribute('data-chance') !== String(choice.chance)) return 'data-chance が ' + (chip && chip.getAttribute('data-chance')) + '（view は ' + choice.chance + '）';
+    if (choice.chance !== odds.chance) return 'chance と odds.chance が違います';
+    if (text(chip.querySelector('[data-odds-text]')) !== odds.text) return '比が「' + text(chip.querySelector('[data-odds-text]')) + '」（' + odds.text + '）';
+    if (text(chip.querySelector('[data-odds-label]')) !== odds.label || choice.strength !== odds.label) return '言葉が「' + text(chip.querySelector('[data-odds-label]')) + '」（' + odds.label + '）';
+    if (!chip.classList.contains('mc-odds-' + odds.key)) return '色が ' + chip.className + '（' + odds.key + '）';
+    if (/%/.test(text(box))) return '%が出ています（下馬評の形にした）';
+    return '';
   }
 
   // ボタン：view.choices にある選択肢だけ。「防衛戦に出る」が主ボタンでいちばん下、返上して上へと勇退は2回押し、
@@ -85,7 +92,8 @@
     if (text(dc.querySelector('[data-opponent-role]')) !== kind.opponentLabel) return '相手の呼び方が config.fight.kinds の defense の opponentLabel と違います';
     if (text(dc.querySelector('[data-strength]')) !== defend.strength) return '相手の強さが view.choices の defend.strength と違います';
     const dr = dc.querySelector('[data-chance]');
-    if (!dr || dr.getAttribute('data-chance') !== String(defend.chance) || !percentOk(text(dr), defend.chance)) return '防衛戦の勝率の目安が「' + text(dr) + '」（view は ' + defend.chance + '）';
+    const dw = oddsWrong(dc, defend);
+    if (dw) return '防衛戦の下馬評：' + dw;
 
     const up = findKey(v.choices, 'moveUp');
     const uc = ctx.root.querySelector('[data-odds="moveUp"]');
@@ -96,7 +104,8 @@
       const fightKind = t && findKey(config.fight.kinds, t.fight);
       if (!fightKind || text(uc.querySelector('[data-label]')) !== fightKind.label) return '上の王座戦の見出しが config の王座戦の label と違います';
       const ur = uc.querySelector('[data-chance]');
-      if (!ur || ur.getAttribute('data-chance') !== String(up.chance) || !percentOk(text(ur), up.chance)) return '上の王座戦の勝率の目安が「' + text(ur) + '」（view は ' + up.chance + '）';
+      const uw = oddsWrong(uc, up);
+      if (uw) return '上の王座戦の下馬評：' + uw;
       // 2つが横に並ぶ（企画書12節「並べて出す」）
       const a = dc.getBoundingClientRect();
       const b = uc.getBoundingClientRect();

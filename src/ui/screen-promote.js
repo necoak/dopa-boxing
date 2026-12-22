@@ -9,7 +9,8 @@
 //     （config.career.ranking.challengeFrom。企画書12節「3位以内になると、期の終わりに王座挑戦の抽選」）
 //   - challenge（王座挑戦の声）：王座名（階級名つき。view.boxer.weightClassLabel と config.career.titles の label）と、
 //     次の期の試合が王座戦になること（config.career.titles の fight を config.fight.kinds の label とラウンド数に）。
-//     ランキング（view.career.ranking）と通算の戦績
+//     ランキング（view.career.ranking）と通算の戦績。札の中に下馬評（view.current.odds。T-611。その王座戦の基準の相手との比と言葉と色。
+//     相手は次の期に決まるので名前は出さない。D-144 (7)・D-150。目印 data-challenge-odds〔odds.key〕と parts.oddsChip の data-odds-*）
 // 主ボタン「次へ」（いちばん下）。【動き】押すと next をかけて次の画面へ（タップなしでは進まない）
 // 【演出】昇格の札が上がる（T-409。企画書17節「昇格・ランキング」。docs/api.md 9節「演出（M4）」・docs/backlog.md M4 の F1〜F9）：
 //   進行が描いた画面で、きっかけ（級の昇格・ランカー入りは promoted、王座挑戦の声は challengeOffered。重い怪我の知らせのあとに
@@ -129,13 +130,25 @@
     if (big) badgeHead.push(el('span', { class: 'pm-big-tag', 'data-big-tag': '', 'data-nowrap': '', text: (config.outlook && config.outlook.bigLabel) || '' }));
     const badgeAttrs = { class: 'pm-badge pm-badge-' + kind + (big ? ' pm-badge-big' : ''), 'data-kind': kind };
     if (big) badgeAttrs['data-big'] = '';
-    const badge = el('div', badgeAttrs, badgeHead.concat([
+    const badgeBody = [
       el('span', { class: 'pm-intro', 'data-intro': '', 'data-nowrap': '', text: intro }),
       Array.isArray(main)
         ? el('span', { class: 'pm-main pm-main-parts', 'data-main': '', 'data-title': mainAttrs['data-title'] }, main.map((t) => el('span', { class: 'pm-main-part', 'data-nowrap': '', text: t })))
         : el('span', Object.assign({ text: main }, mainAttrs)),
       el('div', { class: 'pm-sub', 'data-sub': '' }, sub),
-    ]));
+    ];
+    // 挑戦の声の下馬評（T-611。docs/api.md 7節 E46 の current.odds。D-144 (7)・D-150）：相手は次の期に決まるので、その王座戦の基準の相手
+    // （ゆらぎなし・相性なし）との下馬評だけ。名前は出さない。比と言葉と色は parts.oddsChip（対戦カードと同じ札）
+    if (kind === 'challenge' && c.odds) {
+      badgeBody.push(
+        el('div', { class: 'pm-odds', 'data-challenge-odds': c.odds.key || '' }, [
+          label('下馬評', { class: 'pm-odds-name', 'data-nowrap': '' }),
+          ui.parts.oddsChip(c.odds),
+          el('span', { class: 'pm-odds-note', 'data-nowrap': '', text: '相手は次の期に決まる' }),
+        ])
+      );
+    }
+    const badge = el('div', badgeAttrs, badgeHead.concat(badgeBody));
 
     const factsNode = el('div', { class: 'nt-facts', 'data-facts': '' }, facts);
     // 次の目標と距離（T-514）：級の昇格・ランカー入りだけ（view.goal。昇格したあとの値）。高さ 700 以上は道のりも

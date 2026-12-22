@@ -1961,3 +1961,42 @@ test('T-610 の見本：fight:card・skill・upset・gauges-low が狙った試�
   assert.ok(last.own.hp <= 30 && last.own.stamina < C.fight.bout.gassedBelow, '自分の体力とスタミナが減っている');
   assert.ok(last.opponent.stamina < C.fight.bout.gassedBelow, '相手のスタミナも減っている');
 });
+
+// T-611（D-144 (7)(12)・D-150）：練習の次の試合の予告の見本。buried-nofight は埋もれで試合なしと前の期の終わりに決まった期のスピンの前
+// （view.nextFight が null・view.condition.noFight が 'buried'）、comeback は再起戦のあいだ（view.goal.comeback）で目標が王座挑戦の声の
+// スピンの前（次の試合に対戦カードがある）。あわせて、挑戦の声（promote:challenge）と王者の選択（titlechoice）の下馬評が view にある
+test('T-611 の見本：practice:buried-nofight・practice:comeback が狙った状態に届き、挑戦の声と王者の選択に下馬評がある', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['practice:buried-nofight', 'practice:comeback']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+
+  const b = P.build('practice', 'buried-nofight', { seed: SEED });
+  const bv = Dopa.engine.view(b.state);
+  assert.equal(b.draft, null, 'スピンの前');
+  assert.equal(bv.phase, 'term');
+  assert.equal(bv.condition.noFight, 'buried', '埋もれで試合なしと決まっている');
+  assert.equal(bv.nextFight, null, '次の試合はない');
+  assert.ok(Dopa.config.career.noFightLabels.buried, '理由の言い方が config にある');
+
+  const c = P.build('practice', 'comeback', { seed: SEED });
+  const cv = Dopa.engine.view(c.state);
+  assert.equal(c.draft, null, 'スピンの前');
+  assert.equal(cv.phase, 'term');
+  assert.ok(cv.goal && cv.goal.comeback && cv.goal.comeback.left >= 1, '再起戦のあいだ');
+  assert.equal(cv.goal.key, 'challenge', '目標が王座挑戦の声');
+  assert.ok(cv.nextFight && cv.nextFight.card && cv.nextFight.card.odds, '次の試合に対戦カードと下馬評がある');
+  assert.ok(cv.nextFight.opponent && cv.nextFight.opponent.name, '相手の名前がある');
+
+  const pc = P.build('promote', 'challenge', { seed: SEED });
+  const odds = Dopa.engine.view(pc.state).current.odds;
+  assert.ok(odds && typeof odds.text === 'string' && typeof odds.key === 'string', '挑戦の声に下馬評（E46）');
+  for (const preset of [null, 'three']) {
+    const tc = Dopa.engine.view(P.build('titlechoice', preset, { seed: SEED }).state);
+    for (const ch of tc.choices.filter((x) => x.key === 'defend' || x.key === 'moveUp')) {
+      assert.ok(ch.odds && ch.odds.chance === ch.chance && ch.odds.label === ch.strength, `titlechoice${preset ? ':' + preset : ''} の ${ch.key} の下馬評（E46）`);
+    }
+  }
+  const ad = Dopa.engine.view(P.build('advice', null, { seed: SEED }).state);
+  assert.ok(typeof ad.current.chanceText === 'string' && ad.current.chanceText.length > 0, '勧告の見込みの1割刻みの言い方（E46）');
+});

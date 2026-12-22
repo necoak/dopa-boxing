@@ -4,11 +4,10 @@
 // 中身は view（エンジンの局面 titleChoice）から出す。選択肢は view.choices にあるものだけ（T-202 の E1）。
 //   - いまの王座（階級名つき。view.boxer.weightClassLabel と view.career.titleLabel）と通算の防衛の回数（view.career.defenses）
 //   - 2つの目安を並べる（企画書12節「上の王座戦の勝率の目安と、次の防衛戦の勝率の目安を並べて出す」）：
-//       次の防衛戦：相手の呼び方（config.fight.kinds の defense の行の opponentLabel。E20）、相手の強さ（choices の defend.strength）、
-//         勝率の目安（defend.chance）
-//       上の王座戦（moveUp があるときだけ）：試合の名前（moveUp.title の王座の fight を config.fight.kinds の label に）、
-//         勝率の目安（moveUp.chance）
-//     勝率は「目安」として%で出す（企画書 U9。画面で計算しない。丸めるだけ）
+//       次の防衛戦：相手の呼び方（config.fight.kinds の defense の行の opponentLabel。E20）と下馬評（defend.odds）
+//       上の王座戦（moveUp があるときだけ）：試合の名前（moveUp.title の王座の fight を config.fight.kinds の label に）と下馬評（moveUp.odds）
+//     T-611 から、勝率の目安は下馬評の形（E46 の odds：「7:3」の比・向きのある5語・色。対戦カードと同じ parts.oddsChip）。%は出さない。
+//     札に data-chance（E1 の chance。odds.chance と同じ値）、言葉に data-strength（strength は odds.label）。画面で計算しない
 //   - ボタン（docs/backlog.md M2 の PM が決めたこと7・企画書 V1）：
 //       「防衛戦に出る」（主ボタン、いちばん下。titleAction defend）
 //       「返上して上の王座へ」（上の段、2回押し。titleAction moveUp）
@@ -34,15 +33,6 @@
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;
     return null;
-  }
-
-  // 目安の%（見せ方の丸めだけ。0 と 1 の端は「未満」「超」で言い、0%・100% と言い切らない）
-  function percent(rate) {
-    if (typeof rate !== 'number') return '—';
-    const n = Math.round(rate * 100);
-    if (n < 1 && rate > 0) return '1%未満';
-    if (n >= 100 && rate < 1) return '99%超';
-    return n + '%';
   }
 
   // 王座のキー → その王座戦の試合の名前（config.career.titles の fight を config.fight.kinds の label に）
@@ -79,12 +69,14 @@
       el('span', { class: 'tc-belt-defenses', 'data-defenses': String(career.defenses || 0), 'data-nowrap': '', text: '通算の防衛 ' + (career.defenses || 0) + '回' }),
     ]);
 
-    // 2つの目安（次の防衛戦・上の王座戦）。勝率の目安は名前の下に大きく
-    const rateBlock = (chance) =>
-      el('span', { class: 'tc-odd-rate' }, [
-        label('勝率の目安', { class: 'tc-odd-rate-name', 'data-nowrap': '' }),
-        el('span', { class: 'tc-odd-rate-value', 'data-chance': String(chance), 'data-nowrap': '', text: percent(chance) }),
-      ]);
+    // 2つの目安（次の防衛戦・上の王座戦）。下馬評（T-611。E46 の odds：比と言葉と色。対戦カードと同じ parts.oddsChip。相手は未定なので
+    // 相性なし）を名前の下に大きく。札に data-chance（E1 の chance。odds.chance と同じ値）
+    // 札は比と言葉の2段（半分の幅に入れるため。札そのものは折れてよいので data-nowrap を外す。比と言葉はそれぞれ折れない）
+    const oddsBlock = (choice) => {
+      const chip = ui.parts.oddsChip(choice.odds, null, { class: 'mc-odds-chip tc-odd-chip mc-odds-' + ((choice.odds && choice.odds.key) || 'even'), 'data-chance': String(choice.chance) });
+      chip.removeAttribute('data-nowrap');
+      return el('span', { class: 'tc-odd-rate' }, [label('下馬評', { class: 'tc-odd-rate-name', 'data-nowrap': '' }), chip]);
+    };
     const defenseKind = findKey(config.fight.kinds, 'defense');
     const odds = el('div', { class: 'tc-odds' + (moveUp ? '' : ' tc-odds-single'), 'data-odds-list': '' });
     if (defend) {
@@ -92,8 +84,7 @@
         el('div', { class: 'tc-odd tc-odd-defend', 'data-odds': 'defend' }, [
           label('次の' + ((defenseKind && defenseKind.label) || ''), { class: 'tc-odd-head', 'data-nowrap': '' }),
           el('span', { class: 'tc-odd-sub', 'data-opponent-role': '', 'data-nowrap': '', text: (defenseKind && defenseKind.opponentLabel) || '' }),
-          el('span', { class: 'tc-odd-strength', 'data-strength': '', 'data-nowrap': '', text: defend.strength || '—' }),
-          rateBlock(defend.chance),
+          oddsBlock(defend),
         ])
       );
     }
@@ -101,9 +92,8 @@
       odds.appendChild(
         el('div', { class: 'tc-odd tc-odd-up', 'data-odds': 'moveUp', 'data-up-title': moveUp.title || '' }, [
           label(titleFightLabel(config, moveUp.title), { class: 'tc-odd-head', 'data-nowrap': '' }),
-          el('span', { class: 'tc-odd-sub', 'data-nowrap': '', text: 'いまの王座を' }),
-          el('span', { class: 'tc-odd-strength', 'data-nowrap': '', text: '返上して挑む' }),
-          rateBlock(moveUp.chance),
+          el('span', { class: 'tc-odd-sub', 'data-nowrap': '', text: 'いまの王座を返上' }),
+          oddsBlock(moveUp),
         ])
       );
     }

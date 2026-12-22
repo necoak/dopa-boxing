@@ -22,14 +22,6 @@
     return data && data.view && data.view.phase === 'advice' && data.view.current ? data : null;
   }
 
-  // 目安の%として読めるか（丸めた数の%、または端の「1%未満」「99%超」）
-  function percentOk(shown, rate) {
-    const n = Math.round(rate * 100);
-    if (n < 1 && rate > 0) return shown === '1%未満';
-    if (n >= 100 && rate < 1) return shown === '99%超';
-    return shown === n + '%';
-  }
-
   // トレーナーのせりふ：ジムの種類（view.gym.key）の言い方、ふつうの勧告か王者への勧告か。数と内部の点数の言葉を入れない。
   // 言い切り（view.current.hopeless）。勧める理由は config.career.advice.conditions の note（王者への勧告は view.current.note）
   ui.registerSelfTest('引退勧告：せりふ・言い切り・理由が view と config のとおり', function (ctx) {
@@ -75,8 +67,10 @@
       if (!acc || !ending || acc.getAttribute('data-accept-ending') !== ending.key || text(acc).indexOf(ending.label) !== 0) return '受けたときの引退の形が、試しに受けた先の view.ending と違います';
     } else {
       if (!chance || chance.getAttribute('data-chance') !== String(c.chance)) return '見込みが view.current.chance と違います';
+      // T-611：1割刻みの言い方（E46 の current.chanceText）。%は出さない
       const shown = text(chance).replace(/^目安\s*/, '');
-      if (!percentOk(shown, c.chance)) return '見込みが「' + text(chance) + '」（view は ' + c.chance + '）';
+      if (!c.chanceText || shown !== c.chanceText || chance.getAttribute('data-chance-text') !== c.chanceText) return '見込みが「' + text(chance) + '」（view.current.chanceText は ' + c.chanceText + '）';
+      if (/%/.test(shown)) return '見込みに%が出ています';
     }
     const ref = ctx.root.querySelector('[data-refusals]');
     if (!ref || ref.getAttribute('data-refusals') !== String(c.refusals) || text(ref).indexOf(c.refusals + '回') !== 0) return '断った回数が view.current.refusals と違います';

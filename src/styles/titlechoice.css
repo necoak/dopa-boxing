@@ -92,17 +92,11 @@
   white-space: nowrap;
 }
 
-.tc-odd-strength {
-  color: var(--ink);
-  font-size: var(--fs-body);
-  font-weight: 800;
-  line-height: 1.35;
-  white-space: nowrap;
-}
-
 .tc-odd-rate {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   margin-top: auto;
   padding-top: 3px;
   min-width: 0;
@@ -116,15 +110,16 @@
   white-space: nowrap;
 }
 
-.tc-odd-rate-value {
-  font-size: 24px;
-  font-weight: 900;
-  line-height: 1.15;
-  white-space: nowrap;
+/* 下馬評の札（T-611。parts.oddsChip。色は src/styles/parts.css の .mc-odds-*）：比を大きく、言葉をその下に */
+.tc-odd-chip {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 2px 10px 3px;
+  border-radius: 8px;
 }
-
-.tc-odd-defend .tc-odd-rate-value { color: var(--red); }
-.tc-odd-up .tc-odd-rate-value { color: #7a5306; }
+.tc-odd-chip .mc-odds-text { font-size: 24px; line-height: 1.15; }
+.tc-odd-chip .mc-odds-label { font-size: var(--fs-body); line-height: 1.3; }
 
 /* 上の段の注意の文。構えて文が替わっても高さが変わらないよう2行ぶんを取る */
 .tc-note {
@@ -160,5 +155,5 @@
 
 @media (max-width: 340px) {
   .tc-odd { padding-left: 8px; padding-right: 8px; }
-  .tc-odd-rate-value { font-size: 22px; }
+  .tc-odd-chip .mc-odds-text { font-size: 22px; }
 }

@@ -8,7 +8,7 @@
 //   - 勧める理由：view.current.reasons のキーで config.career.advice.conditions の note を引く。王者への勧告は view.current.note
 //     （理由の文を画面に書かない。D-071・E24）
 //   - 項目の表：
-//       続けた場合の見込み（王者への勧告では出さない）：view.current.chance を%の目安で
+//       続けた場合の見込み（王者への勧告では出さない）：view.current.chanceText（1割刻みの言い方。T-611。E46。%は出さない）
 //       受けたら（王者への勧告だけ）：試しに受けた先の view.ending（勇退）を config.career.endings に当てる
 //       断った回数：view.current.refusals（王者でない勧告は「／config.career.advice.maxRefusals 回まで」も）
 //       断ったときの練習：view.current.trustRateIfRefused（いまの倍率 trustRate が1でなければ「いま → 断ったあと」）。
@@ -64,15 +64,6 @@
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;
     return null;
-  }
-
-  // 目安の%（見せ方の丸めだけ。0 と 1 の端は「未満」「超」で言い、0%・100% と言い切らない）
-  function percent(rate) {
-    if (typeof rate !== 'number') return '—';
-    const n = Math.round(rate * 100);
-    if (n < 1 && rate > 0) return '1%未満';
-    if (n >= 100 && rate < 1) return '99%超';
-    return n + '%';
   }
 
   // 倍率の書き方（0.9 → 「×0.9」。小数4桁まで〔view の trustRate と同じ桁〕。見せ方の丸めだけ）
@@ -140,7 +131,8 @@
     if (champion) {
       facts.push(fact('受けたら', endingText, { 'data-accept-ending': (ending && ending.key) || '', 'data-saved': ending && ending.saved ? 'yes' : 'no' }));
     } else {
-      facts.push(fact('続けた場合の見込み', '目安 ' + percent(c.chance), { 'data-chance': String(c.chance) }));
+      // 見込みは1割刻みの言い方（T-611。E46 の current.chanceText：「2割」「1割未満」「9割超」。下馬評と同じ刻み）
+      facts.push(fact('続けた場合の見込み', '目安 ' + (c.chanceText || ''), { 'data-chance': String(c.chance), 'data-chance-text': c.chanceText || '' }));
     }
     const max = config.career.advice.maxRefusals;
     facts.push(

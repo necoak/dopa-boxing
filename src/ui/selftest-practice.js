@@ -787,6 +787,8 @@
     const reason = stopped ? (fr && fr.result === 'noFight' ? fr.reason : null) : data.view.condition.noFight;
     const n = q(ctx.root, '[data-notices] [data-notice="nofight"]');
     if (!reason) return !n || '試合のない期ではないのに「' + text(n) + '」';
+    // T-611：スピンの前の埋もれは、次の試合の場所の予告が言う（自己テスト「次の試合の予告…」が見る）。知らせには出さない
+    if (!stopped && reason === 'buried') return !n ? { ok: true, detail: '埋もれは次の試合の場所で予告' } : 'スピンの前の埋もれなのに知らせ「' + text(n) + '」';
     if (!n || !shownBox(n)) return '試合のない期（' + reason + '）なのに知らせがありません';
     if (text(n).indexOf('今期は試合なし') !== 0) return '知らせが「' + text(n) + '」';
     if (n.getAttribute('data-reason') !== reason) return '理由の目印が ' + n.getAttribute('data-reason') + '（' + reason + '）';
@@ -1051,9 +1053,15 @@
     const steps = goal.steps || [];
     if (steps.length) return 'あと' + steps.map((st) => st.left + (units[st.kind] || '')).join('か') + (goal.more ? 'など' : '');
     if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + (units.terms || '');
-    if (typeof goal.chance === 'number') return Math.round(goal.chance * 100) + '%';
+    if (typeof goal.chance === 'number') return goal.comeback ? '' : Math.round(goal.chance * 100) + '%';
     if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + (units.terms || '');
     return '';
+  }
+  // 再起戦の札（T-611。view.goal.comeback）：「再起戦 あと1勝」。「再起戦」は画面が持つ言葉（回17b で config へ）
+  const COMEBACK_WORD = '再起戦';
+  function comebackWant(goal) {
+    const units = outlookWords().stepUnits || {};
+    return goal && goal.comeback ? COMEBACK_WORD + ' あと' + goal.comeback.left + (units.wins || '') : '';
   }
   // 出してはいけない語（U9 の評価、傷病名・部位。T-509 で config.injury.labels が消えても見られるよう、決まった語も \u で持つ）
   const BANNED = ['\u8a55\u4fa1', '\u9aa8\u6298', '\u6253\u64b2', '\u808b\u9aa8'];
@@ -1085,15 +1093,23 @@
     }
     const g = data.view.goal;
     if (goalEl.getAttribute('data-goal') !== g.key) return 'data-goal が ' + goalEl.getAttribute('data-goal') + '（view.goal.key は ' + g.key + '）';
+    // 再起戦の札（T-611）：goal.comeback のあいだだけ。幅が足りなければ最後に省く（data-goal-compact 4）
+    const cbEl = q(row, '[data-goal-comeback]');
+    const cbWant = comebackWant(g);
+    if (!cbWant && cbEl) return '再起戦でないのに「' + text(cbEl) + '」';
+    if (cbWant) {
+      if (!cbEl || text(cbEl) !== cbWant) return '再起戦の札が「' + text(cbEl) + '」（' + cbWant + ' のはず）';
+      if (!seen(cbEl) && row.getAttribute('data-goal-compact') !== '4') return '再起戦の札が見えていないのに data-goal-compact が ' + row.getAttribute('data-goal-compact');
+    }
     const want = leftWant(g);
-    if (!want) return leftEl ? '距離のない目標に「' + text(leftEl) + '」' : { ok: true, detail: text(goalEl) + '（距離なし）' };
+    if (!want) return leftEl ? '距離のない目標に「' + text(leftEl) + '」' : { ok: true, detail: text(goalEl) + (cbWant ? ' ' + cbWant + (seen(cbEl) ? '' : '（省いた）') : '（距離なし）') };
     if (!leftEl) return '距離がありません（' + want + ' のはず）';
     if (text(leftEl) !== want) return '距離が「' + text(leftEl) + '」（' + want + ' のはず）';
     const bad = bannedIn(text(row));
     if (bad.length) return '出してはいけない語: ' + bad.join('・');
     const compact = row.getAttribute('data-goal-compact');
     if (!seen(leftEl)) {
-      if (compact !== '3') return '距離が見えていないのに data-goal-compact が ' + compact;
+      if (compact !== '3' && compact !== '4') return '距離が見えていないのに data-goal-compact が ' + compact;
       leftEl.removeAttribute('data-cut');
       const over = row.scrollWidth > row.clientWidth + 0.5;
       leftEl.setAttribute('data-cut', '');
@@ -1138,6 +1154,18 @@
     if (!data) return '画面の状態が読めません';
     const el = q(ctx.root, '[data-next-fight]');
     const nf = data.view.nextFight;
+    // T-611：埋もれで試合なしと決まった期（view.condition.noFight が 'buried'）は、次の試合の場所に「試合なし」と理由の予告（省かない）
+    const buried = isReady(data) && !nf && data.view.condition && data.view.condition.noFight === 'buried';
+    if (buried) {
+      if (!el || el.getAttribute('data-next-fight') !== 'none' || el.getAttribute('data-nofight-next') !== 'buried') return '埋もれで試合なしの予告（data-next-fight="none"）がありません';
+      if (detailOpen(ctx.root)) return { ok: true, detail: '内訳を開いているあいだは出さない' };
+      if (!seen(el)) return '埋もれで試合なしの予告が見えていません（省かない）';
+      const word = (Dopa.config.career.noFightLabels || {}).buried;
+      if (!word || text(q(el, '[data-nofight-reason]')).indexOf(word) < 0) return '予告の理由が「' + text(q(el, '[data-nofight-reason]')) + '」（' + word + ' を含むはず）';
+      if (el.querySelector('[data-match-card]')) return '試合なしの予告に対戦カードがあります';
+      if (el.scrollWidth > el.clientWidth + 0.5) return '予告が幅に収まっていません';
+      return { ok: true, detail: text(el) };
+    }
     if (!isReady(data) || !nf) return el ? '次の試合の予告が出ています（' + (isReady(data) ? 'view.nextFight が null' : '止まったリールのあいだ') + '）' : { ok: true, detail: '出さない' };
     if (!el) return '次の試合の予告（data-next-fight）がありません';
     if (el.getAttribute('data-next-fight') !== nf.kind) return 'data-next-fight が ' + el.getAttribute('data-next-fight') + '（' + nf.kind + '）';
@@ -1164,6 +1192,53 @@
     if (bad.length) return '出してはいけない語: ' + bad.join('・');
     const cut = el.querySelectorAll('[data-cut]').length;
     return { ok: true, detail: (nf.big ? '大一番 ' : '') + nf.label + ' ' + nf.stakes.map((x) => x.label).join('・') + (seen(el) ? '' : '（省いた）') + (cut ? '（添えを ' + cut + ' つ省いた）' : '') };
+  }, { screen: 'practice' });
+
+  // ---- T-611：次の試合の小さい対戦カード（view.nextFight.card。docs/api.md 7節 E43）----
+  // 相手の名前・スタイル・戦力（自分と相手）・下馬評（比・言葉・色のキー）・解説の一言が view のまま。形は高さ 600 以上で card、
+  // それより低い画面と省く順 mc-line のときは line（1行。省き切っても入らなければ data-wrap で2行）。下馬評は省かない
+  ui.registerSelfTest('練習：次の試合の対戦カードが view.nextFight.card のまま（T-611）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const el = q(ctx.root, '[data-next-fight]');
+    const nf = data.view.nextFight;
+    const mc = el && q(el, '[data-match-card]');
+    if (!isReady(data) || !nf || !nf.card) return mc ? '対戦カードのない時に対戦カードがあります' : { ok: true, detail: nf ? 'アマの大会（カードなし）' : '次の試合なし' };
+    if (!mc) return '対戦カード（data-match-card）がありません';
+    if (!seen(el)) return { ok: true, detail: '予告ごと省いた・内訳を開いている' };
+    const card = nf.card;
+    const odds = card.odds || {};
+    if (mc.getAttribute('data-match-card') !== odds.key) return 'data-match-card が ' + mc.getAttribute('data-match-card') + '（' + odds.key + '）';
+    const opp = nf.opponent || {};
+    if (text(q(mc, '[data-mc-name="opponent"]')) !== opp.name) return '相手の名前が「' + text(q(mc, '[data-mc-name="opponent"]')) + '」（' + opp.name + '）';
+    if (text(q(mc, '[data-mc-style="opponent"]')) !== opp.styleLabel) return '相手のスタイルが「' + text(q(mc, '[data-mc-style="opponent"]')) + '」（' + opp.styleLabel + '）';
+    if (q(mc, '[data-mc-name="own"]')) return '自分の名前の側があります（帯にあるので描かない）';
+    if (text(q(mc, '[data-power="opponent"]')) !== String(card.opponent.power)) return '相手の戦力が「' + text(q(mc, '[data-power="opponent"]')) + '」（' + card.opponent.power + '）';
+    if (text(q(mc, '[data-power="own"]')) !== String(card.own.power)) return '自分の戦力が「' + text(q(mc, '[data-power="own"]')) + '」（' + card.own.power + '）';
+    const chip = q(mc, '[data-odds-text]');
+    if (text(chip) !== odds.text || text(q(mc, '[data-odds-label]')) !== odds.label) return '下馬評が「' + text(chip) + ' ' + text(q(mc, '[data-odds-label]')) + '」（' + odds.text + ' ' + odds.label + '）';
+    if (!chip.parentNode.classList.contains('mc-odds-' + odds.key)) return '下馬評の色が ' + chip.parentNode.className + '（' + odds.key + '）';
+    if (!seen(chip) || !seen(q(mc, '[data-odds-label]'))) return '下馬評が見えていません（省かない）';
+    if (q(mc, '[data-mc-bars]')) return '練習の対戦カードに3本の棒があります';
+    const cm = q(mc, '[data-mc-comment]');
+    if (card.commentary && card.commentary.text) {
+      if (!cm || text(cm).indexOf(card.commentary.text.replace(/\s+/g, '')) < 0 || cm.getAttribute('data-mc-comment') !== card.commentary.key) return '解説が「' + text(cm) + '」（' + card.commentary.text + '）';
+    } else if (cm) return '解説のない時に解説があります';
+    const form = el.getAttribute('data-mc-form');
+    const short = Math.min(global.innerHeight, document.documentElement.clientHeight || global.innerHeight) < 600;
+    const want = short || omitsOf(ctx.root).indexOf('mc-line') >= 0 ? 'line' : 'card';
+    if (form !== want) return '形が ' + form + '（' + want + ' のはず）';
+    if (form === 'line' && cm && seen(cm)) return '1行の形なのに解説が見えています';
+    if (form === 'card' && cm && !seen(cm) && omitsOf(ctx.root).indexOf('comment') < 0) return '解説が見えていないのに data-omit に comment がありません';
+    if (form === 'line' && !el.hasAttribute('data-wrap')) {
+      // 1行：見えている札と名前が、どれも同じ行（行の上端から1行分の中）
+      const tops = Array.prototype.slice.call(el.querySelectorAll('[data-nowrap]')).filter(seen).map((n) => n.getBoundingClientRect());
+      const top = Math.min.apply(null, tops.map((r) => r.top));
+      const low = tops.filter((r) => r.top > top + 12);
+      if (low.length) return '1行の形なのに2行目があります';
+    }
+    if (el.scrollWidth > el.clientWidth + 0.5) return '次の試合が幅に収まっていません';
+    return { ok: true, detail: form + ' ' + opp.name + ' ' + card.own.power + '-' + card.opponent.power + ' ' + odds.text + ' ' + odds.label + (cm && seen(cm) ? '・解説' : '') + (el.hasAttribute('data-wrap') ? '（2行に折った）' : '') };
   }, { screen: 'practice' });
 
   ui.registerSelfTest('練習：ピンチが view.danger のまま（pinch は帯の赤と省かない1行。T-513）', function (ctx) {
@@ -1271,13 +1346,14 @@
   }, { screen: 'practice' });
 
   function omitCheck(wrap, omits, over) {
-    const OK = ['ab-compact', 'ladder', 'recap-card', 'recap', 'ceil-head', 'skills', 'risk', 'warn', 'fight'];
+    const OK = ['ab-compact', 'comment', 'ladder', 'recap-card', 'recap', 'ceil-head', 'skills', 'mc-line', 'risk', 'warn', 'fight'];
     if (over()) return '省いても収まっていません';
     const targets = {
       ladder: () => [q(wrap, '[data-ladder]')],
       recap: () => [q(wrap, '[data-recap]')],
       warn: () => [q(wrap, '[data-notice="danger"]')],
       skills: () => [q(wrap, '[data-skills]')],
+      comment: () => [q(wrap, '[data-next-fight] [data-mc-comment]')],
       risk: () => [q(wrap, '[data-injury-risk]')],
       fight: () => [q(wrap, '[data-next-fight]')],
     };
@@ -1299,6 +1375,13 @@
         if (on) a.setAttribute('data-ab-wide', '');
         else a.removeAttribute('data-head-cut');
         undo.push(() => (on ? a.removeAttribute('data-ab-wide') : a.setAttribute('data-head-cut', '')));
+      } else if (name === 'mc-line') {
+        // T-611：次の試合の対戦カードを1行（line）にした。card に戻すと越えるか
+        const nfEl = q(wrap, '[data-next-fight]');
+        if (!nfEl || nfEl.getAttribute('data-mc-form') !== 'line') return 'mc-line を省いたのに対戦カードが line でありません';
+        nfEl.setAttribute('data-mc-form', 'card');
+        undo.push(() => nfEl.setAttribute('data-mc-form', 'line'));
+        for (const n of nfEl.querySelectorAll('[data-match-card] [data-cut]')) uncut(n);
       } else if (name === 'recap-card') {
         const r = q(wrap, '[data-recap]');
         if (!r || r.getAttribute('data-recap-form') !== 'line') return 'recap-card を省いたのにまとめが line でありません';

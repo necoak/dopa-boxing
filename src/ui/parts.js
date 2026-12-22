@@ -293,8 +293,8 @@
   //     - steps（どれか1つを満たせば届く）：「あと2勝か2KO」（数は left、単位は config.outlook.stepUnits）。more が真なら「など」を添える
   //       （数で出していない条件〔評価〕でも届く・評価も要る。評価の言葉と数は出さない。U9）
   //     - termsLeft（プロテストまで）：「あと6期」
-  //     - chance（挑戦の声を待つ）：「25%」（期の終わりに挑戦の声がかかる確率の目安。見せ方の丸めだけ）。opts.noChance なら出さない
-  //       （昇格の画面は挑戦の声の確率を出さない。T-212）
+  //     - chance（挑戦の声を待つ）：「25%」（期の終わりに挑戦の声がかかる確率の目安。見せ方の丸めだけ）。opts.noChance なら出さない。
+  //       （昇格の画面は挑戦の声の確率を出さない。T-212）。再起戦のあいだ（goal.comeback）は「再起戦 あと1勝」（comebackText。T-611）
   //     - nextChoiceIn（王者）：「選択まで あと2期」
   //     つなぎの字（「あと」「か」「など」「選択まで」）は画面が持つ（docs/api.md 7節「言葉」：つなぎの字と単位の付け方は画面が持ってよい）
   //   goalPanel(goal, config, opts) -> 目標の欄（goal が null なら null）。opts.tag は名札の言葉（「このあと」「次の目標」）、
@@ -308,9 +308,23 @@
     const steps = goal.steps || [];
     if (steps.length) return 'あと' + steps.map((s) => s.left + (units[s.kind] || '')).join('か') + (goal.more ? 'など' : '');
     if (typeof goal.termsLeft === 'number') return 'あと' + goal.termsLeft + (units.terms || '');
-    if (typeof goal.chance === 'number') return o.noChance ? '' : Math.round(goal.chance * 100) + '%';
+    if (typeof goal.chance === 'number') {
+      // 再起戦のあいだ（goal.comeback。T-611。docs/api.md 7節 E47）は挑戦の声の抽選がない（chance は 0）ので、%の代わりに残りの勝ち
+      if (goal.comeback) return comebackText(goal, config);
+      return o.noChance ? '' : Math.round(goal.chance * 100) + '%';
+    }
     if (typeof goal.nextChoiceIn === 'number') return '選択まで あと' + goal.nextChoiceIn + (units.terms || '');
     return '';
+  }
+
+  // 再起戦の言い方（T-611）：「再起戦 あと1勝」（goal.comeback.left と config.outlook.stepUnits.wins）。再起戦でなければ ''。
+  // 「再起戦」は画面が持つ言葉（回17b で config に移す）
+  const COMEBACK_WORD = '再起戦';
+  function comebackText(goal, config) {
+    const cb = goal && goal.comeback;
+    if (!cb) return '';
+    const units = (config.outlook && config.outlook.stepUnits) || {};
+    return COMEBACK_WORD + ' あと' + cb.left + (units.wins || '');
   }
 
   function goalLadder(goal) {
@@ -358,6 +372,7 @@
   //     opts.own・opts.opponent：{ name, styleLabel, role }（名前・スタイル・呼び方。own を省くと相手の側だけ）
   //     opts.before：練習の前の下馬評（fightStarted.card.before）。比が違えば「6:4 → 7:3」と動きを見せる
   //     opts.bars：攻・守・体の3本の棒を描くか（既定 true）。opts.commentary：解説の一言を描くか（既定 true）
+  //     opts.ownPower：自分の側（名前・スタイル）を描かずに、自分の戦力だけを描く（練習の「次の試合」。T-611）
   //     opts.dark：暗い幕の上に置く見た目（試合の画面の段 card・stakes の重ね）。opts.class：足すクラス
   //   値はイベントのまま並べるだけ（戦力・棒・下馬評を計算し直さない。K5）。下馬評の色は odds.key（strengthBands のキー）で CSS が分ける。
   //   目印：data-match-card（odds.key）・data-mc-side（own・opponent）・data-mc-name・data-mc-style・data-opponent（相手の側。
@@ -387,6 +402,22 @@
     ]);
   }
 
+  // 下馬評の札（T-611 で matchCard から出した。挑戦の声・王者の選択も使う）：odds（E43〜E46 の { text, key, label }）の比と言葉。
+  // 色は odds.key（strengthBands のキー）で CSS が分ける（.mc-odds-chip・.mc-odds-キー）。before（練習の前の下馬評）の比が違えば
+  // 「6:4 → 7:3」。目印：data-odds-before・data-odds-text・data-odds-label（data-strength も）。attrs は札に足す目印
+  function oddsChip(odds, before, attrs) {
+    const d = odds || {};
+    const b = before && before.text && before.text !== d.text ? before : null;
+    const chip = [];
+    if (b) {
+      chip.push(el('span', { class: 'mc-odds-before', 'data-odds-before': b.key || '', 'data-nowrap': '', text: b.text }));
+      chip.push(el('span', { class: 'mc-odds-arrow', 'aria-hidden': 'true', text: '→' }));
+    }
+    chip.push(el('span', { class: 'mc-odds-text', 'data-odds-text': '', 'data-nowrap': '', text: d.text || '' }));
+    chip.push(el('span', { class: 'mc-odds-label', 'data-odds-label': '', 'data-strength': '', 'data-nowrap': '', text: d.label || '' }));
+    return el('span', Object.assign({ class: 'mc-odds-chip mc-odds-' + (d.key || 'even'), 'data-nowrap': '' }, attrs || {}), chip);
+  }
+
   function matchCard(card, opts) {
     const o = opts || {};
     const c = card || {};
@@ -408,21 +439,13 @@
     sides.push(mcSide('opponent', o.opponent, 'mc-opp'));
     children.push(el('div', { class: 'mc-sides' }, sides));
     // 戦力と下馬評（自分の戦力｜下馬評の札｜相手の戦力）
-    const before = o.before && o.before.text && o.before.text !== odds.text ? o.before : null;
-    const oddsParts = [];
-    const chip = [];
-    if (before) {
-      chip.push(el('span', { class: 'mc-odds-before', 'data-odds-before': before.key || '', 'data-nowrap': '', text: before.text }));
-      chip.push(el('span', { class: 'mc-odds-arrow', 'aria-hidden': 'true', text: '→' }));
-    }
-    chip.push(el('span', { class: 'mc-odds-text', 'data-odds-text': '', 'data-nowrap': '', text: odds.text || '' }));
-    chip.push(el('span', { class: 'mc-odds-label', 'data-odds-label': '', 'data-strength': '', 'data-nowrap': '', text: odds.label || '' }));
-    oddsParts.push(el('span', { class: 'mc-odds-chip mc-odds-' + (odds.key || 'even'), 'data-nowrap': '' }, chip));
-    const mid = el('div', { class: 'mc-odds', 'data-mc-odds': odds.key || '' }, oddsParts);
+    const mid = el('div', { class: 'mc-odds', 'data-mc-odds': odds.key || '' }, [oddsChip(odds, o.before)]);
+    // 自分の戦力：自分の側を描くときと、opts.ownPower（練習の「次の試合」。名前は帯にあるので側は描かない。T-611）
+    const ownPower = withOwn || !!o.ownPower;
     const powerRow = [];
-    if (withOwn) powerRow.push(mcPower('own', own.power));
+    if (ownPower) powerRow.push(mcPower('own', own.power));
     powerRow.push(mid, mcPower('opponent', opp.power));
-    children.push(el('div', { class: 'mc-mid' + (withOwn ? '' : ' mc-mid-opp') }, powerRow));
+    children.push(el('div', { class: 'mc-mid' + (ownPower ? '' : ' mc-mid-opp') }, powerRow));
     // 攻・守・体の3本の棒（自分の棒は右から左へ、相手の棒は左から右へ伸びる。値は 0〜100 の整数。E43）
     if (o.bars !== false && withOwn) {
       const ob = own.bars || {};
@@ -457,6 +480,7 @@
 
   ui.parts = {
     matchCard: matchCard,
+    oddsChip: oddsChip,
     el: el,
     label: label,
     backButton: backButton,
@@ -468,6 +492,7 @@
     once: once,
     phrases: phrases,
     goalLeft: goalLeft,
+    comebackText: comebackText,
     goalPanel: goalPanel,
     fitLadder: fitLadder,
   };

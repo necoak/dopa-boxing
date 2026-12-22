@@ -74,6 +74,10 @@
 .pm-badge-challenge { border-color: var(--red); background: #fff5f6; }
 .pm-badge-challenge .pm-main { color: var(--red); font-size: 26px; }
 .pm-next-fight { color: var(--ink); }
+/* 挑戦の声の下馬評（T-611）：名札「下馬評」・札（parts.oddsChip。色は src/styles/parts.css の .mc-odds-*）・添え書き */
+.pm-odds { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 8px; margin-top: 2px; }
+.pm-odds-name { color: var(--ink-weak); font-size: var(--fs-label); font-weight: 800; white-space: nowrap; }
+.pm-odds-note { flex-basis: 100%; color: var(--ink-weak); font-size: var(--fs-min); font-weight: 700; white-space: nowrap; }
 
 /* 王座挑戦の声の大一番の予告（T-514。D-138 (b)）：「大一番」の札・金の縁・懸かるもの「勝てば王者」（試合と練習の画面の大一番と同じ金） */
 .pm-badge-big {

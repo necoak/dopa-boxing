@@ -1031,6 +1031,21 @@
     expect: (view, events) => skillShowcase(view, events) || '必殺技を覚えた期のスピンの前（技3つ）ではありません',
   }));
 
+  // ---- 練習 practice の次の試合の予告（T-611。企画書8節「試合の前の対戦カード」・12節。docs/api.md 7節 M6-6・E43・E47）----
+  // buried-nofight：序列が埋もれで、前の期の終わりに試合なしと決まった期（view.condition.noFight が 'buried'）のスピンの前。
+  // 次の試合の場所に「試合なし（序列が埋もれ）」の予告。シード5・ミドル級・金満ジム（21歳秋、C級。怪我・ドパゾーンなし）
+  const buriedNoFightShowcase = (view) => termReady(view) && view.condition.noFight === 'buried' && !view.nextFight && !view.condition.injury && !view.zone.active;
+  define('practice', 'buried-nofight', toPracticeAt('rich', 5, 'middle', buriedNoFightShowcase, 80, {
+    expect: (view) => buriedNoFightShowcase(view) || '埋もれで試合なしと決まった期のスピンの前ではありません',
+  }));
+  // comeback：王座戦に負けたあとの再起戦のあいだ（view.goal.comeback）で、挑戦圏にいて目標が「王座挑戦の声」のスピンの前。
+  // 帯の4行目に「再起戦 あと1勝」（挑戦の声の%は出さない）。シード16・ミドル級・町ジム（24歳春、A級。次はランキング戦 4:6）
+  const comebackShowcase = (view) =>
+    termReady(view) && !!view.goal && !!view.goal.comeback && view.goal.key === 'challenge' && !!view.nextFight && !!view.nextFight.card && !view.condition.noFight && !view.condition.injury;
+  define('practice', 'comeback', toPracticeAt('town', 16, 'middle', comebackShowcase, 80, {
+    expect: (view) => comebackShowcase(view) || '再起戦のあいだで、目標が王座挑戦の声のスピンの前ではありません',
+  }));
+
   // ---- 試合 fight（T-211）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・先輩なし・町ジムで advance（上）で進め、狙った試合をした spin の直後（最後の操作が spin）で止める。

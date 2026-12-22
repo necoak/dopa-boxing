@@ -169,7 +169,16 @@
       if (!stake || stake.getAttribute('data-stake') !== 'title' || text(stake) !== C.outlook.stakeLabels.title) return '懸かるものが「' + text(stake) + '」（config.outlook.stakeLabels.title は ' + C.outlook.stakeLabels.title + '）';
       for (const n of [bigTag, stake]) if (!shown(n) && !ctx.root.querySelector('.nt[data-fx]')) return '「' + text(n) + '」が見えていません';
       if (ctx.root.querySelector('[data-goal-panel]')) return '挑戦の声の画面に目標の欄があります';
-      return { ok: true, detail: text(bigTag) + '・' + text(stake) };
+      // T-611：下馬評（view.current.odds。王座の基準の相手。名前は出さない。E46）。比・言葉・色が odds のまま
+      const odds = c.odds;
+      const box = ctx.root.querySelector('[data-challenge-odds]');
+      if (!odds) return box ? 'view に odds がないのに下馬評があります' : 'view.current.odds がありません';
+      if (!box || box.getAttribute('data-challenge-odds') !== odds.key) return '下馬評（data-challenge-odds）が ' + (box && box.getAttribute('data-challenge-odds')) + '（' + odds.key + '）';
+      if (text(box.querySelector('[data-odds-text]')) !== odds.text || text(box.querySelector('[data-odds-label]')) !== odds.label) return '下馬評が「' + text(box) + '」（' + odds.text + ' ' + odds.label + '）';
+      if (!box.querySelector('.mc-odds-' + odds.key)) return '下馬評の色のキーが ' + odds.key + ' でありません';
+      if (box.querySelector('[data-name], [data-opponent-name]')) return '挑戦の声の下馬評に相手の名前があります';
+      if (!shown(box) && !ctx.root.querySelector('.nt[data-fx]')) return '下馬評が見えていません';
+      return { ok: true, detail: text(bigTag) + '・' + text(stake) + '・下馬評 ' + odds.text + ' ' + odds.label };
     }
     if ((badge && badge.hasAttribute('data-big')) || bigTag || stake) return c.kind + ' の札に大一番の印か懸かるものがあります';
     if (typeof ui.goalPanelCheck !== 'function') return '目標の欄の確かめ（ui.goalPanelCheck）が読めません';
