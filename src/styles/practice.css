@@ -971,6 +971,9 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   align-items: center;
   gap: 6px;
   min-width: 0;
+  /* 欄の中身が幅を越えても画面を横に広げない（省いた欄を戻して測るとき、折り返しを決める前の幅で表示が広がらないように。
+     縦は切らない：覚えたての技の札の金の縁が下に出る。回21b） */
+  overflow-x: clip;
   padding: 3px 4px 0;
   line-height: 1.35;
 }
@@ -1163,6 +1166,15 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   border-color: var(--gold);
   outline: 3px solid #f4c14a;
   outline-offset: 1px;
+}
+
+/* 溜めのリールの能力名は金の札にして、窓の金の縁（outline）の上に出す（縁が能力名の字にかからない。回21b） */
+.pr-reel-spin[data-tease] .pr-reel-name {
+  position: relative;
+  z-index: 1;
+  border-radius: 6px;
+  background: #f4c14a;
+  color: #2a1d02;
 }
 
 /* 止まった瞬間のリール：その1本を前に出す（光が隣のリールの下に隠れないように） */
@@ -1773,4 +1785,22 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   .pr-recap-title { font-size: 14px; }
   .pr-recap-values { font-size: 17px; }
   .pr-spin { height: 56px; margin-top: 0; }
+}
+
+/* ---- 高さ 700〜764（窓の高さ 11.5vh が 88px に届かない）：大きくした指標名2行・計測の字・伸びの行が窓に入るよう、計測の字と
+   伸びの行の高さと窓の上下の余白を詰める（指標名の欄が縮んで字がはみ出さない。回21b）。窓を高くすると、ほかの欄を省くことになる ---- */
+@media (min-height: 700px) and (max-height: 764px) {
+  .pr-reel-window { padding-top: 2px; padding-bottom: 2px; }
+  .pr-metric { line-height: 1; }
+  .pr-growth { line-height: 1.1; }
+}
+
+/* ---- 高さ 700 以上で幅 380 以下（360・375）：リールの能力名と指標名、能力一覧の「ディフェンス」が欄に入るよう、高い画面で
+   広げたすき間と字を幅に合わせて戻す（回21b。M5 からの「はみ出し」と指標名の折れ） ---- */
+@media (min-height: 700px) and (max-width: 380px) {
+  .pr-reel-row { gap: 4px; }
+  .pr-reel-name { font-size: var(--fs-label); }
+  .pr-abilities { column-gap: 4px; padding-left: 3px; padding-right: 3px; }
+  /* 特大以上の窓の伸びの行（「MAX！！」）が左右のグローブにかからない大きさ（T-505） */
+  .pr-growth { font-size: 14px; }
 }

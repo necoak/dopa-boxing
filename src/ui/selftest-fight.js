@@ -976,4 +976,46 @@
     }
     return { ok: true, detail: '省いた ' + out.join('・') + '（戻すと収まらない）' };
   }, { screen: 'fight' });
+
+  // ラウンドの行の札（印・起きたこと）は、その行の中に収まり、上下の行に重ならない（回21b。D-160 (2)：起きたことを2つ以上
+  // 並べてよいが、札は重ねない）。出ている行だけを見る（畳んだ行は display:none）。どのサイズ・詰め方の段でも
+  ui.registerSelfTest('試合：ラウンドの行の札が行からはみ出さず、上下で重ならない（回21b）', function (ctx) {
+    const rows = Array.from(ctx.root.querySelectorAll('.fi-rounds .fi-row')).filter(shown);
+    if (!rows.length) return { ok: true, detail: 'ラウンドの行なし' };
+    const chips = [];
+    let min = Infinity;
+    for (const row of rows) {
+      const rr = row.getBoundingClientRect();
+      for (const c of row.querySelectorAll('.fi-mark, .fi-happen')) {
+        if (!shown(c)) continue;
+        const r = c.getBoundingClientRect();
+        const sp = Math.min(r.top - rr.top, rr.bottom - r.bottom);
+        min = Math.min(min, sp);
+        if (sp < -0.5) return row.getAttribute('data-round') + 'R の札「' + c.textContent + '」が行から ' + (-sp).toFixed(1) + 'px はみ出しています（札 ' + r.height.toFixed(1) + 'px／行 ' + rr.height.toFixed(1) + 'px）';
+        chips.push({ round: row.getAttribute('data-round'), r: r, text: c.textContent });
+      }
+    }
+    for (const a of chips) {
+      for (const b of chips) {
+        if (a.round === b.round) continue;
+        const v = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        const h = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+        if (v > 0.5 && h > 0.5) return a.round + 'R の札「' + a.text + '」と ' + b.round + 'R の札「' + b.text + '」が ' + v.toFixed(1) + 'px 重なっています';
+      }
+    }
+    return { ok: true, detail: '行 ' + rows.length + '・札 ' + chips.length + '（行の端までの残りの最小 ' + (chips.length ? min.toFixed(1) : '-') + 'px）' };
+  }, { screen: 'fight' });
+
+  // 場面の幕（ベルト・防衛の .fi-cere、予告・対戦カードの .fi-preview）の下の端は、主ボタンの上のすき間ちょうど（幕と主ボタンの
+  // あいだから下の中身がのぞかない。詰め方の段・高さの段で、すき間と主ボタンの高さが変わっても。回21b）
+  ui.registerSelfTest('試合：場面の幕の下の端が主ボタンのすぐ上（下の中身がのぞかない。回21b）', function (ctx) {
+    const wrap = ctx.root.querySelector('.fi[data-fight]');
+    const veil = wrap && wrap.querySelector(':scope > .fi-cere, :scope > .fi-preview');
+    if (!veil) return { ok: true, detail: '幕なし' };
+    const next = wrap.querySelector('[data-primary]');
+    const gap = parseFloat(getComputedStyle(wrap).rowGap) || 0;
+    const d = next.getBoundingClientRect().top - veil.getBoundingClientRect().bottom;
+    if (Math.abs(d - gap) > 0.5) return '幕の下の端から主ボタンまで ' + d.toFixed(1) + 'px（すき間は ' + gap + 'px）';
+    return { ok: true, detail: '幕と主ボタンのあいだ ' + d.toFixed(1) + 'px' };
+  }, { screen: 'fight' });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

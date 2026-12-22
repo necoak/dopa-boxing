@@ -5,12 +5,16 @@
    王座の懸かった試合は金の縁取り。勝ちは緑、負けは赤茶。ラウンドが進む動き・光・振動は M4（止まった見た目）。 */
 
 .fi {
+  /* すき間・下の余白・主ボタンの高さは変数で持つ（高さの段と詰め方の段で変わる。重ね .fi-cere・.fi-preview の下の端がこの3つから決まる。回21b） */
+  --fi-gap: 6px;
+  --fi-pb: 10px;
+  --fi-next-h: 52px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--fi-gap);
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 6px 10px 10px;
+  padding: 6px 10px var(--fi-pb);
 }
 
 /* ---- 上の帯 ---- */
@@ -224,7 +228,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 52px;
+  height: var(--fi-next-h);
   min-height: var(--tap-min);
   margin: auto 0 0;
   padding: 0 12px;
@@ -257,15 +261,14 @@
 
 /* 高さが足りないとき（360×560 など）：すき間と見出しを詰める */
 @media (max-height: 600px) {
-  .fi { gap: 4px; padding-top: 4px; padding-bottom: 6px; }
+  .fi { --fi-gap: 4px; --fi-pb: 6px; --fi-next-h: 48px; padding-top: 4px; }
   .fi-kind { font-size: 20px; }
   .fi-result-label { font-size: 22px; }
-  .fi-next { height: 48px; }
 }
 
 /* 高さに余裕があるとき（390×844 など）：ラウンドの行とすき間を広げて読みやすくする */
 @media (min-height: 700px) {
-  .fi { gap: 10px; padding-top: 8px; }
+  .fi { --fi-gap: 10px; padding-top: 8px; }
   .fi-row { min-height: 24px; }
   .fi-rounds-long .fi-row { min-height: 22px; line-height: 1.4; }
   .fi-step { padding: 4px 10px; }
@@ -370,12 +373,12 @@
 .fi-goal { flex: 0 0 auto; }
 
 /* 1画面に収まらないとき（画面が測って付ける）：すき間とラウンドの行を詰める */
-.fi-fit1 { gap: 3px; }
+.fi.fi-fit1 { --fi-gap: 3px; }
 .fi-fit1 .fi-row { min-height: 16px; line-height: 1.25; }
 .fi-fit1 .fi-result { padding-top: 2px; padding-bottom: 3px; }
 /* 段2（M5 の回14。幅320×568 の、懸かるもの2つの12R の王座戦）：帯・見出し・懸かるもの・相手の上下の余白と、折れた行の間、
    結果の言い方と札の行の高さを詰める（字の大きさは変えない） */
-.fi-fit2 { gap: 2px; padding-top: 3px; padding-bottom: 4px; }
+.fi.fi-fit2 { --fi-gap: 2px; --fi-pb: 4px; padding-top: 3px; }
 .fi-fit2 .fi-band { padding-top: 2px; padding-bottom: 2px; }
 .fi-fit2 .fi-head { padding-top: 2px; padding-bottom: 2px; }
 .fi-fit2 .fi-stakes { row-gap: 0; column-gap: 6px; padding: 1px 4px; }
@@ -412,12 +415,12 @@
 .fi-fit3 .fi-gauges { padding-top: 1px; padding-bottom: 1px; }
 .fi-fit3 .fi-card { padding-top: 1px; padding-bottom: 2px; }
 .fi-fit3 .fi-growth-value { line-height: 1.2; }
-.fi-fit3 .fi-next { height: 46px; }
+.fi.fi-fit3 { --fi-next-h: 46px; }
 
 /* 高さに余裕があるとき（390×844 など。T-514 の縦の配り。D-138 (e)）：帯・見出し・相手・結果を大きくし、ラウンドの表は
    残りの高さで行を広げる（1行 34px まで。表の高さの上限は行の数 --fi-rows から）。広げきって余った高さは主ボタンの上に残る */
 @media (min-height: 700px) {
-  .fi { gap: 10px; padding-top: 10px; }
+  .fi { --fi-gap: 10px; padding-top: 10px; }
   .fi-band { padding: 7px 12px; }
   .fi-record { font-size: 17px; }
   .fi-head { padding: 8px 8px 9px; }
@@ -437,7 +440,8 @@
   .fi-gauge-num { font-size: 15px; }
   .fi-gauge-track { height: 11px; }
   .fi-rounds { flex: 1 1 auto; max-height: calc(var(--fi-rows, 8) * 40px + 2px); }
-  .fi-rounds .fi-row { flex: 1 1 0; max-height: 40px; font-size: 16px; }
+  /* 行は中身（R の字と札）より低くしない（flex-basis を中身の高さにして縮めない。札が上下の行に重ならない。回21b） */
+  .fi-rounds .fi-row { flex: 1 0 auto; max-height: 40px; font-size: 16px; }
   .fi-rounds .fi-mark,
   .fi-rounds .fi-happen { font-size: var(--fs-label); padding: 1px 6px; }
   /* アマの大会（相手とラウンドの行がない）：見出し・結果・結果の段を大きくする */
@@ -446,7 +450,8 @@
   .fi-amateur .fi-result { padding: 14px 10px 14px; gap: 6px; }
   .fi-amateur .fi-result-label { font-size: 36px; }
   .fi-amateur .fi-ladder { gap: 6px; }
-  .fi-amateur .fi-step { padding: 12px 10px; font-size: 17px; line-height: 1.5; }
+  /* 段の上下の余白は、844 より高い画面ほど広げる（20px まで。414×896・412×915 でも縦の空きを上限の内に。回21b） */
+  .fi-amateur .fi-step { padding: clamp(12px, calc(12px + (100vh - 844px) / 4), 20px) 10px; font-size: 17px; line-height: 1.5; }
   .fi-result { padding: 10px 8px 12px; gap: 4px; }
   .fi-result-label { font-size: 32px; }
   .fi-big-win { padding: 14px 8px 16px; }
@@ -552,7 +557,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  bottom: 68px; /* 主ボタン 52px ＋ 下の余白 10px ＋ すき間 6px */
+  bottom: calc(var(--fi-next-h) + var(--fi-pb) + var(--fi-gap)); /* 主ボタン＋入れ物の下の余白＋すき間（.fi の変数。段で変わる） */
   left: 0;
   z-index: 2;
   display: flex;
@@ -661,7 +666,7 @@
 
 /* 高さが足りないとき（360×560 など）：幕の下の端を主ボタンに合わせ、上を詰める */
 @media (max-height: 600px) {
-  .fi-cere { bottom: 58px; /* 主ボタン 48px ＋ 下の余白 6px ＋ すき間 4px */ padding-top: 38px; gap: 2px; }
+  .fi-cere { padding-top: 38px; gap: 2px; }
   .fi-cere-tag { font-size: 18px; }
   .fi-cere-title,
   .fi-cere-count { font-size: 26px; }
@@ -669,7 +674,7 @@
 
 /* 高さに余裕があるとき（390×844 など）：すき間が広いぶん幕の下の端を合わせ、場面を広く使う */
 @media (min-height: 700px) {
-  .fi-cere { bottom: 72px; /* 主ボタン 52px ＋ 下の余白 10px ＋ すき間 10px */ padding-top: 52px; gap: 10px; }
+  .fi-cere { padding-top: 52px; gap: 10px; }
   .fi-cere-tag { font-size: 22px; }
   .fi-cere-title,
   .fi-cere-count { font-size: 34px; }
@@ -735,7 +740,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  bottom: 68px; /* 主ボタン 52px ＋ 下の余白 10px ＋ すき間 6px */
+  bottom: calc(var(--fi-next-h) + var(--fi-pb) + var(--fi-gap)); /* 主ボタン＋入れ物の下の余白＋すき間（.fi の変数。段で変わる） */
   left: 0;
   z-index: 2;
   display: flex;
@@ -815,13 +820,13 @@
   .fi-preview-stake { font-size: 18px; }
 }
 @media (max-height: 600px) {
-  .fi-preview { bottom: 58px; /* 主ボタン 48px ＋ 下の余白 6px ＋ すき間 4px */ padding-top: 38px; gap: 3px; }
+  .fi-preview { padding-top: 38px; gap: 3px; }
   .fi-preview-tag { font-size: 18px; }
   .fi-preview-kind { font-size: 24px; }
   .fi-preview-stake { font-size: 18px; }
 }
 @media (min-height: 700px) {
-  .fi-preview { bottom: 72px; /* 主ボタン 52px ＋ 下の余白 10px ＋ すき間 10px */ padding-top: 56px; gap: 10px; }
+  .fi-preview { padding-top: 56px; gap: 10px; }
   .fi-preview-tag { font-size: 26px; }
   .fi-preview-kind { font-size: 32px; }
   .fi-preview-title { font-size: 19px; }
@@ -984,12 +989,19 @@
 /* ---- 長い試合（行が10を超える。.fi-rounds-long の入れ物 .fi-long。T-610）の高い画面：すき間・見出し・結果を少し抑え、
    12R の行・対戦カード・ゲージを1画面に入れる（行を詰める段 fit に入らない） ---- */
 @media (min-height: 700px) {
-  .fi-long { gap: 6px; }
+  .fi-long { --fi-gap: 6px; }
   .fi-long .fi-head { padding: 4px 8px 5px; }
   .fi-long .fi-kind { font-size: 24px; }
   .fi-long .fi-result { padding: 6px 8px 8px; gap: 2px; }
   .fi-long .fi-result-label { font-size: 28px; }
   .fi-long .fi-big-win { padding: 8px 8px 10px; }
   .fi-long .fi-big-win .fi-result-label { font-size: 32px; }
-  .fi-long .fi-rounds .fi-row { min-height: 20px; }
+}
+
+/* ---- 高い画面（高さ 700 以上）の詰め方の段（回21b）：上の高い画面のすき間・余白は、ここで段ごとに少しずつ詰める
+   （段の規則 .fi-fit1〜3 のすき間は低い画面の値なので、高い画面では上書きする）。ラウンドの行は中身の高さまでしか縮まない ---- */
+@media (min-height: 700px) {
+  .fi.fi-fit1 { --fi-gap: 6px; }
+  .fi.fi-fit2 { --fi-gap: 4px; --fi-pb: 6px; padding-top: 6px; }
+  .fi.fi-fit3 { --fi-gap: 3px; --fi-pb: 4px; padding-top: 4px; }
 }
