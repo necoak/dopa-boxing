@@ -10,11 +10,15 @@
 //     一部と同じ）を渡して描き、帯に data-band-before を立てる（T-422。D-109）。決着とともに view で描き直す
 //   見出し（.fi-head）：試合の種類（fightStarted.label。アマは大会名）とラウンド数（fightStarted.rounds。アマは出さない）。
 //     王座の懸かった試合は、階級名つきの王座名（view.boxer.weightClassLabel と、titleAtStake の config.career.titles の label）
-//   相手（.fi-opp。プロだけ）：名前、スタイル（styleLabel）、強さの言い方（opponent.strength。config.fight.strengthBands の label。
-//     数字にしない。K9：内部の点数を出さない）。呼び方は config.fight.kinds の fightStarted.kind の行の opponentLabel（T-226。E20）
-//   ラウンドの行（.fi-rounds。プロだけ）：fightRound ごとに、手数（own.punches）・被弾（opponent.landed）・ダウン（相手が倒れたか
-//     opponent.down、自分が倒れたか own.down）
-//   結果（.fi-result）：結果の言い方（fightResult.label）と終わったラウンド（fightResult.rounds）。王座のイベントがあれば
+//   懸かるもの（.fi-stakes。プロだけ。T-514）：見出しの下の1行。ピンチの札は「負けると…」の行（adviceRisk）の前（T-610）
+//   対戦カード（.fi-card。プロだけ。T-610。parts.matchCard）：両者の名前・スタイル（自分は view.boxer、相手は fightStarted.opponent。
+//     呼び方は config.fight.kinds の opponentLabel。E20）、戦力・攻守体の棒・下馬評（比・言葉・キーの色。練習の前と比が違えば
+//     「前 → 今」）・解説の一言（fightStarted.card。E44）。値を計算し直さない（K5）
+//   ゲージ（.fi-gauges。プロだけ。T-610）：両者の体力・スタミナ・メンタル（始まりは fightStarted.gauges、ラウンドごとに fightRound の値）
+//   ラウンドの行（.fi-rounds。プロだけ）：fightRound ごとに、R・取った側の印（winner）・起きたこと（happenings の先頭と、ほかのダウンと
+//     最初の必殺技）。採点・手数・被弾の数は出さない（T-610。幅320 で印と起きたこと2つを入れるため。流れはゲージが出す）
+//   結果（.fi-result）：結果の言い方（fightResult.label）と終わったラウンド（fightResult.rounds）、決着のあとの一言（fightResult.comment。
+//     E45。T-610）。王座のイベントがあれば
 //     新王者（titleWon）・N度目の防衛（titleDefended.defenses）・王座を失った（titleLost）。ランキングが動いたら
 //     「ランキング N位」と動いた数（fightResult.rankAfter・rankDelta）。
 //     アマは、結果の段（config.amateur.stages の label を下から並べ、fightResult.stage の段に印）と、ライセンスの知らせ
@@ -38,7 +42,9 @@
 //
 // 【演出】（M4 の T-402。docs/api.md 9節「演出（M4）」、docs/backlog.md M4 の F1〜F9）
 //   - 動くのは、進行が描いたプロの試合（game.live(data) が真で、その期のイベントに fightRound・fightResult がある）だけ。
-//     段 rounds（ラウンドの行が1Rから1行ずつ出る。決着と伸びはまだ伏せる）→ 決着 → KO勝ちなら段 ko（結果の箱が光る）。
+//     段 card（ふつうの試合）か stakes（大一番）で対戦カードを重ねて見せ（T-610）→ 段 rounds（ラウンドの行が1Rから1行ずつ出て、
+//     ゲージがその行の値に動く。決着と伸びはまだ伏せる。自分の必殺技が出た行では段 skill のカットインを重ねる）→ 決着 →
+//     KO勝ちなら段 ko（結果の箱が光る）。
 //     演出の途中は .fi に data-fx="段"（進行が描いた画面では data-fx-live も）。終わったら外し、演出のない描き方と同じ DOM に戻す（F3）
 //   - 長さは Dopa.ui.timing の場面 round（1行の間隔）・ko（画面と CSS に長さの数を書かない。CSS には JS から CSS 変数で渡す）。
 //     動きを減らす設定では長さが 0 なので演出を出さず、結果まで出そろった見た目をすぐ描く（setScale(0) も同じ）

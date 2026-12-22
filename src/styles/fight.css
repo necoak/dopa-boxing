@@ -892,13 +892,14 @@
 .fi[data-fx-live] .fi-gauge-fill { transition: width var(--fx-round) ease-out; }
 
 /* ---- 必殺技のカットイン（段 skill。T-610。data-fx-scene="skill"）----
-   自分の必殺技が出たラウンドで、画面のまん中を横切る帯に技の名前を大きく出す。帯の色は系統（攻撃＝赤、守り＝青、メンタル＝紫）。
+   自分の必殺技が出たラウンドで、画面の下（主ボタンのすぐ上。段のあいだは伏せている結果・伸び・このあとの場所なので、出ている
+   ラウンドの行とゲージを隠さない）を横切る帯に技の名前を大きく出す。帯の色は系統（攻撃＝赤、守り＝青、メンタル＝紫）。
    重ねは position:absolute なので、ほかの要素の位置は変わらない。段が終わったら DOM から外れる（F3）。動きを減らす設定では出さない
    （timing の skill が 0）。動き（keyframes）は進行が描いた画面だけ（.fi[data-fx-live]）。長さは --fx-skill */
 .fi-cutin {
   position: absolute;
-  top: 42%;
   right: 0;
+  bottom: 74px; /* 主ボタン 52px ＋ 下の余白 10px ＋ すき間 12px */
   left: 0;
   z-index: 4;
   display: flex;
@@ -908,7 +909,6 @@
   padding: 10px 12px 12px;
   color: #ffffff;
   text-align: center;
-  transform: translateY(-50%);
   overflow: hidden;
 }
 .fi-cutin-band {
@@ -958,8 +958,11 @@
 @media (max-width: 340px) {
   .fi-cutin-name { font-size: 30px; }
 }
+@media (max-height: 600px) {
+  .fi-cutin { bottom: 62px; /* 主ボタン 48px ＋ 下の余白 6px ＋ すき間 8px */ }
+}
 @media (min-height: 700px) {
-  .fi-cutin { padding: 16px 12px 18px; gap: 4px; }
+  .fi-cutin { bottom: 84px; padding: 16px 12px 18px; gap: 4px; }
   .fi-cutin-name { font-size: 40px; }
 }
 .fi[data-fx-live] .fi-cutin { animation: fi-fx-cutin var(--fx-skill) ease-out 1 both; }

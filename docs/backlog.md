@@ -1101,6 +1101,8 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | qa（M6 の回11）【2026-12-21 に PO が足した。回10c の報告。見込み外の落ち】 | `tests/flow/t202-additions.test.js` 72行「E1：目安は本番の相手の平均…に近い」が、D-150 で E1 の chance が技の数×0.5 だけ上がって落ちる（ずれ最大 0.124）。技の分を足した形で比べるように直す。あわせて I10 の主を両方のシードで見る（D-151 (2)） |
 | dev-ui（M6 の回14。T-610）【2026-12-21 に PO が足した。T-608 の報告】 | fight:crowded-stakes は、相手の名前4文字を優先したので勝ったあとの局面が引退勧告でなく王者の選択になった（勧告に着く候補はシード358・591 など。名前は4文字でない）。試合の画面を作り直すときに、どちらの見本がよいか選び直してよい。シードを替えていない見本でもコメントの説明（年齢・ラウンド）が古いもの（fight:title-win・defense・promote など）は、その画面のタスクで直す |
 | PM（M6 の回35）【2026-12-21 に PO が足した。T-609 の報告】 | `docs/api.md` 9節（practice）に書く：目印 data-badge・data-ceil・data-max・data-at-ceiling・data-ab-down・data-ceil-head・data-head-cut・data-ab-wide・data-notice="overflow"/"skill"・data-overflow(-to/-amount)・data-skills・data-skill・data-skill-line・data-skill-new・data-skill-gained・data-skill-from・data-metric-fit・data-detail-form と --detail-h・data-risk-wrap、省く順の名前 ab-compact・ceil-head・skills・risk |
+| PM（M6 の回35）【2026-12-22 に PO が足した。T-610 の報告】 | `docs/api.md` 9節 fight に書く：対戦カードの目印（.fi-card・data-match-card・data-mc-side・data-mc-name・data-mc-style・data-opponent・data-power・data-mc-bars・data-bar・data-bar-own・data-bar-opp・data-mc-odds・data-odds-before・data-odds-text・data-odds-label〔data-strength も〕・data-mc-comment）、ゲージ（data-gauges・data-gauge-step・data-gauge・data-own・data-opp・data-gauge-own・data-gauge-opp・data-low）、行（data-punches・data-taken・data-down を消し data-winner・data-mark・data-own-down・data-opp-down・data-happen・data-side・data-skill）、data-after-comment、data-stake-group="adviceRisk"、data-omit は ladder・comment・bars・goal、data-fx に card・skill、data-fx-scene、data-cutin-skill・data-cutin-name、--fx-stakes・--fx-card・--fx-skill、data-preview-opponent をなくした、待ち時間の表（card 1800/0、skill 1000/0、stakes 2200）と holdNames、部品 parts.matchCard の約束 |
+| e2e（M6 の回18）【2026-12-22 に PO が足した。T-610 の報告】 | `tests/e2e/fx.e2e.mjs` 682 が `[data-preview-opponent]` を読んでいる（なくなった。相手は重ねの中の matchCard）。ふつうのプロの試合は段 card から始まり、技のある試合は段 skill が挟まる。`.fi` の style の CSS 変数が7つ |
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -2912,8 +2914,8 @@ R の数（T-601 の `table-final.md`。各モード900人＝3スタイル×方�
 | T-607 | バランス調整：最初の回は何も動かさず全部を測る。config の値だけで I1〜I23 に合わせる。届かない・引っ張り合うときは動かさず PO に上げる | dev-engine | 作業中 |
 | T-608 | 見本のシードの探し直し（全部の見本）と `presets.test.js` の直し | dev-ui | QA待ち |
 | T-609 | 練習の画面：伸びしろと MAX・あふれ・当たりの下限、必殺技の欄と覚えた知らせ、帯の「王者」「ランカー」、言い方（2-21）、宿題（detail の空の箱、「240発」とグローブ、390 の能力一覧の間延び） | dev-ui | QA待ち |
-| T-610 | 試合の画面の作り直し：対戦カードの段（`parts.matchCard`）、両者のゲージ3本、ラウンドの行、必殺技のカットイン、決着のあとの一言、「ピンチ」札の位置 | dev-ui | 作業中 |
-| T-611 | 練習の「次の試合」の小さい対戦カード、挑戦の声の下馬評、王者の選択と勧告の言い方、埋もれの試合なしの予告、再起戦の目標の行 | dev-ui | 未着手 |
+| T-610 | 試合の画面の作り直し：対戦カードの段（`parts.matchCard`）、両者のゲージ3本、ラウンドの行、必殺技のカットイン、決着のあとの一言、「ピンチ」札の位置 | dev-ui | QA待ち |
+| T-611 | 練習の「次の試合」の小さい対戦カード、挑戦の声の下馬評、王者の選択と勧告の言い方、埋もれの試合なしの予告、再起戦の目標の行 | dev-ui | 作業中 |
 | T-612 | モード選択（2つ）と「前回と同じ設定で」の読み替え、選手作成の結果（伸びしろ）、先輩選択（上限なし）、遊び方 | dev-ui | 未着手 |
 | T-613 | 結果カード・名鑑・`?sim`：必殺技、旧接待の印、モード2つ | dev-ui | 未着手 |
 | T-614 | （予備。`dist/index.html` が 680KB を超える見込みのときだけ回す）dist を軽くする。上限 700KB は緩めない | dev-ui | QA待ち |

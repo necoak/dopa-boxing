@@ -1139,6 +1139,40 @@
   });
   define('fight', 'crowded-stakes', toFight(413, 'middle', crowdedStakesShowcase, 80));
 
+  // ---- 試合 fight の対戦カード・必殺技・番狂わせ・ゲージ（T-610。D-142 (5)〜(8)。docs/api.md 7節 M6-5・M6-7・E44・E45）----
+  // シードは node で探した（toFight と同じ進め方。バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）
+  const roundsOf = (events) => events.filter((ev) => ev.type === 'fightRound');
+  // card：fight（既定）と同じ試合（シード112・ミドル級。6回戦の判定勝ち）の、ラウンドの前の対戦カードの段（段 card。大一番でない
+  // ふつうの試合。両者の名前・スタイル・戦力・下馬評〔練習の前 7:3 → 8:2〕・攻守体の棒・解説の一言。ラウンドの行と決着はまだ）
+  define('fight', 'card', Object.assign(toFight(112, 'middle', fightShowcase, 80), { draft: { fx: { stage: 'card' } } }));
+  // skill：自分の必殺技が出たラウンドのカットイン（段 skill）。大一番でない試合で、技がその行の起きたことの先頭に出て、
+  // その行が2行目以降・最後の2行より前（シード1・ミドル級。ランキング戦10R の判定勝ち、3R に「高速パンチ」。下馬評 5:5）
+  const skillRowOf = (events) => {
+    const rows = roundsOf(events);
+    for (let i = 1; i < rows.length - 1; i++) {
+      const h = rows[i].happenings || [];
+      if (h.length && h[0].key === 'skill' && h[0].side === 'own') return i + 1;
+    }
+    return 0;
+  };
+  const skillShowcaseFight = fightOf(null, (started, result, events) => !!started.opponent && !started.big && !started.titleAtStake && skillRowOf(events) > 0);
+  define('fight', 'skill', Object.assign(toFight(1, 'middle', skillShowcaseFight, 80), { draft: { fx: { stage: 'skill', step: 3 } } }));
+  // upset：番狂わせ（下馬評で不利のまま勝った。決着のあとの一言 fightResult.comment の key が upset）。演出のない見た目
+  // （シード44・ミドル級。10回戦の8R に KO勝ち。下馬評は練習の前 2:8 → 3:7）
+  const upsetShowcase = fightOf(null, (started, result) => !!started.opponent && !!result.comment && result.comment.key === 'upset' && outcomeOf(result) === 'win');
+  define('fight', 'upset', toFight(44, 'middle', upsetShowcase, 80));
+  // gauges-low：体力・スタミナが減った終盤（演出のない見た目。ゲージは最後の行の終わりの値）。大一番でない10R 以上の試合で、
+  // 最後の行の終わりに自分の体力が30以下・スタミナがスタミナ切れの線（config.fight.bout.gassedBelow）未満、相手のスタミナも線未満・体力50以下
+  // （シード50・ミドル級。10回戦の判定負け。10R の終わりに 自分 24/11/0・相手 43/16/94）
+  const lowShowcase = fightOf(null, (started, result, events) => {
+    const rows = roundsOf(events);
+    if (started.big || rows.length < 10) return false;
+    const r = rows[rows.length - 1];
+    const gassed = Dopa.config.fight.bout.gassedBelow;
+    return r.own.hp <= 30 && r.own.stamina < gassed && r.opponent.stamina < gassed && r.opponent.hp <= 50;
+  });
+  define('fight', 'gauges-low', toFight(50, 'middle', lowShowcase, 80));
+
   // ---- 知らせ（1）：プロテスト protest・昇格とランキング promote・節目のまとめ milestone（T-212）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・適性のうち軽い階級・町ジムで advance（上）で進め、狙った局面に初めて着いたところで止める

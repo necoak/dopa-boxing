@@ -410,8 +410,9 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
   const T = sandbox.Dopa.ui.timing;
   // T-401 で演出の場面 reels・zone を、T-402 で round・ko を、T-407 で belt・defended を、T-408 で draw・genius・announce・inherit を、
-  // T-409 で doctorStop・honor・reveal・rise を足した（docs/api.md 9節「待ち時間」の M4 の表）。T-514 で大一番の予告の段 stakes を足した
-  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'draw', 'genius', 'announce', 'inherit', 'doctorStop', 'honor', 'reveal', 'rise', 'stakes']);
+  // T-409 で doctorStop・honor・reveal・rise を足した（docs/api.md 9節「待ち時間」の M4 の表）。T-514 で大一番の予告の段 stakes を足した。
+  // T-610 で対戦カードの段 card と必殺技のカットイン skill を足した
+  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'draw', 'genius', 'announce', 'inherit', 'doctorStop', 'honor', 'reveal', 'rise', 'stakes', 'card', 'skill']);
   const full = T.wait('gymrank');
   assert.ok(full > 0, '待ち時間がある');
   assert.throws(() => T.wait('nope'), /知らない場面/);
@@ -1318,11 +1319,11 @@ test('T-401 の見本：practice:spinning・practice:big-stop・practice:zone-in
 
   // draft.fx は演出の途中の見本だけが持つ（ほかの見本には書かない。F3）。T-402 で fight:rounds・fight:ko-win を、
   // T-407 で fight:belt・fight:defended を、T-408 で created:drawing・created:genius-gold・gymrank:announce・milestone:inherit を、
-  // T-409 で injury:stop-fade・honor:walk・protest:reveal・promote:rise を、T-514 で fight:stakes を足した
+  // T-409 で injury:stop-fade・honor:walk・protest:reveal・promote:rise を、T-514 で fight:stakes を、T-610 で fight:card・fight:skill を足した
   const FX_PRESETS = [
     'practice:spinning', 'practice:big-stop', 'practice:zone-in', 'fight:rounds', 'fight:ko-win', 'fight:belt', 'fight:defended',
     'created:drawing', 'created:genius-gold', 'gymrank:announce', 'milestone:inherit',
-    'injury:stop-fade', 'honor:walk', 'protest:reveal', 'promote:rise', 'fight:stakes',
+    'injury:stop-fade', 'honor:walk', 'protest:reveal', 'promote:rise', 'fight:stakes', 'fight:card', 'fight:skill',
   ];
   for (const { key, screen, preset } of P.list()) {
     if (FX_PRESETS.includes(key)) continue;
@@ -1892,4 +1893,71 @@ test('T-609 の見本：practice:max は天井のリールとあふれ2つ、pra
   assert.ok(gained.length >= 1, 'その期に覚えた技がある');
   assert.equal(sv.skills.length, 3, '技が3つ');
   for (const g of gained) assert.ok(sv.skills.some((k) => k.key === g.skill), `${g.skill} が view.skills にある`);
+});
+
+// T-610（D-142 (5)〜(8)）：試合の画面の対戦カードの段 card・必殺技のカットイン skill・番狂わせ upset・ゲージの減った終盤 gauges-low の見本と、
+// 演出の場面 card・skill の長さ。card は fight（既定）と同じ試合の段 card、skill は自分の必殺技が先頭に出た行の段 skill
+test('T-610：演出の場面 card・skill は timing の1か所にあり、動きを減らす設定では 0、押しっぱなしでは半分', () => {
+  const load = (reduce) => {
+    const sandbox = { console, setTimeout, clearTimeout };
+    if (reduce !== undefined) sandbox.matchMedia = (q) => ({ matches: reduce && /prefers-reduced-motion:\s*reduce/.test(q) });
+    sandbox.globalThis = sandbox;
+    const context = vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'timing.js'), 'utf8'), context, { filename: 'src/ui/timing.js' });
+    return sandbox.Dopa.ui.timing;
+  };
+  const normal = load(false);
+  const reduced = load(true);
+  for (const name of ['card', 'skill']) {
+    const row = plain(normal.table())[name];
+    assert.ok(row && row.normal > 0, name + ' のふつうの値がある');
+    assert.equal(row.reduced, 0, name + '：動きを減らす設定では出さない');
+    assert.equal(reduced.wait(name), 0);
+    assert.ok(normal.holdNames().includes(name), name + '：押しっぱなしの半分（HOLD_SCENES）にある');
+    assert.equal(normal.wait(name, { hold: true }), row.normal * normal.HOLD_RATE);
+  }
+});
+
+test('T-610 の見本：fight:card・skill・upset・gauges-low が狙った試合と段', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  const keys = P.list().map((x) => x.key);
+  for (const want of ['fight:card', 'fight:skill', 'fight:upset', 'fight:gauges-low']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  const of = (b, t) => b.events.filter((ev) => ev.type === t);
+  const outcome = (b) => C.fight.results.filter((r) => r.key === of(b, 'fightResult')[0].result)[0].outcome;
+
+  const cd = P.build('fight', 'card', { seed: SEED });
+  assert.deepEqual(plain(cd.draft), { fx: { stage: 'card' } });
+  assert.deepEqual(plain(cd.events), plain(P.build('fight', null, { seed: SEED }).events), 'fight（既定）と同じ試合');
+  const cs = of(cd, 'fightStarted')[0];
+  assert.equal(cs.big, false, '大一番でない（大一番は予告の段 stakes が対戦カードを持つ）');
+  assert.ok(cs.card && cs.card.odds && cs.card.commentary, '対戦カード（E44）と解説がある');
+  assert.ok(of(cd, 'fightResult')[0].beforeFight, '決着の前の帯（beforeFight）がある');
+
+  const sk = P.build('fight', 'skill', { seed: SEED });
+  const step = sk.draft.fx.step;
+  assert.equal(sk.draft.fx.stage, 'skill');
+  const rows = of(sk, 'fightRound');
+  assert.ok(step >= 2 && step < rows.length, '2行目以降・最後の行より前');
+  const h0 = rows[step - 1].happenings[0];
+  assert.equal(h0.key, 'skill');
+  assert.equal(h0.side, 'own');
+  assert.ok(C.skills.some((x) => x.key === h0.skill), '技は config.skills にある');
+  assert.equal(of(sk, 'fightStarted')[0].big, false);
+
+  const up = P.build('fight', 'upset', { seed: SEED });
+  assert.equal(up.draft, null);
+  const ur = of(up, 'fightResult')[0];
+  assert.equal(outcome(up), 'win', '勝った');
+  assert.ok(ur.comment && ur.comment.key === 'upset', '決着のあとの一言が番狂わせ（E45）');
+  assert.ok(of(up, 'fightStarted')[0].card.odds.tenths <= C.commentary.upsetWinAtMost, '下馬評で不利');
+
+  const lo = P.build('fight', 'gauges-low', { seed: SEED });
+  assert.equal(lo.draft, null);
+  const lr = of(lo, 'fightRound');
+  const last = lr[lr.length - 1];
+  assert.ok(lr.length >= 10, '10R 以上');
+  assert.ok(last.own.hp <= 30 && last.own.stamina < C.fight.bout.gassedBelow, '自分の体力とスタミナが減っている');
+  assert.ok(last.opponent.stamina < C.fight.bout.gassedBelow, '相手のスタミナも減っている');
 });

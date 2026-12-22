@@ -1,7 +1,7 @@
 'use strict';
 // 押しっぱなし（T-404。docs/api.md 9節「押しっぱなし」「待ち時間」。PO の決定 D-100 (4)・D-107・D-108・D-114）。
 // src/ui/timing.js と game.js を node で読み、画面の外から確かめる（画面の中の動きは e2e の【動き】(1)〜(5) が確かめる）：
-// - Dopa.ui.timing.wait(name, { hold: true }) は、HOLD_SCENES（practice・fight と、同じ道の演出 reels・zone・round・ko・belt・defended・stakes〔T-514〕）
+// - Dopa.ui.timing.wait(name, { hold: true }) は、HOLD_SCENES（practice・fight と、同じ道の演出 reels・zone・round・ko・belt・defended・stakes〔T-514〕・card・skill〔T-610〕）
 //   にだけ HOLD_RATE 0.5 をかける。gymrank は半分にしない。hold がない・偽なら今と同じ値。倍率（setScale）にも重ねてかける
 // - Dopa.ui.timing.after(name, fn, opts) は wait(name, opts) の長さを待つ
 // - Dopa.ui.game.grip(ev, node, on)：on が真なら holding() が真。その押しの pointerup・pointercancel（window でも、押した node でも）、
@@ -87,8 +87,9 @@ test('T-404：wait の hold は HOLD_SCENES にだけ HOLD_RATE（0.5）をか�
   const t = Dopa.ui.timing;
   assert.equal(t.HOLD_RATE, 0.5);
   const names = t.holdNames();
-  // T-514 で大一番の予告の段 stakes を足した（D-140 (6)：押しっぱなしでは半分の長さで見せて流す）
-  assert.deepEqual([...names].sort(), ['belt', 'defended', 'fight', 'ko', 'practice', 'reels', 'round', 'stakes', 'zone']);
+  // T-514 で大一番の予告の段 stakes を足した（D-140 (6)：押しっぱなしでは半分の長さで見せて流す）。
+  // T-610 で対戦カードの段 card と必殺技のカットイン skill を足した（同じ試合の道の演出）
+  assert.deepEqual([...names].sort(), ['belt', 'card', 'defended', 'fight', 'ko', 'practice', 'reels', 'round', 'skill', 'stakes', 'zone']);
   for (const name of names) assert.ok(t.names().includes(name), name + ' が timing の場面にない');
   for (const k of [1, 2, 0.25, 0]) {
     t.setScale(k);
