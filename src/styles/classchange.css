@@ -103,3 +103,23 @@
 @media (max-width: 340px) {
   .cc { padding-left: 10px; padding-right: 10px; }
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-515b の縦の配り。D-138 (e)）：見出しの下に目標の1行（.nt-goal）。要素の間と階級のカードの
+   上下の余白・カードの間を高さの割合（vh）で広げる。高さ 800 以上で余白をもう少し広げ、字を大きくするのは高さ 800 以上で幅 350 以上のときだけ */
+@media (min-height: 700px) {
+  .cc { gap: 1vh; }
+  .cc .nt-goal { margin-top: 0; }
+  .cc-list { gap: 1vh; }
+}
+@media (min-height: 800px) {
+  .cc-list { gap: 1.4vh; margin-bottom: 1.5vh; }
+  .cc-list .wc-card { padding-top: 1.8vh; padding-bottom: 1.8vh; }
+}
+@media (min-height: 800px) and (min-width: 350px) {
+  .cc-reason { padding: 10px 12px; font-size: var(--fs-body); }
+  .cc-fact-name { font-size: var(--fs-body); }
+  .cc-fact-value { font-size: 18px; }
+  .cc-list .wc-card { row-gap: 4px; }
+  .cc-list .wc-label { font-size: 18px; }
+  .cc-list .wc-penalty { font-size: var(--fs-body); }
+}

@@ -141,3 +141,29 @@
   .tr-card { padding-left: 10px; padding-right: 10px; }
   .tr-stars { column-gap: 10px; }
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-515b の縦の配り。D-138 (e)）：要素の間とカードの上下の余白を高さの割合（vh）で広げる。
+   高さ 800 以上で余白をもう少し広げ、字を大きくするのは高さ 800 以上で幅 350 以上のときだけ（幅320・高さ700 でも1画面に収める） */
+@media (min-height: 700px) {
+  .nt-transfer .nt-body { gap: 2vh; }
+  .tr-card { gap: 1vh; padding: 2vh 12px; }
+  .nt-transfer .nt-fact { padding: 1vh 2px; }
+}
+@media (min-height: 800px) {
+  .tr-card { padding: 2.6vh 14px; }
+  .nt-transfer .nt-fact { padding: 1.3vh 2px; }
+}
+@media (min-height: 800px) and (min-width: 350px) {
+  .tr-reason { font-size: var(--fs-body); }
+  .tr-name { font-size: 22px; }
+  .tr-kind { font-size: var(--fs-body); line-height: 26px; }
+  .tr-note { font-size: var(--fs-body); line-height: 1.45; }
+  .nt-transfer .nt-fact-name { font-size: var(--fs-body); }
+  .nt-transfer .nt-fact-value { font-size: 18px; }
+}
+/* ★4項目の字は幅 385 以上だけ大きくする（幅360・375 では1行の4列に入らない） */
+@media (min-height: 800px) and (min-width: 385px) {
+  .tr-star-name { font-size: var(--fs-body); }
+  .tr-star-value { font-size: 19px; }
+  .tr-star-word { font-size: var(--fs-body); }
+}

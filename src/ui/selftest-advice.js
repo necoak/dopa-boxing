@@ -78,6 +78,28 @@
     return { ok: true, detail: (chance ? text(chance) : text(ctx.root.querySelector('[data-accept-ending]'))) + '・' + text(ref) + '・' + (leaves ? text(leaves) : text(trust)) };
   }, { screen: 'advice' });
 
+  // ピンチの強調（T-515b。D-138 (c)）：高さ 700 以上では、勧める理由の行と、断ったときの影響の行（断った回数・断ったときの練習・
+  // 次に断ると）が地の色を持つ（練習の帯の赤と同じ系統）。それより低い画面では地の色がない（見た目を変えない）。
+  // 「断っても ジムは離れない」は強調しない
+  ui.registerSelfTest('引退勧告：高さ700以上だけ、勧める理由と断ったときの影響をピンチの見た目に（T-515b）', function (ctx) {
+    const tall = window.innerHeight >= ui.verticalGapFrom;
+    const painted = (node) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(node).backgroundColor);
+    const rows = Array.from(ctx.root.querySelectorAll('[data-reason]'));
+    for (const key of ['data-refusals', 'data-trust-rate', 'data-leaves="yes"', 'data-leaves="no"']) {
+      const v = ctx.root.querySelector('[' + key + ']');
+      if (!v) continue;
+      const row = v.closest('.nt-fact');
+      if (row.classList.contains('ad-fact-refuse') !== (key !== 'data-leaves="no"')) return key + ' の行の強調の印が違います';
+      rows.push(row);
+    }
+    if (!rows.length) return '理由と影響の行がありません';
+    for (const row of rows) {
+      const want = tall && !row.querySelector('[data-leaves="no"]');
+      if (painted(row) !== want) return text(row).slice(0, 12) + ' の地の色が' + (want ? 'ありません' : 'あります') + '（高さ ' + window.innerHeight + '）';
+    }
+    return { ok: true, detail: tall ? '強調 ' + rows.length + '行' : '高さ 700 未満で強調しない' };
+  }, { screen: 'advice' });
+
   // ボタン：「断って続ける」（answer no）が主ボタンでいちばん下（今回断るとジムを離れるときは「断ってジムを離れる」）、
   // 「引退する」（answer yes）は2回押しで上の段
   ui.registerSelfTest('引退勧告：断るが主ボタンでいちばん下、引退するは上の段で2回押し', function (ctx) {

@@ -742,6 +742,11 @@
     injury: 0.2,
     gymrank: 0.2,
     honor: 0.2,
+    // T-515b（D-140 (5)。知らせの画面の残りと階級の変更）
+    transfer: 0.2,
+    advice: 0.2,
+    titlechoice: 0.2,
+    classchange: 0.2,
   };
   // 縦の空きの検査から外す、演出の途中の見本（'画面:見本' の名前で並べる。D-141）。
   // どれも演出の途中で、決まり（fight:rounds は T-402・D-109、promote:rise は T-409、protest:reveal と gymrank:announce は

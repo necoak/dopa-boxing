@@ -318,10 +318,13 @@
 @media (min-height: 700px) {
   .nt-goal { display: flex; margin-top: 10px; }
   /* 中身の要素の間を高さに合わせて広げる（T-515a）：中身の欄を残りの高さいっぱいにして、要素の上・間・下に同じだけ空ける。
-     当てるのは T-515a の知らせの画面だけ（ほかの知らせの画面の見た目は変えない。節目のまとめの件数が多いとき〔.ms-many〕は今のまま） */
+     当てるのは T-515a・T-515b の知らせの画面だけ（ほかの知らせの画面の見た目は変えない。節目のまとめの件数が多いとき〔.ms-many〕は今のまま） */
   .nt-protest .nt-body,
   .nt-injury .nt-body,
   .nt-honor .nt-body,
+  .nt-transfer .nt-body,
+  .nt-advice .nt-body,
+  .nt-titlechoice .nt-body,
   .nt-milestone:not(.ms-many) .nt-body { flex: 1 0 auto; justify-content: space-evenly; margin: 0; }
 }
 

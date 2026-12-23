@@ -24,6 +24,9 @@
 //
 // 言葉と数は view と config から取る（D-059・D-071。せりふの文のほかに言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 内部の点数（試合力・評価）と「ライン」は出さない（K9）。
+// 【T-515b】縦の配り（高さ 700 以上。D-138 (e)(c)）：選手の1行の下に目標の1行（parts.noticeGoal。断ると引退になる勧告では出さない）、
+//   吹き出しと項目の表を大きくし、勧める理由と断ったときの影響の行（ad-fact-refuse）をピンチの見た目（練習の帯の赤と同じ系統）で
+//   強調する。要素の間を高さに合わせて広げる（src/styles/advice.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
@@ -125,8 +128,9 @@
     const endingText = ending ? ending.label + '（' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）' : '';
 
     // 項目の表
-    const fact = (name, value, attrs) =>
-      el('div', { class: 'nt-fact' }, [label(name, { class: 'nt-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'nt-fact-value', 'data-nowrap': '', text: value }, attrs || {}))]);
+    // row：行に足すクラス（断ったときの影響の行は ad-fact-refuse。高さ 700 以上でピンチの見た目。T-515b）
+    const fact = (name, value, attrs, row) =>
+      el('div', { class: 'nt-fact' + (row ? ' ' + row : '') }, [label(name, { class: 'nt-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'nt-fact-value', 'data-nowrap': '', text: value }, attrs || {}))]);
     const facts = [];
     if (champion) {
       facts.push(fact('受けたら', endingText, { 'data-accept-ending': (ending && ending.key) || '', 'data-saved': ending && ending.saved ? 'yes' : 'no' }));
@@ -139,14 +143,14 @@
       fact('断った回数', champion ? c.refusals + '回' : c.refusals + '回／' + max + '回まで', {
         'data-refusals': String(c.refusals),
         'data-max-refusals': champion ? '' : String(max),
-      })
+      }, 'ad-fact-refuse')
     );
     if (c.leavesIfRefused) {
-      facts.push(fact('次に断ると', 'ジムを離れて引退', { class: 'nt-fact-value ad-leaves', 'data-leaves': 'yes' }));
+      facts.push(fact('次に断ると', 'ジムを離れて引退', { class: 'nt-fact-value ad-leaves', 'data-leaves': 'yes' }, 'ad-fact-refuse'));
     } else {
       const now = typeof c.trustRate === 'number' ? c.trustRate : 1;
       const value = now < 1 ? times(now) + ' → ' + times(c.trustRateIfRefused) : times(c.trustRateIfRefused);
-      facts.push(fact('断ったときの練習', value, { 'data-trust-rate': String(c.trustRateIfRefused), 'data-trust-now': String(now) }));
+      facts.push(fact('断ったときの練習', value, { 'data-trust-rate': String(c.trustRateIfRefused), 'data-trust-now': String(now) }, 'ad-fact-refuse'));
       if (champion) facts.push(fact('断っても', 'ジムは離れない', { 'data-leaves': 'no' }));
     }
 
@@ -181,6 +185,9 @@
       title: '引退勧告',
       tone: champion ? 'champion' : c.hopeless ? 'hopeless' : '',
       lead: lead,
+      // 目標の1行（T-515b。高さ 700 以上だけ見せる）。断ると引退になる勧告（leavesIfRefused）では出さない。
+      // 挑戦の声の確率は出さない（この画面は「続けた場合の見込み」を1割刻みで出すので、2つの数を並べない）
+      goal: c.leavesIfRefused ? null : ui.parts.noticeGoal(view.goal, config, { noChance: true }),
       body: body,
       upper: upper,
       primaryText: c.leavesIfRefused ? '断ってジムを離れる' : '断って続ける',
@@ -190,6 +197,7 @@
     n.wrap.setAttribute('data-advice-form', champion ? 'champion' : c.leavesIfRefused ? 'last' : c.hopeless ? 'hopeless' : 'normal');
     n.primary.addEventListener('click', () => go(refuse));
     root.appendChild(n.wrap);
+    ui.parts.watchLadder(n.wrap); // 目標の欄の道のり（T-515b）
   }
 
   ui.addScreen('advice', {

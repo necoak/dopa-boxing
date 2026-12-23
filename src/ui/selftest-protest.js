@@ -14,13 +14,16 @@
 
   const dataOf = () => ui.phaseData('proTest', true);
 
-  // ---- 知らせの画面の目標の1行（T-515a。D-138 (e)。parts.noticeGoal）。T-515a の5画面に同じ項目を置く（ここにまとめて書く）----
+  // ---- 知らせの画面の目標の1行（T-515a・T-515b。D-138 (e)。parts.noticeGoal）。T-515a の5画面と T-515b の4画面に同じ項目を置く
+  // （ここにまとめて書く。項目の名前は T-515a の5画面と T-515b の4画面で分ける）----
   // 目標の欄（data-notice-goal）は高さ 700 以上だけ見え、それより低い画面では見えない（見た目を変えない）。引退に向かう画面
-  // （勇退・ドクターストップ・3回目の不合格）には置かない。見えるときは目標の言い方（data-goal）が空でない
-  ['protest', 'milestone', 'injury', 'gymrank', 'honor'].forEach((screen) => {
-    ui.registerSelfTest('知らせ：目標の1行は高さ700以上だけ、引退に向かう画面には出さない（T-515a）', function (ctx) {
+  // （勇退・ドクターストップ・3回目の不合格・断ると引退になる勧告〔advice の last の形〕）には置かない。見えるときは目標の言い方
+  // （data-goal）が空でない
+  const goalScreens = { protest: 'a', milestone: 'a', injury: 'a', gymrank: 'a', honor: 'a', transfer: 'b', advice: 'b', titlechoice: 'b', classchange: 'b' };
+  Object.keys(goalScreens).forEach((screen) => {
+    ui.registerSelfTest('知らせ：目標の1行は高さ700以上だけ、引退に向かう画面には出さない（T-515' + goalScreens[screen] + '）', function (ctx) {
       const g = ctx.root.querySelector('[data-notice-goal]');
-      if (screen === 'honor' || ctx.root.querySelector('[data-injury-form="stop"], [data-protest-form="last"]')) {
+      if (screen === 'honor' || ctx.root.querySelector('[data-injury-form="stop"], [data-protest-form="last"], [data-advice-form="last"]')) {
         return g ? '引退に向かう画面に目標の欄があります' : { ok: true, detail: '引退に向かう画面で出さない' };
       }
       if (!g) return { ok: true, detail: '目標なし（view.goal が null）' };

@@ -16,6 +16,8 @@
 //   かけない。画面がもう入れ替わっていたら何もしない。rejected が返ったら（画面は変わらない）止めを外す（injury の「次へ」と同じ形）
 //
 // 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
+// 【T-515b】縦の配り（高さ 700 以上。D-138 (e)）：選手の1行の下に目標の1行（parts.noticeGoal）、ジムのカードと項目の表を大きくし、
+//   要素の間を高さに合わせて広げる（src/styles/transfer.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
@@ -128,6 +130,8 @@
       name: 'transfer',
       title: '移籍の話',
       lead: lead,
+      // 目標の1行（T-515b。高さ 700 以上だけ見せる。どちらを選んでも目標は同じ）
+      goal: ui.parts.noticeGoal(view.goal, config),
       body: body,
       upper: upper,
       primaryText: '断って残る',
@@ -136,6 +140,7 @@
     wrap = n.wrap;
     n.primary.addEventListener('click', () => answer(stay));
     root.appendChild(n.wrap);
+    ui.parts.watchLadder(n.wrap); // 目標の欄の道のり（T-515b）
   }
 
   ui.addScreen('transfer', {

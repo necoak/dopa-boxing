@@ -418,7 +418,8 @@
 .hw-back:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 /* 幅320前後：余白を詰める */
-@media (max-width: 340px) {
+/* 幅341〜349 で高さ 700 以上（344×750・344×882 など。K6 の大きさ。D-166 (2)）も同じに詰める（e2e の4つの大きさには当たらない） */
+@media (max-width: 340px), (max-width: 349px) and (min-height: 700px) {
   .howto { padding-left: 10px; padding-right: 10px; }
   .hw-sec { padding-left: 8px; padding-right: 8px; }
   .hw-table { column-gap: 6px; }

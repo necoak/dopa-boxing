@@ -24,6 +24,9 @@
 //
 // 言葉と数は view と config から取る（D-059・D-071。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 内部の点数（試合力・評価）と「ライン」は出さない（K9）。
+// 【T-515b】縦の配り（高さ 700 以上。D-138 (e)(c)）：選手の1行の下に目標の1行（parts.noticeGoal）、王座の札と2つの目安を大きくし、
+//   要素の間を高さに合わせて広げる。view.danger に defenseHard があれば、次の防衛戦の箱をピンチの見た目にしてピンチの言葉を添える
+//   （src/styles/titlechoice.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
@@ -78,14 +81,16 @@
       return el('span', { class: 'tc-odd-rate' }, [label(config.fight.cardLabels.odds, { class: 'tc-odd-rate-name', 'data-nowrap': '' }), chip]);
     };
     const defenseKind = findKey(config.fight.kinds, 'defense');
+    // 防衛が苦しい（view.danger の defenseHard。T-515b。D-138 (c)）：次の防衛戦の箱をピンチの見た目にし、ピンチの言葉を添える
+    // （どちらも高さ 700 以上だけ。src/styles/titlechoice.css）
+    const hard = ((view.danger && view.danger.items) || []).filter((x) => x.key === 'defenseHard')[0];
     const odds = el('div', { class: 'tc-odds' + (moveUp ? '' : ' tc-odds-single'), 'data-odds-list': '' });
     if (defend) {
       odds.appendChild(
-        el('div', { class: 'tc-odd tc-odd-defend', 'data-odds': 'defend' }, [
+        el('div', Object.assign({ class: 'tc-odd tc-odd-defend' + (hard ? ' tc-odd-hard' : ''), 'data-odds': 'defend' }, hard ? { 'data-danger': hard.key } : {}), [
           label('次の' + ((defenseKind && defenseKind.label) || ''), { class: 'tc-odd-head', 'data-nowrap': '' }),
           el('span', { class: 'tc-odd-sub', 'data-opponent-role': '', 'data-nowrap': '', text: (defenseKind && defenseKind.opponentLabel) || '' }),
-          oddsBlock(defend),
-        ])
+        ].concat(hard ? [ui.parts.phrases(hard.label || '', { class: 'tc-odd-danger', 'data-danger-label': '' })] : [], [oddsBlock(defend)]))
       );
     }
     if (moveUp) {
@@ -153,14 +158,18 @@
       name: 'titlechoice',
       title: '王者の選択',
       lead: lead,
+      // 目標の1行（T-515b。高さ 700 以上だけ見せる）
+      goal: ui.parts.noticeGoal(view.goal, config),
       body: body,
       upper: upper,
       primaryText: (defend && defend.label) || '',
       primaryAction: 'defend',
     });
     wrap = n.wrap;
+    if (hard) n.wrap.classList.add('tc-is-hard');
     n.primary.addEventListener('click', () => go(defend && actionOf('defend')));
     root.appendChild(n.wrap);
+    ui.parts.watchLadder(n.wrap); // 目標の欄の道のり（T-515b）
 
     // 見本の「1回押したところ」（titlechoice:confirm）
     const armed = data.draft && data.draft.armed;

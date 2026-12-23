@@ -11,6 +11,8 @@
 //
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 // 出す値は view と config から取る。残りの回数は view.career.classChangesLeft（T-221。D-059）。
+// 【T-515b】縦の配り（高さ 700 以上。D-138 (e)）：見出しの下に目標の1行（parts.noticeGoal）、階級のカードを大きくし、
+//   要素の間を高さに合わせて広げる（src/styles/classchange.css）
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -89,7 +91,11 @@
       if (cancel) game.act(data, cancel);
     });
 
-    root.appendChild(el('div', { class: 'cc' + (vacate ? ' cc-is-vacate' : '') }, [head, reason, facts, list, keep]));
+    // 目標の1行（T-515b。見出しの下。高さ 700 以上だけ見せる。見た目は src/styles/parts.css の .nt-goal）
+    const goal = ui.parts.noticeGoal(view.goal, config);
+    const wrap = el('div', { class: 'cc' + (vacate ? ' cc-is-vacate' : '') }, [head].concat(goal ? [goal] : [], [reason, facts, list, keep]));
+    root.appendChild(wrap);
+    ui.parts.watchLadder(wrap); // 目標の欄の道のり（T-515b）
   }
 
   ui.addScreen('classchange', {

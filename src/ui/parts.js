@@ -360,9 +360,9 @@
 
   // 知らせの画面の目標の1行（T-515a。D-138 (e)）：選手の1行の下に view.goal の目標と距離と道のり（昇格の画面の「次の目標」と同じ形）。
   // 欄ごと高さ 700 以上だけ見せる（CSS。src/styles/parts.css の .nt-goal）。引退に向かう画面は画面の側で渡さない。目印 data-notice-goal。
-  // 画面に入れたあと watchLadder で道のりの幅を測る
-  function noticeGoal(goal, config) {
-    const g = goalPanel(goal, config, { tag: '次の目標', ladder: true, class: 'nt-goal' });
+  // 画面に入れたあと watchLadder で道のりの幅を測る。opts は goalPanel にそのまま渡す（noChance など。T-515b）
+  function noticeGoal(goal, config, opts) {
+    const g = goalPanel(goal, config, Object.assign({ tag: '次の目標', ladder: true, class: 'nt-goal' }, opts));
     if (g) g.setAttribute('data-notice-goal', '');
     return g;
   }

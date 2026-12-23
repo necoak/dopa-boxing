@@ -27,6 +27,21 @@
     return '';
   }
 
+  // 防衛が苦しい（T-515b。view.danger の defenseHard）：あれば次の防衛戦の箱に data-danger とピンチの言葉（高さ 700 以上だけ見える）。
+  // なければどちらもない
+  ui.registerSelfTest('王者の選択：防衛が苦しいときだけ、次の防衛戦の箱をピンチの見た目に（T-515b）', function (ctx) {
+    const data = dataOf();
+    if (!data) return '画面の状態が読めません';
+    const hard = ((data.view.danger && data.view.danger.items) || []).filter((x) => x.key === 'defenseHard')[0];
+    const box = ctx.root.querySelector('[data-odds="defend"]');
+    const word = ctx.root.querySelector('[data-danger-label]');
+    if (!hard) return box && box.hasAttribute('data-danger') || word ? 'view.danger に defenseHard がないのにピンチの印があります' : { ok: true, detail: 'defenseHard なし' };
+    if (!box || box.getAttribute('data-danger') !== 'defenseHard' || !word || text(word) !== hard.label) return '次の防衛戦の箱にピンチの印か言葉がありません';
+    const tall = window.innerHeight >= ui.verticalGapFrom;
+    if (ui.isShown(word) !== tall) return '高さ ' + window.innerHeight + ' でピンチの言葉が' + (tall ? '見えていません' : '見えています');
+    return { ok: true, detail: hard.label };
+  }, { screen: 'titlechoice' });
+
   // ボタン：view.choices にある選択肢だけ。「防衛戦に出る」が主ボタンでいちばん下、返上して上へと勇退は2回押し、
   // 階級を変えるは1回押し。上の段のボタンは主ボタンより上
   ui.registerSelfTest('王者の選択：ボタンが view.choices のとおり（防衛が主ボタン、返上と勇退は2回押し、階級を変えるは1回押し）', function (ctx) {

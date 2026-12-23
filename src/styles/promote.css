@@ -128,6 +128,13 @@
   .nt-promote .nt-fact-name { font-size: var(--fs-body); }
   .nt-promote .nt-fact-value { font-size: 18px; }
 }
+/* 高さ 900 以上（430×932・412×915）：札の上下の余白と要素の間をもう少し広げる（T-515b。上と下の空きを上限20% より下に。
+   390×844 など高さ 900 未満の見た目は変えない） */
+@media (min-height: 900px) {
+  .nt-promote .nt-body { gap: 24px; }
+  .pm-badge { padding-top: 34px; padding-bottom: 32px; }
+  .pm-badge-big { padding-top: 42px; padding-bottom: 40px; }
+}
 @media (min-height: 700px) and (max-width: 340px) {
   .pm-main { font-size: 34px; }
   .pm-badge-challenge .pm-main { font-size: 28px; }

@@ -137,3 +137,32 @@
   color: var(--lose);
   font-weight: 700;
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-515b の縦の配り。D-138 (e)(c)）：要素の間（高さ 800 以上は吹き出しの上下の余白も）を高さの割合（vh）で広げる。
+   勧める理由と断ったときの影響の行（.ad-fact-refuse）は、ピンチの見た目（練習の帯の赤 .pr-band-pinch と同じ系統）で強調する。
+   高さ 800 以上で余白をもう少し広げ、字を大きくするのは高さ 800 以上で幅 350 以上のときだけ（幅320・高さ700 でも1画面に収める） */
+@media (min-height: 700px) {
+  .nt-advice .nt-body { gap: 2vh; }
+  .ad-reason { padding: 3px 8px; border-left: 4px solid var(--red); border-radius: 8px; background: #fdeef1; }
+  .ad-reason-tag { background: var(--red); }
+  .ad-reason-text { color: #a8243c; font-weight: 800; }
+  .ad-facts .nt-fact { padding-left: 8px; padding-right: 8px; }
+  .ad-facts .ad-fact-refuse { border-left: 4px solid var(--red); background: #fdeef1; }
+  .ad-fact-refuse .nt-fact-name,
+  .ad-fact-refuse .nt-fact-value { color: #a8243c; }
+}
+@media (min-height: 800px) {
+  .ad-bubble { gap: 4px; padding: 1.8vh 12px; }
+  .ad-reasons { gap: 4px; }
+  .ad-reason { padding: 5px 8px; }
+  .ad-facts .nt-fact { padding-top: 1.1vh; padding-bottom: 1.1vh; }
+}
+@media (min-height: 800px) and (min-width: 350px) {
+  .ad-who { font-size: var(--fs-body); }
+  .ad-gym { font-size: var(--fs-label); }
+  .ad-line,
+  .ad-hopeless { font-size: 17px; }
+  .ad-reason-text { font-size: var(--fs-body); }
+  .nt-advice .nt-fact-name { font-size: var(--fs-body); }
+  .nt-advice .nt-fact-value { font-size: 18px; }
+}
