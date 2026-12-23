@@ -6,21 +6,11 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
-
-  function dataOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'titleChoice' ? data : null;
-  }
+  const dataOf = () => ui.phaseData('titleChoice');
 
   // 下馬評の札（T-611。E46 の odds）：data-chance が E1 の chance、比・言葉が odds の text・label、色が odds.key、strength が odds.label。
   // 戻すのは食い違いの理由（合っていれば ''）
@@ -43,8 +33,8 @@
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
     const keys = data.view.choices.map((c) => c.key);
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     const p = primary[0];
     if (p.getAttribute('data-action') !== 'defend' || text(p) !== findKey(data.view.choices, 'defend').label) return '主ボタンが「' + text(p) + '」';
     const want = { moveUp: ['move-up', true], changeClass: ['change-class', false], retire: ['retire', true] };
@@ -63,11 +53,8 @@
       shown.push(text(b));
     }
     if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
-    for (const n of ctx.root.querySelectorAll('#app *')) {
-      if (p.contains(n) || n.contains(p)) continue;
-      const r = n.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が主ボタンより下にあります';
-    }
+    const below = ui.belowProblem(ctx.root, p, '主ボタン');
+    if (below) return below;
     return { ok: true, detail: '主ボタン「' + text(p) + '」・上の段「' + shown.join('」「') + '」' };
   }, { screen: 'titlechoice' });
 
@@ -140,4 +127,4 @@
     if (!note || !note.hasAttribute('data-armed-text') || text(note).indexOf('もう一度押すと') !== 0) return '注意の文が構えた形に替わっていません';
     return { ok: true, detail: text(armed[0]) + '：' + text(note) };
   }, { screen: 'titlechoice' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

@@ -68,6 +68,80 @@
     return isFinite(v) && v > 0 ? v : null;
   }
 
+  // ---- 画面ごとの自己テスト（src/ui/selftest-*.js）が使う小さな道具 ----
+  // 前は同じものを各ファイルに写していた（T-614c で1か所にまとめた。中身は前のまま）。
+  // selftest-*.js は src/ui/order.json でこのファイルより後に読むので、読み込みのときに取り出してよい
+
+  // 要素の文字（空白を1つにまとめ、前後を落とす）。要素がなければ空
+  ui.textOf = function (node) {
+    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  };
+
+  // 配列（なければ空）から key の一致する最初の1つ。なければ null
+  ui.findKey = function (list, key) {
+    for (const x of list || []) if (x.key === key) return x;
+    return null;
+  };
+
+  // 知らせの画面（.nt）の演出の段（data-fx）の共通の確かめ（T-409。F1・F3。milestone の継承の瞬間と同じ見方。
+  // honor・injury・promote・protest が使う）：draft.fx のない見本と既定の状態には data-fx・data-fx-live・style がない。
+  // 進行が描いた画面は data-fx が段の名前か、ない。draft.fx の見本は data-fx が段の名前のまま立ち、動いていない
+  // （data-fx-live がない）。終わりの結果は { done: 結果 }、draft.fx の見本で続きを見るときは { wrap }
+  ui.ntFxStage = function (ctx, data, name) {
+    var wrap = ctx.root.querySelector('.nt');
+    if (!wrap) return { done: '画面の入れ物がありません' };
+    var fx = data.draft && data.draft.fx;
+    var stage = wrap.getAttribute('data-fx');
+    if (!fx) {
+      if (ui.game.live(data)) {
+        if (stage !== null && stage !== name) return { done: 'data-fx が知らない段 ' + stage };
+        return { done: { ok: true, detail: '進行が描いた画面（段 ' + (stage || 'なし') + '）' } };
+      }
+      if (stage !== null) return { done: 'draft.fx のない見本に data-fx="' + stage + '" があります' };
+      if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('style')) return { done: 'draft.fx のない見本が動いています' };
+      if (ctx.root.querySelector('[data-fx-scene], [data-fx-pending]')) return { done: 'draft.fx のない見本に演出の要素があります' };
+      return { done: { ok: true, detail: '演出なし' } };
+    }
+    if (fx.stage !== name) return { done: '知らない段 ' + fx.stage };
+    if (stage !== name) return { done: 'data-fx が ' + stage + '（draft.fx.stage は ' + name + '）' };
+    if (wrap.hasAttribute('data-fx-live')) return { done: '見本なのに動いています' };
+    return { wrap: wrap };
+  };
+
+  // 進行の data（ui.game.current()）。局面（view.phase）が phase のときだけ。current が真なら view.current もあるときだけ。ほかは null
+  ui.phaseData = function (phase, current) {
+    var data = ui.game.current();
+    return data && data.view && data.view.phase === phase && (!current || data.view.current) ? data : null;
+  };
+
+  // 主ボタン（data-primary）の並び。ちょうど1つでなければ「主ボタンが N個」の文字（自己テストの戻り値）
+  ui.primaryOne = function (root) {
+    var primary = root.querySelectorAll('[data-primary]');
+    return primary.length !== 1 ? '主ボタンが ' + primary.length + '個' : primary;
+  };
+
+  // 主ボタンなど（p）より下に何もないか：#app の中で p の祖先・子孫でない要素のうち、高さがあって下端が p の上端より下
+  // （誤差1px）のものを探し、最初の1つを「「文字」が○○より下にあります」の形で返す（what が ○○）。なければ空
+  ui.belowProblem = function (root, p, what) {
+    var top = p.getBoundingClientRect().top;
+    for (var n of root.querySelectorAll('#app *')) {
+      if (p.contains(n) || n.contains(p)) continue;
+      var r = n.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > top + 1) return '「' + ui.textOf(n).slice(0, 12) + '」が' + what + 'より下にあります';
+    }
+    return '';
+  };
+
+  // 見えているか（visibility と display、祖先も含めた opacity、大きさ）。要素がなければ false
+  ui.isShown = function (node) {
+    if (!node) return false;
+    var cs = getComputedStyle(node);
+    if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+    for (var n = node; n && n.nodeType === 1; n = n.parentElement) if (parseFloat(getComputedStyle(n).opacity) < 0.99) return false;
+    var r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+
   // ---- 全画面に共通の項目 ----
 
   ui.registerSelfTest('起動エラーなし', function () {
@@ -95,8 +169,8 @@
   // 値の抜けを探す道具（M6 の T-612。回5 でエンジンが鍵を消したとき、mode の「能力の上限 undefined」と seniors の「上限 +NaN%」が、
   // どの自己テストにも落ちずに画面に出ていた）：画面の文字（textContent）と、文字を持つ属性（aria-label・title・alt）に
   // undefined・NaN・null・Infinity・[object …] が出ていれば、その場所の並び（なければ空）。画面の言葉に英字のこれらの語はない。
-  // 全画面の共通の項目にはせず（共通の項目の並びは tests/static/guards.test.js〔qa の持ち場〕が決めている）、T-612 の画面
-  // （mode・created・seniors・howto）の自己テストが呼ぶ。全画面に広げるのは qa と相談（報告に書いた）
+  // M6 の回22b（D-161 (4)）で全画面に共通の項目にした（下の「値の抜けがない」）。前に T-612 の画面（mode・created・seniors・howto）が
+  // 同じ道具を呼んでいた画面ごとの項目は、共通の項目と同じものを見ていたので T-614c で消した
   var HOLE_WORDS = /\bundefined\b|\bNaN\b|\bnull\b|\bInfinity\b|\[object [A-Za-z]+\]/;
   ui.holeProblems = function (root) {
     var bad = [];

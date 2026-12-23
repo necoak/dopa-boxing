@@ -10,11 +10,8 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
-
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
+  const ui = Dopa.ui,
+    text = ui.textOf;
 
   function dataOf() {
     const data = ui.game.current();
@@ -355,15 +352,11 @@
 
   // 主ボタン「スピン」がいちばん下。スピンの前・あとのどちらでも1つ
   ui.registerSelfTest('練習：スピンが主ボタンでいちばん下', function (ctx) {
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     if (text(primary[0]) !== 'スピン' || primary[0].getAttribute('data-action') !== 'spin') return '主ボタンが「' + text(primary[0]) + '」';
-    const top = primary[0].getBoundingClientRect().top;
-    for (const n of ctx.root.querySelectorAll('#app *')) {
-      if (primary[0].contains(n) || n.contains(primary[0])) continue;
-      const r = n.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」がスピンより下にあります';
-    }
+    const below = ui.belowProblem(ctx.root, primary[0], 'スピン');
+    if (below) return below;
     return true;
   }, { screen: 'practice' });
 
@@ -1638,4 +1631,4 @@
     }
     return { ok: true, detail: out.length ? '小さくした: ' + out.join('・') : '小さくした字なし' };
   }, { screen: 'practice' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

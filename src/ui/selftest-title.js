@@ -4,7 +4,7 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui;
 
   function label(node) {
     return (node.textContent || '').replace(/\s+/g, ' ').trim();
@@ -78,4 +78,4 @@
     const want = 'ver ' + config.version;
     return label(node) === want || '版の表示が「' + label(node) + '」で、config からは「' + want + '」';
   }, { screen: 'title' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

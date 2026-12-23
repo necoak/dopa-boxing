@@ -8,16 +8,9 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
-
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
+  const ui = Dopa.ui,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
   function resultOf() {
     const data = ui.game.current();
@@ -276,4 +269,4 @@
     if (root.querySelector('[data-confirm]')) return '2回押しのボタンがあります';
     return { ok: true, detail: '主ボタンの下端 ' + Math.round(p.bottom) + ' / ' + window.innerHeight };
   }, { screen: 'result' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

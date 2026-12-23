@@ -8,16 +8,9 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
-
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
+  const ui = Dopa.ui,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
   function stateOf() {
     const st = ui.book && ui.book.current();
@@ -325,8 +318,8 @@
 
   // 主ボタン：「タイトルへ戻る」で、いちばん下（ほかのどのボタンより下）。通算の記録とカードの外にある
   ui.registerSelfTest('名鑑：主ボタン「タイトルへ戻る」がいちばん下', function (ctx) {
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     if (text(primary[0]) !== 'タイトルへ戻る' || primary[0].getAttribute('data-action') !== 'title') return '主ボタンが「' + text(primary[0]) + '」';
     if (primary[0].closest('.scroll')) return '主ボタンが動く箱の中にあります';
     const r = primary[0].getBoundingClientRect();
@@ -342,4 +335,4 @@
     const kind = ui.storage.kind();
     return kind !== 'local' ? { ok: true, detail: kind } : '?selftest なのに本物の保存を読み書きする設定です';
   }, { screen: 'book' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

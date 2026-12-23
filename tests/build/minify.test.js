@@ -114,7 +114,24 @@ same('< のあとの正規表現（</ を作らない）', 'var a = 1;\nvar r = 
 same('文字列とキーワードのあいだ', "var o = { a: 1 };\nvar r = 'a' in o;\nr", true);
 
 test('JS: 記号の前後の空白は消え、語と語のあいだの空白は1つ残る', () => {
-  assert.equal(m.minifyJs('const  a = b  +  c ( d , e ) ;\nif (a) { return  x ; }\n', 'sp.js'), 'const a=b+c(d,e);if(a){return x;}\n');
+  assert.equal(m.minifyJs('const  a = b  +  c ( d , e ) ;\nif (a) { return  x ; }\n', 'sp.js'), 'const a=b+c(d,e);if(a){return x}\n');
+});
+
+// ---- } の前の ; と、引数が名前1つのアロー関数のかっこ（T-614c）----
+
+same('} の前の ; を消しても同じ', 'function f(a) {\n  var r = [];\n  for (var i = 0; i < a; i++) { r.push(i); }\n  do { r.push(9); } while (false);\n  if (a) { r.push(a); } else { r.push(0); };\n  return r;\n}\nclass C { x = 1; m() { return this.x; }; }\n[f(2), new C().m()]', [[0, 1, 9, 2], 1]);
+same('return と break の直後の ; と }', 'function f() {\n  for (;;) { break; }\n  return;\n}\nfunction g() { return 2; }\n[f(), g()]', [null, 2]);
+same('(x) => は x=> にしても同じ', 'var f = (x) => x + 1;\nvar g = async ( y ) => y;\nvar h = [1, 2].map((v) => v * 2);\nvar k = (a, b) => a + b;\nvar z = () => 3;\nvar t = true ? (q) => q : 0;\n[f(1), typeof g, h, k(1, 2), z(), t(4)]', [2, 'function', [2, 4], 3, 3, 4]);
+same('かっこの中が名前1つでもアロー関数でなければ残す', 'var x = 2, y = (x) * 3, s = "(a) => b";\nvar f = (x /* c */) => x;\n[y, s, f(5)]', [6, '(a) => b', 5]);
+
+test('JS: } の前の ; は消え、空の文の ; を消して読めなくなったら checkJs が止める', () => {
+  assert.equal(m.minifyJs('function f() {\n  a();\n  return b;\n}\nif (c) { d(); }\n', 'semi.js'), 'function f(){a();return b}if(c){d()}\n');
+  const code = 'function f(a) {\n  if (a) ;\n}\n';
+  assert.throws(() => m.checkJs(code, m.minifyJs(code, 'empty.js'), 'empty.js'), (e) => e instanceof m.MinifyError);
+});
+
+test('JS: (x) => のかっこは外し、名前が2つ・既定値・コメント入り・ただのかっこは残す', () => {
+  assert.equal(m.minifyJs('a((x) => x, async (y) => y, (p, q) => p, (r = 1) => r, (s /* c */) => s, (t));\n', 'arrow.js'), 'a(x=>x,async y=>y,(p,q)=>p,(r=1)=>r,(s)=>s,(t));\n');
 });
 
 // ---- 改行のつなぎ（T-614b）。ASI が効く所の改行は残し、効かない所だけつなぐ ----
@@ -169,6 +186,28 @@ test('JS: return の直後の改行は残り、次の行の頭の } ではつな
   assert.equal(m.minifyJs('function f() {\n  return\n  1\n}\n', 'ret.js'), 'function f(){return\n1}\n');
 });
 
+// ---- 小数の頭の 0 と、} で終わる行と語で始まる行のつなぎ（T-614c）----
+
+same('小数の頭の 0 を消しても同じ', 'var t = true, a = 2;\nvar r = [0.5, -0.25, a - 0.5, t ? 0.5 : 1, [1, 2][0], 0, 0..toString(), 10.5, 0.5e1];\nfunction f() {\n  return 0.75;\n}\nr.push(f(), typeof 0.5);\nr', [0.5, -0.25, 1.5, 0.5, 1, 0, '0', 10.5, 5, 0.75, 'number']);
+same('} のあとの語の行（ブロックの終わり）はつないでも同じ', 'var r = [];\nif (r) {\n  r.push(1);\n}\nr.push(2);\nfor (var i = 0; i < 2; i++) {\n  r.push(i);\n}\nfunction g() {\n  return 3;\n}\nr.push(g());\nr', [1, 2, 0, 1, 3]);
+same('} のあとの語の行（式の終わり。ASI が効く）は残す', 'var o = {}\nvar f = function () { return 1; }\nvar p = { a: 1 }\no.x = p.a + f()\no', { x: 2 });
+
+test('JS: 小数の頭の 0 は消え、0 そのものと 0 の後ろの . と 10.5 は残る', () => {
+  assert.equal(m.minifyJs('var a = [0.5, 0, 0..x, 10.5, x[0].y];\nvar t = b ? 0.5 : 1;\nfunction f() { return 0.5; }\n', 'zero.js'), 'var a=[.5,0,0..x,10.5,x[0].y];var t=b? .5:1;function f(){return.5}\n');
+});
+
+test('JS: } で終わる行と語で始まる行は、つないで読めるときだけつなぐ', () => {
+  const code = 'if (a) {\n  b();\n}\nc();\nvar o = {}\nd();\nvar f = function () {}\ne();\nfunction g() {}\nh();\n';
+  const out = m.minifyJs(code, 'brace.js');
+  m.checkJs(code, out, 'brace.js');
+  assert.equal(out, 'if(a){b()}c();var o={}\nd();var f=function(){}\ne();function g(){}h();\n');
+});
+
+test('JS: テンプレートの本文の } と語のあいだの改行はつながない', () => {
+  const code = 'var t = `a}\nb`;\nt\n';
+  assert.equal(m.minifyJs(code, 'tpl.js'), 'var t=`a}\nb`;t\n');
+});
+
 // ---- CSS ----
 
 function css(name, input, expected) {
@@ -182,6 +221,9 @@ css('文字列の中は変えない', '.a::before { content: "a  /* b */  ;{ }";
 css('@media', '@media (max-width: 400px) and (min-height: 560px) {\n  .a { top: 0; }\n}\n', '@media (max-width:400px) and (min-height:560px){.a{top:0}}\n');
 css('calc の演算子の空白', '.a { width: calc(100% - 2 * 8px); height: calc(var(--h) + 4px); }\n', '.a{width:calc(100% - 2 * 8px);height:calc(var(--h) + 4px)}\n');
 css('a :hover の前の空白は残す', 'a :hover { color: red; }\na:hover, b > c { x: 1 }\n', 'a :hover{color:red}a:hover,b > c{x:1}\n');
+
+css('色の #aabbcc は #abc、値の小数の頭の 0 は消す（T-614c）', '.a { color: #ffffff; background: linear-gradient(#aabbcc, #123456); border: 1px solid #ffeedd; }\n.b { opacity: 0.5; margin: -0.25em 0 0.5em; transform: scale(0.9); width: 10.5px; top: 0; }\n', '.a{color:#fff;background:linear-gradient(#abc,#123456);border:1px solid #fed}.b{opacity:.5;margin:-.25em 0 .5em;transform:scale(.9);width:10.5px;top:0}\n');
+css('値でない所の # と 0. は変えない', '#ffffff { x: 1 }\n.a::after { content: "#ffffff 0.5"; }\n.c { color: #ffffffaa; }\n', '#ffffff{x:1}.a::after{content:"#ffffff 0.5"}.c{color:#ffffffaa}\n');
 
 test('CSS: 閉じていない文字列とコメントは MinifyError', () => {
   assert.throws(() => m.minifyCss('.a { content: "x; }\n', 'bad.css'), (e) => e instanceof m.MinifyError);

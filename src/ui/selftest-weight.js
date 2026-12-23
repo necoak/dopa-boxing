@@ -5,16 +5,10 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function viewOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'weightClass' ? data.view : null;
-  }
+  const viewOf = () => (ui.phaseData('weightClass') || {}).view || null;
 
   function cardsOf(root) {
     return Array.prototype.slice.call(root.querySelectorAll('[data-weight]'));
@@ -111,8 +105,8 @@
   ui.registerSelfTest('階級選択：主ボタンは適性のうち軽いほう、戻るは上の行', function (ctx) {
     const view = viewOf();
     if (!view) return '画面の状態が読めません';
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     const want = view.choices.filter((c) => c.fit)[0];
     if (!want || primary[0].getAttribute('data-weight') !== want.key) return '主ボタンが ' + primary[0].getAttribute('data-weight') + '（狙いは ' + (want && want.key) + '）';
     const back = ctx.root.querySelector('button[data-action="back"]');
@@ -142,4 +136,4 @@
     if (fit && (!primary || primary.getAttribute('data-weight') !== fit.key)) bad.push('主ボタンが適性の軽いほうではありません');
     return bad.length ? bad.join(' / ') : { ok: true, detail: want.length ? '印 ' + want.join(',') : '印なし（data.last なし）' };
   }, { screen: 'weight' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

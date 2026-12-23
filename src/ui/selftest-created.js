@@ -6,16 +6,9 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
-
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
+  const ui = Dopa.ui,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
   function viewOf() {
     const data = ui.game.current();
@@ -127,8 +120,8 @@
 
   // 「次へ」が主ボタンでいちばん下。「戻る」は上の行で主ボタンではない
   ui.registerSelfTest('抽選の結果：次へが主ボタンでいちばん下、戻るは上の行', function (ctx) {
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     if (text(primary[0]) !== '次へ') return '主ボタンが「' + text(primary[0]) + '」';
     const top = primary[0].getBoundingClientRect().top;
     const nodes = Array.prototype.slice.call(ctx.root.querySelectorAll('#app *'));
@@ -246,9 +239,4 @@
   function describe(n) {
     return n.tagName.toLowerCase() + (n.className && typeof n.className === 'string' ? '.' + n.className.split(/\s+/)[0] : '') + '「' + text(n).slice(0, 12) + '」';
   }
-
-  // 値の抜け（M6 の T-612）：画面の文字に undefined・NaN・null などが出ていない（道具は src/ui/selftest.js の ui.holeProblems）
-  ui.registerSelfTest('抽選の結果：値の抜け（undefined・NaN など）が文字に出ていない', function (ctx) {
-    return ui.holeResult(ctx.root);
-  }, { screen: 'created' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

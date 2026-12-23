@@ -5,16 +5,10 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function viewOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'classChange' ? data.view : null;
-  }
+  const viewOf = () => (ui.phaseData('classChange') || {}).view || null;
 
   // いまの階級に印があり、そのカードは押せない。ほかの階級は押せるボタンで、view.choices の順
   ui.registerSelfTest('階級の変更：いまの階級に印、ほかの階級だけが押せる', function (ctx) {
@@ -73,8 +67,8 @@
 
   // 「変えない」が主ボタンでいちばん下
   ui.registerSelfTest('階級の変更：変えないが主ボタンでいちばん下', function (ctx) {
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     if (text(primary[0]) !== '変えない' || primary[0].getAttribute('data-action') !== 'cancel') return '主ボタンが「' + text(primary[0]) + '」';
     const top = primary[0].getBoundingClientRect().top;
     const nodes = Array.prototype.slice.call(ctx.root.querySelectorAll('#app *'));
@@ -85,4 +79,4 @@
     }
     return true;
   }, { screen: 'classchange' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

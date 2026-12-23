@@ -7,11 +7,8 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
-
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
+  const ui = Dopa.ui,
+    text = ui.textOf;
 
   function eventOf(data, type) {
     for (const ev of data.events || []) if (ev.type === type) return ev;
@@ -386,15 +383,11 @@
   ui.registerSelfTest('試合：次へが主ボタンでいちばん下、止まるのは王座に挑む試合だけ', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     if (text(primary[0]) !== '次へ' || primary[0].getAttribute('data-action') !== 'next') return '主ボタンが「' + text(primary[0]) + '」';
-    const top = primary[0].getBoundingClientRect().top;
-    for (const n of ctx.root.querySelectorAll('#app *')) {
-      if (primary[0].contains(n) || n.contains(primary[0])) continue;
-      const r = n.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が次へより下にあります';
-    }
+    const below = ui.belowProblem(ctx.root, primary[0], '次へ');
+    if (below) return below;
     const stop = !!ctx.root.querySelector('[data-stop]');
     const challenge = isChallenge(eventOf(data, 'fightStarted'));
     if (stop !== challenge) return '止まる印が ' + stop + '（王座に挑む試合か: ' + challenge + '）';
@@ -1018,4 +1011,4 @@
     if (Math.abs(d - gap) > 0.5) return '幕の下の端から主ボタンまで ' + d.toFixed(1) + 'px（すき間は ' + gap + 'px）';
     return { ok: true, detail: '幕と主ボタンのあいだ ' + d.toFixed(1) + 'px' };
   }, { screen: 'fight' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

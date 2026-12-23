@@ -69,7 +69,8 @@ test('engine と ui は order.json の順に埋め込まれる', () => {
     const html = fs.readFileSync(file, 'utf8');
     let at = -1;
     for (const name of names) {
-      const found = html.indexOf(`/* ---- ${name} ---- */`);
+      // 塊の終わりの sourceURL で探す（縮小のときは見出しのコメントを付けない。T-614c）
+      const found = html.indexOf(`//# sourceURL=${name}\n</script>`);
       assert.ok(found >= 0, `${path.basename(file)} に ${name} が埋め込まれていない`);
       assert.ok(found > at, `${path.basename(file)} の ${name} の順が order.json と違う`);
       at = found;

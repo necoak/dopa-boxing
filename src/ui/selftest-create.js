@@ -6,11 +6,8 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
-
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
+  const ui = Dopa.ui,
+    text = ui.textOf;
 
   // 開いている見本の名前（<html data-preset>。見本でなければ null）
   function preset() {
@@ -68,8 +65,8 @@
 
   // 「決定」が主ボタンで、いちばん下。「戻る」は上の行で主ボタンではない
   ui.registerSelfTest('選手作成：決定が主ボタンでいちばん下、戻るは上の行', function (ctx) {
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     if (text(primary[0]) !== '決定') return '主ボタンが「' + text(primary[0]) + '」';
     const bottom = primary[0].getBoundingClientRect().top;
     const buttons = Array.prototype.slice.call(ctx.root.querySelectorAll('button, input'));
@@ -83,4 +80,4 @@
     if (back.getBoundingClientRect().bottom > input.getBoundingClientRect().top + 1) return '「戻る」が名前の入力欄より上にありません';
     return true;
   }, { screen: 'create' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

@@ -1,9 +1,12 @@
 // ドパ拳のビルドで使う「小さくする変換」（tools/build.mjs から呼ぶ。tests/build/minify.test.js で確かめる）。
 // Node.js の標準機能だけを使う。変換できないときは MinifyError を投げる（build.mjs がビルド失敗として止める）。
 //
-// - CSS: コメントを消し、空白をまとめ、{ } ; , の前後と : のあとの空白を消す。文字列の中は変えない
+// - CSS: コメントを消し、空白をまとめ、{ } ; , の前後と : のあとの空白を消す。文字列の中は変えない。
+//   値の色の #aabbcc を #abc に、値の小数の頭の 0 を消す（0.5 → .5。T-614c）
 // - JS: 行コメントとブロックコメントを消し、行頭の字下げと行末の空白、行の途中の要らない空白（記号の前後）を消す。
 //   改行は、自動セミコロン挿入の意味を変えない所だけつなぎ（joinAfter・joinBefore。T-614b）、空の行は消す。
+//   T-614c：} の前の ; を消す、引数が名前1つのアロー関数のかっこを外す（(x) => → x=>）、小数の頭の 0 を消す（0.5 → .5）、
+//   } で終わる行と語で始まる行は、つないでも構文として読めるときだけつなぐ（joinBraceBreaks）。
 //   行番号は src と合わなくなる（D-155。エラーの「ファイル名:行」は --no-minify のビルドで確かめる）。
 //   文字列・テンプレート文字列（本文の改行・字下げ・行末の空白も含む）・正規表現の中は変えない。
 //   checkJs で、変換後に構文として読めるかを確かめる
@@ -70,6 +73,25 @@ export function minifyCss(text, name = 'css') {
     flushSpace(c);
     // 区切りの最後の ; は } の前では要らない
     if (c === '}' && out[out.length - 1] === ';') out = out.slice(0, -1);
+    const last = out[out.length - 1];
+    const valueHead = last === ':' || last === ',' || last === '(' || last === ' ';
+    // 値の色の #aabbcc は #abc（同じ色。T-614c）。値の頭（: , ( 空白のあと）で、6桁のあとが16進の字でも語の字でもないときだけ
+    if (c === '#' && valueHead) {
+      const hex = /^#([0-9a-fA-F])\1([0-9a-fA-F])\2([0-9a-fA-F])\3(?![0-9a-zA-Z_-])/.exec(text.slice(i, i + 8));
+      if (hex) {
+        out += '#' + hex[1] + hex[2] + hex[3];
+        i += 7;
+        continue;
+      }
+    }
+    // 値の数の頭の 0（0.5 → .5。同じ値。T-614c）。値の頭か、値の頭のあとの符号（-0.5）のときだけ
+    if (c === '0' && text[i + 1] === '.' && /[0-9]/.test(text[i + 2] || '')) {
+      const sign = (last === '-' || last === '+') && /[:,( ]/.test(out[out.length - 2] || '');
+      if (valueHead || sign) {
+        i++;
+        continue;
+      }
+    }
     out += c;
     i++;
   }
@@ -79,6 +101,9 @@ export function minifyCss(text, name = 'css') {
 // JS の正規表現が始まりうる直前の記号と語（それ以外の / は割り算）
 const REGEX_AFTER_CHARS = new Set('(,=:[!&|?{};+-*%<>~^'.split(''));
 const REGEX_AFTER_WORDS = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'instanceof', 'yield', 'await']);
+// 引数が名前1つのアロー関数の頭「(x) =>」（かっこの中と => の前の空白も含む。中にコメントがあれば外さない）。
+// 1番目のかっこは名前。=> は含めない（あとの字はふつうに写す）
+const ARROW_ONE_PARAM = /^\(\s*([A-Za-z_$][\w$]*)\s*\)(?=\s*=>)/;
 const isIdentChar = (c) => /[A-Za-z0-9_$\u0080-￿]/.test(c);
 
 // 行の途中の空白（字と字のあいだ）を残す必要があるか。左の字 a と右の字 b で決める。
@@ -143,6 +168,8 @@ export function minifyJs(text, name = 'js') {
   let pendingSpace = false;
   // つながなかった改行。次の意味のある字を見て、つなぐか（joinBefore）を決める
   let pendingBreak = false;
+  // } で終わる行のあとの、語で始まる行への改行（lines の番号。その行のあとの改行）
+  const braceBreaks = [];
   // コードの改行（コメントの中の改行も同じ）。行が空なら何もしない（空の行を作らない）
   const newline = () => {
     if (line === '' || pendingBreak) return;
@@ -157,6 +184,8 @@ export function minifyJs(text, name = 'js') {
       pendingSpace = true;
       return;
     }
+    // } で終わる行と語で始まる行の改行は、あとで（joinBraceBreaks）つなげるか確かめる。行の番号を覚えておく
+    if (line[line.length - 1] === '}' && isIdentChar(b)) braceBreaks.push(lines.length);
     lines.push(line);
     line = '';
     pendingSpace = false;
@@ -312,14 +341,37 @@ export function minifyJs(text, name = 'js') {
       let j = i + 1;
       while (j < n && isIdentChar(text[j])) j++;
       const word = text.slice(i, j);
+      // 小数の頭の 0（0.5 → .5。同じ値で、構文木も同じ。T-614c）。0 のあとの . と数字は、次の字から写す
+      // （「a ? .5 : 1」の ? と . のあいだの空白は needSpace が残す）
+      if (word === '0' && text[j] === '.' && /[0-9]/.test(text[j + 1] || '')) {
+        i = j;
+        continue;
+      }
       put(word);
       prev = word[word.length - 1];
       prevWord = word;
       i = j;
       continue;
     }
+    if (c === '(') {
+      // 引数が名前1つのアロー関数のかっこ「(x) =>」は外す（「x=>」。T-614c）。同じ意味で、構文木も同じ
+      const arrow = ARROW_ONE_PARAM.exec(text.slice(i, i + 64));
+      if (arrow) {
+        put(arrow[1]);
+        prev = arrow[1][arrow[1].length - 1];
+        prevWord = arrow[1];
+        i += arrow[0].length;
+        continue;
+      }
+    }
     if (c === '{') braces++;
-    else if (c === '}') braces--;
+    else if (c === '}') {
+      braces--;
+      // } の前の ; は要らない（文の終わりは } でも決まる。T-614c）。行の最後の ; は記号の ; だけ
+      // （文字列・テンプレート・正規表現は引用符・` ・/ とフラグで終わる）。空の文（「if (a) ;}」）を消すと
+      // 構文として読めなくなり、checkJs が止める
+      if (line.endsWith(';')) line = line.slice(0, -1);
+    }
     put(c);
     prev = c;
     prevWord = '';
@@ -327,7 +379,48 @@ export function minifyJs(text, name = 'js') {
   }
   if (templateDepth.length > 0) fail(`${name}: テンプレート文字列の \${ が閉じていません`);
   lines.push(line);
-  return lines.join('\n').replace(/\n+$/, '') + '\n';
+  return joinBraceBreaks(lines, braceBreaks).replace(/\n+$/, '') + '\n';
+}
+
+// } で終わる行と語（識別子・キーワード・数）で始まる行の改行をつなぐ（T-614c）。
+// 改行が意味を持つのは、次の字が前の続きになれず ASI が ; を補うときと、改行を挟めない所（return・break・continue・throw・
+// yield・async の直後、後置の ++ --、=> の前）だけ。} と語のあいだはそのどれでもないので、つないだあとも構文として読めるなら、
+// 改行のあった所で ASI は起きていなかった（語が } の続きとして読めた）ことになり、意味も構文木も同じ。
+// つなぐと読めなくなる所（「const o = {}」のあとの文など。ASI が ; を補っていた）は改行のまま残す。
+// どれをつなげるかは、まとめてつないで読めるかを試し、読めなければ半分に分けて試す（読めるかは checkJs と同じ vm.Script）。
+// もとのコードが読めないとき（断片のテストなど）は何もつながない
+function joinBraceBreaks(lines, candidates) {
+  const plain = lines.join('\n');
+  if (candidates.length === 0 || !parsesJs(plain)) return plain;
+  const joined = new Set();
+  const build = (set) => {
+    let out = lines[0];
+    for (let k = 1; k < lines.length; k++) out += (set.has(k - 1) ? '' : '\n') + lines[k];
+    return out;
+  };
+  const tryGroup = (group) => {
+    const trial = new Set(joined);
+    for (const k of group) trial.add(k);
+    if (parsesJs(build(trial))) {
+      for (const k of group) joined.add(k);
+      return;
+    }
+    if (group.length === 1) return;
+    const mid = group.length >> 1;
+    tryGroup(group.slice(0, mid));
+    tryGroup(group.slice(mid));
+  };
+  tryGroup(candidates);
+  return build(joined);
+}
+
+function parsesJs(code) {
+  try {
+    new vm.Script(code);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // 変換のあとも構文として読めるか確かめる（実行はしない）。元が読めるのに変換後が読めなければ MinifyError

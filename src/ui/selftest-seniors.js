@@ -6,16 +6,10 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function dataOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'seniors' ? data : null;
-  }
+  const dataOf = () => ui.phaseData('seniors');
 
   // 割合の書き方（画面とは別に書く。0.045 → +4.5%）
   function pct(rate) {
@@ -77,8 +71,8 @@
       const pressed = n.hasAttribute('data-selected') ? 'true' : 'false';
       if (n.getAttribute('aria-pressed') !== pressed) return n.getAttribute('data-senior') + ' の aria-pressed が違います';
     }
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     const label = text(primary[0]);
     const wantLabel = ids.length ? '先輩' + ids.length + '人と進む' : '先輩なしで進む';
     if (label !== wantLabel) return '主ボタンが「' + label + '」（狙いは ' + wantLabel + '）';
@@ -176,9 +170,4 @@
     if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
     return { ok: true, detail: '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks };
   }, { screen: 'seniors' });
-
-  // 値の抜け（M6 の T-612）：画面の文字に undefined・NaN・null などが出ていない（道具は src/ui/selftest.js の ui.holeProblems）
-  ui.registerSelfTest('先輩選択：値の抜け（undefined・NaN など）が文字に出ていない', function (ctx) {
-    return ui.holeResult(ctx.root);
-  }, { screen: 'seniors' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

@@ -11,12 +11,14 @@
 // 使い方: node tools/build.mjs [--no-minify]（--no-minify は両方にかかる）
 //
 // 小さくする変換（既定で行う。--no-minify で行わない）。中身は tools/minify.mjs（回帰テストは tests/build/minify.test.js）
-// - CSS: コメントを消し、空白をまとめ、{ } ; , の前後と : のあとの空白を消す。文字列の中は変えない
+// - CSS: コメントを消し、空白をまとめ、{ } ; , の前後と : のあとの空白を消す。文字列の中は変えない。値の #aabbcc → #abc、0.5 → .5（T-614c）
 // - JS: 行コメントとブロックコメントを消し、行頭の字下げと行末の空白、行の途中の要らない空白（記号の前後。T-614）を消す。
 //   語と語のあいだ（「return x」）と、続けると別の字になる組（「a + +b」「1 .x」など）の空白は残す。
 //   改行は、自動セミコロン挿入の意味を変えない所（; , { などで終わる行、} ) ] などで始まる行。T-614b）だけつなぎ、空の行は消す
 //   （行番号は src と合わなくなる。D-155。エラーの行を src で探すときは --no-minify でビルドする）。
-//   文字列・テンプレート文字列・正規表現の中は変えない。変換後に構文として読めるかを確かめ、読めなければビルドを止める
+//   文字列・テンプレート文字列・正規表現の中は変えない。変換後に構文として読めるかを確かめ、読めなければビルドを止める。
+//   T-614c で、} の前の ; と (x) => のかっこと小数の頭の 0 を消し、} で終わる行と語で始まる行を読めるときだけつなぐようにした
+// - 縮小するときは、ファイルごとの見出しのコメント（/* ---- 名前 ---- */）を付けない（T-614c。JS の塊は終わりの sourceURL で分かる）
 //
 // 埋め込みの約束
 // - テンプレート: src/index.html。目印 <!-- @@DOPA_STYLES@@ --> と <!-- @@DOPA_SCRIPTS@@ --> を各1つ置く
@@ -149,29 +151,29 @@ function escapeForTag(text, tag, name) {
   return text.replace(re, '<\\/$1');
 }
 
+// 縮小するときは、ファイルごとの見出しのコメント（/* ---- 名前 ---- */）を付けない（T-614c。CSS には行の決まりがなく、
+// 見出しは --no-minify で見る）。ファイルの区切りは改行1つ
 function cssBlock(files, minify) {
   if (files.length === 0) return '';
-  const body = files
-    .map((f) => {
-      const text = minify ? minifyOrFail(minifyCss, f.text, f.name) : f.text;
-      return `/* ---- ${f.name} ---- */\n${escapeForTag(text, 'style', f.name)}`;
-    })
-    .join('\n');
+  if (minify) {
+    return `<style>${files.map((f) => escapeForTag(minifyOrFail(minifyCss, f.text, f.name), 'style', f.name)).join('')}</style>`;
+  }
+  const body = files.map((f) => `/* ---- ${f.name} ---- */\n${escapeForTag(f.text, 'style', f.name)}`).join('\n');
   return `<style>\n${body}</style>`;
 }
 
 // ファイルごとの <script> の塊（1ファイル1つ）。2枚に同じ塊を使い回すので、変換は1回だけ行う。
 // ファイルごとに分けるのは、1つのファイルの例外がほかのファイルの読み込みを止めないようにし、
 // sourceURL でエラーの出どころをファイル名で分かるようにするため。
-// 見出しのコメントは1行目に置き、ファイルの1行目が <script> の2行目になるよう行を合わせる（--no-minify のとき。縮小すると行がつながる）
+// 塊がどのファイルかは、終わりの sourceURL（//# sourceURL=src/…）で分かる（tests/build/ もこれで探す）。
+// --no-minify のときは、見出しのコメント（/* ---- 名前 ---- */）を1行目に置き、ファイルの1行目が <script> の2行目になるよう行を合わせる。
+// 縮小するときは行がつながるので、見出しと <script> のあとの改行を付けない（T-614c。名前は sourceURL と同じ）
 function scriptTags(files, minify) {
   return files.map((f) => {
-    let text = f.text;
-    if (minify) {
-      text = minifyOrFail(minifyJs, f.text, f.name);
-      minifyOrFail(checkJs, f.text, text, f.name);
-    }
-    return `<script>\n/* ---- ${f.name} ---- */\n${escapeForTag(text, 'script', f.name)}//# sourceURL=${f.name}\n</script>`;
+    if (!minify) return `<script>\n/* ---- ${f.name} ---- */\n${escapeForTag(f.text, 'script', f.name)}//# sourceURL=${f.name}\n</script>`;
+    const text = minifyOrFail(minifyJs, f.text, f.name);
+    minifyOrFail(checkJs, f.text, text, f.name);
+    return `<script>${escapeForTag(text, 'script', f.name)}//# sourceURL=${f.name}\n</script>`;
   });
 }
 

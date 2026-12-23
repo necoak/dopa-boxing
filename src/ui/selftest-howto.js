@@ -8,7 +8,9 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
   // 傷病の言い方の決まった語（T-505。T-509 の下ごしらえ。D-135 (4)）：config.injury.labels に頼らずに見る語。
   // もとの config.injury.labels の3つの言い方と、骨と打ち身と胸の骨の3語（tests/build/howto.test.js の INJURY_WORDS と同じ6語）。
@@ -22,15 +24,6 @@
     '\u6253\u64b2',
     '\u808b\u9aa8',
   ];
-
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
 
   function percent(rate) {
     return Math.round(rate * 1000) / 10 + '%';
@@ -375,9 +368,4 @@
     }
     return { ok: true, detail: got.join('・') + '・' + rows.length + '行' };
   }, { screen: 'howto' });
-
-  // 値の抜け（M6 の T-612）：画面の文字に undefined・NaN・null などが出ていない（道具は src/ui/selftest.js の ui.holeProblems）
-  ui.registerSelfTest('遊び方：値の抜け（undefined・NaN など）が文字に出ていない', function (ctx) {
-    return ui.holeResult(ctx.root);
-  }, { screen: 'howto' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

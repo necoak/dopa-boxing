@@ -5,21 +5,11 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function dataOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'milestone' && data.view.current ? data : null;
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
+  const dataOf = () => ui.phaseData('milestone', true);
 
   function perkDef(key) {
     const p = Dopa.config.perks;
@@ -120,18 +110,14 @@
   ui.registerSelfTest('節目のまとめ：次へが主ボタンでいちばん下、戻るはない', function (ctx) {
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     const p = primary[0];
     if (text(p) !== '次へ' || p.getAttribute('data-action') !== 'next') return '主ボタンが「' + text(p) + '」';
     if (!data.actions.some((a) => a.type === 'next')) return 'actions に next がありません';
     if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
-    const top = p.getBoundingClientRect().top;
-    for (const n of ctx.root.querySelectorAll('#app *')) {
-      if (p.contains(n) || n.contains(p)) continue;
-      const r = n.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が次へより下にあります';
-    }
+    const below = ui.belowProblem(ctx.root, p, '次へ');
+    if (below) return below;
     return true;
   }, { screen: 'milestone' });
   // 継承の瞬間（T-408。F1・F3）：draft.fx の見本は data-fx="inherit" のまま立ち（動かない）、重ね（data-fx-scene="inherit"）に
@@ -182,4 +168,4 @@
     if (p && r.bottom > p.getBoundingClientRect().top + 1) return '重ねが主ボタンにかかっています';
     return { ok: true, detail: '段 inherit：' + seen.join('、') };
   }, { screen: 'milestone' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

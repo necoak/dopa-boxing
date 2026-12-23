@@ -6,21 +6,11 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
-
-  function dataOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'transfer' && data.view.current ? data : null;
-  }
+  const dataOf = () => ui.phaseData('transfer', true);
 
   // 誘ってきたジム：名前と種類は view.current、★4項目は config.gymStars の名前と順で config.gyms の stars（★がないジムは trainingNote）
   ui.registerSelfTest('移籍の話：誘ってきたジムの名前・種類・★4項目が view と config のまま', function (ctx) {
@@ -84,8 +74,8 @@
     if (!data) return '画面の状態が読めません';
     const has = (yes) => data.actions.some((a) => a.type === 'answer' && a.yes === yes);
     if (!has(true) || !has(false)) return 'actions に answer の yes・no がありません';
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     const p = primary[0];
     if (p.getAttribute('data-action') !== 'stay' || text(p) !== '断って残る') return '主ボタンが「' + text(p) + '」';
     const go = ctx.root.querySelector('[data-action="transfer"]');
@@ -95,12 +85,8 @@
     if (go.getBoundingClientRect().bottom > p.getBoundingClientRect().top + 1) return '移籍するが主ボタンより下にあります';
     if (!ctx.root.querySelector('[data-confirm-note]')) return '2回押しの注意の文がありません';
     if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
-    const top = p.getBoundingClientRect().top;
-    for (const n of ctx.root.querySelectorAll('#app *')) {
-      if (p.contains(n) || n.contains(p)) continue;
-      const r = n.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が主ボタンより下にあります';
-    }
+    const below = ui.belowProblem(ctx.root, p, '主ボタン');
+    if (below) return below;
     return { ok: true, detail: '主ボタン「' + text(p) + '」・上の段「' + text(go) + '」' };
   }, { screen: 'transfer' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

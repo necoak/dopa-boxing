@@ -6,55 +6,13 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    fxStage = ui.ntFxStage,
+    shown = ui.isShown,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  // 演出の段（data-fx）の共通の確かめ（T-409。F1・F3。milestone の継承の瞬間と同じ見方）：draft.fx のない見本と既定の状態には
-  // data-fx・data-fx-live・style がない。進行が描いた画面は data-fx が段の名前か、ない。draft.fx の見本は data-fx が段の名前のまま
-  // 立ち、動いていない（data-fx-live がない）。見本のときは null を返し、ほかは結果を返す
-  function fxStage(ctx, data, name) {
-    const wrap = ctx.root.querySelector('.nt');
-    if (!wrap) return { done: '画面の入れ物がありません' };
-    const fx = data.draft && data.draft.fx;
-    const stage = wrap.getAttribute('data-fx');
-    if (!fx) {
-      if (ui.game.live(data)) {
-        if (stage !== null && stage !== name) return { done: 'data-fx が知らない段 ' + stage };
-        return { done: { ok: true, detail: '進行が描いた画面（段 ' + (stage || 'なし') + '）' } };
-      }
-      if (stage !== null) return { done: 'draft.fx のない見本に data-fx="' + stage + '" があります' };
-      if (wrap.hasAttribute('data-fx-live') || wrap.hasAttribute('style')) return { done: 'draft.fx のない見本が動いています' };
-      if (ctx.root.querySelector('[data-fx-scene], [data-fx-pending]')) return { done: 'draft.fx のない見本に演出の要素があります' };
-      return { done: { ok: true, detail: '演出なし' } };
-    }
-    if (fx.stage !== name) return { done: '知らない段 ' + fx.stage };
-    if (stage !== name) return { done: 'data-fx が ' + stage + '（draft.fx.stage は ' + name + '）' };
-    if (wrap.hasAttribute('data-fx-live')) return { done: '見本なのに動いています' };
-    return { wrap: wrap };
-  }
-
-  // 見えているか（visibility と opacity。祖先の opacity も見る）
-  function shown(node) {
-    if (!node) return false;
-    const cs = getComputedStyle(node);
-    if (cs.visibility === 'hidden' || cs.display === 'none') return false;
-    for (let n = node; n && n.nodeType === 1; n = n.parentElement) if (parseFloat(getComputedStyle(n).opacity) < 0.99) return false;
-    const r = node.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  }
-
-  function dataOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'proTest' && data.view.current ? data : null;
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
+  const dataOf = () => ui.phaseData('proTest', true);
 
   // 結果の札：合格・免除・不合格が view.current の passed・exempt のとおり
   ui.registerSelfTest('プロテスト：結果の札が view.current のとおり', function (ctx) {
@@ -110,8 +68,8 @@
     const data = dataOf();
     if (!data) return '画面の状態が読めません';
     const c = data.view.current;
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     const p = primary[0];
     const giveUp = ctx.root.querySelector('[data-action="give-up"]');
     const has = (yes) => data.actions.some((a) => a.type === 'answer' && a.yes === yes);
@@ -179,12 +137,8 @@
     const p = ctx.root.querySelector('[data-primary]');
     if (!p) return '主ボタンがありません';
     if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
-    const top = p.getBoundingClientRect().top;
-    for (const n of ctx.root.querySelectorAll('#app *')) {
-      if (p.contains(n) || n.contains(p)) continue;
-      const r = n.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が主ボタンより下にあります';
-    }
+    const below = ui.belowProblem(ctx.root, p, '主ボタン');
+    if (below) return below;
     return true;
   }, { screen: 'protest' });
   // 合否の演出（T-409）：見本 protest:reveal は data-fx="reveal" のまま止まり、合格（受けて合格・免除）の札の前の溜め
@@ -242,4 +196,4 @@
     if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
     return { ok: true, detail: texts.length ? '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks + '・括弧書き ' + tl.tails + '（次の行 ' + tl.wrapped + '）' : '注意の文なし（' + form + '）' };
   }, { screen: 'protest' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

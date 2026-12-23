@@ -28,20 +28,25 @@ const built = ensureBuilt();
 const RUN_SELFTEST_DEF = /ui\.runSelfTest\s*=\s*function\b/;
 const read = (p) => fs.readFileSync(p, 'utf8');
 
-// 自己テストのファイルの <script> の塊（見出しのコメントが src/ui/selftest… で始まるもの）を、
-// 区切りの改行ごと取り除く。塊はビルドで「<script>\n/* ---- 名前 ---- */\n…\n</script>」の形に作られ、
-// 塊と塊は改行でつながる。中身の </script は <\/script に書き換えられているので、最初の </script> が終わり
+// 自己テストのファイルの <script> の塊（終わりの sourceURL が src/ui/selftest… のもの）を、区切りの改行ごと取り除く。
+// 塊はビルドで「<script>…//# sourceURL=名前\n</script>」の形に作られ（--no-minify では <script> のあとに見出しのコメントの行も入る。
+// T-614c で縮小のときの見出しをやめた）、塊と塊は改行でつながる。中身の </script は <\/script に書き換えられているので、
+// 最初の </script> が終わり（塊の中身は </script> をまたがない並びで読む）
+const BLOCK = '<script>(?:(?!</script>)[\\s\\S])*?//# sourceURL=src/ui/selftest[^\\n]*\\n</script>';
 function stripSelfTestScripts(html) {
   let count = 0;
   const bump = () => {
     count++;
     return '';
   };
-  let out = html.replace(/<script>\n\/\* ---- src\/ui\/selftest[\s\S]*?<\/script>\n/g, bump);
+  let out = html.replace(new RegExp(BLOCK + '\\n', 'g'), bump);
   // 最後の塊だったとき（あとに改行がない）は、前の改行ごと取り除く
-  out = out.replace(/\n<script>\n\/\* ---- src\/ui\/selftest[\s\S]*?<\/script>/g, bump);
+  out = out.replace(new RegExp('\\n' + BLOCK, 'g'), bump);
   return { html: out, count };
 }
+
+// 塊の終わりの印（どのファイルの塊か）
+const tail = (name) => `//# sourceURL=src/ui/${name}\n</script>`;
 
 // src/ui/order.json に載っている自己テストのファイルの数（本番から外れるもの）
 function selfTestEntries() {
@@ -64,10 +69,10 @@ test('本番の1枚に自己テストのファイルが入っていない', { sk
   const main = read(MAIN);
   assert.equal(stripSelfTestScripts(main).count, 0);
   for (const name of selfTestEntries()) {
-    assert.ok(!main.includes(`/* ---- src/ui/${name} ---- */`), `本番の1枚に ${name} が入っています`);
+    assert.ok(!main.includes(tail(name)), `本番の1枚に ${name} が入っています`);
   }
   // 走らせる仕組み（selftest.js）は入らないが、登録口（testapi.js）は入る
-  assert.ok(main.includes('/* ---- src/ui/testapi.js ---- */'), '本番の1枚に登録口（testapi.js）がありません');
+  assert.ok(main.includes(tail('testapi.js')), '本番の1枚に登録口（testapi.js）がありません');
   assert.ok(main.includes('registerSelfTest'), '本番の1枚に ui.registerSelfTest がありません');
   assert.ok(!RUN_SELFTEST_DEF.test(main), '本番の1枚に自己テストを走らせる仕組みが入っています');
 });
@@ -75,7 +80,7 @@ test('本番の1枚に自己テストのファイルが入っていない', { sk
 test('検査用の1枚は自己テストのファイルを全部入れている', { skip: !built }, () => {
   const page = read(TEST_PAGE);
   for (const name of selfTestEntries()) {
-    assert.ok(page.includes(`/* ---- src/ui/${name} ---- */`), `検査用の1枚に ${name} がありません`);
+    assert.ok(page.includes(tail(name)), `検査用の1枚に ${name} がありません`);
   }
   assert.ok(RUN_SELFTEST_DEF.test(page), '検査用の1枚に自己テストを走らせる仕組みがありません');
 });

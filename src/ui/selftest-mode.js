@@ -5,11 +5,8 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
-
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
+  const ui = Dopa.ui,
+    text = ui.textOf;
 
   // モードのボタンが config.modes の数（M6 で通常・接待の2つ）だけそろい、それぞれに config の名前と1行の説明が出ている。
   // 能力の上限の字は出さない（M6 の T-612。モードの abilityCap はなくなり、能力の上限は選手ごとの素質の天井になった。D-144 (8)）。
@@ -44,8 +41,8 @@
   // 「戻る」は画面の上の行（どのモードのボタンより上）にあり、主ボタンではない
   ui.registerSelfTest('モード選択：主ボタンは通常でいちばん下、戻るは上の行', function (ctx) {
     const modes = Dopa.config.modes;
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     if (primary[0].getAttribute('data-mode') !== modes[0].key) return '主ボタンが「' + text(primary[0]) + '」';
     if (text(primary[0].querySelector('.mode-card-label')) !== '通常') return '主ボタンの名前が「通常」ではありません';
     const cards = Array.prototype.slice.call(ctx.root.querySelectorAll('button[data-mode]'));
@@ -87,9 +84,4 @@
     const lines = notes.map((n) => new Set(Array.prototype.map.call(n.querySelectorAll('.phrase'), (p) => Math.round(p.getBoundingClientRect().top))).size);
     return { ok: true, detail: '説明' + notes.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の数 ' + lines.join('/') + '・主ボタンの下端 ' + Math.round(bottom) + '／' + window.innerHeight };
   }, { screen: 'mode' });
-
-  // 値の抜け（M6 の T-612）：画面の文字に undefined・NaN・null などが出ていない（道具は src/ui/selftest.js の ui.holeProblems）
-  ui.registerSelfTest('モード選択：値の抜け（undefined・NaN など）が文字に出ていない', function (ctx) {
-    return ui.holeResult(ctx.root);
-  }, { screen: 'mode' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

@@ -6,21 +6,11 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf,
+    findKey = ui.findKey;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
-
-  function dataOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'advice' && data.view.current ? data : null;
-  }
+  const dataOf = () => ui.phaseData('advice', true);
 
   // トレーナーのせりふ：ジムの種類（view.gym.key）の言い方、ふつうの勧告か王者への勧告か。数と内部の点数の言葉を入れない。
   // 言い切り（view.current.hopeless）。勧める理由は config.career.advice.conditions の note（王者への勧告は view.current.note）
@@ -96,8 +86,8 @@
     const c = data.view.current;
     const has = (yes) => data.actions.some((a) => a.type === 'answer' && a.yes === yes);
     if (!has(true) || !has(false)) return 'actions に answer の yes・no がありません';
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     const p = primary[0];
     const wantText = c.leavesIfRefused ? '断ってジムを離れる' : '断って続ける';
     if (p.getAttribute('data-action') !== 'refuse' || text(p) !== wantText) return '主ボタンが「' + text(p) + '」（狙いは ' + wantText + '）';
@@ -108,12 +98,8 @@
     if (!retire.closest('[data-upper]')) return '引退するが上の段にありません';
     if (!ctx.root.querySelector('[data-accept-note]')) return '2回押しの注意の文がありません';
     if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
-    const top = p.getBoundingClientRect().top;
-    for (const n of ctx.root.querySelectorAll('#app *')) {
-      if (p.contains(n) || n.contains(p)) continue;
-      const r = n.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が主ボタンより下にあります';
-    }
+    const below = ui.belowProblem(ctx.root, p, '主ボタン');
+    if (below) return below;
     return { ok: true, detail: '主ボタン「' + text(p) + '」・上の段「' + text(retire) + '」' };
   }, { screen: 'advice' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);

@@ -6,16 +6,10 @@
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
-  const ui = (Dopa.ui = Dopa.ui || {});
+  const ui = Dopa.ui,
+    text = ui.textOf;
 
-  function text(node) {
-    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-  }
-
-  function dataOf() {
-    const data = ui.game.current();
-    return data && data.view && data.view.phase === 'rankAnnounce' ? data : null;
-  }
+  const dataOf = () => ui.phaseData('rankAnnounce');
 
   const times = (rate) => '×' + Number(Number(rate).toFixed(2));
 
@@ -64,16 +58,12 @@
 
   // 主ボタン「次へ」がいちばん下。「戻る」はない
   ui.registerSelfTest('序列の発表：次へが主ボタンでいちばん下、戻るはない', function (ctx) {
-    const primary = ctx.root.querySelectorAll('[data-primary]');
-    if (primary.length !== 1) return '主ボタンが ' + primary.length + '個';
+    const primary = ui.primaryOne(ctx.root);
+    if (typeof primary === 'string') return primary;
     if (text(primary[0]) !== '次へ' || primary[0].getAttribute('data-action') !== 'next') return '主ボタンが「' + text(primary[0]) + '」';
     if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
-    const top = primary[0].getBoundingClientRect().top;
-    for (const n of ctx.root.querySelectorAll('#app *')) {
-      if (primary[0].contains(n) || n.contains(primary[0])) continue;
-      const r = n.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > top + 1) return '「' + text(n).slice(0, 12) + '」が次へより下にあります';
-    }
+    const below = ui.belowProblem(ctx.root, primary[0], '次へ');
+    if (below) return below;
     return true;
   }, { screen: 'gymrank' });
 
@@ -122,4 +112,4 @@
     if (getComputedStyle(badge).visibility === 'hidden' || !text(badge.querySelector('[data-rank-label]'))) return '札が見えていません';
     return { ok: true, detail: '段 announce：札「' + text(badge.querySelector('[data-rank-label]')) + '」' };
   }, { screen: 'gymrank' });
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);
