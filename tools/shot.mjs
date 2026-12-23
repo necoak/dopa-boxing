@@ -680,8 +680,13 @@ async function main() {
   return problems.length === 0 ? 0 : 1;
 }
 
+// 全部撮り終えたとき（0・1）は process.exitCode で終わる（process.exit はパイプへの書き残しを捨てるので、`| tail` などで
+// 受けると約62KB で出力が切れる。T-517）。Chrome がない・撮影の途中の失敗（2）は今までどおりすぐ終わる
 main().then(
-  (code) => process.exit(code),
+  (code) => {
+    if (code === 0 || code === 1) process.exitCode = code;
+    else process.exit(code);
+  },
   (e) => {
     console.error(`shot.mjs の失敗: ${e && e.stack ? e.stack : e}`);
     process.exit(2);

@@ -1804,3 +1804,27 @@ button.pr-boost[aria-expanded="true"] .pr-boost-value { color: #ffffff; }
   /* 特大以上の窓の伸びの行（「MAX！！」）が左右のグローブにかからない大きさ（T-505） */
   .pr-growth { font-size: 14px; }
 }
+
+/* ---- 高さ 700 以上で幅 349 以下（幅320・344。T-517。D-163 (2)）：リールの能力名（「ディフェンス」）と指標名のいちばん長い語の
+   まとまり（「サンドバッグ」）、計測の字、能力一覧の「ディフェンス」が欄に入るよう、高い画面で広げた横の余白とすき間と字を幅に
+   合わせて戻し、低い画面の幅320 と同じく字の間を少し詰める。特大以上の窓の伸びの行は低い画面の大きさ（グローブにかからない）。
+   幅320 は帯の横の余白も低い画面の幅320 の値に戻す（「自分でやめる」が帯のほかの要素にかからない）。
+   幅 350 以上と高さ 700 未満の見た目は変えない ---- */
+@media (min-height: 700px) and (max-width: 349px) {
+  .pr { padding-left: 8px; padding-right: 8px; }
+  .pr-reel-name { letter-spacing: -0.06em; }
+  .pr-metric-label { margin-left: -2px; margin-right: -2px; letter-spacing: -0.06em; }
+  .pr-metric { font-size: 22px; }
+  .pr-metric-tier { font-size: 16px; }
+  .pr-growth { font-size: var(--fs-label); }
+  .pr-abilities { column-gap: 2px; padding-left: 2px; padding-right: 2px; }
+  .pr-ab-name { letter-spacing: -0.06em; }
+}
+@media (min-height: 700px) and (max-width: 340px) {
+  .pr { padding-left: 4px; padding-right: 4px; }
+  .pr-band { padding-left: 8px; padding-right: 8px; }
+  .pr-reel-row { gap: 2px; }
+  /* 能力一覧は1列（幅に余裕がある）：横の余白と字の間は幅 380 以下の高い画面の値のまま */
+  .pr-abilities { padding-left: 3px; padding-right: 3px; }
+  .pr-ab-name { letter-spacing: normal; }
+}

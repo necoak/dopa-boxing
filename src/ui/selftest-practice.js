@@ -1329,7 +1329,9 @@
     const omits = omitsOf(ctx.root);
     if (!omits.length) return { ok: true, detail: '省いていない' };
     const doc = document.documentElement;
-    const over = () => doc.scrollHeight > window.innerHeight + 0.5;
+    // 表示領域の高さは画面の fitToScreen と同じ測り方（innerHeight と html の clientHeight の小さいほう。T-517）。
+    // 中身が横にはみ出して innerHeight が大きく出ても、誤って「収まる」と読まない
+    const over = () => doc.scrollHeight > Math.min(window.innerHeight, doc.clientHeight || window.innerHeight) + 0.5;
     // 内訳を開いているあいだは、閉じた見た目で測る（画面の fitToScreen と同じ）
     const open = wrap.hasAttribute('data-detail-open');
     if (open) wrap.removeAttribute('data-detail-open');

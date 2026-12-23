@@ -1030,3 +1030,21 @@
   .fi.fi-fit2 { --fi-gap: 4px; --fi-pb: 6px; padding-top: 6px; }
   .fi.fi-fit3 { --fi-gap: 3px; --fi-pb: 4px; padding-top: 4px; }
 }
+
+/* ---- 幅 349 以下で高さ 700 以上（幅320・344 の縦に長い画面。T-517。D-163 (2)）：高い画面で大きくした字とすき間を、幅に合わせて
+   戻す。ラウンドの行の札（「相手ダウン」「★フルスイング」）は低い画面の大きさ、帯の戦績は少し小さく横の余白を詰める（「うちNKO」
+   まで1行に入る）。幅320 では対戦カード（重ねの中の大きいカードも）の戦力の数と下馬評を低い画面の大きさに近づける（下馬評の札が戦力の数にかからない）。
+   起きたことを全部出す形と、行に収まらないときの優先の順は変えない。幅 350 以上と高さ 700 未満の見た目は変えない ---- */
+@media (max-width: 349px) and (min-height: 700px) {
+  .fi-band { padding-left: 8px; padding-right: 8px; }
+  .fi-record { font-size: 16px; }
+  .fi-rounds .fi-mark,
+  .fi-rounds .fi-happen { font-size: var(--fs-min); padding: 1px 4px; }
+}
+@media (max-width: 340px) and (min-height: 700px) {
+  .fi-band { padding-left: 6px; padding-right: 6px; }
+  .fi-card .mc-power-num { font-size: 22px; }
+  .fi-card .mc-odds-text { font-size: 18px; }
+  .fi-preview-mc .mc-power-num { font-size: 28px; }
+  .fi-preview-mc .mc-odds-text { font-size: 20px; }
+}
