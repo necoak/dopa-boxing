@@ -19,6 +19,8 @@
 //   （gymrank と同じ。D-117）。タップなしで進む画面なので、演出の途中で押すとすぐ次へ進む（1回だけ。F6）。
 //   音（Dopa.ui.sound）：札が出る時に announce。演出のない描き方では、描いたときに announce を1回。振動はしない
 //
+// 【T-506】立場のひとことと決まりの1文は Dopa.ui.parts.phrases の行を詰める形（phrases-fill）。WebKit は word-break: auto-phrase が
+//   効かず「相手/が先に」と語の途中で折れたので、語のまとまりの小箱のあいだでだけ折る（D-169）
 // 【T-515a】縦の配り（高さ 700 以上。D-138 (e)）：ジムと級の1行の下に目標の1行（parts.noticeGoal）、立場の札と効き方の表を大きく
 //   する（src/styles/gymrank.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。立場は view.current.rank（待ち行列の先頭のデータ）。
@@ -61,7 +63,7 @@
     const badge = el('div', { class: 'gr-badge gr-badge-' + rank, 'data-rank': rank || '' }, [
       el('span', { class: 'gr-badge-lead', 'data-nowrap': '', text: 'ジムでの立場は' }),
       el('span', { class: 'gr-rank', 'data-rank-label': '', 'data-nowrap': '', text: row.label || '—' }),
-      el('span', { class: 'gr-note', 'data-rank-note': '', text: row.note || '' }),
+      el('span', { class: 'gr-note', 'data-rank-note': '' }, [ui.parts.phrases(row.note || '', { class: 'phrases-fill' })]),
     ]);
 
     const fact = (name, value, attrs) =>
@@ -76,7 +78,7 @@
 
     const keep =
       rank === 'ace' && config.gymRank.aceKeepsUntilClassUp ? config.gymRank.ace.label + 'は、級が上がるまで外れない' : '立場は毎期、ジムの仲間と比べ直す';
-    const rule = el('p', { class: 'gr-rule', 'data-rule': '', text: keep });
+    const rule = el('p', { class: 'gr-rule', 'data-rule': '' }, [ui.parts.phrases(keep, { class: 'phrases-fill' })]);
 
     const next = game.find(data, (a) => a.type === 'next');
     const primary = el('button', { type: 'button', class: 'gr-next', 'data-primary': '', 'data-action': 'next' }, [el('span', { 'data-nowrap': '', text: '次へ' })]);

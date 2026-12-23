@@ -453,6 +453,21 @@
     return out;
   };
 
+  // 説明の文（sel に当たる要素）が行を詰める形の折れない箱（phrases-fill。文のまま）で、語のまとまりの小箱の中で折れていないか
+  // （T-506。WebKit で語の途中で折れていた gymrank・classchange の文）。問題の文か ui.ok。この2画面の文は text-wrap: pretty で
+  // 最後の行を短くしないように、わざと行の手前で折る（前からの見た目）ので、phraseFillProblems（早く折れたか）は見ない
+  ui.phraseFill = function (root, sel) {
+    var texts = root.querySelectorAll(sel);
+    if (!texts.length) return '説明の文がありません：' + sel;
+    for (var i = 0; i < texts.length; i++) {
+      var ph = texts[i].querySelector('.phrases-fill');
+      if (!ph || ph.textContent !== texts[i].textContent) return '折れない箱（phrases-fill）でない文：' + ui.textOf(texts[i]).slice(0, 20);
+    }
+    var r = ui.phraseProblems(root);
+    if (r.bad.length) return r.bad.slice(0, 3).join(' / ');
+    return ui.ok('文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）');
+  };
+
   // 文の終わりに置いた折れない箱（目印 data-phrase-tail。T-412：protest の注意の文の括弧書き「（名鑑に残る）」、injury の回復力の
   // 1行のいまの値「（いま A 72）」）が、前の行の残りに入るのに次の行へ回っていないか。文の本体（1つ前の兄弟の要素。<wbr> は飛ばす）の
   // 最後の字の行と、箱の行が違う（sameLine で比べる）ときに、前の行の使った幅（その行のいちばん左の小箱から最後の小箱の右端まで。中寄せの文でも測れる）

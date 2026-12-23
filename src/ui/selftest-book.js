@@ -167,6 +167,8 @@
     const full = q(ctx.root, '[data-full]');
     if (n >= max && !(full && text(full).indexOf(String(max)) >= 0)) return n + '人（上限 ' + max + '人）なのに、上限の知らせがありません';
     if (n < max && full) return n + '人（上限 ' + max + '人）なのに、上限の知らせがあります';
+    const ph = full && ui.phraseFill(ctx.root, '[data-full]'); // 語の切れ目でだけ折れる（T-506）
+    if (typeof ph === 'string') return ph;
     const count = q(ctx.root, '[data-count]');
     if (n && (!count || count.getAttribute('data-count') !== String(n) || text(count).indexOf(String(n)) !== 0)) return '人数の表示が「' + text(count) + '」（保存は ' + n + '人）';
     if (ctx.params && ctx.params.preset === 'full' && n !== max) return '見本 full が ' + n + '人（狙いは ' + max + '人）';

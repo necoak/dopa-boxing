@@ -235,7 +235,8 @@
         body.push(summaryBlock());
         if (st.deleteFailed) body.push(failedLine());
         if (count >= max) {
-          body.push(el('p', { class: 'bk-full', 'data-full': '', text: '上限の' + max + '人に達しています。いらない選手は「削除」で消せます' }));
+          // 折れない小箱の行を詰める形（T-506。WebKit で「は」が行の頭に来ない）
+          body.push(el('p', { class: 'bk-full', 'data-full': '' }, [ui.parts.phrases('上限の' + max + '人に達しています。いらない選手は「削除」で消せます', { class: 'phrases-fill' })]));
         }
         const sortRow = el('div', { class: 'bk-sorts', role: 'group' });
         for (const s of SORTS) {

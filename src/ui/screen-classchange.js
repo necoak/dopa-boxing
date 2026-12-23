@@ -46,7 +46,9 @@
 
     const head = ui.parts.header('階級の変更', null);
 
-    const reason = el('p', { class: 'cc-reason' + (vacate ? ' cc-reason-vacate' : ''), 'data-reason': '', text: reasonText(config, view) });
+    // 文は parts.phrases の行を詰める形（T-506。WebKit の「返上しま/す」を作らない。D-169）。構えたときの文も同じ形で替える
+    const says = (t) => [ui.parts.phrases(t, { class: 'phrases-fill' })];
+    const reason = el('p', { class: 'cc-reason' + (vacate ? ' cc-reason-vacate' : ''), 'data-reason': '' }, says(reasonText(config, view)));
 
     const remaining = view.career.classChangesLeft;
     const fact = (name, value, attrs) =>
@@ -64,7 +66,7 @@
     const group = ui.parts.confirmGroup((card) => {
       const armed = findKey(choices, card.getAttribute('data-weight'));
       if (!armed) return;
-      reason.textContent = armedText(armed);
+      reason.replaceChildren(...says(armedText(armed)));
       reason.setAttribute('data-armed-text', '');
     });
     for (const c of choices) {

@@ -70,6 +70,22 @@
     return ok(reason);
   });
 
+  // 変更の文は語のまとまりの小箱のあいだでだけ折れる（T-506。WebKit の「返上しま/す」。D-169）。王座の返上を伴うときは、
+  // 1回目を押して構えたときの文も同じ形かを見て、もとに戻す（押す前の文と構えの印）
+  test('階級の変更：文が語の切れ目でだけ折れる（T-506）', function (ctx) {
+    const first = ui.phraseFill(ctx.root, '[data-reason]');
+    const card = q(ctx.root, 'button[data-confirm]');
+    if (typeof first === 'string' || !card) return first;
+    const reason = q(ctx.root, '[data-reason]');
+    const keep = Array.prototype.slice.call(reason.childNodes);
+    card.click();
+    const armed = reason.hasAttribute('data-armed-text') ? ui.phraseFill(ctx.root, '[data-reason]') : '1回目で構えませんでした';
+    card.removeAttribute('data-armed');
+    reason.removeAttribute('data-armed-text');
+    reason.replaceChildren.apply(reason, keep);
+    return typeof armed === 'string' ? '構えたとき：' + armed : ok(first.detail + '／構えたとき ' + armed.detail);
+  });
+
   // 「変えない」が主ボタンでいちばん下
   test('階級の変更：変えないが主ボタンでいちばん下', function (ctx) {
     const primary = ui.primaryOne(ctx.root);

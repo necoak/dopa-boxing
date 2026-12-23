@@ -84,6 +84,9 @@
   // 立場の札が出る演出の段（T-408。F1・F3）：draft.fx の見本は data-fx="announce" のまま立ち（動かない）、効き方の表と決まりの1文は
   // 伏せてあり（data-fx-pending。場所は取ってある）、札に光の筋（data-fx-scene="announce"）がある。draft.fx のない見本と既定の
   // 状態には data-fx も演出の途中の目印もない。進行が描いた画面は data-fx が announce か、ないか
+  // 立場のひとことと決まりの1文は語のまとまりの小箱のあいだでだけ折れる（T-506。WebKit の「相手/が」。D-169）
+  test('序列の発表：文が語の切れ目でだけ折れる（T-506）', (ctx) => ui.phraseFill(ctx.root, '[data-rank-note], [data-rule]'));
+
   test('序列の発表：演出の段（data-fx）が draft.fx のまま（T-408）', function (ctx) {
     const data = dataOf();
     if (!data) return NO_STATE;
