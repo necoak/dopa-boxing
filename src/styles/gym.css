@@ -220,3 +220,29 @@
   top: -8px;
   left: 6px;
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-516b の縦の配り。D-138 (e)）：カードを大きく（字・余白）し、カード3枚を説明の文と画面の下の
+   あいだに、上・間・下に同じだけ空けて配る（いちばん下の主ボタンのカードはいちばん下のまま。V1）。余白は画面の高さの割合（vh）。
+   左右の余白と「前回」の札の置き場所（--last-mark-room。T-413）は変えない。それより低い画面の見た目は変えない */
+@media (min-height: 700px) {
+  .gy-lead { margin-bottom: 1vh; }
+  .gy-list { flex: 1 0 auto; justify-content: space-evenly; gap: 1vh; margin-top: 0; padding: 0.6vh 0 0; }
+  .gy-card { gap: 0.5vh; padding-top: 1.1vh; padding-bottom: 1.2vh; border-radius: 14px; }
+  .gy-stars { padding: 0.3vh 0; }
+  .gy-info { padding-top: 0.5vh; }
+}
+@media (min-height: 700px) and (min-width: 350px) {
+  .gy-lead,
+  .gy-note,
+  .gy-info-name,
+  .gy-info-value,
+  .gy-confirm { font-size: 14px; }
+  .gy-name { font-size: 20px; }
+  .gy-kind { font-size: 14px; line-height: 24px; }
+  .gy-info-value b { font-size: 17px; }
+}
+@media (min-height: 700px) and (min-width: 380px) {
+  .gy-star-name,
+  .gy-star-word { font-size: 14px; }
+  .gy-star-value { font-size: 19px; }
+}

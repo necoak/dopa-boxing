@@ -225,3 +225,30 @@ button.wc-card-primary:active { background: #fbe3e7; }
   top: -8px;
   left: 4px;
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-516b の縦の配り。D-138 (e)）：身長とリーチ・階級のカード・バーの読み方を大きく（字・余白・バー）し、
+   身長とリーチは枠の中に置く。身長とリーチの枠と、カードの一覧（下にバーの読み方を付けたまま）を、見出しと画面の下のあいだに、
+   上・間・下に同じだけ空けて配る（auto の余白を3つ。カードが2枚以下ならカードを高くする）。主ボタンのカードの決め方と並びは変えない。カードの高さと間は画面の高さの割合（vh）。
+   「前回」の札の置き場所と、札のあるカードの上の余白（--last-mark-room。T-413）はそのまま。階級の変更の画面（classchange）のカードは変えない。
+   それより低い画面の見た目は変えない */
+@media (min-height: 700px) {
+  .weight-body { display: flex; flex: 1 0 auto; flex-direction: column; margin-top: 0; padding: 0 0 1vh; }
+  .weight-facts { column-gap: 24px; margin-top: auto; padding: 1.4vh 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--canvas); }
+  .weight-fact-name { font-size: var(--fs-body); }
+  .weight-fact-value { font-size: 22px; }
+  .weight .wc-list { gap: 1.6vh; margin-top: auto; }
+  .weight .wc-card { row-gap: 0.6vh; min-height: 11vh; padding-top: 1.2vh; padding-bottom: 1.2vh; border-radius: 14px; }
+  /* 選べる階級が2つ以下（身長が端で、カードが少ないとき）は、カードを高くして空きを埋める */
+  .weight .wc-list:not(:has(> .wc-card:nth-of-type(3))) .wc-card { min-height: 16vh; }
+  .weight .wc-label { font-size: 17px; }
+  .weight .wc-bar { height: 10px; border-radius: 5px; }
+  .weight .wc-meter-value,
+  .weight .wc-kg,
+  .weight .wc-penalty { font-size: 14px; }
+  .weight-legend { margin: 1.2vh 0 auto; font-size: var(--fs-label); }
+}
+@media (min-height: 700px) and (min-width: 380px) {
+  .weight .wc-list { --wc-col: 60px; }
+  .weight .wc-column { font-size: 14px; }
+  .weight .wc-label { font-size: var(--fs-head); }
+}

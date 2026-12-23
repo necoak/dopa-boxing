@@ -353,3 +353,22 @@
 
 /* 選んだ王座経験者のカードも、左の帯は金色のまま */
 .sn-card-champion[data-selected] { border-left-color: var(--gold); }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-516b の縦の配り。D-138 (e)）：説明・自分の行・カード・合計と主ボタンを大きく（字・余白）する。
+   カードの一覧は今までどおり中で縦に動く。先輩がまだいないときは、その1行の枠を一覧の場所いっぱいに広げ、文を真ん中に置く。
+   左右の余白は変えない（幅320の詰め方と王座経験者の帯を保つ）。「前回」の札は行の右端のまま。それより低い画面の見た目は変えない */
+@media (min-height: 700px) {
+  .seniors-lead { font-size: 14px; }
+  .seniors-own { margin: 0.6vh 0 1.4vh; }
+  .seniors-own .sn-fact-name,
+  .seniors-own-value { font-size: var(--fs-body); }
+  .seniors-list { gap: 1.2vh; }
+  .sn-card { gap: 0.6vh; padding-top: 1.2vh; padding-bottom: 1.4vh; }
+  .sn-name { font-size: 19px; }
+  .sn-bonus { font-size: 20px; }
+  .seniors-empty { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: center; margin: 1.6vh 0 2.4vh; font-size: 17px; line-height: 1.7; }
+  .seniors-foot { padding-top: 1.2vh; }
+  .seniors-total { margin-bottom: 1.2vh; }
+  .seniors-total-value { font-size: 26px; }
+  .seniors-go { height: 60px; }
+}

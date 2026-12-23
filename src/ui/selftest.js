@@ -733,9 +733,9 @@
 
   // ---- 縦の空き（T-513。ユーザーの意見 D-138 (2)「画面が上に寄りすぎて、全体がスカスカに見える」。D-139 (e)・D-140 (5)）----
   // 縦に長い画面（高さ VGAP_FROM 以上）で、画面の中のいちばん大きい縦の空き（何も描かれていない横の帯の高さ）が、
-  // 画面の高さの上限の割合以下か。上限は下の表 VGAP_LIMITS（画面の名前 → 割合）。表にない画面は検査しない（合格として「対象外」）。
-  // 表に足していくのは T-514（fight 0.15・promote 0.20。足した）・T-515（知らせの画面 0.20）・T-516（選ぶ画面 0.20 と、表の外の画面）。
-  // 外す画面（上限を決めない）：中が縦に動く result・book・howto・sim と、ロゴの title（D-140 (5)）。満たせない画面は上限を緩めずに報告する。
+  // 画面の高さの上限の割合以下か。上限は下の表 VGAP_LIMITS（画面の名前 → 割合）。表にない画面は既定の VGAP_DEFAULT（20%）で検査する
+  // （T-516b。あとで足す画面も既定で検査される）。外す画面（上限を決めない。合格として「対象外」）は VGAP_SKIP の5つだけ：
+  // 中が縦に動く result・book・howto・sim と、ロゴの title（D-140 (5)）。満たせない画面は上限を緩めずに報告する。
   //
   // 測り方（ui.verticalGaps）：#app の中の見えている要素のうち、描かれているものの縦の範囲を集め、表示領域の上端（0）から
   // 下端（innerHeight）までのうち、どれにも覆われていない帯を空きとして数える（上端の上・下端の下の空きも数える）。描かれているもの：
@@ -764,11 +764,17 @@
     advice: 0.2,
     titlechoice: 0.2,
     classchange: 0.2,
-    // T-516a（D-140 (5)。選ぶ画面。ロゴの title は外したまま）
+    // T-516a・T-516b（D-140 (5)。選ぶ画面。ロゴの title は外したまま。seniors は中が縦に動く箱を持つが、検査する）
     mode: 0.2,
     create: 0.2,
     created: 0.2,
+    weight: 0.2,
+    seniors: 0.2,
+    gym: 0.2,
   };
+  // 表にない画面の上限（T-516b）と、上限を決めない画面（名前で書いた5つだけ。広く外さない）
+  var VGAP_DEFAULT = 0.2;
+  var VGAP_SKIP = ['result', 'book', 'howto', 'sim', 'title'];
   // 縦の空きの検査から外す、演出の途中の見本（'画面:見本' の名前で並べる。D-141）。
   // どれも演出の途中で、決まり（fight:rounds は T-402・D-109、promote:rise は T-409、protest:reveal と gymrank:announce は
   // T-515a・D-167。札のあとに出る項目〔data-fx-pending〕）どおり、これから出る中身を
@@ -843,7 +849,8 @@
 
   // 表を読む口（画面の自己テストや e2e が上限を引けるように。値を2か所に書かない）
   ui.verticalGapLimit = function (screen) {
-    return Object.prototype.hasOwnProperty.call(VGAP_LIMITS, screen) ? VGAP_LIMITS[screen] : null;
+    if (VGAP_SKIP.indexOf(screen) >= 0) return null;
+    return Object.prototype.hasOwnProperty.call(VGAP_LIMITS, screen) ? VGAP_LIMITS[screen] : VGAP_DEFAULT;
   };
   ui.verticalGapFrom = VGAP_FROM;
   // 外す見本の表を読む口（写しを返す。tests/build と e2e が中身を確かめられるように）
