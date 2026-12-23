@@ -22,20 +22,38 @@
   // ---- 知らせの画面の目標の1行（T-515a・T-515b。D-138 (e)。parts.noticeGoal）。T-515a の5画面と T-515b の4画面に同じ項目を置く
   // （ここにまとめて書く。項目の名前は T-515a の5画面と T-515b の4画面で分ける）----
   // 目標の欄（data-notice-goal）は高さ 700 以上だけ見え、それより低い画面では見えない（見た目を変えない）。引退に向かう画面
-  // （勇退・ドクターストップ・3回目の不合格・断ると引退になる勧告〔advice の last の形〕）には置かない。見えるときは目標の言い方
-  // （data-goal）が空でない
+  // （勇退・ドクターストップ・3回目の不合格・断ると引退になる勧告〔advice の last の形〕）には置かない。ほかの画面は、画面が
+  // parts.noticeGoal に渡すはずの目標（protest は主ボタンで進んだ先の view.goal〔goalAfter〕、ほかは view.goal）を読み、
+  // それがあれば欄があり、言い方（data-goal）・距離・道のりがその目標のとおり（ui.goalPanelCheck）。なければ欄がない（T-518）
   const goalScreens = { protest: 'a', milestone: 'a', injury: 'a', gymrank: 'a', honor: 'a', transfer: 'b', advice: 'b', titlechoice: 'b', classchange: 'b' };
+  // 画面が渡すはずの目標（状態が読めなければ undefined）
+  const goalWant = (screen) => {
+    const g = ui.game;
+    const data = g.current();
+    if (!data || !data.view) return undefined;
+    if (screen !== 'protest') return data.view.goal || null;
+    const c = data.view.current || {};
+    const retry = g.find(data, (a) => a.type === 'answer' && a.yes === true);
+    const next = g.find(data, (a) => a.type === 'next');
+    const action = c.ask && retry && g.find(data, (a) => a.type === 'answer' && a.yes === false) ? retry : next;
+    const after = action ? g.preview(data, action) : null;
+    return (after && after.goal) || null;
+  };
   Object.keys(goalScreens).forEach((screen) => {
     ui.registerSelfTest('知らせ：目標の1行は高さ700以上だけ、引退に向かう画面には出さない（T-515' + goalScreens[screen] + '）', function (ctx) {
       const g = q(ctx.root, '[data-notice-goal]');
       if (screen === 'honor' || q(ctx.root, '[data-injury-form="stop"], [data-protest-form="last"], [data-advice-form="last"]')) {
         return g ? '引退に向かう画面に目標の欄があります' : ok('引退に向かう画面で出さない');
       }
-      if (!g) return ok('目標なし（view.goal が null）');
+      const want = goalWant(screen);
+      if (want === undefined) return NO_STATE;
+      if (!g) return want ? '目標の欄がありません（渡すはずの目標は「' + want.label + '」）' : ok('目標なし（渡す目標が null）');
+      if (!want) return '渡す目標が null なのに目標の欄があります';
+      const res = ui.goalPanelCheck(ctx.root, want, { noChance: screen === 'advice' });
+      if (!res.ok) return res;
       const tall = window.innerHeight >= ui.verticalGapFrom;
       if (shown(g) !== tall) return '高さ ' + window.innerHeight + ' で目標の欄が' + (tall ? '見えていません' : '見えています');
-      if (tall && !text(q(g, '[data-goal]'))) return '目標の言い方が空です';
-      return ok(tall ? text(g) : '高さ 700 未満で出さない');
+      return ok(tall ? text(g) : '高さ 700 未満で出さない（' + want.label + '）');
     }, { screen: screen });
   });
 

@@ -690,7 +690,7 @@
   });
 
   // このあと：view.goal があれば、目標の言い方（goal.label）と距離（view.goal と config.outlook.stepUnits から。画面の parts.goalLeft と
-  // 同じ決まりをここに書いて突き合わせる）。道のりは goal.ladder の段と状態のまま。決着を伏せている段（stakes・rounds）では伏せる。
+  // 同じ決まりをここに書いて突き合わせる。opts.noChance は挑戦の声の%を出さない形で、再起戦の残りは出す）。道のりは goal.ladder の段と状態のまま。決着を伏せている段（stakes・rounds）では伏せる。
   // view.goal がなければ欄がない
   const goalLeftWant = (goal) => {
     const units = Dopa.config.outlook.stepUnits;
@@ -710,7 +710,7 @@
     const labelEl = q(p, '[data-goal]');
     if (!labelEl || labelEl.getAttribute('data-goal') !== goal.key || text(labelEl) !== goal.label) return '目標が「' + text(labelEl) + '」（view.goal.label は ' + goal.label + '）';
     let want = goalLeftWant(goal);
-    if (o.noChance && typeof goal.chance === 'number' && !(goal.steps && goal.steps.length) && typeof goal.termsLeft !== 'number') want = '';
+    if (o.noChance && typeof goal.chance === 'number' && !goal.comeback && !(goal.steps && goal.steps.length) && typeof goal.termsLeft !== 'number') want = '';
     const leftEl = q(p, '[data-goal-left]');
     if (text(leftEl) !== want) return '距離が「' + text(leftEl) + '」（' + (want || 'なし') + ' のはず）';
     const lad = q(p, '[data-goal-ladder]');
@@ -935,7 +935,7 @@
   });
 
   // 省いてよいのは、このあとの欄の道のり（ladder）と、このあとの欄（goal）と、対戦カードの解説の一言（comment）と攻守体の棒（bars）だけ
-  // （T-610 で comment・bars を足した）。省いたものは data-cut で隠れていて、戻すと収まらない（戻して測り、すぐ戻す）。
+  // （T-610 で comment・bars を足した）。省いたものは data-cut で隠れていて、戻すと収まらない（戻して測り、すぐ戻す。このあとの欄は段3 で。T-518）。
   // 懸かるもの・対戦カードの名前と戦力と下馬評・ゲージ・ラウンドの行・結果・伸び・主ボタンは省かない（詰めて収める）
   test('試合：省いたもの（data-omit）はこのあとの欄と対戦カードの解説・棒だけで、収まらないときだけ（M5 の回14・T-610）', function (ctx) {
     const wrap = q(ctx.root, '.fi[data-fight]');
@@ -960,19 +960,27 @@
     if (fullLook(wrap, fitOver)) return '出そろった見た目で、省いても収まっていません';
     const out = [];
     for (const name of omits) {
-      // 道のりは、このあとの欄の中なので、欄ごと戻して測る
+      // 道のりは、このあとの欄の中なので、欄ごと戻して測る。このあとの欄は、ほかの省けるものを省き、段3 まで詰めて測る
+      // （T-518。「このあと」は段を足し直して入るなら戻す。省くのは段3 でも入らないときだけ）
+      const top = name === 'goal';
       const list = name === 'ladder' ? [goal, lad] : [of[name]];
       const undo = list.filter((n) => n && n.hasAttribute('data-cut'));
+      const cut = top ? [lad, of.comment, of.bars].filter((n) => n && !n.hasAttribute('data-cut')) : [];
+      const cls = top ? FIT_CLASSES.filter((c) => !wrap.classList.contains(c)) : [];
       const over = fullLook(wrap, () => {
         undo.forEach((n) => n.removeAttribute('data-cut'));
+        cut.forEach((n) => n.setAttribute('data-cut', ''));
+        cls.forEach((c) => wrap.classList.add(c));
         const o = fitOver();
+        cls.forEach((c) => wrap.classList.remove(c));
+        cut.forEach((n) => n.removeAttribute('data-cut'));
         undo.forEach((n) => n.setAttribute('data-cut', ''));
         return o;
       });
-      if (!over) return name + ' を戻しても収まるのに省いています';
+      if (!over) return name + (top ? ' を段3 まで詰めれば戻しても収まるのに省いています' : ' を戻しても収まるのに省いています');
       out.push(name);
     }
-    return ok('省いた ' + out.join('・') + '（戻すと収まらない）');
+    return ok('省いた ' + out.join('・') + '（戻すと収まらない' + (out.indexOf('goal') < 0 ? '' : '。このあとは段3 でも') + '）');
   });
 
   // ラウンドの行の札（印・起きたこと）は、その行の中に収まり、上下の行に重ならない（回21b。D-160 (2)：起きたことを2つ以上

@@ -931,9 +931,6 @@
   const CUT = 'data-cut';
   // 詰め方の段（src/styles/fight.css の .fi-fit1〜.fi-fit3）
   const FIT_LEVELS = [1, 2, 3];
-  // 「このあと」を戻すために段を足し直す画面の大きさ（幅は未満、高さは以上。px）
-  const REFIT_MAX_W = 350;
-  const REFIT_MIN_H = 700;
   function fitToScreen(wrap) {
     const doc = global.document && global.document.documentElement;
     if (!doc || typeof global.innerHeight !== 'number') return;
@@ -973,19 +970,17 @@
         fit = lv;
       };
       while (fit < FIT_LEVELS.length && over()) setFit(fit + 1);
-      // 段を足し直して「このあと」を戻すのは、幅 REFIT_MAX_W 未満・高さ REFIT_MIN_H 以上の画面だけ（T-517 と同じ範囲。e2e の4つの環境の
-      // 見た目は変えない。D-166 (1)）
-      const refit = viewH() >= REFIT_MIN_H && (doc.clientWidth || global.innerWidth) < REFIT_MAX_W;
       // 空いた分へ戻してみる（このあとの1行 → 棒 → 解説 → 道のり。戻して越えるなら省いたまま）。道のりは、このあとの欄が出ているときだけ
       // （詰めの段で空いた分に道のりが入るなら戻す。回21b）。このあとの1行は、戻して越えるとき、段を足し直して入るなら戻す（T-515a・
       // D-166 (1)：先に省いてから段を足すので、中身が低いと段1 か段なしで止まり、段を足せば入る「このあと」を戻せないことがあった。
-      // 目標をいつも見せる〔D-138〕）。入らなければ段も戻す。足し直した段のまま、続く棒・解説・道のりも戻してみる
+      // 目標をいつも見せる〔D-138〕）。どの大きさでも段を足し直す（T-518。D-167 (2)：T-515a では幅350未満・高さ700以上だけだった）。
+      // 「このあと」を省くのは、段3 まで詰めても入らないときだけ。入らなければ段も戻す。足し直した段のまま、続く棒・解説・道のりも戻してみる
       for (const [name, node] of order.slice(1).reverse().concat([order[0]])) {
         if (name === 'ladder' && goal && goal.hasAttribute(CUT)) continue;
         if (!node || !node.hasAttribute(CUT)) continue;
         node.removeAttribute(CUT);
         const was = fit;
-        while (name === 'goal' && refit && fit < FIT_LEVELS.length && over()) setFit(fit + 1);
+        while (name === 'goal' && fit < FIT_LEVELS.length && over()) setFit(fit + 1);
         if (over()) {
           setFit(was);
           node.setAttribute(CUT, '');

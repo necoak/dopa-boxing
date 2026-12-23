@@ -746,6 +746,7 @@
   // （T-514。知らせの画面の入れ物は画面いっぱいの地の絵〔.nt-promote の放射のグラデーション〕を持つので、数えると空きがいつも0になり、
   // 検査が何も見なくなる。入れ物の文字と線は数える）。見えていないもの（hidden・display:none・visibility:hidden・大きさ0）も数えない。
   // 影（box-shadow）・疑似要素（::before・::after）・outline は数えない（地や線のない入れ物が広がっただけでは空きは埋まらない）
+  // 背景の飾り（下の表 VGAP_DECOR に名前を書いた要素）の地の色・地の絵も数えない（T-518）
   var VGAP_FROM = 700;
   var VGAP_LIMITS = {
     practice: 0.15,
@@ -770,7 +771,12 @@
   // visibility で伏せたまま場所を取っている。伏せた中身は描かれていないので空きに数えられるが、演出が終われば埋まる。
   // 外すのはここに名前を書いた見本だけ（印や条件で広く外さない）。同じ画面の落ち着いた見本（fight・promote など）は上限のまま検査する。
   // 外した見本も空きは測り、結果に「対象外（演出の途中）」として値を出す（合格として扱う）
-  var VGAP_MID_EFFECT = ['fight:rounds', 'promote:rise', 'protest:reveal', 'gymrank:announce'];
+  // honor:walk は T-518（D-168 (2)。花道の演出の途中で、通算の記録の後ろの半分を伏せている）
+  var VGAP_MID_EFFECT = ['fight:rounds', 'promote:rise', 'protest:reveal', 'gymrank:announce', 'honor:walk'];
+  // 地の色・地の絵を塗りと数えない背景の飾り（T-518。D-168 (2)）。勇退の花道の入れ物 .hn-walk と、その中の光の道 .hn-aisle と
+  // 花びら .hn-petal（中身の後ろに敷く絵で、数えると空きがいつも0になり、検査が何も見なくなる）。名前で書いた要素だけ
+  // （印や条件で広く外さない）。飾りの文字と枠の線は今までどおり数える
+  var VGAP_DECOR = ['.hn-walk', '.hn-aisle', '.hn-petal'];
   var REPLACED = { svg: 1, img: 1, canvas: 1, input: 1, button: 1, select: 1, textarea: 1, video: 1 };
 
   function painted(node, cs, ground) {
@@ -803,7 +809,7 @@
       var cs = getComputedStyle(node);
       if (parseFloat(cs.opacity) === 0) continue;
       var r = node.getBoundingClientRect();
-      if (painted(node, cs, node.parentNode === root)) {
+      if (painted(node, cs, node.parentNode === root || node.matches(VGAP_DECOR.join(',')))) {
         spans.push([r.top, r.bottom]);
         continue;
       }

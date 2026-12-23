@@ -180,21 +180,24 @@
       upper.push(note, button);
     }
 
+    const form = champion ? 'champion' : c.leavesIfRefused ? 'last' : c.hopeless ? 'hopeless' : 'normal';
     const n = ui.parts.notice({
       name: 'advice',
       title: '引退勧告',
       tone: champion ? 'champion' : c.hopeless ? 'hopeless' : '',
       lead: lead,
       // 目標の1行（T-515b。高さ 700 以上だけ見せる）。断ると引退になる勧告（leavesIfRefused）では出さない。
-      // 挑戦の声の確率は出さない（この画面は「続けた場合の見込み」を1割刻みで出すので、2つの数を並べない）
-      goal: c.leavesIfRefused ? null : ui.parts.noticeGoal(view.goal, config, { noChance: true }),
+      // 挑戦の声の確率は出さない（この画面は「続けた場合の見込み」を1割刻みで出すので、2つの数を並べない）。
+      // 見込みのない勧告（hopeless の形）は、言い切り「もう挑戦の声はかからない」と並ぶので、見出しを「断って続けるなら」にする
+      // （T-518。D-170 (3)。目標の言い方と距離は変えない）
+      goal: form === 'last' ? null : ui.parts.noticeGoal(view.goal, config, form === 'hopeless' ? { noChance: true, tag: '断って続けるなら' } : { noChance: true }),
       body: body,
       upper: upper,
       primaryText: c.leavesIfRefused ? '断ってジムを離れる' : '断って続ける',
       primaryAction: 'refuse',
     });
     wrap = n.wrap;
-    n.wrap.setAttribute('data-advice-form', champion ? 'champion' : c.leavesIfRefused ? 'last' : c.hopeless ? 'hopeless' : 'normal');
+    n.wrap.setAttribute('data-advice-form', form);
     n.primary.addEventListener('click', () => go(refuse));
     root.appendChild(n.wrap);
     ui.parts.watchLadder(n.wrap); // 目標の欄の道のり（T-515b）
