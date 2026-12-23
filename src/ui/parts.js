@@ -388,7 +388,9 @@
     const children = [];
     const isOpp = side === 'opponent';
     if (w.role) children.push(label(w.role, Object.assign({ class: 'mc-role', 'data-nowrap': '' }, isOpp ? { 'data-opponent-role': '' } : {})));
-    children.push(el('span', Object.assign({ class: 'mc-name', 'data-mc-name': side, 'data-name': '', 'data-nowrap': '', text: w.name || '' }, isOpp ? { 'data-opponent-name': '' } : {})));
+    // --mc-len：名前の文字数。試合の画面の CSS が自分の名前の字を「枠÷文字数」まで縮めるのに使う（T-610 の回22b。D-162）
+    const len = Array.from(w.name || '').length;
+    children.push(el('span', Object.assign({ class: 'mc-name', 'data-mc-name': side, 'data-name': '', 'data-nowrap': '', style: '--mc-len:' + (len || 1), text: w.name || '' }, isOpp ? { 'data-opponent-name': '' } : {})));
     children.push(el('span', Object.assign({ class: 'mc-style', 'data-mc-style': side, 'data-nowrap': '', text: w.styleLabel || '' }, isOpp ? { 'data-opponent-style': '' } : {})));
     const attrs = { class: 'mc-side ' + cls, 'data-mc-side': side };
     if (isOpp) attrs['data-opponent'] = '';

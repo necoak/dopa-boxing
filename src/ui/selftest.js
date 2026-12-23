@@ -120,6 +120,7 @@
     var bad = ui.holeProblems(root);
     return bad.length ? bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '') : { ok: true, detail: '抜けなし' };
   };
+  ui.registerSelfTest('値の抜けがない（undefined・NaN など）', function (ctx) { return ui.holeResult(ctx.root); });
 
   ui.registerSelfTest('横スクロールなし', function () {
     var sw = document.documentElement.scrollWidth;

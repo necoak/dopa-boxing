@@ -199,7 +199,7 @@
     const g = rowsOf(ctx.root, 'gauges').map((r) => cells(r)[0]);
     if (g.join('|') !== ['hp', 'stamina', 'mental'].map((k) => b.gaugeLabels[k]).join('|')) return 'ゲージの行が「' + g.join('・') + '」';
     const all = text(sec);
-    for (const want of ['当てた数' + b.mark.downWeight + 'つぶん', 'ダウンが' + b.down.tkoDowns + 'つ', '差が' + b.decision.landedMargin + '未満', '0〜' + b.gaugeMax]) {
+    for (const want of ['当てた数の' + b.mark.downWeight + '発ぶん', 'ダウンが' + b.down.tkoDowns + 'つ', '差が' + b.decision.landedMargin + '未満', '0〜' + b.gaugeMax]) {
       if (all.indexOf(want) < 0) return '「' + want + '」がありません';
     }
     const chips = Array.prototype.slice.call(sec.querySelectorAll('[data-odds-row]'));

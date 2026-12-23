@@ -890,6 +890,31 @@
   .fi-preview-mc .mc-comment-text { font-size: 15px; }
 }
 
+/* ---- 長い名前（8文字まで）の自分の名前の字（T-610 の回22b。D-162）----
+   対戦カード（.fi-card・.fi-preview-mc）の自分の名前の字だけを、文字数に合わせて縮める。大きさは「今の大きさ」（--mc-fs。上の
+   .fi-card .mc-name・.fi-preview-mc .mc-name と src/styles/parts.css の .mc-name と同じ値）と「枠÷文字数」の小さい方なので、
+   ふつうの名前は今の大きさのまま。省略記号・切り落とし・2行は使わない。練習の .pr-mc には当てない。
+   文字数は parts.mcSide が名前の span に置く --mc-len。枠（.mc-sides の左の列）の幅 --mc-room は測らずに画面の幅から決める：
+   入れ物の幅 min(100vw, --app-max) から、.fi の横の余白（10px×2）・カードの縁（1px×2）と横の余白（いちばん広い 10px×2）・
+   真ん中の列（vs と「下馬評」。39px）・列のすき間（6px×2）を引いて半分（.fi-card は 93px を引く）。重ねの中の .fi-preview-mc は、
+   幕の横の余白（12px×2）を引いた幅を max-width 380px で切ってから、縁・余白（12px×2）・真ん中・すき間（77px）を引いて半分。
+   余白の狭い段（幅340以下など）では枠が少し広いので、名前は収まる側に少し小さくなる。1文字ごとに 1px を引く（太字の合成で字の
+   送りが増える WebKit のぶん）。8文字・幅320 でも 12px を下回らない（.fi-card 約13.2px、.fi-preview-mc 約12.7px）。
+   min() の効かない古いブラウザでは @supports で外れて今の大きさのまま（式が計算のときに無効になって字の大きさが親に戻るのを防ぐ） */
+.fi-card { --mc-fs: 17px; --mc-room: calc((min(100vw, var(--app-max)) - 93px) / 2); }
+.fi-preview-mc { --mc-fs: 19px; --mc-room: calc((min(100vw - 24px, 380px) - 77px) / 2); }
+@media (max-width: 340px) {
+  .fi-card { --mc-fs: 15px; }
+}
+@media (min-height: 700px) {
+  .fi-card { --mc-fs: 20px; }
+  .fi-preview-mc { --mc-fs: 22px; }
+}
+@supports (font-size: min(1px, 2px)) {
+  .fi-card .mc-own .mc-name,
+  .fi-preview-mc .mc-own .mc-name { font-size: min(var(--mc-fs), calc(var(--mc-room) / var(--mc-len, 1) - 1px)); }
+}
+
 /* ---- 懸かるもの：ピンチの札と「負けると引退勧告のおそれ」の組（T-610。宿題 qa の (d)）---- */
 .fi-stake-group { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 
