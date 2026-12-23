@@ -764,6 +764,10 @@
     advice: 0.2,
     titlechoice: 0.2,
     classchange: 0.2,
+    // T-516a（D-140 (5)。選ぶ画面。ロゴの title は外したまま）
+    mode: 0.2,
+    create: 0.2,
+    created: 0.2,
   };
   // 縦の空きの検査から外す、演出の途中の見本（'画面:見本' の名前で並べる。D-141）。
   // どれも演出の途中で、決まり（fight:rounds は T-402・D-109、promote:rise は T-409、protest:reveal と gymrank:announce は

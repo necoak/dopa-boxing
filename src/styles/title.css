@@ -182,3 +182,16 @@
   text-align: center;
   white-space: nowrap;
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-516a の縦の配り。D-138 (e)）：リングの絵とロゴを大きくし（大きさは画面の高さの割合〔vh〕と
+   幅の小さいほう）、ボタンを少し高くする。主ボタン「はじめる」はいちばん下のまま。それより低い画面の見た目は変えない */
+@media (min-height: 700px) {
+  .title-hero { padding: 2vh 0 4vh; }
+  .title-ring { width: min(84%, 40vh); max-width: none; margin-bottom: 2vh; }
+  .title-logo { font-size: min(80px, 21vw, 10vh); }
+  .title-sub { margin-top: 1vh; font-size: 17px; }
+  .title-menu { gap: 1.6vh; }
+  .title-btn { height: 54px; }
+  .title-btn-last { height: 56px; }
+  .title-btn-primary { height: 66px; font-size: 22px; }
+}

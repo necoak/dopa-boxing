@@ -430,3 +430,32 @@
   /* 8文字の名前と「天才型」の印が1行に並ぶように（字の幅が広いフォントでも余裕を残す） */
   .created-name { font-size: 20px; }
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-516a の縦の配り。D-138 (e)）：字と余白を大きくし、7能力と総合を1列の表にして
+   （幅320でも「ディフェンス」と値・2つの札が1行に入る）、名前・体格・能力・特殊能力の欄を、見出しと主ボタン「次へ」（いちばん下のまま）の
+   あいだに、上・間・下に同じだけ空けて配る。行の高さと余白は画面の高さの割合（vh）。それより低い画面の見た目は変えない */
+@media (min-height: 700px) {
+  .created-body { flex: 1 0 auto; justify-content: space-evenly; gap: 1vh; padding: 0 0 1.6vh; }
+  .created-profile { padding: 1.4vh 14px; }
+  .created-style { font-size: 16px; }
+  .created-facts { gap: 0.8vh; }
+  .created-fact-name { font-size: 14px; }
+  .created-fact-value { font-size: 18px; }
+  .created-abilities { grid-template-columns: 1fr; row-gap: 0; padding: 0.8vh 14px 1vh; }
+  .created-legend { margin-bottom: 0.4vh; }
+  .created-ability { gap: 8px; min-height: 3.7vh; }
+  .created-ability + .created-ability { border-top: 1px solid #dfe4ea; }
+  .created-ability-name { font-size: var(--fs-body); }
+  .created-ability-value { min-width: 2.4em; font-size: 19px; text-align: right; }
+  .created-rank { width: 26px; font-size: 14px; line-height: 24px; }
+  .created-ceil { min-width: 28px; height: 24px; font-size: 13px; line-height: 22px; }
+  .created-perks { gap: 1vh; }
+  .created-perk { padding: 0.9vh 12px; }
+  .created-perk-name { font-size: 16px; }
+  .created-perk-note { font-size: 14px; }
+  .created-next { height: 60px; }
+}
+@media (min-height: 700px) and (min-width: 350px) {
+  .created-name { font-size: 25px; }
+  .created-genius { font-size: 16px; }
+}

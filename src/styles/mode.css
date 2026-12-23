@@ -81,3 +81,14 @@
   .mode { padding-left: 10px; padding-right: 10px; }
   .mode-card { padding-left: 10px; padding-right: 10px; }
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-516a の縦の配り。D-138 (e)）：カードを大きく（字・余白・説明）し、
+   主ボタンのカード（通常）をいちばん下に置いたまま、ほかのカードを見出しと主ボタンのあいだの真ん中に置く（空きを上下に分ける）。
+   カードの高さは画面の高さの割合（vh）。それより低い画面の見た目は変えない */
+@media (min-height: 700px) {
+  .mode-list { flex: 1 0 auto; gap: 0; padding-top: 0; }
+  .mode-card { flex: 0 0 auto; justify-content: center; gap: 1.6vh; min-height: 30vh; padding: 3vh 20px; border-width: 3px; border-radius: 16px; }
+  .mode-card:first-child { margin: auto 0; }
+  .mode-card-label { font-size: 36px; }
+  .mode-card-note { font-size: 17px; line-height: 1.6; }
+}

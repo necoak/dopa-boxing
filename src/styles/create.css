@@ -207,3 +207,24 @@
   .create { padding-left: 10px; padding-right: 10px; }
   .create-style { padding-left: 10px; padding-right: 10px; }
 }
+
+/* 高さに余裕があるとき（高さ 700 以上。T-516a の縦の配り。D-138 (e)）：名前の欄とスタイルのカードを大きく（字・余白・説明）し、
+   名前とスタイルの欄を、見出しと主ボタン「決定」（いちばん下のまま）のあいだに、上・間・下に同じだけ空けて配る。
+   余白は画面の高さの割合（vh）。それより低い画面の見た目は変えない */
+@media (min-height: 700px) {
+  .create-body { flex: 1 0 auto; justify-content: space-evenly; gap: 0; padding: 0 0 2vh; }
+  .create-section { gap: 1.2vh; }
+  .create-section-label { font-size: var(--fs-body); }
+  .create-section-note { font-size: var(--fs-label); }
+  .create-name-input,
+  .create-suggest { height: 56px; }
+  .create-name-input { font-size: var(--fs-head); line-height: 52px; }
+  .create-styles { gap: 1.6vh; }
+  .create-style { justify-content: center; gap: 0.8vh; min-height: 12vh; padding: 1.6vh 14px; border-radius: 14px; }
+  .create-style-check { width: 22px; height: 22px; }
+  .create-style[data-selected] .create-style-check { background: radial-gradient(circle, var(--blue) 0 5px, var(--canvas) 6px); }
+  .create-style-label { font-size: var(--fs-head); }
+  .create-style-bonus { font-size: 14px; }
+  .create-style-note { font-size: 14px; }
+  .create-decide { height: 60px; }
+}
