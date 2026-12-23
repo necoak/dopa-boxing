@@ -81,6 +81,25 @@ function words() {
   for (const p of (config.classShift && config.classShift.penaltyLabels) || []) add('config.classShift.penaltyLabels ' + p.key, p.label);
   add('config.classShift.noPenaltyLabel', config.classShift && config.classShift.noPenaltyLabel);
   add('config.career.ranking.unrankedLabel', config.career.ranking && config.career.ranking.unrankedLabel);
+  // M6 の回17b（D-153・D-157 (3)）で config に置いたゲームの用語：対戦カード・ゲージ・ラウンドの印と起きたこと・必殺技と系統・
+  // 伸びしろ・素質の帯・再起戦・試合なしの予告・帯の名札。ただし stripLabels.stage（「ランキング」）は国内ランキングの意味の一般語として
+  // 画面の文にも使うので入れない（PO の考え。D-157 の宿題）
+  const cards = (config.fight && config.fight.cardLabels) || {};
+  for (const [k, v] of Object.entries(cards)) if (k !== 'bars') add('config.fight.cardLabels.' + k, v);
+  for (const [k, v] of Object.entries(cards.bars || {})) add('config.fight.cardLabels.bars.' + k, v);
+  const bout = (config.fight && config.fight.bout) || {};
+  for (const f of ['gaugeLabels', 'markLabels']) for (const [k, v] of Object.entries(bout[f] || {})) add(`config.fight.bout.${f}.${k}`, v);
+  for (const [k, row] of Object.entries(bout.happeningLabels || {})) for (const [side, v] of Object.entries(row)) add(`config.fight.bout.happeningLabels.${k}.${side}`, v);
+  for (const b of (config.fight && config.fight.strengthBands) || []) add('config.fight.strengthBands ' + b.key, b.label);
+  for (const [k, v] of Object.entries(config.skillLabels || {})) add('config.skillLabels.' + k, v);
+  for (const l of config.skillLines || []) add('config.skillLines ' + l.key, l.label);
+  for (const k of config.skills || []) add('config.skills ' + k.key, k.label);
+  for (const f of ['label', 'maxLabel', 'overflowLabel']) add('config.ceilings.' + f, config.ceilings && config.ceilings[f]);
+  for (const [k, v] of Object.entries((config.ceilings && config.ceilings.bandLabels) || {})) add('config.ceilings.bandLabels.' + k, v);
+  for (const [k, v] of Object.entries((config.career && config.career.noFightNextLabels) || {})) add('config.career.noFightNextLabels.' + k, v);
+  add('config.career.comebackLabel', config.career && config.career.comebackLabel);
+  add('config.outlook.stripLabels.boost', config.outlook && config.outlook.stripLabels && config.outlook.stripLabels.boost);
+  for (const p of config.perks.rare || []) add('config.perks.rare ' + p.key, p.label);
   return w;
 }
 
@@ -116,6 +135,10 @@ test('config の言葉が読めている（この検査が空振りしない）'
   for (const must of ['プロ転向を聞きつけて、誘いが来た', '試合のあとの診断', '不合格', '怪我', '相手が手ごわくなる', 'ペナルティなし', '圏外']) {
     assert.ok(w.has(must), `config から「${must}」が読めない（T-307 の言葉。config の書き方が変わった？）`);
   }
+  for (const must of ['戦力', '下馬評', '解説', '体力', 'メンタル', '取った', '取られた', '五分', '相手ダウン', 'スタミナ切れ', '必殺技', 'を覚えた', '高速パンチ', '不死鳥', '守り', '伸びしろ', 'MAX', 'あふれ', '得意', '苦手寄り', '再起戦', '試合なし', '練習の伸び', '高みへの伸び', '圧倒的に有利']) {
+    assert.ok(w.has(must), `config から「${must}」が読めない（M6 の回17b の言葉。config の書き方が変わった？）`);
+  }
+  assert.ok(!w.has('ランキング'), '「ランキング」は一般語なので入れない（D-157 の宿題）');
   for (const must of ['エース', '二番手', '埋もれ', '相手を選べる', '不利な相手', 'ふつうの相手', '国内ランカー', 'ランカーに届かず', '回復力次第', '毎期抽選', 'マッチメイク', '国内の層', '世界の壁', 'レア', 'マイナス']) {
     assert.ok(w.has(must), `config から「${must}」が読めない（config の書き方が変わった？）`);
   }
@@ -156,6 +179,11 @@ test('この検査の検出力：HEAD の T-207 までの画面にあった表�
     "return parts.length ? parts.join('・') : 'ペナルティなし';",
     "return pos > 0 ? pos + '位' : '圏外';",
     "stages: { highschool: '高校', cb: 'C級・B級', a: 'A級', ranked: 'ランカー\\u200b以降' },",
+    // M6 の回17b の言葉
+    "const MARK = { own: '取った', opponent: '取られた', even: '五分' };",
+    "el('span', { text: '下馬評' })",
+    "if (line === 'guard') return '守り';",
+    "const tag = reel.overflow ? 'あふれ' : 'MAX';",
   ];
   for (const code of bad) {
     const hit = literals(code).some((s) => w.has(s));
