@@ -10,7 +10,11 @@
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = Dopa.ui,
     text = ui.textOf,
-    findKey = ui.findKey;
+    findKey = ui.findKey,
+    test = (name, fn) => ui.registerSelfTest(name, fn, { screen: 'book' }),
+    ok = ui.ok,
+    q = ui.q,
+    qa = ui.qa;
 
   function stateOf() {
     const st = ui.book && ui.book.current();
@@ -50,11 +54,11 @@
   }
 
   // 通算の記録：Dopa.save.summary の値と同じ（最高位の表示名は Dopa.save.bestTitleLabel）
-  ui.registerSelfTest('名鑑：通算の記録が Dopa.save.summary の値と同じ', function (ctx) {
+  test('名鑑：通算の記録が Dopa.save.summary の値と同じ', function (ctx) {
     const st = stateOf();
     if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
-    const box = ctx.root.querySelector('[data-summary]');
-    if (!st.records.length) return box ? '保存0人なのに通算の記録があります' : { ok: true, detail: '保存0人（通算の記録は出さない）' };
+    const box = q(ctx.root, '[data-summary]');
+    if (!st.records.length) return box ? '保存0人なのに通算の記録があります' : ok('保存0人（通算の記録は出さない）');
     if (!box) return '通算の記録（data-summary）がありません';
     const s = Dopa.save.summary(st.records);
     const want = {
@@ -67,30 +71,30 @@
       honorable: s.honorable + '人',
     };
     const keys = Object.keys(want);
-    const cells = box.querySelectorAll('[data-sum]');
+    const cells = qa(box, '[data-sum]');
     if (cells.length !== keys.length) return '通算の記録の項目が ' + cells.length + 'つ（狙いは ' + keys.length + 'つ）';
     for (const k of keys) {
-      const cell = box.querySelector('[data-sum="' + k + '"]');
+      const cell = q(box, '[data-sum="' + k + '"]');
       if (!cell) return '通算の記録に ' + k + ' がありません';
-      const v = text(cell.querySelector('[data-sum-value]'));
+      const v = text(q(cell, '[data-sum-value]'));
       if (v !== want[k]) return '通算の記録の ' + k + ' が「' + v + '」（summary からは「' + want[k] + '」）';
-      if (!text(cell.querySelector('[data-label]'))) return '通算の記録の ' + k + ' に項目名がありません';
+      if (!text(q(cell, '[data-label]'))) return '通算の記録の ' + k + ' に項目名がありません';
     }
     if (!want.bestTitle) return '最高位の表示名が空です';
-    return { ok: true, detail: keys.map((k) => want[k]).join('・') };
-  }, { screen: 'book' });
+    return ok(keys.map((k) => want[k]).join('・'));
+  });
 
   // カード：保存の記録の全員が、並べ替えの順に並び、名前・評価ランク・最高位・防衛・戦績・終わり方・王座経験者の印・「削除」が出ている
-  ui.registerSelfTest('名鑑：カードが並べ替えの順に並び、項目と「削除」が出ている', function (ctx) {
+  test('名鑑：カードが並べ替えの順に並び、項目と「削除」が出ている', function (ctx) {
     const st = stateOf();
     if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
     const config = Dopa.config;
-    const cards = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-boxer]'));
+    const cards = Array.prototype.slice.call(qa(ctx.root, '[data-boxer]'));
     if (!st.records.length) {
       if (cards.length) return '保存0人なのにカードが ' + cards.length + '枚あります';
-      return ctx.root.querySelector('[data-empty]') && text(ctx.root.querySelector('[data-empty]')) ? { ok: true, detail: '保存0人の1行' } : '保存0人の1行（data-empty）がありません';
+      return q(ctx.root, '[data-empty]') && text(q(ctx.root, '[data-empty]')) ? ok('保存0人の1行') : '保存0人の1行（data-empty）がありません';
     }
-    if (ctx.root.querySelector('[data-empty]')) return '選手がいるのに保存0人の1行があります';
+    if (q(ctx.root, '[data-empty]')) return '選手がいるのに保存0人の1行があります';
     if (cards.length !== st.records.length) return 'カードが ' + cards.length + '枚（保存は ' + st.records.length + '人）';
     const byId = {};
     for (const r of st.records) byId[r.id] = r;
@@ -102,36 +106,36 @@
       if (!r) return who + 'の id ' + c.getAttribute('data-boxer') + ' が保存の記録にありません';
       if (shown.indexOf(r) >= 0) return who + 'が2回出ています';
       shown.push(r);
-      if (text(c.querySelector('[data-name]')) !== r.name) return who + 'の名前が違います';
-      const rank = c.querySelector('[data-rank]');
+      if (text(q(c, '[data-name]')) !== r.name) return who + 'の名前が違います';
+      const rank = q(c, '[data-rank]');
       if (!rank || rank.getAttribute('data-rank') !== r.rank || text(rank) !== r.rank) return who + 'の評価ランクが「' + text(rank) + '」（記録は ' + r.rank + '）';
-      const best = c.querySelector('[data-best]');
+      const best = q(c, '[data-best]');
       const bestLabel = Dopa.save.bestTitleLabel(r.bestTitle);
       if (!best || best.getAttribute('data-best') !== r.bestTitle || !bestLabel || text(best) !== bestLabel) return who + 'の最高位が「' + text(best) + '」（Dopa.save.bestTitleLabel は「' + bestLabel + '」）';
       const champion = !!findKey(config.career.titles, r.bestTitle);
-      if (champion !== c.hasAttribute('data-champion') || champion !== !!c.querySelector('[data-champion-mark]')) return who + 'の王座経験者の印が違います（最高位 ' + r.bestTitle + '）';
-      const def = c.querySelector('[data-defenses]');
+      if (champion !== c.hasAttribute('data-champion') || champion !== !!q(c, '[data-champion-mark]')) return who + 'の王座経験者の印が違います（最高位 ' + r.bestTitle + '）';
+      const def = q(c, '[data-defenses]');
       if (!def || def.getAttribute('data-defenses') !== String(r.defenses || 0) || text(def) !== (r.defenses || 0) + '回') return who + 'の防衛の回数が「' + text(def) + '」（記録は ' + r.defenses + '）';
-      if (text(c.querySelector('[data-record]')) !== recordText(r.record)) return who + 'の戦績が「' + text(c.querySelector('[data-record]')) + '」（記録は ' + recordText(r.record) + '）';
-      const ending = c.querySelector('[data-ending]');
+      if (text(q(c, '[data-record]')) !== recordText(r.record)) return who + 'の戦績が「' + text(q(c, '[data-record]')) + '」（記録は ' + recordText(r.record) + '）';
+      const ending = q(c, '[data-ending]');
       const endDef = findKey(config.career.endings, r.ending);
       if (!ending || !endDef || ending.getAttribute('data-ending') !== r.ending || text(ending) !== endDef.label) return who + 'の終わり方が「' + text(ending) + '」（config は ' + (endDef ? endDef.label : r.ending) + '）';
-      const del = c.querySelector('[data-action="delete"]');
+      const del = q(c, '[data-action="delete"]');
       if (!del || !del.hasAttribute('data-confirm') || del.getAttribute('data-delete') !== r.id) return who + 'の「削除」が2回押し（data-confirm）になっていません';
       if (del.hasAttribute('data-primary')) return who + 'の「削除」が主ボタンになっています';
     }
     const problem = orderProblem(shown, st.sort);
     if (problem) return problem;
-    return { ok: true, detail: cards.length + '枚、並べ替え ' + st.sort };
-  }, { screen: 'book' });
+    return ok(cards.length + '枚、並べ替え ' + st.sort);
+  });
 
   // 並べ替えのボタン：4つ（評価・最高位・防衛回数・作成日）で、いまの並べ替えのボタンだけが選ばれている。
   // 画面の並べ替えの比べ方（Dopa.ui.book.order）を、4つのキーで見本の20人にかけ、ここで書いた順の決まりと突き合わせる
-  ui.registerSelfTest('名鑑：並べ替えが4つあり、どのキーでも保存の記録の値の順に並ぶ', function (ctx) {
+  test('名鑑：並べ替えが4つあり、どのキーでも保存の記録の値の順に並ぶ', function (ctx) {
     const st = stateOf();
     if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
     const want = ['評価', '最高位', '防衛回数', '作成日'];
-    const buttons = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-action="sort"]'));
+    const buttons = Array.prototype.slice.call(qa(ctx.root, '[data-action="sort"]'));
     if (!st.records.length) {
       if (buttons.length) return '保存0人なのに並べ替えのボタンがあります';
     } else {
@@ -151,83 +155,83 @@
     // 4つのキーで、少なくとも2つは違う順になる（並べ替えが働いている）
     const orders = keys.map((k) => ui.book.order(records, k).map((r) => r.id).join(','));
     if (new Set(orders).size < keys.length) return '4つのキーのうち同じ順になるものがあります';
-    return { ok: true, detail: buttons.length + 'つのボタン、20人で4通りの順' };
-  }, { screen: 'book' });
+    return ok(buttons.length + 'つのボタン、20人で4通りの順');
+  });
 
   // 人数と上限：上限（config.storage.maxBoxers）に達しているときだけ知らせがある。人数の表示が保存の人数
-  ui.registerSelfTest('名鑑：人数と、上限に達したときの知らせ', function (ctx) {
+  test('名鑑：人数と、上限に達したときの知らせ', function (ctx) {
     const st = stateOf();
     if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
     const max = Dopa.config.storage.maxBoxers;
     const n = st.records.length;
-    const full = ctx.root.querySelector('[data-full]');
+    const full = q(ctx.root, '[data-full]');
     if (n >= max && !(full && text(full).indexOf(String(max)) >= 0)) return n + '人（上限 ' + max + '人）なのに、上限の知らせがありません';
     if (n < max && full) return n + '人（上限 ' + max + '人）なのに、上限の知らせがあります';
-    const count = ctx.root.querySelector('[data-count]');
+    const count = q(ctx.root, '[data-count]');
     if (n && (!count || count.getAttribute('data-count') !== String(n) || text(count).indexOf(String(n)) !== 0)) return '人数の表示が「' + text(count) + '」（保存は ' + n + '人）';
     if (ctx.params && ctx.params.preset === 'full' && n !== max) return '見本 full が ' + n + '人（狙いは ' + max + '人）';
     if (ctx.params && ctx.params.preset === 'full' && !st.records.some((r) => Array.from(r.name).length === Dopa.config.create.nameMaxLength)) return '見本 full に8文字の名前の選手がいません';
-    return { ok: true, detail: n + '人' + (full ? '、上限の知らせあり' : '') };
-  }, { screen: 'book' });
+    return ok(n + '人' + (full ? '、上限の知らせあり' : ''));
+  });
 
   // 削除の2回押し：構えた「削除」は1つだけ。見本 delete では、既定の並び（評価）で先頭のカードを構えていて、文字が替わり、
   // カードが構えた見た目。「削除」のボタンは、構えていてもいなくても同じ大きさ（構えても並びと高さが変わらない）
-  ui.registerSelfTest('名鑑：削除の構え（2回押しの1回目）', function (ctx) {
+  test('名鑑：削除の構え（2回押しの1回目）', function (ctx) {
     const st = stateOf();
     if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
-    const dels = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-action="delete"]'));
+    const dels = Array.prototype.slice.call(qa(ctx.root, '[data-action="delete"]'));
     const armed = dels.filter((d) => d.hasAttribute('data-armed'));
     const isDelete = ctx.params && ctx.params.preset === 'delete';
-    if (!isDelete) return armed.length ? '見本 delete でないのに構えた「削除」があります' : { ok: true, detail: '構えなし（' + dels.length + 'つ）' };
+    if (!isDelete) return armed.length ? '見本 delete でないのに構えた「削除」があります' : ok('構えなし（' + dels.length + 'つ）');
     if (armed.length !== 1) return '構えた「削除」が ' + armed.length + 'つ';
     const card = armed[0].closest('[data-boxer]');
-    const first = ctx.root.querySelector('[data-boxer]');
+    const first = q(ctx.root, '[data-boxer]');
     if (card !== first) return '構えたのが先頭のカードではありません';
     if (card.getAttribute('data-boxer') !== st.armed) return '構えたカードの id が名鑑の状態と違います';
     if (!card.hasAttribute('data-armed-card')) return '構えたカードに data-armed-card がありません';
-    const note = armed[0].querySelector('[data-armed-text]');
+    const note = q(armed[0], '[data-armed-text]');
     if (!note || !text(note) || getComputedStyle(note).visibility === 'hidden') return '構えた「削除」の文字（data-armed-text）が見えていません';
-    if (ctx.root.querySelectorAll('[data-armed-text]').length !== 1) return 'data-armed-text が1つではありません';
+    if (qa(ctx.root, '[data-armed-text]').length !== 1) return 'data-armed-text が1つではありません';
     const size = (d) => {
       const r = d.getBoundingClientRect();
       return Math.round(r.width) + '×' + Math.round(r.height);
     };
     for (const d of dels) if (size(d) !== size(armed[0])) return '構えた「削除」（' + size(armed[0]) + '）とほかの「削除」（' + size(d) + '）の大きさが違います';
-    return { ok: true, detail: text(note) + '、' + size(armed[0]) };
-  }, { screen: 'book' });
+    return ok(text(note) + '、' + size(armed[0]));
+  });
 
   // 保存が使えないときの1行（T-302）：data.unavailable が真のときだけ data-no-storage が1つあり、文は config.storage.unavailableLabel。
   // 0人の文（data-empty）と一緒に出て、主ボタンや0人の文と重ならず、横にはみ出さない。見本 no-storage はこの形
-  ui.registerSelfTest('名鑑：保存が使えないときだけ、その1行（config.storage.unavailableLabel）', function (ctx) {
+  test('名鑑：保存が使えないときだけ、その1行（config.storage.unavailableLabel）', function (ctx) {
     const st = stateOf();
     if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
-    const notes = ctx.root.querySelectorAll('[data-no-storage]');
+    const notes = qa(ctx.root, '[data-no-storage]');
     const isPreset = ctx.params && ctx.params.preset === 'no-storage';
     if (isPreset && !(st.unavailable && !st.stored && st.records.length === 0)) return '見本 no-storage が「保存が使えない0人」の形ではありません';
-    if (!st.unavailable) return notes.length ? '保存が使えるのに data-no-storage があります' : { ok: true, detail: '保存は使える（1行なし）' };
+    if (!st.unavailable) return notes.length ? '保存が使えるのに data-no-storage があります' : ok('保存は使える（1行なし）');
     if (notes.length !== 1) return 'data-no-storage が ' + notes.length + 'つ';
     const label = Dopa.config.storage.unavailableLabel;
     if (text(notes[0]) !== label) return '1行が「' + text(notes[0]) + '」（config は「' + label + '」）';
-    const empty = ctx.root.querySelector('[data-empty]');
+    const empty = q(ctx.root, '[data-empty]');
     if (!empty) return '0人の文（data-empty）がありません';
     const n = notes[0].getBoundingClientRect();
     const e = empty.getBoundingClientRect();
-    const p = ctx.root.querySelector('[data-primary]').getBoundingClientRect();
+    const p = q(ctx.root, '[data-primary]').getBoundingClientRect();
     if (n.bottom > e.top + 1) return '1行が0人の文に重なっています';
     if (n.bottom > p.top + 1) return '1行が主ボタンに重なっています';
     if (notes[0].scrollWidth > notes[0].clientWidth + 1) return '1行が横にはみ出しています';
-    return { ok: true, detail: label };
-  }, { screen: 'book' });
+    return ok(label);
+  });
 
   // 削除の失敗の1行（T-415。PO の決定 D-100 (5)）：Dopa.ui.book.current().deleteFailed が真のときだけ data-delete-failed が1つあり、
   // 文は config.storage.deleteFailedLabel（7節 E33）。折れない箱（parts.phrases）で、箱の中で折れていない。通算の記録の下・並べ替えの上
   // （0人なら0人の文の上）にあり、ほかと重ならず、横にはみ出さない。見本 delete-failed は、book:some の5人から既定の並びの先頭の1人が
   // 消えた4人と、この1行
-  ui.registerSelfTest('名鑑：削除の失敗のときだけ、その1行（config.storage.deleteFailedLabel）', function (ctx) {
+  test('名鑑：削除の失敗のときだけ、その1行（config.storage.deleteFailedLabel）', function (ctx) {
     const st = stateOf();
     if (!st) return '名鑑の状態（Dopa.ui.book.current）が読めません';
     if (typeof st.deleteFailed !== 'boolean') return 'Dopa.ui.book.current() に deleteFailed（真偽値）がありません';
-    const lines = ctx.root.querySelectorAll('[data-delete-failed]');
+    const lines = qa(ctx.root, '[data-delete-failed]');
     if (ctx.params && ctx.params.preset === 'delete-failed') {
       if (!st.deleteFailed) return '見本 delete-failed なのに deleteFailed が偽です';
       const some = ui.presets.bookData('some').records;
@@ -235,42 +239,42 @@
       const want = some.filter((r) => r.id !== gone).map((r) => r.id).join(',');
       if (st.records.map((r) => r.id).join(',') !== want) return '見本 delete-failed の選手が、book:some から構えた1人を消した4人ではありません';
       if (ui.book.order(some, ui.book.DEFAULT_SORT)[0].id !== gone) return '消えた選手が、book:some の既定の並びの先頭ではありません';
-      if (ctx.root.querySelector('[data-boxer="' + gone + '"]')) return '消えた選手のカードが残っています';
+      if (q(ctx.root, '[data-boxer="' + gone + '"]')) return '消えた選手のカードが残っています';
     }
-    if (!st.deleteFailed) return lines.length ? '削除の失敗がないのに data-delete-failed があります' : { ok: true, detail: '削除の失敗なし（1行なし）' };
+    if (!st.deleteFailed) return lines.length ? '削除の失敗がないのに data-delete-failed があります' : ok('削除の失敗なし（1行なし）');
     if (lines.length !== 1) return 'data-delete-failed が ' + lines.length + 'つ';
     const line = lines[0];
     const label = Dopa.config.storage.deleteFailedLabel;
     if (!label || text(line) !== label) return '1行が「' + text(line) + '」（config は「' + label + '」）';
-    if (!line.querySelector('.phrases')) return '1行が折れない箱（parts.phrases）になっていません';
+    if (!q(line, '.phrases')) return '1行が折れない箱（parts.phrases）になっていません';
     const ph = ui.phraseProblems(line);
     if (ph.bad.length) return ph.bad.slice(0, 3).join(' / ');
     if (line.scrollWidth > line.clientWidth + 1) return '1行が横にはみ出しています';
     const n = line.getBoundingClientRect();
-    const p = ctx.root.querySelector('[data-primary]').getBoundingClientRect();
+    const p = q(ctx.root, '[data-primary]').getBoundingClientRect();
     if (n.bottom > p.top + 1) return '1行が主ボタンに重なっています';
-    const sum = ctx.root.querySelector('[data-summary]');
-    const sorts = ctx.root.querySelector('.bk-sorts');
-    const empty = ctx.root.querySelector('[data-empty]');
+    const sum = q(ctx.root, '[data-summary]');
+    const sorts = q(ctx.root, '.bk-sorts');
+    const empty = q(ctx.root, '[data-empty]');
     if (st.records.length) {
       if (!sum || !sorts) return '通算の記録か並べ替えがありません';
       if (sum.getBoundingClientRect().bottom > n.top + 1) return '1行が通算の記録の下にありません（重なっています）';
-      if (n.bottom > ctx.root.querySelector('.bk-sort-head').getBoundingClientRect().top + 1) return '1行が並べ替えの上にありません（重なっています）';
+      if (n.bottom > q(ctx.root, '.bk-sort-head').getBoundingClientRect().top + 1) return '1行が並べ替えの上にありません（重なっています）';
     } else if (!empty || n.bottom > empty.getBoundingClientRect().top + 1) return '0人の文の上にありません';
-    return { ok: true, detail: label + '（' + st.records.length + '人）' };
-  }, { screen: 'book' });
+    return ok(label + '（' + st.records.length + '人）');
+  });
 
   // カードの高さ（T-415。PO の決定 D-100 (9)）：カードの2行目（終わり方の札と、スタイル・階級）がいつも2行（札の下にスタイル・階級）で、
   // どのカードも同じ高さ（幅360の book:full で高さがそろう）。カードの中の項目は横にはみ出さない
-  ui.registerSelfTest('名鑑：カードの2行目がいつも2行で、どのカードも同じ高さ', function (ctx) {
-    const cards = Array.prototype.slice.call(ctx.root.querySelectorAll('[data-boxer]'));
-    if (!cards.length) return { ok: true, detail: 'カードなし' };
+  test('名鑑：カードの2行目がいつも2行で、どのカードも同じ高さ', function (ctx) {
+    const cards = Array.prototype.slice.call(qa(ctx.root, '[data-boxer]'));
+    if (!cards.length) return ok('カードなし');
     const heights = [];
     for (let i = 0; i < cards.length; i++) {
       const c = cards[i];
-      const who = (i + 1) + '枚目（' + text(c.querySelector('[data-name]')) + '）';
-      const ending = c.querySelector('[data-ending]');
-      const meta = c.querySelector('[data-meta]');
+      const who = (i + 1) + '枚目（' + text(q(c, '[data-name]')) + '）';
+      const ending = q(c, '[data-ending]');
+      const meta = q(c, '[data-meta]');
       if (!ending || !meta) return who + 'に終わり方の札かスタイル・階級がありません';
       const e = ending.getBoundingClientRect();
       const m = meta.getBoundingClientRect();
@@ -279,7 +283,7 @@
       if (!row.contains(ending)) return who + 'の札とスタイル・階級が同じ行の箱にありません';
       const box = row.getBoundingClientRect();
       if (m.right > box.right + 1 || e.right > box.right + 1) return who + 'の2行目が横にはみ出しています';
-      for (const n of c.querySelectorAll('.bk-top, .bk-meta, .bk-tags, .bk-facts, .bk-skills, .bk-bottom')) {
+      for (const n of qa(c, '.bk-top, .bk-meta, .bk-tags, .bk-facts, .bk-skills, .bk-bottom')) {
         if (n.scrollWidth > n.clientWidth + 1) return who + 'の ' + n.className + ' が横にはみ出しています';
       }
       heights.push(Math.round(c.getBoundingClientRect().height * 10) / 10);
@@ -287,25 +291,25 @@
     const min = Math.min.apply(null, heights);
     const max = Math.max.apply(null, heights);
     if (max - min > 1) return 'カードの高さがそろっていません（' + min + '〜' + max + 'px）';
-    return { ok: true, detail: cards.length + '枚、高さ ' + min + 'px' };
-  }, { screen: 'book' });
+    return ok(cards.length + '枚、高さ ' + min + 'px');
+  });
 
   // 必殺技と作成モードの印（T-613。M6-1・M6-10）：必殺技は記録の skills を config.skills の label で（鍵のない古い記録・知らないキーは
   // 技なしの「なし」）。印は通常のほかだけで Dopa.save.modeLabel（前の接待 'easy' は config.legacyModes の「旧接待」）
-  ui.registerSelfTest('名鑑：必殺技と作成モードの印が保存の記録のまま（古い記録は技なし・旧接待）', function (ctx) {
+  test('名鑑：必殺技と作成モードの印が保存の記録のまま（古い記録は技なし・旧接待）', function (ctx) {
     const st = stateOf();
     if (!st) return '名鑑の状態が読めません';
     const C = Dopa.config;
     let legacy = 0;
     for (const r of st.records) {
-      const c = ctx.root.querySelector('[data-boxer="' + r.id + '"]');
+      const c = q(ctx.root, '[data-boxer="' + r.id + '"]');
       if (!c) return r.name + 'のカードがありません';
       const keys = (Array.isArray(r.skills) ? r.skills : []).filter((k) => !!findKey(C.skills, k));
-      const row = c.querySelector('[data-book-skills]');
-      const got = row ? Array.from(row.querySelectorAll('[data-skill]')).map((n) => n.getAttribute('data-skill') + ':' + text(n)).join('|') : null;
+      const row = q(c, '[data-book-skills]');
+      const got = row ? Array.from(qa(row, '[data-skill]')).map((n) => n.getAttribute('data-skill') + ':' + text(n)).join('|') : null;
       if (got !== keys.map((k) => k + ':' + findKey(C.skills, k).label).join('|')) return r.name + 'の必殺技が「' + got + '」';
-      if (!keys.length && text(row.querySelector('[data-skill-none]')) !== 'なし') return r.name + 'に技がないときの「なし」がありません';
-      const mark = c.querySelector('[data-book-mode]');
+      if (!keys.length && text(q(row, '[data-skill-none]')) !== 'なし') return r.name + 'に技がないときの「なし」がありません';
+      const mark = q(c, '[data-book-mode]');
       const want = r.mode === 'normal' ? '' : Dopa.save.modeLabel(r.mode);
       if ((mark ? text(mark) : '') !== want) return r.name + 'の作成モードの印が「' + text(mark) + '」（' + want + '）';
       if (r.mode === 'easy') {
@@ -313,26 +317,26 @@
         legacy++;
       }
     }
-    return { ok: true, detail: st.records.length + '人、旧接待 ' + legacy + '人' };
-  }, { screen: 'book' });
+    return ok(st.records.length + '人、旧接待 ' + legacy + '人');
+  });
 
   // 主ボタン：「タイトルへ戻る」で、いちばん下（ほかのどのボタンより下）。通算の記録とカードの外にある
-  ui.registerSelfTest('名鑑：主ボタン「タイトルへ戻る」がいちばん下', function (ctx) {
+  test('名鑑：主ボタン「タイトルへ戻る」がいちばん下', function (ctx) {
     const primary = ui.primaryOne(ctx.root);
     if (typeof primary === 'string') return primary;
     if (text(primary[0]) !== 'タイトルへ戻る' || primary[0].getAttribute('data-action') !== 'title') return '主ボタンが「' + text(primary[0]) + '」';
     if (primary[0].closest('.scroll')) return '主ボタンが動く箱の中にあります';
     const r = primary[0].getBoundingClientRect();
     if (r.bottom > window.innerHeight + 1) return '主ボタンが画面の下にはみ出しています（' + Math.round(r.bottom) + ' > ' + window.innerHeight + '）';
-    const list = ctx.root.querySelector('.bk-list');
+    const list = q(ctx.root, '.bk-list');
     if (list && list.getBoundingClientRect().bottom > r.top + 1) return 'カードの一覧が主ボタンに重なっています';
-    return { ok: true, detail: '下端 ' + Math.round(r.bottom) + '／' + window.innerHeight };
-  }, { screen: 'book' });
+    return ok('下端 ' + Math.round(r.bottom) + '／' + window.innerHeight);
+  });
 
   // 自己テストのページ（?selftest）は本物の保存を読み書きしない（D-089。Dopa.ui.storage.kind が 'local' でない）
-  ui.registerSelfTest('名鑑：自己テストのページは本物の保存に触らない（D-089）', function () {
+  test('名鑑：自己テストのページは本物の保存に触らない（D-089）', function () {
     if (!ui.storage || typeof ui.storage.kind !== 'function') return 'Dopa.ui.storage.kind がありません';
     const kind = ui.storage.kind();
-    return kind !== 'local' ? { ok: true, detail: kind } : '?selftest なのに本物の保存を読み書きする設定です';
-  }, { screen: 'book' });
+    return kind !== 'local' ? ok(kind) : '?selftest なのに本物の保存を読み書きする設定です';
+  });
 })(globalThis);

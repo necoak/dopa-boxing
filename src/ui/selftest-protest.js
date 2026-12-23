@@ -10,7 +10,12 @@
     fxStage = ui.ntFxStage,
     shown = ui.isShown,
     text = ui.textOf,
-    findKey = ui.findKey;
+    findKey = ui.findKey,
+    test = (name, fn) => ui.registerSelfTest(name, fn, { screen: 'protest' }),
+    ok = ui.ok,
+    NO_STATE = ui.NO_STATE,
+    q = ui.q,
+    qa = ui.qa;
 
   const dataOf = () => ui.phaseData('proTest', true);
 
@@ -22,28 +27,28 @@
   const goalScreens = { protest: 'a', milestone: 'a', injury: 'a', gymrank: 'a', honor: 'a', transfer: 'b', advice: 'b', titlechoice: 'b', classchange: 'b' };
   Object.keys(goalScreens).forEach((screen) => {
     ui.registerSelfTest('知らせ：目標の1行は高さ700以上だけ、引退に向かう画面には出さない（T-515' + goalScreens[screen] + '）', function (ctx) {
-      const g = ctx.root.querySelector('[data-notice-goal]');
-      if (screen === 'honor' || ctx.root.querySelector('[data-injury-form="stop"], [data-protest-form="last"], [data-advice-form="last"]')) {
-        return g ? '引退に向かう画面に目標の欄があります' : { ok: true, detail: '引退に向かう画面で出さない' };
+      const g = q(ctx.root, '[data-notice-goal]');
+      if (screen === 'honor' || q(ctx.root, '[data-injury-form="stop"], [data-protest-form="last"], [data-advice-form="last"]')) {
+        return g ? '引退に向かう画面に目標の欄があります' : ok('引退に向かう画面で出さない');
       }
-      if (!g) return { ok: true, detail: '目標なし（view.goal が null）' };
+      if (!g) return ok('目標なし（view.goal が null）');
       const tall = window.innerHeight >= ui.verticalGapFrom;
       if (shown(g) !== tall) return '高さ ' + window.innerHeight + ' で目標の欄が' + (tall ? '見えていません' : '見えています');
-      if (tall && !text(g.querySelector('[data-goal]'))) return '目標の言い方が空です';
-      return { ok: true, detail: tall ? text(g) : '高さ 700 未満で出さない' };
+      if (tall && !text(q(g, '[data-goal]'))) return '目標の言い方が空です';
+      return ok(tall ? text(g) : '高さ 700 未満で出さない');
     }, { screen: screen });
   });
 
   // 結果の札：合格・免除・不合格が view.current の passed・exempt のとおり
-  ui.registerSelfTest('プロテスト：結果の札が view.current のとおり', function (ctx) {
+  test('プロテスト：結果の札が view.current のとおり', function (ctx) {
     const data = dataOf();
-    if (!data) return '画面の状態が読めません';
+    if (!data) return NO_STATE;
     const c = data.view.current;
     const want = !c.passed ? 'fail' : c.exempt ? 'exempt' : 'pass';
-    const stamp = ctx.root.querySelector('[data-result]');
+    const stamp = q(ctx.root, '[data-result]');
     if (!stamp) return '結果の札がありません';
     if (stamp.getAttribute('data-result') !== want) return '札が ' + stamp.getAttribute('data-result') + '（view.current から ' + want + '）';
-    const word = text(ctx.root.querySelector('[data-result-label]'));
+    const word = text(q(ctx.root, '[data-result-label]'));
     if (!word) return '札の言葉が空です';
     // 合格・免除の札に「不合格」が出ていない、不合格の札は「不合格」
     if (want === 'fail' ? word.indexOf('不合格') < 0 : word.indexOf('不合格') >= 0) return '札の言葉が「' + word + '」';
@@ -55,43 +60,43 @@
     if (c.total !== undefined && all.indexOf(String(c.total)) >= 0 && String(c.total).length > 1) return '総合の数 ' + c.total + ' が出ています';
     if (c.need !== undefined && all.indexOf(String(c.need)) >= 0) return '合格に要る総合 ' + c.need + ' が出ています';
     if (all.indexOf('ライン') >= 0) return '「ライン」という言葉が出ています';
-    return { ok: true, detail: want + '「' + word + '」' };
-  }, { screen: 'protest' });
+    return ok(want + '「' + word + '」');
+  });
 
   // 合格・免除：始まる級が config.career.classes の label（view.current.startClass）。免除は理由もある
   // 不合格：受けた回数が「N回目／M回まで」（view.current.attempts・maxAttempts）
-  ui.registerSelfTest('プロテスト：始まる級か受けた回数が view と config のまま', function (ctx) {
+  test('プロテスト：始まる級か受けた回数が view と config のまま', function (ctx) {
     const data = dataOf();
-    if (!data) return '画面の状態が読めません';
+    if (!data) return NO_STATE;
     const c = data.view.current;
     if (c.passed) {
       const cls = findKey(Dopa.config.career.classes, c.startClass);
       if (!cls) return '始まる級が config にありません: ' + c.startClass;
-      const node = ctx.root.querySelector('[data-start-class]');
+      const node = q(ctx.root, '[data-start-class]');
       if (!node || node.getAttribute('data-start-class') !== c.startClass || text(node) !== cls.label) return '始まる級が「' + text(node) + '」（config は ' + cls.label + '）';
-      const reason = ctx.root.querySelector('[data-exempt-reason]');
+      const reason = q(ctx.root, '[data-exempt-reason]');
       if (!!c.exempt !== !!reason) return '免除の理由の有無が view.current.exempt と違います';
       if (reason && reason.getAttribute('data-exempt-reason') !== c.license) return '免除の理由の目印が view.current.license と違います';
-      if (ctx.root.querySelector('[data-attempts]')) return '合格なのに受けた回数があります';
-      return { ok: true, detail: cls.label + (reason ? '（' + text(reason) + '）' : '') };
+      if (q(ctx.root, '[data-attempts]')) return '合格なのに受けた回数があります';
+      return ok(cls.label + (reason ? '（' + text(reason) + '）' : ''));
     }
-    const node = ctx.root.querySelector('[data-attempts]');
+    const node = q(ctx.root, '[data-attempts]');
     const want = c.attempts + '回目／' + c.maxAttempts + '回まで';
     if (!node || text(node) !== want) return '受けた回数が「' + text(node) + '」（view.current から ' + want + '）';
-    if (ctx.root.querySelector('[data-start-class]')) return '不合格なのに始まる級があります';
-    return { ok: true, detail: want };
-  }, { screen: 'protest' });
+    if (q(ctx.root, '[data-start-class]')) return '不合格なのに始まる級があります';
+    return ok(want);
+  });
 
   // ボタン：聞かれているとき（view.current.ask）は、主ボタン「もう一度受ける」（answer yes）がいちばん下、
   // 「あきらめる」（answer no）は2回押しで上の段。聞かれていないときは主ボタン「次へ」だけ
-  ui.registerSelfTest('プロテスト：ボタンが actions のとおり（もう一度受けるが主ボタン、あきらめるは上の段で2回押し）', function (ctx) {
+  test('プロテスト：ボタンが actions のとおり（もう一度受けるが主ボタン、あきらめるは上の段で2回押し）', function (ctx) {
     const data = dataOf();
-    if (!data) return '画面の状態が読めません';
+    if (!data) return NO_STATE;
     const c = data.view.current;
     const primary = ui.primaryOne(ctx.root);
     if (typeof primary === 'string') return primary;
     const p = primary[0];
-    const giveUp = ctx.root.querySelector('[data-action="give-up"]');
+    const giveUp = q(ctx.root, '[data-action="give-up"]');
     const has = (yes) => data.actions.some((a) => a.type === 'answer' && a.yes === yes);
     if (c.ask) {
       if (!has(true) || !has(false)) return 'actions に answer の yes・no がありません';
@@ -100,37 +105,37 @@
       if (!giveUp.hasAttribute('data-confirm')) return 'あきらめるが2回押しではありません';
       if (giveUp.hasAttribute('data-primary')) return 'あきらめるが主ボタンです';
       if (giveUp.getBoundingClientRect().bottom > p.getBoundingClientRect().top + 1) return 'あきらめるが主ボタンより下にあります';
-      const note = ctx.root.querySelector('[data-giveup-note]');
+      const note = q(ctx.root, '[data-giveup-note]');
       if (!note || !text(note)) return 'あきらめた先の注意の文がありません';
-      const retry = ctx.root.querySelector('[data-retry-note]');
+      const retry = q(ctx.root, '[data-retry-note]');
       if (!retry) return 'もう一度受けた先の文がありません';
       const nf = Dopa.config.career.noFightLabels[retry.getAttribute('data-retry-note')];
       if (!nf || text(retry).indexOf(nf) < 0) return 'もう一度受けた先の文に試合なしの理由（config.career.noFightLabels）がありません';
       const ending = findKey(Dopa.config.career.endings, note.getAttribute('data-giveup-note'));
       if (!ending || text(note).indexOf(ending.label) < 0) return 'あきらめた先の文に引退の形（config.career.endings）がありません';
-      return { ok: true, detail: '主ボタン「' + text(p) + '」・上の段「' + text(giveUp) + '」' };
+      return ok('主ボタン「' + text(p) + '」・上の段「' + text(giveUp) + '」');
     }
     if (giveUp) return '聞かれていないのに、あきらめるがあります';
     if (p.getAttribute('data-action') !== 'next' || text(p) !== '次へ') return '主ボタンが「' + text(p) + '」';
     if (!data.actions.some((a) => a.type === 'next')) return 'actions に next がありません';
-    return { ok: true, detail: '主ボタン「次へ」' };
-  }, { screen: 'protest' });
+    return ok('主ボタン「次へ」');
+  });
 
   // 3回目の不合格（view.current の passed が偽で ask が偽。T-225）：受けた回数が上限、ここで引退になることと名鑑に残るか
   // （試しに next をかけた先の view.ending を config.career.endings に当てる）、主ボタン「次へ」だけ（もう一度受ける・あきらめるはない）。
   // ほかの形では、引退の知らせの文がない
-  ui.registerSelfTest('プロテスト：3回目の不合格は引退の知らせと「次へ」だけ', function (ctx) {
+  test('プロテスト：3回目の不合格は引退の知らせと「次へ」だけ', function (ctx) {
     const data = dataOf();
-    if (!data) return '画面の状態が読めません';
+    if (!data) return NO_STATE;
     const c = data.view.current;
-    const wrap = ctx.root.querySelector('[data-protest-form]');
+    const wrap = q(ctx.root, '[data-protest-form]');
     if (!wrap) return '形の目印（data-protest-form）がありません';
     const last = !c.passed && c.ask === false;
-    const note = ctx.root.querySelector('[data-retire-note]');
+    const note = q(ctx.root, '[data-retire-note]');
     if (!last) {
       if (wrap.getAttribute('data-protest-form') === 'last') return '3回目の不合格ではないのに、形が last です';
       if (note) return '3回目の不合格ではないのに、引退の知らせの文があります';
-      return { ok: true, detail: '3回目の不合格ではない（' + wrap.getAttribute('data-protest-form') + '）' };
+      return ok('3回目の不合格ではない（' + wrap.getAttribute('data-protest-form') + '）');
     }
     if (wrap.getAttribute('data-protest-form') !== 'last') return '形が ' + wrap.getAttribute('data-protest-form') + '（3回目の不合格は last）';
     if (c.attempts !== c.maxAttempts) return '受けた回数 ' + c.attempts + ' が上限 ' + c.maxAttempts + ' ではありません';
@@ -145,61 +150,61 @@
     if (text(note).indexOf('引退') < 0 || text(note).indexOf(ending.label) < 0) return '引退の知らせの文が「' + text(note) + '」（引退の形は ' + ending.label + '）';
     if (note.getAttribute('data-saved') !== (ending.saved ? 'yes' : 'no')) return '名鑑に残るかが config.career.endings の saved と違います';
     if (text(note).indexOf(ending.saved ? '名鑑に残る' : '名鑑に残らない') < 0) return '名鑑の文が「' + text(note) + '」';
-    if (ctx.root.querySelector('[data-action="give-up"]') || ctx.root.querySelector('[data-action="retry"]')) return 'もう一度受ける・あきらめるがあります';
-    if (ctx.root.querySelector('[data-confirm]')) return '2回押しのボタンがあります';
-    const p = ctx.root.querySelector('[data-primary]');
+    if (q(ctx.root, '[data-action="give-up"]') || q(ctx.root, '[data-action="retry"]')) return 'もう一度受ける・あきらめるがあります';
+    if (q(ctx.root, '[data-confirm]')) return '2回押しのボタンがあります';
+    const p = q(ctx.root, '[data-primary]');
     if (!p || p.getAttribute('data-action') !== 'next' || text(p) !== '次へ') return '主ボタンが「' + text(p) + '」';
-    return { ok: true, detail: text(note) };
-  }, { screen: 'protest' });
+    return ok(text(note));
+  });
 
   // 主ボタンがいちばん下、「戻る」はない
-  ui.registerSelfTest('プロテスト：主ボタンがいちばん下、戻るはない', function (ctx) {
-    const p = ctx.root.querySelector('[data-primary]');
+  test('プロテスト：主ボタンがいちばん下、戻るはない', function (ctx) {
+    const p = q(ctx.root, '[data-primary]');
     if (!p) return '主ボタンがありません';
-    if (ctx.root.querySelector('[data-action="back"]')) return '戻るがあります';
+    if (q(ctx.root, '[data-action="back"]')) return '戻るがあります';
     const below = ui.belowProblem(ctx.root, p, '主ボタン');
     if (below) return below;
     return true;
-  }, { screen: 'protest' });
+  });
   // 合否の演出（T-409）：見本 protest:reveal は data-fx="reveal" のまま止まり、合格（受けて合格・免除）の札の前の溜め
   // （3つの点 data-fx-scene="reveal" が札の中に見える）で、札の言葉と項目の表はまだ伏せてある（場所は取ってある）。
   // 不合格には段 reveal がない（溜めを置かない）
-  ui.registerSelfTest('プロテスト：合否の演出の段（data-fx）が draft.fx のまま（T-409）', function (ctx) {
+  test('プロテスト：合否の演出の段（data-fx）が draft.fx のまま（T-409）', function (ctx) {
     const data = dataOf();
-    if (!data) return '画面の状態が読めません';
+    if (!data) return NO_STATE;
     const r = fxStage(ctx, data, 'reveal');
     if (r.done) return r.done;
     if (!data.view.current.passed) return '不合格に段 reveal があります';
-    const stamp = ctx.root.querySelector('.pt-stamp');
-    const drum = ctx.root.querySelector('[data-fx-scene="reveal"]');
+    const stamp = q(ctx.root, '.pt-stamp');
+    const drum = q(ctx.root, '[data-fx-scene="reveal"]');
     if (!drum || !stamp || !stamp.contains(drum)) return '札の中に溜めの点がありません';
     // 点は弾む順に濃さが違う（薄い点も数える）。visibility と大きさで見る
     const dots = Array.from(drum.children).filter((d) => getComputedStyle(d).visibility !== 'hidden' && d.getBoundingClientRect().width > 0);
     if (dots.length !== 3) return '溜めの点が ' + dots.length + '個';
-    const word = ctx.root.querySelector('[data-result-label]');
+    const word = q(ctx.root, '[data-result-label]');
     if (!word || shown(word) || getComputedStyle(word).visibility !== 'hidden') return '札の言葉が伏せてありません';
     if (!(word.getBoundingClientRect().height > 0)) return '札の言葉の場所が取ってありません';
-    const facts = ctx.root.querySelector('[data-facts]');
+    const facts = q(ctx.root, '[data-facts]');
     if (!facts || getComputedStyle(facts).visibility !== 'hidden') return '項目の表が伏せてありません';
     const d = drum.getBoundingClientRect();
     const w = word.getBoundingClientRect();
     if (d.top > w.bottom || d.bottom < w.top) return '溜めの点が札の言葉の場所にありません';
-    return { ok: true, detail: '段 reveal：溜め（点3つ）、札の言葉と項目の表は伏せてある' };
-  }, { screen: 'protest' });
+    return ok('段 reveal：溜め（点3つ）、札の言葉と項目の表は伏せてある');
+  });
 
   // 説明の文の折れ（T-412。持ち越しの3）：注意の文（もう一度受けた先・あきらめた先・ここで引退）が折れない箱（Dopa.ui.parts.phrases）に
   // 分かれ、箱をつなぐと文のまま。文の本体は行を詰める形（.phrases-fill。D-122 と同じ形）、終わりの括弧書きは丸ごと1つの箱
   // （ふつうの形。data-phrase-tail）。語のまとまりの小箱が小箱の中で2行に折れていない（1行の幅より長い小箱は除く。「プロ/テスト」を
   // 作らない）。行が欄の幅より手前で折れていない（WebKit の「右が余る」。括弧書きも、前の行に入るのに次の行へ回っていない）。
   // 聞かれている不合格には、あきらめた先の文が、3回目の不合格には、ここで引退の文が要る。合格・免除には注意の文がない
-  ui.registerSelfTest('プロテスト：説明の文が折れない箱に分かれ、箱の中で折れず、行の手前で早く折れていない', function (ctx) {
+  test('プロテスト：説明の文が折れない箱に分かれ、箱の中で折れず、行の手前で早く折れていない', function (ctx) {
     const root = ctx.root;
-    const wrap = root.querySelector('[data-protest-form]');
+    const wrap = q(root, '[data-protest-form]');
     if (!wrap) return '画面の入れ物がありません';
     const form = wrap.getAttribute('data-protest-form');
-    const texts = Array.prototype.slice.call(root.querySelectorAll('[data-retry-note], [data-giveup-note], [data-retire-note]'));
-    if (form === 'ask' && !root.querySelector('[data-giveup-note]')) return 'あきらめた先の文がありません';
-    if (form === 'last' && !root.querySelector('[data-retire-note]')) return 'ここで引退の文がありません';
+    const texts = Array.prototype.slice.call(qa(root, '[data-retry-note], [data-giveup-note], [data-retire-note]'));
+    if (form === 'ask' && !q(root, '[data-giveup-note]')) return 'あきらめた先の文がありません';
+    if (form === 'last' && !q(root, '[data-retire-note]')) return 'ここで引退の文がありません';
     if ((form === 'pass') !== !texts.length) return form === 'pass' ? '合格・免除に注意の文があります' : '注意の文がありません（' + form + '）';
     for (const t of texts) {
       const ph = Array.prototype.filter.call(t.children, (n) => n.classList.contains('phrases'));
@@ -214,6 +219,6 @@
     const tl = ui.phraseTailProblems(root);
     const bad = r.bad.concat(f.bad, tl.bad);
     if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
-    return { ok: true, detail: texts.length ? '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks + '・括弧書き ' + tl.tails + '（次の行 ' + tl.wrapped + '）' : '注意の文なし（' + form + '）' };
-  }, { screen: 'protest' });
+    return ok(texts.length ? '文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks + '・括弧書き ' + tl.tails + '（次の行 ' + tl.wrapped + '）' : '注意の文なし（' + form + '）');
+  });
 })(globalThis);

@@ -72,6 +72,22 @@
   // 前は同じものを各ファイルに写していた（T-614c で1か所にまとめた。中身は前のまま）。
   // selftest-*.js は src/ui/order.json でこのファイルより後に読むので、読み込みのときに取り出してよい
 
+  // 合格の戻り値（T-614d）：ui.ok(detail) は { ok: true, detail: detail } と同じ
+  ui.ok = function (detail) {
+    return { ok: true, detail: detail };
+  };
+
+  // 進行の data や view が読めないときの不合格の理由（T-614d。前は各項目に同じ文を書いていた）
+  ui.NO_STATE = '画面の状態が読めません';
+
+  // 要素を探す（T-614d）：ui.q(root, sel) は root.querySelector(sel)、ui.qa(root, sel) は root.querySelectorAll(sel) と同じ
+  ui.q = function (root, sel) {
+    return root.querySelector(sel);
+  };
+  ui.qa = function (root, sel) {
+    return root.querySelectorAll(sel);
+  };
+
   // 要素の文字（空白を1つにまとめ、前後を落とす）。要素がなければ空
   ui.textOf = function (node) {
     return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
