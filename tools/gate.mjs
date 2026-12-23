@@ -59,6 +59,8 @@ if (unknown.length) {
 }
 
 const TAIL_LINES = 40; // 不合格のときに出す出力の末尾の行数
+const FAIL_LINES = 30; // 落ちたテスト1件につき出す行数の上限
+const FAIL_MAX = 10; // 落ちたテストを出す件数の上限
 const NOT_READY = 3; // tools/e2e.mjs の「準備が足りない」
 
 // 出力はいつも受け取る（表の「中身」と git の結果を読むため）。--verbose のときは、終わるたびに全部出す
@@ -75,6 +77,20 @@ const pick = (out, re) => {
   return m ? m[1] : null;
 };
 const lastLine = (out, re) => out.split('\n').filter((l) => re.test(l)).pop() || '';
+
+// 落ちたテスト（todo・skip を除く not ok）の名前と理由。出力の末尾だけでは、途中で落ちたテストがどれか分からない
+// （たまに落ちるテストは、回し直すと名前が分からないままになる。M6 の回22d）
+function failedTests(out) {
+  const lines = out.split('\n');
+  const found = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*not ok \d+/.test(lines[i]) || /# (TODO|SKIP)\b/.test(lines[i])) continue;
+    let end = i + 1;
+    while (end < lines.length && end - i < FAIL_LINES && !/^\s*\.\.\.$/.test(lines[end])) end++;
+    found.push(lines.slice(i, end).join('\n'));
+  }
+  return found;
+}
 
 // コミットされていない基準画像（足された・変わった・消えた）。見るまで「確かめた」ことにならないので、必ず出す
 const MAX_LISTED = 8;
@@ -106,6 +122,7 @@ const gates = {
       ...r,
       detail: `${n('pass') ?? '?'}件合格 / ${n('fail') ?? '?'}件不合格${skipped ? ` / skip ${skipped}件` : ''}${todo ? ` / todo ${todo}件` : ''}（全${n('tests') ?? '?'}件）`,
       notes,
+      failures: r.status === 0 ? [] : failedTests(r.out),
     };
   },
   check() {
@@ -155,6 +172,11 @@ for (const key of ALL) {
     console.log(`\n---- ${g.name}（${g.cmd}）の出力の末尾 ----`);
     console.log(g.out.trimEnd().split('\n').slice(-TAIL_LINES).join('\n'));
     console.log('----');
+    if (g.failures && g.failures.length) {
+      console.log(`\n---- 落ちたテスト（${g.failures.length}件${g.failures.length > FAIL_MAX ? `。はじめの${FAIL_MAX}件` : ''}） ----`);
+      console.log(g.failures.slice(0, FAIL_MAX).join('\n'));
+      console.log('----');
+    }
   }
   // ビルドが通らなければ、あとは回しても意味がない
   if (key === 'build' && g.status !== 0) {
