@@ -238,6 +238,9 @@ const record = (browser) => browser.evaluate(() => {
   const log = [];
   const t0 = performance.now();
   const note = () => {
+    // 時刻は記録の入口でとる（下の測り＝getBoundingClientRect・elementFromPoint・outerHTML は、描いたばかりの画面では配置の計算を
+    // 起こし、WebKit で 30〜70ms かかることがある。測り終えてからとると、その回だけ遅れ、段の始まりが早く見えた。M6 の回22c）
+    const seen = performance.now();
     const screen = app.getAttribute('data-screen');
     const cur = D.ui.game.current();
     const pr = screen === 'practice' ? app.querySelector('.pr[data-step]') : null;
@@ -262,7 +265,7 @@ const record = (browser) => browser.evaluate(() => {
     const lastOne = log[log.length - 1];
     if (lastOne && lastOne.key === key) return;
     const quiet = s.step === 'stopped' && !s.anyFx && !s.live && !s.spin && !s.stops.length && !s.tease.length && !s.pending.length && !s.banner.length;
-    log.push({ ...s, key, at: Math.round(performance.now() - t0), html: quiet ? app.outerHTML : null });
+    log.push({ ...s, key, at: Math.round(seen - t0), html: quiet ? app.outerHTML : null });
   };
   note();
   new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true, characterData: true });
@@ -671,6 +674,9 @@ const recordFight = (browser, { first = true } = {}) => browser.evaluate(({ MARK
   const log = [];
   const t0 = performance.now();
   const note = () => {
+    // 時刻は記録の入口でとる（下の測り＝getBoundingClientRect・elementFromPoint・outerHTML は、描いたばかりの画面では配置の計算を
+    // 起こし、WebKit で 30〜70ms かかることがある。測り終えてからとると、その回だけ遅れ、段の始まりが早く見えた。M6 の回22c）
+    const seen = performance.now();
     const screen = app.getAttribute('data-screen');
     const cur = D.ui.game.current();
     const fi = screen === 'fight' ? app.querySelector('.fi[data-fight]') : null;
@@ -724,7 +730,7 @@ const recordFight = (browser, { first = true } = {}) => browser.evaluate(({ MARK
     const key = JSON.stringify(s);
     const lastOne = log[log.length - 1];
     if (lastOne && lastOne.key === key) return;
-    log.push({ ...s, key, at: Math.round(performance.now() - t0), html: fi ? fi.outerHTML : null });
+    log.push({ ...s, key, at: Math.round(seen - t0), html: fi ? fi.outerHTML : null });
   };
   if (first) note();
   new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true, characterData: true });
@@ -1331,6 +1337,9 @@ const recordBand = (browser, { first = true } = {}) => browser.evaluate((first) 
   const log = [];
   const t0 = performance.now();
   const note = () => {
+    // 時刻は記録の入口でとる（下の測り＝getBoundingClientRect・elementFromPoint・outerHTML は、描いたばかりの画面では配置の計算を
+    // 起こし、WebKit で 30〜70ms かかることがある。測り終えてからとると、その回だけ遅れ、段の始まりが早く見えた。M6 の回22c）
+    const seen = performance.now();
     const screen = app.getAttribute('data-screen');
     const cur = D.ui.game.current();
     const fi = screen === 'fight' ? app.querySelector('.fi[data-fight]') : null;
@@ -1349,7 +1358,7 @@ const recordBand = (browser, { first = true } = {}) => browser.evaluate((first) 
     const key = JSON.stringify(s);
     const lastOne = log[log.length - 1];
     if (lastOne && lastOne.key === key) return;
-    log.push({ ...s, key, at: Math.round(performance.now() - t0) });
+    log.push({ ...s, key, at: Math.round(seen - t0) });
   };
   if (first) note();
   new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true, characterData: true });
@@ -1744,6 +1753,9 @@ const recordScene = (browser, { first = true } = {}) => browser.evaluate(({ MARK
   const log = [];
   const t0 = performance.now();
   const note = () => {
+    // 時刻は記録の入口でとる（下の測り＝getBoundingClientRect・elementFromPoint・outerHTML は、描いたばかりの画面では配置の計算を
+    // 起こし、WebKit で 30〜70ms かかることがある。測り終えてからとると、その回だけ遅れ、段の始まりが早く見えた。M6 の回22c）
+    const seen = performance.now();
     const screen = app.getAttribute('data-screen');
     const cur = D.ui.game.current();
     const fi = screen === 'fight' ? app.querySelector('.fi[data-fight]') : null;
@@ -1774,7 +1786,7 @@ const recordScene = (browser, { first = true } = {}) => browser.evaluate(({ MARK
     const key = JSON.stringify(s);
     const lastOne = log[log.length - 1];
     if (lastOne && lastOne.key === key) return;
-    log.push({ ...s, key, at: Math.round(performance.now() - t0), html: fi ? fi.outerHTML : null });
+    log.push({ ...s, key, at: Math.round(seen - t0), html: fi ? fi.outerHTML : null });
   };
   window.__sceneNote = note; // 段の途中で、変化を待たずにもう1件とる（重ねのアニメーションの途中の重なり方を見る）
   // 押した時刻（記録と同じ時計）。ページに click が届いた瞬間をとる（外から読んだ時刻だと、locator.tap の待ちのぶん遅れる。
@@ -2482,6 +2494,9 @@ const recordPr = (browser, { first = true } = {}) => browser.evaluate((first) =>
   const log = [];
   const t0 = performance.now();
   const note = () => {
+    // 時刻は記録の入口でとる（下の測り＝getBoundingClientRect・elementFromPoint・outerHTML は、描いたばかりの画面では配置の計算を
+    // 起こし、WebKit で 30〜70ms かかることがある。測り終えてからとると、その回だけ遅れ、段の始まりが早く見えた。M6 の回22c）
+    const seen = performance.now();
     const screen = app.getAttribute('data-screen');
     const cur = D.ui.game.current();
     const pr = screen === 'practice' ? app.querySelector('.pr[data-step]') : null;
@@ -2506,7 +2521,7 @@ const recordPr = (browser, { first = true } = {}) => browser.evaluate((first) =>
     const key = JSON.stringify(s);
     const lastOne = log[log.length - 1];
     if (lastOne && lastOne.key === key) return;
-    log.push({ ...s, key, at: Math.round(performance.now() - t0) });
+    log.push({ ...s, key, at: Math.round(seen - t0) });
   };
   if (first) note();
   new MutationObserver(note).observe(app, { attributes: true, childList: true, subtree: true, characterData: true });
