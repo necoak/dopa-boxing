@@ -1126,6 +1126,7 @@ e2e が回せないセッションでは、e2e の起動を飛ばし、qa が `n
 | dev-ui（M5 の回27 T-515b で一緒に）【2026-12-23 に PO が足した。回25 の dev-ui の報告。D-165 (2)・D-166】 | 14の大きさで残るほかの画面の不合格（T-517 の前からある）：created（5見本）・result（6見本）が 344×750・344×882 で「ディフェンス」80>77〜78、howto が 344×750・344×882 で「ウェルター級」91>86・「マッチメイク★★★」80>71。幅349以下・高さ700以上だけに効く形で直し、e2e の4環境の見た目は変えない |
 | PM（束B の組み立てで）【2026-12-23 に PO が足した。回26 の dev-ui の報告。D-167 (2)】 | 390×844 など e2e の大きさで、fight の fitToScreen が段1 のまま「このあと」（goal）を省く見本（defense・defended、320×568／360×560 の ko-loss・ko-win・skill、360×640 の title-win・belt・stakes・pinch など）を、戻すところで段を足し直す形に直すタスクを束B（回31〜36）のどれかに入れ、変わる fight の基準画像を完了条件に書く。あわせて、protest の局面の `view.goal` を結果を受けたあとの目標にするか（エンジン。急がない）と、`docs/api.md` 9節に `parts.notice` の `goal`・`parts.noticeGoal`・`parts.watchLadder`・`data-notice-goal`・`.ms-stage-bar` を足すこと（回43）も |
 | PM（束B の組み立てで）【2026-12-23 に PO が足した。回28 の e2e の報告】 | WebKit（iPhone）では `word-break: auto-phrase` が効かず、語の途中で折れる（`gymrank`・`gymrank-announce` の「相手／が」、`classchange-vacate` の「返上しま／す」）。欄の中に収まり重なりはないが、実機は iPhone なので、折れ目を語の切れ目にする直し（文の区切りに `<wbr>` を入れる、文を短くするなど。dev-ui）を束B のどれかに入れ、変わる webkit の基準画像を完了条件に書く。あわせて、`honor-walk` の縦の空きが測れていない件（自己テストの `painted` が背景のスポットライトの絵を塗りと数え、0px と出る。目では約23%）の測り方の直しも、回29 の qa の判定を受けて入れる |
+| PM（束B の組み立てで）【2026-12-23 に PO が足した。回29 の qa の報告。D-168】 | (1) `honor:walk` を `VGAP_MID_EFFECT` に足すことと、`src/ui/selftest.js` の `painted` が背景の飾り（`.hn-walk`・`.hn-aisle`）を塗りと数えない直しを、同じ回に入れる（dev-ui。直しだけ先に入れると落ちる）。同じ回の qa で `tests/static/guards.test.js` の期待を4件から5件に直す。(2) T-506 の完了条件に `gymrank`・`gymrank:announce`・`classchange:vacate` の WebKit の語の途中の折れを名指しで足す（この2画面は `parts.phrases` を使っていない）。(3) 目標の欄の自己テスト（`src/ui/selftest-protest.js`）が、欄がないときに view.goal を見ずに合格する甘さを直す（dev-ui）。(4) `advice:hopeless` で「もう挑戦の声はかからない」と「次の目標 挑戦圏（3位以内）」が並ぶ。目標の言い方を見込みのない場面に合わせるか（D-168 (4)）|
 | qa【済み。2026-12-12 に T-118・T-119 の合格の行が入った。T-159 は 2026-12-09 の行】 | この計画を書いた時点（2026-12-09）で、`docs/qa/log.md` に T-118・T-119・M1.5（T-159）の合格の行がない（M1 の差し戻しの行で終わっている）。M2 からは1タスク1行で書く |
 
 ## M3 統合と保存
@@ -2144,10 +2145,10 @@ T-503（総合テスト、幅320pxの確認、リリース）：`docs/qa/device-
 | T-514 | 試合と昇格の画面：懸かるもの・大一番の予告の段と勝ち負けの分け・決着のあとの目標と、高さ 700 以上の縦の配り（D-138 の (a)(b)(c)(e)） | dev-ui | 完了 |
 | T-509 | 【M6 に吸収。D-143：2・3 は T-603、1 は T-604。`toBeforeT509*` は作らない】名前と言葉の素材の見直し（T-502 の持ち越し3・4。D-133 (3)）：対戦相手の姓の素材の「猪狩」を替え名前の素材全体を見直す、`config.injury.labels` と怪我のイベントの `note` を鍵ごと消す（約束の変更。回5 でシニアPM に相談し、PO が案 A に決めた。D-135 (3)）。乱数の引く順を変えない | dev-engine | 未着手 |
 | T-515 | 知らせの画面（protest・milestone・injury・gymrank・honor・transfer・advice・titlechoice・classchange）の高さ 700 以上の縦の配りと目標の1行、勧告と王者の選択のピンチの強調（D-138 の (a)(c)(e)）。**M6 の回24 に移した（D-143。回3 の振り直しで回23 → 回24。D-145）。2026-12-23 に T-515a・T-515b に分けた（D-164）** | dev-ui | a・b に分けた |
-| T-614c | 【予備。D-156 (3)・D-162 (5)】検査用の1枚を軽くする（見張りから30KB 以上空ける。重なった値の抜けの検査4つを消す）。見た目と自己テストの合否は変えない。M5 の残りの回24（PO の判断 1 が (a) のとき） | dev-ui | 未着手 |
-| T-517 | 幅320〜344・高さ700以上の試合と練習の画面のはみ出し（D-163 (2)）と、小さな宿題（`selftest-practice.js` の測り、`presets.test.js` の `practice:max`、`tools/shot.mjs` の `process.exitCode`）。基準画像は変えない。M5 の残りの回25（D-164） | dev-ui | 未着手 |
-| T-515a | 知らせの画面の縦の配り（1）：protest・milestone・injury・gymrank・honor（18見本）。回26 | dev-ui | 未着手 |
-| T-515b | 知らせの画面の縦の配り（2）：transfer・advice・titlechoice・classchange（10見本）と、promote の 430×932 の縦の空き。回27 | dev-ui | 未着手 |
+| T-614c | 【予備。D-156 (3)・D-162 (5)】検査用の1枚を軽くする（見張りから30KB 以上空ける。重なった値の抜けの検査4つを消す）。見た目と自己テストの合否は変えない。M5 の残りの回24（PO の判断 1 が (a) のとき） | dev-ui | 完了 |
+| T-517 | 幅320〜344・高さ700以上の試合と練習の画面のはみ出し（D-163 (2)）と、小さな宿題（`selftest-practice.js` の測り、`presets.test.js` の `practice:max`、`tools/shot.mjs` の `process.exitCode`）。基準画像は変えない。M5 の残りの回25（D-164） | dev-ui | 完了 |
+| T-515a | 知らせの画面の縦の配り（1）：protest・milestone・injury・gymrank・honor（18見本）。回26 | dev-ui | 完了 |
+| T-515b | 知らせの画面の縦の配り（2）：transfer・advice・titlechoice・classchange（10見本）と、promote の 430×932 の縦の空き。回27 | dev-ui | 完了 |
 | T-516 | 選ぶ画面（title・mode・create・created・weight・seniors・gym）の高さ 700 以上の縦の配りと、縦の空きの検査を全部の画面に（D-138 の (e)）。**M6 の回25 に移した（D-143。回3 の振り直しで回24 → 回25。D-145）。2026-12-23 に T-516a・T-516b に分けた（D-164）** | dev-ui | a・b に分けた |
 | T-516a | 選ぶ画面の縦の配り（1）：title・mode・create・created（11見本）。回31 | dev-ui | 未着手 |
 | T-516b | 選ぶ画面の縦の配り（2）：weight・seniors・gym（13見本）と、縦の空きの検査を全部の画面に。回32 | dev-ui | 未着手 |

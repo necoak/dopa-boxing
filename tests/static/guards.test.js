@@ -283,7 +283,7 @@ test('縦の空きの検査：測る高さと上限の表と外す見本が完�
   const code = read('src', 'ui', 'selftest.js').replace(/\/\/.*$/gm, '');
   // 高さ700以上だけで効く
   assert.match(code, /var VGAP_FROM = 700;/, '縦の空きを測る高さ（700）が変わった');
-  // 上限の表：practice・fight は15%、promote は20%。ほかの画面は20%まで（T-515・T-516 が足す。15%・20%を上回る値は緩めになる）
+  // 上限の表：practice・fight は15%、promote と知らせの画面は20%。ほかの画面は20%まで（T-516 が足す。15%・20%を上回る値は緩めになる）
   const table = (code.match(/var VGAP_LIMITS = \{([\s\S]*?)\};/) || [])[1];
   assert.ok(table, 'VGAP_LIMITS の表が見つからない');
   const limits = {};
@@ -291,13 +291,18 @@ test('縦の空きの検査：測る高さと上限の表と外す見本が完�
   assert.equal(limits.practice, 0.15, 'practice の上限は15%（T-513）');
   assert.equal(limits.fight, 0.15, 'fight の上限は15%（T-514）');
   assert.equal(limits.promote, 0.2, 'promote の上限は20%（T-514）');
+  // T-515a・T-515b で足した知らせの画面（表から外すと、その画面は検査されなくなる）
+  for (const name of ['protest', 'milestone', 'injury', 'gymrank', 'honor', 'transfer', 'advice', 'titlechoice', 'classchange']) {
+    assert.equal(limits[name], 0.2, `${name} の上限は20%（T-515a・T-515b）`);
+  }
   for (const [name, v] of Object.entries(limits)) assert.ok(v <= 0.2, `${name} の上限 ${v} が20%を越えている`);
   // 外す画面（result・book・howto・sim・title）は表に入れない。入れるのは検査する画面だけ
   for (const name of ['result', 'book', 'howto', 'sim', 'title']) assert.ok(!(name in limits), `${name} は上限を決めない画面`);
-  // 演出の途中の見本で外してよいのは名前の2つだけ（D-141）。印や条件で広く外さない
+  // 演出の途中の見本で外してよいのは名前の4つだけ（fight:rounds・promote:rise は D-141、protest:reveal・gymrank:announce は
+  // D-167。どれも演出を出し切った状態が上限以下であることが条件）。印や条件で広く外さない
   const mid = (code.match(/var VGAP_MID_EFFECT = \[([^\]]*)\];/) || [])[1];
   assert.ok(mid !== undefined, 'VGAP_MID_EFFECT の表が見つからない');
-  assert.deepEqual([...mid.matchAll(/'([^']+)'/g)].map((m) => m[1]), ['fight:rounds', 'promote:rise']);
+  assert.deepEqual([...mid.matchAll(/'([^']+)'/g)].map((m) => m[1]), ['fight:rounds', 'promote:rise', 'protest:reveal', 'gymrank:announce']);
   assert.ok(!/VGAP_MID_EFFECT\s*=\s*VGAP_MID_EFFECT\.concat|VGAP_MID_EFFECT\.push/.test(code), '外す見本を後から足している');
   // 検査そのものが、上限を越えたら不合格を返す形のまま（越えを合格にする分岐を足していない）
   assert.match(code, /if \(big\.size > max \+ EPSILON_PX\) return where/, '上限を越えたら不合格にする行が変わった');

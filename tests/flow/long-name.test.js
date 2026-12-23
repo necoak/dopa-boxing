@@ -6,6 +6,8 @@
 // M6 の T-610 で作り直した試合の画面の対戦カードが8文字の名前ではみ出すのを、どのゲートも拾えなかった。
 // ここでは検査用の1枚を tools/shot.mjs（--name long）で開き、全画面と全部の見本の自己テストが合格することを見る。
 // 幅は 320〜430（D-161 (3)）。360×560 は高さの下限。Chrome がない環境では skip（合格ではない）。
+// 320×700・320×800・344×750・344×882（画面を大きく表示した Android や折りたたみ端末の外側の画面の、狭くて縦に長い形）は、
+// e2e の4つの大きさに出ない重なり（T-517。D-163 (2)・D-165 (2)）を守るために回29 で足した。
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,15 +19,10 @@ const { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const PAGE = path.join(ROOT, 'dist', 'index.test.html');
 const SHOT = path.join(ROOT, 'tools', 'shot.mjs');
-const SIZES = ['390x844', '320x568', '375x812', '360x800', '360x560', '430x932'];
+const SIZES = ['390x844', '320x568', '375x812', '360x800', '360x560', '430x932', '320x700', '320x800', '344x750', '344x882'];
 const NO_CHROME = 2; // tools/shot.mjs の「Chrome がない・道具の失敗」
 // 対戦カードと名前の出る画面の見本。撮った表にこの行が全部の大きさで出ていること（撮れていないのに合格にしない）
 const MUST_SHOOT = ['fight', 'fight-card', 'fight-stakes', 'created', 'seniors', 'result', 'book'];
-
-// 名前と関係のない、分かっている不合格（ふつうの名前でも同じ。回22 の qa から。PM の宿題）。
-// この2つの見本の 430×932 の「縦の空き」だけを別の todo に分ける。ほかの項目が落ちれば、同じ見本でも不合格になる。
-// 直ったら、この除外と下の todo を消す
-const KNOWN = { labels: ['promote 430x932', 'promote-ranked 430x932'], item: '  - 自己テスト「縦の空きが上限以下' };
 
 async function shotLong(screens, sizes) {
   const b = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'build.mjs')], { cwd: ROOT, encoding: 'utf8' });
@@ -34,8 +31,8 @@ async function shotLong(screens, sizes) {
   try {
     const page = path.join(dir, 'page.html');
     fs.copyFileSync(PAGE, page);
-    // 出力はパイプでなくファイルで受ける。shot.mjs は終わりに process.exit を呼ぶので、パイプだと読む側が遅いときに
-    // 表の後ろ（[NG] と「結果:」の行）が切れる（全画面の700枚超で起きた。M6 の回22d。dev-ui の宿題）。ファイルへの書き込みは切れない
+    // 出力はパイプでなくファイルで受ける。全画面の700枚超をパイプで受けて、表の後ろ（[NG] と「結果:」の行）が
+    // 切れたことがある（M6 の回22d。T-517 で shot.mjs の終わりを process.exitCode にして直した）。ファイルへの書き込みは切れない
     const log = path.join(dir, 'shot.log');
     const fd = fs.openSync(log, 'w');
     let status;
@@ -66,11 +63,9 @@ function failureBlocks(out) {
   return blocks;
 }
 
-const isKnown = (b) => KNOWN.labels.includes(b.label) && b.issues.length > 0 && b.issues.every((l) => l.startsWith(KNOWN.item));
-
 const noChrome = (r) => r.status === NO_CHROME && /Chrome が見つかりません/.test(r.out);
 
-test('K8：8文字の名前で、全画面と全部の見本の自己テストが合格する（幅320〜430と360×560）', async (t) => {
+test('K8：8文字の名前で、全画面と全部の見本の自己テストが合格する（幅320〜430と360×560、狭くて縦に長い4つの大きさ）', async (t) => {
   const r = await shotLong([], SIZES);
   if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
   assert.ok(r.status === 0 || r.status === 1, `撮影の道具が失敗した（終了 ${r.status}）\n${r.out.slice(-2000)}`);
@@ -83,12 +78,7 @@ test('K8：8文字の名前で、全画面と全部の見本の自己テスト�
   const blocks = failureBlocks(r.out);
   // 不合格の終了なのに、行が1つも読めないときは通さない
   if (r.status === 1) assert.ok(blocks.length > 0, `不合格の行が読めない\n${r.out.slice(-2000)}`);
-  const bad = blocks.filter((b) => !isKnown(b));
-  assert.equal(bad.length, 0, `8文字の名前で画面の自己テストが不合格（${bad.length}件）\n${bad.slice(0, 15).map((b) => `[NG] ${b.label}\n${b.issues.join('\n')}`).join('\n')}`);
-});
-
-test('昇格の知らせの 430×932 の縦の空き（名前と関係のない、分かっている不合格。上の検査で分けたもの）', { todo: 'promote・promote-ranked の 430×932 は縦の空きが 20.2〜20.4%（上限 20%）。PM の宿題' }, async (t) => {
-  const r = await shotLong(['promote'], ['430x932']);
-  if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
-  assert.equal(r.status, 0, failureBlocks(r.out).map((b) => `[NG] ${b.label} ${b.issues.join(' ')}`).join('\n'));
+  assert.equal(blocks.length, 0, `8文字の名前で画面の自己テストが不合格（${blocks.length}件）\n${blocks.slice(0, 15).map((b) => `[NG] ${b.label}\n${b.issues.join('\n')}`).join('\n')}`);
+  // 不合格の行がないのに終了コードが 1 のときも通さない（上で blocks.length > 0 を確かめている）
+  assert.equal(r.status, 0);
 });
