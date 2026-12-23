@@ -97,6 +97,27 @@
   white-space: nowrap;
 }
 
+/* 高さに余裕があるとき（390×844 など。T-515a の縦の配り。D-138 (e)）：札と項目の表を大きくし、要素の間を高さに合わせて広げる。
+   札の上下の余白は高さの割合（vh）。ドクターストップは飾りのない静かな札のまま、大きく置く */
+@media (min-height: 700px) {
+  .nt-injury .nt-body { gap: 3vh; }
+  .ij-badge { gap: 6px; padding: 6vh 14px 5vh; }
+  .ij-intro { font-size: var(--fs-body); }
+  .ij-label { font-size: 44px; }
+  .ij-badge-stop { padding: 12vh 14px 11vh; }
+  .ij-badge-stop .ij-label { font-size: 36px; }
+  .ij-stop { gap: 8px; }
+  .ij-stop-line { font-size: 18px; }
+  .nt-injury .nt-fact { padding: 11px 2px; }
+  .nt-injury .nt-fact-name { font-size: var(--fs-body); }
+  .nt-injury .nt-fact-value { font-size: 18px; }
+  .ij-recovery { font-size: var(--fs-body); }
+}
+@media (min-height: 700px) and (max-width: 340px) {
+  .ij-label { font-size: 38px; }
+  .ij-badge-stop .ij-label { font-size: 30px; }
+}
+
 /* ドクターストップの静かな演出（T-409。段 doctorStop。src/ui/screen-injury.js）。
    演出の途中だけの見た目。演出のない .nt-injury（data-fx がない）には、ここの規則はどれも当たらない（F3）。
    地が静かに沈む：入れ物の ::before の暗い層（DOM を足さない）を、中身の後ろ・地の前に敷く（isolation で入れ物の中に閉じる）。

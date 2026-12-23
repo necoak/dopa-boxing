@@ -736,13 +736,20 @@
     // T-514（D-140 (5)）
     fight: 0.15,
     promote: 0.2,
+    // T-515a（D-140 (5)。知らせの画面）
+    protest: 0.2,
+    milestone: 0.2,
+    injury: 0.2,
+    gymrank: 0.2,
+    honor: 0.2,
   };
   // 縦の空きの検査から外す、演出の途中の見本（'画面:見本' の名前で並べる。D-141）。
-  // どれも演出の途中で、決まり（fight:rounds は T-402・D-109、promote:rise は T-409）どおり、これから出る中身を
+  // どれも演出の途中で、決まり（fight:rounds は T-402・D-109、promote:rise は T-409、protest:reveal と gymrank:announce は
+  // T-515a・D-167。札のあとに出る項目〔data-fx-pending〕）どおり、これから出る中身を
   // visibility で伏せたまま場所を取っている。伏せた中身は描かれていないので空きに数えられるが、演出が終われば埋まる。
   // 外すのはここに名前を書いた見本だけ（印や条件で広く外さない）。同じ画面の落ち着いた見本（fight・promote など）は上限のまま検査する。
   // 外した見本も空きは測り、結果に「対象外（演出の途中）」として値を出す（合格として扱う）
-  var VGAP_MID_EFFECT = ['fight:rounds', 'promote:rise'];
+  var VGAP_MID_EFFECT = ['fight:rounds', 'promote:rise', 'protest:reveal', 'gymrank:announce'];
   var REPLACED = { svg: 1, img: 1, canvas: 1, input: 1, button: 1, select: 1, textarea: 1, video: 1 };
 
   function painted(node, cs, ground) {

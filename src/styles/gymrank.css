@@ -147,6 +147,22 @@
 .gr-next:active { background: #a32840; }
 .gr-next:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
+/* 高さに余裕があるとき（390×844 など。T-515a の縦の配り。D-138 (e)）：立場の札と効き方の表を大きくし、要素の間を高さに合わせて
+   広げる。札の上下の余白は高さの割合（vh） */
+@media (min-height: 700px) {
+  .gr-badge { gap: 6px; margin-bottom: 3vh; padding: 6vh 14px 5vh; }
+  .gr-badge-lead { font-size: var(--fs-body); }
+  .gr-rank { font-size: 52px; }
+  .gr-note { font-size: var(--fs-body); }
+  .gr-fact { padding: 11px 2px; }
+  .gr-fact-name { font-size: var(--fs-body); }
+  .gr-fact-value { font-size: 18px; }
+  .gr-rule { margin-top: 12px; font-size: var(--fs-body); }
+}
+@media (min-height: 700px) and (max-width: 340px) {
+  .gr-badge { padding: 4vh 12px 3vh; }
+}
+
 /* ---- 立場の札が出る演出（T-408。src/ui/screen-gymrank.js の announceFx）----
    演出の途中だけの見た目。演出のない .gr（data-fx がない）には、ここの規則はどれも当たらない（F3）。
    段 announce：札のあとに出るもの（効き方の表と決まりの1文。data-fx-pending）は伏せる（visibility なので場所は取ってあり、

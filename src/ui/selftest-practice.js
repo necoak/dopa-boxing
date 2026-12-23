@@ -869,7 +869,8 @@
     if (!wrap) return 'data-step がありません';
     const level = wrap.getAttribute('data-fit');
     const doc = document.documentElement;
-    const over = () => doc.scrollHeight > window.innerHeight + 0.5;
+    // 表示領域の高さは画面の fitToScreen と同じ測り方（innerHeight と html の clientHeight の小さいほう。T-515a・D-166 (3)）
+    const over = () => doc.scrollHeight > Math.min(window.innerHeight, doc.clientHeight || window.innerHeight) + 0.5;
     if (!level) return { ok: true, detail: '詰めていない（scrollHeight=' + doc.scrollHeight + '）' };
     if (over()) return '詰めても収まっていません（段' + level + '）';
     const cls = ['pr-fit1', 'pr-fit2', 'pr-fit3', 'pr-fit4'].filter((c) => wrap.classList.contains(c));

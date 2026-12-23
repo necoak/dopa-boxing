@@ -79,6 +79,22 @@
   text-align: center;
 }
 
+/* 高さに余裕があるとき（390×844 など。T-515a の縦の配り。D-138 (e)）：結果の札と項目の表を大きくし、要素の間を高さに合わせて広げる。
+   札の上下の余白は高さの割合（vh）。溜めの点（.pt-drum）は札の言葉の場所に重ねるので、札の下の余白と同じ値で置く */
+@media (min-height: 700px) {
+  .nt-protest .nt-body { gap: 3vh; }
+  .pt-stamp { --pt-word-size: 64px; --pt-pad-b: 6vh; gap: 6px; padding: 7vh 14px var(--pt-pad-b); }
+  .nt-protest[data-protest-form='ask'] .pt-stamp { --pt-pad-b: 3vh; padding-top: 4vh; }
+  .nt-protest .pt-drum { bottom: var(--pt-pad-b); }
+  .pt-stamp-lead { font-size: var(--fs-body); }
+  .nt-protest .nt-fact { padding: 11px 2px; }
+  .nt-protest .nt-fact-name { font-size: var(--fs-body); }
+  .nt-protest .nt-fact-value { font-size: 18px; }
+  .pt-note { font-size: var(--fs-body); }
+  .pt-note-giveup { min-height: calc(var(--fs-body) * 1.45 * 2); }
+  .pt-note-retire { font-size: 17px; }
+}
+
 /* 合否の演出（T-409。段 reveal。src/ui/screen-protest.js）。合格（受けて合格・免除）だけ。
    演出の途中だけの見た目。演出のない .nt-protest（data-fx がない）には、ここの規則はどれも当たらない（F3）。
    札の前の溜め：札の言葉の場所に3つの点（.pt-drum。目印 data-fx-scene="reveal"）を重ね、札の言葉と項目の表は伏せる

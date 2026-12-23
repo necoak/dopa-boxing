@@ -97,13 +97,15 @@
   //   const n = notice({ name, title, tone, lead, body, upper, primaryText, primaryAction });
   //   n.wrap     画面の入れ物（.nt と .nt-<name>。tone があれば .nt-tone-<tone>。#app に入れるのは画面の側）
   //   n.primary  いちばん下の主ボタン（data-primary、data-action は primaryAction）。押したときの動きは画面の側で付ける
-  // 並び（上から）：見出し（header。「戻る」はない）→ lead（選手の名前と級などの1行。省略可）→ body（中身。上下のまん中）→
+  //   goal       選手の1行の下に置く目標の1行（noticeGoal の戻り。省略可。高さ 700 以上だけ見せる。T-515a）
+  // 並び（上から）：見出し（header。「戻る」はない）→ lead（選手の名前と級などの1行。省略可）→ goal → body（中身。上下のまん中）→
   //   upper（主ボタンの上の段のボタンと注意の文。省略可。2回押しのボタンはここに置く。企画書 V1）→ 主ボタン。
   // ゲームのルールは持たない（中身は画面が view と config から作って渡す）。見た目は src/styles/parts.css の .nt-*
   function notice(opts) {
     const o = opts || {};
     const children = [header(o.title || '', null)];
     if (o.lead && o.lead.length) children.push(el('div', { class: 'nt-lead', 'data-lead': '' }, o.lead));
+    if (o.goal) children.push(o.goal);
     children.push(el('div', { class: 'nt-body', 'data-body': '' }, o.body || []));
     if (o.upper && o.upper.length) children.push(el('div', { class: 'nt-upper', 'data-upper': '' }, o.upper));
     const primary = el('button', { type: 'button', class: 'nt-next', 'data-primary': '', 'data-action': o.primaryAction || 'next' }, [
@@ -356,6 +358,29 @@
     return el('section', { class: 'gl' + (o.class ? ' ' + o.class : ''), 'data-goal-panel': '' }, children);
   }
 
+  // 知らせの画面の目標の1行（T-515a。D-138 (e)）：選手の1行の下に view.goal の目標と距離と道のり（昇格の画面の「次の目標」と同じ形）。
+  // 欄ごと高さ 700 以上だけ見せる（CSS。src/styles/parts.css の .nt-goal）。引退に向かう画面は画面の側で渡さない。目印 data-notice-goal。
+  // 画面に入れたあと watchLadder で道のりの幅を測る
+  function noticeGoal(goal, config) {
+    const g = goalPanel(goal, config, { tag: '次の目標', ladder: true, class: 'nt-goal' });
+    if (g) g.setAttribute('data-notice-goal', '');
+    return g;
+  }
+
+  // 画面に入れたあと、道のりの幅を測って段の名前を省く（fitLadder）。表示領域の大きさが変わったら測り直す（T-515a。promote と同じ形）
+  function watchLadder(wrap) {
+    fitLadder(wrap);
+    if (typeof global.addEventListener !== 'function' || !wrap.querySelector('[data-goal-ladder]')) return;
+    const onResize = () => {
+      if (!wrap.isConnected) {
+        global.removeEventListener('resize', onResize);
+        return;
+      }
+      fitLadder(wrap);
+    };
+    global.addEventListener('resize', onResize);
+  }
+
   function fitLadder(root) {
     const lad = root && root.querySelector('[data-goal-ladder]');
     if (!lad) return;
@@ -496,6 +521,8 @@
     goalLeft: goalLeft,
     comebackText: comebackText,
     goalPanel: goalPanel,
+    noticeGoal: noticeGoal,
+    watchLadder: watchLadder,
     fitLadder: fitLadder,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

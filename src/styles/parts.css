@@ -313,6 +313,18 @@
   .gl-ladder { display: flex; }
 }
 
+/* 知らせの画面の目標の欄（T-515a。parts.noticeGoal）：選手の1行の下。欄ごと高さ 700 以上だけ見せる（それより低い画面の見た目は変えない） */
+.nt-goal { display: none; }
+@media (min-height: 700px) {
+  .nt-goal { display: flex; margin-top: 10px; }
+  /* 中身の要素の間を高さに合わせて広げる（T-515a）：中身の欄を残りの高さいっぱいにして、要素の上・間・下に同じだけ空ける。
+     当てるのは T-515a の知らせの画面だけ（ほかの知らせの画面の見た目は変えない。節目のまとめの件数が多いとき〔.ms-many〕は今のまま） */
+  .nt-protest .nt-body,
+  .nt-injury .nt-body,
+  .nt-honor .nt-body,
+  .nt-milestone:not(.ms-many) .nt-body { flex: 1 0 auto; justify-content: space-evenly; margin: 0; }
+}
+
 /* 対戦カード（T-610。parts.matchCard。試合の画面と、T-611 の練習の「次の試合」）。上から、名前とスタイル（自分 VS 相手）、
    戦力と下馬評（自分の戦力｜下馬評｜相手の戦力）、攻・守・体の3本の棒（自分は右から左、相手は左から右へ伸びる）、解説の一言。
    自分は赤コーナー、相手は青コーナーの色。下馬評の色は odds.key（strengthBands のキー）：圧倒的に有利＝緑、有利＝薄い緑、

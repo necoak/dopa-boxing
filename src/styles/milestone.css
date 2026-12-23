@@ -159,6 +159,46 @@
 .ms-many .ms-main { padding: 5px 10px; }
 .ms-many .ms-name { font-size: var(--fs-body); }
 
+/* 倍率の棒（T-515a）：高さ 700 以上で、節目が成長型の判明1件のときだけ見せる（それより低い画面と件数の多い節目では出さない） */
+.ms-stage-bar { display: none; }
+
+/* 高さに余裕があるとき（390×844 など。T-515a の縦の配り。D-138 (e)）：行を大きくし、要素の間を高さに合わせて広げる。
+   件数が多いとき（.ms-many）は今のまま。成長型の判明1件だけの節目は、時期ごとの倍率を棒でも見せる（棒の欄の高さは高さの割合） */
+@media (min-height: 700px) {
+  .nt-milestone:not(.ms-many) .ms-list { gap: 2vh; }
+  .nt-milestone:not(.ms-many) .ms-tag { width: 60px; }
+  .nt-milestone:not(.ms-many) .ms-tag-text { font-size: var(--fs-body); }
+  .nt-milestone:not(.ms-many) .ms-main { gap: 6px; padding: 2.5vh 12px; }
+  .nt-milestone:not(.ms-many) .ms-name { font-size: 24px; }
+  .nt-milestone:not(.ms-many) .ms-chip { font-size: var(--fs-label); }
+  .nt-milestone:not(.ms-many) .ms-note { font-size: var(--fs-label); }
+  .nt-milestone:not(.ms-many) .ms-stages { gap: 6px; }
+  .nt-milestone:not(.ms-many) .ms-stage { gap: 4px; padding: 8px 0; }
+  .nt-milestone:not(.ms-many) .ms-stage-name { font-size: var(--fs-label); }
+  .nt-milestone:not(.ms-many) .ms-stage-rate { font-size: 20px; }
+  .ms-list[data-items='1'] .ms-stage-bar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 20vh;
+  }
+  .ms-stage-fill {
+    display: block;
+    width: 56%;
+    height: calc(var(--ms-rate) * 100%);
+    min-height: 4px;
+    border-radius: 6px 6px 0 0;
+    background: #c9d1da;
+  }
+  .ms-stage-peak .ms-stage-fill { background: var(--red); }
+}
+/* 幅が狭いとき（390 未満）は、倍率の字と札の列を少し小さくして4つの時期を1行に収める */
+@media (min-height: 700px) and (max-width: 389px) {
+  .nt-milestone:not(.ms-many) .ms-tag { width: 52px; }
+  .nt-milestone:not(.ms-many) .ms-stage-rate { font-size: 17px; }
+}
+
 /* ---- 継承の瞬間（T-408。src/ui/screen-milestone.js の inheritFx）----
    段 inherit のあいだだけ、知らせの画面の入れ物に重ね（.ms-inherit）を足す。重ねは position:absolute なので、ほかの要素の位置は
    変わらない。段が終わったら重ねは DOM から外れ、入れ物の position も元に戻る（演出のない .nt には、ここの規則はどれも当たらない。F3）。

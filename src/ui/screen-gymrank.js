@@ -19,6 +19,8 @@
 //   （gymrank と同じ。D-117）。タップなしで進む画面なので、演出の途中で押すとすぐ次へ進む（1回だけ。F6）。
 //   音（Dopa.ui.sound）：札が出る時に announce。演出のない描き方では、描いたときに announce を1回。振動はしない
 //
+// 【T-515a】縦の配り（高さ 700 以上。D-138 (e)）：ジムと級の1行の下に目標の1行（parts.noticeGoal）、立場の札と効き方の表を大きく
+//   する（src/styles/gymrank.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。立場は view.current.rank（待ち行列の先頭のデータ）。
 // 見本は src/ui/presets.js の表から作る。
 
@@ -78,7 +80,9 @@
 
     const next = game.find(data, (a) => a.type === 'next');
     const primary = el('button', { type: 'button', class: 'gr-next', 'data-primary': '', 'data-action': 'next' }, [el('span', { 'data-nowrap': '', text: '次へ' })]);
-    const wrap = el('div', { class: 'gr' + (rank ? ' gr-is-' + rank : '') }, [head, where, badge, effects, rule, primary]);
+    // 目標の1行（T-515a。ジムと級の1行の下。高さ 700 以上だけ見せる。見た目は src/styles/parts.css の .nt-goal）
+    const goal = ui.parts.noticeGoal(view.goal, config);
+    const wrap = el('div', { class: 'gr' + (rank ? ' gr-is-' + rank : '') }, [head, where].concat(goal ? [goal] : [], [badge, effects, rule, primary]));
 
     // 立場の札が出る演出（T-408）。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
     const fx = announceFx(wrap, badge, [effects, rule]);
@@ -98,6 +102,7 @@
     primary.addEventListener('click', go);
 
     root.appendChild(wrap);
+    ui.parts.watchLadder(wrap); // 目標の欄の道のり（T-515a）
 
     // タップなしで次へ（進行で来たときだけ。?screen= で開いた画面と見本は止まったまま）
     if (next && game.live(data)) {

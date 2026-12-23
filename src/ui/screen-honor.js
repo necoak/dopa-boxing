@@ -24,6 +24,8 @@
 //   描いたときに1回）。振動はしない
 //
 // 言葉と数は view・config から取る（D-059。画面に言葉の表を持たない）。内部の点数（試合力・評価）は出さない（K9）。
+// 【T-515a】縦の配り（高さ 700 以上。D-138 (e)）：札とふりかえりの表を大きくし、要素の間を高さに合わせて広げる（目標の1行は、
+//   引退の画面なので出さない。src/styles/honor.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {

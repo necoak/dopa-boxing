@@ -23,6 +23,8 @@
 // 描いたときに1回）。振動はしない
 //
 // 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
+// 【T-515a】縦の配り（高さ 700 以上。D-138 (e)）：選手の1行の下に目標の1行（parts.noticeGoal）、行を大きくし、成長型の判明1件だけの
+//   節目は時期ごとの倍率を棒でも見せる。要素の間を高さに合わせて広げる（src/styles/milestone.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
@@ -89,6 +91,9 @@
       return el('span', attrs, [
         // 時期の名前は、狭い幅では区切りの所で2行に折れてよい（D-055 (1)。倍率は1行のまま）
         el('span', { class: 'ms-stage-name', 'data-stage-name': '', text: breakable(sd.label) }),
+        // 倍率の棒（T-515a。高さ 700 以上で、節目が成長型の判明1件のときだけ見せる。src/styles/milestone.css）。
+        // 長さはいちばん伸びる時期を1とした割合（config の倍率をそのまま並べるだけ。見せ方の比）
+        el('span', { class: 'ms-stage-bar', 'aria-hidden': 'true' }, [el('span', { class: 'ms-stage-fill', style: '--ms-rate: ' + (top > 0 ? def.byStage[s] / top : 0) })]),
         el('span', { class: 'ms-stage-rate', 'data-nowrap': '', text: times(def.byStage[s]) }),
       ]);
     });
@@ -147,6 +152,8 @@
       name: 'milestone',
       title: '節目のまとめ',
       lead: lead,
+      // 目標の1行（T-515a。高さ 700 以上だけ見せる）
+      goal: ui.parts.noticeGoal(view.goal, config),
       body: [list],
       primaryText: '次へ',
       primaryAction: 'next',
@@ -176,6 +183,7 @@
       if (next) game.act(data, next);
     });
     root.appendChild(n.wrap);
+    ui.parts.watchLadder(n.wrap); // 目標の欄の道のり（T-515a）
 
     // 動くのは、進行が描いた画面で、きっかけ perkInherited があるときだけ（F4。「戻る」・見本・描き直しでは動かない）
     // きっかけは game.cued（その画面に来た操作のイベントか、知らせの「次へ」で着いたときに進行が持ち越したもの。D-120）

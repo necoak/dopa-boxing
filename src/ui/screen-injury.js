@@ -36,6 +36,8 @@
 //   Dopa.ui.game.doctorStop(data.events) を見て game.proceed(data, { screen: 'injury' }) でこの画面へ寄り道する。
 //
 // 言葉と数は view・イベント・config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
+// 【T-515a】縦の配り（高さ 700 以上。D-138 (e)）：選手の1行の下に目標の1行（parts.noticeGoal。ドクターストップでは出さない）、
+//   札と項目の表を大きくし、要素の間を高さに合わせて広げる（src/styles/injury.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
@@ -116,6 +118,8 @@
       title: '怪我の知らせ',
       tone: stop ? 'stop' : hurt.severity,
       lead: lead,
+      // 目標の1行（T-515a。高さ 700 以上だけ見せる）。ドクターストップ（ここで引退）では出さない
+      goal: stop ? null : ui.parts.noticeGoal(view.goal, config),
       body: body,
       primaryText: '次へ',
       primaryAction: 'next',
@@ -151,6 +155,7 @@
       if (!res.ok) done = false;
     });
     root.appendChild(n.wrap);
+    ui.parts.watchLadder(n.wrap); // 目標の欄の道のり（T-515a）
 
     // 動くのは、進行が描いた画面で、きっかけ（ドクターストップの injury）があるときだけ（F4。見本・描き直しでは動かない）
     if (fx && !fxDraft && game.cued(data, 'injury')) {

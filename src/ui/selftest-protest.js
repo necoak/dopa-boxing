@@ -14,6 +14,23 @@
 
   const dataOf = () => ui.phaseData('proTest', true);
 
+  // ---- 知らせの画面の目標の1行（T-515a。D-138 (e)。parts.noticeGoal）。T-515a の5画面に同じ項目を置く（ここにまとめて書く）----
+  // 目標の欄（data-notice-goal）は高さ 700 以上だけ見え、それより低い画面では見えない（見た目を変えない）。引退に向かう画面
+  // （勇退・ドクターストップ・3回目の不合格）には置かない。見えるときは目標の言い方（data-goal）が空でない
+  ['protest', 'milestone', 'injury', 'gymrank', 'honor'].forEach((screen) => {
+    ui.registerSelfTest('知らせ：目標の1行は高さ700以上だけ、引退に向かう画面には出さない（T-515a）', function (ctx) {
+      const g = ctx.root.querySelector('[data-notice-goal]');
+      if (screen === 'honor' || ctx.root.querySelector('[data-injury-form="stop"], [data-protest-form="last"]')) {
+        return g ? '引退に向かう画面に目標の欄があります' : { ok: true, detail: '引退に向かう画面で出さない' };
+      }
+      if (!g) return { ok: true, detail: '目標なし（view.goal が null）' };
+      const tall = window.innerHeight >= ui.verticalGapFrom;
+      if (shown(g) !== tall) return '高さ ' + window.innerHeight + ' で目標の欄が' + (tall ? '見えていません' : '見えています');
+      if (tall && !text(g.querySelector('[data-goal]'))) return '目標の言い方が空です';
+      return { ok: true, detail: tall ? text(g) : '高さ 700 未満で出さない' };
+    }, { screen: screen });
+  });
+
   // 結果の札：合格・免除・不合格が view.current の passed・exempt のとおり
   ui.registerSelfTest('プロテスト：結果の札が view.current のとおり', function (ctx) {
     const data = dataOf();

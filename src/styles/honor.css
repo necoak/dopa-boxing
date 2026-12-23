@@ -43,6 +43,17 @@
   white-space: nowrap;
 }
 
+/* 高さに余裕があるとき（390×844 など。T-515a の縦の配り。D-138 (e)）：札とふりかえりの表を大きくし、要素の間を高さに合わせて広げる */
+@media (min-height: 700px) {
+  .nt-honor .nt-body { gap: 3vh; }
+  .hn-badge { gap: 8px; padding: 6vh 14px 5vh; }
+  .hn-farewell { font-size: var(--fs-body); }
+  .hn-ending { font-size: 52px; }
+  .nt-honor .nt-fact { padding: 11px 2px; }
+  .nt-honor .nt-fact-name { font-size: var(--fs-body); }
+  .nt-honor .nt-fact-value { font-size: 18px; }
+}
+
 /* 勇退の花道（T-409。段 honor。src/ui/screen-honor.js）。
    演出の途中だけの見た目。演出のない .nt-honor（data-fx がない）には、ここの規則はどれも当たらない（F3）。
    中身の後ろに花道（.hn-walk。目印 data-fx-scene="honor"）：奥（上）から手前（下）へ広がる淡い金の光の道 .hn-aisle と、

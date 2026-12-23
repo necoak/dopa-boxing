@@ -38,6 +38,8 @@
 //
 // 言葉は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
 // 合否の数（総合と、合格に要る総合）は出さない（企画書 U9 の「ライン」と内部の点数に当たるため。17節「合否の演出」）。
+// 【T-515a】縦の配り（高さ 700 以上。D-138 (e)）：選手の1行の下に目標の1行（parts.noticeGoal。主ボタンで進んだ先の view.goal を
+//   game.preview で引く。3回目の不合格では出さない）、結果の札と項目の表を大きくし、要素の間を高さに合わせて広げる（src/styles/protest.css）
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
@@ -47,6 +49,12 @@
   function findKey(list, key) {
     for (const x of list || []) if (x.key === key) return x;
     return null;
+  }
+
+  // 主ボタンで進んだ先の目標（試しにかけた先の view.goal。T-515a）
+  function goalAfter(game, data, action) {
+    const after = action ? game.preview(data, action) : null;
+    return (after && after.goal) || null;
   }
 
   // 結果の種類（見た目の分け方）：pass（受けて合格）・exempt（アマの実績で免除）・fail（不合格）
@@ -165,6 +173,9 @@
       title: 'プロテスト',
       tone: result,
       lead: lead,
+      // 目標の1行（T-515a。高さ 700 以上だけ見せる）。この画面の view.goal はプロテストそのもの（あと0期）なので、主ボタンで進んだ先
+      // （試しにかけた先の view.goal。もう一度受けた先・合格して次へ進んだ先）の目標を出す。3回目の不合格（ここで引退）では出さない
+      goal: last ? null : ui.parts.noticeGoal(goalAfter(game, data, asking ? retry : next), config),
       body: body,
       upper: upper,
       primaryText: asking ? 'もう一度受ける' : '次へ',
@@ -196,6 +207,7 @@
       go(action);
     });
     root.appendChild(n.wrap);
+    ui.parts.watchLadder(n.wrap); // 目標の欄の道のり（T-515a）
 
     // 動くのは、進行が描いた画面で、きっかけ proTestResult があるときだけ（F4。見本・「戻る」・描き直しでは動かない）
     if (!fxDraft && game.cued(data, 'proTestResult')) {
