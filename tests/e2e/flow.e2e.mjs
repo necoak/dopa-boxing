@@ -4368,7 +4368,14 @@ const read214 = (browser) => browser.evaluate(() => {
     same('引退する（2回押し）', subs.map((b) => ({ action: b.action, confirm: b.confirm, text: b.text })), [{ action: 'retire', confirm: true, text: '引退する' }]);
     const e = endingOf(g.find(cur, (a) => a.type === 'answer' && a.yes === true));
     same('引退するの注意の文（data-accept-note）', attr('[data-accept-note]', 'data-accept-note'), e && e.key);
-    same('受けた先の引退の形', e && e.key, champion ? 'honorable' : 'advised');
+    // T-522（M5 の回47c。D-182 (1)・D-184 (1)・D-185 (3)）：王者への勧告は勇退。王者でない勧告は、勇退の条件（王座を一度でも獲った
+    // かつ〔28歳以上 または 通算の防衛3回以上〕）を満たせば勇退、満たさなければ引退勧告を受けた。条件は state と config だけから計算する
+    // （エンジンの関数は呼ばない。年齢は config.career.startAge＋期÷termsPerYear の切り捨て）。前は「王者でなければ advised」だった
+    const hr = cfg.career.honorableRetire;
+    const sc = cur.state.career;
+    const ageNow = cfg.career.startAge + Math.floor(cur.state.term / cfg.career.termsPerYear);
+    const honorableNow = cfg.career.titles.some((t) => t.key === sc.bestTitle) && (ageNow >= hr.minAge || sc.defenses >= hr.minDefenses);
+    same('受けた先の引退の形', e && e.key, champion || honorableNow ? 'honorable' : 'advised');
     if (nn && e) {
       const tail = `${e.label}${out.note.armed ? '・' : '（'}${e.saved ? '名鑑に残る' : '名鑑に残らない'}）`;
       if (!nn.textContent.includes(tail)) bad.push(`引退するの注意の文が「${nn.textContent}」（${tail} を含むはず）`);
@@ -5014,6 +5021,163 @@ test('flow result without honor', async ({ app, browser }) => {
     // M6 の回18：T-613 で結果カードの自己テストが1つ増えた（必殺技の節）。7 → 8。
     // M5 の回41（束C の検証）：T-506c（778075e）で「名鑑に残らないわけの1行が語の切れ目でだけ折れる」が足されて 8 → 9。足された項目がその名前で回っていることも見る
     expect.soft({ screen: st.screen, failed: st.failed, own: st.own, t413: st.names.includes(T413_SELFTEST), t506c: st.names.includes(T506C_SELFTEST) }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 9, t413: true, t506c: true });
+    problems.push(...(await look(browser)).problems);
+  }
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// ---- T-522・T-523 元王者の勇退（M5 の回47c）----
+
+// 勇退の条件（企画書「防衛と、王座を獲ったあとの選択」。D-003・D-015・D-182 (1)・D-184 (1)）を、いまの state と config だけから計算する。
+// エンジンの関数（Dopa.career.canHonorablyRetire など）は呼ばない：王座を一度でも獲った（state.career.bestTitle が config.career.titles のどれか）
+// かつ（年齢〔config.career.startAge＋期÷termsPerYear の切り捨て〕が honorableRetire.minAge 以上 または 通算の防衛が minDefenses 以上）。
+// いま王座を持っているかは見ない。あわせて、練習の「自分でやめる」と勧告の「引退する」の目印と文字を読む
+const readRetire = (browser) => browser.evaluate(() => {
+  const app = document.getElementById('app');
+  const D = globalThis.Dopa;
+  const cfg = D.config;
+  const cur = D.ui.game.current();
+  const st = cur ? cur.state : null;
+  const h = cfg.career.honorableRetire;
+  const c = st && st.career ? st.career : null;
+  const hadTitle = !!c && cfg.career.titles.some((t) => t.key === c.bestTitle);
+  const age = st ? cfg.career.startAge + Math.floor(st.term / cfg.career.termsPerYear) : null;
+  const q = app.querySelector('[data-action="quit"]');
+  const box = (n) => {
+    if (!n) return null;
+    const r = n.getBoundingClientRect();
+    return { width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 };
+  };
+  const note = app.querySelector('[data-accept-note]');
+  const form = app.querySelector('[data-advice-form]');
+  return {
+    screen: app.getAttribute('data-screen'),
+    unknown: app.getAttribute('data-screen-unknown'),
+    phase: st ? st.phase : null,
+    ending: st ? st.ending || null : null,
+    cond: c ? { title: c.title || null, hadTitle, ok: hadTitle && (age >= h.minAge || c.defenses >= h.minDefenses) } : null,
+    age,
+    defenses: c ? c.defenses : null,
+    quit: q ? { text: q.textContent.trim(), ending: q.getAttribute('data-quit-ending'), armed: q.hasAttribute('data-armed'), confirm: q.hasAttribute('data-confirm'), primary: q.hasAttribute('data-primary'), box: box(q) } : null,
+    note: note ? { key: note.getAttribute('data-accept-note'), text: note.textContent.replace(/\s+/g, '') } : null,
+    form: form ? form.getAttribute('data-advice-form') : null,
+    champion: !!(cur && cur.view && cur.view.current && cur.view.current.champion),
+    retire: app.querySelectorAll('[data-action="retire"]').length,
+    badges: Array.from(app.querySelectorAll('[data-badge]')).map((n) => `${n.getAttribute('data-badge')}:${n.textContent.trim()}`),
+    endingLabel: (() => {
+      const n = app.querySelector('[data-ending] [data-ending-label]');
+      return n ? n.textContent.trim() : null;
+    })(),
+  };
+});
+
+// 勇退の画面 honor を確かめ、「次へ」で結果カードへ進めて、結果カードの引退の形「勇退」と称号「勇退」を確かめる（flow honor と同じ見方）
+async function honorThenResult(browser, where) {
+  const h = await readHonor(browser);
+  expect.soft({ screen: h.screen, unknown: h.unknown, phase: h.phase, ending: h.ending, retired: h.retired }, `${where}：2回目のあと（結果カードの前に勇退の画面）`).toEqual({
+    screen: 'honor', unknown: null, phase: 'result', ending: 'honorable', retired: ['honorable'],
+  });
+  expect.soft(h.bad, `${where}：勇退の画面の中身（view.result のまま）`).toEqual([]);
+  const st = await selftestHere(browser);
+  expect.soft({ screen: st.screen, failed: st.failed }, `${where}：勇退の画面で回した自己テスト`).toEqual({ screen: 'honor', failed: [] });
+  await tap(browser, '#app [data-primary][data-action="next"]', `${where}：honor の「次へ」`);
+  const res = await readResult(browser);
+  expect.soft({ screen: res.screen, unknown: res.unknown, phase: res.phase, stateEnding: res.stateEnding, ending: res.ending, saved: res.saved, sameResult: res.json === h.json }, `${where}：honor の「次へ」のあと`).toEqual({
+    screen: 'result', unknown: null, phase: 'result', stateEnding: 'honorable', ending: 'honorable', saved: 'yes', sameResult: true,
+  });
+  expect.soft(res.bad, `${where}：結果カードの中身（view.result のまま）`).toEqual([]);
+  const k = await readRetire(browser);
+  expect.soft({ endingLabel: k.endingLabel, honorBadge: k.badges.includes('honorable:勇退') }, `${where}：結果カードの引退の形と称号`).toEqual({ endingLabel: '勇退', honorBadge: true });
+}
+
+// T-522・T-523【動き】(i)（M5 の回47c）：見本 practice:crowded-pinch（王座を失った元王者。王座なし・27歳・通算の防衛3回。勇退の条件を満たす）で、
+// 練習の上の段のボタンは「勇退する」（data-quit-ending が honorable）。1回目で構えて「本当に勇退」（幅と高さは変わらず、画面は practice のまま）、
+// 2回目で勇退の画面 honor を挟んで結果カードへ進み、結果の引退の形が「勇退」で称号に「勇退」がある。
+// 直す前（1f2d362）は「自分でやめる」のまま、honor を挟まずに結果カード（自分でやめた）へ進むので落ちる
+test('flow honor ex-champion quit', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const where = 'practice:crowded-pinch の上の段のボタン';
+  await app.open(`${PAGE}?screen=practice&preset=crowded-pinch`);
+  await waitReady(browser);
+  const k0 = await readRetire(browser);
+  expect.soft({ screen: k0.screen, phase: k0.phase, cond: k0.cond, age: k0.age, defenses: k0.defenses }, `${where}：開いた見本（王座を失った元王者で、state と config から計算した勇退の条件を満たす）`).toEqual({
+    screen: 'practice', phase: 'term', cond: { title: null, hadTitle: true, ok: true }, age: 27, defenses: 3,
+  });
+  expect.soft(k0.quit && { text: k0.quit.text, ending: k0.quit.ending, armed: k0.quit.armed, confirm: k0.quit.confirm, primary: k0.quit.primary }, `${where}：構える前`).toEqual({
+    text: '勇退する', ending: 'honorable', armed: false, confirm: true, primary: false,
+  });
+  await tap(browser, '#app [data-action="quit"]', `${where}（1回目）`);
+  const k1 = await readRetire(browser);
+  expect.soft({ screen: k1.screen, phase: k1.phase, ending: k1.ending, quit: k1.quit && { text: k1.quit.text, ending: k1.quit.ending, armed: k1.quit.armed } }, `${where}：1回目のあと（構えるだけ）`).toEqual({
+    screen: 'practice', phase: 'term', ending: null, quit: { text: '本当に勇退', ending: 'honorable', armed: true },
+  });
+  expect.soft(k1.quit && k1.quit.box, `${where}：構えても幅と高さが変わらない`).toEqual(k0.quit && k0.quit.box);
+  await tap(browser, '#app [data-action="quit"][data-armed]', `${where}（2回目）`);
+  await honorThenResult(browser, where);
+  expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
+});
+
+// T-522【動き】(ii)（M5 の回47c）：見本 advice:champion（王者への勧告）から主ボタン（断って続ける・スピン・次へ…）だけで進め、王座を失った
+// あとのふつうの勧告（王者への勧告でない。data-advice-form が champion 以外）に着く。そこで state と config から計算した勇退の条件を満たし、
+// 「引退する」の注意の文が「引退すると：勇退（名鑑に残る）」、1回目で構えると「もう一度押すと、引退する（勇退・名鑑に残る）」、
+// 2回目で勇退の画面 honor を挟んで結果カード「勇退」（称号に「勇退」）。直す前（1f2d362）は注意の文が「引退勧告を受けた」で、
+// honor を挟まずに結果カード（引退勧告を受けた）へ進むので落ちる
+test('flow honor ex-champion advice', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const where = 'advice:champion から主ボタンで進めた先の、元王者のふつうの勧告';
+  await app.open(`${PAGE}?screen=advice&preset=champion`);
+  await waitReady(browser);
+  await setScale(browser, 100);
+  const r = await walkFrom(browser, await look(browser), 120, (n) => n.screen === 'advice' && n.title === null);
+  expect.soft(r.trouble, `${where}：主ボタンで進めたあいだ`).toEqual([]);
+  expect.soft(r.bad214, `${where}：通った titlechoice・advice の中身`).toEqual([]);
+  const k0 = await readRetire(browser);
+  expect.soft({ screen: k0.screen, phase: k0.phase, champion: k0.champion, formNotChampion: !!k0.form && k0.form !== 'champion', cond: k0.cond }, `${where}：着いた画面（元王者で、state と config から計算した勇退の条件を満たす）`).toEqual({
+    screen: 'advice', phase: 'advice', champion: false, formNotChampion: true, cond: { title: null, hadTitle: true, ok: true },
+  });
+  expect.soft(k0.note, `${where}：「引退する」の注意の文`).toEqual({ key: 'honorable', text: '引退すると：勇退（名鑑に残る）' });
+  await tap(browser, '#app [data-action="retire"]', `${where}：「引退する」（1回目）`);
+  const k1 = await readRetire(browser);
+  expect.soft({ screen: k1.screen, phase: k1.phase, ending: k1.ending, note: k1.note }, `${where}：1回目のあと（構えるだけ）`).toEqual({
+    screen: 'advice', phase: 'advice', ending: null, note: { key: 'honorable', text: 'もう一度押すと、引退する（勇退・名鑑に残る）' },
+  });
+  await tap(browser, '#app [data-action="retire"]', `${where}：「引退する」（2回目）`);
+  await honorThenResult(browser, where);
+  expect.soft([...(await look(browser)).problems, ...net]).toEqual([]);
+});
+
+// T-522・T-523【動き】(iii)（M5 の回47c）：state と config から計算した勇退の条件を満たさない選手は今のまま。練習の上の段のボタンは
+// 「自分でやめる」「本当にやめる」（data-quit-ending が quit）、勧告の注意の文は「引退すると：引退勧告を受けた（名鑑に残る）」で、
+// どちらも2回目で honor を挟まずに結果カード（「自分でやめた」「引退勧告を受けた」、称号に「勇退」なし）。
+// practice:ranker は王座を獲っていない選手、practice:champion は王座を持っていて条件（28歳以上 または 防衛3回以上）を満たさない選手、
+// advice（既定）は王座を獲っていない選手へのふつうの勧告
+const PLAIN_RETIRES = [
+  { open: 'screen=practice&preset=ranker', button: 'quit', texts: ['自分でやめる', '本当にやめる'], ending: 'quit', label: '自分でやめた', cond: { title: null, hadTitle: false, ok: false } },
+  { open: 'screen=practice&preset=champion', button: 'quit', texts: ['自分でやめる', '本当にやめる'], ending: 'quit', label: '自分でやめた', cond: { title: 'domestic', hadTitle: true, ok: false } },
+  { open: 'screen=advice', button: 'retire', notes: ['引退すると：引退勧告を受けた（名鑑に残る）', 'もう一度押すと、引退する（引退勧告を受けた・名鑑に残る）'], ending: 'advised', label: '引退勧告を受けた', cond: { title: null, hadTitle: false, ok: false } },
+];
+test('flow retire without honor condition', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  for (const t of PLAIN_RETIRES) {
+    const where = t.open;
+    await app.open(`${PAGE}?${t.open}`);
+    await waitReady(browser);
+    const seen = [];
+    for (let i = 0; i < 2; i += 1) {
+      const k = await readRetire(browser);
+      if (i === 0) expect.soft(k.cond, `${where}：state と config から計算した勇退の条件`).toEqual(t.cond);
+      seen.push(t.button === 'quit' ? k.quit && { text: k.quit.text, ending: k.quit.ending } : k.note);
+      await tap(browser, `#app [data-action="${t.button}"]`, `${where}（${i + 1}回目）`);
+    }
+    expect.soft(seen, `${where}：1回目・2回目を押す前の言い方`).toEqual(t.button === 'quit' ? t.texts.map((x) => ({ text: x, ending: 'quit' })) : t.notes.map((x) => ({ key: 'advised', text: x })));
+    const res = await readResult(browser);
+    expect.soft({ screen: res.screen, unknown: res.unknown, phase: res.phase, stateEnding: res.stateEnding, ending: res.ending }, `${where}：2回目のあと（honor を挟まずに結果カード）`).toEqual({
+      screen: 'result', unknown: null, phase: 'result', stateEnding: t.ending, ending: t.ending,
+    });
+    expect.soft(res.bad, `${where}：結果カードの中身（view.result のまま）`).toEqual([]);
+    const k = await readRetire(browser);
+    expect.soft({ endingLabel: k.endingLabel, honorBadge: k.badges.some((b) => b.startsWith('honorable:')) }, `${where}：結果カードの引退の形と称号`).toEqual({ endingLabel: t.label, honorBadge: false });
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);
