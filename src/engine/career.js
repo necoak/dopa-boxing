@@ -174,10 +174,12 @@
     return { stage, nextGoal, chance: Dopa.util.round(career.challengeChance(st), 3) };
   };
 
-  // 勇退できるか（企画書「防衛と、王座を獲ったあとの選択」）
+  // 勇退できるか（企画書「防衛と、王座を獲ったあとの選択」。D-003・D-015）：王座を一度でも獲った
+  // かつ（28歳以上 または 通算の防衛3回以上）。いま王座を持っているかは見ない（T-522。D-182 (1)・D-184 (1)）。
+  // 呼ぶ所のうち、titleChoice の出る期・選択肢・view.choices・Dopa.outlook・Dopa.sim の方針は王座を持っている間だけ
+  // 通る。元王者が勇退になるのは、自分でやめる（quit）とふつうの勧告を受ける（answer yes）ときだけ（engine.js）
   career.canHonorablyRetire = function (st) {
     const cfg = Dopa.config.career.honorableRetire;
-    if (!st.career.title) return false;
     if (st.career.bestTitle === 'none' || st.career.bestTitle === 'ranked') return false;
     return career.ageOf(st.term) >= cfg.minAge || st.career.defenses >= cfg.minDefenses;
   };

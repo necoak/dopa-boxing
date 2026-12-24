@@ -287,7 +287,8 @@ test('E24：大舞台の男・本番に弱い・興行の目玉と、勧告の�
   assert.strictEqual(perkDef(config, 'bigStage').note, 'ランキング戦と王座戦で、実力以上の力が出る');
   assert.strictEqual(perkDef(config, 'chokeUp').note, 'ランキング戦と王座戦で、実力を出し切れない');
   assert.strictEqual(perkDef(config, 'headliner').note, 'マッチメイクが1.4倍。昇格とランカー入りでも目に留まりやすい');
-  assert.strictEqual(config.career.advice.conditions.find((c) => c.key === 'losingStreak').note, '2連敗以上で、その級で通用する力が見えない');
+  // losingStreak の note は T-522 で、モードで変わる数を持たない言い方にした（D-182 (3)・D-184 (3)。前は「2連敗以上で、…」）
+  assert.strictEqual(config.career.advice.conditions.find((c) => c.key === 'losingStreak').note, '連敗が続き、その級で通用する力が見えない');
   // 古い言葉は、指紋の道具の「足す前の形に戻す」が持っている
   assert.deepStrictEqual(plain(fp.PERK_NOTES_BEFORE_T224), {
     bigStage: 'ランキング戦と王座戦で試合力+4',
@@ -322,9 +323,11 @@ test('E24：言い換えた4つのキー・evaluation・effect は前のまま�
     ['chokeUp', '本番に弱い', -1, { bigFightPower: -4 }],
     ['headliner', '興行の目玉', 1, { matchmaking: 1.4, evaluationBonus: 2 }],
   ]);
+  // losingStreak の streak（前の note の「2連敗」の元の値。どこからも読まれていなかった）は T-522 で消した。
+  // 連敗の数はモードごとの modes[].adviceLosingStreak（D-149 (4)）
   const streak = config.career.advice.conditions.find((c) => c.key === 'losingStreak');
-  assert.deepStrictEqual(Object.keys(streak).sort(), ['key', 'note', 'streak']);
-  assert.strictEqual(streak.streak, 2);
+  assert.deepStrictEqual(Object.keys(streak).sort(), ['key', 'note']);
+  for (const m of config.modes) assert.ok(Number.isInteger(m.adviceLosingStreak) && m.adviceLosingStreak >= 1, m.key);
   assert.deepStrictEqual(plain(config.career.advice.conditions.map((c) => c.key)), ['losingStreak', 'noWin', 'oldNoTitle', 'declined']);
 });
 

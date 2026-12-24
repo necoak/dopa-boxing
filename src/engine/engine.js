@@ -325,7 +325,9 @@
             reject(events, 'cannotQuit');
             return;
           }
-          retire(st, events, 'quit');
+          // 勇退の条件（Dopa.career.canHonorablyRetire。王座の有無を問わない）を満たしていれば勇退（花道）。
+          // 判定は操作をかけた時点の state で見る（T-522。D-182 (1)・D-184 (1)）
+          retire(st, events, Dopa.career.canHonorablyRetire(st) ? 'honorable' : 'quit');
           return;
         }
         break;
@@ -1418,8 +1420,10 @@
     const entry = front(st);
     const champion = !!(entry && entry.data && entry.data.champion);
     if (action.yes) {
-      // 王者への勧告を受けた引退は「勇退」（花道）。ふつうの勧告（advised）にはしない
-      retire(st, events, champion ? 'honorable' : 'advised');
+      // 王者への勧告を受けた引退は「勇退」（花道）。ふつうの勧告（advised）にはしない。
+      // ふつうの勧告でも、勇退の条件を満たしていれば勇退（王座を失った元王者。T-522。D-182 (1)・D-184 (1)）。
+      // 3回目に断ってジムを離れる（gymLeft）は下のまま、勇退にしない
+      retire(st, events, champion || Dopa.career.canHonorablyRetire(st) ? 'honorable' : 'advised');
       finish(st, events);
       return;
     }

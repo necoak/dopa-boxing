@@ -451,6 +451,8 @@
     return { age, termsLeft: n };
   }
 
+  // 王座を持っている間だけ見る（titleChoice の出る期をなぞるため）。勇退の条件そのもの（Dopa.career.canHonorablyRetire）は
+  // T-522 から王座の有無を見ないが、ここと honorableOf・nextChoiceInOf の「王座を持っている間だけ」の門は残す（D-183 (3)・回47s）
   function honorableAt(st, term) {
     const cfgH = cfg().career.honorableRetire;
     const c = st.career;

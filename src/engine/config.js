@@ -408,7 +408,7 @@
     // T-117 で緩めた（基準ちょうどで50%、+5で約73%、−5で約27%）。
     // 2.86 では ±5 で 85% / 15% になり、序列が総合の数点でほぼ決まってしまう
     logisticScale: 4.5,
-    aceKeepsUntilClassUp: true, // エースは一度取れば級が上がるまで外れない
+    aceKeepsUntilClassUp: true, // 一度エースになれば、移籍するまで外れない
     // 埋もれ：良い興行と良い相手が先に上位へ回る（練習の崖ではなくマッチメイクの後回し。D-039）
     // label・note・opponentLabel は画面に出す立場の名前、ひとこと、試合の相手の言い方
     // （docs/api.md 7節 E9。T-220）。opponentLabel は opponentBonus の向き（負・0・正）に合わせる
@@ -968,12 +968,15 @@
       conditions: [
         // losingStreak の note は T-224 で、内部の点数（評価）の言葉を使わない言い方にした（docs/api.md 7節 E24。D-068 (1)）
         // 連敗の数は M6 の回10b からモードごとの modes[].adviceLosingStreak で読む（D-149 (4)。noWin の terms と adviceNoWinTerms と同じ形）。
-        // streak は note の「2連敗」の元の値として残す
-        { key: 'losingStreak', note: '2連敗以上で、その級で通用する力が見えない', streak: 2 },
+        // losingStreak・noWin・oldNoTitle の note は T-522 で、モードで変わる数（連敗の数・年齢・期の数）を持たない言い方にした
+        // （D-182 (3)・D-184 (3)。前は「2連敗以上で、…」「25歳以上で、2期続けて勝ちがない」「26歳以上で、王座を保持していない」で、
+        // 接待でも通常の数が出ていた）。oldNoTitle は王座を失った元王者にも出るので「王座を持っていない」の向き。
+        // losingStreak の streak（前の note の「2連敗」の元の値。どこからも読まれていなかった）は T-522 で消した
+        { key: 'losingStreak', note: '連敗が続き、その級で通用する力が見えない' },
         // 年齢は T-117 で 28→26、30→28 に下げた。28歳・30歳では1プレイが25スピンを超え、
         // I12（中央値16〜22）と I13（引退年齢の中央値26〜30）を外れる
-        { key: 'noWin', note: '25歳以上で、2期続けて勝ちがない', age: 25, terms: 2 },
-        { key: 'oldNoTitle', note: '26歳以上で、王座を保持していない', age: 26 },
+        { key: 'noWin', note: '年齢を重ね、勝てない期が続いている', age: 25, terms: 2 },
+        { key: 'oldNoTitle', note: '年齢を重ね、王座を持っていない', age: 26 },
         { key: 'declined', note: '劣化で総合がピーク時より15以上下がった', dropFromPeak: 15 },
       ],
       hopelessRate: 0.05, // 2期続けてこの見込み未満なら「もう声はかからない」と言い切る
@@ -1169,7 +1172,8 @@
       { key: 'twoDivision', label: '2階級制覇', note: '別の階級で王座を2つ以上獲った', cond: { titleClasses: 2 } },
       { key: 'undefeated', label: '無敗', note: '1敗もせずに引退した', cond: { losses: 0, minFights: 10 } },
       { key: 'koArtist', label: 'KOアーティスト', note: 'KO勝ちが10以上', cond: { koWins: 10 } },
-      { key: 'honorable', always: true, label: '勇退', note: '王座を持ったまま自分で引退を選んだ', cond: { ending: 'honorable' } },
+      // note は T-522 で、王座を持ったままに限らない言い方にした（元王者の自分でやめる・勧告を受けるも勇退。D-182 (1)。前は「王座を持ったまま自分で引退を選んだ」）
+      { key: 'honorable', always: true, label: '勇退', note: '王座を獲ったあと、花道を選んで引退した', cond: { ending: 'honorable' } },
       { key: 'unbroken', label: '不屈', note: '引退勧告を断って、そのあと勝った', cond: { refusedAdvice: 1, winAfterRefusal: true } },
       { key: 'lateBloomer', label: '遅咲き', note: '28歳以上で初めて王座を獲った', cond: { firstTitleAge: 28 } },
       { key: 'regret', always: true, label: '無念', note: 'ドクターストップで引退した', cond: { ending: 'doctorStop' } },

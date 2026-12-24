@@ -551,6 +551,7 @@ test('勇退は、王座を獲っていて条件を満たすときだけ選べ�
 });
 
 test('自分でやめられるのは、ランカー以降か負けた期の終わり（企画書「引退」）', () => {
+  const hon = config.career.honorableRetire;
   let quitSeen = 0;
   for (let seed = 1; seed <= 30; seed += 1) {
     let st = Dopa.engine.create({ seed });
@@ -565,7 +566,12 @@ test('自分でやめられるのは、ランカー以降か負けた期の終�
         } else {
           quitSeen += 1;
           const out = Dopa.engine.apply(st, { type: 'quit' });
-          assert.strictEqual(out.state.ending, 'quit');
+          // T-522：勇退の条件（王座を一度獲った かつ〔28歳以上 または 通算の防衛3回以上〕。王座の有無は問わない）を
+          // 満たしていれば勇退、満たしていなければ「自分でやめた」（D-182 (1)・D-184 (1)）。条件は state と config から数える
+          const c = st.career;
+          const titled = ['domestic', 'pacific', 'world'].indexOf(c.bestTitle) >= 0;
+          const met = titled && (Dopa.career.ageOf(st.term) >= hon.minAge || c.defenses >= hon.minDefenses);
+          assert.strictEqual(out.state.ending, met ? 'honorable' : 'quit');
           assert.strictEqual(out.state.phase, 'result');
         }
       }
