@@ -100,4 +100,8 @@
     }
     return true;
   });
+
+  // カードのペナルティは語のまとまりの小箱のあいだでだけ折れる（T-506c。weight と同じ部品 ui.weightCard。parts.phrases の行を詰める形）
+  test('階級の変更：ペナルティの文が語の切れ目でだけ折れる（T-506c）', (ctx) =>
+    q(ctx.root, '.wc-penalty') ? ui.phraseFill(ctx.root, '.wc-penalty') : ok('ペナルティのカードなし'));
 })(globalThis);

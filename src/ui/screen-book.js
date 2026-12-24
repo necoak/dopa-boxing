@@ -291,13 +291,15 @@
         else st.armed = null;
       } else {
         // 保存が使えないときの1行（T-302。data-no-storage）。0人の文の上に出す
-        if (unavailable) body.push(el('p', { class: 'bk-no-storage', 'data-no-storage': '', text: config.storage.unavailableLabel }));
+        // 文は parts.phrases の行を詰める形（T-506c。WebKit の「選手｜を名鑑に」を作らない。D-174 (3)）
+        if (unavailable) body.push(el('p', { class: 'bk-no-storage', 'data-no-storage': '' }, [ui.parts.phrases(config.storage.unavailableLabel, { class: 'phrases-fill' })]));
         if (st.deleteFailed) body.push(failedLine());
-        // 2つの文を別の行に（T-217。word-break: auto-phrase の効かない WebKit で「が」が行頭に来ないように。文字はつないだまま）
+        // 2つの文を別の行に（T-217。word-break: auto-phrase の効かない WebKit で「が」が行頭に来ないように。文字はつないだまま）。
+        // 行ごとに parts.phrases のふつうの形（T-506c。収まらなければ読点のあとで折り、語の途中では折らない）
         body.push(
           el('p', { class: 'bk-empty', 'data-empty': '' }, [
-            el('span', { class: 'bk-empty-line', text: 'まだ選手がいません。' }),
-            el('span', { class: 'bk-empty-line', text: '引退した選手が、ここに残ります' }),
+            el('span', { class: 'bk-empty-line' }, [ui.parts.phrases('まだ選手がいません。')]),
+            el('span', { class: 'bk-empty-line' }, [ui.parts.phrases('引退した選手が、ここに残ります')]),
           ])
         );
       }

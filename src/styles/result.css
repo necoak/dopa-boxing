@@ -174,6 +174,7 @@
 
 /* 名鑑に残る形なのに保存できなかったときの1行（T-302。data-save-note）。終わり方の行の下に横いっぱいで出す。
    このときは「この選手は名鑑に残る」（.res-saved）を出さない（T-405。D-096 (2)） */
+/* 文は parts.phrases の小箱（T-506c）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .res-save-note {
   flex: 1 1 100%;
   margin: 2px 0 0;
@@ -183,7 +184,6 @@
   font-size: var(--fs-label);
   font-weight: 700;
   line-height: 1.45;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 

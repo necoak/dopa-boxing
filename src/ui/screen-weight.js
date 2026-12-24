@@ -93,7 +93,8 @@
       nodes.push(meter);
     }
     const penalty = penaltyText(config, choice);
-    if (penalty) nodes.push(el('span', { class: 'wc-penalty', 'data-penalty': '', text: penalty }));
+    // ペナルティの文は parts.phrases の行を詰める形（T-506c。WebKit で語の途中で折らない。classchange のカードも同じ部品）
+    if (penalty) nodes.push(el('span', { class: 'wc-penalty', 'data-penalty': '' }, [ui.parts.phrases(penalty, { class: 'phrases-fill' })]));
     return nodes;
   }
 
@@ -138,7 +139,8 @@
       list.appendChild(card);
     }
 
-    const legend = el('p', { class: 'weight-legend', 'data-legend': '', text: 'バーが長いほど、国内の層が厚く、世界の壁が高く、KOが出やすい' });
+    // バーの読み方は parts.phrases の行を詰める形（T-506c。WebKit の「世界の壁｜が高く」「世界｜の壁が」を作らない。D-174 (3)）
+    const legend = el('p', { class: 'weight-legend', 'data-legend': '' }, [ui.parts.phrases('バーが長いほど、国内の層が厚く、世界の壁が高く、KOが出やすい', { class: 'phrases-fill' })]);
 
     // 身長とリーチ・カード・バーの読み方は、親指の届く下寄せにまとめる（モード選択と同じ）
     root.appendChild(el('div', { class: 'weight' }, [head, el('div', { class: 'weight-body' }, [facts, list, legend])]));

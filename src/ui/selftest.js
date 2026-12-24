@@ -475,13 +475,16 @@
     return '';
   }
 
-  ui.phraseFill = function (root, sel) {
+  // ui.phraseText（T-506c）：同じ確かめの、ふつうの形（読点・句点の箱のあいだで折る。phrases-fill を付けない）の文の向け。
+  // 短い1行（book の0人の文の各行）に使う。入れ物の中の文が1つの .phrases（行を詰める形でない）で、語の小箱の分け方が決まりと同じか
+  function phraseCheck(root, sel, fill) {
     var texts = root.querySelectorAll(sel);
     if (!texts.length) return '説明の文がありません：' + sel;
     var words = 0;
     for (var i = 0; i < texts.length; i++) {
-      var ph = texts[i].querySelector('.phrases-fill');
-      if (!ph || ph.textContent !== texts[i].textContent) return '折れない箱（phrases-fill）でない文：' + ui.textOf(texts[i]).slice(0, 20);
+      var ph = texts[i].querySelector('.phrases');
+      var form = fill ? ph && ph.classList.contains('phrases-fill') : ph && !ph.classList.contains('phrases-fill');
+      if (!ph || !form || ph.textContent !== texts[i].textContent) return (fill ? '折れない箱（phrases-fill）でない文：' : '折れない箱（phrases のふつうの形）でない文：') + ui.textOf(texts[i]).slice(0, 20);
       var cov = wordCoverage(ph);
       if (cov) return cov + '：' + ui.textOf(texts[i]).slice(0, 20);
       words += ph.querySelectorAll('.phrase-word').length;
@@ -489,7 +492,9 @@
     var r = ui.phraseProblems(root);
     if (r.bad.length) return r.bad.slice(0, 3).join(' / ');
     return ui.ok('文' + texts.length + '・小箱' + words + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）');
-  };
+  }
+  ui.phraseFill = function (root, sel) { return phraseCheck(root, sel, true); };
+  ui.phraseText = function (root, sel) { return phraseCheck(root, sel, false); };
 
   // 文の終わりに置いた折れない箱（目印 data-phrase-tail。T-412：protest の注意の文の括弧書き「（名鑑に残る）」、injury の回復力の
   // 1行のいまの値「（いま A 72）」）が、前の行の残りに入るのに次の行へ回っていないか。文の本体（1つ前の兄弟の要素。<wbr> は飛ばす）の

@@ -126,7 +126,8 @@
               el('span', { class: 'created-perk-kind', 'data-nowrap': '', text: config.perks.kindLabels[p.kind] || '' }),
               label(p.label, { class: 'created-perk-name', 'data-nowrap': '' }),
             ]),
-            el('div', { class: 'created-perk-note', 'data-note': '', text: p.note }),
+            // 説明の文は parts.phrases の行を詰める形（T-506c。WebKit の「半分にならな｜い」「素｜質の天井」を作らない。D-174 (3)）
+            el('div', { class: 'created-perk-note', 'data-note': '' }, [ui.parts.phrases(p.note, { class: 'phrases-fill' })]),
           ])
         );
       }

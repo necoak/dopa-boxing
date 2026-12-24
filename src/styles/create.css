@@ -168,11 +168,11 @@
   white-space: nowrap;
 }
 
+/* 文は parts.phrases の小箱（T-506c）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .create-style-note {
   color: var(--ink-weak);
   font-size: var(--fs-label);
   line-height: 1.4;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 

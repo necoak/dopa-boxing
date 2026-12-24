@@ -273,4 +273,9 @@
     if (q(root, '[data-confirm]')) return '2回押しのボタンがあります';
     return ok('主ボタンの下端 ' + Math.round(p.bottom) + ' / ' + window.innerHeight);
   });
+
+  // 名鑑に残らないわけの1行は語のまとまりの小箱のあいだでだけ折れる（T-506c。parts.phrases の行を詰める形。D-172 (2)）。
+  // 1行は保存できなかった・シード指定のときだけ出る（見本 not-saved）
+  test('結果カード：名鑑に残らないわけの1行が語の切れ目でだけ折れる（T-506c）', (ctx) =>
+    q(ctx.root, '.res-save-note') ? ui.phraseFill(ctx.root, '.res-save-note') : ok('1行なし'));
 })(globalThis);

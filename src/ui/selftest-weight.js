@@ -141,4 +141,8 @@
     if (fit && (!primary || primary.getAttribute('data-weight') !== fit.key)) bad.push('主ボタンが適性の軽いほうではありません');
     return bad.length ? bad.join(' / ') : ok(want.length ? '印 ' + want.join(',') : '印なし（data.last なし）');
   });
+
+  // バーの読み方とカードのペナルティは語のまとまりの小箱のあいだでだけ折れる（T-506c。parts.phrases の行を詰める形。WebKit の
+  // 「世界の壁｜が高く」「世界｜の壁が」。D-174 (3)）。適性の階級しかない見本はペナルティがないので、読み方だけを見る
+  test('階級選択：読み方とペナルティの文が語の切れ目でだけ折れる（T-506c）', (ctx) => ui.phraseFill(ctx.root, '.weight-legend, .wc-penalty'));
 })(globalThis);

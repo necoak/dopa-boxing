@@ -103,7 +103,8 @@
           el('span', { class: 'create-style-label', 'data-nowrap': '', text: s.label }),
           el('span', { class: 'create-style-bonus', 'data-bonus': '', 'data-nowrap': '', text: bonus + ' +' + config.create.styleBonus }),
         ]),
-        el('span', { class: 'create-style-note', 'data-note': '', text: s.note }),
+        // 特徴の文は parts.phrases の行を詰める形（T-506c。WebKit で語の途中で折らない。D-172 (2)）
+        el('span', { class: 'create-style-note', 'data-note': '' }, [ui.parts.phrases(s.note, { class: 'phrases-fill' })]),
       ]);
       card.addEventListener('click', () => {
         memo.style = s.key;

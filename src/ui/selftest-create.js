@@ -85,4 +85,8 @@
     if (back.getBoundingClientRect().bottom > input.getBoundingClientRect().top + 1) return '「戻る」が名前の入力欄より上にありません';
     return true;
   });
+
+  // 特徴の文は語のまとまりの小箱のあいだでだけ折れる（T-506c。parts.phrases の行を詰める形。WebKit は word-break: auto-phrase が
+  // 効かず、素の文字だと語の途中で折れる。D-172 (2)）
+  test('選手作成：スタイルの特徴の文が語の切れ目でだけ折れる（T-506c）', (ctx) => ui.phraseFill(ctx.root, '.create-style-note'));
 })(globalThis);

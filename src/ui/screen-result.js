@@ -110,7 +110,8 @@
     // 緑の「この選手は名鑑に残る」を出さず、名鑑に残らないわけの1行だけにする（T-405。D-096 (2)。並べると読んで矛盾する）
     const saveStatus = data.saveStatus;
     const notSaved = r.saved && (saveStatus === 'seed' || saveStatus === 'failed') ? config.storage.notSavedLabels[saveStatus] : '';
-    if (notSaved) end.appendChild(el('p', { class: 'res-save-note', 'data-save-note': saveStatus, text: notSaved }));
+    // わけの1行は parts.phrases の行を詰める形（T-506c。WebKit で語の途中で折らない。D-172 (2)）
+    if (notSaved) end.appendChild(el('p', { class: 'res-save-note', 'data-save-note': saveStatus }, [ui.parts.phrases(notSaved, { class: 'phrases-fill' })]));
     else end.appendChild(el('span', { class: 'res-saved', 'data-nowrap': '', text: r.saved ? 'この選手は名鑑に残る' : 'この選手は名鑑に残らない' }));
 
     // 3. 経歴（階級とジムは履歴があれば「→」でつなぐ）

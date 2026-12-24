@@ -341,4 +341,14 @@
     const kind = ui.storage.kind();
     return kind !== 'local' ? ok(kind) : '?selftest なのに本物の保存を読み書きする設定です';
   });
+
+  // 0人の文（行ごとに parts.phrases のふつうの形）と保存が使えない1行（行を詰める形）は、語のまとまりの小箱のあいだでだけ折れる
+  // （T-506c。WebKit の「選手｜を名鑑に」。D-174 (3)）。選手がいる見本は0人の文がないので見ない
+  test('名鑑：0人の文と保存が使えない1行が語の切れ目でだけ折れる（T-506c）', function (ctx) {
+    if (!q(ctx.root, '[data-empty]')) return ok('0人の文なし');
+    const lines = ui.phraseText(ctx.root, '.bk-empty-line');
+    if (typeof lines === 'string') return lines;
+    if (!q(ctx.root, '.bk-no-storage')) return lines;
+    return ui.phraseFill(ctx.root, '.bk-no-storage');
+  });
 })(globalThis);

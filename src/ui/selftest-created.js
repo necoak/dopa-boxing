@@ -244,4 +244,9 @@
   function describe(n) {
     return n.tagName.toLowerCase() + (n.className && typeof n.className === 'string' ? '.' + n.className.split(/\s+/)[0] : '') + '「' + text(n).slice(0, 12) + '」';
   }
+
+  // 特殊能力の説明は語のまとまりの小箱のあいだでだけ折れる（T-506c。parts.phrases の行を詰める形。WebKit の「半分にならな｜い」
+  // 「素｜質の天井」。D-174 (3)）。特殊能力のない見本は説明がないので見ない
+  test('抽選の結果：特殊能力の説明が語の切れ目でだけ折れる（T-506c）', (ctx) =>
+    q(ctx.root, '.created-perk-note') ? ui.phraseFill(ctx.root, '.created-perk-note') : ok('特殊能力なし'));
 })(globalThis);

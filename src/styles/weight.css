@@ -43,12 +43,12 @@
   white-space: nowrap;
 }
 
+/* 文は parts.phrases の小箱（T-506c）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .weight-legend {
   margin: 10px 0 0;
   color: var(--ink-weak);
   font-size: var(--fs-min);
   line-height: 1.5;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 
@@ -195,13 +195,13 @@ button.wc-card-primary:active { background: #fbe3e7; }
 }
 
 /* ずれのペナルティ：カードの幅いっぱいの下の行 */
+/* 文は parts.phrases の小箱（T-506c）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .wc-penalty {
   grid-column: 1 / -1;
   color: var(--lose);
   font-size: var(--fs-label);
   font-weight: 700;
   line-height: 1.35;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 
