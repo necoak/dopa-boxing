@@ -107,6 +107,20 @@ test('parts.phrases：語のまとまりの小箱が語の途中で切れない'
   for (const t of SAMPLES) for (const w of words(t)) assert.ok(!/^[、。）」・ーっゃゅょッャュョ%×+]/.test(w), `「${w}」で小箱が始まる（${t}）`);
 });
 
+// 前に漢字のない1字の漢字＋1字のひらがな（助詞を除く）のあとの漢字の前では分けない（T-506b。D-124 (3)。「受け/皿」を作らない）
+test('parts.phrases：送りがなの付いた複合語（受け皿・効き方・選び方）を分けない。助詞のあとと、2字の漢字のあとは分ける', () => {
+  const words = (t) => shape(parts.phrases(t)).boxes.flat();
+  assert.deepEqual(words('全部ふつうの安全な受け皿'), ['全部ふつうの', '安全な', '受け皿']);
+  assert.deepEqual(words('怪我の効き方'), ['怪我の', '効き方']);
+  assert.deepEqual(words('ジムの選び方'), ['ジムの', '選び方']);
+  assert.deepEqual(words('回し終えると出ます'), ['回し終えると', '出ます']);
+  assert.deepEqual(words('仲間と比べ直す'), ['仲間と', '比べ直す']);
+  assert.deepEqual(words('上限を超え始め'), ['上限を', '超え始め']);
+  // 分ける：助詞（の）のあと、2字の漢字＋ひらがなのあと
+  assert.deepEqual(words('その能力の才'), ['その', '能力の', '才']);
+  assert.deepEqual(words('出場し続ける'), ['出場し', '続ける']);
+});
+
 test('parts.phrases：「」でくくった名前の中では切らない', () => {
   const words = shape(parts.phrases('名鑑の「削除」でいらない選手を消す。「高みへの伸び」があれば半分にならない')).boxes.flat();
   assert.ok(words.some((w) => w.includes('「削除」')));

@@ -118,13 +118,18 @@
       perks.appendChild(el('span', { class: 'sn-perk-none', 'data-perk-none': '', 'data-nowrap': '', text: 'なし' }));
     }
 
+    // 相性の言い方は文（「スタイルが違い、階級が1つ以内」）なので折れない箱にする（T-411）。倍率は言い方の最後の小箱の中に入れる
+    // （T-506b。D-176 (2)）：1行に入らない幅では、倍率は最後の小箱と一緒に次の行へ回り、倍率だけが行に残らない
+    const affLabel = ui.parts.phrases(aff.label);
+    if (aff.rate !== null) {
+      const words = affLabel.querySelectorAll('.phrase-word');
+      const rate = el('span', { class: 'sn-affinity-rate', 'data-nowrap': '', text: '×' + String(aff.rate) });
+      if (words.length) words[words.length - 1].appendChild(rate);
+      else affLabel.appendChild(rate);
+    }
     const bonus = el('span', { class: 'sn-bonus-row' }, [
       label('相性', { class: 'sn-fact-name', 'data-nowrap': '' }),
-      el('span', { class: 'sn-affinity', 'data-affinity': choice.affinity }, [
-        // 相性の言い方は文（「スタイルが違い、階級が1つ以内」）なので折れない箱にする（T-411）
-        el('span', { class: 'sn-affinity-label' }, [ui.parts.phrases(aff.label)]),
-        el('span', { class: 'sn-affinity-rate', 'data-nowrap': '', text: aff.rate === null ? '' : '×' + String(aff.rate) }),
-      ]),
+      el('span', { class: 'sn-affinity', 'data-affinity': choice.affinity }, [el('span', { class: 'sn-affinity-label' }, [affLabel])]),
       el('span', { class: 'sn-bonus', 'data-bonus': '', 'data-nowrap': '', text: percent(choice.bonus) }),
     ]);
 

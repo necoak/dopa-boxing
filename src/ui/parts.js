@@ -208,6 +208,7 @@
   //   - 開き括弧（「（」「「」）の前で分け、開き括弧は次の字と同じ小箱にする
   //   - 「」でくくった名前の中では分けない（特殊能力の名前などを折らない）
   //   - 漢字・カタカナ・数字の並び（「ランカー以降」「最大+20%」）の中では分けない
+  //   - 前に漢字のない1字の漢字＋1字のひらがな（助詞を除く）のあとの漢字の前では分けない（「受け皿」「効き方」。T-506b。D-124 (3)・D-172 (2)）
   // 行を詰める形（T-411）：attrs.class に 'phrases-fill' を足すと（phrases(text, { class: 'phrases-fill' })）、分け方は同じまま、
   // CSS が読点・句点の箱を折れてよい箱（display: inline）にし、語のまとまりの小箱のあいだで折る。行の数を増やせない狭い欄
   // （gym のカードのひとこと）で、箱の区切りだけで折ると行が欄の幅より手前で終わって行が増える。そのときに使う
@@ -216,6 +217,8 @@
   const PHRASE_OPEN = /[（(「『【〔]/;
   const PHRASE_AFTER = /[)）」』】〕・：:、。]/;
   const HIRAGANA = /\p{Script=Hiragana}/u;
+  const KANJI = /\p{Script=Han}/u;
+  const PARTICLE = /[のがをにはともでへや]/;
 
   function phraseSplit(text) {
     const chars = Array.from(String(text === undefined || text === null ? '' : text));
@@ -236,20 +239,24 @@
   function phraseWords(text) {
     const out = [];
     let cur = '';
-    let prev = '';
     let quote = 0;
-    for (const ch of Array.from(text)) {
-      if (cur && quote === 0 && phraseBreak(prev, ch)) {
+    const cs = Array.from(text);
+    cs.forEach((ch, i) => {
+      if (cur && quote === 0 && phraseBreak(cs[i - 1], ch) && !(KANJI.test(ch) && okurigana(cs, i))) {
         out.push(cur);
         cur = '';
       }
       cur += ch;
       if (ch === '「' || ch === '『') quote++;
       else if ((ch === '」' || ch === '』') && quote > 0) quote--;
-      prev = ch;
-    }
+    });
     if (cur) out.push(cur);
     return out;
+  }
+
+  // cs[i] の前が「前に漢字のない1字の漢字＋助詞でない1字のひらがな」か（「受け｜皿」を作らない）
+  function okurigana(cs, i) {
+    return i >= 2 && HIRAGANA.test(cs[i - 1]) && !PARTICLE.test(cs[i - 1]) && KANJI.test(cs[i - 2]) && !(i >= 3 && KANJI.test(cs[i - 3]));
   }
 
   function phraseBreak(a, b) {

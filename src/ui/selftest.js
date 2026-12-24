@@ -456,16 +456,39 @@
   // 説明の文（sel に当たる要素）が行を詰める形の折れない箱（phrases-fill。文のまま）で、語のまとまりの小箱の中で折れていないか
   // （T-506。WebKit で語の途中で折れていた gymrank・classchange の文）。問題の文か ui.ok。この2画面の文は text-wrap: pretty で
   // 最後の行を短くしないように、わざと行の手前で折る（前からの見た目）ので、phraseFillProblems（早く折れたか）は見ない
+  // T-506b（D-174 (3)）で、入れ物の中の文が語のまとまりの小箱（.phrase-word）に分かれていることも見る：外側だけ phrases-fill で
+  // 中が素の文字のとき、1つの小箱に文をまるごと入れたときに通さない。小箱をつなぐと文のままで、小箱の分け方が分け方の決まり
+  // （Dopa.ui.parts.phrases が同じ文から作る小箱。数の前で分けない形〔joinNumbers〕も認める）と同じであること。
+  // 小箱が1つだけの文は、決まりで分けても1つになる短い文のときだけよい
+  function wordSplit(node) {
+    return Array.prototype.map.call(node.querySelectorAll('.phrase-word'), function (w) { return w.textContent; });
+  }
+  function wordCoverage(ph) {
+    var got = wordSplit(ph);
+    if (!got.length) return '語の小箱（phrase-word）がない文';
+    if (got.join('') !== ph.textContent) return '語の小箱の外に字がある文';
+    var parts = Dopa.ui.parts;
+    var plain = wordSplit(parts.phrases(ph.textContent)).join('|');
+    var joined = wordSplit(parts.phrases(ph.textContent, null, { joinNumbers: true })).join('|');
+    var g = got.join('|');
+    if (g !== plain && g !== joined) return '語の小箱の分け方が決まりと違う文（' + got.length + '個。決まりでは ' + plain.split('|').length + '個）';
+    return '';
+  }
+
   ui.phraseFill = function (root, sel) {
     var texts = root.querySelectorAll(sel);
     if (!texts.length) return '説明の文がありません：' + sel;
+    var words = 0;
     for (var i = 0; i < texts.length; i++) {
       var ph = texts[i].querySelector('.phrases-fill');
       if (!ph || ph.textContent !== texts[i].textContent) return '折れない箱（phrases-fill）でない文：' + ui.textOf(texts[i]).slice(0, 20);
+      var cov = wordCoverage(ph);
+      if (cov) return cov + '：' + ui.textOf(texts[i]).slice(0, 20);
+      words += ph.querySelectorAll('.phrase-word').length;
     }
     var r = ui.phraseProblems(root);
     if (r.bad.length) return r.bad.slice(0, 3).join(' / ');
-    return ui.ok('文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）');
+    return ui.ok('文' + texts.length + '・小箱' + words + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）');
   };
 
   // 文の終わりに置いた折れない箱（目印 data-phrase-tail。T-412：protest の注意の文の括弧書き「（名鑑に残る）」、injury の回復力の

@@ -175,4 +175,53 @@
     if (bad.length) return bad.slice(0, 5).join(' / ') + (bad.length > 5 ? ' ほか' + (bad.length - 5) + '件' : '');
     return ok('文' + texts.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の折れ ' + f.breaks);
   });
+  // 相性の倍率（T-506b。D-176 (2)）：倍率（×1.5 など。config.seniors.affinity の rate）は言い方の最後の語の小箱の中にあり、
+  // 小箱の前の字と同じ行に並ぶ（倍率だけが行に残らない）。言い方と倍率を1行に並べた幅が欄に入るときは1行のまま
+  // （早く折れない）、入らないときも2行まで（カードの高さを増やさない）
+  test('先輩選択：相性の倍率が言い方の最後の小箱と一緒に並び、倍率だけが行に残らない（T-506b）', function (ctx) {
+    const data = dataOf();
+    if (!data) return NO_STATE;
+    const affs = qa(ctx.root, '.sn-affinity');
+    if (!data.view.choices.length) return affs.length ? '先輩がいないのに相性の欄があります' : ok('先輩なし');
+    let rates = 0, twoLines = 0;
+    for (let i = 0; i < affs.length; i++) {
+      const a = affs[i];
+      const who = (i + 1) + '枚目';
+      const def = Dopa.config.seniors.affinity.find((d) => d.key === a.getAttribute('data-affinity'));
+      const rate = q(a, '.sn-affinity-rate');
+      if (!def || def.rate === null || def.rate === undefined) {
+        if (rate && text(rate)) return who + 'の相性に倍率がないはずなのに「' + text(rate) + '」';
+        continue;
+      }
+      if (!rate || text(rate) !== '×' + String(def.rate)) return who + 'の倍率が「' + (rate ? text(rate) : 'なし') + '」（config は ×' + def.rate + '）';
+      const words = qa(a, '.phrase-word');
+      const last = words[words.length - 1];
+      if (!last || rate.closest('.phrase-word') !== last) return who + 'の倍率が言い方の最後の小箱の中にありません';
+      // 倍率の直前の字（最後の小箱の、倍率の前の文字）と倍率が同じ行か
+      let before = null;
+      for (let n = rate.previousSibling; n; n = n.previousSibling) if (n.nodeType === 3 && n.nodeValue.trim()) { before = n; break; }
+      if (!before) return who + 'の倍率の前に言い方の字がありません';
+      const range = document.createRange();
+      range.setStart(before, before.nodeValue.length - 1);
+      range.setEnd(before, before.nodeValue.length);
+      const br = range.getBoundingClientRect();
+      const rr = rate.getBoundingClientRect();
+      if (Math.min(br.bottom, rr.bottom) - Math.max(br.top, rr.top) <= Math.min(br.height, rr.height) / 2) return who + 'の倍率「' + text(rate) + '」が言い方の最後の字と違う行にあります';
+      // 行の数：1行に並べた幅が欄に入るなら1行、入らないなら2行まで
+      const cs = getComputedStyle(a);
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35;
+      const lines = Math.round(a.getBoundingClientRect().height / lh);
+      const probe = a.cloneNode(true);
+      probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;display:inline-block;width:auto;max-width:none';
+      a.parentElement.appendChild(probe);
+      const need = probe.getBoundingClientRect().width;
+      probe.remove();
+      const room = a.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      if (need <= room - 1 && lines > 1) return who + 'の相性が1行に入るのに ' + lines + '行（並べた幅 ' + Math.round(need) + 'px ≦ 欄 ' + Math.round(room) + 'px）';
+      if (lines > 2) return who + 'の相性が ' + lines + '行';
+      rates += 1;
+      if (lines > 1) twoLines += 1;
+    }
+    return ok('倍率 ' + rates + '（2行 ' + twoLines + '）');
+  });
 })(globalThis);

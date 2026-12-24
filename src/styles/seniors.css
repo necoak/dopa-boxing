@@ -254,12 +254,13 @@
   white-space: nowrap;
 }
 
-/* 相性とボーナス：相性の言い方は折れてよい。ボーナスは右端に大きく */
+/* 相性とボーナス：相性の言い方は折れてよい。ボーナスは右端に大きく。言い方と倍率は1行に収めたいので、あいだを詰める
+   （T-506b。D-176 (2)。列のあいだ 6px → 4px、倍率の前 4px → 2px） */
 .sn-bonus-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 6px;
+  column-gap: 4px;
   padding-top: 4px;
   border-top: 1px dashed var(--line);
 }
@@ -271,8 +272,9 @@
   line-height: 1.35;
 }
 
+/* 倍率は言い方の最後の小箱（.phrase-word）の中にある。小箱と一緒に折れ、倍率だけが行に残らない */
 .sn-affinity-rate {
-  margin-left: 4px;
+  margin-left: 2px;
   color: var(--ink-weak);
   font-weight: 800;
   white-space: nowrap;
