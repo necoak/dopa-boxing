@@ -298,12 +298,25 @@ test('縦の空きの検査：測る高さと上限の表と外す見本が完�
   for (const [name, v] of Object.entries(limits)) assert.ok(v <= 0.2, `${name} の上限 ${v} が20%を越えている`);
   // 外す画面（result・book・howto・sim・title）は表に入れない。入れるのは検査する画面だけ
   for (const name of ['result', 'book', 'howto', 'sim', 'title']) assert.ok(!(name in limits), `${name} は上限を決めない画面`);
-  // 演出の途中の見本で外してよいのは名前の4つだけ（fight:rounds・promote:rise は D-141、protest:reveal・gymrank:announce は
-  // D-167。どれも演出を出し切った状態が上限以下であることが条件）。印や条件で広く外さない
+  // T-516b：表にない画面は既定の20%で検査する（あとで足す画面も検査される）。外す画面は名前の5つだけで、ここに足すと
+  // その画面が検査されなくなる（tests/build/vgap-limits.test.js は dev-ui の持ち場なので、こちらでも見る。M5 の回35）
+  assert.match(code, /var VGAP_DEFAULT = 0\.2;/, '表にない画面の上限（既定）は20%');
+  const skip = (code.match(/var VGAP_SKIP = \[([^\]]*)\];/) || [])[1];
+  assert.ok(skip !== undefined, 'VGAP_SKIP の表が見つからない');
+  assert.deepEqual([...skip.matchAll(/'([^']+)'/g)].map((m) => m[1]), ['result', 'book', 'howto', 'sim', 'title']);
+  assert.ok(!/VGAP_SKIP\s*=\s*VGAP_SKIP\.concat|VGAP_SKIP\.push/.test(code), '外す画面を後から足している');
+  assert.match(code, /ui\.verticalGapLimit = function \(screen\) \{\s*if \(VGAP_SKIP\.indexOf\(screen\) >= 0\) return null;\s*return Object\.prototype\.hasOwnProperty\.call\(VGAP_LIMITS, screen\) \? VGAP_LIMITS\[screen\] : VGAP_DEFAULT;\s*\};/, '上限を引く形が変わった（外す画面を別の条件で足していないか）');
+  // 演出の途中の見本で外してよいのは名前の5つだけ（fight:rounds・promote:rise は D-141、protest:reveal・gymrank:announce は
+  // D-167、honor:walk は D-168 (2)。どれも演出を出し切った状態が上限以下であることが条件）。印や条件で広く外さない
   const mid = (code.match(/var VGAP_MID_EFFECT = \[([^\]]*)\];/) || [])[1];
   assert.ok(mid !== undefined, 'VGAP_MID_EFFECT の表が見つからない');
-  assert.deepEqual([...mid.matchAll(/'([^']+)'/g)].map((m) => m[1]), ['fight:rounds', 'promote:rise', 'protest:reveal', 'gymrank:announce']);
+  assert.deepEqual([...mid.matchAll(/'([^']+)'/g)].map((m) => m[1]), ['fight:rounds', 'promote:rise', 'protest:reveal', 'gymrank:announce', 'honor:walk']);
   assert.ok(!/VGAP_MID_EFFECT\s*=\s*VGAP_MID_EFFECT\.concat|VGAP_MID_EFFECT\.push/.test(code), '外す見本を後から足している');
+  // T-518：勇退の花道の飾り（画面いっぱいの地の絵）は塗りと数えない。表から消すと、honor の検査が何も見なくなる
+  const decor = (code.match(/var VGAP_DECOR = \[([^\]]*)\];/) || [])[1];
+  assert.ok(decor !== undefined, 'VGAP_DECOR の表が見つからない');
+  const decorNames = [...decor.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  for (const sel of ['.hn-walk', '.hn-aisle', '.hn-petal']) assert.ok(decorNames.includes(sel), `${sel} が塗りと数えない飾りの表にない`);
   // 検査そのものが、上限を越えたら不合格を返す形のまま（越えを合格にする分岐を足していない）
   assert.match(code, /if \(big\.size > max \+ EPSILON_PX\) return where/, '上限を越えたら不合格にする行が変わった');
   assert.match(code, /var EPSILON_PX = 1;/);
