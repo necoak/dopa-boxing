@@ -62,7 +62,11 @@
     }
     return el('div', { class: 'tr-card tr-card-' + (c.gym || ''), 'data-offer': c.gym || '' }, [
       el('div', { class: 'tr-top' }, [
-        el('span', { class: 'tr-name', 'data-gym-name': '', 'data-nowrap': '', text: c.name || '' }),
+        // 名前は入れ物（.tr-name-box）に入れ、文字数（--tr-len）を置く。CSS が字を「入れ物の幅÷文字数」まで縮める（T-521。
+        // 出稽古ジムの10字の名前が札の下に隠れないように。手本は対戦カードの --mc-len）
+        el('span', { class: 'tr-name-box' }, [
+          el('span', { class: 'tr-name', 'data-gym-name': '', 'data-nowrap': '', style: '--tr-len:' + (Array.from(c.name || '').length || 1), text: c.name || '' }),
+        ]),
         label(c.label || '', { class: 'tr-kind', 'data-kind': '', 'data-nowrap': '' }),
       ]),
       // ひとことは parts.phrases の行を詰める形（T-506d。WebKit で「器具も興｜行も」のように語の途中で折らない。D-172 (2)）
