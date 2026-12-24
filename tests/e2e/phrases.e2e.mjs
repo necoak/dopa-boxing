@@ -4,7 +4,9 @@
 // T-412 の検証の回で、protest（5つの見本と、fail で「あきらめる」を構えたあとの文）・injury（4つの見本）を足し、
 // 文の終わりに置いた折れない箱（[data-phrase-tail]。protest の括弧書き、injury のいまの値）の確かめ（下の「終わりの箱」）を足した。
 // T-412 の差し戻しの検証の回で、自己テストの終わりの箱の読み（「いまの値 同じ行／次の行」「括弧書き N（次の行 M）」）を、ここで求めた行と突き合わせる確かめを足した。
-// 基準画像は撮らない（見た目は screens.e2e.mjs の howto・sim・sim:done・gym・seniors・protest・injury）。
+// M5 の回34b（T-506 の検証。D-169・D-172）で、gymrank（4つの見本）・classchange（2つの見本と、vacate で階級のカードを1回押して構えたときの文）を足した。
+// この2画面の文は、文の入れ物（[data-rank-note]・[data-rule]・[data-reason]）ごと見る（下の「文の入れ物」）。
+// 基準画像は撮らない（見た目は screens.e2e.mjs の howto・sim・sim:done・gym・seniors・protest・injury・gymrank・classchange）。
 // 書き始めは T-410 の検証の1代目の e2e（コンテナの作り直しで止まった）。2代目が中身を確かめ、自己テストの不合格と横スクロールの確かめを足して置いた。
 //
 // 画面の自己テスト（Dopa.ui.phraseProblems）は「折れない箱が箱の中で折れていない」を見るが、1行より長い箱は数えない。
@@ -28,6 +30,11 @@
 //   「（プロテストの再受験）」、injury の「（いま A 72）」）が、(1) 箱の中で行が変わっていない（括弧の中で折れない）、(2) 本体と箱の境が
 //   語の途中の折れでない、(3) 箱が次の行へ回ったとき、本体の最後の行の残り（欄の中身の幅 − 最後の行の字の左端から右端まで）に箱が
 //   入るのに回っていない、を描かれた字の矩形から見る（画面の自己テスト Dopa.ui.phraseTailProblems とは別に求める）
+// 文の入れ物（回34b。T-506）：gymrank の立場のひとことと決まりの1文、classchange の理由の文は、入れ物の要素を外側の箱として
+//   走査する（SCOPE に足す）。入れ物の中が parts.phrases の小箱でも素の文でも同じように字の位置から行の変わり目を求めるので、
+//   直す前の形（小箱に分けない文。WebKit で「相手｜が」「返上しま｜す」）でも語の途中の折れとして見つかる。
+//   入れ物の中が行を詰める形（.phrases-fill。文のまま）になっていることも別に見る。右の余りは見ない（外側の箱が .phrases-fill で
+//   ないので fillCheck はかからない）：この2画面の文は text-wrap: pretty でわざと行の手前で折る（src/ui/selftest.js の ui.phraseFill の注）
 // 測り方そのものが働くことも、毎回確かめる（同じページに、細い欄に入れた長い文を一時的に置き、行の変わり目が見つかること）。
 // WebKit の広げ直した大きさでは screens.e2e.mjs が回らないので、自己テストと横スクロールもここで見て、証拠の画像を attempt の screenshots/ に撮る（比べない）。
 // 下の howto injury table columns は、howto の基準画像に写らない怪我の表の3列のそろいを測る。
@@ -61,12 +68,21 @@ const SCREENS = [
   { screen: 'injury', preset: 'stop' },
   { screen: 'injury', preset: 'stop-fade' },
   { screen: 'injury', preset: 'training', tail: true },
+  // 回34b（T-506）。text：文の入れ物（上の「文の入れ物」）。cards：開いたあと、2回押しの階級のカード（button[data-confirm]）を
+  // 1枚ずつ1回押して構え、替わった文（「もう一度押すと、〇〇級に変えて…を返上します」）も見る
+  { screen: 'gymrank', preset: null, text: '[data-rank-note], [data-rule]' },
+  { screen: 'gymrank', preset: 'second', text: '[data-rank-note], [data-rule]' },
+  { screen: 'gymrank', preset: 'buried', text: '[data-rank-note], [data-rule]' },
+  { screen: 'gymrank', preset: 'announce', text: '[data-rank-note], [data-rule]' },
+  { screen: 'classchange', preset: null, text: '[data-reason]' },
+  { screen: 'classchange', preset: 'vacate', text: '[data-reason]', cards: true },
 ];
 // 行を詰める形（.phrases-fill）の文があるはずの画面（D-122 (1)。gym の説明の1行とジムのひとこと。T-412 の protest の注意の文の本体）
 const FILL_SCREENS = ['gym', 'protest'];
 // 見本の表（docs/backlog.md の T-410・T-411）に、語の途中の折れとして名前の出た語（「受け皿」は T-411 の dev-ui の報告と D-122 (2)：
 // 小箱の分け方は「受け｜皿」を割るので、行の変わり目がそこに来ていないかを見る。T-412 の見本の表の「プロ/テスト」と、protest・injury の文の語）
-const FORBIDDEN = ['能力', 'ランカー', 'ボーナス', '環太平洋', '通らなかった', 'ふつう', '練習', '受け皿', 'プロテスト', '再受験', '名鑑', '回復力', '怪我', '引退', 'ドクターストップ'];
+// 回34b で、D-169 の見本（gymrank の「相手／が」、classchange:vacate の「返上しま／す」）の語を足した
+const FORBIDDEN = ['能力', 'ランカー', 'ボーナス', '環太平洋', '通らなかった', 'ふつう', '練習', '受け皿', 'プロテスト', '再受験', '名鑑', '回復力', '怪我', '引退', 'ドクターストップ', '相手が', '返上します'];
 // 終わりの箱（T-412）
 const TAIL = '[data-phrase-tail]';
 // WebKit で広げ直して見る大きさ（環境の 390×844 のあと）
@@ -300,6 +316,34 @@ const arm = (browser) => browser.evaluate(() => {
   };
 });
 
+// 文の入れ物（回34b。上の「文の入れ物」）が、行を詰める形の折れない箱（.phrases-fill）で、箱の字が入れ物の文のまま（足し引きがない）か。
+// 返す：入れ物の数と、そうでない入れ物の文
+const fillForm = (browser, sel) => browser.evaluate((s) => {
+  const list = [...document.querySelectorAll(s)];
+  const bad = list.filter((e) => { const ph = e.querySelector('.phrases-fill'); return !ph || ph.textContent !== e.textContent; }).map((e) => e.textContent.trim().slice(0, 24));
+  return { count: list.length, bad };
+}, sel);
+
+// classchange:vacate の2回押しの階級のカード（button[data-confirm]）の i 枚目を1回押して構える（DOM の click。1回目は ui.parts.confirmGroup が
+// 構えるだけで game.act はかからない。別のカードを押すと、そのカードが構え直される）。返す：構えられたか、カードの階級、替わった文、
+// 理由の文の欄の高さ（押す前と後。見るだけで合否にはしない）
+const armCard = (browser, i) => browser.evaluate((n) => {
+  const cards = document.querySelectorAll('button[data-confirm]');
+  const card = cards[n];
+  const reason = document.querySelector('[data-reason]');
+  if (!card || !reason) return { ok: false, card: !!card, reason: !!reason, cards: cards.length };
+  const before = reason.getBoundingClientRect().height;
+  card.click();
+  return {
+    ok: card.hasAttribute('data-armed') && reason.hasAttribute('data-armed-text'),
+    weight: card.getAttribute('data-weight'),
+    text: reason.textContent,
+    before,
+    after: reason.getBoundingClientRect().height,
+    scrollWidth: document.documentElement.scrollWidth,
+  };
+}, i);
+
 test('phrases no mid-word break', async ({ app, browser }) => {
   const net = await guard(browser);
   await app.open(pathOf(SCREENS[0]));
@@ -317,7 +361,8 @@ test('phrases no mid-word break', async ({ app, browser }) => {
       const own = t.arm ? null : await phraseSelftest(browser);
       let armed = null;
       if (t.arm) armed = await arm(browser);
-      const r = await scan(browser, { scope: SCOPE, forbidden: FORBIDDEN, tailScope: TAIL });
+      const scope = t.text ? `${SCOPE}, ${t.text}` : SCOPE; // 文の入れ物も外側の箱として見る（回34b）
+      const r = await scan(browser, { scope, forbidden: FORBIDDEN, tailScope: TAIL });
       const where = `${r.webkit ? 'webkit' : 'chromium'} ${r.viewport} ${t.screen}${t.preset ? ':' + t.preset : ''}${t.arm ? '（構えたあと）' : ''}`;
       if (t.arm) {
         // 構えたあと：文が替わり（data-armed-text）、文の欄の高さが変わらない（2行ぶんを取ってある。protest.css の .pt-note-giveup）
@@ -347,6 +392,12 @@ test('phrases no mid-word break', async ({ app, browser }) => {
         if (t.tail && t.screen === 'protest') expect.soft(d, `${where}：自己テストの括弧書きの行が、描かれた字と食い違う（箱 ${r.tails}・次の行へ回った箱 ${r.tailWrapped}）`).toContain(`括弧書き ${r.tails}（次の行 ${r.tailWrapped}）`);
       }
       expect.soft(r.tailBad, `${where}：終わりの箱の折れ（箱${r.tails}・次の行へ回った箱${r.tailWrapped}・本体が2行以上${r.tailBodyLines}）`).toEqual([]);
+      // 文の入れ物（回34b。T-506）：入れ物があり、中が行を詰める形の折れない箱で文のまま
+      if (t.text) {
+        const f = await fillForm(browser, t.text);
+        expect.soft(f.count, `${where}：文の入れ物（${t.text}）が見つからない`).toBeGreaterThan(0);
+        expect.soft(f.bad, `${where}：行を詰める形の折れない箱（.phrases-fill。文のまま）でない文`).toEqual([]);
+      }
       // 証拠の画像（比べない）。WebKit の広げ直した大きさは基準画像がないので、目で見られるように撮る。sim:done は引退の形の表まで送って撮る
       if (size) {
         const name = `${t.screen}${t.preset ? '-' + t.preset : ''}${t.arm ? '-armed' : ''}-${where.split(' ')[1]}`;
@@ -356,9 +407,29 @@ test('phrases no mid-word break', async ({ app, browser }) => {
           await app.screenshot(`phrases-${name}-endings`);
         }
       }
+      // 2回押しの1回目の文（回34b。T-506。classchange:vacate）：カードを1枚ずつ構え、替わった文を同じように見る
+      if (t.cards) {
+        const n = await browser.evaluate(() => document.querySelectorAll('button[data-confirm]').length);
+        expect.soft(n, `${where}：2回押しの階級のカード（button[data-confirm]）がない`).toBeGreaterThan(0);
+        for (let i = 0; i < n; i++) {
+          const c = await armCard(browser, i);
+          const rc = await scan(browser, { scope, forbidden: FORBIDDEN, tailScope: TAIL });
+          const at = `${where}（${c.weight || i + 1 + '枚目'}を構えたあと）`;
+          expect.soft(c.ok, `${at}：構えられない（${JSON.stringify(c)}）`).toBe(true);
+          expect.soft(String(c.text), `${at}：構えたあとの文`).toMatch(/^もう一度押すと、.+に変えて.+を返上します$/);
+          expect.soft(c.scrollWidth, `${at}：構えたあとの横スクロール`).toBeLessThanOrEqual(st.innerWidth);
+          expect.soft(rc.probeBreaks, `${at}：測り方の確かめ`).toBeGreaterThan(2);
+          expect.soft(rc.blocks, `${at}：折れない箱の文が見つからない`).toBeGreaterThan(0);
+          expect.soft(rc.bad, `${at}：語の途中の折れ（文${rc.blocks}・2行以上の文${rc.multi}・変わり目${rc.total}）`).toEqual([]);
+          const f = await fillForm(browser, t.text);
+          expect.soft(f.bad, `${at}：行を詰める形の折れない箱（.phrases-fill。文のまま）でない文`).toEqual([]);
+          details.push(`${at}：「${c.text}」理由の欄の高さ ${c.before}→${c.after}`);
+          if (size) await app.screenshot(`phrases-${t.screen}-${t.preset}-armed-${c.weight || i}-${where.split(' ')[1]}`);
+        }
+      }
     }
   }
-  console.log(`自己テストの「${PHRASE_TEST}」の detail：\n${details.join('\n')}`);
+  console.log(`自己テストの「${PHRASE_TEST}」の detail と、classchange:vacate の構えたときの文：\n${details.join('\n')}`);
   expect.soft([...problems, ...net]).toEqual([]);
 });
 
