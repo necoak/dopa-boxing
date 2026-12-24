@@ -173,4 +173,8 @@
     if (p && r.bottom > p.getBoundingClientRect().top + 1) return '重ねが主ボタンにかかっています';
     return ok('段 inherit：' + seen.join('、'));
   });
+
+  // 特殊能力の説明（克服・開眼・継承の行）は語のまとまりの小箱のあいだでだけ折れる（T-506d。parts.phrases の行を詰める形。
+  // created の説明と同じ文。D-172 (2)）。成長型の判明だけの見本は説明がない
+  test('節目：特殊能力の説明が語の切れ目でだけ折れる（T-506d）', (ctx) => (q(ctx.root, '.ms-note') ? ui.phraseFill(ctx.root, '.ms-note') : ok('説明なし')));
 })(globalThis);

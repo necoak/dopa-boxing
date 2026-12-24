@@ -126,7 +126,9 @@
     if (moveUpAction) confirmNames.push('返上');
     if (retireAction) confirmNames.push('勇退');
     const plainNote = anyConfirm ? confirmNames.join('と') + 'は、2回押して決める' : '';
-    const note = el('p', { class: 'tc-note', 'data-confirm-note': '', text: plainNote });
+    // 注意の文は parts.phrases の行を詰める形（T-506d。構えたときの文も同じ形。欄は2行ぶんの高さ。WebKit で語の途中で折らない）
+    const says = (t) => [ui.parts.phrases(t, { class: 'phrases-fill' })];
+    const note = el('p', { class: 'tc-note', 'data-confirm-note': '' }, says(plainNote));
     // 構えたボタンごとの注意の文（勇退の先の引退の形は、試しにかけた先の view.ending）
     const armedText = (key) => {
       if (key === 'moveUp') return 'もう一度押すと、' + (career.titleLabel || '王座') + 'を返上して' + (moveUp.label || '') + '（次の期に王座戦）';
@@ -136,7 +138,7 @@
       return 'もう一度押すと、引退する（' + ending.label + '・' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）';
     };
     const group = ui.parts.confirmGroup((button) => {
-      note.textContent = armedText(button.getAttribute('data-choice'));
+      note.replaceChildren(...says(armedText(button.getAttribute('data-choice'))));
       note.setAttribute('data-armed-text', '');
     });
     const button = (key, action, text, confirm) => {

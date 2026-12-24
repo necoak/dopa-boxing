@@ -3,6 +3,7 @@
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view。view.current）と config。画面がそれをそのまま出しているかを見る。
 // DOM を書き換える確かめ（ボタンを押すなど）はしない（撮る画像が変わるため。押したときの動きは e2e が確かめる）。
+// ただし文の折れの項目（T-506d）だけは、2回押しのボタンを1回押して構えた注意の文を見て、見たあとすぐ押す前に戻す（ui.phraseArmed）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -94,4 +95,14 @@
     if (below) return below;
     return ok('主ボタン「' + text(p) + '」・上の段「' + text(go) + '」');
   });
+
+  // 誘いの理由（ふつうの形）・ジムのひとこと・2回押しの注意の文（行を詰める形）は、語のまとまりの小箱のあいだでだけ折れる
+  // （T-506d。D-172 (2)）。注意の文は「移籍する」を1回押して構えた文も見て、もとに戻す
+  test('移籍：理由・ひとこと・注意の文が語の切れ目でだけ折れる（T-506d）', (ctx) =>
+    ui.allOk([
+      () => ui.phraseText(ctx.root, '.tr-reason'),
+      () => ui.phraseFill(ctx.root, '.tr-note'),
+      () => ui.phraseFill(ctx.root, '.tr-confirm-note'),
+      () => ui.phraseArmed(ctx.root, '.tr-confirm-note', ui.phraseFill),
+    ]));
 })(globalThis);

@@ -77,4 +77,7 @@
     for (let i = 0; i < rows.length; i++) if (shown(rows[i]) !== i < want) return (i + 1) + '行目の出方が順になっていません';
     return ok('段 honor：通算の記録 ' + seen + '/' + rows.length + '行');
   });
+
+  // 花道の文は語のまとまりの小箱のあいだでだけ折れる（T-506d。parts.phrases のふつうの形。折れるなら読点のあと）
+  test('花道：花道の文が語の切れ目でだけ折れる（T-506d）', (ctx) => ui.phraseText(ctx.root, '.hn-farewell'));
 })(globalThis);

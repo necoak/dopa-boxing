@@ -70,13 +70,13 @@
 }
 
 /* 言い切り（もう挑戦の声はかからない） */
+/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .ad-hopeless {
   margin: 0;
   color: var(--lose);
   font-size: var(--fs-body);
   font-weight: 900;
   line-height: 1.45;
-  word-break: auto-phrase;
 }
 
 /* 勧める理由 */
@@ -105,12 +105,12 @@
   white-space: nowrap;
 }
 
+/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .ad-reason-text {
   min-width: 0;
   color: var(--ink);
   font-size: var(--fs-label);
   line-height: 1.45;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 
@@ -123,13 +123,13 @@
 }
 
 /* 上の段の注意の文。構えて文が替わっても高さが変わらないよう2行ぶんを取る */
+/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .ad-note {
   min-height: calc(var(--fs-label) * 1.45 * 2);
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-label);
   line-height: 1.45;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 

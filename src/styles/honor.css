@@ -23,12 +23,12 @@
   text-align: center;
 }
 
+/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .hn-farewell {
   color: var(--ink-weak);
   font-size: var(--fs-label);
   font-weight: 700;
   line-height: 1.45;
-  word-break: auto-phrase;
   text-wrap: balance;
 }
 

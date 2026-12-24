@@ -115,7 +115,8 @@
     const kindLabel = (config.perks.kindLabels && config.perks.kindLabels[p.kind]) || '';
     const head = [el('span', { class: 'ms-name', 'data-perk-label': '', 'data-nowrap': '', text: p.label })];
     if (kindLabel) head.push(el('span', { class: 'ms-chip ms-chip-' + p.kind, 'data-perk-kind': p.kind, 'data-nowrap': '', text: kindLabel }));
-    const children = [el('div', { class: 'ms-head' }, head), el('p', { class: 'ms-note', 'data-perk-note': '', text: p.note })];
+    // 説明は parts.phrases の行を詰める形（T-506d。created の説明と同じ文。WebKit で語の途中で折らない。D-172 (2)）
+    const children = [el('div', { class: 'ms-head' }, head), el('p', { class: 'ms-note', 'data-perk-note': '' }, [ui.parts.phrases(p.note, { class: 'phrases-fill' })])];
     if (extra) children.push(extra);
     return row(type, tagText, children, { 'data-perk': key });
   }

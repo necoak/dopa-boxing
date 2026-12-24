@@ -74,8 +74,9 @@
     return '×' + String(Number(Number(rate).toFixed(4)));
   }
 
-  // せりふと理由の文を読点・句点のあとで区切り、区切りの中では折らない（狭い幅で「潮｜時」「ト｜レーナー」のように言葉の途中で
-  // 折れないように。word-break: auto-phrase の効かない WebKit でも同じに折れる。理由の文は T-217 から。見せ方だけ）
+  // せりふを読点・句点のあとで区切り、区切りの中では折らない（狭い幅で「潮｜時」「ト｜レーナー」のように言葉の途中で
+  // 折れないように。word-break: auto-phrase の効かない WebKit でも同じに折れる。見せ方だけ）。
+  // 理由の文（T-217 からこの形）は T-506d で parts.phrases のふつうの形に移した（読点のあとで折るのは同じ。中を語のまとまりの小箱に）
   function phrases(sentence) {
     return sentence.split(/(?<=[。、])/).map((part) => ui.parts.el('span', { class: 'ad-phrase', text: part }));
   }
@@ -104,13 +105,14 @@
       ]),
       el('p', { class: 'ad-line', 'data-line': champion ? 'champion' : 'normal' }, phrases('「' + (champion ? line.champion : line.normal) + '」')),
     ];
-    if (c.hopeless) speech.push(el('p', { class: 'ad-hopeless', 'data-hopeless': '', text: '「もう挑戦の声はかからない」' }));
+    // 言い切りは短い1行なので parts.phrases のふつうの形（T-506d。「」の中は分けない決まりなので小箱は1つ。1行に入る長さ）
+    if (c.hopeless) speech.push(el('p', { class: 'ad-hopeless', 'data-hopeless': '' }, [ui.parts.phrases('「もう挑戦の声はかからない」')]));
     const bubble = el('div', { class: 'ad-bubble' + (champion ? ' ad-bubble-champion' : ''), 'data-bubble': '' }, speech);
 
     // 勧める理由（config.career.advice.conditions の note。王者への勧告は view.current.note）
     const reasons = el('div', { class: 'ad-reasons', 'data-reasons': '' });
     const reasonRow = (key, text) =>
-      el('div', { class: 'ad-reason', 'data-reason': key }, [label('理由', { class: 'ad-reason-tag', 'data-nowrap': '' }), el('span', { class: 'ad-reason-text', 'data-reason-text': '' }, phrases(text))]);
+      el('div', { class: 'ad-reason', 'data-reason': key }, [label('理由', { class: 'ad-reason-tag', 'data-nowrap': '' }), el('span', { class: 'ad-reason-text', 'data-reason-text': '' }, [ui.parts.phrases(text)])]);
     if (champion) {
       reasons.appendChild(reasonRow((c.reasons && c.reasons[0]) || 'champion', c.note || ''));
     } else {
@@ -169,11 +171,13 @@
     const upper = [];
     if (accept) {
       const plainText = ending ? '引退すると：' + endingText : '引退すると、ここでキャリアが終わる';
-      const note = el('p', { class: 'ad-note', 'data-accept-note': (ending && ending.key) || '', text: plainText });
+      // 注意の文は parts.phrases の行を詰める形（T-506d。構えたときの文も同じ形。欄は2行ぶんの高さ）
+      const says = (t) => [ui.parts.phrases(t, { class: 'phrases-fill' })];
+      const note = el('p', { class: 'ad-note', 'data-accept-note': (ending && ending.key) || '' }, says(plainText));
       const button = el('button', { type: 'button', class: 'nt-sub', 'data-action': 'retire' }, [el('span', { 'data-nowrap': '', text: '引退する' })]);
       // 2回押しの組。1回目で構えて注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
       const group = ui.parts.confirmGroup(() => {
-        note.textContent = 'もう一度押すと、引退する' + (ending ? '（' + ending.label + '・' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）' : '');
+        note.replaceChildren(...says('もう一度押すと、引退する' + (ending ? '（' + ending.label + '・' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）' : '')));
         note.setAttribute('data-armed-text', '');
       });
       group.add(button, () => go(accept), true);

@@ -90,12 +90,12 @@
 /* 克服：消えたマイナス能力は打ち消し線 */
 .ms-item-overcome .ms-name { color: var(--ink-weak); text-decoration: line-through; text-decoration-thickness: 2px; }
 
+/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .ms-note {
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-min);
   line-height: 1.45;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 

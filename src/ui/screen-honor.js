@@ -49,7 +49,8 @@
 
     // 花道の札：引退の形の表示名を大きく、その上に花道の文
     const badge = el('div', { class: 'hn-badge', 'data-honor': r.ending || '' }, [
-      el('span', { class: 'hn-farewell', 'data-farewell': '', text: '拍手に送られて、リングを降りる' }),
+      // 花道の文は短い1行なので parts.phrases のふつうの形（T-506d。折れるなら読点のあと）
+      el('span', { class: 'hn-farewell', 'data-farewell': '' }, [ui.parts.phrases('拍手に送られて、リングを降りる')]),
       el('span', { class: 'hn-ending', 'data-ending-label': '', 'data-nowrap': '', text: r.endingLabel || '' }),
     ]);
 

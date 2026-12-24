@@ -10,13 +10,13 @@
   gap: 8px;
 }
 
+/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .tr-reason {
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-label);
   font-weight: 700;
   line-height: 1.45;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 
@@ -67,12 +67,12 @@
 .tr-card-science .tr-kind { background: var(--win); }
 .tr-card-nomad .tr-kind { background: #6a4c93; }
 
+/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .tr-note {
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-label);
   line-height: 1.35;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 
@@ -122,13 +122,13 @@
 }
 
 /* 上の段の注意の文。構えて文が替わっても高さが変わらないよう2行ぶんを取る */
+/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
 .tr-confirm-note {
   min-height: calc(var(--fs-label) * 1.45 * 2);
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-label);
   line-height: 1.45;
-  word-break: auto-phrase;
   text-wrap: pretty;
 }
 

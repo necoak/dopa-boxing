@@ -65,7 +65,8 @@
         el('span', { class: 'tr-name', 'data-gym-name': '', 'data-nowrap': '', text: c.name || '' }),
         label(c.label || '', { class: 'tr-kind', 'data-kind': '', 'data-nowrap': '' }),
       ]),
-      el('p', { class: 'tr-note', 'data-note': '', text: (def && def.note) || '' }),
+      // ひとことは parts.phrases の行を詰める形（T-506d。WebKit で「器具も興｜行も」のように語の途中で折らない。D-172 (2)）
+      el('p', { class: 'tr-note', 'data-note': '' }, [ui.parts.phrases((def && def.note) || '', { class: 'phrases-fill' })]),
       stars,
     ]);
   }
@@ -94,7 +95,8 @@
     ];
 
     const body = [
-      el('p', { class: 'tr-reason', 'data-reason': c.at || '', text: ui.parts.keyLabel(config.gymTransfer.reasonLabels, c.at) }),
+      // 誘いの理由は短い1行なので parts.phrases のふつうの形（T-506d。読点のあとで折る。中は語のまとまりの小箱）
+      el('p', { class: 'tr-reason', 'data-reason': c.at || '' }, [ui.parts.phrases(ui.parts.keyLabel(config.gymTransfer.reasonLabels, c.at))]),
       gymCard(config, c, def),
       el('div', { class: 'nt-facts tr-facts', 'data-facts': '' }, facts),
     ];
@@ -115,11 +117,13 @@
     const upper = [];
     if (go) {
       // 注意の文は、企画書にもエンジンにもない規則を足さない言い方にする（D-069 (1)）
-      const note = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '', text: '移るとジムが変わる。2回押して決める' });
+      // 注意の文は parts.phrases の行を詰める形（T-506d。構えたときの文も同じ形。欄は2行ぶんの高さ）
+      const says = (t) => [ui.parts.phrases(t, { class: 'phrases-fill' })];
+      const note = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '' }, says('移るとジムが変わる。2回押して決める'));
       const button = el('button', { type: 'button', class: 'nt-sub', 'data-action': 'transfer' }, [el('span', { 'data-nowrap': '', text: '移籍する' })]);
       // 2回押しの組。1回目で構えて注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
       const group = ui.parts.confirmGroup(() => {
-        note.textContent = 'もう一度押すと、' + (c.name || '') + 'に移る';
+        note.replaceChildren(...says('もう一度押すと、' + (c.name || '') + 'に移る'));
         note.setAttribute('data-armed-text', '');
       });
       group.add(button, () => answer(go), true);

@@ -3,6 +3,7 @@
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
 // 正は view（Dopa.ui.game.current() の data.view。view.choices・view.career）と config。画面がそれをそのまま出しているかを見る。
 // DOM を書き換える確かめ（ボタンを押すなど）はしない（撮る画像が変わるため。押したときの動きは e2e が確かめる）。
+// ただし文の折れの項目（T-506d）だけは、2回押しのボタンを1回押して構えた注意の文を見て、見たあとすぐ押す前に戻す（ui.phraseArmed）。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
@@ -147,4 +148,9 @@
     if (!note || !note.hasAttribute('data-armed-text') || text(note).indexOf('もう一度押すと') !== 0) return '注意の文が構えた形に替わっていません';
     return ok(text(armed[0]) + '：' + text(note));
   });
+
+  // 2回押しの注意の文は語のまとまりの小箱のあいだでだけ折れる（T-506d。parts.phrases の行を詰める形。D-172 (2)）。
+  // 返上して上へ・勇退するを1つずつ1回押して構えた文も見て、もとに戻す（titlechoice:confirm の構えも戻す）
+  test('王者の選択：注意の文が語の切れ目でだけ折れる（T-506d）', (ctx) =>
+    q(ctx.root, '.tc-note') ? ui.allOk([() => ui.phraseFill(ctx.root, '.tc-note'), () => ui.phraseArmed(ctx.root, '.tc-note', ui.phraseFill)]) : ok('注意の文なし'));
 })(globalThis);

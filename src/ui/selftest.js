@@ -496,6 +496,47 @@
   ui.phraseFill = function (root, sel) { return phraseCheck(root, sel, true); };
   ui.phraseText = function (root, sel) { return phraseCheck(root, sel, false); };
 
+  // ui.phraseArmed（T-506d）：2回押しのボタン（button[data-confirm]）を1つずつ押して構え、替わった注意の文（noteSel。data-armed-text）も
+  // check（ui.phraseFill か ui.phraseText）に合格するかを見る。見たあとは押す前に戻す（文の中身・文とボタンの構えの印）。
+  // もう構えてあるボタンは押すと先へ進むので、押す前に全部のボタンの構えの印を外す（titlechoice:confirm）。問題の文か ui.ok
+  ui.phraseArmed = function (root, noteSel, check) {
+    var note = root.querySelector(noteSel);
+    var buttons = Array.prototype.slice.call(root.querySelectorAll('button[data-confirm]'));
+    if (!note || !buttons.length) return ui.ok('2回押しなし');
+    var keep = Array.prototype.slice.call(note.childNodes);
+    var keepText = note.hasAttribute('data-armed-text');
+    var keepArmed = buttons.filter(function (b) { return b.hasAttribute('data-armed'); });
+    var bad = '';
+    var seen = [];
+    for (var i = 0; i < buttons.length && !bad; i++) {
+      buttons.forEach(function (b) { b.removeAttribute('data-armed'); });
+      note.removeAttribute('data-armed-text');
+      buttons[i].click();
+      var name = ui.textOf(buttons[i]);
+      if (!note.hasAttribute('data-armed-text')) { bad = name + 'を1回押しても注意の文が替わりません'; break; }
+      var r = check(root, noteSel);
+      if (typeof r === 'string') bad = name + 'で構えたとき：' + r;
+      else seen.push(name + ' ' + r.detail);
+    }
+    buttons.forEach(function (b) { b.removeAttribute('data-armed'); });
+    keepArmed.forEach(function (b) { b.setAttribute('data-armed', ''); });
+    note.replaceChildren.apply(note, keep);
+    if (keepText) note.setAttribute('data-armed-text', '');
+    else note.removeAttribute('data-armed-text');
+    return bad || ui.ok('構えたとき ' + seen.join('／'));
+  };
+
+  // いくつかの確かめ（関数の並び）を順に回し、最初の問題の文か、合格の detail をつないだ ui.ok を返す（T-506d）
+  ui.allOk = function (checks) {
+    var details = [];
+    for (var i = 0; i < checks.length; i++) {
+      var r = checks[i]();
+      if (typeof r === 'string') return r;
+      if (r && r.detail) details.push(r.detail);
+    }
+    return ui.ok(details.join('／'));
+  };
+
   // 文の終わりに置いた折れない箱（目印 data-phrase-tail。T-412：protest の注意の文の括弧書き「（名鑑に残る）」、injury の回復力の
   // 1行のいまの値「（いま A 72）」）が、前の行の残りに入るのに次の行へ回っていないか。文の本体（1つ前の兄弟の要素。<wbr> は飛ばす）の
   // 最後の字の行と、箱の行が違う（sameLine で比べる）ときに、前の行の使った幅（その行のいちばん左の小箱から最後の小箱の右端まで。中寄せの文でも測れる）
