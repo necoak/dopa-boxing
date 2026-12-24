@@ -240,14 +240,16 @@
   // 保存した選手の表（先頭から使う）。シードは node で探した（docs/backlog.md M2 の申し送り：バランスの値を動かしたら探し直す。
   // tests/build/presets.test.js が、全員が保存される引退をし、狙った最高位と引退の形になることを確かめる）。
   // 階級は適性のうち軽いほう、先輩なし、ジムは最初の候補。モードは通常。シードは見本の選手（1・2・14・266）と重ねない（選手の id を分ける）。
-  // 先頭5人（seniors:three・book:some）：8文字の名前の環太平洋王者、勇退した国内王者、ランカー、王座なし、年齢の上限まで続けた国内王者。
+  // 先頭5人（seniors:three・book:some）：8文字の名前の勇退した環太平洋王者、勇退した国内王者、ランカー、王座なし、年齢の上限まで続けた国内王者。
+  // 1人目は王座を失ったあとに勧告を受けて引退する（policy climb）。T-522（回47a。D-182 (1)・D-184 (1)）で、元王者もふつうの勧告を受けるときに
+  // 勇退の条件を満たしていれば勇退になったので、引退の形が advised から honorable に変わった（回47b。シードはそのまま）。
   // T-505 で5・18・19人目のシードを探し直した（107→206、105→100、264→113。T-501 の値の直しで最高位か引退の形が表の狙いと変わったため）
   // T-608（M6）で1・2・5・9・10・11・15・16・17・19・20人目を探し直した（117→165、223→148、206→105、104→106、112→119、171→104、156→114、
   // 293→116、109→130、113→115、128→103。M6 の育ち方〔素質の天井〕と試合の作り直しで、最高位か引退の形が変わったか、ドクターストップで止まったため）。
   // 先頭5人の狙いはそのまま。2人目は seniors:three の相性がばらけるように、ライト級のボクサー（階級が1つ以内）を選んだ。
   // 特殊能力5つは10人目（もとは2人目）。5人目は評価 S（book:delete の構え〔先頭5人で評価がいちばん高く、いちばん新しい〕）
   const SENIOR_PLANS = [
-    { seed: 165, style: 'fighter', policy: 'climb', longName: true, bestTitle: 'pacific', ending: 'advised' },
+    { seed: 165, style: 'fighter', policy: 'climb', longName: true, bestTitle: 'pacific', ending: 'honorable' },
     { seed: 148, style: 'boxer', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
     { seed: 126, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
     { seed: 101, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
@@ -497,7 +499,7 @@
     expect: (view) => view.choices.length === 0 || '保存した選手が ' + view.choices.length + '人',
   });
   // 保存5人のうち3人を選んだところ（選びかけは画面だけが持つので draft.ids）。
-  // 選ぶのは1・2・4人目：8文字の名前の環太平洋王者（同じスタイル）、勇退した国内王者（階級が1つ以内）、王座なし（スタイルも階級も違う）
+  // 選ぶのは1・2・4人目：8文字の名前の勇退した環太平洋王者（同じスタイル）、勇退した国内王者（階級が1つ以内）、王座なし（スタイルも階級も違う）
   define('seniors', 'three', {
     seed: 1,
     mode: 'normal',
@@ -1526,7 +1528,7 @@
   // （Dopa.save.toRecord の形と、UI が足す createdAt）。記録は上の seniorRecords（本物のエンジンを引退まで回して作ったもの。
   // 手で書かない。作成日時は決まった日時）なので、上の define の表（エンジンの操作の並び）には入れず、ここで作る。
   //   book        : 保存0人（?screen=book の既定。タイトルからは保存を読んだ data で開く。T-302）
-  //   book:some   : 5人（seniorRecords(5)。先輩選択の seniors:three と同じ5人。王座経験者3人〔環太平洋1・国内2〕と王座なし2人）
+  //   book:some   : 5人（seniorRecords(5)。先輩選択の seniors:three と同じ5人。王座経験者3人〔環太平洋1・国内2。うち勇退2。T-522 で1人目が勧告から勇退に〕と王座なし2人）
   //   book:full   : 20人（上限 config.storage.maxBoxers。8文字の名前の選手を含む）
   //   book:no-storage : 保存が使えない（T-302。D-085 (3)）。0人で、data.unavailable が真（保存が使えないことの1行が出る）。
   //                 タイトルから開いて localStorage が使えなかったときと同じ形 { records: [], stored: false, unavailable: true }

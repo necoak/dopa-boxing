@@ -34,7 +34,8 @@
 //                                   寄り道する画面（practice の止まったリール・fight）が、これを見て injury の画面（injury:stop の形）を挟む
 //   Dopa.ui.game.honorable(events) events の中の勇退（retired のイベントで ending が 'honorable'）を返す（なければ null）。T-215。
 //                                   局面 result に着いた操作のイベントにこれがあれば、進行は結果カードの前に勇退の画面 honor を出す
-//                                   （titlechoice の「勇退する」、王者への勧告を受けたとき）。honor の「次へ」は
+//                                   （来る道は4つ：titlechoice の「勇退する」、王者への勧告を受けたとき、勇退の条件を満たした選手が
+//                                   ふつうの勧告を受けたとき・練習の「自分でやめる」〔言い方は「勇退する」。T-523〕。T-522）。honor の「次へ」は
 //                                   proceed(data, { screen: 'result' }) で結果カードへ
 //   Dopa.ui.game.preview(data, action)  試しにかけた先の view（rejected なら null）。画面は変わらない（先輩選択の合計など）
 //   Dopa.ui.game.begin()            新しいゲームを作って、最初の局面（mode）の画面へ（タイトルの「はじめる」）。

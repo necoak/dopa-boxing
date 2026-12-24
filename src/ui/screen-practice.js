@@ -96,6 +96,10 @@
 //     進行が止める。離すと、いまの期の寄り道は今のまま続き、次の期の練習は「スピン」の前で止まる。?screen= の見本では始めない（K3）
 //   - 「自分でやめる」（T-209）：1回目で構える（data-armed。文字が「本当にやめる」に替わる。幅と高さは変えない）。
 //     構えたままもう一度押すと game.act(data, quit) で引退し、結果カード（T-215 までは「準備中」）へ進む。
+//     T-523：quit を試しにかけた先（game.preview の view.ending）が勇退のときは、言い方を「勇退する」「本当に勇退」にする
+//     （勇退の名前は config.career.endings の honorable の label。勇退の条件は画面で判定しない。K5）。ボタンの幅と高さは今の
+//     「自分でやめる」と同じ（.pr-quit-fit。構える前後も同じ）。目印 data-quit-ending（試しにかけた先の ending。'quit' か 'honorable'）。
+//     押した先は、進行が勇退の画面 honor を挟んで結果カードへ（game.honorable。画面の進行は変えない）
 //     スピンと同じく1回だけ（押したあとに二重に進まない）
 //   - 伸びの内訳（T-210）：「伸び×」を押すと開き（aria-expanded・.pr の data-detail-open）、もう一度押すか「閉じる」で閉じる。
 //     画面は移らない（画面だけの状態。見本は draft.detail で開いたところを描く）。止まったリールを見せているあいだに開いたら、
@@ -150,6 +154,15 @@
   const OVERFLOW_NAME = TERMS.ceilings.overflowLabel;
   const SKILL_NAME = TERMS.skillLabels.label;
   const LEARNED = TERMS.skillLabels.learnedSuffix;
+  // 「自分でやめる」のふつうの言い方（構える前・構えたあと。T-209）。勇退になるときの言い方は config.career.endings の honorable の
+  // label から作る（T-523）
+  const QUIT_TEXTS = ['自分でやめる', '本当にやめる'];
+
+  // 引退の形（config.career.endings の1つ。なければ null）
+  function findEnding(config, key) {
+    for (const e of (config.career && config.career.endings) || []) if (e && e.key === key) return e;
+    return null;
+  }
 
   // 倍率の書き方（1.54 → 「×1.54」。小数2桁まで。見せ方の丸めだけ）
   function times(rate) {
@@ -1576,12 +1589,26 @@
     // 止まったリールを見せているあいだ（タップなしで次へ進むところ）は出さない
     const quit = stopped ? null : game.find(data, (a) => a.type === 'quit');
     if (quit) {
-      const quitLabel = el('span', { class: 'pr-quit-label', 'data-nowrap': '', text: '自分でやめる' });
-      const quitBtn = el('button', { type: 'button', class: 'pr-quit', 'data-action': 'quit' }, [quitLabel]);
-      // 構えたら文字を替える（同じ文字数なので幅も高さも変わらない）
+      // T-523：quit を試しにかけた先の引退の形（game.preview の view.ending。勧告の画面の注意の文と同じ作り。勇退の条件は画面で判定しない。K5）。
+      // 勇退（config.career.endings の honorable）になるときは「勇退する」「本当に勇退」、ならないときは今のまま「自分でやめる」「本当にやめる」
+      const afterQuit = game.preview(data, quit);
+      const quitEnding = (afterQuit && afterQuit.ending) || '';
+      const honor = quitEnding === 'honorable' ? findEnding(config, quitEnding) : null;
+      const texts = honor ? [honor.label + 'する', '本当に' + honor.label] : QUIT_TEXTS;
+      const quitLabel = el('span', { class: 'pr-quit-label', 'data-nowrap': '', text: texts[0] });
+      const quitBtn = el('button', { type: 'button', class: 'pr-quit', 'data-action': 'quit', 'data-quit-ending': quitEnding }, [quitLabel]);
+      // 構えたら文字を替える。ふつうの言い方は同じ文字数なので幅も高さも変わらない。勇退の言い方は文字数が違い、今の「自分でやめる」より
+      // 短いので、見えない2つの寸法の文字（::before・::after。ふつうの言い方と、構える前後のもう片方の言い方）を同じ升に重ねて、
+      // 幅を今のボタンと同じに保つ（構える前後でも同じ幅。.pr-quit-fit。CSS）
+      if (honor) {
+        quitBtn.classList.add('pr-quit-fit');
+        quitBtn.setAttribute('data-fit-a', QUIT_TEXTS[0]);
+        quitBtn.setAttribute('data-fit-b', texts[1]);
+      }
       const group = ui.parts.confirmGroup(() => {
-        quitLabel.textContent = '本当にやめる';
+        quitLabel.textContent = texts[1];
         quitLabel.setAttribute('data-armed-text', '');
+        if (honor) quitBtn.setAttribute('data-fit-b', texts[0]);
       });
       group.add(
         quitBtn,

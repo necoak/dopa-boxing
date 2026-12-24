@@ -79,6 +79,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 .pr-quit span { white-space: nowrap; }
+/* 勇退になるときの言い方（T-523）。「勇退する」「本当に勇退」は今の「自分でやめる」より短いので、見えない寸法の文字
+   （data-fit-a：ふつうの言い方、data-fit-b：構える前後のもう片方の言い方）を文字と同じ升に重ね、幅を今のボタンと同じに保つ。
+   高さは .pr-quit の height のまま */
+.pr-quit-fit { display: inline-grid; justify-items: center; }
+.pr-quit-fit > span,
+.pr-quit-fit::before,
+.pr-quit-fit::after { grid-area: 1 / 1; white-space: nowrap; }
+.pr-quit-fit::before { content: attr(data-fit-a); visibility: hidden; }
+.pr-quit-fit::after { content: attr(data-fit-b); visibility: hidden; }
 .pr-quit[data-armed] { background: var(--lose); color: #ffffff; }
 .pr-quit:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 

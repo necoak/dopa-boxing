@@ -10,6 +10,7 @@
 //   - 項目の表：
 //       続けた場合の見込み（王者への勧告では出さない）：view.current.chanceText（1割刻みの言い方。T-611。E46。%は出さない）
 //       受けたら（王者への勧告だけ）：試しに受けた先の view.ending（勇退）を config.career.endings に当てる
+//         （ふつうの勧告でも、勇退の条件を満たした元王者は受けた先が勇退になる〔T-522〕。この行は出さず、上の注意の文が「勇退」になる）
 //       断った回数：view.current.refusals（王者でない勧告は「／config.career.advice.maxRefusals 回まで」も）
 //       断ったときの練習：view.current.trustRateIfRefused（いまの倍率 trustRate が1でなければ「いま → 断ったあと」）。
 //         今回断るとジムを離れる（view.current.leavesIfRefused）ときは、代わりに「次に断ると：ジムを離れて引退」
@@ -19,7 +20,8 @@
 //     （引退の形と名鑑に残るか。config.career.endings）。1回目で構えて文を替える（文の欄は2行ぶんの高さを取ってあるので、
 //     画面の高さは変わらない）
 // 【動き】断る → 次の画面（待ち行列の次か次の期の練習。3回目はジムを離れて結果カード）。引退する → 結果カード
-//   （王者への勧告では、結果カードの前の勇退の画面。T-215 までは「準備中」）。どれも game.act で進む。タップなしでは進まない。
+//   （受けた先が勇退のとき〔王者への勧告と、T-522 で勇退の条件を満たした元王者へのふつうの勧告〕は、結果カードの前の勇退の画面。
+//   勇退の画面へ来る道は4つ〔titlechoice・王者への勧告・ふつうの勧告・練習の「自分でやめる」〕。src/ui/screen-honor.js）。どれも game.act で進む。タップなしでは進まない。
 //   操作をかけるのは1回だけ（injury・protest・transfer と同じ形。rejected が返ったら止めを外す）
 //
 // 言葉と数は view と config から取る（D-059・D-071。せりふの文のほかに言葉の表を持たない）。確率・判定を計算し直さない（K5）。
@@ -124,7 +126,8 @@
 
     const accept = game.find(data, (a) => a.type === 'answer' && a.yes === true);
     const refuse = game.find(data, (a) => a.type === 'answer' && a.yes === false);
-    // 受けた先の引退の形（試しにかけた先の view.ending。王者への勧告は勇退）
+    // 受けた先の引退の形（試しにかけた先の view.ending。王者への勧告は勇退。ふつうの勧告も、勇退の条件を満たしていれば勇退〔T-522〕。
+    // 条件は画面で判定しない）
     const afterAccept = accept && game.preview(data, accept);
     const ending = afterAccept && findKey(config.career.endings, afterAccept.ending);
     const endingText = ending ? ending.label + '（' + (ending.saved ? '名鑑に残る' : '名鑑に残らない') + '）' : '';

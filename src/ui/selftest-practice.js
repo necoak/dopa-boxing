@@ -579,10 +579,71 @@
     if (btn.hasAttribute('data-primary')) return '主ボタンになっています';
     if (!btn.closest('[data-top-actions]') || !btn.closest('[data-band]')) return '上の段（帯の1行目）にありません';
     const armed = btn.hasAttribute('data-armed');
-    if (text(btn) !== (armed ? '本当にやめる' : '自分でやめる')) return '文字が「' + text(btn) + '」';
+    // 言い方の出し分け（T-523）：quit を試しにかけた先の引退の形（game.preview の view.ending）が勇退なら勇退の言い方
+    const want = quitTexts(data);
+    if (!want) return 'quit を試しにかけられません（game.preview が null）';
+    if (text(btn) !== (armed ? want.texts[1] : want.texts[0])) return '文字が「' + text(btn) + '」（試しにかけた先は ' + want.ending + '。「' + want.texts[armed ? 1 : 0] + '」のはず）';
+    if (btn.getAttribute('data-quit-ending') !== want.ending) return '目印 data-quit-ending が「' + btn.getAttribute('data-quit-ending') + '」（試しにかけた先は ' + want.ending + '）';
     const spin = q(ctx.root, '[data-primary]').getBoundingClientRect();
     if (!(btn.getBoundingClientRect().bottom < spin.top)) return 'スピンより上にありません';
-    return ok(text(btn) + (armed ? '（構えている）' : ''));
+    return ok(text(btn) + '（' + want.ending + '）' + (armed ? '（構えている）' : ''));
+  });
+
+  // T-523：「自分でやめる」を試しにかけた先の引退の形と、出すべき言い方（構える前・構えたあと）。勇退の条件は判定し直さず、
+  // game.preview の view.ending を見るだけ（画面と同じ作り。K5）。勇退の名前は config.career.endings の honorable の label
+  function quitTexts(data) {
+    const quit = (data.actions || []).filter((a) => a.type === 'quit')[0];
+    const after = quit && ui.game.preview(data, quit);
+    if (!after) return null;
+    const ending = after.ending || '';
+    const honor = ending === 'honorable' ? (Dopa.config.career.endings || []).filter((e) => e.key === 'honorable')[0] : null;
+    return { ending: ending, texts: honor ? [honor.label + 'する', '本当に' + honor.label] : ['自分でやめる', '本当にやめる'] };
+  }
+  // 「自分でやめる」が勇退になる見本（T-523。T-522 のあとの王者〔crowded〕と、王座を失った元王者〔crowded-pinch〕。
+  // practice:decline も勇退になるが、止まったリールの見本なのでボタンを出さない）
+  const HONOR_QUIT_PRESETS = ['crowded', 'crowded-pinch'];
+
+  // T-523：構える（1回押す）と文字が替わり、幅と高さは変わらない。勇退の言い方のときも、幅と高さは今の「自分でやめる」のボタンと同じ。
+  // 見たあとは押す前に戻す（構えの印・文字・寸法の目印）。もう構えてあるボタンは押すと先へ進むので押さない
+  test('練習：自分でやめるは構えても幅と高さが変わらず、勇退の言い方でも今のボタンと同じ大きさ', function (ctx) {
+    const data = dataOf();
+    if (!data) return NO_STATE;
+    const btn = q(ctx.root, '[data-action="quit"]');
+    const preset = document.documentElement.getAttribute('data-preset') || '';
+    if (!btn) return HONOR_QUIT_PRESETS.indexOf(preset) >= 0 ? '勇退になる見本 practice:' + preset + ' に「自分でやめる」がありません' : ok('「自分でやめる」なし');
+    const want = quitTexts(data);
+    if (!want) return 'quit を試しにかけられません（game.preview が null）';
+    if (HONOR_QUIT_PRESETS.indexOf(preset) >= 0 && want.ending !== 'honorable') return '見本 practice:' + preset + ' で、自分でやめた先が勇退ではありません（' + want.ending + '）';
+    if (btn.hasAttribute('data-armed')) return ok('構えている（押さない）');
+    const label = q(btn, '.pr-quit-label');
+    const before = btn.getBoundingClientRect();
+    // 今の「自分でやめる」のボタンの大きさ（同じ所に、ふつうの言い方の写しを見えないように置いて測る）
+    const ghost = btn.cloneNode(true);
+    ghost.classList.remove('pr-quit-fit');
+    ghost.removeAttribute('data-action');
+    ghost.setAttribute('aria-hidden', 'true');
+    q(ghost, '.pr-quit-label').textContent = '自分でやめる';
+    ghost.style.position = 'absolute';
+    ghost.style.visibility = 'hidden';
+    btn.parentNode.appendChild(ghost);
+    const plain = ghost.getBoundingClientRect();
+    ghost.remove();
+    const keep = { text: label.textContent, armedText: label.hasAttribute('data-armed-text'), fitB: btn.getAttribute('data-fit-b') };
+    btn.click();
+    const armed = btn.hasAttribute('data-armed');
+    const after = btn.getBoundingClientRect();
+    const armedText = text(btn);
+    btn.removeAttribute('data-armed');
+    label.textContent = keep.text;
+    if (!keep.armedText) label.removeAttribute('data-armed-text');
+    if (keep.fitB === null) btn.removeAttribute('data-fit-b');
+    else btn.setAttribute('data-fit-b', keep.fitB);
+    if (!armed) return '1回押しても構えません';
+    if (armedText !== want.texts[1]) return '構えたときの文字が「' + armedText + '」（「' + want.texts[1] + '」のはず）';
+    const size = (r) => r.width.toFixed(1) + '×' + r.height.toFixed(1);
+    if (Math.abs(after.width - before.width) > 0.5 || Math.abs(after.height - before.height) > 0.5) return '構えると大きさが ' + size(before) + ' → ' + size(after) + 'px';
+    if (Math.abs(before.width - plain.width) > 0.5 || Math.abs(before.height - plain.height) > 0.5) return '大きさが ' + size(before) + 'px（今の「自分でやめる」は ' + size(plain) + 'px）';
+    return ok(want.texts[0] + '→' + armedText + '・' + size(before) + 'px');
   });
 
   // 「自分でやめる」が帯のほかの要素（2行目の序列の札など）に重ならず、帯からはみ出さない。タップ領域は 44px 以上（K6・U6）
