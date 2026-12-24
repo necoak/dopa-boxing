@@ -35,6 +35,14 @@
 //   直す前の形（小箱に分けない文。WebKit で「相手｜が」「返上しま｜す」）でも語の途中の折れとして見つかる。
 //   入れ物の中が行を詰める形（.phrases-fill。文のまま）になっていることも別に見る。右の余りは見ない（外側の箱が .phrases-fill で
 //   ないので fillCheck はかからない）：この2画面の文は text-wrap: pretty でわざと行の手前で折る（src/ui/selftest.js の ui.phraseFill の注）
+// 束C（M5 の回41。T-506c・T-506d。D-174 (4)・D-177 の8）：book:full と、束C で小箱にした文の見本（create・created・weight・classchange の
+//   ペナルティ・result:not-saved・book・milestone・transfer・titlechoice・advice・honor）を BUNDLE_C に足し、別のテスト（選ぶ画面・知らせの画面）で見る
+//   （1つのテストに入れると WebKit の5つの大きさで時間切れ〔120秒〕に近づくため）。どれも文の入れ物ごと見る：text は行を詰める形の入れ物、
+//   plain は parts.phrases のふつうの形（.phrases-fill でない）の入れ物。入れ物の中が素の文でも字の位置から行の変わり目を求めるので、
+//   直す前の形（4b95f97。WebKit の「半分にならな｜い」「世界の壁｜が高く」「選手｜を名鑑に」）でも語の途中の折れとして見つかる。
+//   confirm は2回押しのボタン（button[data-confirm]）を1つずつ1回押して構え、替わった文（data-armed-text）も同じように見る
+//   （classchange:vacate のカードの確かめ（前の cards）を、transfer・titlechoice・advice にも広げた。もう構えてあるボタンは押すと先へ進むので押さない）。
+//   WebKit の広げ直す大きさに、回35b の qa が折れを見つけた 375×812・414×896 を足した。
 // 測り方そのものが働くことも、毎回確かめる（同じページに、細い欄に入れた長い文を一時的に置き、行の変わり目が見つかること）。
 // WebKit の広げ直した大きさでは screens.e2e.mjs が回らないので、自己テストと横スクロールもここで見て、証拠の画像を attempt の screenshots/ に撮る（比べない）。
 // 下の howto injury table columns は、howto の基準画像に写らない怪我の表の3列のそろいを測る。
@@ -68,25 +76,52 @@ const SCREENS = [
   { screen: 'injury', preset: 'stop' },
   { screen: 'injury', preset: 'stop-fade' },
   { screen: 'injury', preset: 'training', tail: true },
-  // 回34b（T-506）。text：文の入れ物（上の「文の入れ物」）。cards：開いたあと、2回押しの階級のカード（button[data-confirm]）を
+  // 回34b（T-506）。text：文の入れ物（上の「文の入れ物」）。confirm（回41 で cards から改めた）：開いたあと、2回押しの階級のカード（button[data-confirm]）を
   // 1枚ずつ1回押して構え、替わった文（「もう一度押すと、〇〇級に変えて…を返上します」）も見る
   { screen: 'gymrank', preset: null, text: '[data-rank-note], [data-rule]' },
   { screen: 'gymrank', preset: 'second', text: '[data-rank-note], [data-rule]' },
   { screen: 'gymrank', preset: 'buried', text: '[data-rank-note], [data-rule]' },
   { screen: 'gymrank', preset: 'announce', text: '[data-rank-note], [data-rule]' },
-  { screen: 'classchange', preset: null, text: '[data-reason]' },
-  { screen: 'classchange', preset: 'vacate', text: '[data-reason]', cards: true },
+  // 回41（T-506c）：classchange のカードのペナルティ（.wc-penalty。weight と同じ部品）も入れ物として見る
+  { screen: 'classchange', preset: null, text: '[data-reason], .wc-penalty' },
+  { screen: 'classchange', preset: 'vacate', text: '[data-reason], .wc-penalty', confirm: { note: '[data-reason]', text: /^もう一度押すと、.+に変えて.+を返上します$/ } },
+];
+// 束C の見本（回41。上の説明の「束C」。見本の名前は Dopa.ui.listPresets() と tests/e2e/targets.json で確かめた）。
+// 説明の文が出ない見本（created・created:drawing・milestone・result）は入れない（文の入れ物がない）
+const BUNDLE_C_CHOOSE = [
+  { screen: 'create', preset: null, text: '.create-style-note' },
+  { screen: 'create', preset: 'filled', text: '.create-style-note' },
+  { screen: 'created', preset: 'genius', text: '.created-perk-note' },
+  { screen: 'created', preset: 'perks', text: '.created-perk-note' },
+  { screen: 'created', preset: 'genius-gold', text: '.created-perk-note' },
+  { screen: 'weight', preset: null, text: '.weight-legend, .wc-penalty' },
+  { screen: 'weight', preset: 'single', text: '.weight-legend, .wc-penalty' },
+  { screen: 'weight', preset: 'last', text: '.weight-legend, .wc-penalty' },
+  { screen: 'result', preset: 'not-saved', text: '.res-save-note' },
+  { screen: 'book', preset: null, plain: '.bk-empty-line' },
+  { screen: 'book', preset: 'full', text: '.bk-full' }, // D-174 (4)
+  { screen: 'book', preset: 'no-storage', text: '.bk-no-storage', plain: '.bk-empty-line' },
+];
+const BUNDLE_C_NOTICE = [
+  { screen: 'milestone', preset: 'many', text: '.ms-note' },
+  { screen: 'milestone', preset: 'inherit', text: '.ms-note' },
+  ...[null, 'spirit'].map((preset) => ({ screen: 'transfer', preset, text: '.tr-note, .tr-confirm-note', plain: '.tr-reason', confirm: { note: '.tr-confirm-note', text: /^もう一度押すと、.+に移る$/ } })),
+  ...[null, 'three', 'confirm'].map((preset) => ({ screen: 'titlechoice', preset, text: '.tc-note', confirm: { note: '.tc-note', text: /^もう一度押すと、.+/ } })),
+  ...[null, 'last', 'hopeless', 'champion'].map((preset) => ({ screen: 'advice', preset, text: '.ad-note', plain: preset === 'hopeless' ? '.ad-hopeless, .ad-reason-text' : '.ad-reason-text', confirm: { note: '.ad-note', text: /^もう一度押すと、引退する/ } })),
+  { screen: 'honor', preset: null, plain: '.hn-farewell' },
+  { screen: 'honor', preset: 'walk', plain: '.hn-farewell' },
 ];
 // 行を詰める形（.phrases-fill）の文があるはずの画面（D-122 (1)。gym の説明の1行とジムのひとこと。T-412 の protest の注意の文の本体）
 const FILL_SCREENS = ['gym', 'protest'];
 // 見本の表（docs/backlog.md の T-410・T-411）に、語の途中の折れとして名前の出た語（「受け皿」は T-411 の dev-ui の報告と D-122 (2)：
 // 小箱の分け方は「受け｜皿」を割るので、行の変わり目がそこに来ていないかを見る。T-412 の見本の表の「プロ/テスト」と、protest・injury の文の語）
-// 回34b で、D-169 の見本（gymrank の「相手／が」、classchange:vacate の「返上しま／す」）の語を足した
-const FORBIDDEN = ['能力', 'ランカー', 'ボーナス', '環太平洋', '通らなかった', 'ふつう', '練習', '受け皿', 'プロテスト', '再受験', '名鑑', '回復力', '怪我', '引退', 'ドクターストップ', '相手が', '返上します'];
+// 回34b で、D-169 の見本（gymrank の「相手／が」、classchange:vacate の「返上しま／す」）の語を足した。
+// 回41 で、D-174 (1) の見本（created の「素／質の天井」）の語を足した
+const FORBIDDEN = ['能力', 'ランカー', 'ボーナス', '環太平洋', '通らなかった', 'ふつう', '練習', '受け皿', 'プロテスト', '再受験', '名鑑', '回復力', '怪我', '引退', 'ドクターストップ', '相手が', '返上します', '素質'];
 // 終わりの箱（T-412）
 const TAIL = '[data-phrase-tail]';
-// WebKit で広げ直して見る大きさ（環境の 390×844 のあと）
-const WEBKIT_MORE = [{ width: 360, height: 640 }, { width: 320, height: 568 }];
+// WebKit で広げ直して見る大きさ（環境の 390×844 のあと）。回41 で、回35b の qa が折れを見つけた 375×812・414×896 を足した（D-177 の8）
+const WEBKIT_MORE = [{ width: 360, height: 640 }, { width: 320, height: 568 }, { width: 375, height: 812 }, { width: 414, height: 896 }];
 // 箱として見る要素（文の外側と、王座の列の見出しの切れ目）
 const SCOPE = '.phrases, [data-sim-col]';
 
@@ -317,36 +352,44 @@ const arm = (browser) => browser.evaluate(() => {
 });
 
 // 文の入れ物（回34b。上の「文の入れ物」）が、行を詰める形の折れない箱（.phrases-fill）で、箱の字が入れ物の文のまま（足し引きがない）か。
+// fill が偽なら（回41。束C の plain）、parts.phrases のふつうの形（.phrases で .phrases-fill でない）で文のままか。
 // 返す：入れ物の数と、そうでない入れ物の文
-const fillForm = (browser, sel) => browser.evaluate((s) => {
+const formCheck = (browser, sel, fill = true) => browser.evaluate(({ s, f }) => {
   const list = [...document.querySelectorAll(s)];
-  const bad = list.filter((e) => { const ph = e.querySelector('.phrases-fill'); return !ph || ph.textContent !== e.textContent; }).map((e) => e.textContent.trim().slice(0, 24));
+  const bad = list.filter((e) => {
+    const ph = e.querySelector(f ? '.phrases-fill' : '.phrases:not(.phrases-fill)');
+    return !ph || ph.textContent !== e.textContent;
+  }).map((e) => e.textContent.trim().slice(0, 24));
   return { count: list.length, bad };
-}, sel);
+}, { s: sel, f: fill });
 
-// classchange:vacate の2回押しの階級のカード（button[data-confirm]）の i 枚目を1回押して構える（DOM の click。1回目は ui.parts.confirmGroup が
-// 構えるだけで game.act はかからない。別のカードを押すと、そのカードが構え直される）。返す：構えられたか、カードの階級、替わった文、
-// 理由の文の欄の高さ（押す前と後。見るだけで合否にはしない）
-const armCard = (browser, i) => browser.evaluate((n) => {
+// 2回押しのボタン（button[data-confirm]。classchange:vacate の階級のカード、transfer の「移籍する」、titlechoice の返上・勇退、
+// advice の「引退する」）の i 番目を1回押して構える（DOM の click。1回目は ui.parts.confirmGroup が構えるだけで game.act はかからない。
+// 別のボタンを押すと、そのボタンが構え直される）。もう構えてあるボタン（titlechoice:confirm）は、押すと先へ進むので押さずに skipped を返す。
+// 返す：構えられたか、ボタンの名前、替わった文（noteSel）、文の欄の高さ（押す前と後。見るだけで合否にはしない）
+const armCard = (browser, i, noteSel) => browser.evaluate(({ n, sel }) => {
   const cards = document.querySelectorAll('button[data-confirm]');
   const card = cards[n];
-  const reason = document.querySelector('[data-reason]');
-  if (!card || !reason) return { ok: false, card: !!card, reason: !!reason, cards: cards.length };
-  const before = reason.getBoundingClientRect().height;
+  const note = document.querySelector(sel);
+  if (!card || !note) return { ok: false, card: !!card, note: !!note, cards: cards.length };
+  const label = card.getAttribute('data-weight') || card.getAttribute('data-choice') || card.getAttribute('data-action');
+  if (card.hasAttribute('data-armed')) return { skipped: true, label, text: note.textContent };
+  const before = note.getBoundingClientRect().height;
   card.click();
   return {
-    ok: card.hasAttribute('data-armed') && reason.hasAttribute('data-armed-text'),
-    weight: card.getAttribute('data-weight'),
-    text: reason.textContent,
+    ok: card.hasAttribute('data-armed') && note.hasAttribute('data-armed-text'),
+    label,
+    text: note.textContent,
     before,
-    after: reason.getBoundingClientRect().height,
+    after: note.getBoundingClientRect().height,
     scrollWidth: document.documentElement.scrollWidth,
   };
-}, i);
+}, { n: i, sel: noteSel });
 
-test('phrases no mid-word break', async ({ app, browser }) => {
+// 見る画面の一覧 list を、環境の大きさ（WebKit は WEBKIT_MORE にも広げ直して）で順に開いて見る。title は最後に出す detail の見出し
+async function runScreens({ app, browser }, list, title) {
   const net = await guard(browser);
-  await app.open(pathOf(SCREENS[0]));
+  await app.open(pathOf(list[0]));
   await readSelftest(browser);
   const webkit = await browser.evaluate(() => !/Chrome\//.test(navigator.userAgent));
   const sizes = [null, ...(webkit ? WEBKIT_MORE : [])];
@@ -354,14 +397,15 @@ test('phrases no mid-word break', async ({ app, browser }) => {
   const details = [];
   for (const size of sizes) {
     if (size) await browser.setViewport(size);
-    for (const t of SCREENS) {
+    for (const t of list) {
       await app.open(pathOf(t));
       const st = await readSelftest(browser);
       problems.push(...st.problems);
       const own = t.arm ? null : await phraseSelftest(browser);
       let armed = null;
       if (t.arm) armed = await arm(browser);
-      const scope = t.text ? `${SCOPE}, ${t.text}` : SCOPE; // 文の入れ物も外側の箱として見る（回34b）
+      // 文の入れ物も外側の箱として見る（回34b。回41 で plain も）
+      const scope = [SCOPE, t.text, t.plain].filter(Boolean).join(', ');
       const r = await scan(browser, { scope, forbidden: FORBIDDEN, tailScope: TAIL });
       const where = `${r.webkit ? 'webkit' : 'chromium'} ${r.viewport} ${t.screen}${t.preset ? ':' + t.preset : ''}${t.arm ? '（構えたあと）' : ''}`;
       if (t.arm) {
@@ -394,9 +438,15 @@ test('phrases no mid-word break', async ({ app, browser }) => {
       expect.soft(r.tailBad, `${where}：終わりの箱の折れ（箱${r.tails}・次の行へ回った箱${r.tailWrapped}・本体が2行以上${r.tailBodyLines}）`).toEqual([]);
       // 文の入れ物（回34b。T-506）：入れ物があり、中が行を詰める形の折れない箱で文のまま
       if (t.text) {
-        const f = await fillForm(browser, t.text);
+        const f = await formCheck(browser, t.text);
         expect.soft(f.count, `${where}：文の入れ物（${t.text}）が見つからない`).toBeGreaterThan(0);
         expect.soft(f.bad, `${where}：行を詰める形の折れない箱（.phrases-fill。文のまま）でない文`).toEqual([]);
+      }
+      // 文の入れ物（回41。束C の plain）：入れ物があり、中が parts.phrases のふつうの形で文のまま
+      if (t.plain) {
+        const f = await formCheck(browser, t.plain, false);
+        expect.soft(f.count, `${where}：文の入れ物（${t.plain}）が見つからない`).toBeGreaterThan(0);
+        expect.soft(f.bad, `${where}：ふつうの形の折れない箱（.phrases。文のまま）でない文`).toEqual([]);
       }
       // 証拠の画像（比べない）。WebKit の広げ直した大きさは基準画像がないので、目で見られるように撮る。sim:done は引退の形の表まで送って撮る
       if (size) {
@@ -407,30 +457,51 @@ test('phrases no mid-word break', async ({ app, browser }) => {
           await app.screenshot(`phrases-${name}-endings`);
         }
       }
-      // 2回押しの1回目の文（回34b。T-506。classchange:vacate）：カードを1枚ずつ構え、替わった文を同じように見る
-      if (t.cards) {
+      // 2回押しの1回目の文（回34b。T-506。classchange:vacate。回41 で transfer・titlechoice・advice にも）：ボタンを1つずつ構え、替わった文を同じように見る
+      if (t.confirm) {
         const n = await browser.evaluate(() => document.querySelectorAll('button[data-confirm]').length);
-        expect.soft(n, `${where}：2回押しの階級のカード（button[data-confirm]）がない`).toBeGreaterThan(0);
+        expect.soft(n, `${where}：2回押しのボタン（button[data-confirm]）がない`).toBeGreaterThan(0);
+        let pressed = 0;
         for (let i = 0; i < n; i++) {
-          const c = await armCard(browser, i);
+          const c = await armCard(browser, i, t.confirm.note);
+          const at = `${where}（${c.label || i + 1 + '番目'}を構えたあと）`;
+          if (c.skipped) {
+            details.push(`${at}：もう構えてあるので押さない（「${c.text}」は開いたときに見た）`);
+            continue;
+          }
+          pressed += 1;
           const rc = await scan(browser, { scope, forbidden: FORBIDDEN, tailScope: TAIL });
-          const at = `${where}（${c.weight || i + 1 + '枚目'}を構えたあと）`;
           expect.soft(c.ok, `${at}：構えられない（${JSON.stringify(c)}）`).toBe(true);
-          expect.soft(String(c.text), `${at}：構えたあとの文`).toMatch(/^もう一度押すと、.+に変えて.+を返上します$/);
+          expect.soft(String(c.text), `${at}：構えたあとの文`).toMatch(t.confirm.text);
           expect.soft(c.scrollWidth, `${at}：構えたあとの横スクロール`).toBeLessThanOrEqual(st.innerWidth);
           expect.soft(rc.probeBreaks, `${at}：測り方の確かめ`).toBeGreaterThan(2);
           expect.soft(rc.blocks, `${at}：折れない箱の文が見つからない`).toBeGreaterThan(0);
           expect.soft(rc.bad, `${at}：語の途中の折れ（文${rc.blocks}・2行以上の文${rc.multi}・変わり目${rc.total}）`).toEqual([]);
-          const f = await fillForm(browser, t.text);
+          const f = await formCheck(browser, t.text);
           expect.soft(f.bad, `${at}：行を詰める形の折れない箱（.phrases-fill。文のまま）でない文`).toEqual([]);
-          details.push(`${at}：「${c.text}」理由の欄の高さ ${c.before}→${c.after}`);
-          if (size) await app.screenshot(`phrases-${t.screen}-${t.preset}-armed-${c.weight || i}-${where.split(' ')[1]}`);
+          if (t.plain) expect.soft((await formCheck(browser, t.plain, false)).bad, `${at}：ふつうの形の折れない箱（.phrases。文のまま）でない文`).toEqual([]);
+          details.push(`${at}：「${c.text}」文の欄の高さ ${c.before}→${c.after}`);
+          if (size) await app.screenshot(`phrases-${t.screen}-${t.preset}-armed-${c.label || i}-${where.split(' ')[1]}`);
         }
+        expect.soft(pressed, `${where}：構えて見た2回押しのボタンがない`).toBeGreaterThan(0);
       }
     }
   }
-  console.log(`自己テストの「${PHRASE_TEST}」の detail と、classchange:vacate の構えたときの文：\n${details.join('\n')}`);
+  console.log(`${title}：\n${details.join('\n')}`);
   expect.soft([...problems, ...net]).toEqual([]);
+}
+
+test('phrases no mid-word break', async ({ app, browser }) => {
+  await runScreens({ app, browser }, SCREENS, `自己テストの「${PHRASE_TEST}」の detail と、classchange:vacate の構えたときの文`);
+});
+
+// 束C の見本（回41）。選ぶ画面・結果・名鑑（T-506c。book:full は D-174 (4)）と、知らせの画面（T-506d）
+test('phrases bundle C choose screens', async ({ app, browser }) => {
+  await runScreens({ app, browser }, BUNDLE_C_CHOOSE, '束C（選ぶ画面・結果・名鑑）');
+});
+
+test('phrases bundle C notice screens', async ({ app, browser }) => {
+  await runScreens({ app, browser }, BUNDLE_C_NOTICE, '束C（知らせの画面）の構えたときの文');
 });
 
 // 遊び方の怪我の表（T-410 の見本の表の howto：見出しが3列〔重さ・確率・効き方〕にそろう）。

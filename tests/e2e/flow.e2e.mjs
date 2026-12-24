@@ -4990,6 +4990,7 @@ const PLAIN_ROADS = [
   { name: 'practice:ranker の「自分でやめる」', open: 'screen=practice&preset=ranker', presses: ['quit', 'quit'], ending: 'quit', saved: null },
 ];
 const T413_SELFTEST = '結果カード：王座戦・防衛戦の行で相手の名前の欄が決めた幅以上（狭いときだけ下の段に回る）';
+const T506C_SELFTEST = '結果カード：名鑑に残らないわけの1行が語の切れ目でだけ折れる（T-506c）';
 test('flow result without honor', async ({ app, browser }) => {
   const net = await guard(browser);
   const problems = [];
@@ -5010,7 +5011,9 @@ test('flow result without honor', async ({ app, browser }) => {
     // 「…名鑑に残らないわけの1行で、緑の「名鑑に残る」は出さない（data.saveStatus）」になった。数は6つのまま。
     // T-413 で「王座戦・防衛戦の行で相手の名前の欄が決めた幅以上（狭いときだけ下の段に回る）」が足されて7つ。T-413 の検証の回で 6 から 7 に直し、
     // 足された項目がその名前で回っていることも見る）
-    expect.soft({ screen: st.screen, failed: st.failed, own: st.own, t413: st.names.includes(T413_SELFTEST) }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 8, t413: true }); // M6 の回18：T-613 で結果カードの自己テストが1つ増えた（必殺技の節）。7 → 8
+    // M6 の回18：T-613 で結果カードの自己テストが1つ増えた（必殺技の節）。7 → 8。
+    // M5 の回41（束C の検証）：T-506c（778075e）で「名鑑に残らないわけの1行が語の切れ目でだけ折れる」が足されて 8 → 9。足された項目がその名前で回っていることも見る
+    expect.soft({ screen: st.screen, failed: st.failed, own: st.own, t413: st.names.includes(T413_SELFTEST), t506c: st.names.includes(T506C_SELFTEST) }, `${road.name}：結果カードで回した自己テスト`).toEqual({ screen: 'result', failed: [], own: 9, t413: true, t506c: true });
     problems.push(...(await look(browser)).problems);
   }
   expect.soft([...problems, ...net]).toEqual([]);
