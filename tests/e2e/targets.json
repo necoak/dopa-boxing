@@ -376,6 +376,10 @@
   "preset": null
  },
  {
+  "screen": "transfer",
+  "preset": "spirit"
+ },
+ {
   "screen": "titlechoice",
   "preset": null
  },
