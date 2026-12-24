@@ -76,20 +76,32 @@
   text-wrap: pretty;
 }
 
-/* ★4項目：4つの列。項目名の下に★ */
+/* ★4項目：4つの列。項目名の下に★。
+   列は中身の幅（max-content）で、列の間は別の列（minmax(下限, --tr-gap)）にする（T-520）。カードに余裕があれば間は --tr-gap
+   （前の column-gap と同じ位置）、練習の★の代わりに言葉の入るジム（根性ジム「回復力次第」など）でカードが足りないときだけ、
+   間が下限まで縮んで4つの列がカードに収まる（前は列が中身より細くなって「マッチメイク」が欄からはみ出した）。
+   項目は config.gymStars の4つ（どのジムも4つそろう）。5つ目以降は置かない */
 .tr-stars {
+  --tr-gap: 14px;
+  --tr-gap-min: 6px;
   display: grid;
-  grid-template-columns: repeat(4, auto);
+  grid-template-columns:
+    max-content minmax(var(--tr-gap-min), var(--tr-gap)) max-content minmax(var(--tr-gap-min), var(--tr-gap))
+    max-content minmax(var(--tr-gap-min), var(--tr-gap)) max-content;
   justify-content: start;
-  column-gap: 14px;
   padding: 2px 0 0;
 }
 
 .tr-star {
   display: flex;
   flex-direction: column;
+  grid-row: 1;
   min-width: 0;
 }
+.tr-star:nth-child(1) { grid-column: 1; }
+.tr-star:nth-child(2) { grid-column: 3; }
+.tr-star:nth-child(3) { grid-column: 5; }
+.tr-star:nth-child(4) { grid-column: 7; }
 
 .tr-star-name {
   color: var(--ink-weak);
@@ -139,7 +151,7 @@
 
 @media (max-width: 340px) {
   .tr-card { padding-left: 10px; padding-right: 10px; }
-  .tr-stars { column-gap: 10px; }
+  .tr-stars { --tr-gap: 10px; }
 }
 
 /* 高さに余裕があるとき（高さ 700 以上。T-515b の縦の配り。D-138 (e)）：要素の間とカードの上下の余白を高さの割合（vh）で広げる。

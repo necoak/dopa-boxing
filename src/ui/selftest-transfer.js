@@ -51,6 +51,38 @@
     return ok(c.name + '（' + c.label + '）');
   });
 
+  // ★4項目の欄（T-520）：どの項目も、中身（項目名・★・言葉。文字の箱で測る）の右端が自分の列を越えず、次の列に重ならず、
+  // カードの内側（枠と余白の内側）に収まる。練習の★の代わりに言葉の入るジム（根性ジム「回復力次第」・出稽古ジム「毎期抽選」）で
+  // 列が中身より細くなる形を見る（共通の「はみ出しなし」は中身の幅を整数で比べるので、1px 未満の差と列の重なりを見ない）
+  const STAR_SLACK_PX = 0.5;
+  test('移籍の話：★4項目の名前・★・言葉が列とカードに収まる（T-520）', function (ctx) {
+    const card = q(ctx.root, '[data-offer]');
+    const stars = card && q(card, '[data-stars]');
+    if (!stars) return '★の欄がありません';
+    const cs = getComputedStyle(card);
+    const cr = card.getBoundingClientRect();
+    const innerL = cr.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+    const innerR = cr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+    const range = document.createRange();
+    const bad = [];
+    let prevRight = null;
+    let room = Infinity;
+    for (const item of qa(stars, '[data-star]')) {
+      const key = item.getAttribute('data-star');
+      const col = item.getBoundingClientRect();
+      range.selectNodeContents(item);
+      const box = range.getBoundingClientRect();
+      room = Math.min(room, innerR - box.right);
+      if (box.right > col.right + STAR_SLACK_PX) bad.push(key + ' 中身の右端が列を ' + (box.right - col.right).toFixed(1) + 'px 越える');
+      if (box.right > innerR + STAR_SLACK_PX) bad.push(key + ' 中身の右端がカードの内側を ' + (box.right - innerR).toFixed(1) + 'px 越える');
+      if (box.left < innerL - STAR_SLACK_PX) bad.push(key + ' 中身の左端がカードの内側より左');
+      if (prevRight !== null && col.left < prevRight - STAR_SLACK_PX) bad.push(key + ' 前の列の中身に ' + (prevRight - col.left).toFixed(1) + 'px 重なる');
+      prevRight = box.right;
+    }
+    if (bad.length) return bad.join('、');
+    return ok(card.getAttribute('data-offer') + '・カードの右の残り ' + room.toFixed(1) + 'px');
+  });
+
   // いまのジム（選手の1行。view.gym）と、項目の表：移った期の練習の伸び（config.gymTransfer.trainingRate）、序列（config.gyms の hasRank）、断ったら
   test('移籍の話：練習の伸び・序列・断ったときが config のとおり', function (ctx) {
     const data = dataOf();

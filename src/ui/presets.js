@@ -1338,6 +1338,10 @@
   // 移籍の話（プロ転向のとき）。誘ってきたのは序列のある金満ジム（シード1・ライト級。19歳春）
   define('transfer', null, toNotice(1, 'light', 'transfer', (c) =>
     (c.at === 'proDebut' && c.gym === 'rich') || 'プロ転向のときの金満ジムからの移籍の話ではありません', 20));
+  // 根性ジムからの移籍の話（A級への昇格のとき。T-520）。練習の★の代わりに言葉（config.gyms の trainingNote「回復力次第」）が入り、
+  // ★4項目の欄がいちばん広くなる形（シード22・ライト級。19歳。いまのジムは町ジム）
+  define('transfer', 'spirit', toNotice(22, 'light', 'transfer', (c) =>
+    (c.at === 'classA' && c.gym === 'spirit') || 'A級への昇格のときの根性ジムからの移籍の話ではありません', 20));
 
   // ---- 王座を獲ったあとの選択 titlechoice・引退勧告 advice（T-214）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。

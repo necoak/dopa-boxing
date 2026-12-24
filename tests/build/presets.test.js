@@ -963,6 +963,27 @@ test('T-213 の見本：injury は重い怪我の知らせ、stop は KO負け�
   assert.equal(Dopa.engine.view(yes.state).condition.transfer.trainingRate, C.gymTransfer.trainingRate);
 });
 
+test('T-520 の見本：transfer:spirit は A級への昇格のときの根性ジムからの移籍の話（練習の★の代わりに言葉が入る。本物のエンジンで）', () => {
+  const Dopa = load();
+  const P = Dopa.ui.presets;
+  const C = Dopa.config;
+  assert.ok(P.list().some((x) => x.key === 'transfer:spirit'), 'transfer:spirit の書き付けがない');
+  for (const longName of [false, true]) {
+    const b = P.build('transfer', 'spirit', { seed: SEED, longName });
+    assert.equal(b.draft, null, '画面だけの状態はない');
+    const v = Dopa.engine.view(b.state);
+    assert.equal(v.phase, 'transfer');
+    assert.equal(v.current.at, 'classA');
+    assert.equal(v.current.gym, 'spirit');
+    const def = C.gyms.find((g) => g.key === 'spirit');
+    assert.equal(v.current.label, def.label);
+    assert.equal(def.stars.training, null, '練習の★がないジム（★の欄に言葉が入る）');
+    assert.ok(def.trainingNote, '練習の★の代わりの言葉がある');
+    assert.notEqual(v.gym.key, v.current.gym, 'いまのジムとは別のジム');
+    assert.deepEqual(plain(Dopa.engine.actions(b.state)), [{ type: 'answer', yes: true }, { type: 'answer', yes: false }]);
+  }
+});
+
 test('T-213：game.doctorStop はイベントにある事実（injury の effect が retire）だけを見る', () => {
   const Dopa = load();
   const g = Dopa.ui.game;
