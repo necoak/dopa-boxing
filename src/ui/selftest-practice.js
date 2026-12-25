@@ -807,6 +807,8 @@
     const wrap = q(ctx.root, '[data-step]');
     const first = isOpen();
     const log = [];
+    // 開け閉めを繰り返しても、開いた形・閉じた形がそれぞれ同じ（T-701）。閉じたら、開いているあいだだけの2段の行は残らない
+    const form = () => [wrap, q(wrap, '[data-abilities]')].map((n) => ['omit', 'fit', 'detail-form', 'ab-wide', 'head-cut'].map((k) => n.getAttribute('data-' + k)).join()).join();
     const fail = (why) => {
       if (isOpen() !== first) boost.click();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -820,12 +822,17 @@
     boost.click();
     if (!isOpen() || boost.getAttribute('aria-expanded') !== 'true' || !wrap.hasAttribute('data-detail-open')) return fail('「伸び×」を押しても開きません');
     log.push('開いた');
+    const openForm = form();
     boost.click();
     if (isOpen() || boost.getAttribute('aria-expanded') !== 'false' || wrap.hasAttribute('data-detail-open')) return fail('もう一度押しても閉じません');
     log.push('閉じた');
+    const closedForm = form();
+    if (q(wrap, '[data-ab-wide="open"]')) return fail('閉じても開いているときの2段の行が残っています');
     boost.click();
+    if (form() !== openForm) return fail('開き直すと形が変わります：' + openForm + ' → ' + form());
     q(panel, '[data-action="close-detail"]').click();
     if (isOpen()) return fail('「閉じる」で閉じません');
+    if (form() !== closedForm) return fail('閉じ直すと形が変わります：' + closedForm + ' → ' + form());
     log.push('開いて閉じるで閉じた');
     if (first) boost.click();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -1392,15 +1399,25 @@
     const wrap = q(ctx.root, '.pr[data-step]');
     if (!wrap) return 'data-step がありません';
     const omits = omitsOf(ctx.root);
+    // 内訳を開いて行が散るので2段の行にした（data-ab-wide="open"。T-701）：閉じた見た目では ab-compact を省いているので、1段に戻して、
+    // ab-compact も省いたものに数えて測る。2段の行なのに data-omit に ab-compact が残っていれば、印が見た目と違う
+    const opened = q(wrap, '[data-ab-wide="open"]');
+    if (opened) {
+      if (omits.indexOf('ab-compact') >= 0) return '2段の行なのに data-omit に ab-compact があります';
+      if (wrap.getAttribute('data-detail-form') !== 'stack') return '内訳を開いていないのに data-ab-wide="open" です';
+      omits.unshift('ab-compact');
+    }
     if (!omits.length) return ok('省いていない');
     // 画面の fitToScreen と同じ測り方（T-517）
     const over = ui.tooTall;
     // 内訳を開いているあいだは、閉じた見た目で測る（画面の fitToScreen と同じ）
     const open = wrap.hasAttribute('data-detail-open');
     if (open) wrap.removeAttribute('data-detail-open');
+    if (opened) opened.removeAttribute('data-ab-wide');
     try {
       return omitCheck(wrap, omits, over);
     } finally {
+      if (opened) opened.setAttribute('data-ab-wide', 'open');
       if (open) wrap.setAttribute('data-detail-open', '');
     }
   });

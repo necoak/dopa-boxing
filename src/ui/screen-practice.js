@@ -1294,6 +1294,12 @@
     }
   }
 
+  // style の1項目を外す（空になったら属性ごと）
+  function dropStyle(n, name) {
+    n.style.removeProperty(name);
+    if (!n.getAttribute('style')) n.removeAttribute('style');
+  }
+
   function fitToScreen(wrap) {
     if (!global.document || typeof global.innerHeight !== 'number') return null;
     // 使える高さ（安全領域を除く。ui.area。T-701）。描いた直後で行の中身が幅を越えているあいだは、スマホの表示が縮んで innerHeight が
@@ -1406,8 +1412,7 @@
     let fitH = 0;
     const resetGrow = () => {
       if (!reelsEl) return;
-      reelsEl.style.removeProperty('--reel-grow');
-      if (!reelsEl.getAttribute('style')) reelsEl.removeAttribute('style');
+      dropStyle(reelsEl, '--reel-grow');
     };
     const growReels = () => {
       if (!reelsEl) return;
@@ -1467,8 +1472,7 @@
       const metric = reelEl.querySelector('[data-metric], [data-tier-label]');
       const win = reelEl.querySelector('.pr-reel-window');
       if (!metric || !win) continue;
-      metric.style.removeProperty('font-size');
-      if (!metric.getAttribute('style')) metric.removeAttribute('style');
+      dropStyle(metric, 'font-size');
       metric.removeAttribute('data-metric-fit');
       const gloves = gloveRects(win);
       if (!gloves.length) continue;
@@ -1488,20 +1492,25 @@
   function layoutDetail(wrap) {
     const panel = wrap.querySelector('[data-detail]');
     const lower = wrap.querySelector('.pr-lower');
-    if (!lower) return;
     wrap.removeAttribute('data-detail-form');
-    lower.style.removeProperty('--detail-h');
-    if (!lower.getAttribute('style')) lower.removeAttribute('style');
+    dropStyle(lower, '--detail-h');
     if (!panel || panel.hasAttribute('hidden') || !wrap.hasAttribute('data-detail-open')) return;
     if (ui.area().height < GROW_FROM) return;
     wrap.setAttribute('data-detail-form', 'stack');
     lower.style.setProperty('--detail-h', Math.ceil(panel.getBoundingClientRect().height) + 'px');
     const abs = wrap.querySelector('[data-abilities]');
-    const tooTall = abs && abs.scrollHeight > abs.clientHeight + 0.5;
-    if (ui.tooTall() || tooTall) {
+    if (ui.tooTall() || abs.scrollHeight > abs.clientHeight + 0.5) {
       wrap.setAttribute('data-detail-form', 'cover');
-      lower.style.removeProperty('--detail-h');
-      if (!lower.getAttribute('style')) lower.removeAttribute('style');
+      dropStyle(lower, '--detail-h');
+      return;
+    }
+    // 能力一覧を1段に詰めたまま（ab-compact）内訳を開くと、スピンの上の欄が消えて欄が伸び、行が散ることがある（T-701）。行の空きが行の
+    // 高さを越えたら、開いているあいだだけ2段の行にする（data-ab-wide="open"。空きは5か所あるので、2段にしても必ず入る）。詰めて
+    // いないので data-omit から ab-compact を外す。閉じると measureClosed がどちらも決め直す
+    const [a, b] = Array.from(wrap.querySelectorAll('.pr-ab'), (n) => n.getBoundingClientRect());
+    if (!abs.hasAttribute('data-ab-wide') && b.top - a.bottom > a.height) {
+      abs.setAttribute('data-ab-wide', 'open');
+      wrap.setAttribute('data-omit', wrap.getAttribute('data-omit').replace(/^ab-compact ?/, ''));
     }
   }
 
