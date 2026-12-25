@@ -89,7 +89,8 @@ test('T-404：wait の hold は HOLD_SCENES にだけ HOLD_RATE（0.5）をか�
   const names = t.holdNames();
   // T-514 で大一番の予告の段 stakes を足した（D-140 (6)：押しっぱなしでは半分の長さで見せて流す）。
   // T-610 で対戦カードの段 card と必殺技のカットイン skill を足した（同じ試合の道の演出）
-  assert.deepEqual([...names].sort(), ['belt', 'card', 'defended', 'fight', 'ko', 'practice', 'reels', 'round', 'skill', 'stakes', 'zone']);
+  // T-704 で KO負けの倒れる段 koLoss を足した（同じ試合の道の演出）
+  assert.deepEqual([...names].sort(), ['belt', 'card', 'defended', 'fight', 'ko', 'koLoss', 'practice', 'reels', 'round', 'skill', 'stakes', 'zone']);
   for (const name of names) assert.ok(t.names().includes(name), name + ' が timing の場面にない');
   for (const k of [1, 2, 0.25, 0]) {
     t.setScale(k);

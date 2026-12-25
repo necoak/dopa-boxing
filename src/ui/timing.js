@@ -37,6 +37,9 @@
 //   round    : 試合のラウンドの行が1行出る間隔（T-402）。行は1Rから順に、この間隔で1行ずつ出て、最後の行のあと1間隔おいて
 //              決着（結果）が出る（行の数 × round）。試合の待ち時間 fight は、決着が出て演出が終わってから数える
 //   ko       : KO勝ち（config.fight.results の行の ko が真で outcome が win）の、決着の光（T-402）。決着が出てから光り終えるまで
+//              T-704 で、試合の舞台（src/ui/ring.js）の動きが見えるだけ長くした（round 300 → 450、ko 1000 → 1750）
+//   koLoss   : KO・TKO で負けた試合の、自分が倒れる段（T-704。段の名前は ko のまま。光らせず、音 ko も鳴らさない）。決着が出てから
+//              ko より短い：決着の守り verdict と同じ長さで、ふつうの試合の増えを2秒以内にする（D-188 (5)）
 //   belt     : 王座戦に勝った期（titleWon）の、ベルトを巻く場面（光を含む。T-407）。決着のあと（KO勝ちなら光 ko のあと。D-113）に
 //              出し、この長さで終える。王座に挑む試合は止まる画面なので、このあとは自動で進まない
 //   defended : 防衛に成功した期（titleDefended）の、防衛の演出（T-407）。決着のあと（KO勝ちなら光 ko のあと）に出す。
@@ -90,8 +93,9 @@
     // 演出（M4）
     reels: 1400,
     zone: 900,
-    round: 300,
-    ko: 1000,
+    round: 450,
+    ko: 1750,
+    koLoss: 800,
     belt: 2400,
     defended: 1400,
     draw: 1800,
@@ -116,6 +120,7 @@
     zone: 0,
     round: 0,
     ko: 0,
+    koLoss: 0,
     belt: 0,
     defended: 0,
     draw: 0,
@@ -135,7 +140,7 @@
   const HOLD_RATE = 0.5;
   // T-514 で、大一番の予告の段 stakes を足した（D-140 (6)：押しっぱなしでは半分の長さで見せて流す。止まるのは今までどおり王座に挑む試合だけ）
   // T-610 で、対戦カードの段 card と必殺技のカットイン skill を足した（同じ試合の道の演出なので、押しっぱなしでは半分）
-  const HOLD_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'stakes', 'card', 'skill'];
+  const HOLD_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'koLoss', 'belt', 'defended', 'stakes', 'card', 'skill'];
 
   // 連打の守り（ミリ秒。T-702。上の guard）
   const GUARDS = { verdict: 800, enter: 250 };

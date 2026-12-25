@@ -412,7 +412,7 @@ test('T-207：待ち時間は src/ui/timing.js の1か所にあり、倍率で�
   // T-401 で演出の場面 reels・zone を、T-402 で round・ko を、T-407 で belt・defended を、T-408 で draw・genius・announce・inherit を、
   // T-409 で doctorStop・honor・reveal・rise を足した（docs/api.md 9節「待ち時間」の M4 の表）。T-514 で大一番の予告の段 stakes を足した。
   // T-610 で対戦カードの段 card と必殺技のカットイン skill を足した
-  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'draw', 'genius', 'announce', 'inherit', 'doctorStop', 'honor', 'reveal', 'rise', 'stakes', 'card', 'skill']);
+  assert.deepEqual(plain(T.names()), ['gymrank', 'practice', 'fight', 'reels', 'zone', 'round', 'ko', 'koLoss', 'belt', 'defended', 'draw', 'genius', 'announce', 'inherit', 'doctorStop', 'honor', 'reveal', 'rise', 'stakes', 'card', 'skill']);
   const full = T.wait('gymrank');
   assert.ok(full > 0, '待ち時間がある');
   assert.throws(() => T.wait('nope'), /知らない場面/);
@@ -1510,8 +1510,8 @@ test('T-407：演出の場面 belt・defended は timing の1か所にあり、�
     assert.equal(normal.wait(name), table[name].normal);
     assert.equal(reduced.wait(name), table[name].reduced);
   }
-  assert.deepEqual(table.round, { normal: 300, reduced: 0 }, 'T-402 の値は変えない');
-  assert.deepEqual(table.ko, { normal: 1000, reduced: 0 }, 'T-402 の値は変えない');
+  assert.deepEqual(table.round, { normal: 450, reduced: 0 }, 'T-704 で変えた値');
+  assert.deepEqual(table.ko, { normal: 1750, reduced: 0 }, 'T-704 で変えた値');
   assert.deepEqual(table.fight, { normal: 2400, reduced: 900 }, '試合の待ち時間は変えない');
 });
 
@@ -1580,8 +1580,8 @@ test('T-408：演出の場面 draw・genius・announce・inherit は timing の1
   assert.deepEqual(table.fight, { normal: 2400, reduced: 900 }, '試合の待ち時間は変えない');
   assert.deepEqual(table.reels, { normal: 1400, reduced: 0 }, 'T-401 の値は変えない');
   assert.deepEqual(table.zone, { normal: 900, reduced: 0 }, 'T-401 の値は変えない');
-  assert.deepEqual(table.round, { normal: 300, reduced: 0 }, 'T-402 の値は変えない');
-  assert.deepEqual(table.ko, { normal: 1000, reduced: 0 }, 'T-402 の値は変えない');
+  assert.deepEqual(table.round, { normal: 450, reduced: 0 }, 'T-704 で変えた値');
+  assert.deepEqual(table.ko, { normal: 1750, reduced: 0 }, 'T-704 で変えた値');
   assert.deepEqual(table.belt, { normal: 2400, reduced: 0 }, 'T-407 の値は変えない');
   assert.deepEqual(table.defended, { normal: 1400, reduced: 0 }, 'T-407 の値は変えない');
 });

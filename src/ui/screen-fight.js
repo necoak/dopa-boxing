@@ -47,7 +47,8 @@
 //   - 動くのは、進行が描いたプロの試合（game.live(data) が真で、その期のイベントに fightRound・fightResult がある）だけ。
 //     段 card（ふつうの試合）か stakes（大一番）で対戦カードを重ねて見せ（T-610）→ 段 rounds（ラウンドの行が1Rから1行ずつ出て、
 //     ゲージがその行の値に動く。決着と伸びはまだ伏せる。自分の必殺技が出た行では段 skill のカットインを重ねる）→ 決着 →
-//     KO勝ちなら段 ko（結果の箱が光る）。
+//     KO勝ちなら段 ko（結果の箱が光る）。段 rounds・ko のあいだは、帯とゲージのあいだに舞台（リングと2人のボクサー。T-704。
+//     src/ui/ring.js）を重ねる。KO負けは、光らない段 ko（場面 koLoss）で自分が倒れる
 //     演出の途中は .fi に data-fx="段"（進行が描いた画面では data-fx-live も）。終わったら外し、演出のない描き方と同じ DOM に戻す（F3）
 //   - 長さは Dopa.ui.timing の場面 round（1行の間隔）・ko（画面と CSS に長さの数を書かない。CSS には JS から CSS 変数で渡す）。
 //     動きを減らす設定では長さが 0 なので演出を出さず、結果まで出そろった見た目をすぐ描く（setScale(0) も同じ）
@@ -598,6 +599,36 @@
     let plan = [];
     let verdictAt = 0;
     let cutNode = null;
+    // 舞台（T-704）：段 rounds（とその中の skill。構えて待つ）・ko のあいだだけ、帯とゲージのあいだ（見出しと対戦カードの上）に重ねる
+    // （見出しの中に入れて、高さだけを測って決める）。
+    // x.fell は KO・TKO で倒された側（1 は相手、-1 は自分。ほかの決着は 0）。len は段の長さ（play が入れる）
+    let ring = null;
+    let len = {};
+    // 高さを測って置く。低すぎる所には出さない（見せ方だけの下限）。詰め方の測り直し（fitToScreen の resize）のあとにも置き直す
+    // 演出の途中で画面ごと入れ替えられていたら、片付ける
+    function placeRing() {
+      if (!wrap.isConnected) return drawRing();
+      const last = x.gauges.node.previousSibling;
+      const height = last.offsetTop + last.offsetHeight - ring.node.parentNode.offsetTop;
+      ring.node.style.cssText = height < 110 ? 'display:none' : `height:${height}px`;
+    }
+    // on が偽なら片付ける（片付いていれば何もしない）
+    function drawRing(on, stage, n) {
+      if (!on) {
+        if (ring) ring.node.remove();
+        ring = null;
+        return global.removeEventListener('resize', placeRing);
+      }
+      if (!ring) {
+        ring = x.ring();
+        wrap.querySelector('.fi-head').appendChild(ring.node);
+        global.addEventListener('resize', placeRing);
+      }
+      placeRing();
+      const ms = len[stage] || 1;
+      if (stage === 'ko') ring.ko(ms, x.fell);
+      else ring.round(ms, n, stage === 'rounds' && x.bouts[n - 1]);
+    }
 
     const mark = (node, name, on, value) => {
       if (on) node.setAttribute(name, value === undefined ? '' : value);
@@ -615,7 +646,8 @@
       if (x.gauges && values.length) x.gauges.set(values[Math.max(0, Math.min(values.length - 1, n))], n);
     }
 
-    function show(stage, step) {
+    // still（検査用の1枚の ?fx=）は、動いていない見本にも舞台を出す印。ない見本（draft.fx だけ）には出さない
+    function show(stage, step, still) {
       // 決着を伏せている段：予告 stakes・対戦カード card（ラウンドの行もまだ出さない）と rounds・skill
       const pre = stage === 'stakes' || stage === 'card';
       const mid = stage === 'rounds' || stage === 'skill';
@@ -626,7 +658,7 @@
         mark(row, 'data-fx-new', mid && i === n - 1);
       });
       for (const node of held) mark(node, 'data-fx-pending', hidden);
-      mark(resultEl, 'data-fx-flash', stage === 'ko', 'ko');
+      mark(resultEl, 'data-fx-flash', stage === 'ko' && koWin, 'ko');
       setGauges(n);
       setBand(hidden);
       overlay(scene && scene.node, !!scene && stage === scene.stage);
@@ -639,6 +671,7 @@
         overlay(cutNode, true);
       }
       wrap.setAttribute('data-fx', stage);
+      drawRing(wrap.animate && (running || still) && (mid || (stage === 'ko' && x.fell)), stage, n);
     }
 
     function stop() {
@@ -649,6 +682,7 @@
 
     function finish() {
       stop();
+      drawRing();
       for (const row of rows) {
         row.removeAttribute('data-fx-pending');
         row.removeAttribute('data-fx-new');
@@ -677,7 +711,8 @@
       // 押しっぱなし（T-404）のあいだは、演出の長さにも HOLD_RATE（かける場面は timing が決める。王座に挑む試合も、描くあいだは押しっぱなし）
       const opts = { hold: ui.game.holding() };
       const roundMs = rows.length ? ui.timing.wait('round', opts) : 0;
-      const koMs = koWin ? ui.timing.wait('ko', opts) : 0;
+      // KO負け（T-704）は、光らせずに自分が倒れるところだけを短く見せる（場面 koLoss）
+      const koMs = x.fell ? ui.timing.wait(koWin ? 'ko' : 'koLoss', opts) : 0;
       const sceneMs = scene ? ui.timing.wait(scene.stage, opts) : 0;
       // 大一番の予告の段（T-514。対戦カードを含む）。押しっぱなしでは半分（timing の HOLD_SCENES）。音は鳴らさない（D-140 (7)）
       const aheadMs = ahead ? ui.timing.wait('stakes', opts) : 0;
@@ -687,9 +722,10 @@
       const skillMs = Object.keys(cutins).length ? ui.timing.wait('skill', opts) : 0;
       if (roundMs <= 0 && koMs <= 0 && sceneMs <= 0 && aheadMs <= 0 && cardMs <= 0) return false;
       running = true;
+      len = { rounds: roundMs, ko: koMs };
       wrap.setAttribute('data-fx-live', '');
       // style 属性の文字で渡す（演出が終わった DOM を、演出のない描き方と同じにするため。practice の reelFx と同じ）
-      const lengths = [roundMs, koMs, scene && scene.stage === 'belt' ? sceneMs : 0, scene && scene.stage === 'defended' ? sceneMs : 0, aheadMs, cardMs, skillMs];
+      const lengths = [roundMs, koWin ? koMs : 0, scene && scene.stage === 'belt' ? sceneMs : 0, scene && scene.stage === 'defended' ? sceneMs : 0, aheadMs, cardMs, skillMs];
       wrap.setAttribute('style', FX_VARS.map((name, i) => name + ': ' + lengths[i] + 'ms').join('; '));
       // t の時に fn を呼ぶ（予定に足す。最後に run でまとめて動かす）
       plan = [];
@@ -724,7 +760,7 @@
       if (koMs > 0) {
         when(t, () => {
           show('ko');
-          say('ko');
+          if (koWin) say('ko');
         });
         t += koMs;
       }
@@ -765,12 +801,11 @@
     return { show: show, play: play, skip: skip, finish: finish, stop: stop, running: () => running };
   }
 
-  // KO勝ちか（KO勝ちの光を出すか）：config.fight.results の fightResult.result の行の ko が真で、outcome が win（E34）。
-  // アマの大会（config.amateur.stages）は光らない
-  function isKoWin(config, amateur, result) {
-    if (amateur) return false;
+  // KO・TKO で倒された側（T-704）：config.fight.results の fightResult.result の行の ko が真なら、outcome が win で相手（KO勝ち。
+  // 結果の箱が光る。E34）の 1、loss で自分の -1。ほかの決着と、この表にないアマの大会の結果（config.amateur.stages）は 0
+  function fallen(config, result) {
     const row = findKey(config.fight.results, result.result);
-    return !!(row && row.ko === true && row.outcome === 'win');
+    return row && row.ko ? (row.outcome === 'win' ? 1 : -1) : 0;
   }
 
   // ベルトの絵（T-407。企画書18節「絵柄は CSS と SVG」）。中央の金の板（八角の枠・メダル・星）、左右の小さな板、赤い革の帯と縫い目。
@@ -1070,7 +1105,8 @@
     // 演出（T-402）：プロの試合だけ（アマの大会は M4 では今のまま）。見本は draft.fx の段で止めて描く。進行が描いた画面は、下で play() する
     // 王座戦の勝利・防衛の成功の場面（T-407）は、ラウンドの演出のあとに続ける
     const scene = amateur ? null : ceremony(view, config, started, data.events);
-    const koWin = isKoWin(config, amateur, result);
+    const fell = fallen(config, result);
+    const koWin = fell > 0;
     // 大一番の予告の段（T-514）か対戦カードの段（T-610）は、ラウンドの演出の前（大一番は予告の段が対戦カードを持つ）
     const big = isBig(started);
     const ahead = amateur || !big ? null : preview(view, config, started, true);
@@ -1083,7 +1119,9 @@
     }
     const fx = amateur
       ? null
-      : fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand, scene, { goal: goalEl, ahead: ahead, card: cardScene, gauges: gaugeBox, values: gaugeValues, cutins: cutins });
+      : fightFx(wrap, roundsEl, resultEl, growthEl, koWin, setBand, scene, { goal: goalEl, ahead: ahead, card: cardScene, gauges: gaugeBox, values: gaugeValues, cutins: cutins,
+          // 舞台（T-704）：作る関数（段に入ってから作る）、ラウンドのイベント、KO・TKO で倒された側
+          ring: () => ui.ring(view.boxer.name, started.opponent.name), bouts: roundEvents, fell: fell });
     const cues = fightCues(data.events, resultEl, koWin, scene);
     const fxDraft = data.draft && data.draft.fx;
     const drawable = (st) => (st === 'stakes' ? !!ahead : st === 'card' ? !!cardScene : st === 'skill' ? !!cutins[fxDraft.step] : true);
@@ -1127,7 +1165,7 @@
     root.appendChild(wrap);
     // 1画面に収める測りは、出そろった見た目で行う（T-610：見本の段も、本物の演出と同じ省き方・詰め方で描く）
     fitToScreen(wrap);
-    if (showDraft) fx.show(fxDraft.stage, fxDraft.step);
+    if (showDraft) fx.show(fxDraft.stage, fxDraft.step, fxDraft.still);
 
     // タップなしで次へ（進行で来たときだけ。王座に挑む試合は止まる。?screen= で開いた見本は止まったまま）。
     // 演出（T-402）があるときは、決着が出て演出が終わってから待ち時間 fight を数える（data-auto は最初から立てる。D-106 (2)）

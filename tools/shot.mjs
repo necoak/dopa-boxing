@@ -20,6 +20,8 @@
 //   --sizes WxH,WxH     撮るサイズ（既定 390x844,360x640）
 //   --safe T,B          安全領域（env(safe-area-inset-*)）の上と下を CSS の px で与える（例 59,34。既定は 0）。時計の欄やホームの棒の
 //                       ある端末と同じ見え方になる。画像は <画面>[-<見本>][-namelong]-safeT-B-<幅>x<高さ>.png に保存する
+//   --fx 段:step:百分率  各画面の URL に &fx= を付ける（演出の段をその時刻で止めた形。例 rounds:3:50、ko::13。T-704）。画像の名前に
+//                       -fx段-step-百分率 が付く
 //   --motion normal     動きを減らす設定をやめる（既定は reduce。撮るたびに絵が変わらないようにする）
 //   --details           合格した項目も含め、自己テストの全項目の detail を表のあとに出す
 //   --no-presets        見本を撮らない（画面そのものだけ）
@@ -81,7 +83,7 @@ const rel = (p) => {
 function usage() {
   console.log(
     [
-      '使い方: node tools/shot.mjs [画面名 | 画面名:見本名 ...] [--no-build] [--seed N] [--name long] [--sizes 390x844,360x640] [--safe 59,34] [--motion normal|reduce] [--details] [--no-presets] [--no-extra] [--eval FILE] [--dist PATH] [--out DIR]',
+      '使い方: node tools/shot.mjs [画面名 | 画面名:見本名 ...] [--no-build] [--seed N] [--name long] [--sizes 390x844,360x640] [--safe 59,34] [--fx rounds:3:50] [--motion normal|reduce] [--details] [--no-presets] [--no-extra] [--eval FILE] [--dist PATH] [--out DIR]',
       '  画面名を省くと、UI に登録された全画面と全部の見本を撮ります。',
       '  出力: docs/qa/shots/<画面>-<幅>x<高さ>.png、見本は docs/qa/shots/<画面>-<見本>-<幅>x<高さ>.png',
       '  --dist PATH で別の HTML（一時コピーなど）を撮ります（ビルドはしません）。画像はその HTML と同じ場所の shots/ に保存します（--out で変更）。',
@@ -109,7 +111,7 @@ function sizesFor(opts, screen) {
 }
 
 function parseArgs(argv) {
-  const opts = { screens: [], build: true, dist: null, out: null, seed: null, name: null, sizes: DEFAULT_SIZES, sizesGiven: false, safe: null, extra: true, evalFile: null, motion: 'reduce', details: false, presets: true };
+  const opts = { screens: [], build: true, dist: null, out: null, seed: null, name: null, sizes: DEFAULT_SIZES, sizesGiven: false, safe: null, fx: null, extra: true, evalFile: null, motion: 'reduce', details: false, presets: true };
   for (let i = 0; i < argv.length; i++) {
     let arg = argv[i];
     let value = null;
@@ -148,6 +150,11 @@ function parseArgs(argv) {
       const m = /^(\d+),(\d+)$/.exec(v);
       if (!m) throw new Error(`--safe は 上,下 を px で書いてください: ${v}`);
       opts.safe = { top: Number(m[1]), bottom: Number(m[2]) };
+    }
+    else if (arg === '--fx') {
+      const v = takeValue();
+      if (!/^[A-Za-z]+(:\d*){0,2}$/.test(v)) throw new Error(`--fx は 段:step:百分率 で書いてください: ${v}`);
+      opts.fx = v;
     }
     else if (arg === '--motion') {
       const v = takeValue();
@@ -585,11 +592,11 @@ async function main() {
         events.external.length = 0;
 
         await setViewport(page, size, opts.motion, opts.safe);
-        const url = buildUrl(screen, opts.seed, preset, opts.name);
+        const url = buildUrl(screen, opts.seed, preset, opts.name) + (opts.fx ? `&fx=${opts.fx}` : '');
         const loaded = await load(page, url, hasSelfTest);
         const m = await evaluate(page, MEASURE);
         const shot = await page('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-        const file = join(OUT_DIR, `${name}${opts.name ? `-name${opts.name}` : ''}${opts.safe ? `-safe${opts.safe.top}-${opts.safe.bottom}` : ''}-${size.width}x${size.height}.png`);
+        const file = join(OUT_DIR, `${name}${opts.name ? `-name${opts.name}` : ''}${opts.safe ? `-safe${opts.safe.top}-${opts.safe.bottom}` : ''}${opts.fx ? `-fx${opts.fx.replace(/:/g, '-')}` : ''}-${size.width}x${size.height}.png`);
         writeFileSync(file, Buffer.from(shot.data, 'base64'));
 
         const issues = [];

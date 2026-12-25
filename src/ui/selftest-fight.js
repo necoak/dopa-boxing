@@ -25,6 +25,25 @@
     return data && eventOf(data, 'fightStarted') && eventOf(data, 'fightResult') ? data : null;
   }
 
+  // ?fx=段[:step[:百分率]]（T-704。検査用の1枚だけ）：試合の見本を、演出の段で止めた形で描き直す（見本の draft.fx と同じ形）。
+  // 百分率があれば、舞台（src/ui/ring.js）もその時刻で止めて出す（動きの長さは1ミリ秒）。例 ?screen=fight&preset=ko-win&fx=ko::50
+  document.addEventListener('DOMContentLoaded', () => {
+    const f = (new URLSearchParams(location.search).get('fx') || '').split(':');
+    const data = ui.game.current();
+    if (!f[0] || !ui.params || ui.params.screen !== 'fight' || !data) return;
+    data.draft = Object.assign({}, data.draft, { fx: { stage: f[0], step: Number(f[1]) || 0, still: !!f[2] } });
+    ui.show('fight', data, ui.params.preset);
+    const ring = document.querySelector('.rg');
+    if (ring) {
+      // 舞台は枠で切る絵（overflow: hidden）なので、共通の「はみ出し」からは外し、枠そのものを下の項目（T-704）で見る
+      ring.setAttribute('data-allow-overflow', '');
+      for (const a of ring.getAnimations({ subtree: true })) {
+        a.pause();
+        a.currentTime = Number(f[2]) / 100;
+      }
+    }
+  });
+
   // 決着を伏せている段（T-402 の rounds、T-514 の stakes、T-610 の card・skill）
   const HIDING = ['rounds', 'stakes', 'card', 'skill'];
   const recordText = (r) => (r.w || 0) + '勝' + (r.l || 0) + '敗' + (r.d || 0) + '分';
@@ -420,6 +439,11 @@
     const r = node.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
+  // KO・TKO で倒された側（config.fight.results の ko と outcome。T-704）。ほかの決着は null
+  const fallenOf = (data) => {
+    const row = findKey(Dopa.config.fight.results, eventOf(data, 'fightResult').result);
+    return row && row.ko ? (row.outcome === 'win' ? 'opponent' : 'own') : null;
+  };
   const koWinOf = (data) => {
     const s = eventOf(data, 'fightStarted');
     const r = eventOf(data, 'fightResult');
@@ -497,6 +521,8 @@
       if (flash.length) return '段 ko でないのに光の目印（data-fx-flash）があります';
       return ok(fx ? '段 ' + fx.stage : '演出なし');
     }
+    // KO負けの段 ko（T-704。?fx=ko で開いたとき）は光らない
+    if (fallenOf(data) === 'own') return flash.length ? 'KO負けなのに光の目印（data-fx-flash）があります' : ok('KO負け：光らない');
     if (!koWinOf(data)) return '結果 ' + r.result + ' は KO勝ちではない（config.fight.results の ko と outcome）のに段 ko です';
     if (flash.length !== 1 || !flash[0].hasAttribute('data-result-block') || flash[0].getAttribute('data-fx-flash') !== 'ko') return '光の目印が結果の箱にありません';
     if (getComputedStyle(flash[0]).boxShadow === 'none') return '結果の箱が光っていません';
@@ -508,11 +534,46 @@
     return ok(text(label) + '（' + r.result + '）が光っている');
   });
 
+  // 試合の舞台（T-704。src/ui/ring.js）：出てよいのは、進行が動かしている演出か ?fx= の見本の、段 rounds・skill・ko だけ（1つだけ）。
+  // 帯とゲージのあいだに収まり、主ボタンにかからない。自分は左・相手は右。倒れて終わるのは倒された側だけ（段 ko）
+  test('試合：舞台は演出の段のあいだだけで、帯・ゲージ・主ボタンに重ならない（T-704）', function (ctx) {
+    const data = dataOf();
+    if (!data) return NO_STATE;
+    const wrap = q(ctx.root, '.fi[data-fight]');
+    const rings = qa(document, '.rg');
+    const stage = wrap.getAttribute('data-fx');
+    const fx = data.draft && data.draft.fx;
+    const may = ['rounds', 'skill', 'ko'].indexOf(stage) >= 0 && (wrap.hasAttribute('data-fx-live') || !!(fx && fx.still));
+    if (!may) return rings.length ? (stage ? '段 ' + stage : '演出のない見た目') + 'に舞台があります' : ok('舞台なし');
+    if (stage === 'ko' && !fallenOf(data)) return rings.length ? 'KO・TKO でないのに段 ko に舞台があります' : ok('KO・TKO でない：舞台なし');
+    if (rings.length !== 1) return '舞台が ' + rings.length + '個';
+    const ring = rings[0];
+    if (getComputedStyle(ring).display === 'none') return ok('置く高さがないので出さない');
+    const b = ring.getBoundingClientRect();
+    const band = q(ctx.root, '[data-band]').getBoundingClientRect();
+    const gauges = q(ctx.root, '.fi-gauges').getBoundingClientRect();
+    const primary = q(ctx.root, '[data-primary]').getBoundingClientRect();
+    if (b.top < band.bottom - 0.5) return '舞台が帯に重なっています';
+    if (b.bottom > gauges.top + 0.5) return '舞台がゲージに重なっています';
+    if (b.bottom > primary.top) return '舞台が主ボタンに重なっています';
+    if (b.left < -0.5 || b.right > document.documentElement.clientWidth + 0.5) return '舞台が横にはみ出しています';
+    if (getComputedStyle(ring).overflow !== 'hidden') return '舞台が枠で切れていません';
+    const names = Array.prototype.map.call(qa(ring, 'span'), text).join('/');
+    const want = data.view.boxer.name + '/' + eventOf(data, 'fightStarted').opponent.name;
+    if (names !== want) return '名前が「' + names + '」（' + want + ' のはず）';
+    const mid = (sel) => {
+      const r = q(ring, sel + ' > g > .j').getBoundingClientRect();
+      return r.left + r.width / 2;
+    };
+    if (!(mid('.own') < mid('.opp'))) return '自分が左にいません';
+    return ok('段 ' + stage + '：' + Math.round(b.width) + '×' + Math.round(b.height) + 'px・ゲージまで ' + (gauges.top - b.bottom).toFixed(1) + 'px');
+  });
+
   // 長さは Dopa.ui.timing の場面 round・ko（F2）：どちらも動きを減らす設定の値が、ふつうの値より短い
-  test('試合：演出の長さは timing の round・ko・belt・defended で、動きを減らす設定では短い（T-402・T-407）', function () {
+  test('試合：演出の長さは timing の round・ko・koLoss・belt・defended で、動きを減らす設定では短い（T-402・T-407）', function () {
     const table = ui.timing.table();
     const out = [];
-    for (const name of ['round', 'ko', 'belt', 'defended']) {
+    for (const name of ['round', 'ko', 'koLoss', 'belt', 'defended']) {
       const row = table[name];
       if (!row) return 'timing に場面 ' + name + ' がありません';
       if (!(row.normal > 0)) return name + ' のふつうの値が ' + row.normal;
