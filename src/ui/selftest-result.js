@@ -246,7 +246,7 @@
     if (end.getAttribute('data-saved') !== 'yes') return '目印 data-saved が yes ではありません（名鑑に残る形の選手）';
     const box = q(ctx.root, '.scroll').getBoundingClientRect();
     const n = note.getBoundingClientRect();
-    if (n.top < box.top - 1 || n.bottom > box.bottom + 1 || n.bottom > window.innerHeight) return '1行が最初の1画面に入っていません（bottom=' + Math.round(n.bottom) + '）';
+    if (n.top < box.top - 1 || n.bottom > box.bottom + 1 || n.bottom > ui.area().bottom) return '1行が最初の1画面に入っていません（bottom=' + Math.round(n.bottom) + '）';
     if (note.scrollWidth > note.clientWidth + 1) return '1行が横にはみ出しています';
     return ok(status + '：' + label + '（「' + SAVED_TEXT + '」なし）');
   });
@@ -268,10 +268,10 @@
     if (box.contains(primary[0]) || box.contains(title)) return 'ボタンが中の箱の中にあります';
     const p = primary[0].getBoundingClientRect();
     const t = title.getBoundingClientRect();
-    if (p.bottom > window.innerHeight + 1 || t.top < 0) return 'ボタンが画面の下に見えていません（bottom=' + Math.round(p.bottom) + '）';
+    if (p.bottom > ui.area().bottom + 1 || t.top < 0) return 'ボタンが画面の下に見えていません（bottom=' + Math.round(p.bottom) + '）';
     if (!(t.bottom <= p.top + 1)) return '「タイトルへ」が主ボタンの上にありません';
     if (q(root, '[data-confirm]')) return '2回押しのボタンがあります';
-    return ok('主ボタンの下端 ' + Math.round(p.bottom) + ' / ' + window.innerHeight);
+    return ok('主ボタンの下端 ' + Math.round(p.bottom) + ' / ' + ui.area().bottom);
   });
 
   // 名鑑に残らないわけの1行は語のまとまりの小箱のあいだでだけ折れる（T-506c。parts.phrases の行を詰める形。D-172 (2)）。

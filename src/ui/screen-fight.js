@@ -932,11 +932,8 @@
   // 詰め方の段（src/styles/fight.css の .fi-fit1〜.fi-fit3）
   const FIT_LEVELS = [1, 2, 3];
   function fitToScreen(wrap) {
-    const doc = global.document && global.document.documentElement;
-    if (!doc || typeof global.innerHeight !== 'number') return;
-    // 表示領域の高さ（練習の画面の fitToScreen と同じ測り方。T-513）
-    const viewH = () => Math.min(global.innerHeight, doc.clientHeight || global.innerHeight);
-    const over = () => doc.scrollHeight > viewH() + 0.5;
+    if (!global.document || typeof global.innerHeight !== 'number') return;
+    const over = ui.tooTall;
     const measure = () => {
       FIT_LEVELS.forEach((level) => wrap.classList.remove('fi-fit' + level));
       wrap.removeAttribute('data-fit');
@@ -946,6 +943,8 @@
       const fixed = wrap.querySelector('.fi-card');
       const comment = fixed && fixed.querySelector('[data-mc-comment]');
       const bars = fixed && fixed.querySelector('[data-mc-bars]');
+      // 前に測ったときに省いたものを戻してから、見えているかを読む（測り直しで道のりが省く順から漏れない。T-701）
+      [goal, lad, comment, bars].forEach((n) => n && n.removeAttribute(CUT));
       // 省く順（名前 → 要素）
       const order = [
         ['ladder', lad && global.getComputedStyle(lad).display !== 'none' ? lad : null],
@@ -953,7 +952,6 @@
         ['bars', bars],
         ['goal', goal],
       ];
-      [goal, lad, comment, bars].forEach((n) => n && n.removeAttribute(CUT));
       ui.parts.fitLadder(wrap);
       const omitted = [];
       for (const [name, node] of order) {

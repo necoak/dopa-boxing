@@ -54,7 +54,11 @@ body {
 #app {
   max-width: var(--app-max);
   margin: 0 auto;
+  /* 画面の高さは表示領域の高さ（余白を含む）。100vh だけだと、Safari のツールバーが出ているあいだ表示領域より高くなる（T-701）。
+     dvh のないブラウザは 100vh。安全領域の余白の分は、中の画面の 100dvh と高さの条件から app.js の fitInsets が引く
+     （画面の CSS は安全領域を気にせず 100dvh・vh・(min-height: 700px) と書いてよい） */
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--canvas);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }

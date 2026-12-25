@@ -63,12 +63,48 @@
     return { screen: q.get('screen'), preset: q.get('preset'), seed: q.get('seed'), name: q.get('name'), selftest: q.has('selftest'), sim: q.has('sim') };
   }
 
+  // ---- 安全領域（T-701）----
+  // 使える縦の範囲：表示領域の高さから、#app の上下の余白（env(safe-area-inset-*)。src/styles/base.css）を引いたところ。
+  // { top, bottom, height, view }（top・bottom は表示領域の上端からの位置、height は使える高さ、view は表示領域の高さ）。
+  // 表示領域の高さは innerHeight と html の clientHeight の小さいほう（中身が横にはみ出して innerHeight が大きく出ることがある。T-513）
+  ui.area = function () {
+    const cs = global.getComputedStyle(doc.getElementById('app'));
+    const view = Math.min(global.innerHeight, doc.documentElement.clientHeight || global.innerHeight);
+    const top = parseFloat(cs.paddingTop) || 0;
+    const bottom = view - (parseFloat(cs.paddingBottom) || 0);
+    return { top, bottom, height: bottom - top, view };
+  };
+  // ページが表示領域を縦に越えているか
+  ui.tooTall = () => doc.documentElement.scrollHeight > ui.area().view + 0.5;
+
+  // CSS の高さを使える高さに合わせる：<style> の中の vh・dvh と、メディアクエリの高さの条件（min-height・max-height）から、
+  // 上下の安全領域の合計を引く。画面ごとの CSS は書き直さなくてよく、引き忘れも起きない。安全領域のある高さ H の端末は、
+  // 安全領域のない高さ H−（上＋下）の端末と同じ見た目になる。合計が0の端末では CSS に触らない。合計が変わったときだけ真を返す
+  let inset = 0;
+  let sheets = null;
+  function fitInsets() {
+    if (!global.getComputedStyle) return false;
+    const a = ui.area();
+    const sum = a.view - a.height;
+    if (sum === inset) return false;
+    inset = sum;
+    sheets = sheets || Array.from(doc.querySelectorAll('style'), (node) => [node, node.textContent]);
+    for (const [node, css] of sheets) {
+      node.textContent = !sum ? css : css
+        .replace(/\((min|max)-height:\s*([\d.]+)px\)/g, (all, edge, px) => `(${edge}-height:${+px + sum}px)`)
+        .replace(/([\d.]+)d?vh\b/g, (all, n) => `calc(${all} - ${(n * sum) / 100}px)`);
+    }
+    return true;
+  }
+  if (global.addEventListener) global.addEventListener('resize', fitInsets);
+
   // 画面を1つ描く。root を空にして、#app[data-screen] を立ててから描く
   function show(name, data, preset) {
     const root = doc.getElementById('app');
     const def = table[name];
     root.textContent = '';
     root.setAttribute('data-screen', name);
+    fitInsets();
     def.render(root, data, { screen: name, preset: preset || null, params: ui.params, config: Dopa.config });
   }
 
@@ -77,6 +113,13 @@
     const root = doc.getElementById('app');
     if (!root) return;
     const html = doc.documentElement;
+    // 安全領域の値は、描いたあとに resize なしで決まる・変わることがある。変わったら、画面にも測り直させる
+    // （増えたときは #app の外枠、減ったときは中身の枠の大きさが変わるので、両方を見る）
+    if (global.ResizeObserver) {
+      for (const box of ['content-box', 'border-box']) {
+        new ResizeObserver(() => fitInsets() && global.dispatchEvent(new Event('resize'))).observe(root, { box });
+      }
+    }
 
     // 自己テストに渡す URL の引数（src/ui/testapi.js の ctx.params）
     const params = (ui.params = readParams());

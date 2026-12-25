@@ -718,7 +718,7 @@
     const wantSteps = (goal.ladder || []).map((x) => x.key + ':' + x.state + ':' + x.label);
     if (lad && steps.join('|') !== wantSteps.join('|')) return '道のりが「' + steps.join('|') + '」';
     // 道のりは高さ 700 以上だけ見せる（それより低い画面では1行だけ）
-    const tall = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight) >= 700;
+    const tall = ui.area().height >= 700;
     if (lad && !p.hasAttribute('data-cut') && !lad.hasAttribute('data-cut') && shown(p) && shown(lad) !== tall) return '道のりの見え方が高さ（700 以上で見せる）と合いません';
     if (/点|評価/.test(text(p))) return '目標の欄に評価の言葉か点数が出ています（U9）';
     return ok(goal.label + (want ? ' ' + want : '') + (lad && shown(lad) ? '・道のり ' + wantSteps.length + '段' : ''));
@@ -894,11 +894,8 @@
   });
 
   // ---- 1画面に収める詰め方と省いたもの（T-514。M5 の回14 の差し戻し：幅320×568 の、懸かるもの2つの12R の王座戦で段2・3を足した）----
-  // 画面の fitToScreen と同じ測り方（表示領域の高さは innerHeight と html の clientHeight の小さいほう）
-  const fitOver = () => {
-    const doc = document.documentElement;
-    return doc.scrollHeight > Math.min(window.innerHeight, doc.clientHeight || window.innerHeight) + 0.5;
-  };
+  // 画面の fitToScreen と同じ測り方
+  const fitOver = ui.tooTall;
   const FIT_CLASSES = ['fi-fit1', 'fi-fit2', 'fi-fit3'];
   // 詰め方と省き方は、出そろった見た目で測って決める（演出の段も、本物の演出と同じ省き方・詰め方のまま。T-610）。
   // 演出の途中の見本は、畳んだ行・伏せたもの（data-fx-pending）をいったん開いて測り、すぐ戻す

@@ -83,9 +83,9 @@
     const primary = q(root, '[data-primary]');
     if (!primary) return '主ボタンがありません';
     const bottom = primary.getBoundingClientRect().bottom;
-    if (bottom > window.innerHeight + 1) return '主ボタンが画面の下にはみ出しています（' + Math.round(bottom) + ' > ' + window.innerHeight + '）';
+    if (bottom > ui.area().bottom + 1) return '主ボタンが画面の下にはみ出しています（' + Math.round(bottom) + ' > ' + ui.area().bottom + '）';
     // 説明ごとの行の数（読点・句点の箱の上端の数。detail に出すだけ）
     const lines = notes.map((n) => new Set(Array.prototype.map.call(qa(n, '.phrase'), (p) => Math.round(p.getBoundingClientRect().top))).size);
-    return ok('説明' + notes.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の数 ' + lines.join('/') + '・主ボタンの下端 ' + Math.round(bottom) + '／' + window.innerHeight);
+    return ok('説明' + notes.length + '・箱' + r.boxes + '（1行より長い箱 ' + r.long + '）・行の数 ' + lines.join('/') + '・主ボタンの下端 ' + Math.round(bottom) + '／' + ui.area().bottom);
   });
 })(globalThis);

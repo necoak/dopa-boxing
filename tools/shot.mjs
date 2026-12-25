@@ -18,6 +18,8 @@
 //   --name long         各画面の URL に &name=long を付ける（選手の名前を8文字の見本にする。名前の折れの確認）。
 //                       画像は <画面>[-<見本>]-namelong-<幅>x<高さ>.png に保存する（ふつうの画像を上書きしない）
 //   --sizes WxH,WxH     撮るサイズ（既定 390x844,360x640）
+//   --safe T,B          安全領域（env(safe-area-inset-*)）の上と下を CSS の px で与える（例 59,34。既定は 0）。時計の欄やホームの棒の
+//                       ある端末と同じ見え方になる。画像は <画面>[-<見本>][-namelong]-safeT-B-<幅>x<高さ>.png に保存する
 //   --motion normal     動きを減らす設定をやめる（既定は reduce。撮るたびに絵が変わらないようにする）
 //   --details           合格した項目も含め、自己テストの全項目の detail を表のあとに出す
 //   --no-presets        見本を撮らない（画面そのものだけ）
@@ -79,7 +81,7 @@ const rel = (p) => {
 function usage() {
   console.log(
     [
-      '使い方: node tools/shot.mjs [画面名 | 画面名:見本名 ...] [--no-build] [--seed N] [--name long] [--sizes 390x844,360x640] [--motion normal|reduce] [--details] [--no-presets] [--no-extra] [--eval FILE] [--dist PATH] [--out DIR]',
+      '使い方: node tools/shot.mjs [画面名 | 画面名:見本名 ...] [--no-build] [--seed N] [--name long] [--sizes 390x844,360x640] [--safe 59,34] [--motion normal|reduce] [--details] [--no-presets] [--no-extra] [--eval FILE] [--dist PATH] [--out DIR]',
       '  画面名を省くと、UI に登録された全画面と全部の見本を撮ります。',
       '  出力: docs/qa/shots/<画面>-<幅>x<高さ>.png、見本は docs/qa/shots/<画面>-<見本>-<幅>x<高さ>.png',
       '  --dist PATH で別の HTML（一時コピーなど）を撮ります（ビルドはしません）。画像はその HTML と同じ場所の shots/ に保存します（--out で変更）。',
@@ -107,7 +109,7 @@ function sizesFor(opts, screen) {
 }
 
 function parseArgs(argv) {
-  const opts = { screens: [], build: true, dist: null, out: null, seed: null, name: null, sizes: DEFAULT_SIZES, sizesGiven: false, extra: true, evalFile: null, motion: 'reduce', details: false, presets: true };
+  const opts = { screens: [], build: true, dist: null, out: null, seed: null, name: null, sizes: DEFAULT_SIZES, sizesGiven: false, safe: null, extra: true, evalFile: null, motion: 'reduce', details: false, presets: true };
   for (let i = 0; i < argv.length; i++) {
     let arg = argv[i];
     let value = null;
@@ -140,6 +142,12 @@ function parseArgs(argv) {
     } else if (arg === '--sizes') {
       opts.sizes = takeValue();
       opts.sizesGiven = true;
+    }
+    else if (arg === '--safe') {
+      const v = takeValue();
+      const m = /^(\d+),(\d+)$/.exec(v);
+      if (!m) throw new Error(`--safe は 上,下 を px で書いてください: ${v}`);
+      opts.safe = { top: Number(m[1]), bottom: Number(m[2]) };
     }
     else if (arg === '--motion') {
       const v = takeValue();
@@ -334,7 +342,7 @@ async function evaluate(page, expression, timeoutMs) {
   return res.result.value;
 }
 
-async function setViewport(page, size, motion) {
+async function setViewport(page, size, motion, safe) {
   await page('Emulation.setDeviceMetricsOverride', {
     width: size.width,
     height: size.height,
@@ -343,6 +351,7 @@ async function setViewport(page, size, motion) {
     screenWidth: size.width,
     screenHeight: size.height,
   });
+  if (safe) await page('Emulation.setSafeAreaInsetsOverride', { insets: { top: safe.top, bottom: safe.bottom, left: 0, right: 0 } });
   await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await page('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value: motion === 'reduce' ? 'reduce' : 'no-preference' }],
@@ -392,6 +401,7 @@ const MEASURE = `(() => {
   }
   const box = document.getElementById('boot-errors');
   return {
+    safe: app ? [getComputedStyle(app).paddingTop, getComputedStyle(app).paddingBottom].map(parseFloat) : [],
     innerWidth: innerWidth,
     innerHeight: innerHeight,
     scrollWidth: h.scrollWidth,
@@ -520,7 +530,7 @@ async function main() {
     const { page, events } = await openPage(browser);
 
     // 画面の一覧を UI に問い合わせる
-    await setViewport(page, opts.sizeList[0], opts.motion);
+    await setViewport(page, opts.sizeList[0], opts.motion, opts.safe);
     const listUrl = pathToFileURL(DIST).href;
     const listLoad = await load(page, listUrl, false);
     const known = await evaluate(
@@ -574,12 +584,12 @@ async function main() {
         events.exceptions.length = 0;
         events.external.length = 0;
 
-        await setViewport(page, size, opts.motion);
+        await setViewport(page, size, opts.motion, opts.safe);
         const url = buildUrl(screen, opts.seed, preset, opts.name);
         const loaded = await load(page, url, hasSelfTest);
         const m = await evaluate(page, MEASURE);
         const shot = await page('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-        const file = join(OUT_DIR, `${name}${opts.name ? `-name${opts.name}` : ''}-${size.width}x${size.height}.png`);
+        const file = join(OUT_DIR, `${name}${opts.name ? `-name${opts.name}` : ''}${opts.safe ? `-safe${opts.safe.top}-${opts.safe.bottom}` : ''}-${size.width}x${size.height}.png`);
         writeFileSync(file, Buffer.from(shot.data, 'base64'));
 
         const issues = [];
@@ -588,6 +598,9 @@ async function main() {
         }
         if (m.innerWidth !== size.width || m.innerHeight !== size.height) {
           issues.push(`表示領域が指定と違います: ${m.innerWidth}x${m.innerHeight}`);
+        }
+        if (opts.safe && (m.safe[0] !== opts.safe.top || m.safe[1] !== opts.safe.bottom)) {
+          issues.push(`安全領域が指定と違います: #app の余白 ${m.safe.join(',')}（指定 ${opts.safe.top},${opts.safe.bottom}）`);
         }
         const hscroll = m.scrollWidth > m.innerWidth;
         if (hscroll) issues.push(`横スクロールあり: scrollWidth=${m.scrollWidth} > innerWidth=${m.innerWidth}`);
@@ -675,7 +688,7 @@ async function main() {
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   if (DIST !== DEFAULT_DIST) console.log(`\n撮った HTML: ${rel(DIST)}（画像: ${rel(OUT_DIR)}）`);
   if (!hasSelfTest) console.log('この1枚には自己テストが入っていないため、見たのは画像と起動のエラーだけです（自己テストは走っていません）。');
-  console.log(`\n${rows.length}枚を撮影（${secs}秒、動きを減らす設定: ${opts.motion}${opts.seed !== null ? `、seed=${opts.seed}` : ''}${opts.name ? `、name=${opts.name}` : ''}）`);
+  console.log(`\n${rows.length}枚を撮影（${secs}秒、動きを減らす設定: ${opts.motion}${opts.seed !== null ? `、seed=${opts.seed}` : ''}${opts.name ? `、name=${opts.name}` : ''}${opts.safe ? `、安全領域 上${opts.safe.top}・下${opts.safe.bottom}` : ''}）`);
   console.log(problems.length === 0 ? '結果: すべて合格' : `結果: 問題あり（${problems.length}件）`);
   return problems.length === 0 ? 0 : 1;
 }

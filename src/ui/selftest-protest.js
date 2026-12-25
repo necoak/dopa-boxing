@@ -51,8 +51,8 @@
       if (!want) return '渡す目標が null なのに目標の欄があります';
       const res = ui.goalPanelCheck(ctx.root, want, { noChance: screen === 'advice' });
       if (!res.ok) return res;
-      const tall = window.innerHeight >= ui.verticalGapFrom;
-      if (shown(g) !== tall) return '高さ ' + window.innerHeight + ' で目標の欄が' + (tall ? '見えていません' : '見えています');
+      const tall = ui.area().height >= ui.verticalGapFrom;
+      if (shown(g) !== tall) return '高さ ' + ui.area().height + ' で目標の欄が' + (tall ? '見えていません' : '見えています');
       return ok(tall ? text(g) : '高さ 700 未満で出さない（' + want.label + '）');
     }, { screen: screen });
   });

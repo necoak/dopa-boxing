@@ -1295,12 +1295,11 @@
   }
 
   function fitToScreen(wrap) {
-    const doc = global.document && global.document.documentElement;
-    if (!doc || typeof global.innerHeight !== 'number') return null;
-    // 表示領域の高さ。描いた直後で行の中身が幅を越えているあいだは、スマホの表示が縮んで innerHeight が大きく出ることがある
-    // （幅320で 568 → 703。fitRows が行を詰めると戻る）ので、レイアウトの高さ（html の clientHeight）と小さいほうを使う（T-513）
-    const viewH = () => Math.min(global.innerHeight, doc.clientHeight || global.innerHeight);
-    const over = () => doc.scrollHeight > viewH() + 0.5;
+    if (!global.document || typeof global.innerHeight !== 'number') return null;
+    // 使える高さ（安全領域を除く。ui.area。T-701）。描いた直後で行の中身が幅を越えているあいだは、スマホの表示が縮んで innerHeight が
+    // 大きく出ることがある（幅320で 568 → 703。fitRows が行を詰めると戻る）。ui.area は html の clientHeight と小さいほうを使う（T-513）
+    const viewH = () => ui.area().height;
+    const over = ui.tooTall;
     const measure = () => {
       // 伸びの内訳を開いているあいだはスピンの上の欄を出さない（CSS）ので、閉じた見た目で測る（同じ処理の中で戻すので描かれない）
       const open = wrap.hasAttribute('data-detail-open');
@@ -1311,6 +1310,9 @@
     };
     const measureClosed = () => {
       wrap.classList.remove('pr-fit1', 'pr-fit2', 'pr-fit3', 'pr-fit4');
+      // 使える高さが変わったときは、前に足した窓の高さを外してから測る（残っていると省きすぎる。T-701）。同じ高さの測り直しは今までどおり
+      // 残したまま測る（自己テストが測り直したあとの基準画像を変えないため。直すなら画像の更新と一緒に）
+      if (fitH !== (fitH = viewH())) resetGrow();
       wrap.removeAttribute('data-fit');
       wrap.removeAttribute('data-omit');
       // 足した欄（T-513）を高さで選び直す（描き直さずに、見せる・見せないだけを切り替える）
@@ -1401,15 +1403,20 @@
     // 1本あたり REEL_GROW_MAX まで。残りは能力一覧の欄が受け取る）。窓の高さは CSS 変数 --reel-grow（.pr-reels の style）で足す。
     // 残りの高さは、能力一覧の欄を広げない形（.pr-measure）にして、スピンの下の端から表示領域の下の端までを測る
     const reelsEl = wrap.querySelector('[data-reels]');
-    const growReels = () => {
+    let fitH = 0;
+    const resetGrow = () => {
       if (!reelsEl) return;
       reelsEl.style.removeProperty('--reel-grow');
       if (!reelsEl.getAttribute('style')) reelsEl.removeAttribute('style');
+    };
+    const growReels = () => {
+      if (!reelsEl) return;
+      resetGrow();
       if (viewH() < GROW_FROM || over()) return;
       wrap.classList.add('pr-measure');
       const last = wrap.lastElementChild;
       const pad = parseFloat(global.getComputedStyle(wrap).paddingBottom) || 0;
-      const spare = last ? viewH() - (last.getBoundingClientRect().bottom + pad) : 0;
+      const spare = last ? ui.area().bottom - (last.getBoundingClientRect().bottom + pad) : 0;
       wrap.classList.remove('pr-measure');
       const grow = Math.floor(Math.min(REEL_GROW_MAX, (spare * REEL_GROW_SHARE) / 2));
       if (grow > 0) reelsEl.style.setProperty('--reel-grow', grow + 'px');
@@ -1486,14 +1493,12 @@
     lower.style.removeProperty('--detail-h');
     if (!lower.getAttribute('style')) lower.removeAttribute('style');
     if (!panel || panel.hasAttribute('hidden') || !wrap.hasAttribute('data-detail-open')) return;
-    const doc = global.document.documentElement;
-    const viewH = Math.min(global.innerHeight, doc.clientHeight || global.innerHeight);
-    if (viewH < GROW_FROM) return;
+    if (ui.area().height < GROW_FROM) return;
     wrap.setAttribute('data-detail-form', 'stack');
     lower.style.setProperty('--detail-h', Math.ceil(panel.getBoundingClientRect().height) + 'px');
     const abs = wrap.querySelector('[data-abilities]');
     const tooTall = abs && abs.scrollHeight > abs.clientHeight + 0.5;
-    if (doc.scrollHeight > viewH + 0.5 || tooTall) {
+    if (ui.tooTall() || tooTall) {
       wrap.setAttribute('data-detail-form', 'cover');
       lower.style.removeProperty('--detail-h');
       if (!lower.getAttribute('style')) lower.removeAttribute('style');

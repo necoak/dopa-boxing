@@ -162,6 +162,10 @@
 @media (min-height: 700px) and (max-width: 340px) {
   .gr-badge { padding: 4vh 12px 3vh; }
 }
+/* 高さ 700〜727 の埋もれ（効き方の行がいちばん多い）は1画面を越えるので、札の上下の余白を詰める（T-701） */
+@media (min-height: 700px) and (max-height: 727px) {
+  .gr-is-buried .gr-badge { padding-top: 3.5vh; padding-bottom: 2.5vh; }
+}
 
 /* ---- 立場の札が出る演出（T-408。src/ui/screen-gymrank.js の announceFx）----
    演出の途中だけの見た目。演出のない .gr（data-fx がない）には、ここの規則はどれも当たらない（F3）。

@@ -787,7 +787,7 @@
     const c = shownBox(close);
     const tapMin = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap-min')) || 44;
     if (!c || c.width < tapMin - 0.5 || c.height < tapMin - 0.5) return '閉じるボタンがないか小さい';
-    if (p.top < -0.5 || p.bottom > window.innerHeight + 0.5) return '内訳が表示領域の外にはみ出しています';
+    if (p.top < ui.area().top - 0.5 || p.bottom > ui.area().bottom + 0.5) return '内訳が表示領域の外にはみ出しています';
     if (crosses(p, boost.getBoundingClientRect())) return '内訳が「伸び×」に重なっています';
     if (crosses(p, q(ctx.root, '[data-primary]').getBoundingClientRect())) return '内訳がスピンに重なっています';
     for (const n of rows) {
@@ -933,8 +933,8 @@
     if (!wrap) return 'data-step がありません';
     const level = wrap.getAttribute('data-fit');
     const doc = document.documentElement;
-    // 表示領域の高さは画面の fitToScreen と同じ測り方（innerHeight と html の clientHeight の小さいほう。T-515a・D-166 (3)）
-    const over = () => doc.scrollHeight > Math.min(window.innerHeight, doc.clientHeight || window.innerHeight) + 0.5;
+    // 画面の fitToScreen と同じ測り方（T-515a・D-166 (3)）
+    const over = ui.tooTall;
     if (!level) return ok('詰めていない（scrollHeight=' + doc.scrollHeight + '）');
     if (over()) return '詰めても収まっていません（段' + level + '）';
     const cls = ['pr-fit1', 'pr-fit2', 'pr-fit3', 'pr-fit4'].filter((c) => wrap.classList.contains(c));
@@ -1184,7 +1184,7 @@
     if (!isReady(data) || !g) return lad ? '止まったリールのあいだに道のりがあります' : ok('出さない（止まったリール）');
     if (!lad) return '道のり（data-ladder）がありません';
     const omitted = omitsOf(ctx.root).indexOf('ladder') >= 0;
-    if (window.innerHeight < 640) return seen(lad) ? '高さ ' + window.innerHeight + ' で道のりが見えています（640 以上だけ）' : ok('高さ 640 未満で出さない');
+    if (ui.area().height < 640) return seen(lad) ? '高さ ' + ui.area().height + ' で道のりが見えています（640 以上だけ）' : ok('高さ 640 未満で出さない');
     if (detailOpen(ctx.root)) return seen(lad) ? '内訳を開いているのに道のりが見えています' : ok('内訳を開いているあいだは出さない');
     if (!seen(lad)) return omitted ? ok('入りきらないので省いた（data-omit）') : '道のりが見えていないのに data-omit に ladder がありません';
     if (omitted) return '道のりが見えているのに data-omit に ladder があります';
@@ -1285,7 +1285,7 @@
       if (!cm || text(cm).indexOf(card.commentary.text.replace(/\s+/g, '')) < 0 || cm.getAttribute('data-mc-comment') !== card.commentary.key) return '解説が「' + text(cm) + '」（' + card.commentary.text + '）';
     } else if (cm) return '解説のない時に解説があります';
     const form = el.getAttribute('data-mc-form');
-    const short = Math.min(global.innerHeight, document.documentElement.clientHeight || global.innerHeight) < 600;
+    const short = ui.area().height < 600;
     const want = short || omitsOf(ctx.root).indexOf('mc-line') >= 0 ? 'line' : 'card';
     if (form !== want) return '形が ' + form + '（' + want + ' のはず）';
     if (form === 'line' && cm && seen(cm)) return '1行の形なのに解説が見えています';
@@ -1359,8 +1359,8 @@
     if (!seen(el)) return omits.indexOf('recap') >= 0 ? ok('入りきらないので省いた') : 'まとめが見えていないのに data-omit に recap がありません';
     if (omits.indexOf('recap') >= 0) return 'まとめが見えているのに data-omit に recap があります';
     const form = el.getAttribute('data-recap-form');
-    const formWant = window.innerHeight >= 640 && omits.indexOf('recap-card') < 0 ? 'card' : 'line';
-    if (form !== formWant) return '形が ' + form + '（' + formWant + ' のはず。高さ ' + window.innerHeight + '）';
+    const formWant = ui.area().height >= 640 && omits.indexOf('recap-card') < 0 ? 'card' : 'line';
+    if (form !== formWant) return '形が ' + form + '（' + formWant + ' のはず。高さ ' + ui.area().height + '）';
     if (text(q(el, '[data-recap-title]')) !== r.label) return '見出しが「' + text(q(el, '[data-recap-title]')) + '」（' + r.label + '）';
     const tot = q(el, '[data-recap-total]');
     for (const k of ['before', 'after', 'delta']) if (!tot || tot.getAttribute('data-' + k) !== String(r.total[k])) return '総合の ' + k + ' が ' + (tot && tot.getAttribute('data-' + k)) + '（' + r.total[k] + '）';
@@ -1393,10 +1393,8 @@
     if (!wrap) return 'data-step がありません';
     const omits = omitsOf(ctx.root);
     if (!omits.length) return ok('省いていない');
-    const doc = document.documentElement;
-    // 表示領域の高さは画面の fitToScreen と同じ測り方（innerHeight と html の clientHeight の小さいほう。T-517）。
-    // 中身が横にはみ出して innerHeight が大きく出ても、誤って「収まる」と読まない
-    const over = () => doc.scrollHeight > Math.min(window.innerHeight, doc.clientHeight || window.innerHeight) + 0.5;
+    // 画面の fitToScreen と同じ測り方（T-517）
+    const over = ui.tooTall;
     // 内訳を開いているあいだは、閉じた見た目で測る（画面の fitToScreen と同じ）
     const open = wrap.hasAttribute('data-detail-open');
     if (open) wrap.removeAttribute('data-detail-open');
@@ -1469,6 +1467,24 @@
   }
 
   // 1期＝1タップ（完了条件11）：足した欄（帯の4行目・ピンチの1行・スピンの上の欄）に押せるものを置かない
+  // 能力一覧の行の散り（T-701）：上下に隣り合う行（同じ列）の空きが、行の高さ（2行の低いほう）の1倍以下。縦の空きの検査は、地の色のある
+  // 欄を丸ごと塗りと数えるので、欄の中の行の散りを見つけられない
+  test('練習：能力一覧の行が散っていない（T-701）', function (ctx) {
+    let worst = { ratio: 0, text: '行が見えていない' };
+    const last = {};
+    for (const n of qa(ctx.root, '[data-abilities] .pr-ab')) {
+      if (!ui.isShown(n)) continue; // 内訳を重ねて伏せているあいだ（data-detail-form="cover"）
+      const r = n.getBoundingClientRect();
+      const up = last[Math.round(r.left)];
+      last[Math.round(r.left)] = r;
+      if (!up) continue;
+      const gap = r.top - up.bottom;
+      const row = Math.min(r.height, up.height);
+      if (gap / row > worst.ratio) worst = { ratio: gap / row, text: '行の空き ' + gap.toFixed(1) + 'px／行の高さ ' + row.toFixed(1) + 'px' };
+    }
+    return { ok: worst.ratio <= 1, detail: worst.text };
+  });
+
   test('練習：足した欄に押せるものがない（1期＝1タップ。T-513）', function (ctx) {
     const areas = qa(ctx.root, '[data-goal-row], [data-notice="danger"], [data-outlook]');
     for (const a of areas) {

@@ -142,7 +142,7 @@
     var inView = function (node, name) {
       if (!node) { bad.push(name + ' がない'); return; }
       var r = node.getBoundingClientRect();
-      if (r.top < -EPS || r.bottom > window.innerHeight + EPS || r.height <= 0) bad.push(name + ' が表示領域の外（' + Math.round(r.top) + '〜' + Math.round(r.bottom) + '）');
+      if (r.top < -EPS || r.bottom > ui.area().bottom + EPS || r.height <= 0) bad.push(name + ' が表示領域の外（' + Math.round(r.top) + '〜' + Math.round(r.bottom) + '）');
     };
     inView(q(ctx.root, '.parts-head-title'), '見出し');
     all(ctx.root, '[data-sim-count]').forEach(function (b) { inView(b, '人数のボタン ' + b.getAttribute('data-sim-count')); });

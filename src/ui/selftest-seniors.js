@@ -118,7 +118,7 @@
     const primary = q(ctx.root, '[data-primary]');
     if (!primary) return '主ボタンがありません';
     const r = primary.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > window.innerHeight + 1) return '主ボタンが表示領域の外（' + Math.round(r.top) + '〜' + Math.round(r.bottom) + '）';
+    if (r.top < 0 || r.bottom > ui.area().bottom + 1) return '主ボタンが表示領域の外（' + Math.round(r.top) + '〜' + Math.round(r.bottom) + '）';
     for (const n of qa(ctx.root, '#app *')) {
       if (primary.contains(n) || n.contains(primary) || (n.parentElement && n.parentElement.closest('.scroll'))) continue;
       const b = n.getBoundingClientRect();

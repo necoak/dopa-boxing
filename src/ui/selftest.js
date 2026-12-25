@@ -221,7 +221,7 @@
   // 縦に1画面に収まっているかを調べ、問題の一覧を返す。
   // まず html の scrollHeight を表示領域の高さと比べる。画面の入れ物が高さを表示領域に合わせて
   // 中身を切る作り（overflow:hidden）だと、それだけでははみ出しが見えないので、
-  // #app の中の要素の上端・下端も、#app の枠（と表示領域）と比べる。
+  // #app の中の要素の上端・下端も、#app の枠（と、表示領域から安全領域を除いた使える範囲。ui.area。T-701）と比べる。
   // .scroll（中だけが動く箱）と [data-allow-overflow] の中の要素は比べない（箱そのものは比べる）
   ui.fitProblems = function (root) {
     var bad = [];
@@ -232,8 +232,8 @@
     if (!root) return bad;
     var box = root.getBoundingClientRect();
     var style = getComputedStyle(root);
-    var top = Math.max(0, box.top + (parseFloat(style.borderTopWidth) || 0)) - EPSILON_PX;
-    var bottom = Math.min(window.innerHeight, box.bottom - (parseFloat(style.borderBottomWidth) || 0)) + EPSILON_PX;
+    var top = Math.max(ui.area().top, box.top + (parseFloat(style.borderTopWidth) || 0)) - EPSILON_PX;
+    var bottom = Math.min(ui.area().bottom, box.bottom - (parseFloat(style.borderBottomWidth) || 0)) + EPSILON_PX;
     var nodes = root.querySelectorAll('*');
     for (var i = 0; i < nodes.length; i++) {
       var node = nodes[i];
@@ -252,7 +252,19 @@
     var vh = window.innerHeight;
     var detail = 'scrollHeight=' + sh + ' innerHeight=' + vh;
     if (ctx.root && ctx.root.querySelector('[data-allow-scroll]')) return { ok: true, detail: detail + '（スクロール許可の画面）' };
-    return listResult(ui.fitProblems(ctx.root), detail + '、要素はすべて #app の枠の中');
+    // 安全領域（T-701）：画面のいちばん上の部品が上の安全領域より下、主ボタンの下の端が下の安全領域より上、#app が表示領域より高くない
+    var a = ui.area();
+    var bad = ui.fitProblems(ctx.root);
+    var tall = ctx.root.getBoundingClientRect().height;
+    if (tall > a.view + EPSILON_PX) bad.unshift('#app の高さ ' + Math.round(tall) + ' > 表示領域 ' + a.view);
+    for (var n of ctx.root.querySelectorAll('#app > * > *')) {
+      var r = n.getBoundingClientRect();
+      if (isVisible(n) && r.top < a.top - EPSILON_PX) bad.unshift(describe(n) + ' の上の端 ' + Math.round(r.top) + ' が上の安全領域（' + a.top + '）にかかっています');
+    }
+    var p = ctx.root.querySelector('[data-primary]');
+    var low = p ? p.getBoundingClientRect().bottom : 0;
+    if (low > a.bottom + EPSILON_PX) bad.unshift('主ボタンの下の端 ' + Math.round(low) + ' が下の安全領域（' + a.bottom + ' から下）にかかっています');
+    return listResult(bad, detail + '、要素はすべて #app の枠の中、使える範囲 ' + a.top + '〜' + a.bottom);
   });
 
   ui.registerSelfTest('はみ出しなし', function (ctx) {
@@ -821,8 +833,8 @@
   // （T-516b。あとで足す画面も既定で検査される）。外す画面（上限を決めない。合格として「対象外」）は VGAP_SKIP の5つだけ：
   // 中が縦に動く result・book・howto・sim と、ロゴの title（D-140 (5)）。満たせない画面は上限を緩めずに報告する。
   //
-  // 測り方（ui.verticalGaps）：#app の中の見えている要素のうち、描かれているものの縦の範囲を集め、表示領域の上端（0）から
-  // 下端（innerHeight）までのうち、どれにも覆われていない帯を空きとして数える（上端の上・下端の下の空きも数える）。描かれているもの：
+  // 測り方（ui.verticalGaps）：#app の中の見えている要素のうち、描かれているものの縦の範囲を集め、表示領域の上端から
+  // 下端（どちらも安全領域を除く。ui.area）までのうち、どれにも覆われていない帯を空きとして数える（上端の上・下端の下の空きも数える）。描かれているもの：
   //   - 自分の文字（空白でない文字の子）を持つ要素、svg・img・canvas・input・button などの置き換えの要素 → 要素の箱
   //   - 地の色か地の絵（background-color が透明でない・background-image がある）を持つ要素 → 要素の箱
   //   - 枠の線：左右どちらかの線があれば箱の高さ全部、上の線・下の線はその線の太さだけ
@@ -894,7 +906,7 @@
 
   // 描かれているものの縦の範囲を集めて、空きの帯の一覧（大きい順）を返す。{ gaps: [{ top, bottom, size }], height, spans }
   ui.verticalGaps = function (root) {
-    var height = window.innerHeight;
+    var area = ui.area();
     var spans = [];
     var nodes = root ? root.querySelectorAll('*') : [];
     for (var i = 0; i < nodes.length; i++) {
@@ -918,17 +930,17 @@
     }
     spans.sort(function (a, b) { return a[0] - b[0]; });
     var gaps = [];
-    var at = 0;
+    var at = area.top;
     for (var j = 0; j < spans.length; j++) {
-      var top = Math.max(0, spans[j][0]);
-      var bottom = Math.min(height, spans[j][1]);
+      var top = Math.max(area.top, spans[j][0]);
+      var bottom = Math.min(area.bottom, spans[j][1]);
       if (bottom <= top) continue;
       if (top > at) gaps.push({ top: at, bottom: top, size: top - at });
       if (bottom > at) at = bottom;
     }
-    if (height > at) gaps.push({ top: at, bottom: height, size: height - at });
+    if (area.bottom > at) gaps.push({ top: at, bottom: area.bottom, size: area.bottom - at });
     gaps.sort(function (a, b) { return b.size - a.size; });
-    return { gaps: gaps, height: height, spans: spans.length };
+    return { gaps: gaps, height: area.height, spans: spans.length };
   };
 
   // 表を読む口（画面の自己テストや e2e が上限を引けるように。値を2か所に書かない）
@@ -944,8 +956,8 @@
 
   ui.registerSelfTest('縦の空きが上限以下（高さ700以上。D-138 (e)）', function (ctx) {
     var limit = ui.verticalGapLimit(ctx.screen);
-    var height = window.innerHeight;
     var g = ui.verticalGaps(ctx.root);
+    var height = g.height;
     var big = g.gaps[0] || { top: 0, bottom: 0, size: 0 };
     var ratio = height > 0 ? big.size / height : 0;
     var where = 'いちばん大きい空き ' + Math.round(big.size) + 'px（' + (ratio * 100).toFixed(1) + '%。縦位置 ' + Math.round(big.top) + '〜' + Math.round(big.bottom) + '）';

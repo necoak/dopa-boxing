@@ -88,7 +88,7 @@
   // 次に断ると）が地の色を持つ（練習の帯の赤と同じ系統）。それより低い画面では地の色がない（見た目を変えない）。
   // 「断っても ジムは離れない」は強調しない
   test('引退勧告：高さ700以上だけ、勧める理由と断ったときの影響をピンチの見た目に（T-515b）', function (ctx) {
-    const tall = window.innerHeight >= ui.verticalGapFrom;
+    const tall = ui.area().height >= ui.verticalGapFrom;
     const painted = (node) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(node).backgroundColor);
     const rows = Array.from(qa(ctx.root, '[data-reason]'));
     for (const key of ['data-refusals', 'data-trust-rate', 'data-leaves="yes"', 'data-leaves="no"']) {
@@ -101,7 +101,7 @@
     if (!rows.length) return '理由と影響の行がありません';
     for (const row of rows) {
       const want = tall && !q(row, '[data-leaves="no"]');
-      if (painted(row) !== want) return text(row).slice(0, 12) + ' の地の色が' + (want ? 'ありません' : 'あります') + '（高さ ' + window.innerHeight + '）';
+      if (painted(row) !== want) return text(row).slice(0, 12) + ' の地の色が' + (want ? 'ありません' : 'あります') + '（高さ ' + ui.area().height + '）';
     }
     return ok(tall ? '強調 ' + rows.length + '行' : '高さ 700 未満で強調しない');
   });

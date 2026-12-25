@@ -329,10 +329,10 @@
     if (text(primary[0]) !== 'タイトルへ戻る' || primary[0].getAttribute('data-action') !== 'title') return '主ボタンが「' + text(primary[0]) + '」';
     if (primary[0].closest('.scroll')) return '主ボタンが動く箱の中にあります';
     const r = primary[0].getBoundingClientRect();
-    if (r.bottom > window.innerHeight + 1) return '主ボタンが画面の下にはみ出しています（' + Math.round(r.bottom) + ' > ' + window.innerHeight + '）';
+    if (r.bottom > ui.area().bottom + 1) return '主ボタンが画面の下にはみ出しています（' + Math.round(r.bottom) + ' > ' + ui.area().bottom + '）';
     const list = q(ctx.root, '.bk-list');
     if (list && list.getBoundingClientRect().bottom > r.top + 1) return 'カードの一覧が主ボタンに重なっています';
-    return ok('下端 ' + Math.round(r.bottom) + '／' + window.innerHeight);
+    return ok('下端 ' + Math.round(r.bottom) + '／' + ui.area().bottom);
   });
 
   // 自己テストのページ（?selftest）は本物の保存を読み書きしない（D-089。Dopa.ui.storage.kind が 'local' でない）

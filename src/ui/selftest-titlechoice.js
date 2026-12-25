@@ -43,8 +43,8 @@
     const word = q(ctx.root, '[data-danger-label]');
     if (!hard) return box && box.hasAttribute('data-danger') || word ? 'view.danger に defenseHard がないのにピンチの印があります' : ok('defenseHard なし');
     if (!box || box.getAttribute('data-danger') !== 'defenseHard' || !word || text(word) !== hard.label) return '次の防衛戦の箱にピンチの印か言葉がありません';
-    const tall = window.innerHeight >= ui.verticalGapFrom;
-    if (ui.isShown(word) !== tall) return '高さ ' + window.innerHeight + ' でピンチの言葉が' + (tall ? '見えていません' : '見えています');
+    const tall = ui.area().height >= ui.verticalGapFrom;
+    if (ui.isShown(word) !== tall) return '高さ ' + ui.area().height + ' でピンチの言葉が' + (tall ? '見えていません' : '見えています');
     return ok(hard.label);
   });
 

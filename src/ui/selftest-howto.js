@@ -332,7 +332,7 @@
     const list = q(root, '.hw-list.scroll');
     if (!list) return '中で動く一覧（.hw-list.scroll）がありません';
     const r = p.getBoundingClientRect();
-    if (r.bottom > window.innerHeight + 1 || r.top < list.getBoundingClientRect().bottom - 1) return '主ボタンが一覧の下に見えていません（' + Math.round(r.top) + '〜' + Math.round(r.bottom) + '）';
+    if (r.bottom > ui.area().bottom + 1 || r.top < list.getBoundingClientRect().bottom - 1) return '主ボタンが一覧の下に見えていません（' + Math.round(r.top) + '〜' + Math.round(r.bottom) + '）';
     if (getComputedStyle(list).overflowY === 'visible') return '一覧が中で動きません（overflow-y: visible）';
     return ok('一覧の高さ ' + Math.round(list.getBoundingClientRect().height) + 'px・中身 ' + list.scrollHeight + 'px');
   });
