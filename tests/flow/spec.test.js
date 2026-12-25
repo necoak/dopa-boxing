@@ -857,3 +857,59 @@ test('view.abilities の delta は前の期からの差（docs/api.md 7節）', 
   assert.ok(diffs.some((d) => d !== 0), '前提：能力が動いた');
   assert.deepStrictEqual(after.abilities.map((a) => a.delta), diffs);
 });
+
+// ---------------------------------------------------------------------------
+// D-003・D-015・D-182 (1)・D-184 (1)：勇退は、王座を一度でも獲った かつ（28歳以上 または 通算の防衛3回以上）。
+// 自分で引退を決めた形（勇退・自分でやめた・引退勧告を受けた）では、この条件と「勇退」が必ず一致する。
+// いま王座を持っているかは関係ない（T-522。M5 の回47d の qa が足した。宿題の表の「qa（回47d）」の行）
+// ---------------------------------------------------------------------------
+
+test('引退の形が勇退・自分でやめた・引退勧告を受けたのどれかなら、勇退であることと「最高位が王座 かつ（28歳以上 または 防衛3回以上）」が一致する。王座を失った元王者も同じ。3回目に断ったときはジムを離れたのまま（D-003・D-015・D-016）', () => {
+  const titled = (s) => ['domestic', 'pacific', 'world'].indexOf(s.career.bestTitle) >= 0;
+  const meets = (s) => titled(s) && (ageOf(s.term) >= 28 || s.career.defenses >= 3);
+  const seen = {};
+  for (const mode of ['normal', 'veryEasy']) {
+    for (let seed = 1; seed <= 300; seed += 1) {
+      // 操作の選び方はエンジンの乱数と別の数で決める（同じシードなら毎回同じ通しになる）
+      let n = seed * 7919 + (mode === 'normal' ? 0 : 1);
+      const roll = (k) => {
+        n = (n * 48271) % 2147483647;
+        return n % k;
+      };
+      const yesOf = seed % 3; // 0：いつも受ける、1：いつも断る、2：半分
+      drive(Dopa, {
+        seed,
+        mode,
+        decide: (s, acts) => {
+          if (s.phase === 'term' && acts.some((a) => a.type === 'quit') && roll(12) === 0) return { type: 'quit' };
+          if (s.phase === 'advice') return { type: 'answer', yes: yesOf === 0 || (yesOf === 2 && roll(2) === 0) };
+          if (s.phase === 'titleChoice' && roll(6) === 0 && acts.some((a) => a.choice === 'retire')) return { type: 'titleAction', choice: 'retire' };
+          return null;
+        },
+        onStep: (before, action, out) => {
+          const ending = out.state.ending;
+          if (before.ending || !ending) return;
+          const where = ` （${mode} seed=${seed} ${action.type} → ${ending}）`;
+          const who = !before.career ? 'none' : before.career.title ? 'champion' : titled(before) ? 'exChampion' : 'never';
+          if (ending === 'gymLeft') {
+            if (who === 'exChampion' && meets(before)) seen.gymLeftMet = (seen.gymLeftMet || 0) + 1;
+            return;
+          }
+          if (['honorable', 'quit', 'advised'].indexOf(ending) < 0) return;
+          assert.strictEqual(ending === 'honorable', meets(before), '勇退の条件と引退の形が合わない' + where);
+          const key = `${action.type}/${who}/${meets(before) ? 'met' : 'unmet'}`;
+          seen[key] = (seen[key] || 0) + 1;
+          if (ending === 'honorable') {
+            const rec = savedRecordOf(Dopa, out.state);
+            assert.ok(rec && rec.ending === 'honorable', '勇退が勇退として保存されない' + where);
+            assert.ok(out.state.result.titles.some((t) => t.label === '勇退'), '称号「勇退」が出ない' + where);
+          }
+        },
+      });
+    }
+  }
+  // 確かめたい場面が、通しの中に実際に出ている（出ていなければ、上の一致は何も見ていない）
+  for (const key of ['quit/exChampion/met', 'quit/exChampion/unmet', 'quit/champion/met', 'quit/champion/unmet', 'quit/never/unmet', 'answer/exChampion/met', 'answer/exChampion/unmet', 'answer/never/unmet', 'titleAction/champion/met', 'gymLeftMet']) {
+    assert.ok(seen[key] > 0, '場面が出ていない: ' + key + ' ' + JSON.stringify(seen));
+  }
+});
