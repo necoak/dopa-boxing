@@ -18,7 +18,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { engineFiles, ROOT } = require('../helpers/engine.js');
 
-const UI_FILES = ['storage.js', 'game.js', 'presets.js'].map((n) => path.join(ROOT, 'src', 'ui', n));
+const UI_FILES = ['timing.js', 'storage.js', 'game.js', 'presets.js'].map((n) => path.join(ROOT, 'src', 'ui', n));
 
 // エンジンと保存の読み書き・進行・見本の仕組みを1つのコンテキストに読み込む。
 // extra はサンドボックスに足すもの（localStorage の取り出しを試すとき）。console.error が呼ばれたら errors に溜める

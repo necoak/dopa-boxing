@@ -15,6 +15,13 @@
 //   Dopa.ui.timing.reduced()         動きを減らす設定（prefers-reduced-motion: reduce）か。node では false
 //   Dopa.ui.timing.table()           表の値そのもの { 場面: { normal, reduced } }（倍率をかけない。reduced がない場面は null。T-401）
 //   Dopa.ui.timing.reelBeats()       場面 reels の中の拍の重み { plain, huge }（1本が止まるまでの拍の数。T-401）
+//   Dopa.ui.timing.guard(name, opts)  連打の守り（T-702。D-188 (2)）。呼んだ時から数え始め、守りが明けたかを返す関数を返す
+//                                    （明けるまで偽、明けたら真）。長さは下の GUARDS。opts が { hold: true } なら HOLD_RATE をかける。
+//                                    倍率は 1 までしかかけない（待ち時間を延ばすテストで、押せない時間まで延ばさない。0 なら守りなし）。
+//                                    動きを減らす設定でも短くしない（決着の字を読む時間なので）
+//     verdict : 決着の守り。試合の決着（勝敗の字）が出てから、主ボタンで先へ進めるようになるまで
+//     enter   : 入れ替わりの守り。別の画面から替わってから、練習・試合の主ボタンを受け付けるまで
+//     守りのあいだのタップは捨てる（あとで勝手に進まない）。何も押さないときの時間は、守りで変わらない
 //
 // 場面
 //   gymrank  : 序列の発表を出してから、次の局面へ進むまで（docs/backlog.md M2 の PM が決めたこと8。押せばすぐ進む）
@@ -130,6 +137,9 @@
   // T-610 で、対戦カードの段 card と必殺技のカットイン skill を足した（同じ試合の道の演出なので、押しっぱなしでは半分）
   const HOLD_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'belt', 'defended', 'stakes', 'card', 'skill'];
 
+  // 連打の守り（ミリ秒。T-702。上の guard）
+  const GUARDS = { verdict: 800, enter: 250 };
+
   // 場面 reels の中の拍の重み（1本が止まるまでの拍の数。見せ方の比で、ゲームの数値ではない）。
   // plain：特大より下の役、huge：特大以上（config.reel.hugeTierFrom 以上）の役。特大以上は1拍溜めてから止める
   const REEL_BEATS = {
@@ -168,6 +178,13 @@
     };
   }
 
+  // 時計は performance.now（端末の時刻合わせで動かない）
+  function guard(name, opts) {
+    const clock = global.performance || Date;
+    const until = clock.now() + GUARDS[name] * Math.min(factor, 1) * (opts && opts.hold ? HOLD_RATE : 1);
+    return () => clock.now() >= until;
+  }
+
   function setScale(k) {
     const n = Number(k);
     if (!(n >= 0) || !isFinite(n)) throw new Error('timing: 倍率は0以上の数にしてください: ' + k);
@@ -185,6 +202,7 @@
   ui.timing = {
     wait: wait,
     after: after,
+    guard: guard,
     setScale: setScale,
     scale: () => factor,
     names: () => Object.keys(WAITS),

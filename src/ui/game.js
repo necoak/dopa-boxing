@@ -67,6 +67,9 @@
 //                                   holding() のときだけ真。押し始め（pointerdown）で回した期は、指を押したままでも偽（元の長さ）
 //   Dopa.ui.game.grip(ev, node, on) 練習の「スピン」の押し始め（pointerdown）で呼ぶ（T-404）。この押しの click を飲む印を立て、
 //                                   on が真なら押しっぱなしを始める（node はその「スピン」。指が離れたかを node と window で見る）
+//   Dopa.ui.game.entering()         入れ替わりの守りのあいだか（T-702。D-188 (2)）。別の画面から替わって描いてから timing の守り enter の
+//                                   あいだ真。練習・試合の主ボタンは、真のあいだに押されたタップを捨てる（ボタンの見た目は変えない）。
+//                                   同じ画面の描き直し（スピンの前 ⇔ 止まったリール）では数え直さない
 //   Dopa.ui.game.memo(name)         画面だけが持つ入力の控え（name ごとの素のオブジェクト。T-204）。
 //                                   エンジンの状態に入らない入力（選手作成の入力欄の名前・スタイルなど）を、「戻る」で
 //                                   戻ってきたときに出し直すために使う。begin と toTitle で空に戻る（新しいゲームは空から）
@@ -194,6 +197,9 @@
   let hold = null;
   // grip を呼んだ押しの click を飲むか（次の pointerdown・keydown で下ろす）
   let swallow = false;
+  // 入れ替わりの守り（T-702。明けたかを返す関数。まだ画面を移していなければ null）と、進行が最後に描いた画面
+  let entered = null;
+  let shown = null;
 
   function engine() {
     return Dopa.engine;
@@ -280,6 +286,9 @@
     const root = doc.getElementById('app');
     clearMarks(root);
     ui.show(name, data, null);
+    // 描き終えてから数える（描くのに時間がかかっても、見えてからの長さを守る）
+    if (shown !== name) entered = ui.timing.guard('enter', { hold: holding() });
+    shown = name;
     haltIfStop(name, root);
     return data;
   }
@@ -332,6 +341,10 @@
 
   function holding() {
     return !!hold && !hold.halted;
+  }
+
+  function entering() {
+    return !!entered && !entered();
   }
 
   // 止まったリールの長さに HOLD_RATE をかけるか（D-118）：続けて回した期（draft.auto）で、いま押しっぱなしのときだけ
@@ -703,6 +716,7 @@
     memo: memo,
     holding: holding,
     reelHold: reelHold,
+    entering: entering,
     grip: grip,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

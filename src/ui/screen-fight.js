@@ -33,7 +33,10 @@
 //     （同じ状態とイベント。src/ui/screen-practice.js の afterStop）
 //   - アマの大会・ふつうの試合・防衛戦：結果を見せたら、タップなしで game.proceed(data) で本来の局面の画面へ進む（局面 term なら
 //     次の期の practice、止まる局面ならその画面）。待ち時間は Dopa.ui.timing の 'fight'（動きを減らす設定のときは短い）。
-//     見せている途中に「次へ」を押すと、待たずにすぐ進む（1回だけ。二重に進まない）。.fi の data-auto
+//     見せている途中に「次へ」を押すと、待たずに進む（1回だけ。二重に進まない）。.fi の data-auto
+//   - 連打の守り（T-702。D-188 (2)。長さは Dopa.ui.timing の guard）：決着の前の段（card・stakes・rounds・skill）で押すと、次の画面へは
+//     進まず、決着まで早送りする。決着が出てから守り verdict のあいだと、この画面に替わってから守り enter のあいだのタップは捨てる。
+//     決着が出たあとの段（ko・defended）は、守り verdict が明けていれば押すとすぐ次へ。タップなしで進む時間は変わらない
 //   - 王座に挑む試合（国内・環太平洋・世界の王座戦。fightStarted.kind が config.career.titles の fight のどれか）：結果を出したところで
 //     止まり、「次へ」（主ボタン）で進む（docs/backlog.md M2 の PM が決めたこと8）。.fi の data-stop
 //   - 試合のあとにドクターストップになった期（Dopa.ui.game.doctorStop(data.events)）は、本来の局面（result）の前に
@@ -49,11 +52,11 @@
 //   - 長さは Dopa.ui.timing の場面 round（1行の間隔）・ko（画面と CSS に長さの数を書かない。CSS には JS から CSS 変数で渡す）。
 //     動きを減らす設定では長さが 0 なので演出を出さず、結果まで出そろった見た目をすぐ描く（setScale(0) も同じ）
 //   - 自動で進む待ち時間 fight は、演出が終わってから数える（data-auto は最初から立つ。D-106 (2)）。演出の途中で押すと、
-//     王座に挑む試合以外はすぐ次へ（1回だけ）、王座に挑む試合は演出を終えた見た目にするだけ（次の1回で進む。F6）
+//     王座に挑む試合以外は決着まで早送り（T-702）、王座に挑む試合は演出を終えた見た目にするだけ（次の1回で進む。F6）
 //   - KO勝ちの光は、config.fight.results の fightResult.result の行の ko が真で outcome が win のときだけ（E34。KO勝ち・TKO勝ち）
 //   - 見本は draft.fx（{ stage, step }）で、その段で止まった見た目を描く（時間で動かない。K3）。data-fx は立ったまま
 //   - 上の帯は、段 rounds のあいだだけ試合前の値（fightResult.beforeFight。E35）で描き、data-band-before を立てる。決着を出す時
-//     （段 ko へ移る時・演出が終わる時）と、演出の途中で押した時（止まる画面は演出を終えた見た目に、ほかは進む前に）に view で
+//     （段 ko へ移る時・演出が終わる時）と、演出の途中で押した時（止まる画面は演出を終えた見た目に、ほかは決着まで早送り）に view で
 //     描き直して外す。動きを減らす設定・setScale(0) は段 rounds がないので立たない。見本 fight:rounds は立ったまま（T-422。D-109）
 //   - アマの大会には演出を付けない（M4 では今のまま）。振動と音は T-403（下の【音と振動】）
 //
@@ -66,7 +69,7 @@
 //     ほかの要素の位置を変えない）。上の帯（試合後の値）と主ボタンは重ねの上に見える。段が終わったら取り除き、演出のない
 //     描き方と同じ DOM に戻す（F3）。ベルトの絵は SVG（HTML の解析で名前空間に入れる。名前空間の URL を書かない）
 //   - 王座戦は止まる画面なので、場面の途中で押すと演出を終えた見た目にするだけ（次の1回で進む）。防衛戦は自動で進む画面なので、
-//     押すとすぐ次へ（1回だけ）。待ち時間 fight は段 defended が終わってから数える（王座戦は自動で進まない）
+//     押すと次へ（1回だけ。決着の守りのあいだは進まない。T-702）。待ち時間 fight は段 defended が終わってから数える（王座戦は自動で進まない）
 //   - 帯は、決着を出す前の段（rounds）だけ試合前の値。決着のあとの段 ko・belt・defended は試合後の値（完了条件8。D-109・D-110）
 //
 // 【音と振動】（M4 の T-403。docs/api.md 9節「効果音と振動」。鳴らすかは Dopa.ui.sound が決める。見本では鳴らさない）
@@ -591,6 +594,9 @@
     const cutins = x.cutins || {};
     let timers = [];
     let running = false;
+    // 演出の予定 [始めからのミリ秒, すること] と、決着が出る時（T-702。skip が読む）
+    let plan = [];
+    let verdictAt = 0;
     let cutNode = null;
 
     const mark = (node, name, on, value) => {
@@ -685,19 +691,9 @@
       // style 属性の文字で渡す（演出が終わった DOM を、演出のない描き方と同じにするため。practice の reelFx と同じ）
       const lengths = [roundMs, koMs, scene && scene.stage === 'belt' ? sceneMs : 0, scene && scene.stage === 'defended' ? sceneMs : 0, aheadMs, cardMs, skillMs];
       wrap.setAttribute('style', FX_VARS.map((name, i) => name + ': ' + lengths[i] + 'ms').join('; '));
-      const at = (ms, fn) => {
-        timers.push(
-          global.setTimeout(() => {
-            if (!running || !wrap.isConnected) return;
-            fn();
-          }, ms)
-        );
-      };
-      // t の時（0 ならいま）に fn を呼ぶ
-      const when = (ms, fn) => {
-        if (ms > 0) at(ms, fn);
-        else fn();
-      };
+      // t の時に fn を呼ぶ（予定に足す。最後に run でまとめて動かす）
+      plan = [];
+      const when = (ms, fn) => plan.push([ms, fn]);
       let t = 0;
       // 予告の段（T-514）か対戦カードの段（T-610）：段 rounds の前
       if (aheadMs > 0) {
@@ -723,6 +719,7 @@
         }
       }
       // 決着が出る時（段 rounds が終わる時。続く段 ko・belt・defended か、演出の終わり）
+      verdictAt = t;
       when(t, () => say('result'));
       if (koMs > 0) {
         when(t, () => {
@@ -739,14 +736,33 @@
         });
         t += sceneMs;
       }
-      at(t, () => {
+      when(t, () => {
         finish();
         done();
       });
+      run(0);
       return true;
     }
 
-    return { show: show, play: play, finish: finish, stop: stop, running: () => running };
+    // 予定のうち from の時から先を、いま始める（from の時のものは、その場で）
+    function run(from) {
+      for (const [ms, fn] of plan) {
+        const step = () => {
+          if (running && wrap.isConnected) fn();
+        };
+        if (ms > from) timers.push(global.setTimeout(step, ms - from));
+        else if (ms === from) step();
+      }
+    }
+
+    // 決着まで早送りする（T-702）：まだ出ていない段を飛ばし、決着から先（音・KO の光・場面・待ち時間）は、早送りしない回と同じに動かす
+    function skip() {
+      stop();
+      running = true;
+      run(verdictAt);
+    }
+
+    return { show: show, play: play, skip: skip, finish: finish, stop: stop, running: () => running };
   }
 
   // KO勝ちか（KO勝ちの光を出すか）：config.fight.results の fightResult.result の行の ko が真で、outcome が win（E34）。
@@ -1086,16 +1102,27 @@
       if (game.doctorStop(data.events)) game.proceed(data, { screen: 'injury' });
       else game.proceed(data);
     }
-    // 演出の途中で押したとき（F6）：王座に挑む試合（止まる画面）は演出を終えた見た目にするだけで、画面は移らない（次の1回で進む）。
-    // ほかの試合は、すぐ次へ進む（1回だけ）
+    // 決着の守り（T-702。D-188 (2)）：決着（勝敗の字）が出た時から数え始める。決着が出る前（と、進行が描いていない見本）は null
+    // 押しっぱなしでは短い（HOLD_RATE）。王座に挑む試合は押しっぱなしが止まるので、いつも元の長さ
+    let verdict = null;
+    const onVerdict = () => {
+      verdict = verdict || ui.timing.guard('verdict', { hold: !stop && game.holding() });
+    };
+    // 主ボタン：入れ替わりの守りと決着の守りのあいだのタップは捨てる。演出の途中で押したとき（F6）、王座に挑む試合（止まる画面）は
+    // 演出を終えた見た目にするだけで、画面は移らない（次の1回で進む）。ほかの試合は、決着の前なら決着まで早送りする（T-702）
     primary.addEventListener('click', () => {
-      if (stop && fx && fx.running()) {
-        fx.finish();
-        // 止まる画面で演出を終えたときは、まだ鳴らしていない締めくくりの音と振動を1回（T-403）
-        cues.settle();
-        return;
+      if (game.entering()) return;
+      if (fx && fx.running()) {
+        if (stop) {
+          fx.finish();
+          // 止まる画面で演出を終えたときは、まだ鳴らしていない締めくくりの音と振動を1回（T-403）
+          cues.settle();
+          onVerdict();
+          return;
+        }
+        if (!verdict) return fx.skip();
       }
-      go();
+      if (!verdict || verdict()) go();
     });
     root.appendChild(wrap);
     // 1画面に収める測りは、出そろった見た目で行う（T-610：見本の段も、本物の演出と同じ省き方・詰め方で描く）
@@ -1110,11 +1137,18 @@
         if (stop || done || !wrap.isConnected) return;
         cancel = ui.timing.after('fight', go, { hold: game.holding() });
       };
+      const cue = (what, step) => {
+        if (what === 'result') onVerdict();
+        cues.cue(what, step);
+      };
       const trigger = eventOf(data.events, 'fightRound') || eventOf(data.events, 'fightResult');
-      const played = !fxDraft && !!trigger && fx && fx.play(startWait, cues.cue);
+      const played = !fxDraft && !!trigger && fx && fx.play(startWait, cue);
       // 音と振動（T-403）：演出のない描き方（動きを減らす設定・setScale(0)・アマの大会）は、描いたときに締めくくりの1回
       if (!played && !fxDraft && trigger) cues.settle();
-      if (!played) startWait();
+      if (!played) {
+        onVerdict();
+        startWait();
+      }
     }
   }
 

@@ -1664,17 +1664,23 @@
       if (!res.ok) done = false;
     }
 
-    if (stopped) primary.addEventListener('click', afterStop);
+    // 連打の守り（T-702）：別の画面から替わってすぐ（game.entering()）のタップは捨てる。タップなしで進むときと、押しっぱなしで
+    // 続けて回すときには効かない。押し始めを捨てたら、その押しの click も飲む（守りが明けたあとに離しても回らない）
+    const onTap = (fn) => () => {
+      if (!game.entering()) fn();
+    };
+    if (stopped) primary.addEventListener('click', onTap(afterStop));
     else {
       // 押した瞬間に回す（T-404）：押し始め（pointerdown。マウスは左ボタンだけ）で回す。この押しのあとの click は進行が飲む
       // （game.grip。二重に回らない）。進行が描いた練習なら、押しっぱなしを始める。click はキーボードとプログラムの押し方のため
       primary.addEventListener('pointerdown', (ev) => {
         if (ev && ev.pointerType === 'mouse' && ev.button !== 0) return;
         if (done || !action || !wrap.isConnected) return;
-        game.grip(ev, primary, game.live(data));
-        spinNow(false);
+        const early = game.entering();
+        game.grip(ev, primary, !early && game.live(data));
+        if (!early) spinNow(false);
       });
-      primary.addEventListener('click', () => spinNow(false));
+      primary.addEventListener('click', onTap(() => spinNow(false)));
     }
     root.appendChild(wrap);
     refit = fitToScreen(wrap);

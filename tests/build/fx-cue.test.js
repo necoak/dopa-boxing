@@ -18,7 +18,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { engineFiles, ROOT } = require('../helpers/engine.js');
 
-const UI_FILES = ['storage.js', 'sound.js', 'game.js', 'presets.js'].map((n) => path.join(ROOT, 'src', 'ui', n));
+const UI_FILES = ['timing.js', 'storage.js', 'sound.js', 'game.js', 'presets.js'].map((n) => path.join(ROOT, 'src', 'ui', n));
 
 // 描いた画面ごとに、gymrank と milestone では画面と同じく cued を1回読む（読んだ結果を shown に残す）
 function load() {
