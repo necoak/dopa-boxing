@@ -80,7 +80,8 @@
 //     （局面が何であっても）まず practice の「止まったリール」（data-step="stopped"）で描く
 //   - 止まったリールを見せたら、タップなしで game.proceed(data) で本来の局面の画面へ進む（局面 term なら次の期の practice。
 //     止まる局面ならその画面）。待ち時間は Dopa.ui.timing の 'practice'（src/ui/timing.js。
-//     動きを減らす設定のときは短い）。見せている途中に「スピン」を押すと、待たずにすぐ進む（スピンはかけない。二重に進まない）
+//     動きを減らす設定のときは短い）。止まり終えてから守り halt（T-720）が明けたあとに
+//     「スピン」を押すと、待たずにすぐ進む（スピンはかけない。二重に進まない）
 //   - 自動で進むのは、進行が画面を移して描いたとき（Dopa.ui.game.live(data)）だけ。?screen= で直接開いた見本は止まったまま（K3）
 //   - 試合のある期（その期のイベントに fightStarted がある。T-211）は、止まったリールのあと、本来の局面の画面の前に
 //     game.proceed(data, { screen: 'fight' }) で試合の画面（fight）を挟む。fight から先（次の期の practice か止まる画面）は
@@ -117,7 +118,8 @@
 //     特大以上のリールは、止まる前の溜めの拍に data-tease（予告の光）、止まったあとは段 reels が終わるまで data-stop のまま光る
 //   - 回っているリールは data-spin（計測・伸び・印・役の格を出さない）。そのリールの能力の差の欄は止まるまで伏せる
 //     （能力一覧の行の data-fx-pending。高さと位置は変えない）
-//   - 演出の途中で「スピン」を押すと、すぐ次へ進む（1回だけ）。「伸び×」で内訳を開くと、演出を終えた見た目にして、
+//   - 演出の途中で「スピン」を押すと、リールを止め切るだけで進まない（T-720。D-195 (3)）。止まり終えてから（自然に止まった時も）
+//     Dopa.ui.timing の守り halt のあいだのタップは捨てる。「伸び×」で内訳を開くと、演出を終えた見た目にして、
 //     タップなしで進むのをやめる。自動で進む待ち時間 practice は、演出が終わってから数える（data-auto は最初から立つ）
 //   - 動きを減らす設定では、演出の場面の長さが 0（timing）なので演出を出さず、止まり終えた見た目をすぐ描く（setScale(0) も同じ）
 //   - 見本は draft.fx（{ stage, step }）で、その段で止まった見た目を描く（時間で動かない。K3）。data-fx は立ったまま
@@ -127,7 +129,7 @@
 //   - 「スピン」を押したとき spin。進行が描いた止まったリールの演出で、ゾーンに入る光のとき zone、リールが1本止まるたびに
 //     止まり方の格の音（plain：reel、big：reelBig、huge：reelHuge、super：reelSuper）
 //   - 演出のない描き方（動きを減らす設定・setScale(0)）は、描いたときに1回だけ、いちばん格の大きい止まり方の音
-//     （ゾーンに入った期は先に zone）。演出の途中で押して先へ進んだときは、残りの音を鳴らさない
+//     （ゾーンに入った期は先に zone）。演出の途中で押して止め切ったときは、まだ鳴らしていない停止の音のうち、いちばん大きい格の1回だけ（T-720）
 //
 // 言葉と数は view・イベント・config から取る（D-059。画面に言葉の表を持たない）。確率・倍率・合計を計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }（draft.stopped があれば止まったリールを見せているところ、
@@ -1562,6 +1564,8 @@
 
     let done = false;
     let cancel = null;
+    // 止め切ってからの守り（T-720。明けたかを返す関数）。リールが回っているあいだと、進行が描いていない見本は null
+    let calm = null;
     // 1画面に収める測り直し（T-513：内訳を閉じたとき、スピンの上の欄が戻るので測り直す）
     let refit = null;
 
@@ -1584,7 +1588,11 @@
         if (open) wrap.setAttribute('data-detail-open', '');
         else wrap.removeAttribute('data-detail-open');
         if (refit) refit();
-        if (open && fx && fx.running()) fx.finish();
+        if (open && fx && fx.running()) {
+          // 止め切ってからの守りを数え始める。自動の待ち時間は、すぐ下で取り消す（T-720）
+          fx.finish();
+          startWait();
+        }
         if (open && (cancel || wrap.hasAttribute('data-auto'))) {
           if (cancel) cancel();
           cancel = null;
@@ -1669,8 +1677,19 @@
     const onTap = (fn) => () => {
       if (!game.entering()) fn();
     };
-    if (stopped) primary.addEventListener('click', onTap(afterStop));
-    else {
+    if (stopped) {
+      // 止まったリール（T-720）：回っているあいだは止め切るだけ。止まり終えてから守りが明けるまでは捨てる
+      primary.addEventListener(
+        'click',
+        onTap(() => {
+          if (fx.running()) {
+            fx.finish();
+            settle();
+            startWait();
+          } else if (!calm || calm()) afterStop();
+        })
+      );
+    } else {
       // 押した瞬間に回す（T-404）：押し始め（pointerdown。マウスは左ボタンだけ）で回す。この押しのあとの click は進行が飲む
       // （game.grip。二重に回らない）。進行が描いた練習なら、押しっぱなしを始める。click はキーボードとプログラムの押し方のため
       primary.addEventListener('pointerdown', (ev) => {
@@ -1696,22 +1715,31 @@
 
     // 止まったリールを見せたら、タップなしで次へ（進行で来たときだけ。?screen= で開いた見本は止まったまま）。
     // リールの演出（T-401）があるときは、演出が終わってから待ち時間 practice を数える（data-auto は最初から立てる）
+    // まだ停止の音を鳴らしていないリール（止まる順）と、そのうちいちばん格の大きい止まり方の音を1回鳴らす settle（T-403・T-720）
+    const silent = fx && fx.keys.slice();
+    function settle() {
+      const top = STOP_ORDER.find((kind) => silent.some((k) => stopKind(config, spin.reels[k].tier) === kind));
+      if (top) sound(REEL_SOUNDS[top]);
+    }
+    // 止まり終えた時：守りを数え始め、タップなしで進む待ち時間を数える
+    function startWait() {
+      calm = ui.timing.guard('halt');
+      if (done || !wrap.isConnected || !wrap.hasAttribute('data-auto')) return;
+      cancel = ui.timing.after('practice', afterStop, { hold: game.reelHold(data) });
+    }
     if (stopped && game.live(data) && !wrap.hasAttribute('data-detail-open')) {
       wrap.setAttribute('data-auto', '');
-      const startWait = () => {
-        if (done || !wrap.isConnected || !wrap.hasAttribute('data-auto')) return;
-        cancel = ui.timing.after('practice', afterStop, { hold: game.reelHold(data) });
-      };
       const zoneIn = !!eventOf(data.events, 'zoneEnter');
       // 音（T-403）：演出の区切りで鳴らす（ゾーンに入る光で zone、リールが1本止まるたびに、その止まり方の格の音）
-      const cue = (what, key) => sound(what === 'zone' ? 'zone' : REEL_SOUNDS[stopKind(config, spin.reels[key].tier)]);
+      const cue = (what, key) => {
+        if (key) silent.shift();
+        sound(key ? REEL_SOUNDS[stopKind(config, spin.reels[key].tier)] : what);
+      };
       const played = !fxDraft && fx && fx.play(zoneIn, startWait, cue, game.reelHold(data));
       // 演出のない描き方（動きを減らす設定・setScale(0)）は、描いたときに1回：いちばん格の大きい止まり方の音（とゾーンに入った期は zone）
       if (!played && !fxDraft && fx && fx.keys.length) {
         if (zoneIn) sound('zone');
-        const kinds = fx.keys.map((k) => stopKind(config, spin.reels[k].tier));
-        const top = STOP_ORDER.filter((k) => kinds.indexOf(k) >= 0)[0];
-        if (top) sound(REEL_SOUNDS[top]);
+        settle();
       }
       if (!played) startWait();
     }

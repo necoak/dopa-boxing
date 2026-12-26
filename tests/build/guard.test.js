@@ -1,6 +1,6 @@
 'use strict';
 // 連打の守り（T-702。D-188 (2)）。src/ui/timing.js の guard と、src/ui/game.js の entering() を node で読んで確かめる。
-// 時計（performance.now）と setTimeout は試験の側で進める。画面の中の動き（早送り・タップの捨て方）は e2e の【動き】が見る（T-707）。
+// 時計（performance.now）と setTimeout は試験の側で進める。画面の中の動き（早送り・タップの捨て方）は skip.test.js と e2e の【動き】が見る（T-707・T-720）。
 // - guard('verdict') は 800ms、guard('enter') は 250ms。境ちょうどで明ける。押しっぱなしは HOLD_RATE、動きを減らす設定でも短くしない
 // - 倍率（setScale）は 1 までしかかけない（0 なら守りなし、2 や 100 でも延びない）
 // - entering() は、別の画面から替わったときだけ数え始める。同じ画面の描き直し（スピンの前 ⇔ 止まったリール）では数え直さない
@@ -54,7 +54,7 @@ function load({ reduced = false } = {}) {
     return !stopped;
   };
   const node = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 9, bottom: 9 }), addEventListener() {}, removeEventListener() {} };
-  return { ui: Dopa.ui, clock, draw, node, fire };
+  return { ui: Dopa.ui, clock, draw, node, fire, sandbox };
 }
 
 // 守りが明けるまでの長さ（ミリ秒。1ms ずつ進めて測る）
@@ -67,11 +67,11 @@ function lengthOf(clock, open) {
   return clock.now - from;
 }
 
-test('T-702：guard は決着 800ms・入れ替わり 250ms・知らせ 500ms で明け、明けたあとは真のまま', () => {
+test('T-702：guard は決着 800ms・入れ替わり 250ms・知らせ 500ms・止め切ったリール 500ms で明け、明けたあとは真のまま', () => {
   for (const reduced of [false, true]) {
     const { ui, clock } = load({ reduced });
     const t = ui.timing;
-    for (const [name, ms] of [['verdict', 800], ['enter', 250], ['notice', 500]]) {
+    for (const [name, ms] of [['verdict', 800], ['enter', 250], ['notice', 500], ['halt', 500]]) {
       const where = `${name}（動きを減らす設定 ${reduced}）`;
       const open = t.guard(name);
       assert.equal(open(), false, where + '：始めから明けている');
@@ -95,6 +95,24 @@ test('T-702：守りの倍率は 1 までしかかけない（0 なら守りな�
   assert.ok(!t.names().includes('verdict') && !t.names().includes('enter') && !t.names().includes('notice'));
   // 何も押さないときの待ち時間より短い（自動で進む前に、押して進める時間が残る）。動きを減らす設定でも
   assert.ok(800 < t.table().fight.reduced && 800 < t.table().fight.normal);
+});
+
+test('T-720：guard の fn は、守りが明けた時に1回呼ばれる。守りなし（倍率0）なら、その場で呼ばれる', () => {
+  const { ui, sandbox } = load();
+  const timers = [];
+  sandbox.setTimeout = (fn, ms) => timers.push([fn, ms]);
+  let n = 0;
+  ui.timing.guard('verdict', {}, () => n++);
+  ui.timing.guard('verdict', { hold: true }, () => n++);
+  assert.deepEqual(timers.map((t) => t[1]), [800, 400]);
+  assert.equal(n, 0, '明ける前に呼ばれた');
+  timers.forEach((t) => t[0]());
+  assert.equal(n, 2);
+  ui.timing.guard('verdict');
+  ui.timing.setScale(0);
+  ui.timing.guard('verdict', {}, () => n++);
+  assert.equal(n, 3, '倍率0でその場で呼ばれない');
+  assert.equal(timers.length, 2, 'fn のない守りか倍率0で時計を使った');
 });
 
 test('T-702：entering() は別の画面から替わったときだけ数え、描き終えてから 250ms で明ける', () => {

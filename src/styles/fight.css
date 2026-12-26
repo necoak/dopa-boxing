@@ -477,7 +477,8 @@
 .fi-row[data-fx-pending] { display: none; }
 .fi-result[data-fx-pending],
 .fi-growth[data-fx-pending],
-.fi .gl[data-fx-pending] { visibility: hidden; }
+.fi .gl[data-fx-pending],
+.fi-next[data-fx-pending] { visibility: hidden; }
 
 .fi[data-fx] .fi-row[data-opp-down] { background: #dcefe3; }
 .fi[data-fx] .fi-row[data-own-down] { background: #f4dede; }
@@ -1054,7 +1055,7 @@
    高さは JS が測って渡す。動きは JS（element.animate）が transform と opacity だけを動かす。
    色：自分＝赤、相手＝青（対戦カードの名前と同じ側の色）。名前は上の角（絵の前。上げた手や頭と重なっても読めるように、暗い縁取りを付ける）、
    ラウンドの字はまん中（2人の後ろ）。舞台いっぱいの白い光は KO勝ちの決着の1回だけ（D-191） */
-.fi-head:has(.rg) { position: relative; }
+.fi-head:has(.rg, .fi-skip) { position: relative; }
 .rg {
   position: absolute;
   inset: 0;
@@ -1086,3 +1087,26 @@
 .rg-l { stroke: #ffffff; stroke-width: 3; }
 .rg-s { stroke: #ffffcc; stroke-width: 340; stroke-dasharray: 9 63; stroke-linecap: butt; }
 .rg-x { fill: #ffffcc; stroke: #ff9922; stroke-width: 3; }
+
+/* ---- 早送り（T-720。D-195 (3)。data-action="skip"）----
+   進行が描いたプロの試合の演出のあいだだけ、見出しの行の右端に足す（position:absolute。ほかの要素の位置は変わらない）。
+   重ね（z-index 2）・カットイン（4）・舞台より前。押せる範囲は 44px 以上で、見える丸い札はその中（透明な縁のぶん小さい）。
+   上は舞台の名前の行の下から始める（相手の名前に重ならない）。見出しを位置の基準にするのは「早送り」か舞台があるあいだだけ
+   （いつも基準にすると、大一番の見出しの光が前後の行の上に出て、止まった形が変わる） */
+.fi-skip {
+  position: absolute;
+  top: 22px;
+  right: 0;
+  z-index: 5;
+  min-width: 58px;
+  height: 46px;
+  padding: 0;
+  border: solid transparent;
+  border-width: 9px 4px;
+  border-radius: 18px;
+  background: #ffffff padding-box;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-min);
+  font-weight: 800;
+}

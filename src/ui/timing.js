@@ -15,12 +15,13 @@
 //   Dopa.ui.timing.reduced()         動きを減らす設定（prefers-reduced-motion: reduce）か。node では false
 //   Dopa.ui.timing.table()           表の値そのもの { 場面: { normal, reduced } }（倍率をかけない。reduced がない場面は null。T-401）
 //   Dopa.ui.timing.reelBeats()       場面 reels の中の拍の重み { plain, huge }（1本が止まるまでの拍の数。T-401）
-//   Dopa.ui.timing.guard(name, opts)  連打の守り（T-702。D-188 (2)）。呼んだ時から数え始め、守りが明けたかを返す関数を返す
-//                                    （明けるまで偽、明けたら真）。長さは下の GUARDS。opts が { hold: true } なら HOLD_RATE をかける。
+//   Dopa.ui.timing.guard(name, opts, fn)  連打の守り（T-702。D-188 (2)）。呼んだ時から数え始め、守りが明けたかを返す関数を返す
+//                                    （明けるまで偽、明けたら真）。fn（省略可。T-720）があれば、明けた時に1回呼ぶ（守りなしなら、その場で）。長さは下の GUARDS。opts が { hold: true } なら HOLD_RATE をかける。
 //                                    倍率は 1 までしかかけない（待ち時間を延ばすテストで、押せない時間まで延ばさない。0 なら守りなし）。
 //                                    動きを減らす設定でも短くしない（決着の字を読む時間なので）
-//     verdict : 決着の守り。試合の決着（勝敗の字）が出てから、主ボタンで先へ進めるようになるまで
-//     enter   : 入れ替わりの守り。別の画面から替わってから、練習・試合の主ボタンを受け付けるまで
+//     verdict : 決着の守り。試合の決着（勝敗の字）が出てから、主ボタン「次へ」が見えて先へ進めるようになるまで（T-720）
+//     enter   : 入れ替わりの守り。別の画面から替わってから、練習・試合の主ボタンと、試合の「早送り」を受け付けるまで
+//     halt    : 止め切ってからの守り（T-720。D-195 (3)）。練習のリールが止まり終えてから、主ボタンで先へ進めるようになるまで。
 //     notice  : 知らせ・選ぶ画面と結果カードの守り（T-719。D-189 (3)）。描いてから、その画面のタップを受け付けるまで（画面の一覧は
 //               src/ui/game.js の NOTICES。止まって読む画面なので、呼ぶ側は押しっぱなしでも hold を渡さない）
 //     守りのあいだのタップは捨てる（あとで勝手に進まない）。何も押さないときの時間は、守りで変わらない
@@ -144,8 +145,8 @@
   // T-610 で、対戦カードの段 card と必殺技のカットイン skill を足した（同じ試合の道の演出なので、押しっぱなしでは半分）
   const HOLD_SCENES = ['practice', 'fight', 'reels', 'zone', 'round', 'ko', 'koLoss', 'belt', 'defended', 'stakes', 'card', 'skill'];
 
-  // 連打の守り（ミリ秒。T-702・T-719。上の guard）
-  const GUARDS = { verdict: 800, enter: 250, notice: 500 };
+  // 連打の守り（ミリ秒。T-702・T-719・T-720。上の guard）
+  const GUARDS = { verdict: 800, enter: 250, notice: 500, halt: 500 };
 
   // 場面 reels の中の拍の重み（1本が止まるまでの拍の数。見せ方の比で、ゲームの数値ではない）。
   // plain：特大より下の役、huge：特大以上（config.reel.hugeTierFrom 以上）の役。特大以上は1拍溜めてから止める
@@ -186,9 +187,11 @@
   }
 
   // 時計は performance.now（端末の時刻合わせで動かない）
-  function guard(name, opts) {
+  function guard(name, opts, fn) {
     const clock = global.performance || Date;
-    const until = clock.now() + GUARDS[name] * Math.min(factor, 1) * (opts && opts.hold ? HOLD_RATE : 1);
+    const ms = GUARDS[name] * Math.min(factor, 1) * (opts && opts.hold ? HOLD_RATE : 1);
+    const until = clock.now() + ms;
+    if (fn) ms ? global.setTimeout(fn, ms) : fn();
     return () => clock.now() >= until;
   }
 
