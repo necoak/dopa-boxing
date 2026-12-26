@@ -135,6 +135,46 @@ if (process.argv.includes('--print')) {
     assert.equal(tiltAt(anims, OWN) + tiltAt(anims, OPP), 0);
   });
 
+  test('T-704：舞台いっぱいの光は KO勝ちの1回だけ。ラウンドのダウンは集中線だけ、KO負けは光も集中線も出さない（D-191）', () => {
+    const LINES = 1;
+    const FLASH = 28;
+    const STAR = 29;
+    const count = (fn) => {
+      const { ring, anims } = load();
+      fn(ring);
+      return [FLASH, LINES, STAR].map((part) => anims.filter((a) => a[0] === part).length);
+    };
+    assert.deepEqual(count((ring) => ring.ko(1750, 1)), [1, 1, 1], 'KO勝ち');
+    assert.deepEqual(count((ring) => ring.ko(800, -1)), [0, 0, 1], 'KO負け');
+    for (let n = 1; n <= 6; n++) {
+      for (const [d1, d2] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        for (const l of [2, 5, 9]) {
+          const down = d1 || d2 ? 1 : 0;
+          assert.deepEqual(count((ring) => ring.round(450, n, { own: side(l, d1), opponent: side(5, d2) })), [0, down, 2], `${n}R 当たり ${l}-5 ダウン ${d1}-${d2}`);
+        }
+      }
+    }
+  });
+
+  test('T-704：ダウンの倒れきった形は、1ラウンド 450ms のうち 90ms 以上、動かずに続く（相打ちの両方も。D-191）', () => {
+    for (let n = 1; n <= 6; n++) {
+      for (const [d1, d2] of [[1, 0], [0, 1], [1, 1]]) {
+        for (const l of [2, 5, 9]) {
+          const { ring, anims } = load();
+          ring.round(450, n, { own: side(l, d1), opponent: side(5, d2) });
+          for (const who of [d1 && OWN, d2 && OPP].filter(Boolean)) {
+            for (let i = 0; i < 13; i++) {
+              const [, frames, opts] = anims.find((a) => a[0] === who + i);
+              const end = frames[frames.length - 1];
+              const first = frames.find((f, k) => frames.slice(k).every((g) => g.transform === end.transform));
+              assert.ok((1 - first.offset) * opts.duration >= 90, `${n}R 当たり ${l}-5 ダウン ${d1}-${d2} 部品 ${who + i}：${(1 - first.offset) * opts.duration}ms`);
+            }
+          }
+        }
+      }
+    }
+  });
+
   test('T-704：動かすのは transform と opacity だけ。時刻は前に戻らず、長さの中に収まり、どの関節も続く形のあいだで半周より多く回らない', () => {
     const calls = [];
     const run = (fn) => {

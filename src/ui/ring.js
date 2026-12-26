@@ -6,7 +6,7 @@
 //   Dopa.ui.ring(own, opponent)  舞台を作る（名前2つ）。戻り値：
 //     node              舞台の要素（.rg。置き場所は呼ぶ側が決める）
 //     round(ms, n, r)   1ラウンド：ms は長さ、n は何行目か、r は fightRound のイベント（なければ構えて止まる）
-//     ko(ms, z)         決着：z が 1 なら相手、-1 なら自分が倒れ、もう一方が両手を上げる
+//     ko(ms, z)         決着：z が 1 なら相手、-1 なら自分が倒れ、もう一方が両手を上げる。舞台いっぱいの白い光は z が 1（KO勝ち）の1回だけ
 //
 // 作り：体の部位ごとの <g class="j"> を、関節を原点にして回す（element.animate で transform と opacity だけを動かす）。
 // 座標：地面が y=0、上がマイナス。どちらの選手も右向きの同じ絵で、相手は入れ物ごと左右を反転する。立つ場所はまん中から 50。
@@ -84,22 +84,20 @@
       );
     // 画面の部品を1回動かす：時刻 t（0〜1）に形 from へ飛び、長さ d（0〜1）で形 to（なければ、もとの形）になる
     const hit = (n, t, d, from, to) => anims.push(n.animate([from, to || {}], { delay: time * t, duration: time * d, easing: 'ease-in' }));
-    // 一撃：当たった所の星（z は右へ打つと 1、左へ打つと -1）、画面の揺れ・寄り。big は集中線と光（倒れる一撃）
+    // 一撃：当たった所の星（z は右へ打つと 1、左へ打つと -1）、画面の揺れ・寄り。big は集中線（ラウンドのダウンと KO勝ち）。
+    // 舞台いっぱいの光はここでは出さない（ko() の KO勝ちの1回だけ。D-191）
     const blow = (t, d, x, y, size, zoom, big) => {
       const p = `translate(${x}px,${y}px)scale(${size})`;
       hit(star, t, d * 0.7, { opacity: 1, transform: p }, { opacity: 0, transform: p + 'scale(1.4)' });
       hit(cam, t, d, { transform: zoom });
-      if (big) {
-        hit(lines, t, d, { opacity: 0.8 });
-        hit(flash, t, d / 2, { opacity: 0.6 });
-      }
+      if (big) hit(lines, t, d, { opacity: 0.8 });
     };
 
     return {
       node,
       // 1ラウンド：ジャブ（13%）→ 強打（50%）。強打は当たり（landed）の多い側（同じ数なら代わりばんこ）。ジャブは、少ない側も
       // 多い側の半分より当てていれば少ない側、差が大きければ多い側。ダウンのあった側は強打で倒れる（両方なら相打ち）。
-      // 3回に1回の強打は腹（見た目の変化だけ）
+      // 倒れきった形は 78% から終わりまで（450ms で約 99ms）見せる。3回に1回の強打は腹（見た目の変化だけ）
       round(ms, n, r) {
         start(ms, n + 'R');
         if (!r) return act(1, 'g0 g100'), act(0, 'g0 g100');
@@ -113,17 +111,19 @@
         const jab = ['g0 j13 j20 g32 ', 'g0 g11 t18 g32 '];
         if (back) jab.reverse();
         const [c, h] = low ? 'bo' : 'cr';
-        act(side, jab[0] + (a.down ? 'w40 c50 r58 f78 d90 d100' : `w40 ${c}50 ${c}62 g86 g100`));
-        act(!side, jab[1] + `g49 ${h}58 ${h}68 ` + (down ? 'f80 d92 d100' : 'g97 g100'));
+        act(side, jab[0] + (a.down ? 'w40 c50 r57 f68 d78 d100' : `w40 ${c}50 ${c}62 g86 g100`));
+        act(!side, jab[1] + (down ? 'g49 r55 r60 f69 d78 d100' : `g49 ${h}58 ${h}68 g97 g100`));
         blow(0.13, 0.15, back ? -24 * z : 24 * z, -113, 0.5, 'none');
         blow(0.5, 0.3, 26 * z, low ? -70 : -111, 1, `translate(${4 * z}px,3px)scale(1.04)`, down);
       },
-      // 決着（z は相手が倒れるなら 1、自分なら -1）：溜め → 決めの一撃（画面が寄る）→ ゆっくり崩れ落ちる → 勝った側が両手を上げる
+      // 決着（z は相手が倒れるなら 1、自分なら -1）：溜め → 決めの一撃（画面が寄る）→ ゆっくり崩れ落ちる → 勝った側が両手を上げる。
+      // 光と集中線は KO勝ちだけ（KO負けは星と寄りだけ）
       ko(ms, z) {
         start(ms, '');
         act(z > 0, 'w0 w9 c13 c30 g50 g60 u70 u100');
         act(z < 0, 'g0 g12 r16 r26 f36 d45 d100');
-        blow(0.13, 0.45, 26 * z, -111, 1.5, `translate(${-22 * z}px,20px)scale(1.25)`, 1);
+        blow(0.13, 0.45, 26 * z, -111, 1.5, `translate(${-22 * z}px,20px)scale(1.25)`, z > 0);
+        if (z > 0) hit(flash, 0.13, 0.225, { opacity: 0.6 });
       },
     };
   };
