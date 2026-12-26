@@ -3968,7 +3968,7 @@ M2〜M5 と同じ進め方（実装 → 検証 → コミットを1つずつ。�
 | T-716 | 残りの画面の字（結果・名鑑・遊び方・タイトル） | dev-ui | 未着手 |
 | T-717 | view から古い天井の項目を外す（約束の変更。シニアPM に相談済み。回17b） | dev-engine | 未着手 |
 | T-718 | 【予備】本番の1枚を軽くする（見本の書き付けを検査用だけに移す） | dev-ui | 未着手（引き金は下の「本番の1枚の予算」） |
-| T-719 | 知らせ・選ぶ画面と結果カード（14画面）の入れ替わりの守り 500ms（共通の所に1回で。D-189 (3)・D-190 (4)） | dev-ui | 作業中（回12b） |
+| T-719 | 知らせ・選ぶ画面と結果カード（14画面）の入れ替わりの守り 500ms（共通の所に1回で。D-189 (3)・D-190 (4)） | dev-ui | QA待ち（回13。実装は回12b） |
 
 ### M7 の共通の決まり
 
@@ -4126,6 +4126,10 @@ D-189 (3)・D-190 (4)・D-192。形は `docs/api.md` 9節「連打の守り」�
 - 回13 のあとの pm が `docs/api.md` に書く：E50 に「移籍を受けると、待ち行列の `rankAnnounce` を捨てる」、M6-9 の sim の行に `titleCalls: { terms, chance, hits, all }`
 - 回13 の qa への申し送り：`tests/static/ui-no-word-table.test.js` に `outlook.titleCall`・`gyms[].trait` を足す。段2 の当たるシード（normal の 207・360・404、veryEasy の 204・1231）を画面で通していない
 - T-710a・T-712 への申し送り：段の言葉「ふつう」が、出稽古ジムの抽選の札「ふつう」と同じ字。同じ画面に並ぶなら、見出し（「王座戦の声」）を必ず付けて分ける
+
+**回12b の dev-ui の報告の写し（2026-12-26。検証は回13）**：
+- 守りの名前は `notice`（500）、一覧は `game.js` の `NOTICES`。タイトルへ戻る・エンジンの外の画面へは持ち越さない。本番 +312 バイト（676498）。回13 のあとの pm が `docs/api.md` 9節に書く
+- **T-707 で直す e2e（コードを読んだ見込み。進行で着いた14画面を 500ms より前に押しているもの）**：flow の `primary seed 1・2・3・55・20261212`・`weight back`・`seniors choose`・`gym same candidates`・`gymrank next`・`primary from quit presets／protest fail／transfer／t214 presets`・`injury auto seed 32・3285・4・5`・`injury stop primary`・`injury training real`・`protest last real`・`transfer move`・`titlechoice actions`・`honor`・`honor ex-champion quit／advice`、fx-notice の `gymrank tap`・`milestone tap`、fx-notice2 の `tap`（際どい：`promote carried`・`protest pass／exempt／fail`）、storage の `round trip`・`seniors`・`broken data`・`unavailable broken／denied／full`・`seed`・`once`・`once honor`・`once doctor stop`・`d089 pages`、last の `round trip`・`not shown`・`legacy easy`・`seed`・`memory pages`、through の `one tap`。直し方の案：押す前に `game.entering()` が偽になるまで待つのを、共通の `tap`・`walk`・`press` に入れる
 
 #### T-707 e2e の追いつき
 

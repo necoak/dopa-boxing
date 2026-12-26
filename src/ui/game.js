@@ -69,7 +69,11 @@
 //                                   on が真なら押しっぱなしを始める（node はその「スピン」。指が離れたかを node と window で見る）
 //   Dopa.ui.game.entering()         入れ替わりの守りのあいだか（T-702。D-188 (2)）。別の画面から替わって描いてから timing の守り enter の
 //                                   あいだ真。練習・試合の主ボタンは、真のあいだに押されたタップを捨てる（ボタンの見た目は変えない）。
-//                                   同じ画面の描き直し（スピンの前 ⇔ 止まったリール）では数え直さない
+//                                   同じ画面の描き直し（スピンの前 ⇔ 止まったリール）では数え直さない。
+//                                   知らせ・選ぶ画面と結果カード（下の NOTICES の14画面。T-719。D-189 (3)）では、守り notice のあいだ真。
+//                                   進行が描くたびに数え直し（同じ名前の画面が続いても）、押しっぱなしでも半分にしない。
+//                                   そのあいだの click は、どのボタンのものも window の capture で捨てる（画面のファイルは何もしない。
+//                                   指で送るスクロールは click ではないので止まらない）。?screen= で直接開いた画面には守りがない
 //   Dopa.ui.game.memo(name)         画面だけが持つ入力の控え（name ごとの素のオブジェクト。T-204）。
 //                                   エンジンの状態に入らない入力（選手作成の入力欄の名前・スタイルなど）を、「戻る」で
 //                                   戻ってきたときに出し直すために使う。begin と toTitle で空に戻る（新しいゲームは空から）
@@ -197,6 +201,8 @@
   let hold = null;
   // grip を呼んだ押しの click を飲むか（次の pointerdown・keydown で下ろす）
   let swallow = false;
+  // 描くたびに守り notice を数え、明けるまで click を全部捨てる画面（T-719。知らせ・選ぶ画面と結果カード）
+  const NOTICES = ['gymrank', 'protest', 'promote', 'milestone', 'injury', HONOR, 'gym', 'transfer', 'seniors', 'weight', 'titlechoice', 'advice', 'classchange', 'result'];
   // 入れ替わりの守り（T-702。明けたかを返す関数。まだ画面を移していなければ null）と、進行が最後に描いた画面
   let entered = null;
   let shown = null;
@@ -287,7 +293,8 @@
     clearMarks(root);
     ui.show(name, data, null);
     // 描き終えてから数える（描くのに時間がかかっても、見えてからの長さを守る）
-    if (shown !== name) entered = ui.timing.guard('enter', { hold: holding() });
+    if (NOTICES.includes(name)) entered = ui.timing.guard('notice');
+    else if (shown !== name) entered = ui.timing.guard('enter', { hold: holding() });
     shown = name;
     haltIfStop(name, root);
     return data;
@@ -425,8 +432,9 @@
     global.addEventListener(
       'click',
       (ev) => {
-        if (!swallow || !ev || !ev.isTrusted) return;
-        swallow = false;
+        if (!ev) return;
+        if (swallow && ev.isTrusted) swallow = false;
+        else if (!entering() || !NOTICES.includes(shown)) return; // 知らせ・選ぶ画面の守り（T-719）
         ev.preventDefault();
         ev.stopImmediatePropagation();
       },
@@ -668,7 +676,7 @@
   function toTitle() {
     release();
     dropCues();
-    last = null;
+    last = entered = shown = null;
     memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
     if (!ui.hasScreen(TITLE)) throw new Error('画面が登録されていません: ' + TITLE);
@@ -681,7 +689,7 @@
   function openOutside(name, data) {
     release();
     dropCues();
-    last = null;
+    last = entered = shown = null;
     memos = Object.create(null);
     clearMarks(doc.getElementById('app'));
     if (data === undefined) ui.open(name);

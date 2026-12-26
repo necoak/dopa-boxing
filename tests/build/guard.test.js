@@ -4,6 +4,7 @@
 // - guard('verdict') は 800ms、guard('enter') は 250ms。境ちょうどで明ける。押しっぱなしは HOLD_RATE、動きを減らす設定でも短くしない
 // - 倍率（setScale）は 1 までしかかけない（0 なら守りなし、2 や 100 でも延びない）
 // - entering() は、別の画面から替わったときだけ数え始める。同じ画面の描き直し（スピンの前 ⇔ 止まったリール）では数え直さない
+// - T-719：知らせ・選ぶ画面と結果カードの14画面は、描くたびに守り notice 500ms を数え、そのあいだの click を window の capture で全部捨てる
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,8 +46,15 @@ function load({ reduced = false } = {}) {
     root.setAttribute('data-screen', name);
     clock.now += draw.ms;
   };
+  // 登録された順に window の capture の受け手へ渡す。画面のボタンまで届いたら真（守りで捨てられたら偽）
+  const fire = (type, isTrusted) => {
+    let stopped = false;
+    const ev = { type, isTrusted, preventDefault() {}, stopImmediatePropagation: () => (stopped = true) };
+    for (const fn of listeners[type] || []) if (!stopped) fn(ev);
+    return !stopped;
+  };
   const node = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 9, bottom: 9 }), addEventListener() {}, removeEventListener() {} };
-  return { ui: Dopa.ui, clock, draw, node };
+  return { ui: Dopa.ui, clock, draw, node, fire };
 }
 
 // 守りが明けるまでの長さ（ミリ秒。1ms ずつ進めて測る）
@@ -59,11 +67,11 @@ function lengthOf(clock, open) {
   return clock.now - from;
 }
 
-test('T-702：guard は決着 800ms・入れ替わり 250ms で明け、明けたあとは真のまま', () => {
+test('T-702：guard は決着 800ms・入れ替わり 250ms・知らせ 500ms で明け、明けたあとは真のまま', () => {
   for (const reduced of [false, true]) {
     const { ui, clock } = load({ reduced });
     const t = ui.timing;
-    for (const [name, ms] of [['verdict', 800], ['enter', 250]]) {
+    for (const [name, ms] of [['verdict', 800], ['enter', 250], ['notice', 500]]) {
       const where = `${name}（動きを減らす設定 ${reduced}）`;
       const open = t.guard(name);
       assert.equal(open(), false, where + '：始めから明けている');
@@ -84,7 +92,7 @@ test('T-702：守りの倍率は 1 までしかかけない（0 なら守りな�
     assert.equal(lengthOf(clock, t.guard('verdict')), want, '倍率 ' + k);
   }
   t.setScale(1);
-  assert.ok(!t.names().includes('verdict') && !t.names().includes('enter'));
+  assert.ok(!t.names().includes('verdict') && !t.names().includes('enter') && !t.names().includes('notice'));
   // 何も押さないときの待ち時間より短い（自動で進む前に、押して進める時間が残る）。動きを減らす設定でも
   assert.ok(800 < t.table().fight.reduced && 800 < t.table().fight.normal);
 });
@@ -117,4 +125,71 @@ test('T-702：entering() は別の画面から替わったときだけ数え、�
   g.grip({ pointerId: 1 }, node, true);
   g.proceed(data, { screen: 'practice' });
   assert.equal(lengthOf(clock, () => !g.entering()), 125);
+});
+
+// T-719 の完了条件1の14画面（D-189 (3)・D-193 (2)）。src/ui/game.js の一覧から写さず、約束から書く
+const NOTICES = ['gymrank', 'protest', 'promote', 'milestone', 'injury', 'honor', 'gym', 'transfer', 'seniors', 'weight', 'titlechoice', 'advice', 'classchange', 'result'];
+
+test('T-719：14画面は描き終えてから 500ms のあいだ、click を全部捨てる。押しっぱなし・動きを減らす設定でも 500ms', () => {
+  for (const reduced of [false, true]) {
+    const { ui, clock, draw, node, fire } = load({ reduced });
+    const g = ui.game;
+    g.begin();
+    const data = g.current();
+    draw.ms = 300;
+    for (const name of NOTICES) {
+      // 同じ名前の画面が続くとき（2回目）も数え直す。3回目は押しっぱなしで着く
+      for (const round of ['1つ目', '同じ画面が続く', '押しっぱなし']) {
+        const where = `${name}・${round}（動きを減らす設定 ${reduced}）`;
+        if (round === '押しっぱなし') {
+          g.proceed(data, { screen: 'practice' });
+          g.grip({ pointerId: 1 }, node, true);
+        }
+        g.proceed(data, { screen: name });
+        // grip した押しの click は、今までどおり飲む印が受け持つ
+        fire('pointerdown', true);
+        const from = clock.now;
+        for (const at of [0, 250, 499]) {
+          clock.now = from + at;
+          assert.equal(g.entering(), true, `${where}：${at}ms で守りが明けている`);
+          assert.equal(fire('click', true), false, `${where}：${at}ms のタップが届いた`);
+          assert.equal(fire('click', false), false, `${where}：${at}ms のプログラムの click が届いた`);
+        }
+        clock.now += 1;
+        assert.equal(g.entering(), false, `${where}：500ms で明けない`);
+        assert.equal(fire('click', true), true, `${where}：500ms のタップが届かない`);
+      }
+    }
+  }
+});
+
+test('T-719：ほかの画面の click は止めない。倍率0では守りなし。タイトルとエンジンの外の画面に守りを持ち越さない', () => {
+  const { ui, clock, fire } = load();
+  const g = ui.game;
+  Object.assign(ui, { open() {} });
+  assert.equal(fire('click', true), true, '画面を移す前');
+  g.begin();
+  const data = g.current();
+  for (const name of ['mode', 'create', 'created', 'practice', 'fight']) {
+    g.proceed(data, { screen: name });
+    assert.equal(g.entering(), true, name + '：250ms の守りがない');
+    assert.equal(fire('click', true), true, name + '：click を止めた（守りは画面の側が見る）');
+    assert.equal(lengthOf(clock, () => !g.entering()), 250, name);
+  }
+  // 守りの中で押したことは、明けたあとに残らない（飲む印を立てない）
+  g.proceed(data, { screen: 'advice' });
+  assert.equal(fire('click', true), false);
+  clock.now += 500;
+  assert.equal(fire('click', true), true, '守りの中のタップのあと、明けてからの1回目が届かない');
+  for (const leave of [() => g.toTitle(), () => g.openOutside('howto')]) {
+    g.proceed(data, { screen: 'result' });
+    assert.equal(fire('click', true), false);
+    leave();
+    assert.equal(g.entering(), false, '進行の外の画面に守りが残った');
+    assert.equal(fire('click', true), true);
+  }
+  ui.timing.setScale(0);
+  g.proceed(data, { screen: 'result' });
+  assert.equal(g.entering(), false);
+  assert.equal(fire('click', true), true, '倍率0で守りが残った');
 });
