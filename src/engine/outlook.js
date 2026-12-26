@@ -147,6 +147,45 @@
     return { attack: bar('power', 'speed'), defense: bar('technique', 'defense'), body: bar('stamina', 'toughness') };
   };
 
+  // 対戦カードに並べる7能力（docs/api.md 7節 E49。M7 の T-706）。画面と同じ切り捨てで、0〜abilityCap に収める（相手の能力は
+  // 100を超えてよい）。伸びしろに関わる値は入れない
+  outlook.abilitiesOf = function (abilities) {
+    return cfg().abilities.map((def) => {
+      const value = u().clamp(u().show(abilities[def.key] || 0), 0, cfg().abilityCap);
+      return { key: def.key, label: def.label, value, rank: u().rankOf(value) };
+    });
+  };
+
+  // 王座戦の声の見込みの形 { chance, text, key, label }（docs/api.md 7節 E50。M7 の T-706）。text と段は同じ1割刻みの数から決める
+  outlook.titleCallOf = function (chance) {
+    const t = cfg().outlook.titleCall;
+    const value = u().round(chance, 3);
+    const tenths = outlook.tenthsOf(value);
+    const band = t.bands.find((b) => tenths >= b.fromTenths);
+    return { chance: value, text: tenths > 0 && tenths < 10 ? fill(t.about, { n: tenths }) : outlook.chanceTextOf(value), key: band.key, label: band.label };
+  };
+
+  // そのジム・その序列（なければ null）で2〜3位にいるときの見込み
+  outlook.titleCallAt = function (st, gymKey, rank) {
+    return outlook.titleCallOf(Dopa.career.zoneCallChance(st, gymKey, rank));
+  };
+
+  // view.career.titleCall（E50）。高校・王者・挑戦が決まっている期・引退のあとは null
+  outlook.titleCall = function (st) {
+    const c = st.career;
+    if (!isPro(st) || c.title || c.nextFight || st.ending || st.phase === 'result') return null;
+    const now = Dopa.career.progress(st).chance;
+    const call = now > 0 ? outlook.titleCallOf(now) : outlook.titleCallAt(st, st.gym.key, st.gym.rank);
+    return Object.assign({ inRange: now > 0 }, call);
+  };
+
+  // ジムの候補と移籍の titleCall・trait（E51）。chance は序列なし、buried は序列のあるジムだけ
+  outlook.gymOutlook = function (st, gymKey) {
+    const def = Dopa.gym.get(gymKey);
+    const buried = def.hasRank ? outlook.titleCallAt(st, gymKey, 'buried') : null;
+    return { titleCall: Object.assign(outlook.titleCallAt(st, gymKey, null), { buried }), trait: def.trait };
+  };
+
   // 対戦カードの自分の試合力（Dopa.fight.ownPower）。zoneActive は view（練習の前）では false、
   // fightStarted（この試合を回す値）では st.zone.active。相手のスタイルの相性は入れる。本番の試合と同じ big・rounds
   outlook.cardOwnPower = function (st, kindKey, opponentStyle, zoneActive) {
@@ -189,8 +228,8 @@
     const own = ownPower === undefined ? outlook.cardOwnPower(st, kindKey, nb.style, false) : ownPower;
     // 下馬評だけ、自分の試合力に技の数 × config.fight.oddsPerSkill を足す（D-149 (2)）。own（カードの戦力の数）は変えない
     const odds = outlook.oddsOfDiff(own + outlook.oddsSkillBonus(st) - nb.power);
-    const ownSide = { power: Math.round(own), bars: outlook.bars(st.abilities) };
-    const oppSide = { power: Math.round(nb.power), bars: outlook.bars(nb.abilities) };
+    const ownSide = { power: Math.round(own), bars: outlook.bars(st.abilities), abilities: outlook.abilitiesOf(st.abilities) };
+    const oppSide = { power: Math.round(nb.power), bars: outlook.bars(nb.abilities), abilities: outlook.abilitiesOf(nb.abilities) };
     const commentary = outlook.commentary(st, { kindKey, stakes: stakes || [], odds, own: ownSide, opponent: oppSide, opponentStyle: nb.style, opponentAbilities: nb.abilities });
     return { own: ownSide, opponent: oppSide, odds, commentary };
   };

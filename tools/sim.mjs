@@ -621,6 +621,15 @@ for (const m of MODE_KEYS) {
     '平均 ' + util.average(rows.map((r) => r.potentialKnown)).toFixed(2) + ' / 最初に分かった期の中央値 ' + (first.length ? sim.median(first) : '-') +
       ' / 1つも分からなかった人 ' + pct((rows.length - first.length) / Math.max(1, rows.length)));
 }
+// 王座戦の声の見込み（M7 の T-706。docs/api.md 7節 E50）。抽選は試合のあとの順位で行うので、スピンの前の見込みは目安。合わなくてよい（D-190 (2)）
+for (const m of MODE_KEYS) {
+  const line = (rows) => {
+    const sum = (k) => rows.reduce((a, r) => a + r.titleCalls[k], 0);
+    return pct(sum('chance') / Math.max(1, sum('terms'))) + ' → ' + pct(sum('hits') / Math.max(1, sum('terms'))) + '（' + sum('terms') + '期。声の全部 ' + sum('all') + '）';
+  };
+  ref('王座戦の声の見込みの平均 → 実際にかかった割合（' + Dopa.save.modeLabel(m) + '・先輩なし。スピンの前に挑戦圏の期）',
+    ['全体 ' + line(sets[m])].concat(config.gyms.map((g) => g.label + ' ' + line(sets[m].filter((r) => r.gym === g.key)))).join(' / '), '目安（合否にしない）');
+}
 ref(
   '接待の山の能力（最高／最低／差の中央値、オールA以上）',
   (() => {

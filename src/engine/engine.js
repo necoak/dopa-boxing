@@ -528,7 +528,8 @@
     const keepAce = before === 'ace' && cfg().gymRank.aceKeepsUntilClassUp;
     st.gym.rank = keepAce ? 'ace' : Dopa.gym.rankAmong(st.gym.key, total, st.gym.mates);
     if (announce || before !== st.gym.rank) {
-      enqueue(st, 'rankAnnounce', { rank: st.gym.rank });
+      // before は前の立場（入門・移籍の発表は null。docs/api.md 7節 E50。M7 の T-706）
+      enqueue(st, 'rankAnnounce', { rank: st.gym.rank, before });
       events.push({
         type: 'rankAnnounced',
         rank: st.gym.rank,
@@ -1412,6 +1413,9 @@
       st.gym.history.push({ key: entry.data.gym, name: entry.data.name, term: st.term });
       st.pending.transferTerm = true;
       events.push({ type: 'transferred', gym: entry.data.gym, name: entry.data.name });
+      // 前のジムの序列の発表が後ろに残っていれば捨てる（移籍の話のあとに、期の終わりの比べ直しで積んだもの。D-193 (1)。M7 の T-706）。
+      // ほかの知らせは残す。新しいジムの発表は、下の判定がこのあとに積む
+      st.queue = st.queue.filter((q) => q.phase !== 'rankAnnounce');
       judgeGymRank(st, events, rng, true);
     }
     popQueue(st);
@@ -1679,6 +1683,9 @@
     };
     if (st.queue.length && st.queue[0].phase === 'advice') addAdviceOutlook(st, view.current);
     if (st.queue.length && st.queue[0].phase === 'promote') addChallengeOdds(st, view.current);
+    if (st.queue.length && st.queue[0].phase === 'rankAnnounce') addRankOutlook(st, view.current);
+    // E51（docs/api.md 7節。M7 の T-706）：移籍先の titleCall・trait
+    if (st.queue.length && st.queue[0].phase === 'transfer') Object.assign(view.current, Dopa.outlook.gymOutlook(st, view.current.gym));
 
     if (st.boxer) {
       view.boxer = {
@@ -1770,6 +1777,8 @@
         evaluation: u().round(Dopa.career.evaluation(st), 2),
         // E47（docs/api.md 7節。M6 の T-606）：帯の札。王者・ランカー、ほかは null（言葉は config.outlook.badgeLabels）
         badge: badgeOf(c),
+        // E50（docs/api.md 7節。M7 の T-706）：王座戦の声の見込み。声の抽選がありえない期は null
+        titleCall: Dopa.outlook.titleCall(st),
       };
       view.progress = Dopa.career.progress(st);
     }
@@ -1841,6 +1850,16 @@
     current.odds = Dopa.outlook.fightOdds(st, def.fight, modeOf(st));
   }
 
+  // E50（docs/api.md 7節。M7 の T-706）：序列の発表に、発表された立場と前の立場の、王座戦の声の見込み（どちらも2〜3位の値）。
+  // 王者のときと、発表の立場がいまの立場と違うときは2つとも null。乱数を引かない
+  function addRankOutlook(st, current) {
+    const show = !st.career.title && current.rank === st.gym.rank;
+    const at = (rank) => (show && rank ? Dopa.outlook.titleCallAt(st, st.gym.key, rank) : null);
+    current.before = current.before || null;
+    current.titleCall = at(current.rank);
+    current.titleCallBefore = at(current.before);
+  }
+
   // E1（docs/api.md 7節）。王座を獲ったあとの選択に出す勝率の目安。乱数を引かない。
   // 自分：ゾーンと相手のスタイルの相性を入れない。相手：本番の試合の式からゆらぎだけを除く
   function titleOutlook(st, kindKey) {
@@ -1896,7 +1915,7 @@
           const def = Dopa.gym.get(c.key);
           const stage = 'highschool';
           const total = u().total(st.abilities);
-          return {
+          const row = {
             key: c.key,
             label: def.label,
             name: c.name,
@@ -1910,6 +1929,8 @@
             // E10（docs/api.md 7節。T-220）：練習の★がないジムだけ、その言い方。ほかは null
             trainingNote: def.stars.training === null ? def.trainingNote || null : null,
           };
+          // E51（docs/api.md 7節。M7 の T-706）：titleCall・trait
+          return Object.assign(row, Dopa.outlook.gymOutlook(st, c.key));
         });
       case 'titleChoice': {
         // 王座がないまま titleChoice になることはないが、念のため目安を出さずに落ちないようにする

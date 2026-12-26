@@ -286,6 +286,7 @@
   // stable: ジム内の「同じ級の仲間」（D-039。人数・強さの中心・ばらつき）
   // insight: 開眼（特殊能力）の倍率。matchmaking: 王座挑戦とランキング戦の声がかかる確率の倍率
   // injury: 怪我の抽選の倍率。evaluation: 評価への補正
+  // trait: ひとことの特徴（14文字以内。docs/api.md 7節 E51。M7 の T-706。候補と移籍の画面が今のジムと並べる）
   const gyms = [
     {
       key: 'town',
@@ -303,6 +304,7 @@
       evaluation: 0,
       stars: { training: 2, insight: 2, matchmaking: 2, safety: 2 },
       note: '近所の小さなジム。会長はまじめ。全部ふつうの安全な受け皿',
+      trait: 'くせがなく安定',
     },
     {
       key: 'rich',
@@ -318,6 +320,7 @@
       evaluation: 3,
       stars: { training: 3, insight: 2, matchmaking: 3, safety: 3 },
       note: '金があり、スター選手も何人もいる。器具も興行も最高。ただし他の選手に埋もれやすい',
+      trait: '興行に強い。埋もれに注意',
     },
     {
       key: 'spirit',
@@ -337,6 +340,7 @@
       // 練習の★がないときの言い方（docs/api.md 7節 E10。T-220。view.choices[].trainingNote）
       trainingNote: '回復力次第',
       note: '頑固な老会長のジム。金はないが王者も出している。開花が期待できるが、怪我が多くマッチメイクが弱い',
+      trait: '開花も怪我も多い',
     },
     {
       key: 'science',
@@ -353,6 +357,7 @@
       evaluation: 1,
       stars: { training: 3, insight: 1, matchmaking: 2, safety: 3 },
       note: 'データとマシンで作る新興ジム。練習の伸びは最高だが、歴史がなく開花しにくい',
+      trait: '安定して伸びる。開花は少ない',
     },
     {
       key: 'nomad',
@@ -375,6 +380,7 @@
       // 練習の★がないときの言い方（docs/api.md 7節 E10。T-220。view.choices[].trainingNote）
       trainingNote: '毎期抽選',
       note: '会長が興行で当てたり大損したりする。毎期「当たり年」の抽選。ギャンブル',
+      trait: '毎期が運だめし',
     },
   ];
 
@@ -1292,6 +1298,17 @@
       titleDefended: '{title}を防衛',
       titleLost: '{title}を失った',
       declined: '劣化',
+    },
+    // E50・E51 王座戦の声の見込み titleCall（docs/api.md 7節。M7 の T-706）。title は見出し、about は1割刻みの言い方（{n} は 1〜9。
+    // 0 と 10 は fight.oddsText の under・over）。bands は段：同じ1割刻みの数（Dopa.outlook.tenthsOf）を上から当てる
+    titleCall: {
+      title: '王座戦の声',
+      about: '約{n}割',
+      bands: [
+        { key: 'easy', label: '組みやすい', fromTenths: 5 },
+        { key: 'normal', label: 'ふつう', fromTenths: 4 },
+        { key: 'hard', label: '組みにくい', fromTenths: 0 },
+      ],
     },
   };
 

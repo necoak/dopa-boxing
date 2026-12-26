@@ -149,11 +149,19 @@
     const c = st.career;
     if (!c.ranked || c.title || c.nextFight) return 0;
     if (c.rankPos <= 0 || c.rankPos > cfg.challengeFrom) return 0;
-    const base = c.rankPos === cfg.top ? cfg.challengeRateAtTop : cfg.challengeRate;
-    // ジムのマッチメイクの強さに、ジム内の序列（上位から優先的に組まれる。D-039）をかける
-    const rate = Dopa.gym.matchmakingRate(st.gym.key, st.gym.rank);
-    return Dopa.util.clamp(base * rate * Dopa.perk.matchmakingRate(st.perks), 0, 1);
+    return callChance(st, c.rankPos === cfg.top ? cfg.challengeRateAtTop : cfg.challengeRate, st.gym.key, st.gym.rank);
   }
+
+  // ジムのマッチメイクの強さに、ジム内の序列（上位から優先的に組まれる。D-039）と特殊能力の倍率をかける
+  function callChance(st, base, gymKey, rank) {
+    return Dopa.util.clamp(base * Dopa.gym.matchmakingRate(gymKey, rank) * Dopa.perk.matchmakingRate(st.perks), 0, 1);
+  }
+
+  // そのジム・その序列（なければ null）で2〜3位にいるときの、1期に声がかかる確率（docs/api.md 7節 E50 の「2〜3位の値」。
+  // M7 の T-706）。いまの順位と再起戦は見ない
+  career.zoneCallChance = function (st, gymKey, rank) {
+    return callChance(st, Dopa.config.career.ranking.challengeRate, gymKey, rank);
+  };
 
   // 上の帯に出す「王座までの距離」（企画書 U9。確率の目安で言い、ラインと内部の点数は出さない）
   career.progress = function (st) {

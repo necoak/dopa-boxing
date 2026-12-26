@@ -108,6 +108,16 @@
 //   a. state.boxer から、天井が分かった印（ceilingSeen）を除く
 //   b. view.abilities[] から potential を除く
 
+// T-706（M7。docs/api.md 7節 E49〜E51。D-190）でも、足すだけの段では指紋を取り直さず、測る前に下の toBeforeT706*（足す前の形に戻す）を
+// かける。乱数を引かず、操作の数・乱数の位置と、state・view・イベントのほかの項目は変えない：
+//   a. view から career.titleCall、局面 gym の choices[].titleCall・trait、局面 transfer の current.titleCall・trait、
+//      局面 rankAnnounce の current.before・titleCall・titleCallBefore を除く
+//   b. state の待ち行列の rankAnnounce のデータから before を除く（局面 gym より前の控え setupHistory には待ち行列がない）
+//   c. 対戦カードの own・opponent の abilities は、card と nextFight を除く toBeforeT606Events・toBeforeT512View が除く
+// 同じ T-706 の2段目（D-193 (1)：移籍を受けたら、待ち行列に残った前のジムの序列の発表を捨てる）は、発表の「次へ」が1手減るので
+// 足す前の形には戻せないが、指紋の48本にはその形を通るシードがなく、取り直していない（1段目の写しと比べ、当たらないシードは全部の手で同じ、
+// 当たるシードは移籍を受けた手より前が同じことを確かめた）
+
 // M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
 // seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
 const MODES = ['normal', 'veryEasy', 'veryEasy'];
@@ -413,6 +423,24 @@ function toBeforeT705View(Dopa, copy) {
   return copy;
 }
 
+// state（の写し）を T-706 の前の形に戻す。上の T-706 の b
+function toBeforeT706State(Dopa, copy) {
+  for (const item of copy.queue || []) if (item.phase === 'rankAnnounce') delete item.data.before;
+  return copy;
+}
+
+// view（の写し）を T-706 の前の形に戻す。上の T-706 の a
+function toBeforeT706View(Dopa, copy) {
+  if (copy.career) delete copy.career.titleCall;
+  const rows = copy.phase === 'gym' ? copy.choices : copy.phase === 'transfer' ? [copy.current] : [];
+  for (const row of rows) {
+    delete row.titleCall;
+    delete row.trait;
+  }
+  if (copy.phase === 'rankAnnounce') for (const key of ['before', 'titleCall', 'titleCallBefore']) delete copy.current[key];
+  return copy;
+}
+
 // 先輩に選べる保存の記録を作る（先輩なしで通しプレイし、保存される選手を count 人まで）
 function makeSaved(Dopa, count, fromSeed) {
   const saved = [];
@@ -436,7 +464,7 @@ function fingerprint(Dopa, seed, saved) {
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
   const viewBefore = (st) =>
-    toBeforeT705View(Dopa, toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st)))))), st));
+    toBeforeT706View(Dopa, toBeforeT705View(Dopa, toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st)))))), st)));
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
@@ -445,7 +473,7 @@ function fingerprint(Dopa, seed, saved) {
         '|' + out.state.rng,
       hEvents
     );
-    hState = fnv(J(toBeforeT705State(Dopa, toBeforeT307State(Dopa, toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state)))))), hState);
+    hState = fnv(J(toBeforeT706State(Dopa, toBeforeT705State(Dopa, toBeforeT307State(Dopa, toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state))))))), hState);
     hView = fnv(J(viewBefore(out.state)), hView);
   });
   return [hEvents.toString(16), hState.toString(16), hView.toString(16), steps].join('/');
@@ -477,4 +505,6 @@ module.exports = {
   toBeforeT307View,
   toBeforeT705State,
   toBeforeT705View,
+  toBeforeT706State,
+  toBeforeT706View,
 };

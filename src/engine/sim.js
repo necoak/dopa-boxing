@@ -65,6 +65,10 @@
       ? { terms: 0, proTerms: 0, dangerTerms: 0, proDangerTerms: 0, pinchTerms: 0, titleFightTerms: 0, titleFightHopeless: 0, byKey: {} }
       : null;
 
+    // M7 の T-706（docs/api.md 7節 E50）：声の抽選がある期（スピンの前の titleCall.inRange）の数・見込みの和・そのうち声がかかった期と、
+    // 声がかかった期の全部（その期の試合で挑戦圏に入った期も数える）
+    const calls = { terms: 0, chance: 0, hits: 0, all: 0 };
+
     while (st.phase !== 'result') {
       guard += 1;
       if (guard > 4000) throw new Error('自動プレイが終わらない（phase=' + st.phase + '）');
@@ -87,7 +91,15 @@
       const action = decide(st, { mode, policy, advice, style: o.style, weightClass: o.weightClass, gym: o.gym }, pick);
       if (!action) throw new Error('出せる操作がない（phase=' + st.phase + '）');
 
+      const call = action.type === 'spin' ? Dopa.career.progress(st).chance : 0;
       const out = Dopa.engine.apply(st, action);
+      const called = out.events.some((e) => e.type === 'challengeOffered');
+      if (called) calls.all += 1;
+      if (call > 0) {
+        calls.terms += 1;
+        calls.chance += call;
+        if (called) calls.hits += 1;
+      }
       for (const e of out.events) {
         if (e.type === 'rejected') throw new Error('操作がはじかれた（phase=' + st.phase + ' / ' + action.type + ' / ' + e.reason + '）');
       }
@@ -192,6 +204,8 @@
       odds,
       // M6 の T-606 で足した（不変条件 I21。options.watch のときだけ。ほかは null）：局面 term の期の警告の数え
       warnings: watch,
+      // M7 の T-706 で足した（参考の行だけ。上の calls）
+      titleCalls: calls,
       // M7 の T-705 で足した（docs/api.md 7節 E48）：引退のときに天井が分かっていた能力の数（0〜7）と、最初に分かったスピンの
       // 番号（1から。1つも分からなければ null）
       potentialKnown: config.abilityKeys.filter((k) => Dopa.boxer.potentialOf(st, k)).length,
