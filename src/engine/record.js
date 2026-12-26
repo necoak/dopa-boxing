@@ -102,12 +102,7 @@
       terms: st.spins,
       total: Dopa.util.show(total),
       totalRank: Dopa.util.rankOf(total),
-      abilities: Dopa.config.abilityKeys.map((key) => ({
-        key,
-        label: Dopa.util.find(Dopa.config.abilities, key).label,
-        value: Dopa.util.show(st.abilities[key]),
-        rank: Dopa.util.rankOf(st.abilities[key]),
-      })),
+      abilities: Dopa.outlook.abilitiesOf(st.abilities),
       perks: st.perks.map((key) => {
         const def = Dopa.perk.get(key);
         return { key, label: def ? def.label : key, kind: Dopa.perk.kindOf(key) };

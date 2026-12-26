@@ -838,16 +838,7 @@
     const config = cfg();
     const kind = Dopa.fight.kind('amaLocal');
     const tour = config.amateur.tournaments[st.term % config.amateur.tournaments.length];
-    const own = Dopa.fight.ownPower({
-      abilities: st.abilities,
-      style: st.boxer.style,
-      perks: st.perks,
-      seniorBonus: st.seniorBonus,
-      zoneActive: st.zone.active,
-      shift: st.boxer.shift,
-      rounds: kind.rounds,
-      big: false,
-    });
+    const own = Dopa.outlook.cardOwnPower(st, 'amaLocal', null, st.zone.active);
     events.push({
       type: 'fightStarted',
       kind: 'amateur',
@@ -857,7 +848,7 @@
       opponent: null,
       venue: null, // E53（M7 の T-721）：アマはいつも null
     });
-    const t = Dopa.fight.amateurTournament(rng, own.value);
+    const t = Dopa.fight.amateurTournament(rng, own);
     const growth = t.def.growth * kind.growth * mode.growthRate;
     const changes = addToAll(st, growth, mode);
     st.career.amaEvaluation += t.def.evaluation;
@@ -933,21 +924,11 @@
       styleLabel: Dopa.boxer.style(nb.opponent.style).label,
       power: nb.opponent.power,
     };
-    const own = Dopa.fight.ownPower({
-      abilities: st.abilities,
-      style: st.boxer.style,
-      perks: st.perks,
-      seniorBonus: st.seniorBonus,
-      zoneActive: st.zone.active,
-      shift: st.boxer.shift,
-      rounds: kind.rounds,
-      big: !!kind.big,
-      opponentStyle: opponent.style,
-    });
+    const own = Dopa.outlook.cardOwnPower(st, kindKey, opponent.style, st.zone.active);
 
     // E44（docs/api.md 7節。M6 の T-606）：対戦カード。自分はこの試合を回す値（練習のあと・ゾーン込み）。
     // 乱数を引かず、state を変えない。opponent.strength は下馬評の帯の言葉（6節。意味が M6 で変わった）
-    const card = Dopa.outlook.card(st, mode, stakes, own.value);
+    const card = Dopa.outlook.card(st, mode, stakes, own);
     card.before = oddsBefore || null;
     const started = {
       type: 'fightStarted',
@@ -977,7 +958,7 @@
       rounds: kind.rounds,
       weightClass: st.boxer.weightClass,
       own: {
-        power: own.value,
+        power: own,
         abilities: st.abilities,
         // 必殺技（docs/api.md 7節 M6-7）。覚えるのは T-605。ないか空なら発動しない
         skills: st.boxer.skills || [],
@@ -1404,7 +1385,7 @@
   }
 
   function offerTransfer(st, events, rng, at) {
-    const offer = Dopa.gym.transferOffer(rng, st.gym.key, at);
+    const offer = Dopa.gym.transferOffer(rng, st, at);
     if (!offer) return;
     enqueue(st, 'transfer', { at, gym: offer.key, label: offer.label, name: offer.name });
   }
@@ -1691,11 +1672,13 @@
       // E4：この期（次に spin する期）に、前の期から持ち越して効いているもの
       condition: buildCondition(st),
     };
-    if (st.queue.length && st.queue[0].phase === 'advice') addAdviceOutlook(st, view.current);
-    if (st.queue.length && st.queue[0].phase === 'promote') addChallengeOdds(st, view.current);
-    if (st.queue.length && st.queue[0].phase === 'rankAnnounce') addRankOutlook(st, view.current);
+    const at = view.queue[0];
+    if (at === 'advice') addAdviceOutlook(st, view.current);
+    if (at === 'promote') addChallengeOdds(st, view.current);
+    if (at === 'rankAnnounce') addRankOutlook(st, view.current);
     // E51（docs/api.md 7節。M7 の T-706）：移籍先の titleCall・trait
-    if (st.queue.length && st.queue[0].phase === 'transfer') Object.assign(view.current, Dopa.outlook.gymOutlook(st, view.current.gym));
+    // E59（M7 の T-729）：いまのジムの now と、見比べの行 compare
+    if (at === 'transfer') Object.assign(view.current, Dopa.outlook.transfer(st, view.current.gym));
 
     if (st.boxer) {
       view.boxer = {
@@ -1709,7 +1692,7 @@
         reach: st.boxer.reach,
         age: st.career ? Dopa.career.ageOf(st.term) : config.career.startAge,
         term: st.term,
-        label: st.career ? Dopa.career.termLabel(st) : null,
+        label: st.career ? Dopa.career.termLabel(st) : null, // E58（M7 の T-727）
         genius: st.boxer.genius,
         // 成長型は、判明するまで null（docs/api.md 7節）
         growthType: st.boxer.growthTypeKnown ? st.boxer.growthType : null,
@@ -1770,7 +1753,8 @@
       const c = st.career;
       view.career = {
         classKey: c.classKey,
-        classLabel: c.classKey === 'highschool' ? '高校' : Dopa.career.classDef(c.classKey).label,
+        // E58（docs/api.md 7節。M7 の T-727）：高校を出てプロになる前は「練習生」
+        classLabel: c.classKey === 'highschool' ? Dopa.career.schoolLabel(st) : Dopa.career.classDef(c.classKey).label,
         ranking: c.rankPos,
         ranked: c.ranked,
         title: c.title,
@@ -1921,6 +1905,7 @@
           Object.assign(Dopa.senior.describe(st.boxer.style, st.boxer.weightClass, s), {
             record: Object.assign({}, s.record),
             bestTitleLabel: Dopa.record.bestTitleLabel(s.bestTitle),
+            abilities: Dopa.outlook.abilitiesOf(s.abilities || {}), // E57（M7 の T-724）
           })
         );
       case 'gym':

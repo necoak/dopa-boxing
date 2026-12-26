@@ -448,7 +448,9 @@ test('E36：goal.ladder は9つの段がこの順で、now は1つ、next は多
     assert.deepStrictEqual(g.ladder.map((x) => x.key), LADDER);
     assert.strictEqual(g.ladder.filter((x) => x.state === 'now').length, 1);
     assert.ok(g.ladder.filter((x) => x.state === 'next').length <= 1);
-    for (const x of g.ladder) assert.strictEqual(x.label, o.ladderLabels[x.key]);
+    // 1段目は、高校を出てプロになる前だけ「練習生」（E58。M7 の T-727）
+    const trainee = v.career.classKey === 'highschool' && v.term >= config.career.highschoolTerms;
+    g.ladder.forEach((x, i) => assert.strictEqual(x.label, trainee && i === 0 ? config.career.traineeLabel : o.ladderLabels[x.key]));
     const best = ['none', 'ranked', 'domestic', 'pacific', 'world'].indexOf(v.career.bestTitle);
     for (const x of g.ladder) {
       const ti = ['domestic', 'pacific', 'world'].indexOf(x.key);

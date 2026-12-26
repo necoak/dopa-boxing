@@ -215,10 +215,13 @@ test('通しプレイの全部の手：カードの7能力・声の見込み・�
           }
 
           // E51：移籍の候補
-          if (st.phase === 'transfer') {
-            const cur = v.current;
+          // 金満ジムからの誘いは、エースの見込みが5割以上の選手にしか来ない（M7 の T-730）ので、誘いを金満に替えた state も見る
+          for (const gymKey of st.phase === 'transfer' ? new Set([st.queue[0].data.gym, st.gym.key === 'rich' ? st.queue[0].data.gym : 'rich']) : []) {
+            const asked = copyOf(st);
+            Object.assign(asked.queue[0].data, { gym: gymKey, label: Dopa.gym.get(gymKey).label });
+            const cur = Dopa.engine.view(asked).current;
             const ranked = cur.gym === 'rich'; // 町の序列は M7 の T-721 でなくした
-            assert.deepStrictEqual(Object.keys(cur), ['at', 'gym', 'label', 'name', 'titleCall', 'trait', 'feature'], where);
+            assert.deepStrictEqual(Object.keys(cur), ['at', 'gym', 'label', 'name', 'titleCall', 'trait', 'feature', 'now', 'compare'], where);
             assert.deepStrictEqual(
               copyOf(cur.titleCall),
               Object.assign(callOf(zone(st, cur.gym, null)), { buried: ranked ? callOf(zone(st, cur.gym, 'buried')) : null }),
@@ -295,41 +298,45 @@ test('移籍を受けると前のジムの序列の発表は消え、新しい�
   for (let seed = 1; seed <= 60; seed += 1) {
     play(seed, MODES[seed % 2], (before, action, out) => {
       if (out.state.phase !== 'transfer') return;
-      const where = 'seed=' + seed;
-      const base = copyOf(out.state);
-      const [milestone, promote] = other(base);
-      const old = { phase: 'rankAnnounce', data: { rank: 'buried', before: 'second' } };
-      const head = base.queue[0];
-      const ranked = Dopa.gym.get(head.data.gym).hasRank;
-
-      // 当たっていた形（移籍の話 → 前のジムの発表）
-      let st = copyOf(base);
-      st.queue = [head, old];
-      let got = Dopa.engine.apply(st, { type: 'answer', yes: true });
-      assert.deepStrictEqual(copyOf(got.state.queue), ranked ? [{ phase: 'rankAnnounce', data: { rank: got.state.gym.rank, before: null } }] : [], where);
-      assert.strictEqual(got.state.phase, ranked ? 'rankAnnounce' : 'term', where);
-      assert.strictEqual(got.state.gym.key, head.data.gym, where);
-      assert.strictEqual(got.events.filter((e) => e.type === 'rankAnnounced').length, ranked ? 1 : 0, where);
-      if (ranked) assert.ok(Dopa.engine.view(got.state).current.titleCall, where);
-      seen[ranked ? 'ranked' : 'plain'] += 1;
-
-      // 前後にほかの知らせがあっても、消えるのは前のジムの発表だけ（順も同じ）。乱数の位置は発表があってもなくても同じ
-      st = copyOf(base);
-      st.queue = [head, milestone, old, promote];
-      const mixed = Dopa.engine.apply(st, { type: 'answer', yes: true });
-      assert.deepStrictEqual(copyOf(mixed.state.queue.slice(0, 2)), [milestone, promote], where);
-      assert.deepStrictEqual(copyOf(mixed.state.queue.slice(2)), copyOf(got.state.queue), where);
-      st.queue = [head, milestone, promote];
-      const clean = Dopa.engine.apply(st, { type: 'answer', yes: true });
-      assert.strictEqual(J(clean.state), J(mixed.state), where);
-      assert.strictEqual(J(clean.events), J(mixed.events), where);
-
-      // 断ったら、いまのジムの発表なのでそのまま出す
-      st.queue = [head, milestone, old, promote];
-      got = Dopa.engine.apply(st, { type: 'answer', yes: false });
-      assert.deepStrictEqual(copyOf(got.state.queue), [milestone, old, promote], where);
-      seen.declined += 1;
+      // 金満ジムからの誘いはまれなので（M7 の T-730）、金満にいない選手には、誘いを金満に替えた形も見る
+      for (const toRich of out.state.gym.key === 'rich' ? [false] : [false, true]) check(out.state, 'seed=' + seed, toRich);
     });
+  }
+  function check(from, where, toRich) {
+    const base = copyOf(from);
+    if (toRich) base.queue[0].data.gym = 'rich';
+    const [milestone, promote] = other(base);
+    const old = { phase: 'rankAnnounce', data: { rank: 'buried', before: 'second' } };
+    const head = base.queue[0];
+    const ranked = Dopa.gym.get(head.data.gym).hasRank;
+
+    // 当たっていた形（移籍の話 → 前のジムの発表）
+    let st = copyOf(base);
+    st.queue = [head, old];
+    let got = Dopa.engine.apply(st, { type: 'answer', yes: true });
+    assert.deepStrictEqual(copyOf(got.state.queue), ranked ? [{ phase: 'rankAnnounce', data: { rank: got.state.gym.rank, before: null } }] : [], where);
+    assert.strictEqual(got.state.phase, ranked ? 'rankAnnounce' : 'term', where);
+    assert.strictEqual(got.state.gym.key, head.data.gym, where);
+    assert.strictEqual(got.events.filter((e) => e.type === 'rankAnnounced').length, ranked ? 1 : 0, where);
+    if (ranked) assert.ok(Dopa.engine.view(got.state).current.titleCall, where);
+    seen[ranked ? 'ranked' : 'plain'] += 1;
+
+    // 前後にほかの知らせがあっても、消えるのは前のジムの発表だけ（順も同じ）。乱数の位置は発表があってもなくても同じ
+    st = copyOf(base);
+    st.queue = [head, milestone, old, promote];
+    const mixed = Dopa.engine.apply(st, { type: 'answer', yes: true });
+    assert.deepStrictEqual(copyOf(mixed.state.queue.slice(0, 2)), [milestone, promote], where);
+    assert.deepStrictEqual(copyOf(mixed.state.queue.slice(2)), copyOf(got.state.queue), where);
+    st.queue = [head, milestone, promote];
+    const clean = Dopa.engine.apply(st, { type: 'answer', yes: true });
+    assert.strictEqual(J(clean.state), J(mixed.state), where);
+    assert.strictEqual(J(clean.events), J(mixed.events), where);
+
+    // 断ったら、いまのジムの発表なのでそのまま出す
+    st.queue = [head, milestone, old, promote];
+    got = Dopa.engine.apply(st, { type: 'answer', yes: false });
+    assert.deepStrictEqual(copyOf(got.state.queue), [milestone, old, promote], where);
+    seen.declined += 1;
   }
   for (const [name, n] of Object.entries(seen)) assert.ok(n > 0, name + ' を1度も通っていない');
 });

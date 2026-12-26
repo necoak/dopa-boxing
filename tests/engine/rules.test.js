@@ -444,10 +444,12 @@ test('出稽古ジムの当たり年の割合が企画書の表に近く、大�
 });
 
 test('移籍の話は決まった節目にだけ来て、行き先は今のジム以外', () => {
-  assert.strictEqual(Dopa.gym.transferOffer(Dopa.rng.create(1), 'town', 'classB'), null);
+  // 町ジムで回復力が高い選手（根性ジムと科学ジムの条件に合う）。誘いの条件そのものは tests/engine/transfer.test.js（M7 の T-730）
+  const st = { abilities: flatAbilities(50), gym: { key: 'town', rank: null }, career: { classKey: 'c' } };
+  assert.strictEqual(Dopa.gym.transferOffer(Dopa.rng.create(1), st, 'classB'), null);
   let offered = 0;
   for (let seed = 1; seed <= 300; seed += 1) {
-    const o = Dopa.gym.transferOffer(Dopa.rng.create(seed), 'town', 'proDebut');
+    const o = Dopa.gym.transferOffer(Dopa.rng.create(seed), st, 'proDebut');
     if (!o) continue;
     offered += 1;
     assert.notStrictEqual(o.key, 'town');

@@ -18,29 +18,27 @@
     return term % Dopa.config.career.termsPerYear === 0;
   };
 
-  // 期の呼び方の組み立て（下の termLabel と termLabelOf が使う。言い方はここ1か所で作る）。
-  // highschool が真なら「高{年}{季}」、偽なら「{年齢}歳 {季}」
-  function buildTermLabel(term, highschool) {
+  // 期の番号だけから作る期の呼び方（docs/api.md 7節 E28・E58）。結果カードと保存の記録の履歴の行（rankHistory・fights・injuries）の
+  // termLabel と、view.boxer.label（M7 の T-727 から。前は級で決めていて、プロテストを受け直す期が「高4春」になった。D-198 (5)）。
+  // 高校の6期（config.career.highschoolTerms）は「高{年}{季}」、そのあとは「{年齢}歳 {季}」。state も乱数も使わない
+  career.termLabelOf = function (term) {
     const cfg = Dopa.config.career;
     const season = career.isSpring(term) ? '春' : '秋';
-    if (highschool) {
-      const year = Math.floor(term / cfg.termsPerYear) + 1;
-      return '高' + year + season;
-    }
+    if (term < cfg.highschoolTerms) return '高' + (Math.floor(term / cfg.termsPerYear) + 1) + season;
     return career.ageOf(term) + '歳 ' + season;
-  }
-
-  // 期の呼び方（画面に出す短い名前。view.boxer.label）。高校かどうかは級で決める
-  career.termLabel = function (st) {
-    return buildTermLabel(st.term, st.career.classKey === 'highschool');
   };
 
-  // 期の番号だけから作る期の呼び方（docs/api.md 7節 E28。T-307）。結果カードと保存の記録の
-  // 履歴の行（rankHistory・fights・injuries）の termLabel。高校かどうかは期の番号で決める
-  // （term < config.career.highschoolTerms）ので、局面 proTest の期（高校の最後の期のあと）は年齢の呼び方になる。
-  // プロの期では termLabel(st) と同じ文字。state も乱数も使わない
-  career.termLabelOf = function (term) {
-    return buildTermLabel(term, term < Dopa.config.career.highschoolTerms);
+  // view.boxer.label（state から）
+  career.termLabel = function (st) {
+    return career.termLabelOf(st.term);
+  };
+
+  // プロになる前の級の言葉（docs/api.md 7節 E58。M7 の T-727）：高校を出たあと、プロになる前（プロテストを受け直す期）は「練習生」、
+  // ほかは「高校」（プロになったあとの、道のりの済んだ段も）。級のキーは、プロになるまで 'highschool' のまま（成長型の時期・計測の物差し・
+  // 序列の基準は高校の段階）で、画面に出す言葉だけを変える
+  career.schoolLabel = function (st) {
+    const config = Dopa.config;
+    return st.career.classKey === 'highschool' && st.term >= config.career.highschoolTerms ? config.career.traineeLabel : config.outlook.ladderLabels.highschool;
   };
 
   // 段階（成長型・序列の基準・引退勧告の基準に使う）
@@ -241,16 +239,7 @@
     const kind = Dopa.fight.kind(titleKind);
     const wc = Dopa.weight.get(st.boxer.weightClass);
     const wall = wc[career.titleDef(c.targetTitle).wall];
-    const own = Dopa.fight.ownPower({
-      abilities: st.abilities,
-      style: st.boxer.style,
-      perks: st.perks,
-      seniorBonus: st.seniorBonus,
-      zoneActive: false,
-      shift: st.boxer.shift,
-      rounds: kind.rounds,
-      big: true,
-    }).value;
+    const own = Dopa.outlook.cardOwnPower(st, titleKind); // 相性・ゾーンなし
     // モードの補正（Dopa.fight.modeOffset。M6 の T-604b）と、地元開催・敵地（Dopa.fight.venueOffset。M7 の T-721）は本番の試合と同じ口
     const offset = Dopa.fight.modeOffset(mode, titleKind) + Dopa.fight.venueOffset(st.gym.key, titleKind);
     const win = Dopa.util.logistic(own - (kind.opponent + wall + offset), Dopa.config.fight.logisticScale);

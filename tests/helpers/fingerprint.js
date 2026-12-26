@@ -133,6 +133,17 @@
 // 足すだけの段では、48本の指紋は全部前のまま。ジムの値を変えた段（a〜d）は足す前の形に戻せないので、段ごとに前の写しと1手ずつ比べて
 // 変わらないはずの範囲を確かめてから取り直した（tests/engine/text-tables.test.js・additions.test.js のコメント）
 
+// T-727（M7。docs/api.md 7節 E58。D-198 (5)）では指紋を取り直さず、測る前に下の toBeforeT727View（言葉だけを前に戻す）をかける。
+// 乱数・イベント・state・操作の数と、view のほかの項目は変えない。戻すのは、高校を出てプロになる前（級のキーが highschool で、期の番号が
+// config.career.highschoolTerms 以上）の2つだけで、いまの言葉（「19歳 春」「練習生」）と同じときだけ戻す：
+//   a. view.boxer.label を「高{年}{季}」に戻す
+//   b. view.career.classLabel を「高校」に戻す（道のりの1段目は、goal を除く toBeforeT512View が除く）
+
+// T-724・T-729（M7。docs/api.md 7節 E57・E59）でも指紋は取り直さず、測る前に下の toBeforeT724View・toBeforeT729View（足した項目を除く）を
+// かける。乱数・イベント・state・操作の数と、view のほかの項目は変えない：
+//   a. T-724：局面 seniors の choices[].abilities を除く
+//   b. T-729：局面 transfer の current.now・current.compare を除く
+
 // M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
 // seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
 const MODES = ['normal', 'veryEasy', 'veryEasy'];
@@ -493,6 +504,28 @@ function toBeforeT721View(Dopa, copy) {
   return copy;
 }
 
+// view（の写し）を T-727 の前の形に戻す。上の T-727 の a・b
+function toBeforeT727View(Dopa, copy) {
+  const c = Dopa.config.career;
+  if (!copy.career || copy.career.classKey !== 'highschool' || copy.boxer.term < c.highschoolTerms) return copy;
+  const season = copy.boxer.term % c.termsPerYear === 0 ? '春' : '秋';
+  if (copy.boxer.label === copy.boxer.age + '歳 ' + season) copy.boxer.label = '高' + (Math.floor(copy.boxer.term / c.termsPerYear) + 1) + season;
+  if (copy.career.classLabel === c.traineeLabel) copy.career.classLabel = '高校';
+  return copy;
+}
+
+// view（の写し）を T-724 の前の形に戻す。上の a
+function toBeforeT724View(Dopa, copy) {
+  if (copy.phase === 'seniors') for (const row of copy.choices) delete row.abilities;
+  return copy;
+}
+
+// view（の写し）を T-729 の前の形に戻す。上の b
+function toBeforeT729View(Dopa, copy) {
+  if (copy.phase === 'transfer') for (const key of ['now', 'compare']) delete copy.current[key];
+  return copy;
+}
+
 // 先輩に選べる保存の記録を作る（先輩なしで通しプレイし、保存される選手を count 人まで）
 function makeSaved(Dopa, count, fromSeed) {
   const saved = [];
@@ -516,7 +549,7 @@ function fingerprint(Dopa, seed, saved) {
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
   const viewBefore = (st) =>
-    toBeforeT706View(Dopa, toBeforeT705View(Dopa, toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, toBeforeT708View(Dopa, toBeforeT721View(Dopa, stripView(Dopa.engine.view(st)))))))), st)));
+    toBeforeT706View(Dopa, toBeforeT705View(Dopa, toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, toBeforeT708View(Dopa, toBeforeT721View(Dopa, toBeforeT727View(Dopa, toBeforeT724View(Dopa, toBeforeT729View(Dopa, stripView(Dopa.engine.view(st))))))))))), st)));
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
@@ -564,4 +597,7 @@ module.exports = {
   toBeforeT708View,
   toBeforeT721Events,
   toBeforeT721View,
+  toBeforeT727View,
+  toBeforeT724View,
+  toBeforeT729View,
 };

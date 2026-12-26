@@ -4438,6 +4438,39 @@ D-195 (1)(2)。形と始めの値は `docs/api.md` 7節の **E53・E54・E55**�
 - **宿題（T-723 の回で dev-engine）【PO の決め】**：端数で天井のすぐ下に着いた期は、数字が天井より1小さいまま MAX と出る（2万回で16回）。着いた時点で天井にそろえる。指紋が変わるなら原因つきで取り直す
 - **pm への宿題**：`docs/api.md` M6-2 と E48 に「`atCeiling`・`potential.max` は、天井までの残りが `config.ceilings.eps`（1e-9）未満なら真」
 
+**回13g3 の結果（2026-12-26。dev-engine の報告。検証は回13i）**
+- T-727（エンジン）・T-724・T-729（エンジン）・T-730 を実装。sim は2つの組とも 25/25 で、直す前と同じ数。`node tools/sim.mjs --transfer`（約5分）は2つの組とも 10/10：通常の得 71.0／69.9%・損 11.2／11.0%、最悪の組 −4.0pt。話の数 0.42回／人
+- 本番 684944（枠の残り8）
+- 落ちたテストは102件（1件増・1件減）。**qa へ**：(1) 増えた m6-rules「(6) 埋もれの試合なし…」は、受ける移籍で金満へ行く人がいなくなり標本が 395→82 に減ったため（下限100は下げない。シードを増やすか、金満で始める形を足す）。(2) 減った t202-additions「E1」は、地元・敵地の補正が式にないままたまたま通った。補正を足す
+- `node --test tests/engine/`（フォルダ指定）はこの Node では落ちる。`tests/engine/*.test.js` を使う
+- 20通りの組の表と、受ける／断るの測りの全部は `/tmp/claude-0/s/860134296847/scratchpad/t730/report.md`（消えることがある）。測り直しは上のコマンド
+
+**次の回13h（dev-ui）に渡すこと**
+**変わった見本**（見本107個を、直す前と今で作って比べた）
+- 言葉だけ：protest:exempt・protest:fail（高4春→19歳 春、高校→練習生）、protest:last（高5春→20歳 春）、result:protest（作った view の値が変わる）
+- 見た目は同じで手数だけ1つ減：practice:buried、practice:max、advice:last（途中の話が来なくなった）
+- result:long は作れるようになった
+- 53個は前と同じ理由で作れない（T-722）。`transfer`・`transfer:spirit`・`protest`・`protest:reveal`・`injury:stop` と、先輩シード105 を使うものが入る
+
+**移籍の話のシード**（見本と同じ道：通常・ファイター・ライト級・先輩なし・断って進む。「シード/ジムを選んだあとの手数」）
+- `transfer`（プロ転向）：町→科学 6/9・10/9・12/9（8行）、町→根性 25/9・28/9（7行）
+- いまの見本の条件「町→金満・プロ転向」は、3000シードで 292/9・535/9・658/9 の3つだけ（8行）
+- `transfer:spirit`（A級・町→根性、7行）：10/13・15/20・27/27・31/19・50/19
+- `transfer:crowded`（最多は8行）：町→金満 292/9、町→科学、金満（埋もれ）→町 プロ転向 324/13・476/10、A級 234/27・356/25。「変わる」の見出しも出るのは金満がからむ組
+- 金満（二番手）→根性：31/11・253/12
+- `transfer:nogood` は作れない（`training` がいつも良くなる）
+
+**受け直しの期**（局面 term・noFight 'retake'。同じ道）：シード13・町（7手 19歳 春、9手 19歳 秋）、14・町（7手）、27・町（8手）、21・根性（8手）
+
+**先輩の候補が複数で特殊能力の多い例**：`tests/helpers/fingerprint.js` の `makeSaved(Dopa, 20, 9000)`。特殊能力5つが9002・9007・9010・9017（必殺技3・3・3・2）と9011（必殺技1）。能力100は9002。画面の見本は `SENIOR_PLANS` のシードの直し（T-722）が先
+
+**[api.md に足してほしいもの]**
+1. 1018行の「PO の決定待ち」を D-200 の内容に直す（形は変えていない）
+2. 252行の「高4春」になるという文は、T-727 で古くなった（「19歳 春」になる）。517行の E28 の文も見直してほしい
+3. E59 に config の名前：`config.gymTransfer.margin`・`aceRate`、`compare.same`・`labels`・`headings`（offer・now・same・change・none）・`average`・`redo`・`usual`・`early`
+4. E58 に `config.career.traineeLabel`
+5. 内部の口：`Dopa.gym.transferOffer(rng, st, at)`（2つ目の引数がジムのキーから state に変わった）、`Dopa.gym.usualRate(key, rank, st)`、`Dopa.career.schoolLabel(st)`、`Dopa.outlook.transfer(st, gymKey)`
+
 #### T-722 見本の直し
 
 1. `node tools/gate.mjs --quick --shot` で、見本に関わる `tests/build/` と、全画面・全見本の自己テストが合格する（落ちてよいのは、上の報告の「qa が直す」の名前だけ）

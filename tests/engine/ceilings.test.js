@@ -63,7 +63,8 @@ function collect() {
   if (collected) return collected;
   const spins = [];
   for (const mode of MODES) {
-    for (let seed = 1; seed <= 60; seed += 1) {
+    // M7 の T-730 で移籍の行き先が変わり、「試合のない期のあふれ」が2期に減ったので、60人から120人にした（下限は変えていない）
+    for (let seed = 1; seed <= 120; seed += 1) {
       play(seed, mode, (before, action, out) => {
         if (action.type === 'spin') spins.push({ mode, seed, before, out });
       });

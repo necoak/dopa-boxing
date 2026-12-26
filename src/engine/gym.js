@@ -63,23 +63,25 @@
     return Math.floor(def.stable.mates * Dopa.config.gymRank.secondTopRatio);
   };
 
-  // エースになれる確率（画面の目安にも使う）＝ 仲間全員より強い確率
-  gym.aceChance = function (key, total, stage) {
-    const def = gym.get(key);
-    if (!def.hasRank) return 1;
-    return Math.pow(gym.mateBeatChance(key, total, stage), def.stable.mates);
-  };
-
-  // 二番手以上になれる確率（画面の目安）＝ 自分より強い仲間が secondAllow 人以下
-  gym.secondOrBetterChance = function (key, total, stage) {
+  // 自分より強い仲間が allow 人以下の確率。序列のないジムは1
+  function chanceWithin(key, total, stage, allow) {
     const def = gym.get(key);
     if (!def.hasRank) return 1;
     const p = gym.mateBeatChance(key, total, stage);
     const n = def.stable.mates;
-    const allow = gym.secondAllow(key);
     let sum = 0;
     for (let k = 0; k <= allow; k += 1) sum += binom(n, k) * Math.pow(1 - p, k) * Math.pow(p, n - k);
     return Dopa.util.clamp(sum, 0, 1);
+  }
+
+  // エースになれる確率（画面の目安にも使う）＝ 仲間全員より強い確率
+  gym.aceChance = function (key, total, stage) {
+    return chanceWithin(key, total, stage, 0);
+  };
+
+  // 二番手以上になれる確率（画面の目安）＝ 自分より強い仲間が secondAllow 人以下
+  gym.secondOrBetterChance = function (key, total, stage) {
+    return chanceWithin(key, total, stage, gym.secondAllow(key));
   };
 
   // 同じ級の仲間を引く（D-039）。仲間は「その級にいる specific な人たち」なので、
@@ -149,6 +151,17 @@
     return def.training[rank || 'second'];
   };
 
+  // その選手がそのジムで受ける、ふだんの練習の倍率の見込み（docs/api.md 7節 E59。M7 の T-729。乱数を引かない。移った期の0.8は掛けない）。
+  // 出稽古は抽選の平均。序列のあるジムで立場がまだないとき（移ってくるとき）は、エース・二番手・埋もれの見込みで重みを付けた平均
+  gym.usualRate = function (key, rank, st) {
+    const def = gym.get(key);
+    const t = def.training;
+    if (def.lottery) return def.lottery.reduce((sum, row) => sum + row.rate * row.training, 0);
+    if (!def.hasRank || rank) return gym.trainingRate(key, rank, st.abilities);
+    const at = [key, Dopa.util.total(st.abilities), Dopa.career.stageOf(st)];
+    return t.buried + (t.second - t.buried) * gym.secondOrBetterChance(...at) + (t.ace - t.second) * gym.aceChance(...at);
+  };
+
   // 序列による試合の相手への補正（エースは −2、埋もれは +2）
   gym.opponentBonus = function (rank) {
     const cfg = Dopa.config.gymRank;
@@ -157,13 +170,24 @@
     return 0;
   };
 
-  // 移籍の話（企画書「ジムの移籍」）。offerAt の節目で抽選。移籍先は今のジム以外から1つ
-  gym.transferOffer = function (rng, currentKey, at) {
-    if (Dopa.config.gymTransfer.offerAt.indexOf(at) < 0) return null;
-    if (!rng.chance(Dopa.config.gymTransfer.offerRate)) return null;
-    const others = Dopa.config.gyms.filter((g) => g.key !== currentKey).map((g) => g.key);
-    const key = rng.pick(others);
-    return { key, label: gym.get(key).label, name: gym.makeName(rng, key) };
+  // 移籍の話（企画書「ジムの移籍」。D-200。M7 の T-730）。offerAt の節目で抽選し、当たったら、いまの選手なら今のジムより練習が伸びる
+  // ジム（usualRate の差が margin を越える）だけから1つ選ぶ。序列のあるジム（金満）が誘うのは、エースの見込みが aceRate 以上のときだけ
+  // （見込みの重み付き平均だけで絞ると、埋もれる選手にも誘いが来る）。金満のエースには誘いが来ない。
+  // 合うジムがなければ話は来ないが、乱数は同じ数だけ引いて捨てる（移籍を断るプレイが、絞る前と同じになる）
+  gym.transferOffer = function (rng, st, at) {
+    const t = Dopa.config.gymTransfer;
+    if (t.offerAt.indexOf(at) < 0 || !rng.chance(t.offerRate)) return null;
+    const { key: now, rank } = st.gym;
+    const others = Dopa.config.gyms.map((g) => g.key).filter((key) => key !== now);
+    const fit = others.filter(
+      (key) =>
+        rank !== 'ace' &&
+        gym.usualRate(key, null, st) > gym.usualRate(now, rank, st) + t.margin &&
+        gym.aceChance(key, Dopa.util.total(st.abilities), Dopa.career.stageOf(st)) >= t.aceRate
+    );
+    const key = rng.pick(fit.length ? fit : others);
+    const name = gym.makeName(rng, key);
+    return fit.length ? { key, label: gym.get(key).label, name } : null;
   };
 
   Dopa.gym = gym;

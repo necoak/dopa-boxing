@@ -12,8 +12,8 @@ const config = Dopa.config;
 const copyOf = (value) => structuredClone(value);
 const J = (value) => JSON.stringify(value);
 const MODES = ['normal', 'veryEasy'];
-// 通しプレイ（モードごと）。実装のときに GYM_SEEDS=1000 でも回した
-const PLAY_SEEDS = Number(process.env.GYM_SEEDS || 100);
+// 通しプレイ（モードごと）。実装のときに GYM_SEEDS=1000 でも回した。M7 の T-730 で町ジムからの誘いが減ったので、100人から200人にした
+const PLAY_SEEDS = Number(process.env.GYM_SEEDS || 200);
 const VENUE_KEYS = { domestic: 'home', pacific: 'away', world: 'away' };
 const LABELS = { home: '地元開催', away: '敵地' };
 

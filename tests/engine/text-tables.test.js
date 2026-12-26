@@ -156,30 +156,37 @@ const candidatesOf = (st) => J(st.gymCandidates.map((c) => [c.key, c.name]));
 //   - 奇数のシードは、SAVED（通しプレイで作る先輩の記録）も段ごとに変わるので、その選手の通ったジムにかかわらず、先輩選択の手から変わる。
 //     SAVED を前の段のものにそろえると、科学ジムだけを通るシード7・15 は (a)〜(d) でジム選択と移籍の画面のほかは全部の手で同じ。
 // シードの数（24）・比べる部分・上の toBefore* は変えていない
+// T-727・T-724・T-729（M7。docs/api.md 7節 E57〜E59）では取り直さず、足した項目と言葉を測る前に toBeforeT727View・toBeforeT724View・toBeforeT729View で戻す。
+// T-730（M7。D-200。誘いは、いまより練習が伸びるジムからだけ来る）で、14本（奇数の12本と 8・12）の指紋を取り直した（行の末尾のコメントに前の値と原因）。
+// 直す前の写しと1手ずつ比べた：
+//   - 1・8・12・17・21：最初に食い違うのは移籍の話を積んだ手（イベント・乱数の位置・話のほかの state は同じで、誘ってきたジムだけが違うか、話がない）。
+//   - 奇数のシード：SAVED の6人目（シード9005）が、科学ジムで受けた話の行き先（town ⇒ spirit）で変わったので、先輩選択の手から state・view が違う。
+//     SAVED を直す前のものにそろえると、1・17・21 のほかの奇数のシードは指紋まで同じ。
+// ほかの10本は前のまま。シードの数（24）・比べる部分・上の toBefore* は変えていない
 const FINGERPRINT_BEFORE_T220 = {
-  1: 'f28da10a/301a832/fb444508/53', // T-721 で取り直した（前は 1e219d47/102178de/4d15bef9/48。変わった段 a（state・view だけ）・b・c・d（state・view だけ）・e）
+  1: 'f28da10a/48ac8174/7e9d093e/53', // T-730 で取り直した（前は f28da10a/301a832/fb444508/53。13手目の話が nomad→rich ⇒ nomad→spirit。断るので state・view だけ。先輩の記録も）
   2: 'db1b6e24/52c8d319/75f4dd36/56', // T-721 で取り直した（前は 72358dfe/ffa6b20f/25aa2ab7/67。変わった段 a・b（view だけ）・c・d・e）
-  3: '8f795ae/9f8712c/b8b88504/51', // T-721 で取り直した（前は 69206ebb/43547d6f/78add743/42。変わった段 a・b・c（state・view だけ）・d）
+  3: '8f795ae/1b0b5948/645a6ae4/51', // T-730 で取り直した（前は 8f795ae/9f8712c/b8b88504/51。先輩の記録だけ。state・view だけ）
   4: 'dece20c5/4eac3c20/ac589b4c/49', // T-721 で取り直した（前は e30f0429/e1093e08/a5f0ba2/53。変わった段 a・b（view だけ）・d）
-  5: 'db67ab55/4a6250ec/ddf0a42a/44', // T-721 で取り直した（前は 439c0d55/1d359aa3/7ea6a1f0/56。変わった段 a・b（state・view だけ）・c（state・view だけ）・d）
+  5: 'db67ab55/29a6ccfe/5893372a/44', // T-730 で取り直した（前は db67ab55/4a6250ec/ddf0a42a/44。先輩の記録だけ。state・view だけ）
   6: '31b5b563/a5d3db92/c246fe61/45', // T-721 で取り直した（前は f934bfeb/c868701b/5ffa4e13/48。変わった段 a（view だけ）・b）
-  7: '773bcf78/976a99c7/6aa4e8be/48', // T-721 で取り直した（前は 773bcf78/bf749c33/47bdca45/48。変わった段 a（state・view だけ）・b（state・view だけ）・c（state・view だけ）・d（state・view だけ）・e（view だけ））
-  8: 'ca40682d/e3dcd9a3/439f4780/52', // T-721 で取り直した（前は aeae37b9/71bbe9a0/30b23749/52。変わった段 a（view だけ）・b）
-  9: '30e395e8/a6d2513e/743349e1/41', // T-721 で取り直した（前は 49d8a073/f5ba1f5b/2261681e/34。変わった段 a・b・c・d）
+  7: '773bcf78/d7d5e639/338be4fe/48', // T-730 で取り直した（前は 773bcf78/976a99c7/6aa4e8be/48。先輩の記録だけ。state・view だけ）
+  8: '4af300d5/8a00f3d6/8827617a/53', // T-730 で取り直した（前は ca40682d/e3dcd9a3/439f4780/52。13手目の話が science→rich ⇒ science→spirit で、受けた）
+  9: '30e395e8/49b5f14a/d0aaf0e1/41', // T-730 で取り直した（前は 30e395e8/a6d2513e/743349e1/41。先輩の記録だけ。state・view だけ）
   10: 'b5735160/234672c3/d261b260/53', // T-721 で取り直した（前は 2145a71c/a19fa341/b27b1826/65。変わった段 a（view だけ）・b・c・e）
-  11: '55f0489c/3d115fe4/94b3a404/57', // T-721 で取り直した（前は 57992df0/3246bb92/a28fb99a/60。変わった段 a・b・c・d（state・view だけ）・e）
-  12: 'b65b17db/e31a8909/6fbd10b2/39', // T-721 で取り直した（前は b65b17db/e4f61103/40dd72fa/39。変わった段 a（view だけ）・b（state・view だけ））
-  13: '60ef3468/e5c7ef3/9252f776/13', // T-721 で取り直した（前は cddcea2d/1350bc0e/b4f12d53/24。変わった段 a・b・c・d（state・view だけ））
+  11: '55f0489c/a5a717e8/6b4072ec/57', // T-730 で取り直した（前は 55f0489c/3d115fe4/94b3a404/57。先輩の記録だけ。state・view だけ）
+  12: 'fd01a782/72930701/78b1b63d/27', // T-730 で取り直した（前は b65b17db/e31a8909/6fbd10b2/39。13手目の話が spirit→rich ⇒ spirit→science で、受けた）
+  13: '60ef3468/a40ff717/e4931c96/13', // T-730 で取り直した（前は 60ef3468/e5c7ef3/9252f776/13。先輩の記録だけ。state・view だけ）
   14: '5fdacd09/4844ba6b/86d81644/55', // T-721 で取り直した（前は c551ae89/a5610bf1/34cb93d2/48。変わった段 a（view だけ）・b（state・view だけ）・c・e（view だけ））
-  15: 'cd924735/26e2d6f2/14960362/44', // T-721 で取り直した（前は cd924735/6ac82128/40e44a20/44。変わった段 a・b・c（state・view だけ）・d）
+  15: 'cd924735/3949584/f59f4d0a/44', // T-730 で取り直した（前は cd924735/26e2d6f2/14960362/44。先輩の記録だけ。state・view だけ）
   16: '5a0deef3/29ab3c68/d821c77/26', // T-721 で取り直した（前は 5a0deef3/29ab3c68/352910c0/26。変わった段 a（view だけ）・b（view だけ））
-  17: '8ac3b033/cce4dbf/49d70786/54', // T-721 で取り直した（前は 470aee16/a5a3e183/ad3449d7/53。変わった段 a・b・c（state・view だけ）・d（state・view だけ））
+  17: '1af3f316/1aa9970e/db5e7005/52', // T-730 で取り直した（前は 8ac3b033/cce4dbf/49d70786/54。24手目の話が rich→nomad ⇒ rich→science で、受けた。先輩の記録も）
   18: 'ea323cdc/ad01ae37/7e93499a/43', // T-721 で取り直した（前は 73456acd/1667776b/5a7a8d30/37。変わった段 a（view だけ）・b・c）
-  19: '7872880e/8ea79414/f0c647d9/63', // T-721 で取り直した（前は 83a7f1c1/c775465d/6df66966/34。変わった段 a・b・c・d）
+  19: '7872880e/15053f58/6fc459e1/63', // T-730 で取り直した（前は 7872880e/8ea79414/f0c647d9/63。先輩の記録だけ。state・view だけ）
   20: '226c1e95/ab728513/f807bbc6/42', // T-721 で取り直した（前は ab5e188/e06cd284/72ac4908/42。変わった段 a（view だけ）・b・c）
-  21: 'db6e5fbd/ba3d2833/54906370/46', // T-721 で取り直した（前は 55abccc4/a6e349c3/8a193369/46。変わった段 a・b・c（state・view だけ）・d）
+  21: '8d0b23e8/8c794c91/ebcb4e99/47', // T-730 で取り直した（前は db6e5fbd/ba3d2833/54906370/46。27手目の話 spirit→town がなくなった。先輩の記録も）
   22: '8d4dfa17/8c7ef933/ef08b22/45', // T-721 で取り直した（前は a73cb479/9140ddb5/224ac9b5/43。変わった段 a（view だけ）・b・c）
-  23: '29af3d9b/7984e39d/b36ed354/59', // T-721 で取り直した（前は 49584b21/5a628755/aaa0ffed/46。変わった段 a・b・c（state・view だけ）・d・e（view だけ））
+  23: '29af3d9b/6334de15/495d337c/59', // T-730 で取り直した（前は 29af3d9b/7984e39d/b36ed354/59。先輩の記録だけ。state・view だけ）
   24: '56deeaae/ea5f198e/c26d72b6/39', // T-721 で取り直した（前は 56deeaae/ea5f198e/3e87e90d/39。変わった段 a（view だけ）・b（view だけ））
 };
 
@@ -331,6 +338,40 @@ test('E8：先輩選択の view.choices の全員で、record が保存の記録
     kinds.add(row.bestTitle);
   });
   assert.ok(kinds.has('none') && kinds.has('ranked') && kinds.has('domestic') && kinds.has('pacific'), J([...kinds]));
+});
+
+// 先輩の候補の能力（docs/api.md 7節 E57。M7 の T-724）
+test('E57：先輩選択の view.choices のいちばん後ろに、保存の記録の7能力（値とランク）が入る。古い記録でも落ちない', () => {
+  const WIDE = fp.makeSaved(Dopa, 20, 9000);
+  // 古い記録：必殺技の鍵がなく、前のモードの名前（前の接待 easy）。範囲の外の値は 0〜100 に収める
+  const old = Object.assign(structuredClone(WIDE.saved[0]), { id: 'old', mode: 'easy' });
+  delete old.skills;
+  old.abilities = Object.assign({}, old.abilities, { power: 104.9, speed: -3, stamina: 99.99 });
+  const saved = WIDE.saved.concat(old);
+  let st = Dopa.engine.create({ seed: 5, saved });
+  st = step(st, { type: 'chooseMode', mode: 'normal' }).state;
+  st = step(st, { type: 'createBoxer', name: '候補', style: 'boxer' }).state;
+  st = step(st, { type: 'next' }).state;
+  st = step(st, { type: 'chooseWeightClass', weightClass: st.boxer.fitClasses[0] }).state;
+  const text = J(st);
+  const choices = Dopa.engine.view(st).choices;
+  assert.strictEqual(J(st), text, 'view が state を変えた');
+  assert.strictEqual(choices.length, 21);
+  choices.forEach((c, i) => {
+    const row = saved[i];
+    assert.strictEqual(c.id, row.id);
+    assert.strictEqual(Object.keys(c).pop(), 'abilities');
+    const want = config.abilityKeys.map((key) => {
+      const value = Math.min(100, Math.max(0, Math.floor(row.abilities[key])));
+      return { key, label: config.abilities.find((a) => a.key === key).label, value, rank: Dopa.util.rankOf(value) };
+    });
+    assert.strictEqual(J(c.abilities), J(want), row.id);
+    // 同じ選手の結果カードの能力とも同じ
+    if (i < 20) assert.strictEqual(J(c.abilities), J(Dopa.engine.view(WIDE.ends[i]).result.abilities), row.id);
+  });
+  // 選んだ先輩（state.seniors・view.seniors）には入れない（state を変えない）
+  const chosen = step(st, { type: 'chooseSeniors', ids: ['old'] }).state;
+  assert.ok(!('abilities' in chosen.seniors[0]));
 });
 
 test('E8：bestTitleLabel は、王座なら config.career.titles の label、届かなければ belowTitleLabels', () => {

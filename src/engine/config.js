@@ -461,12 +461,38 @@
     offerAt: ['proDebut', 'classA'], // 移籍の話が来る節目
     offerRate: 0.35,
     trainingRate: 0.8, // 移籍した期の練習の伸び
+    // 誘うジムの条件（D-200。M7 の T-730）：ふだんの練習の倍率が、いまのジムより margin を越えて高い（compare.same と同じ値）。
+    // 序列のあるジムは、エースの見込みが aceRate 以上のときだけ
+    margin: 0.05,
+    aceRate: 0.5,
     // 移籍の話の「話が来たわけ」（docs/api.md 7節 E30。T-307。D-059・D-083）。キーは phase transfer の
     // view.current.at（offerAt のとる値）。at がないとき・知らない値のときは none
     reasonLabels: {
       proDebut: 'プロ転向を聞きつけて、誘いが来た',
       classA: '昇格を聞きつけて、誘いが来た',
       none: 'ほかのジムから誘いが来た',
+    },
+    // 移籍の見比べ（docs/api.md 7節 E59。M7 の T-729。D-198 (6)）。same は「同じ」とみなす幅（倍率の差がこの値以下）。
+    // labels は行の名前（並びは行の順）、headings は見出し（キーは行の better。change は better が null の行、none は1つもないときと、序列がないときの値）、
+    // ほかは値の字（average は出稽古の抽選の平均の頭。後ろに倍率が付く）
+    compare: {
+      same: 0.05,
+      labels: {
+        training: '練習の伸び',
+        insight: '特殊能力の付きやすさ',
+        titleCall: '王座戦の声',
+        injury: '怪我のしやすさ',
+        rank: '序列',
+        home: '国内の王座戦',
+        away: '環太平洋・世界の王座戦',
+        reveal: '伸びしろの分かり方',
+        settle: 'この期だけの練習',
+      },
+      headings: { offer: '移ると良くなること', now: '移ると悪くなること', same: '同じ', change: '変わること', none: 'なし' },
+      average: '平均',
+      redo: '決め直し',
+      usual: 'ふつう',
+      early: '早い',
     },
   };
 
@@ -911,6 +937,8 @@
     // 年表（企画書「年表」）。1期＝半年
     startAge: 16,
     highschoolTerms: 6, // 高校3年 × 2期
+    // 高校を出たあと、プロになる前の級の言葉（企画書4節。docs/api.md 7節 E58。M7 の T-727。D-198 (5)）
+    traineeLabel: '練習生',
     termsPerYear: 2,
     proStartAge: 18,
     hardRetireAge: 36, // 年齢上限（最後の歯止め）

@@ -62,3 +62,17 @@ test('sim：worker が1つでも落ちたら（投げる・黙って終わる）
     assert.match(r.stderr, /合否を出さずに止めます/);
   }
 });
+
+// M7 の T-730（D-200 (3)）：移籍の話を受ける／断るの測りは、別の指定（--transfer）で回し、ふだんの測りの出力には出ない
+test('sim：--transfer は移籍の測りだけを出し（I1〜I25 は出ない）、4並列と並べない形の出力が秒の数のほか同じ。ふだんの測りには出ない', async () => {
+  const [four, one, usual] = await Promise.all([run(ROOT, ['--transfer', '--jobs', '4']), run(ROOT, ['--transfer', '--jobs', '1']), run(ROOT, ['--jobs', '2'])]);
+  const seconds = (text) => text.replace(/[\d.]+秒）/, '_秒）');
+  for (const r of [four, one]) {
+    assert.ok(r.code === 0 || r.code === 1, '終了コード ' + r.code + '\n' + r.stderr);
+    assert.strictEqual(r.stderr, '');
+    assert.match(r.stdout, /^結果: \d+\/10 合格/m);
+    assert.ok(!/I25/.test(r.stdout));
+  }
+  assert.strictEqual(seconds(four.stdout), seconds(one.stdout));
+  assert.ok(!/移籍の話を受ける/.test(usual.stdout));
+});

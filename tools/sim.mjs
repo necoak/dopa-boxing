@@ -9,6 +9,8 @@
 //   node tools/sim.mjs --seed 1000001      始めのシードを変える（別のシードの組で確かめる。既定は1。M6 の T-607）
 //   node tools/sim.mjs --jobs 1            並べずに回す（worker を使わない）。既定は4並列（CPU の数がそれより少なければその数）。
 //                                          出力は、秒の数のほか、並べても並べなくても文字まで同じ（D-198 (2)）
+//   node tools/sim.mjs --transfer          移籍の話を「受ける／断る」の測りだけを回す（D-200 (3)。M7 の T-730。4並列で約5分）。ふだんの測りと I1〜I25 は回さない。
+//                                          --n は始めのジムごとの人数（既定4000。モード2つ×ジム5つ）。--seed・--jobs も使える
 //
 // 終了コード: 0 全部合格 / 1 1つでも不合格 / 2 道具の失敗（並べたうちの1つでも落ちたら、合否を出さずに2で終わる）
 //
@@ -65,6 +67,7 @@ const calib = createRequire(import.meta.url)('../tests/helpers/bout-calib.js');
 //   { kind: 'play', options, seed0, tweak }  Dopa.sim の自動プレイ。at 番目から n 人（シードは seed0 + at から）
 //   { kind: 'same', options, seed0 }         同じ選手を5ジムに入れる集合（使う項目だけを返す）
 //   { kind: 'effect', list, options }        必殺技の効き。list の at 番目から n 組
+//   { kind: 'transfer', options, seed0 }     移籍の話を受ける／断る（--transfer だけ）
 //   { kind: 'calib', list }                  試合の較正。list（measure の引数の配列）の at 番目から n 本
 // ---------------------------------------------------------------------------
 // 値を替えて回す集合（参考の行）。回したら必ず元に戻す
@@ -96,6 +99,7 @@ function runJob(Dopa, job) {
     }
   }
   if (job.kind === 'same') return playSame(Dopa, job.options, job.seed0 + job.at, job.n);
+  if (job.kind === 'transfer') return playTransfer(Dopa, job.options, job.seed0 + job.at, job.n);
   if (job.kind === 'effect') return skillEffect.effectMany(Dopa, job.list.slice(job.at, job.at + job.n), job.options);
   if (job.kind === 'calib') return job.list.slice(job.at, job.at + job.n).map((o) => calib.measure(Dopa, o));
   throw new Error('知らない仕事: ' + job.kind);
@@ -136,6 +140,53 @@ function playSame(Dopa, options, seed0, n) {
   }
 }
 
+// 移籍の話を受けるか断るかの測り（--transfer。D-200。M7 の T-730）。Dopa.sim の自動プレイは移籍を断るので、回しているあいだだけ
+// engine.apply を包んで、話の局面の答えを差し替える（accept(k) が真なら、k 番目の話を受ける）。1人（1シード）につき：
+//   real：本物の抽選（offerRate）で、断り続ける・全部受ける・話の数
+//   points：話が必ず来る設定で、話ごとに、同じ局面から「この話だけ受けて、あとは断る」と「断り続ける」。
+//           自動プレイはシードと答えだけで決まるので、はじめから回し直しても、話の局面までは同じ state を通る
+function playTransfer(Dopa, options, seed0, n) {
+  const { apply } = Dopa.engine;
+  const cfg = Dopa.config.gymTransfer;
+  const rate = cfg.offerRate;
+  let accept = null;
+  let offers = [];
+  let state = null;
+  Dopa.engine.apply = function (st, action) {
+    let given = action;
+    if (st.phase === 'transfer') {
+      given = { type: 'answer', yes: accept(offers.length) };
+      offers.push({ at: st.queue[0].data.at, from: st.gym.key, to: st.queue[0].data.gym });
+    }
+    const out = apply(st, given);
+    state = out.state;
+    return out;
+  };
+  const play = (seed, choose) => {
+    accept = choose;
+    offers = [];
+    const r = Dopa.sim.playOne(Object.assign({}, options, { seed }));
+    return { offers, title: +r.title, world: +r.worldTitle, stop: +(r.ending === 'doctorStop'), total: r.total, perks: state.perks.filter((k) => !Dopa.perk.isMinus(k)).length };
+  };
+  try {
+    const rows = [];
+    for (let i = 0; i < n; i += 1) {
+      const seed = seed0 + i;
+      cfg.offerRate = rate;
+      const refuse = play(seed, () => false);
+      const real = { refuse, accept: play(seed, () => true) };
+      cfg.offerRate = 1;
+      const base = play(seed, () => false);
+      const points = base.offers.map((o, k) => Object.assign({ refuse: base, accept: play(seed, (at) => at === k) }, o));
+      rows.push({ real, points });
+    }
+    return rows;
+  } finally {
+    Dopa.engine.apply = apply;
+    cfg.offerRate = rate;
+  }
+}
+
 // worker の側：仕事を1つ受け取っては回して返す。ここから下（引数・測り・合否）には進まない。
 // 落ちたら何も返さずに死に、親が受け取って止まる
 if (!isMainThread) {
@@ -149,11 +200,12 @@ if (!isMainThread) {
 // ---------------------------------------------------------------------------
 const MAX_JOBS = 4; // 既定で並べる数の上限（D-198 (2)）
 function parseArgs(argv) {
-  const out = { n: RECOMMENDED_N, rows: false, only: null, quick: false, seed: 1, jobs: Math.min(MAX_JOBS, availableParallelism()) };
+  const out = { n: RECOMMENDED_N, rows: false, only: null, quick: false, seed: 1, jobs: Math.min(MAX_JOBS, availableParallelism()), transfer: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--quick') out.quick = true;
     else if (a === '--rows') out.rows = true;
+    else if (a === '--transfer') out.transfer = true;
     else if (a === '--n') out.n = Number(argv[(i += 1)]);
     else if (a.startsWith('--n=')) out.n = Number(a.slice(4));
     else if (a === '--only') out.only = String(argv[(i += 1)]).split(',').map((s) => s.trim().toUpperCase());
@@ -276,6 +328,132 @@ async function runAll(jobs) {
   } finally {
     await Promise.all(workers.map((w) => w.terminate()));
   }
+}
+
+// ---------------------------------------------------------------------------
+// --transfer：移籍の話を受ける／断る（docs/backlog.md「T-730 移籍の中身」の完了条件4・5。D-200）。ここで終わる
+// ---------------------------------------------------------------------------
+const TRANSFER = {
+  minCell: 500, // 組（節目・いまのジム・誘い）の話の数がこれ以上なら、最悪の組を見る
+  worst: -7, // pt。王座率の差（接待は世界王座率も）がこれより悪い組がない
+  gain: 2, // pt。得な話（＋2pt 以上）と損な話（−2pt 以下）の境
+  gainShare: [0.6, 0.85], // 通常の得な話の割合
+  lossShare: 0.15, // 通常の損な話の割合の上限
+  realWorst: -1, // pt。本物の抽選で全部受けたとき、断り続けたときより下がってよい幅
+  realSpread: { normal: 12, veryEasy: 18 }, // pt。全部受けたときの5ジムの王座率の開き
+  offers: 0.3, // 1人あたりの話の数の下限
+};
+if (args.transfer) process.exit(await measureTransfer());
+
+async function measureTransfer() {
+  const startedAt = Date.now();
+  const modes = config.modes.map((m) => m.key);
+  const rowsOf = {};
+  for (const mode of modes) {
+    rowsOf[mode] = {};
+    // 同じ選手（同じシード）を5つのジムで始める。ふつうの遊び方（mixed）・先輩なし・勧告は受ける
+    for (const g of config.gyms) rowsOf[mode][g.key] = order({ kind: 'transfer', options: { mode, seniorBonus: 0, policy: 'mixed', gym: g.key }, seed0: args.seed }, N, PLAY_UNIT / 4).rows;
+  }
+  try {
+    await runAll(args.jobs);
+  } catch (err) {
+    process.stderr.write('測っている途中で落ちたので、合否を出さずに止めます\n' + ((err && err.stack) || err) + '\n');
+    return 2;
+  }
+  const pt = (v) => (v >= 0 ? '+' : '') + v.toFixed(1);
+  const gymName = (key) => Dopa.gym.get(key).label.replace('ジム', '');
+  const mean = (list, f) => list.reduce((a, x) => a + f(x), 0) / (list.length || 1);
+  // 差（受ける − 断る）の平均と標準誤差
+  const diff = (list, key) => {
+    const m = mean(list, (p) => p.accept[key] - p.refuse[key]);
+    return { m, se: Math.sqrt(mean(list, (p) => (p.accept[key] - p.refuse[key] - m) ** 2) / (list.length || 1)) };
+  };
+  const checks = [];
+  const add = (label, ok, actual, target) => checks.push([label, ok ? '合格' : '不合格', actual, target]);
+  process.stdout.write('ドパ拳 移籍の話を受ける／断る（始めのジムごと ' + N + '人 × モード' + modes.length + 'つ × ' + config.gyms.length + 'ジム、始めのシード ' + args.seed + '。' + ((Date.now() - startedAt) / 1000).toFixed(1) + '秒）\n');
+  let offersAll = 0;
+  let people = 0;
+  for (const mode of modes) {
+    const name = Dopa.save.modeLabel(mode);
+    const cells = new Map();
+    for (const rows of Object.values(rowsOf[mode])) {
+      for (const row of rows) {
+        for (const p of row.points) {
+          const key = [p.at, p.from, p.to].join();
+          if (!cells.has(key)) cells.set(key, []);
+          cells.get(key).push(p);
+        }
+      }
+    }
+    const list = [...cells.values()].map((points) => {
+      const { at, from, to } = points[0];
+      const d = {};
+      for (const k of ['title', 'world', 'stop', 'total', 'perks']) d[k] = diff(points, k);
+      return { at, from, to, n: points.length, points, d, label: gymName(from) + '→' + gymName(to) + '（' + (at === 'classA' ? 'A級' : 'プロ転向') + '）' };
+    });
+    const orderOf = (c) => ['proDebut', 'classA'].indexOf(c.at) * 100 + config.gyms.findIndex((g) => g.key === c.from) * 10 + config.gyms.findIndex((g) => g.key === c.to);
+    list.sort((a, b) => orderOf(a) - orderOf(b));
+    process.stdout.write('\n## ' + name + '：同じ局面から「受ける − 断る」（話は必ず来る設定。±は標準誤差）\n\n');
+    process.stdout.write(
+      table(
+        list.map((c) => [
+          c.label,
+          c.n,
+          pct(mean(c.points, (p) => p.refuse.title)) + '／' + pct(mean(c.points, (p) => p.refuse.world)),
+          pt(c.d.title.m * 100) + ' ±' + (c.d.title.se * 100).toFixed(1),
+          pt(c.d.world.m * 100) + ' ±' + (c.d.world.se * 100).toFixed(1),
+          pt(c.d.stop.m * 100),
+          pt(c.d.total.m),
+          (c.d.perks.m >= 0 ? '+' : '') + c.d.perks.m.toFixed(2),
+        ]),
+        ['組', '話の数', '断る 王座／世界', '王座pt', '世界pt', 'ストップpt', '総合', '特殊能力']
+      ) + '\n'
+    );
+    const all = list.reduce((a, c) => a + c.n, 0) || 1;
+    // 組の差で、話の数を数える。通常は王座、接待は王座か世界のどちらかが得なら得、得がなくてどちらかが損なら損
+    const keys = mode === 'veryEasy' ? ['title', 'world'] : ['title'];
+    const isGain = (c) => keys.some((k) => c.d[k].m * 100 >= TRANSFER.gain);
+    const share = (f) => list.reduce((a, c) => a + (f(c) ? c.n : 0), 0) / all;
+    const gain = share(isGain);
+    const loss = share((c) => !isGain(c) && keys.some((k) => c.d[k].m * 100 <= -TRANSFER.gain));
+    process.stdout.write('\n話 ' + all + '件のうち、得 ' + pct(gain) + '・間 ' + pct(1 - gain - loss) + '・損 ' + pct(loss) + '（' + (keys.length > 1 ? '王座か世界の' : '王座の') + '差が ±' + TRANSFER.gain + 'pt 以上の組の話の割合）\n');
+    const big = list.filter((c) => c.n >= TRANSFER.minCell);
+    for (const k of keys) {
+      const worst = big.slice().sort((a, b) => a.d[k].m - b.d[k].m)[0];
+      const label = name + '：' + TRANSFER.minCell + '件以上の組のうち、' + (k === 'title' ? '王座率' : '世界王座率') + 'の差がいちばん悪い組';
+      if (worst) add(label, worst.d[k].m * 100 >= TRANSFER.worst, worst.label + ' ' + pt(worst.d[k].m * 100) + ' ±' + (worst.d[k].se * 100).toFixed(1) + 'pt（' + big.length + '組）', TRANSFER.worst + 'pt より悪い組が0');
+      else add(label, false, TRANSFER.minCell + '件以上の組がない（人数が足りない）', '測れていない');
+    }
+    if (mode === 'normal') {
+      add(name + '：王座率 +' + TRANSFER.gain + 'pt 以上の話', gain >= TRANSFER.gainShare[0] && gain <= TRANSFER.gainShare[1], pct(gain), TRANSFER.gainShare.map(pct).join('〜'));
+      add(name + '：王座率 −' + TRANSFER.gain + 'pt 以下の話', loss <= TRANSFER.lossShare, pct(loss), pct(TRANSFER.lossShare) + '以下');
+    }
+
+    // 本物の抽選
+    const real = config.gyms.map((g) => {
+      const rows = rowsOf[mode][g.key].map((r) => r.real);
+      const v = (who, k) => mean(rows, (r) => r[who][k]);
+      offersAll += rows.reduce((a, r) => a + r.refuse.offers.length, 0);
+      people += rows.length;
+      return { g, offers: mean(rows, (r) => r.refuse.offers.length), refuse: v('refuse', 'title'), accept: v('accept', 'title'), refuseWorld: v('refuse', 'world'), acceptWorld: v('accept', 'world') };
+    });
+    process.stdout.write('\n## ' + name + '：本物の抽選（' + pct(config.gymTransfer.offerRate) + '）で、断り続けるときと全部受けるとき\n\n');
+    process.stdout.write(
+      table(
+        real.map((r) => [r.g.label, r.offers.toFixed(2), pct(r.refuse) + '／' + pct(r.refuseWorld), pct(r.accept) + '／' + pct(r.acceptWorld), pt((r.accept - r.refuse) * 100)]),
+        ['始めのジム', '話の数／人', '断る 王座／世界', '受ける 王座／世界', '王座の差pt']
+      ) + '\n'
+    );
+    const worstReal = real.slice().sort((a, b) => a.accept - a.refuse - (b.accept - b.refuse))[0];
+    add(name + '：本物の抽選で全部受けたとき、断り続けるより下がる幅', (worstReal.accept - worstReal.refuse) * 100 >= TRANSFER.realWorst - 1e-9, worstReal.g.label + ' ' + pt((worstReal.accept - worstReal.refuse) * 100) + 'pt', TRANSFER.realWorst + 'pt まで');
+    const spread = (Math.max(...real.map((r) => r.accept)) - Math.min(...real.map((r) => r.accept))) * 100;
+    add(name + '：全部受けたときの5ジムの王座率の開き', spread <= TRANSFER.realSpread[mode], spread.toFixed(1) + 'pt', TRANSFER.realSpread[mode] + 'pt 以内');
+  }
+  add('話の数（1人あたり。両モード）', offersAll / people >= TRANSFER.offers, (offersAll / people).toFixed(2) + '回', TRANSFER.offers + '回以上');
+  process.stdout.write('\n## 合否（docs/backlog.md「T-730 移籍の中身」の完了条件4・5）\n\n' + table(checks, ['見るもの', '結果', '実測', '目安']) + '\n');
+  const bad = checks.filter((c) => c[1] !== '合格').length;
+  process.stdout.write('\n結果: ' + (checks.length - bad) + '/' + checks.length + ' 合格' + (N < RECOMMENDED_N ? '（人数が既定の ' + RECOMMENDED_N + '人より少ないので当てになりません）' : '') + '\n');
+  return bad ? 1 : 0;
 }
 
 const t0 = Date.now();

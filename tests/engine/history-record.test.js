@@ -71,13 +71,12 @@ test('E28：termLabelOf は期の番号だけから作る（高校の期は「�
   }
 });
 
-test('E28：局面 proTest の期の view.boxer.label は「高4春」のまま（変えない）で、termLabel は年齢の呼び方', () => {
+test('E28・E58：局面 proTest の期の view.boxer.label は年齢の呼び方（「高4春」にしない。T-727）で、termLabel と同じ文字', () => {
   let checked = 0;
   for (let seed = 1; seed <= 40 && checked < 5; seed += 1) {
     fp.playNoBack(Dopa, seed, [], (before) => {
       if (before.phase !== 'proTest' || before.term < config.career.highschoolTerms) return;
       const view = Dopa.engine.view(before);
-      assert.ok(view.boxer.label.startsWith('高'), view.boxer.label); // 持ち越しの11（M3 では直さない。D-085 (5)）
       // 結果の形を、この期の行を足した state から作る（期の番号だけで決まり、級を見ない）
       const st = Dopa.util.clone(before);
       st.history.injuries.push({ term: st.term, severity: 'light', at: 'training' });
@@ -86,7 +85,7 @@ test('E28：局面 proTest の期の view.boxer.label は「高4春」のまま�
       const want = Dopa.career.ageOf(st.term) + '歳 ' + (Dopa.career.isSpring(st.term) ? '春' : '秋');
       assert.strictEqual(result.injuries[result.injuries.length - 1].termLabel, want);
       assert.strictEqual(result.rankHistory[result.rankHistory.length - 1].termLabel, want);
-      assert.notStrictEqual(want, view.boxer.label);
+      assert.strictEqual(view.boxer.label, want); // M7 の T-727（D-198 (5)）。前は「高4春」
       checked += 1;
     });
   }

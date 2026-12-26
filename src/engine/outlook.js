@@ -68,16 +68,7 @@
   outlook.fightDiff = function (st, kindKey, mode) {
     const c = st.career;
     const kind = Dopa.fight.kind(kindKey);
-    const own = Dopa.fight.ownPower({
-      abilities: st.abilities,
-      style: st.boxer.style,
-      perks: st.perks,
-      seniorBonus: st.seniorBonus,
-      zoneActive: false,
-      shift: st.boxer.shift,
-      rounds: kind.rounds,
-      big: true,
-    }).value;
+    const own = outlook.cardOwnPower(st, kindKey); // 相性・ゾーンなし
     const opp = Dopa.fight.opponentBasePower({
       kindKey,
       weightClass: st.boxer.weightClass,
@@ -195,8 +186,53 @@
     return { titleCall: Object.assign(outlook.titleCallAt(st, gymKey, null), { buried }), trait: def.trait, feature: def.feature };
   };
 
+  // 移籍の話の current に足すもの：誘ってきたジムの titleCall・trait・feature（E51・E54）と、見比べ（docs/api.md 7節 E59。M7 の T-729）の
+  // now（いまのジム）・compare（行ごとの良し悪し）。乱数を引かない
+  outlook.transfer = function (st, gymKey) {
+    const c = cfg();
+    const w = c.gymTransfer.compare;
+    const x = (n) => '×' + u().round(n, 2);
+    const venue = (n) => [-n || 0, n ? c.fight.venues[n < 0 ? 'home' : 'away'] : w.usual];
+    // ジム1つ分の行 [値, 字]（並びは w.labels の順）。値は大きいほど良い（怪我と、地元・敵地の補正は負にする）。値が null の行（序列）は
+    // 良し悪しが言えない。rank は、誘ってきたジムでは null
+    const rowsOf = (key, rank, call, settle) => {
+      const def = Dopa.gym.get(key);
+      const t = def.training;
+      const v = def.titleVenue || {};
+      const rate = Dopa.gym.usualRate(key, rank, st);
+      return [
+        // 出稽古は抽選の平均、序列のあるジムへ移るときは幅
+        [rate, def.lottery ? w.average + x(rate) : def.hasRank && !rank ? x(t.buried) + '〜' + t.ace : x(rate)],
+        [def.insight, x(def.insight)],
+        [outlook.tenthsOf(call.chance), call.text], // 1割刻み（字が同じなら、値も同じ）
+        [-def.injury, x(def.injury)],
+        [null, def.hasRank ? (rank ? c.gymRank[rank].label : w.redo) : w.headings.none],
+        venue(v.domestic),
+        venue(v.world),
+        def.reveal ? [1, w.early] : [0, w.usual],
+        [settle, x(settle)],
+      ];
+    };
+    const { key: gym, label, trait, feature } = Dopa.gym.get(st.gym.key);
+    const { name, rank } = st.gym;
+    const titleCall = outlook.titleCallAt(st, gym, rank);
+    const out = outlook.gymOutlook(st, gymKey);
+    const rows = rowsOf(gym, rank, titleCall, 1);
+    const offers = rowsOf(gymKey, null, out.titleCall, c.gymTransfer.trainingRate);
+    out.now = { gym, label, name, trait, feature, titleCall };
+    out.compare = Object.keys(w.labels).flatMap((key, i) => {
+      const [a, now] = rows[i];
+      const [b, offer] = offers[i];
+      // 上の4行はいつも出す。ほかの行は、字が同じ（どちらのジムにも当てはまらない）なら出さない
+      const better = a === null ? a : Math.abs(b - a) <= w.same ? 'same' : b > a ? 'offer' : 'now';
+      return i > 3 && now === offer ? [] : { key, label: w.labels[key], now, offer, better };
+    });
+    return out;
+  };
+
   // 対戦カードの自分の試合力（Dopa.fight.ownPower）。zoneActive は view（練習の前）では false、
-  // fightStarted（この試合を回す値）では st.zone.active。相手のスタイルの相性は入れる。本番の試合と同じ big・rounds
+  // fightStarted（この試合を回す値）では st.zone.active。相手のスタイルの相性は入れる（渡さなければ相性なし）。本番の試合と同じ big・rounds。
+  // 本番の試合（engine.js のプロとアマ）・勝率の目安（fightDiff）・続けた場合の見込み（career.titleHopeChance）も、この1つを通る
   outlook.cardOwnPower = function (st, kindKey, opponentStyle, zoneActive) {
     const kind = Dopa.fight.kind(kindKey);
     return Dopa.fight.ownPower({
@@ -584,7 +620,8 @@
       else if (key === next) state = 'next';
       else if (i < nowIndex) state = 'done';
       else if (TITLE_ORDER.indexOf(key) >= 2 && TITLE_ORDER.indexOf(key) <= best) state = 'done';
-      return { key, label: labels[key], state };
+      // 1段目は、練習生のあいだだけ「練習生」（docs/api.md 7節 E58。M7 の T-727）。プロになったあとの済んだ段は「高校」
+      return { key, label: i ? labels[key] : Dopa.career.schoolLabel(st), state };
     });
   }
 
