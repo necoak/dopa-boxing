@@ -103,6 +103,11 @@
 // 回17b（D-153・D-156・D-157）でも、戻す道具を足さず、変わったシードの指紋（text-tables.test.js の T-220。view の部分）を取り直した。
 // E35 の beforeFight.career に足した badge は toBeforeT421Events が beforeFight ごと除くので、イベントの部分は変わらない
 
+// T-705（M7。docs/api.md 7節 E48。D-188 (3)・D-190）では指紋を取り直さず、測る前に下の toBeforeT705*（足す前の形に戻す）をかける。
+// 乱数を引かず、イベント・操作の数・乱数の位置と、state・view のほかの項目は変えない（イベントは戻すものがない）：
+//   a. state.boxer から、天井が分かった印（ceilingSeen）を除く
+//   b. view.abilities[] から potential を除く
+
 // M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
 // seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
 const MODES = ['normal', 'veryEasy', 'veryEasy'];
@@ -396,6 +401,18 @@ function toBeforeT606View(Dopa, copy, st) {
   return copy;
 }
 
+// state（の写し）を T-705 の前の形に戻す。上の T-705 の a（setupHistory の控えはスピンの前なので、印は入らない）
+function toBeforeT705State(Dopa, copy) {
+  if (copy.boxer) delete copy.boxer.ceilingSeen;
+  return copy;
+}
+
+// view（の写し）を T-705 の前の形に戻す。上の T-705 の b
+function toBeforeT705View(Dopa, copy) {
+  for (const a of copy.abilities || []) delete a.potential;
+  return copy;
+}
+
 // 先輩に選べる保存の記録を作る（先輩なしで通しプレイし、保存される選手を count 人まで）
 function makeSaved(Dopa, count, fromSeed) {
   const saved = [];
@@ -419,7 +436,7 @@ function fingerprint(Dopa, seed, saved) {
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
   const viewBefore = (st) =>
-    toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st)))))), st);
+    toBeforeT705View(Dopa, toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, stripView(Dopa.engine.view(st)))))), st));
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
@@ -428,7 +445,7 @@ function fingerprint(Dopa, seed, saved) {
         '|' + out.state.rng,
       hEvents
     );
-    hState = fnv(J(toBeforeT307State(Dopa, toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state))))), hState);
+    hState = fnv(J(toBeforeT705State(Dopa, toBeforeT307State(Dopa, toBeforeT224State(Dopa, toBeforeT222State(Dopa, stripState(out.state)))))), hState);
     hView = fnv(J(viewBefore(out.state)), hView);
   });
   return [hEvents.toString(16), hState.toString(16), hView.toString(16), steps].join('/');
@@ -458,4 +475,6 @@ module.exports = {
   toBeforeT606View,
   toBeforeT307State,
   toBeforeT307View,
+  toBeforeT705State,
+  toBeforeT705View,
 };

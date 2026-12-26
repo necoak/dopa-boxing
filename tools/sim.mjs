@@ -613,6 +613,14 @@ ref(
   '10%以下の目安'
 );
 ref('天井に着いていたリール（MAX）', MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + pct(sumOf(sets[m], 'atCeilingReels') / Math.max(1, sumOf(sets[m], 'reels')))).join(' / '));
+// 天井が分かった能力（M7 の T-705。docs/api.md 7節 E48。境は config.ceilings.reveal）。中央値は1つでも分かった人だけ
+for (const m of MODE_KEYS) {
+  const rows = sets[m];
+  const first = rows.filter((r) => r.potentialFirstSpin !== null).map((r) => r.potentialFirstSpin);
+  ref('上限が分かった能力（' + Dopa.save.modeLabel(m) + '・先輩なし。引退のとき）',
+    '平均 ' + util.average(rows.map((r) => r.potentialKnown)).toFixed(2) + ' / 最初に分かった期の中央値 ' + (first.length ? sim.median(first) : '-') +
+      ' / 1つも分からなかった人 ' + pct((rows.length - first.length) / Math.max(1, rows.length)));
+}
 ref(
   '接待の山の能力（最高／最低／差の中央値、オールA以上）',
   (() => {

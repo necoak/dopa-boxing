@@ -319,7 +319,12 @@
         if (type === 'chooseGym') return onChooseGym(st, action, events, rng);
         break;
       case 'term':
-        if (type === 'spin') return runTerm(st, events, rng);
+        if (type === 'spin') {
+          runTerm(st, events, rng);
+          // 天井が分かった印（docs/api.md 7節 E48。T-705）。見直すのはここだけ（runTerm が早く抜ける道も通る）
+          Dopa.boxer.noteCeilings(st);
+          return;
+        }
         if (type === 'quit') {
           if (!Dopa.career.canQuit(st)) {
             reject(events, 'cannotQuit');
@@ -1714,6 +1719,8 @@
           ceilingRank: u().ceilingRankOf(ceiling),
           atCeiling: st.abilities[key] >= ceiling,
           band: st.boxer ? Dopa.boxer.bandOf(st.boxer.style, key) : null,
+          // E48（T-705）：分かった能力だけの天井 { rank, max, fresh }。分からないうちは null
+          potential: Dopa.boxer.potentialOf(st, key),
         };
       });
       view.total = u().show(u().total(st.abilities));

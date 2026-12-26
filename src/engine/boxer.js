@@ -171,6 +171,30 @@
     return Math.min(v, config.abilityCap);
   };
 
+  // 天井が分かる条件（企画書3節。docs/api.md 7節 E48。T-705）。境は config.ceilings.reveal。小数のまま比べる
+  function revealed(st, key) {
+    const { within, from } = Dopa.config.ceilings.reveal;
+    return boxer.ceilingOf(st, key) - st.abilities[key] <= within || st.abilities[key] >= from;
+  }
+
+  // 天井が分かった印（能力のキー → 分かったときの state.spins）を付ける。操作 spin の終わりにだけ呼ぶ。
+  // 入れ物 state.boxer.ceilingSeen は最初の1つが分かったときに作る。一度付けた印は消さない・書き換えない
+  boxer.noteCeilings = function (st) {
+    for (const key of Dopa.config.abilityKeys) {
+      if (!revealed(st, key)) continue;
+      const seen = st.boxer.ceilingSeen || (st.boxer.ceilingSeen = {});
+      if (seen[key] === undefined) seen[key] = st.spins;
+    }
+  };
+
+  // view.abilities[].potential（E48）。分からないうちは null。印のない state でも、いま条件を満たせば分かった扱い（fresh は false）
+  boxer.potentialOf = function (st, key) {
+    const at = st.boxer && st.boxer.ceilingSeen ? st.boxer.ceilingSeen[key] : undefined;
+    if (at === undefined && !revealed(st, key)) return null;
+    const ceiling = boxer.ceilingOf(st, key);
+    return { rank: Dopa.util.ceilingRankOf(ceiling), max: st.abilities[key] >= ceiling, fresh: at === st.spins };
+  };
+
   // 伸びの倍率（帯の倍率。練習と試合の伸びの両方にかける）
   boxer.growthRateOf = function (st, key) {
     if (!st.boxer) return 1;

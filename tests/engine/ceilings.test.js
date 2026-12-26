@@ -449,7 +449,7 @@ test('view.abilities[]：既存の項目のあとに ceiling・ceilingRank・atC
   const v = Dopa.engine.view(st);
   assert.strictEqual(v.phase, 'created');
   for (const a of v.abilities) {
-    assert.deepStrictEqual(Object.keys(a), ['key', 'label', 'value', 'rank', 'delta', 'ceiling', 'ceilingRank', 'atCeiling', 'band']);
+    assert.deepStrictEqual(Object.keys(a), ['key', 'label', 'value', 'rank', 'delta', 'ceiling', 'ceilingRank', 'atCeiling', 'band', 'potential']);
     assert.strictEqual(a.ceiling, Dopa.boxer.ceilingOf(st, a.key));
     // 回17b（D-156 (1)）から、80以上は伸びしろの細かい段（config.ceilings.rankSteps）の字
     assert.strictEqual(a.ceilingRank, Dopa.util.ceilingRankOf(a.ceiling));

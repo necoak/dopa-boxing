@@ -1068,6 +1068,9 @@
       { rank: 'S+', min: 88 },
       { rank: 'S', min: 80 },
     ],
+    // 天井が分かる境（企画書3節「素質の天井」。D-188 (3)。docs/api.md 7節 E48。T-705）：天井までの残りが within 以内、
+    // または値が from 以上（どちらも小数のまま比べる）。実機の感想で変えてよい
+    reveal: { within: 10, from: 80 },
     // 画面の言葉（D-153・D-157 (3)。回17b。画面は config から引く）：label は天井のランクの名前「伸びしろ」、maxLabel は天井に着いた能力
     // （atCeiling）の印、overflowLabel はあふれ（reelStopped.overflow）の札、bandLabels は素質の帯（bands のキー）の名前。
     // 帯の normal は企画書3節では「ふつう」だが、ジムの抽選の札（gyms の lottery の tag「ふつう」）と同じ字になるので「標準」と言う
@@ -1075,6 +1078,9 @@
     maxLabel: 'MAX',
     overflowLabel: 'あふれ',
     bandLabels: { strong: '得意', normal: '標準', weakish: '苦手寄り', weak: '苦手' },
+    // view.abilities[].potential の言葉（E48。T-705）：unknownLabel はまだ分からない天井（null）、freshLabel は分かった期の印（fresh）
+    unknownLabel: '？',
+    freshLabel: '上限が見えた',
   };
 
   // =========================================================================

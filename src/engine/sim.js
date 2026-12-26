@@ -134,6 +134,7 @@
     }
 
     const result = st.result;
+    const seenAt = Object.values(st.boxer.ceilingSeen || {});
     return {
       seed: o.seed,
       mode,
@@ -191,6 +192,10 @@
       odds,
       // M6 の T-606 で足した（不変条件 I21。options.watch のときだけ。ほかは null）：局面 term の期の警告の数え
       warnings: watch,
+      // M7 の T-705 で足した（docs/api.md 7節 E48）：引退のときに天井が分かっていた能力の数（0〜7）と、最初に分かったスピンの
+      // 番号（1から。1つも分からなければ null）
+      potentialKnown: config.abilityKeys.filter((k) => Dopa.boxer.potentialOf(st, k)).length,
+      potentialFirstSpin: seenAt.length ? Math.min(...seenAt) : null,
     };
   };
 
