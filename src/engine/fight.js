@@ -8,11 +8,69 @@
 
   const fight = {};
 
-  // 相手の名前（架空の造語の姓 + 名）。M6 の T-604b（M5 の T-509 の1。D-080 (1)）で、既存の作品の登場人物や
+  // 日本人の相手の名前（架空の造語の姓 + 名）。M6 の T-604b（M5 の T-509 の1。D-080 (1)）で、既存の作品の登場人物や
   // 実在の有名人の姓と強く結びつく4つを造語の姓に替えた（猪狩 → 鋼原、月影 → 朧谷、釘宮 → 迅堂、竜崎 → 砕山）。
-  // 並びと数は変えない（引く乱数は同じ）
+  // 並びと数は変えない（引く乱数は同じ。海外の相手が出る試合の割り当ても、この姓の数に乗る。下の nameOf）
   const OPP_FAMILY = ['大峰', '鷲尾', '鬼頭', '神代', '荒木田', '鋼原', '朧谷', '迅堂', '砕山', '岩戸', '颯崎', '虎走', '雷見', '銀林', '牙城', '闘馬'];
   const OPP_GIVEN = ['豪', '鉄平', '京介', '直人', '烈', '尊', '将太', '英明', '徹', '駿', '仁', '克也', '昇', '良', '巌'];
+
+  // 海外の相手（docs/api.md 7節 E52。D-188 (4)・D-190 (3)・D-197 (1)。M7 の T-708）。1行が1つの国：「国名/1つめの素材/2つめの素材」。
+  // 名前は「1つめ・2つめ」。国ごとに素材を分け、名前と国がちぐはぐにならないようにする。国名は6文字以内、名前は「・」を入れて8文字以内
+  // （1つめ3文字と2つめ4文字まで）。どの組も架空：実在の有名な選手や、ほかの作品の登場人物と同じ組になる素材は使わない
+  const nations = (rows) =>
+    rows.map((row) => {
+      const [country, first, second] = row.split('/');
+      return { country, first: first.split(','), second: second.split(',') };
+    });
+  const PACIFIC = nations([
+    'フィリピン/ロメル,ダニロ,レナト,ノエル,ジュン,ベニト,リト/オカンポ,マグノ,サルセド,アバド,マナロ,ディソン,ラグナ',
+    'タイ/アナン,ナロン,ニラン,タワン,キット,デチャ,マノプ/シーダ,ブンマ,チャンタ,ウォンサ,ラッタナ,ソンブン,サイトン',
+    'インドネシア/ブディ,アグス,デディ,リズキ,バユ,ウマル,アリフ/サントソ,プラタマ,シレガル,ヌグロホ,マウラナ,ハリム,セティア',
+    'ベトナム/グエン,ファム,ヴォー,ダン,ブイ,レー,ズオン/ナム,クオン,ロン,タイン,トゥン,フォン,ヴィン',
+    'モンゴル/テムル,ボルド,ナラン,スフ,ゾリグ,ハサル,ガルト/ドルジ,バヤル,スレン,ダワー,ツェレン,ナムジル,ガルダン',
+    '豪州/コリン,ダレン,ルーク,グレン,ネイト,ミッチ,クレイ/ハドソン,フリント,ヴェイル,ペイジ,トラスク,ラドリー,ボウエン',
+    'メキシコ/ラウル,ウーゴ,ダリオ,マテオ,イバン,オマル,パコ/アラニス,バエサ,レンドン,セルダ,ガリンド,ルセロ,オルモス',
+    'ペルー/アルド,セサル,エリオ,リノ,ブルノ,ニコ,アベル/キスペ,ワマン,ビルカ,コンドリ,ロアイサ,カハス,ウルコ',
+  ]);
+  // 世界の表。環太平洋の国も含む
+  const WORLD = PACIFIC.concat(
+    nations([
+      '米国/トロイ,ロイド,カイル,ウェス,ダリル,コディ,デーン/ベケット,スレイド,クロフト,ダルトン,ホルト,マドック,グリア',
+      '英国/イアン,ナイル,リース,ニール,エリス,ユアン,コナル/ブラント,ラムゼイ,ハモンド,モートン,ストーン,ハースト,ロスコー',
+      'ウクライナ/オレグ,タラス,イホル,ナザル,ロマン,パブロ,マルコ/ボイコ,リセンコ,メルニク,ソロカ,コヴァル,ボンダル,クズマ',
+      'ポーランド/マレク,トメク,ヤクブ,アダム,カロル,イゴル,ミハウ/ヴィルク,マズル,ソボル,バラン,ミルスキ,ヴォルニ,クルク',
+      'フランス/リュカ,テオ,ユゴ,レミ,ジル,エロワ,マエル/モロー,カルノー,ファブル,ロシェ,オベール,ロラン,コラン',
+      'カザフスタン/マラト,サケン,サマト,アザト,カナト,ベリク,バハト/オマロフ,サリエフ,イサエフ,カシモフ,ジャノフ,ムサエフ,ベコフ',
+      'アルゼンチン/ルカス,マウロ,フリオ,ブラス,タデオ,ルベン/ルッソ,アリアス,ソリアノ,ベルティ,カルーソ,ロンゴ,パガノ',
+      'ガーナ/クワメ,コジョ,ヤウ,クワシ,コビー,クワク/アサンテ,オウス,オパレ,ボンス,アモア,オフォリ,サルポン',
+      'ナイジェリア/フェミ,セグン,カヨデ,トビ,タヨ,ディポ,ラデ/バログン,アデオラ,ラワル,アジャイ,アキンデ,オジョ,オラデレ',
+      '南アフリカ/シポ,テンバ,タボ,ジャブ,ムサ,ベキ,ルンガ/ドラミニ,マセコ,モロイ,ラデベ,クマロ,テンブ,シトレ',
+    ])
+  );
+
+  // その試合の日本人の割合のキー（config.fight.overseas.japanShare）。海外の選手が出ない試合（国内の王座戦・国内王座の防衛戦・
+  // C級・B級）は null。titleKey は、防衛戦なら持っている王座、ほかは挑む王座（career.targetTitle）。再起戦はランキング戦と同じ種類。
+  // 'world' は世界の表、'pacific' と 'domestic'（A級と、国内王座を目指すあいだのランキング戦・再起戦）は環太平洋の表を使う
+  fight.overseasTable = function (kindKey, titleKey) {
+    if (kindKey === 'a10') return 'domestic';
+    const ranking = kindKey === 'rankingBout';
+    if (!ranking && kindKey !== 'defense' && !/^title/.test(kindKey)) return null;
+    return ranking || titleKey !== 'domestic' ? titleKey : null;
+  };
+
+  // 相手の名前と国。乱数はちょうど2回（前の姓・名の2回と同じ所）。1回目で日本人か・国・1つめの素材、2回目で2つめの素材。
+  // 1回目の値から前と同じように姓を1つ決め、その姓の幅の中の位置が日本人の割合より前なら日本人にする（だから、日本人になった相手の
+  // 名前は、海外の表を足す前と同じ）。残りは、海外の表の全部の1つめの素材を同じ確率で引く
+  function nameOf(rng, table) {
+    const share = table ? Dopa.config.fight.overseas.japanShare[table] : 1;
+    const size = OPP_FAMILY.length;
+    const x = rng.next() * size;
+    const i = Math.floor(x);
+    if (x - i < share) return { name: OPP_FAMILY[i] + rng.pick(OPP_GIVEN), country: table && table !== 'domestic' ? '日本' : null };
+    const all = (table === 'world' ? WORLD : PACIFIC).flatMap((n) => n.first.map((first) => ({ n, first })));
+    const { n, first } = all[Math.floor(((i + (x - i - share) / (1 - share)) / size) * all.length)];
+    return { name: first + '・' + rng.pick(n.second), country: n.country };
+  }
 
   fight.kind = function (key) {
     return Dopa.util.find(Dopa.config.fight.kinds, key);
@@ -201,12 +259,14 @@
   fight.makeOpponent = function (rng, ctx) {
     const styleKey = rng.pick(Dopa.config.styles).key;
     const power = fight.opponentPower(rng, Object.assign({}, ctx, { opponentStyle: null }));
+    const { name, country } = nameOf(rng, fight.overseasTable(ctx.kindKey, ctx.titleKey));
     return {
-      name: rng.pick(OPP_FAMILY) + rng.pick(OPP_GIVEN),
+      name,
       style: styleKey,
       styleLabel: Dopa.boxer.style(styleKey).label,
       power: power.value,
       powerParts: power.parts,
+      country,
     };
   };
 

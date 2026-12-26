@@ -229,7 +229,8 @@
       key,
       seed: r.int(config.fight.boutSeedRange),
       buried: false,
-      opponent: { name: opp.name, style: opp.style, power: opp.power, abilities },
+      // country は国名か null（docs/api.md 7節 E52。M7 の T-708）。いちばん後ろ
+      opponent: { name: opp.name, style: opp.style, power: opp.power, abilities, country: opp.country },
     };
   }
 
@@ -954,6 +955,8 @@
         style: opponent.style,
         styleLabel: opponent.styleLabel,
         strength: card.odds.label,
+        // E52（M7 の T-708）：相手の国名か null。いちばん後ろに足す。state.history.fights と保存の記録には足さない
+        country: nb.opponent.country || null,
       },
       // E38（T-512）：その試合に懸かるものと大一番か。いちばん後ろに足す。state.history.fights と保存の記録には足さない
       stakes: u().clone(stakes),

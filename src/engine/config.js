@@ -534,6 +534,11 @@
       // 基準はその王座の値
       { key: 'defense', label: '防衛戦', opponent: null, rounds: 12, growth: 1.8, big: true, opponentLabel: '指名挑戦者' },
     ],
+    // 海外の相手（企画書8節「相手の名前と国」。docs/api.md 7節 E52。D-188 (4)・D-190 (3)・D-197 (1)。M7 の T-708）。
+    // japanShare は日本人の相手の割合。pacific・world は、その王座の王座戦・防衛戦と、それを目指すあいだのランキング戦・再起戦。
+    // domestic は A級の試合と、国内王座を目指すあいだのランキング戦・再起戦。国内の王座戦・防衛戦とC級・B級は全員日本人（表にない）。
+    // 名前の素材と国名は src/engine/fight.js
+    overseas: { japanShare: { domestic: 0.85, pacific: 0.3, world: 0 } },
     defenseOpponentPerCount: 1.5, // 防衛戦：相手の試合力に「通算の防衛回数 × 1.5」
     // 釣り合う相手（企画書8節「相手の決め方」。D-149 (1)。M6 の回10b）。試合の種類のキー → { weight（重み）, bias（ずらし） }。
     // ゆらぎを足す前の相手の試合力 B に weight ×（自分の試合力 ＋ bias − B）を足す。自分の試合力は相手を決める時点

@@ -100,6 +100,7 @@ test('state.nextBout は局面 term のプロの期だけにあり、次の figh
           name: fs.opponent.name,
           style: fs.opponent.style,
           styleLabel: fs.opponent.styleLabel,
+          country: fs.opponent.country, // E52（M7 の T-708）
         });
         assert.strictEqual(viewBefore.nextFight.kind, fs.kind);
       });
