@@ -587,10 +587,10 @@
     const changes = {};
     for (const key of config.abilityKeys) {
       let g = amount * Dopa.boxer.growthRateOf(st, key);
-      if (!ignoreHalf && st.abilities[key] >= config.halfGrowthAt) g *= config.halfGrowthRate;
       const before = st.abilities[key];
+      if (!ignoreHalf && before >= config.halfGrowthAt) g *= config.halfGrowthRate;
       const cap = Dopa.boxer.ceilingOf(st, key);
-      st.abilities[key] = before >= cap ? before : u().clamp(before + g, 0, cap);
+      st.abilities[key] = Dopa.boxer.roomOf(st, key) ? u().clamp(before + g, 0, cap) : cap;
       changes[key] = u().round(st.abilities[key] - before, 2);
     }
     return changes;
@@ -669,7 +669,7 @@
       // 素質の天井：スピンの前に天井に着いていたら伸び0（MAX）で、あふれを控える。
       // 天井の手前なら、特大以上の当たりに下限（倍率をかけたあと）。どちらも天井で止める
       const cap = Dopa.boxer.ceilingOf(st, key);
-      const atCeiling = before >= cap;
+      const atCeiling = !Dopa.boxer.roomOf(st, key);
       let floored = false;
       if (atCeiling) {
         growth = 0;
@@ -677,7 +677,8 @@
         growth = cc.floors[tier.key];
         floored = true;
       }
-      const after = atCeiling ? before : u().clamp(before + growth, 0, cap);
+      // 着いていれば天井の値（足し算の端数で天井のすぐ下にいたら、天井にそろえる。出す伸びは0。D-198 (4)）
+      const after = atCeiling ? cap : u().clamp(before + growth, 0, cap);
       st.abilities[key] = after;
       const reelEvent = {
         type: 'reelStopped',
@@ -719,13 +720,15 @@
         }
       }
       if (!to) continue;
-      let amount = ov.amount;
-      if (!ignoreHalf && st.abilities[to] >= config.halfGrowthAt) amount *= config.halfGrowthRate;
+      // 残りがいちばん大きい能力も着いているなら、全部が着いている：回さない（端数の分だけ天井にそろえる）
+      const left = Dopa.boxer.roomOf(st, to);
       const b0 = st.abilities[to];
+      let amount = ov.amount;
+      if (!ignoreHalf && b0 >= config.halfGrowthAt) amount *= config.halfGrowthRate;
       st.abilities[to] = Math.min(b0 + amount, Dopa.boxer.ceilingOf(st, to));
       // 出す量が0（小数2桁で0）なら、行き先なしと同じく null と出す（D-152 (1)）。能力に足す値は変えない（出す値だけ）
       const shown = u().round(st.abilities[to] - b0, 2);
-      ov.reel.overflow = shown > 0 ? { to, amount: shown } : null;
+      ov.reel.overflow = left && shown > 0 ? { to, amount: shown } : null;
     }
     events.push({ type: 'growthDetail', parts: mult.parts });
 
@@ -1728,10 +1731,10 @@
           delta: st.prevAbilities ? u().show(st.abilities[key]) - u().show(st.prevAbilities[key]) : 0,
           // 素質の天井（docs/api.md 7節 M6-2・E41）。ceiling は判定に使う天井（画面は数を出さない）、
           // ceilingRank は天井のランク（「伸びしろ」。回17b から、80以上は config.ceilings.rankSteps の細かい段 SS・S+・S〔D-156 (1)〕、
-          // 80未満は config.ranks の rank）、atCeiling は値が天井以上、band は帯のキー
+          // 80未満は config.ranks の rank）、atCeiling は天井に着いたか（Dopa.boxer.roomOf が0）、band は帯のキー
           ceiling,
           ceilingRank: u().ceilingRankOf(ceiling),
-          atCeiling: st.abilities[key] >= ceiling,
+          atCeiling: !Dopa.boxer.roomOf(st, key),
           band: st.boxer ? Dopa.boxer.bandOf(st.boxer.style, key) : null,
           // E48（T-705）：分かった能力だけの天井 { rank, max, fresh }。分からないうちは null
           potential: Dopa.boxer.potentialOf(st, key),

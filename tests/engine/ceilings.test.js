@@ -312,6 +312,72 @@ test('あふれ：量が小数2桁で0になる形（行き先の残りが0.005�
   assert.ok(checked > 0, '量0のあふれの形が作れなかった');
 });
 
+// D-198 (4)（M7 の T-721 の残り）：能力は小数の足し算なので、天井73 に着いたはずの能力が 72.99999999999999 になることがある。
+// 差が config.ceilings.eps 未満なら着いたとみなす。伸び0と atCeiling・あふれの行き先・試合の伸び・view の印が、同じ1つの判定を通る
+test('MAX の端数：天井との差が10のマイナス9乗より小さければ「着いた」。リール・あふれ・試合の伸び・view が同じ判定で、値は天井を超えない', () => {
+  assert.strictEqual(config.ceilings.eps, 1e-9);
+  const terms = [];
+  for (const mode of MODES) {
+    for (let seed = 1; seed <= 6; seed += 1) {
+      play(seed, mode, (before, action) => {
+        if (action.type === 'spin') terms.push(before);
+      });
+    }
+  }
+  const make = (st, gapOf) => {
+    const probe = JSON.parse(J(st));
+    for (const k of config.abilityKeys) probe.abilities[k] = Dopa.boxer.ceilingOf(probe, k) - gapOf(k);
+    return probe;
+  };
+  const spin = (st) => Dopa.engine.apply(st, { type: 'spin' });
+  const same = (a, b) => assert.strictEqual(J(a), J(b));
+  const seen = { max: 0, overflow: 0, fight: 0, near: 0 };
+  for (const st of terms) {
+    // パワーだけ残りがあり、ほかは天井ちょうど／天井のすぐ下（端数）。端数のほうも、天井ちょうどと同じ結果になる
+    const exact = make(st, (k) => (k === 'power' ? 20 : 0));
+    const under = make(st, (k) => (k === 'power' ? 20 : 1e-10));
+    const v = Dopa.engine.view(under).abilities;
+    for (const a of v) {
+      assert.strictEqual(a.atCeiling, a.key !== 'power', a.key);
+      if (a.potential) assert.strictEqual(a.potential.max, a.atCeiling, a.key);
+    }
+    const a = spin(exact);
+    const b = spin(under);
+    const reels = (out) => out.events.filter((e) => e.type === 'reelStopped').map((e) => [e.ability, e.tier, e.growth, e.atCeiling, e.overflow, e.floored]);
+    same(reels(b), reels(a));
+    for (const e of b.events) {
+      if (e.type !== 'reelStopped' || !e.atCeiling) continue;
+      seen.max += 1;
+      assert.strictEqual(e.growth, 0);
+      if (e.overflow) {
+        seen.overflow += 1;
+        // その期に〇〇の才を覚えると、天井が上がった能力が行き先になることがある（天井ちょうどと同じ行き先なのは、上で見た）
+        if (!b.events.some((x) => x.type === 'perkGained')) assert.strictEqual(e.overflow.to, 'power');
+      }
+    }
+    // 試合の伸びも、着いている能力には入らない（天井ちょうどと同じ値になる）
+    const fights = (out) => out.events.filter((e) => e.type === 'fightResult' && e.growth).map((e) => e.growth);
+    same(fights(b), fights(a));
+    seen.fight += fights(b).length;
+    same(b.state.abilities, a.state.abilities);
+    for (const k of config.abilityKeys) assert.ok(b.state.abilities[k] <= Dopa.boxer.ceilingOf(b.state, k), k + ' が天井を超えた');
+
+    // 全部が端数なら、あふれの行き先はない（その期に〇〇の才を覚えると天井が上がって行き先ができるので、その期は見ない）
+    const all = spin(make(st, () => 1e-10)).events;
+    if (!all.some((e) => e.type === 'perkGained')) {
+      for (const e of all) if (e.type === 'reelStopped') assert.ok(e.atCeiling && e.overflow === null, J(e));
+    }
+
+    // 差が1e-9 より大きければ、まだ着いていない
+    for (const e of spin(make(st, () => 1e-8)).events) {
+      if (e.type !== 'reelStopped') continue;
+      assert.strictEqual(e.atCeiling, false);
+      seen.near += 1;
+    }
+  }
+  assert.ok(seen.max > 500 && seen.overflow > 100 && seen.fight > 50 && seen.near > 500, J(seen));
+});
+
 test('あふれの量が view.abilities[].delta に入る（試合も怪我も劣化もない期で、delta は reelStopped の growth とあふれの和）', () => {
   let checked = 0;
   for (const s of collect()) {

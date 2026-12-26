@@ -7,8 +7,10 @@
 //   node tools/sim.mjs --rows              集合ごとの生の数字も出す
 //   node tools/sim.mjs --only I12,I13      見たい不変条件だけ出す（測るのは全部）
 //   node tools/sim.mjs --seed 1000001      始めのシードを変える（別のシードの組で確かめる。既定は1。M6 の T-607）
+//   node tools/sim.mjs --jobs 1            並べずに回す（worker を使わない）。既定は4並列（CPU の数がそれより少なければその数）。
+//                                          出力は、秒の数のほか、並べても並べなくても文字まで同じ（D-198 (2)）
 //
-// 終了コード: 0 全部合格 / 1 1つでも不合格 / 2 道具の失敗
+// 終了コード: 0 全部合格 / 1 1つでも不合格 / 2 道具の失敗（並べたうちの1つでも落ちたら、合否を出さずに2で終わる）
 //
 // エンジンは src/engine/order.json の順に vm で読み込む（tests/helpers/engine.js と同じ作り）。
 // ブラウザの `?sim` と同じ src/engine/sim.js を使う（docs/dev-plan.md 8節）。
@@ -17,6 +19,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
+import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import vm from 'node:vm';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,6 +33,14 @@ const RECOMMENDED_N = 4000;
 // （4000人なら2万人。対象は約2150人）。対象が I10_MAIN_MIN 人に届かなければ、I10 は「測れていない」にする
 const I10_MAIN_SCALE = 5;
 const I10_MAIN_MIN = 2000;
+// 「同じ選手を5ジムに入れる集合」（I7・I24・I25 と参考の行）の1ジムの人数は、モードごとに基準の人数の何倍か（D-198 (1)）。
+// 通常だけ3倍（4000人なら12000人）にする。理由は I10 の主（D-159 (3)）と同じで、4000人では測りの揺れで落ちるため：
+// 通常の I25（王座率の最高−最低。上限10pt）は、4000人の3回の測りで 10.68・8.77・8.7pt とばらついた（別のシードの12000人では 8.3pt）。
+// しきい値は変えない。これでも割れたら、人数はもう増やさず、値を見直す（D-198 (1)）
+const SAME_SCALE = { normal: 3, veryEasy: 1 };
+// 基準の人数がこれより少ないときは、形の確認（並べても並べなくても同じか。tests/engine/sim-jobs.test.js）だけに使えるよう、
+// ほかの集合の人数の下限（100・150人）と、技の効き・較正の試合の数も小さくする。合否の数は当てにならない
+const TINY_N = 100;
 const ENGINE_DIR = join(ROOT, 'src', 'engine');
 
 function loadEngine() {
@@ -44,11 +56,100 @@ function loadEngine() {
   return sandbox.Dopa;
 }
 
+const skillEffect = createRequire(import.meta.url)('../tests/helpers/skill-effect.js');
+const calib = createRequire(import.meta.url)('../tests/helpers/bout-calib.js');
+
+// ---------------------------------------------------------------------------
+// 1かたまりの仕事（M7 の T-721。D-198 (2)）。並べない形（--jobs 1）も worker も、同じこの関数で回す。
+// 1人分・1組分はシードだけで決まり、ほかの人の結果に左右されないので、どう分けて並べても行は同じになる
+//   { kind: 'play', options, seed0, tweak }  Dopa.sim の自動プレイ。at 番目から n 人（シードは seed0 + at から）
+//   { kind: 'same', options, seed0 }         同じ選手を5ジムに入れる集合（使う項目だけを返す）
+//   { kind: 'effect', list, options }        必殺技の効き。list の at 番目から n 組
+//   { kind: 'calib', list }                  試合の較正。list（measure の引数の配列）の at 番目から n 本
+// ---------------------------------------------------------------------------
+// 値を替えて回す集合（参考の行）。回したら必ず元に戻す
+const TWEAKS = {
+  // 必殺技を覚える率を0に（M6 の T-605）
+  noSkill(config) {
+    const rates = config.skillLearn.lineRates;
+    const keep = Object.assign({}, rates);
+    for (const k of Object.keys(rates)) rates[k] = 0;
+    return () => Object.assign(rates, keep);
+  },
+  // 再起戦なし（M6 の T-604b）
+  noComeback(config) {
+    const keep = config.career.comebackWins;
+    config.career.comebackWins = 0;
+    return () => {
+      config.career.comebackWins = keep;
+    };
+  },
+};
+
+function runJob(Dopa, job) {
+  if (job.kind === 'play') {
+    const restore = job.tweak ? TWEAKS[job.tweak](Dopa.config) : null;
+    try {
+      return Dopa.sim.many(Object.assign({}, job.options, { n: job.n, seed0: job.seed0 + job.at }));
+    } finally {
+      if (restore) restore();
+    }
+  }
+  if (job.kind === 'same') return playSame(Dopa, job.options, job.seed0 + job.at, job.n);
+  if (job.kind === 'effect') return skillEffect.effectMany(Dopa, job.list.slice(job.at, job.at + job.n), job.options);
+  if (job.kind === 'calib') return job.list.slice(job.at, job.at + job.n).map((o) => calib.measure(Dopa, o));
+  throw new Error('知らない仕事: ' + job.kind);
+}
+
+// 引退時の特殊能力の数（マイナスの能力を除く）とドパゾーンで回した期の数は、Dopa.sim の行にはない（本番の1枚を大きくしない）ので、
+// 回しているあいだだけ engine.apply を包んで数える（結果は変わらない）
+function playSame(Dopa, options, seed0, n) {
+  const { apply } = Dopa.engine;
+  let state = null;
+  let zoneTerms = 0;
+  Dopa.engine.apply = function (st, action) {
+    const out = apply(st, action);
+    state = out.state;
+    if (action.type === 'spin' && state.zone.active) zoneTerms += 1;
+    return out;
+  };
+  try {
+    const rows = [];
+    for (let i = 0; i < n; i += 1) {
+      zoneTerms = 0;
+      const r = Dopa.sim.playOne(Object.assign({}, options, { seed: seed0 + i }));
+      rows.push({
+        seed: r.seed,
+        initialTotal: r.initialTotal,
+        title: r.title,
+        pacificTitle: r.pacificTitle,
+        worldTitle: r.worldTitle,
+        total: r.total,
+        ending: r.ending,
+        perkCount: state.perks.filter((k) => !Dopa.perk.isMinus(k)).length,
+        zoneTerms,
+      });
+    }
+    return rows;
+  } finally {
+    Dopa.engine.apply = apply;
+  }
+}
+
+// worker の側：仕事を1つ受け取っては回して返す。ここから下（引数・測り・合否）には進まない。
+// 落ちたら何も返さずに死に、親が受け取って止まる
+if (!isMainThread) {
+  const engine = loadEngine();
+  parentPort.on('message', (job) => parentPort.postMessage(runJob(engine, job)));
+  await new Promise(() => {});
+}
+
 // ---------------------------------------------------------------------------
 // 引数
 // ---------------------------------------------------------------------------
+const MAX_JOBS = 4; // 既定で並べる数の上限（D-198 (2)）
 function parseArgs(argv) {
-  const out = { n: RECOMMENDED_N, rows: false, only: null, quick: false, seed: 1 };
+  const out = { n: RECOMMENDED_N, rows: false, only: null, quick: false, seed: 1, jobs: Math.min(MAX_JOBS, availableParallelism()) };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--quick') out.quick = true;
@@ -59,6 +160,8 @@ function parseArgs(argv) {
     else if (a.startsWith('--only=')) out.only = a.slice(7).split(',').map((s) => s.trim().toUpperCase());
     else if (a === '--seed') out.seed = Number(argv[(i += 1)]);
     else if (a.startsWith('--seed=')) out.seed = Number(a.slice(7));
+    else if (a === '--jobs') out.jobs = Number(argv[(i += 1)]);
+    else if (a.startsWith('--jobs=')) out.jobs = Number(a.slice(7));
     else if (a === '--help' || a === '-h') out.help = true;
     else {
       process.stderr.write('知らない引数: ' + a + '\n');
@@ -70,8 +173,12 @@ function parseArgs(argv) {
     process.stderr.write('--seed は1以上の整数にしてください\n');
     process.exit(2);
   }
-  if (!Number.isFinite(out.n) || out.n < 10) {
-    process.stderr.write('--n は10以上の数にしてください\n');
+  if (!Number.isInteger(out.jobs) || out.jobs < 1) {
+    process.stderr.write('--jobs は1以上の整数にしてください\n');
+    process.exit(2);
+  }
+  if (!Number.isInteger(out.n) || out.n < 10) {
+    process.stderr.write('--n は10以上の整数にしてください\n');
     process.exit(2);
   }
   return out;
@@ -95,14 +202,80 @@ const num = (v) => (Math.round(v * 100) / 100).toString();
 // 測る
 // ---------------------------------------------------------------------------
 const N = args.n;
-const N_CLASS = Math.max(100, Math.round(N * 0.25));
-const N_GYM = Math.max(150, Math.round(N * 0.5));
+const atLeast = (min, n) => Math.max(N < TINY_N ? 1 : min, Math.round(n));
+const N_CLASS = atLeast(100, N * 0.25);
+const N_GYM = atLeast(150, N * 0.5);
+
+// 仕事は、まず全部を並べて控え（order）、下の runAll でまとめて回す。order が返す配列は、回し終わると行が前から順に入る
+const PLAY_UNIT = 200; // 1かたまりの人数（約1秒）
+const EFFECT_UNIT = 4; // 1かたまりの技の組の数（組ごとに、技なしの試合を1回余分に回す）
+const orders = [];
+function order(spec, size, unit) {
+  const out = { rows: new Array(size), first: Infinity, last: 0 };
+  for (let at = 0; at < size; at += unit) orders.push({ job: Object.assign({}, spec, { at, n: Math.min(unit, size - at) }), out });
+  return out;
+}
+const many = (options, n, seed0, tweak) => order({ kind: 'play', options, seed0, tweak: tweak || null }, n, PLAY_UNIT).rows;
 
 let seedCursor = args.seed;
 function run(options, n) {
-  const rows = sim.many(Object.assign({ n, seed0: seedCursor }, options));
+  const rows = many(options, n, seedCursor);
   seedCursor += n * 2;
   return rows;
+}
+
+function settle({ job, out }, rows, startedAt) {
+  if (!Array.isArray(rows) || rows.length !== job.n) throw new Error('仕事の結果の数が合わない（' + job.kind + '）');
+  for (let i = 0; i < rows.length; i += 1) out.rows[job.at + i] = rows[i];
+  out.first = Math.min(out.first, startedAt);
+  out.last = Math.max(out.last, Date.now());
+}
+
+// 控えた仕事を全部回す。jobs が1なら、このまま順に回す（worker を使わない）。
+// worker が1つでも落ちたら（投げた・途中で終わった・結果が読めない）、ほかも止めて投げる
+async function runAll(jobs) {
+  if (jobs === 1) {
+    for (const o of orders) {
+      const startedAt = Date.now();
+      settle(o, runJob(Dopa, o.job), startedAt);
+    }
+    return;
+  }
+  let next = 0;
+  let done = 0;
+  const workers = [];
+  try {
+    await new Promise((resolveAll, reject) => {
+      for (let i = 0; i < Math.min(jobs, orders.length); i += 1) {
+        const worker = new Worker(new URL(import.meta.url), { argv: [] });
+        workers.push(worker);
+        let current = null;
+        let startedAt = 0;
+        const give = () => {
+          current = next < orders.length ? orders[next] : null;
+          next += 1;
+          startedAt = Date.now();
+          if (current) worker.postMessage(current.job);
+        };
+        worker.on('message', (rows) => {
+          try {
+            settle(current, rows, startedAt);
+            done += 1;
+            if (done === orders.length) resolveAll();
+            else give();
+          } catch (err) {
+            reject(err);
+          }
+        });
+        worker.on('messageerror', reject);
+        worker.on('error', reject);
+        worker.on('exit', (code) => reject(new Error('worker が途中で終わった（コード ' + code + '）')));
+        give();
+      }
+    });
+  } finally {
+    await Promise.all(workers.map((w) => w.terminate()));
+  }
 }
 
 const t0 = Date.now();
@@ -143,56 +316,69 @@ const byGym = {};
 for (const g of config.gyms) byGym[g.key] = run({ mode: 'normal', seniorBonus: 0, gym: g.key }, N_GYM);
 
 // I18 は同じ素質（同じシード）でスタイルだけ変えて測る（先輩なし。両モード）
-const N_STYLE = Math.max(150, Math.round(N * 0.25));
+const N_STYLE = atLeast(150, N * 0.25);
 const MODE_KEYS = config.modes.map((m) => m.key);
 const byStyle = {};
 for (const mode of MODE_KEYS) {
   byStyle[mode] = {};
   const seed0 = seedCursor;
-  for (const s of config.styles) byStyle[mode][s.key] = sim.many({ n: N_STYLE, seed0, mode, seniorBonus: 0, style: s.key });
+  for (const s of config.styles) byStyle[mode][s.key] = many({ mode, seniorBonus: 0, style: s.key }, N_STYLE, seed0);
   seedCursor += N_STYLE * 2;
 }
 // 参考の行：接待で強い先輩3人（Sランク・同じスタイル・階級が1つ以内で +22.5%）
-const N_REF = Math.max(150, Math.round(N * 0.25));
+const N_REF = atLeast(150, N * 0.25);
 const strongSeniors = run({ mode: 'veryEasy', seniorBonus: 0.225 }, N_REF);
 // I10 の主を測る集合（D-159 (3)）：sets.veryEasyUp と同じ測り方（接待・先輩なし・返上して上へ・勧告は受ける・必殺技あり）で、
 // 足りない分を足す。ほかの集合のシードを動かさないように、いちばん最後に回す
-const veryEasyUpMain = sets.veryEasyUp.concat(run({ mode: 'veryEasy', seniorBonus: 0, policy: 'moveUp' }, N * (I10_MAIN_SCALE - 1)));
+const veryEasyUpMore = run({ mode: 'veryEasy', seniorBonus: 0, policy: 'moveUp' }, N * (I10_MAIN_SCALE - 1));
 
 // I7・I24・I25（M7 の T-721。D-195 (2)）：同じ選手（同じシード）を5つのジムに入れて比べる。「ふつうの遊び方」（mixed）・先輩なし・
-// 勧告は受ける・移籍は断る。1ジム1モードにつき基準の人数。ほかの集合のシードを動かさないように、いちばん最後に回す
-// 引退時の特殊能力の数（マイナスの能力を除く）とドパゾーンで回した期の数は、Dopa.sim の行にはない（本番の1枚を大きくしない）ので、
-// 回しているあいだだけ engine.apply を包んで数える（結果は変わらない）
-function runSame(options, n) {
-  const { apply } = Dopa.engine;
-  let state = null;
-  let zoneTerms = 0;
-  Dopa.engine.apply = function (st, action) {
-    const out = apply(st, action);
-    state = out.state;
-    if (action.type === 'spin' && state.zone.active) zoneTerms += 1;
-    return out;
-  };
-  try {
-    const rows = [];
-    for (let i = 0; i < n; i += 1) {
-      zoneTerms = 0;
-      const row = sim.playOne(Object.assign({}, options, { seed: seedCursor + i }));
-      rows.push(Object.assign(row, { perkCount: state.perks.filter((k) => !Dopa.perk.isMinus(k)).length, zoneTerms }));
-    }
-    return rows;
-  } finally {
-    Dopa.engine.apply = apply;
+// 勧告は受ける・移籍は断る。1ジムの人数は、接待が基準の人数、通常がその3倍（SAME_SCALE。D-198 (1)）。ほかの集合のシードを
+// 動かさないように、いちばん最後に回す。はじめの基準の人数のシードは3倍にする前と同じで、集合の先頭に置き、足す分はそのうしろのシードで回す
+const sameOrders = {};
+for (const mode of MODE_KEYS) sameOrders[mode] = Object.fromEntries(config.gyms.map((g) => [g.key, []]));
+function runSame(mode, n) {
+  for (const g of config.gyms) {
+    sameOrders[mode][g.key].push(order({ kind: 'same', options: { mode, seniorBonus: 0, policy: 'mixed', gym: g.key }, seed0: seedCursor }, n, PLAY_UNIT));
   }
+  seedCursor += n * 2;
 }
-const tSame = Date.now();
+for (const mode of MODE_KEYS) runSame(mode, N);
+for (const mode of MODE_KEYS) if (SAME_SCALE[mode] > 1) runSame(mode, N * (SAME_SCALE[mode] - 1));
+
+// 参考の行：I10 と同じ集合を、同じシードで、必殺技なし（覚える率0）・再起戦なし（comebackWins 0）で回し直す（M6 の T-605・T-604b）
+const upOff = {};
+for (const tweak of Object.keys(TWEAKS)) {
+  upOff[tweak] = {};
+  for (const m of MODE_KEYS) upOff[tweak][m] = many({ mode: m, seniorBonus: 0, policy: 'moveUp' }, N, upSeed0[m], tweak);
+}
+
+// I22 の技の効き（試合力80どうし・差0）と、参考の行の試合の較正。選手の集合のシードとは関係がない
+const EFFECT_N = N < TINY_N ? 30 : args.quick ? 1500 : 8000;
+const effects = (list) => order({ kind: 'effect', list, options: { diff: 0, n: EFFECT_N, seed: 605 + args.seed - 1 } }, list.length, EFFECT_UNIT).rows;
+const skillSingles = effects(config.skills.map((d) => [d.key]));
+const skillTriples = effects(skillEffect.triples(Dopa));
+const CALIB_N = N < TINY_N ? 30 : args.quick ? 400 : 2000;
+const CALIB_ROUNDS = [4, 6, 10, 12];
+const calibRuns = [{ n: CALIB_N, seed: 604 + args.seed - 1 }].concat(CALIB_ROUNDS.map((rounds) => ({ n: CALIB_N, rounds: [rounds], seed: 6040 + rounds + args.seed - 1 })));
+const calibRows = order({ kind: 'calib', list: calibRuns }, calibRuns.length, 1).rows;
+
+try {
+  await runAll(args.jobs);
+} catch (err) {
+  process.stderr.write('測っている途中で落ちたので、合否を出さずに止めます\n' + ((err && err.stack) || err) + '\n');
+  process.exit(2);
+}
+
+const veryEasyUpMain = sets.veryEasyUp.concat(veryEasyUpMore);
 const sameGym = {};
 for (const mode of MODE_KEYS) {
   sameGym[mode] = {};
-  for (const g of config.gyms) sameGym[mode][g.key] = runSame({ mode, seniorBonus: 0, policy: 'mixed', gym: g.key }, N);
-  seedCursor += N * 2;
+  for (const g of config.gyms) sameGym[mode][g.key] = sameOrders[mode][g.key].flatMap((o) => o.rows);
 }
-const sameElapsed = ((Date.now() - tSame) / 1000).toFixed(1);
+// 同じ選手の集合にかかった秒（始めの1かたまりから終わりの1かたまりまで）
+const sameList = MODE_KEYS.flatMap((mode) => Object.values(sameOrders[mode]).flat());
+const sameElapsed = ((Math.max(...sameList.map((o) => o.last)) - Math.min(...sameList.map((o) => o.first))) / 1000).toFixed(1);
 
 const stats = {};
 for (const key of Object.keys(sets)) stats[key] = sim.stats(sets[key]);
@@ -593,10 +779,6 @@ check(
 // I22（M6 の T-605。D-144 (6)）：必殺技。技の数は先輩なし・勧告は受けるの集合の引退時。発動は同じ集合のプロの試合のうち、
 // 技を持って戦った試合の平均（と、3つの組を試合力80どうしで回したときの最大）。勝率の上がりは試合力80どうし・差0で、
 // 技を持たせた試合と技を外した同じ試合（同じ能力の形・同じ試合の種）を比べる（tests/helpers/skill-effect.js）
-const skillEffect = createRequire(import.meta.url)('../tests/helpers/skill-effect.js');
-const EFFECT_N = args.quick ? 1500 : 8000;
-const skillSingles = skillEffect.effectMany(Dopa, config.skills.map((d) => [d.key]), { diff: 0, n: EFFECT_N, seed: 605 + args.seed - 1 });
-const skillTriples = skillEffect.effectMany(Dopa, skillEffect.triples(Dopa), { diff: 0, n: EFFECT_N, seed: 605 + args.seed - 1 });
 const skillCount = (rows) => {
   const c = [0, 0, 0, 0];
   for (const r of rows) c[Math.min(3, r.skills.length)] += 1;
@@ -809,11 +991,7 @@ ref('技1つの勝率の上がりと1試合の発動（試合力80どうし・�
 }
 // 必殺技なしの I10（覚える率を0にして、I10 と同じ集合を同じシードで回し直す。M6 の T-605）
 {
-  const keep = Object.assign({}, config.skillLearn.lineRates);
-  for (const k of Object.keys(config.skillLearn.lineRates)) config.skillLearn.lineRates[k] = 0;
-  const off = {};
-  for (const m of MODE_KEYS) off[m] = sim.many({ n: N, seed0: upSeed0[m], mode: m, seniorBonus: 0, policy: 'moveUp' });
-  Object.assign(config.skillLearn.lineRates, keep);
+  const off = upOff.noSkill;
   ref('必殺技なしの I10（覚える率0。同じシード）', i10Of(off.veryEasy, off.normal).text, '必殺技ありは I10 の行');
   ref('国内以上／環太平洋以上／世界（返上して上へ・先輩なし・必殺技なし）', MODE_KEYS.map((m) => {
     const st = sim.stats(off[m]);
@@ -822,12 +1000,8 @@ ref('技1つの勝率の上がりと1試合の発動（試合力80どうし・�
 }
 // 再起戦を切ったとき（config.career.comebackWins 0。I10 と同じ集合を同じシードで回し直す。M6 の T-604b）
 {
-  const keep = config.career.comebackWins;
-  config.career.comebackWins = 0;
-  const off = {};
-  for (const m of MODE_KEYS) off[m] = sim.many({ n: N, seed0: upSeed0[m], mode: m, seniorBonus: 0, policy: 'moveUp' });
-  config.career.comebackWins = keep;
-  ref('再起戦を切ったときの I10（comebackWins 0。同じシード）', i10Of(off.veryEasy, off.normal).text, '入れたまま（comebackWins ' + keep + '）は I10 の行');
+  const off = upOff.noComeback;
+  ref('再起戦を切ったときの I10（comebackWins 0。同じシード）', i10Of(off.veryEasy, off.normal).text, '入れたまま（comebackWins ' + config.career.comebackWins + '）は I10 の行');
   ref('国内以上／環太平洋以上／世界（返上して上へ・先輩なし・再起戦なし）', MODE_KEYS.map((m) => {
     const st = sim.stats(off[m]);
     return Dopa.save.modeLabel(m) + ' ' + pct(st.titleRate) + ' / ' + pct(st.pacificRate + st.worldRate) + ' / ' + pct(st.worldRate);
@@ -843,15 +1017,12 @@ for (const m of MODE_KEYS) {
     return s.label + ' ' + FINISH.map(([, keys]) => pct(sel.reduce((a, r) => a + keys.reduce((x, k) => x + r.results[k], 0), 0) / all)).join('/');
   }).join('、'));
 }
-const calib = createRequire(import.meta.url)('../tests/helpers/bout-calib.js');
-const CALIB_N = args.quick ? 400 : 2000;
 const calibRow = (label, rows) => ref(
   '試合の較正（' + label + '。差 ' + calib.DIFFS.join('・') + '）',
   rows.map((r) => (r.winRate * 100).toFixed(1)).join(' ') + '（最大のずれ ' + (calib.worstGap(rows) * 100).toFixed(1) + 'pt、KO・TKO ' + rows.map((r) => Math.round(r.koRate * 100)).join('/') + '%）',
   '目標 ' + calib.DIFFS.map((d) => (util.logistic(d, config.fight.logisticScale) * 100).toFixed(1)).join(' ') + '、各点±5pt'
 );
-calibRow('全ラウンド数', calib.measure(Dopa, { n: CALIB_N, seed: 604 + args.seed - 1 }));
-for (const rounds of [4, 6, 10, 12]) calibRow(rounds + 'R', calib.measure(Dopa, { n: CALIB_N, rounds: [rounds], seed: 6040 + rounds + args.seed - 1 }));
+calibRows.forEach((rows, i) => calibRow(i ? CALIB_ROUNDS[i - 1] + 'R' : '全ラウンド数', rows));
 
 // ---------------------------------------------------------------------------
 // 出す
@@ -873,7 +1044,8 @@ function pad(text, to) {
 
 process.stdout.write(
   'ドパ拳 バランス検証（基準の集合 ' + N + '人 × ' + Object.keys(sets).length + '、階級ごと ' + N_CLASS + '人 × 14、ジムごと ' + N_GYM + '人 × ' + config.gyms.length +
-    '、スタイルごと ' + N_STYLE + '人 × ' + MODE_KEYS.length * config.styles.length + '、参考 ' + N_REF + '人、I10 の主 ' + veryEasyUpMain.length + '人、同じ選手を5ジムに ' + N + '人 × ' + MODE_KEYS.length * gymKeys.length + '（' + sameElapsed + '秒）／' + elapsed + '秒）\n\n'
+    '、スタイルごと ' + N_STYLE + '人 × ' + MODE_KEYS.length * config.styles.length + '、参考 ' + N_REF + '人、I10 の主 ' + veryEasyUpMain.length + '人、同じ選手を5ジムに ' + MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + N * SAME_SCALE[m] + '人').join('・') + ' × ' + gymKeys.length +
+    '〔通常は測りの揺れで I25 が落ちるのを防ぐため' + SAME_SCALE.normal + '倍。D-198 (1)〕（' + sameElapsed + '秒）／' + elapsed + '秒）\n\n'
 );
 
 if (N < RECOMMENDED_N) {
@@ -904,7 +1076,7 @@ for (const c of unknown) process.stdout.write('  ' + c.id + ': ' + c.note + '\n'
 process.stdout.write('\n参考の行（合否に入れない）\n\n' + table(refs, ['項目', '実測', '目安・注']) + '\n');
 
 for (const m of MODE_KEYS) {
-  process.stdout.write('\n同じ選手を5つのジムに入れたとき（' + Dopa.save.modeLabel(m) + '・先輩なし・ふつうの遊び方。1ジム ' + N + '人、上位2割 ' + same[m].town.topN + '人。I7・I24・I25）\n\n');
+  process.stdout.write('\n同じ選手を5つのジムに入れたとき（' + Dopa.save.modeLabel(m) + '・先輩なし・ふつうの遊び方。1ジム ' + same[m].town.n + '人、上位2割 ' + same[m].town.topN + '人。I7・I24・I25）\n\n');
   process.stdout.write(
     table(
       gymKeys.map((k) => {

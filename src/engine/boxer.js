@@ -171,11 +171,18 @@
     return Math.min(v, config.abilityCap);
   };
 
+  // 天井までの残り。着いていれば（MAX）0。能力は小数の足し算なので、残りがごくわずか（config.ceilings.eps 未満）なら着いたとみなす（D-198 (4)）。
+  // 「着いたか」の判定はここだけ：リールの伸び0と atCeiling、あふれの行き先、試合の伸び、view の MAX の印（atCeiling・potential.max）が使う
+  boxer.roomOf = function (st, key) {
+    const r = boxer.ceilingOf(st, key) - st.abilities[key];
+    return r < Dopa.config.ceilings.eps ? 0 : r;
+  };
+
   // 天井が分かる条件（企画書3節。docs/api.md 7節 E48。T-705）。境は config.ceilings.reveal。小数のまま比べる。
   // early は、残りの境を替えるジムの行（科学ジムの reveal。E55。M7 の T-721）
   function revealed(st, key, early) {
     const { within, from } = { ...Dopa.config.ceilings.reveal, ...early };
-    return boxer.ceilingOf(st, key) - st.abilities[key] <= within || st.abilities[key] >= from;
+    return boxer.roomOf(st, key) <= within || st.abilities[key] >= from;
   }
 
   // 天井が分かった印（能力のキー → 分かったときの state.spins）を付ける。操作 spin の終わりにだけ呼ぶ。
@@ -193,8 +200,7 @@
   boxer.potentialOf = function (st, key) {
     const at = st.boxer && st.boxer.ceilingSeen ? st.boxer.ceilingSeen[key] : undefined;
     if (at === undefined && !revealed(st, key)) return null;
-    const ceiling = boxer.ceilingOf(st, key);
-    return { rank: Dopa.util.ceilingRankOf(ceiling), max: st.abilities[key] >= ceiling, fresh: at === st.spins };
+    return { rank: Dopa.util.ceilingRankOf(boxer.ceilingOf(st, key)), max: !boxer.roomOf(st, key), fresh: at === st.spins };
   };
 
   // 伸びの倍率（帯の倍率。練習と試合の伸びの両方にかける）
