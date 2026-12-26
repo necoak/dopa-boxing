@@ -65,4 +65,42 @@
     if (long && after && after.textContent.includes(LONG_OPPONENT) && !Array.from(after.querySelectorAll('.phrase-word')).some((w) => w.textContent.includes(LONG_OPPONENT))) bad.push('決着の一言で名前が分かれています');
     return bad.length ? bad.join(' ／ ') : ui.ok(nodes.length + '個');
   });
+
+  // 相手の名前の長さで、試合の画面の形が変わらない（T-708 の回13e3）：対戦カードの相手の名前を2〜8文字に替えて測り直しても、カードの
+  // 高さと、省いたもの（data-omit）・詰め方の段（data-fit）が同じ。字が縮んでカードが低くなると、省き方の順が変わって攻守体の棒が消える
+  const ROUND_PX = 0.1; // 箱の大きさの端数の丸め（1/64px）の許し
+  const SWEEP = ['林優', '長谷川一郎', 'ダン・ロンド', 'イバン・ガリン', LONG_OPPONENT];
+  ui.registerSelfTest('試合：相手の名前が2〜8文字のどれでも、カードの高さと省き方・詰め方が同じ（T-708）', function (ctx) {
+    const wrap = ctx.root && ctx.root.querySelector('.fi[data-fight]');
+    const names = wrap ? Array.from(wrap.querySelectorAll('[data-opponent-name]')) : [];
+    if (!names.length) return ui.ok('対戦カードなし');
+    // 演出の段で止めた見本は、測り直すと畳んだ行で測ってしまうので、カードの高さだけを見る（省き方は段のない同じ試合の見本が見る）
+    const refit = !wrap.hasAttribute('data-fx');
+    const set = (name, i) => {
+      names[i].textContent = name;
+      names[i].style.setProperty('--mc-len', Array.from(name).length);
+    };
+    const look = () => {
+      if (refit) global.dispatchEvent(new Event('resize'));
+      return {
+        heights: names.map((n) => n.closest('.mc').getBoundingClientRect().height),
+        form: '省き [' + (wrap.getAttribute('data-omit') || '') + ']・段 ' + (wrap.getAttribute('data-fit') || 0),
+      };
+    };
+    const say = (x) => 'カード ' + x.heights.map((h) => h.toFixed(2)).join('・') + '・' + x.form;
+    const was = names.map((n) => n.textContent);
+    const first = look();
+    const bad = [];
+    try {
+      for (const name of SWEEP) {
+        names.forEach((n, i) => set(name, i));
+        const now = look();
+        if (now.form !== first.form || now.heights.some((h, k) => Math.abs(h - first.heights[k]) > ROUND_PX)) bad.push('「' + name + '」で ' + say(now));
+      }
+    } finally {
+      was.forEach(set);
+      look();
+    }
+    return bad.length ? '「' + was[0] + '」の ' + say(first) + ' が、' + bad.join('、') + ' に変わります' : ui.ok(say(first));
+  }, { screen: 'fight' });
 })(globalThis);

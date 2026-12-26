@@ -413,7 +413,7 @@
 .fi-fit3 .fi-gauge-num,
 .fi-fit3 .fi-gauge-name { line-height: 1.1; }
 .fi-fit3 .fi-gauges { padding-top: 1px; padding-bottom: 1px; }
-.fi-fit3 .fi-card { padding-top: 1px; padding-bottom: 2px; }
+.fi-fit3 .fi-card { --mc-lh: 1.1; padding-top: 1px; padding-bottom: 2px; }
 .fi-fit3 .fi-growth-value { line-height: 1.2; }
 .fi.fi-fit3 { --fi-next-h: 46px; }
 
@@ -901,6 +901,9 @@
    幕の横の余白（12px×2）を引いた幅を max-width 380px で切ってから、縁・余白（12px×2）・真ん中・すき間（77px）を引いて半分。
    余白の狭い段（幅340以下など）では枠が少し広いので、名前は収まる側に少し小さくなる。1文字ごとに 1px を引く（太字の合成で字の
    送りが増える WebKit のぶん）。8文字・幅320 でも 12px を下回らない（.fi-card 約13.2px、.fi-preview-mc 約12.7px）。
+   字が縮んで低くなった分は、相手の名前の上に空けて、カードの高さを変えない（低くなると fitToScreen の省き方が変わり、攻守体の棒が
+   消える。T-708 の回13e3）。--mc-lh は名前の行の高さの倍率（parts.css の .mc-name の 1.25。段3 は 1.1）。縮まない名前では 0。
+   自分の側は、呼び方の行がある相手の側より低く、カードの高さを決めないので要らない。練習の .pr-mc は --mc-fs がないので 0。
    min() の効かない古いブラウザでは @supports で外れて今の大きさのまま（式が計算のときに無効になって字の大きさが親に戻るのを防ぐ） */
 .fi-card { --mc-fs: 17px; --mc-room: calc((min(100vw, var(--app-max)) - 93px) / 2); }
 .fi-preview-mc { --mc-fs: 19px; --mc-room: calc((min(100vw - 24px, 380px) - 77px) / 2); }
@@ -914,6 +917,7 @@
 @supports (font-size: min(1px, 2px)) {
   .fi-card .mc-name,
   .fi-preview-mc .mc-name { font-size: min(var(--mc-fs), calc(var(--mc-room) / var(--mc-len, 1) - 1px)); }
+  .mc-opp .mc-name { margin-top: calc((var(--mc-fs, 1em) - 1em) * var(--mc-lh, 1.25)); }
 }
 
 /* ---- 懸かるもの：ピンチの札と「負けると引退勧告のおそれ」の組（T-610。宿題 qa の (d)）---- */
@@ -1107,6 +1111,6 @@
   background: #ffffff padding-box;
   color: var(--ink);
   font: inherit;
-  font-size: var(--fs-min);
+  font-size: var(--fs-label);
   font-weight: 800;
 }

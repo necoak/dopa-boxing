@@ -5,6 +5,8 @@
 // - 主ボタンの場所を 100ms おきに連打しても、決着までの長さが何も押さない回と同じ
 // - 演出が終わったあとの DOM は、演出なしで描いたものと同じ
 // - アマの大会には「早送り」がなく、「次へ」は 800ms で出る
+// - 「早送り」の見た目（回13e3）：字は 13px 以上（ボタンの文字の下限。K8・企画書 U6）、見える札の中に収まり、押せる範囲は 44px 以上で、
+//   ほかの字に重ならない。見本には早送りが出ない（共通の自己テストが見ない）ので、本物の演出のあいだずっと、大きさと長い名前を変えて見る
 // - 止まったリール：途中のタップは止め切るだけ（まだの停止の音は、いちばん大きい格の1回だけ）。止め切ってから 500ms は進まない
 // 見本（?screen=）の側は、共通の自己テストとスクリーンショットが見る。Chrome がない環境では skip（合格ではない）。
 
@@ -18,8 +20,8 @@ const { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHOT = path.join(ROOT, 'tools', 'shot.mjs');
 
-// ページの中で動かす。want は確かめる試合の名前の並び
-async function inPage(want) {
+// ページの中で動かす。want は確かめる試合の名前の並び。looks は「早送り」の見た目だけを見る（名前は8文字どうし）
+async function inPage(want, looks) {
   const VERDICT = 800;
   const REELS = 500;
   const LATE = 90; // 時計の遅れの許し（ミリ秒）
@@ -122,6 +124,62 @@ async function inPage(want) {
     return test();
   };
   const near = (a, b) => a !== null && b !== null && a >= b - 2 && a <= b + LATE;
+
+  // 「早送り」の見た目の問題（今の1コマ）
+  function skipLookProblems(node, b) {
+    const out = ui.labelSizeProblems(node, 13).bad.filter((s) => s.includes('fi-skip'));
+    const cs = getComputedStyle(b);
+    if (!(parseFloat(cs.fontSize) >= 13)) out.push('字が ' + cs.fontSize);
+    const box = b.getBoundingClientRect();
+    if (box.width < 44 || box.height < 44) out.push(`押せる範囲が ${box.width}×${box.height}`);
+    if (box.left < 0 || box.right > innerWidth) out.push('画面の外に出ている');
+    // 見える札（透明な縁の内側）に字が収まる
+    const pill = { left: box.left + b.clientLeft, top: box.top + b.clientTop };
+    pill.right = pill.left + b.clientWidth;
+    pill.bottom = pill.top + b.clientHeight;
+    const textRect = (n) => {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return range.getBoundingClientRect();
+    };
+    const t = textRect(b);
+    if (t.left < pill.left || t.right > pill.right || t.top < pill.top || t.bottom > pill.bottom) out.push('字が札からはみ出す');
+    // 舞台・重ね・カットイン・決着の字に札が重ならない（その場所で実際に見えている字だけ）
+    b.style.visibility = 'hidden';
+    for (const n of node.querySelectorAll('*')) {
+      if (n === b || !Array.from(n.childNodes).some((x) => x.nodeType === 3 && x.nodeValue.trim())) continue;
+      const g = textRect(n);
+      const hit = { left: Math.max(g.left, pill.left), right: Math.min(g.right, pill.right), top: Math.max(g.top, pill.top), bottom: Math.min(g.bottom, pill.bottom) };
+      if (hit.right - hit.left < 0.5 || hit.bottom - hit.top < 3) continue; // 3px は字の箱の下の余白
+      const seen = document.elementFromPoint((hit.left + hit.right) / 2, (hit.top + hit.bottom) / 2);
+      if (seen === n && visible(n)) out.push(`「${n.textContent}」に重なる`);
+    }
+    b.style.visibility = '';
+    return out;
+  }
+  if (looks) {
+    for (const name of want) {
+      const found = find(name);
+      const swap = [[found.res.state.boxer.name, 'ジョナサン・リー'], [get(found.res.events, 'fightStarted').opponent.name, 'レナト・オカンポ']];
+      const long = (v) => JSON.parse(swap.reduce((s, [a, b]) => s.split(a).join(b), JSON.stringify(v)));
+      const c = { before: long(found.before), res: long(found.res) };
+      const node = await open(c);
+      const stages = new Set();
+      const bad = new Set();
+      let n = 0;
+      for (let b = skipOf(node); b && node.isConnected; b = skipOf(node)) {
+        const stage = node.getAttribute('data-fx');
+        stages.add(stage);
+        for (const s of skipLookProblems(node, b)) bad.add(`${name}：早送り（段 ${stage}）：${s}`);
+        n++;
+        await sleep(60);
+      }
+      check(n > 20 && stages.has('rounds') && (stages.has('card') || stages.has('stakes')), `${name}：早送りを見ていない（${n}回・${Array.from(stages)}）`);
+      check(!bad.size, Array.from(bad).join(' ／ '));
+      notes.push(`${name} ${n}回・段 ${Array.from(stages).join(',')}`);
+    }
+    return { ok: fails.length === 0, text: (fails.length ? '不合格：' + fails.join(' ／ ') : `skip: ${done}件を確かめた`) + `（${notes.join('、')}）` };
+  }
 
   for (const name of want.filter((n) => !/リール$/.test(n))) {
     const c = find(name);
@@ -270,7 +328,7 @@ async function inPage(want) {
   return { ok: fails.length === 0, text: (fails.length ? '不合格：' + fails.join(' ／ ') : `skip: ${done}件を確かめた`) + `（${notes.join('、')}）` };
 }
 
-async function run(want, mutate) {
+async function run(want, mutate, looks) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dopa-skip-'));
   try {
     const b = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'build.mjs')], { cwd: ROOT, encoding: 'utf8' });
@@ -279,8 +337,8 @@ async function run(want, mutate) {
     const html = fs.readFileSync(path.join(ROOT, 'dist', 'index.test.html'), 'utf8');
     fs.writeFileSync(page, mutate ? mutate(html) : html);
     const script = path.join(dir, 'eval.js');
-    fs.writeFileSync(script, `(${inPage.toString()})(${JSON.stringify(want)})`);
-    const args = [SHOT, 'title', '--no-presets', '--no-extra', '--sizes', '390x844', '--motion', 'normal', '--eval', script, '--dist', page, '--out', path.join(dir, 'shots')];
+    fs.writeFileSync(script, `(${inPage.toString()})(${JSON.stringify(want)}, ${!!looks})`);
+    const args = [SHOT, 'title', '--no-presets', '--no-extra', '--sizes', (looks && looks.sizes) || '390x844', ...(looks && looks.safe ? ['--safe', looks.safe] : []), '--motion', 'normal', '--eval', script, '--dist', page, '--out', path.join(dir, 'shots')];
     return await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, args, { cwd: ROOT });
       let out = '';
@@ -312,4 +370,27 @@ test('T-720 の検出力：「次へ」を隠さない1枚・止め切ってか�
   if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
   assert.equal(r.status, 1, `不合格にならない\n${r.out.slice(-3000)}`);
   for (const word of ['次へが 800ms で出ない', '500ms より前に進んだ']) assert.ok(r.out.includes(word), `「${word}」で落ちない\n${r.out.slice(-3000)}`);
+});
+
+const LOOK_SIZES = '390x844,360x640,360x560,320x568';
+test('「早送り」の字は 13px 以上で札に収まり、押せる範囲は 44px 以上、演出のどの段でもほかの字に重ならない（名前は8文字どうし）', async (t) => {
+  for (const [looks, pages] of [[{ sizes: LOOK_SIZES }, 4], [{ sizes: '393x852', safe: '59,34' }, 1]]) {
+    const r = await run(['世界王座戦の勝ち', 'KO勝ち'], null, looks);
+    if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
+    assert.equal(r.status, 0, r.out.slice(-3000));
+    assert.equal((r.out.match(/skip: \d+件を確かめた/g) || []).length, pages, `ページの中の確かめが走っていない\n${r.out.slice(-3000)}`);
+  }
+});
+
+test('「早送り」の見た目の検出力：字が 12px の1枚・字が札より大きい1枚は不合格になる', async (t) => {
+  for (const [size, word] of [['var(--fs-min)', '12px'], ['20px', '字が札からはみ出す']]) {
+    const r = await run(['KO勝ち'], (html) => {
+      const rule = /(\.fi-skip\s*\{[^}]*font-size:\s*)var\(--fs-label\)/g;
+      assert.equal((html.match(rule) || []).length, 1, '早送りの字の大きさの指定が検査用の1枚にちょうど1つない');
+      return html.replace(rule, `$1${size}`);
+    }, { sizes: '360x640' });
+    if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
+    assert.equal(r.status, 1, `不合格にならない\n${r.out.slice(-3000)}`);
+    assert.ok(r.out.includes(word), `「${word}」で落ちない\n${r.out.slice(-3000)}`);
+  }
 });
