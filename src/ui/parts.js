@@ -209,6 +209,7 @@
   //   - 「」でくくった名前の中では分けない（特殊能力の名前などを折らない）
   //   - 漢字・カタカナ・数字の並び（「ランカー以降」「最大+20%」）の中では分けない
   //   - 前に漢字のない1字の漢字＋1字のひらがな（助詞を除く）のあとの漢字の前では分けない（「受け皿」「効き方」。T-506b。D-124 (3)・D-172 (2)）
+  //   - 片仮名と片仮名のあいだの中黒のあとでは分けない（海外の相手の名前「レナト・オカンポ」を折らない。T-708 の回13d2）
   // 行を詰める形（T-411）：attrs.class に 'phrases-fill' を足すと（phrases(text, { class: 'phrases-fill' })）、分け方は同じまま、
   // CSS が読点・句点の箱を折れてよい箱（display: inline）にし、語のまとまりの小箱のあいだで折る。行の数を増やせない狭い欄
   // （gym のカードのひとこと）で、箱の区切りだけで折ると行が欄の幅より手前で終わって行が増える。そのときに使う
@@ -218,6 +219,7 @@
   const PHRASE_AFTER = /[)）」』】〕・：:、。]/;
   const HIRAGANA = /\p{Script=Hiragana}/u;
   const KANJI = /\p{Script=Han}/u;
+  const KATAKANA = /[ァ-ヶー]/;
   const PARTICLE = /[のがをにはともでへや]/;
 
   function phraseSplit(text) {
@@ -242,7 +244,7 @@
     let quote = 0;
     const cs = Array.from(text);
     cs.forEach((ch, i) => {
-      if (cur && quote === 0 && phraseBreak(cs[i - 1], ch) && !(KANJI.test(ch) && okurigana(cs, i))) {
+      if (cur && quote === 0 && phraseBreak(cs[i - 1], ch) && !(KANJI.test(ch) && okurigana(cs, i)) && !(cs[i - 1] === '・' && KATAKANA.test(cs[i - 2]) && KATAKANA.test(ch))) {
         out.push(cur);
         cur = '';
       }
@@ -420,7 +422,7 @@
     const children = [];
     const isOpp = side === 'opponent';
     if (w.role) children.push(label(w.role, Object.assign({ class: 'mc-role', 'data-nowrap': '' }, isOpp ? { 'data-opponent-role': '' } : {})));
-    // --mc-len：名前の文字数。試合の画面の CSS が自分の名前の字を「枠÷文字数」まで縮めるのに使う（T-610 の回22b。D-162）
+    // --mc-len：名前の文字数。試合の画面の CSS が両者の名前の字を「枠÷文字数」まで縮めるのに使う（T-610 の回22b。D-162。T-708）
     const len = Array.from(w.name || '').length;
     children.push(el('span', Object.assign({ class: 'mc-name', 'data-mc-name': side, 'data-name': '', 'data-nowrap': '', style: '--mc-len:' + (len || 1), text: w.name || '' }, isOpp ? { 'data-opponent-name': '' } : {})));
     children.push(el('span', Object.assign({ class: 'mc-style', 'data-mc-style': side, 'data-nowrap': '', text: w.styleLabel || '' }, isOpp ? { 'data-opponent-style': '' } : {})));

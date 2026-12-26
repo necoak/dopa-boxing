@@ -121,6 +121,14 @@ test('parts.phrases：送りがなの付いた複合語（受け皿・効き方�
   assert.deepEqual(words('出場し続ける'), ['出場し', '続ける']);
 });
 
+// T-708 の回13d2：決着の一言に入る海外の相手の名前を、中黒のあとで折らない。言葉の並び（「高校・C級・」）の分け方は変えない
+test('parts.phrases：片仮名の名前の中黒では切らない', () => {
+  const words = (t) => shape(parts.phrases(t)).boxes.flat();
+  assert.deepEqual(words('9回、レナト・オカンポを仕留めた。'), ['9回、', 'レナト・オカンポを', '仕留めた。']);
+  assert.deepEqual(words('9回、レー・クオンの前に沈んだ。'), ['9回、', 'レー・クオンの', '前に', '沈んだ。']);
+  assert.deepEqual(words('B級・ランカー以降'), ['B級・', 'ランカー以降']);
+});
+
 test('parts.phrases：「」でくくった名前の中では切らない', () => {
   const words = shape(parts.phrases('名鑑の「削除」でいらない選手を消す。「高みへの伸び」があれば半分にならない')).boxes.flat();
   assert.ok(words.some((w) => w.includes('「削除」')));

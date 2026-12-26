@@ -452,10 +452,10 @@
   border-top: 1px solid var(--line);
 }
 
-/* 1行の並び：期・試合・結果は文字の幅のまま、相手の名前（4列目）は残りの幅いっぱい（右寄せ。はみ出す名前は「…」）。
-   相手の名前の欄は --res-opponent-min より狭くならない：残りの幅がそれより狭い行だけ、相手の名前が行の下の段に回り、
-   段の幅いっぱいを使う（T-413。PO の決定 D-100 (9) の案1。持ち越しの12）。
-   幅360以上は 0（いままでと同じ1行の並び。見た目を変えない）。幅360未満だけ下の @media で 5em にする */
+/* 1行の並び：期・試合・結果は文字の幅のまま、相手の名前（4列目）は残りの幅いっぱい（右寄せ）。
+   残りの幅が、相手の名前の字の幅（flex-basis: auto。海外の相手は8文字まで。T-708 の回13d2）と --res-opponent-min のどちらかより
+   狭い行だけ、相手の名前が行の下の段に回り、段の幅いっぱいを使う（T-413。PO の決定 D-100 (9) の案1。持ち越しの12）。
+   名前は「…」で切れない。--res-opponent-min は幅360以上は 0、幅360未満だけ下の @media で 5em */
 .res-fight {
   --res-opponent-min: 0px;
   display: flex;
@@ -473,7 +473,7 @@
 .res-fight[data-tone="win"] .res-fight-result { color: var(--win); }
 .res-fight[data-tone="lose"] .res-fight-result { color: var(--lose); }
 .res-fight-opponent {
-  flex: 1 0 var(--res-opponent-min);
+  flex: 1 0 auto;
   min-width: var(--res-opponent-min);
   overflow: hidden;
   color: var(--ink-weak);
@@ -482,7 +482,7 @@
   text-overflow: ellipsis;
 }
 
-/* 幅360未満：王座戦・防衛戦の行の相手の名前の欄を 5em（5文字分。相手の名前は姓と名で5文字まで）より狭くしない。
+/* 幅360未満：王座戦・防衛戦の行の相手の名前の欄を 5em（5文字分。日本人の相手の名前は姓と名で5文字まで）より狭くしない。
    残りの幅が足りない行（幅320で「環太平洋王座戦」「判定負け 12R」のような長い組み合わせ）だけ、名前が下の段に回る（T-413）。
    境目は「名前の欄の幅」で、行ごとに決まる（短い組み合わせの行は1行のまま）。自己テスト selftest-result.js が名前の欄の幅を見る */
 @media (max-width: 359px) {

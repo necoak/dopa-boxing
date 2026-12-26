@@ -169,7 +169,8 @@
   // 王座戦・防衛戦の行の相手の名前の欄（T-413。持ち越しの12。PO の決定 D-100 (9) の案1）：どの行も、相手の名前の欄（4列目）の幅が
   // 決めた幅（CSS 変数 --res-opponent-min。result.css。幅360未満は 5em、幅360以上は 0）以上。幅360未満では決めた幅が0より大きい。
   // 残りの幅がそれより狭い行（幅320前後の長い組み合わせ）だけ、相手の名前が行の下の段に回る。下の段に回ったときは、
-  // 期・試合・結果（1行目）より下で、行の枠の中。幅360以上（WIDE_PX）では、どの行も1行のまま（見た目を変えない。完了条件1）。
+  // 期・試合・結果（1行目）より下で、行の枠の中。幅360以上（WIDE_PX）では、5文字までの名前の行は1行のまま（見た目を変えない。完了条件1）で、
+  // 6文字以上（海外の相手。T-708 の回13d2）は残りの幅に収まらない行だけ下の段に回る。名前が切れないことは selftest-names.js。
   // 期・試合・結果の欄は横にはみ出さない
   const WIDE_PX = 360;
   test('結果カード：王座戦・防衛戦の行で相手の名前の欄が決めた幅以上（狭いときだけ下の段に回る）', function (ctx) {
@@ -202,7 +203,12 @@
       const down = o.top >= first[0].bottom - 1;
       if (down) {
         stacked++;
-        if (window.innerWidth >= WIDE_PX) return '幅 ' + window.innerWidth + 'px（' + WIDE_PX + '以上）なのに ' + (i + 1) + '行目の相手の名前が下の段に回っています';
+        // 幅360以上で下の段に回ってよいのは、6文字以上（海外の相手。T-708）で、残りの幅に名前が収まらない行だけ
+        const range = document.createRange();
+        range.selectNodeContents(opp);
+        const room = o.right - first[2].right - parseFloat(getComputedStyle(row).columnGap);
+        const fits = range.getBoundingClientRect().width <= room;
+        if (window.innerWidth >= WIDE_PX && (fits || Array.from(opp.textContent).length <= 5)) return '幅 ' + window.innerWidth + 'px（' + WIDE_PX + '以上）なのに ' + (i + 1) + '行目の相手の名前が下の段に回っています';
       } else if (o.left < first[2].right - 1) return (i + 1) + '行目の相手の名前の欄が結果の欄に重なっています';
     }
     return ok(rows.length + '行・下の段 ' + stacked + '行・名前の欄の最小 ' + Math.round(narrowest) + 'px（決めた幅 ' + Math.round(min) + 'px）');
