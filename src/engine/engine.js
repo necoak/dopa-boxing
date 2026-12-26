@@ -217,6 +217,7 @@
       defenses: st.career.defenses,
       ranked: st.career.ranked,
       rankPos: st.career.rankPos,
+      gymKey: st.gym.key,
       gymRank: st.gym.rank,
       shift: st.boxer.shift,
       mode: modeOf(st),
@@ -851,6 +852,7 @@
       rounds: kind.rounds,
       titleAtStake: null,
       opponent: null,
+      venue: null, // E53（M7 の T-721）：アマはいつも null
     });
     const t = Dopa.fight.amateurTournament(rng, own.value);
     const growth = t.def.growth * kind.growth * mode.growthRate;
@@ -985,6 +987,8 @@
     // fightStarted のいちばん後ろに gauges（両者の始まりの値。上り調子などでメンタルが変わる）と card（M6 の T-606）
     started.gauges = outcome.gauges;
     started.card = card;
+    // E53（M7 の T-721）：地元開催・敵地か null。前の期の終わりに決めた view.nextFight.venue と同じ（ジムは期の中で変わらない）
+    started.venue = Dopa.outlook.venue(st, kindKey);
     for (const row of outcome.rows) {
       events.push({ type: 'fightRound', round: row.round, own: row.own, opponent: row.opponent, winner: row.winner, happenings: row.happenings });
     }
@@ -1851,6 +1855,8 @@
     if (!def) return;
     // D-150（M6 の回10c）：対戦カードと同じく、下馬評に技の数 × config.fight.oddsPerSkill を足す（Dopa.outlook.fightOdds）
     current.odds = Dopa.outlook.fightOdds(st, def.fight, modeOf(st));
+    // E53（M7 の T-721）：挑む王座で決まる、地元開催・敵地か null
+    current.venue = Dopa.outlook.venue(st, def.fight);
   }
 
   // E50（docs/api.md 7節。M7 の T-706）：序列の発表に、発表された立場と前の立場の、王座戦の声の見込み（どちらも2〜3位の値）。
@@ -1872,7 +1878,8 @@
     // chance は odds.chance と同じ値（docs/api.md 7節 E46）なので、技を持つ選手では chance も技の分だけ上がる。
     // ピンチの defenseHard は Dopa.outlook.fightDiff のまま（技を足さない）
     const odds = Dopa.outlook.fightOdds(st, kindKey, modeOf(st));
-    return { chance: odds.chance, strength: odds.label, odds };
+    // venue は E53（M7 の T-721）：地元開催・敵地か null
+    return { chance: odds.chance, strength: odds.label, odds, venue: Dopa.outlook.venue(st, kindKey) };
   }
 
   function buildChoices(st) {
@@ -1932,20 +1939,20 @@
             // E10（docs/api.md 7節。T-220）：練習の★がないジムだけ、その言い方。ほかは null
             trainingNote: def.stars.training === null ? def.trainingNote || null : null,
           };
-          // E51（docs/api.md 7節。M7 の T-706）：titleCall・trait
+          // E51・E54（docs/api.md 7節。M7 の T-706・T-721）：titleCall・trait・feature
           return Object.assign(row, Dopa.outlook.gymOutlook(st, c.key));
         });
       case 'titleChoice': {
         // 王座がないまま titleChoice になることはないが、念のため目安を出さずに落ちないようにする
-        const defense = st.career.title ? titleOutlook(st, 'defense') : { chance: null, strength: null, odds: null };
+        const defense = st.career.title ? titleOutlook(st, 'defense') : { chance: null, strength: null, odds: null, venue: null };
         const out = [
-          { key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses, chance: defense.chance, strength: defense.strength, odds: defense.odds },
+          Object.assign({ key: 'defend', label: '防衛戦に出る', defenses: st.career.defenses }, defense), // chance・strength・odds・venue
         ];
         const next = Dopa.career.titleDef(st.career.title) && Dopa.career.titleDef(st.career.title).next;
         if (next) {
           // 返上して上へ：その王座戦の基準の相手（ゆらぎなし・相性なし）との目安。odds・strength は M6 の T-606 で足した
           const up = titleOutlook(st, Dopa.career.titleDef(next).fight);
-          out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next, chance: up.chance, odds: up.odds, strength: up.strength });
+          out.push({ key: 'moveUp', label: Dopa.career.titleDef(next).label + 'に挑む', title: next, chance: up.chance, odds: up.odds, strength: up.strength, venue: up.venue });
         }
         if (st.career.classChanges < config.classShift.maxChanges) out.push({ key: 'changeClass', label: '階級を変える' });
         if (Dopa.career.canHonorablyRetire(st)) out.push({ key: 'retire', label: '勇退する' });

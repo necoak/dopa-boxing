@@ -232,14 +232,14 @@ test('E16：2モード×多数のシードで出た試合なしの理由（fight
 // E17：出稽古ジムの lottery[].tag と gymLottery の tag
 // ---------------------------------------------------------------------------
 
-test('E17：出稽古ジムの lottery の3つに tag（大当たり・ふつう・外れ）。抽選の確率と倍率は変わらない', () => {
+test('E17：出稽古ジムの lottery の3つに tag（大当たり・ふつう・外れ）。抽選の確率と倍率は E54（M7 の T-721）の値', () => {
   const nomad = config.gyms.find((g) => g.key === 'nomad');
   assert.deepStrictEqual(
     plain(nomad.lottery.map((r) => [r.key, r.tag, r.rate, r.training, !!r.enterZone])),
     [
-      ['jackpot', '大当たり', 0.15, 1.8, true],
+      ['jackpot', '大当たり', 0.18, 1.9, true],
       ['normal', 'ふつう', 0.45, 1.0, false],
-      ['miss', '外れ', 0.4, 0.5, false],
+      ['miss', '外れ', 0.37, 0.55, false],
     ]
   );
   // 出稽古ジム以外は lottery を持たない

@@ -24,7 +24,8 @@ function capOf(st, key) {
   const talent = config.perks.talents.find((t) => t.ability === key);
   return Math.min(100, st.boxer.ceilings[key] + (talent && st.perks.includes(talent.key) ? 5 : 0));
 }
-const holds = (st, key) => capOf(st, key) - st.abilities[key] <= 10 || st.abilities[key] >= 80;
+// 残りの境は10。科学ジムにいるあいだのスピンの終わりだけ25（E55。M7 の T-721）
+const holds = (st, key, within = 10) => capOf(st, key) - st.abilities[key] <= within || st.abilities[key] >= 80;
 
 function created(seed, mode, style) {
   let st = Dopa.engine.create({ seed, mode, saved: [] });
@@ -72,7 +73,7 @@ test('局面 created は7つとも null で、印の入れ物も作らない（'
 });
 
 test('通しプレイの全部の手：分かる時・分かったまま・fresh・MAX のリール・漏れない（' + PLAY_SEEDS + 'シード×2モード）', () => {
-  const seen = { marks: 0, freshInQueue: 0, freshAtResult: 0, doctorStop: 0, doctorStopMarks: 0, cappedReels: 0, fellBelow: 0, talentMoved: 0, leakChecks: 0 };
+  const seen = { marks: 0, early: 0, freshInQueue: 0, freshAtResult: 0, doctorStop: 0, doctorStopMarks: 0, cappedReels: 0, fellBelow: 0, talentMoved: 0, leakChecks: 0 };
   for (const mode of MODES) {
     for (let seed = 1; seed <= PLAY_SEEDS; seed += 1) {
       const want = {}; // 能力のキー → 分かったスピンの番号（このテストの計算）
@@ -85,7 +86,8 @@ test('通しプレイの全部の手：分かる時・分かったまま・fresh
           spins += 1;
           let marked = 0;
           for (const key of KEYS) {
-            if (want[key] !== undefined || !holds(st, key)) continue;
+            if (want[key] !== undefined || !holds(st, key, st.gym.key === 'science' ? 25 : 10)) continue;
+            if (!holds(st, key)) seen.early += 1;
             want[key] = spins;
             marked += 1;
           }

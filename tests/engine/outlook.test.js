@@ -234,9 +234,10 @@ test('E38：プロの fightStarted の opponent のあとに stakes・big（T-60
         assert.ok(!('stakes' in e) && !('big' in e) && !('gauges' in e));
         continue;
       }
-      // T-604a（docs/api.md 7節 M6-5）で、その後ろに gauges（両者の始まりの値）を、M6 の T-606 で card（対戦カード）を足した
-      assert.deepStrictEqual(keys.slice(-4), ['stakes', 'big', 'gauges', 'card']);
-      assert.deepStrictEqual(keys.slice(0, -4), ['type', 'kind', 'label', 'rounds', 'titleAtStake', 'opponent']);
+      // T-604a（docs/api.md 7節 M6-5）で、その後ろに gauges（両者の始まりの値）を、M6 の T-606 で card（対戦カード）を、
+      // M7 の T-721 で venue（地元開催・敵地。E53）を足した
+      assert.deepStrictEqual(keys.slice(-5), ['stakes', 'big', 'gauges', 'card', 'venue']);
+      assert.deepStrictEqual(keys.slice(0, -5), ['type', 'kind', 'label', 'rounds', 'titleAtStake', 'opponent']);
       assert.strictEqual(e.big, e.stakes.some((st) => o.bigStakes.indexOf(st.key) >= 0));
     }
   }

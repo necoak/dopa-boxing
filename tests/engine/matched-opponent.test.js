@@ -44,7 +44,8 @@ function collect() {
   if (cache) return cache;
   const steps = [];
   for (const mode of ['normal', 'veryEasy']) {
-    for (let seed = 1; seed <= 40; seed += 1) play(Dopa, seed, mode, (before, action, out) => steps.push({ mode, seed, before, action, out }));
+    // M7 の T-721 でジムの値が変わり、2連敗で勧告に当たる手が8つに減った（下の数の下限は10）ので、選手を 40 から 60 に増やした
+    for (let seed = 1; seed <= 60; seed += 1) play(Dopa, seed, mode, (before, action, out) => steps.push({ mode, seed, before, action, out }));
   }
   cache = steps;
   return steps;
@@ -154,7 +155,7 @@ test('釣り合う相手：乱数を引かない。同じ state と操作なら�
       // B：ゆらぎを足す前の相手の試合力（ownPower なし）。自分：前の期の終わりの cardOwnPower（ゾーン・相性なし）
       const B = Dopa.fight.opponentBasePower({
         kindKey, weightClass: st.boxer.weightClass, titleKey: st.career.targetTitle, defenses: st.career.defenses, ranked: st.career.ranked,
-        rankPos: st.career.rankPos, gymRank: st.gym.rank, shift: st.boxer.shift, mode: modeDef(Dopa, s.mode),
+        rankPos: st.career.rankPos, gymRank: st.gym.rank, gymKey: st.gym.key, shift: st.boxer.shift, mode: modeDef(Dopa, s.mode),
       }).value;
       const own = Dopa.outlook.cardOwnPower(st, kindKey, null, false);
       const m = config.fight.matchedOpponentByKind.rankingBout;

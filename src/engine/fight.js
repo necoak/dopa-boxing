@@ -150,7 +150,7 @@
   // 相手の試合力から、ゆらぎ（config.fight.opponentJitter）だけを除いたもの。乱数を引かない。
   // 本番の試合（opponentPower）と、王座を獲ったあとの選択に出す勝率の目安（T-202 の E1）が
   // 同じ式を使うように分けた。ゆらぎは opponentPower が最後に1回だけ引く（引く順は分ける前と同じ）
-  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound, ownPower }
+  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymKey, gymRank, shift, mode, amaRound, ownPower }
   fight.opponentBasePower = function (ctx) {
     const config = Dopa.config;
     const kind = fight.kind(ctx.kindKey);
@@ -199,6 +199,12 @@
       value += gymBonus;
       parts.gymRank = gymBonus;
     }
+    // 地元開催と敵地（docs/api.md 7節 E53。M7 の T-721）
+    const venue = fight.venueOffset(ctx.gymKey, ctx.kindKey, ctx.titleKey);
+    if (venue) {
+      value += venue;
+      parts.venue = venue;
+    }
     // 階級のずれ（増量側）
     if (ctx.shift && ctx.shift.opponentBonus) {
       value += ctx.shift.opponentBonus;
@@ -234,6 +240,15 @@
     return table[kindKey] || 0;
   };
 
+  // 地元開催と敵地（docs/api.md 7節 E53。D-195 (1)。M7 の T-721）：ジムの titleVenue の、懸かっている王座の値。
+  // 王座戦は挑む王座（試合の種類で決まる）、防衛戦は持っている王座（heldTitle）。ほかの試合と、表のないジムは 0。
+  // 本番の相手（opponentBasePower）・勝率の目安（Dopa.outlook.fightDiff）・続けた場合の見込み（Dopa.career.titleHopeChance）が使う
+  fight.venueOffset = function (gymKey, kindKey, heldTitle) {
+    const table = gymKey && Dopa.gym.get(gymKey).titleVenue;
+    const title = table && Dopa.config.career.titles.find((t) => (kindKey === 'defense' ? t.key === heldTitle : t.fight === kindKey));
+    return title ? table[title.key] : 0;
+  };
+
   // 釣り合う相手の行（config.fight.matchedOpponentByKind。D-149 (1)）。表にない種類・重み0は null
   fight.matchedOpponent = function (kindKey) {
     const table = Dopa.config.fight.matchedOpponentByKind;
@@ -243,7 +258,7 @@
   };
 
   // 相手の試合力（企画書「勝敗の決め方」2）＝ ゆらぎを除いた試合力 ＋ ゆらぎ
-  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymRank, shift, mode, amaRound, ownPower }
+  // ctx: { kindKey, weightClass, titleKey, defenses, ranked, rankPos, gymKey, gymRank, shift, mode, amaRound, ownPower }
   fight.opponentPower = function (rng, ctx) {
     const config = Dopa.config;
     const base = fight.opponentBasePower(ctx);

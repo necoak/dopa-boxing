@@ -151,19 +151,21 @@ test('ジムは5種類で、町ジムだけが必ず候補に出る', () => {
   assert.ok(config.gymSelect.candidates <= config.gyms.length);
 
   const byKey = Object.fromEntries(config.gyms.map((g) => [g.key, g]));
-  // 金満ジムだけが埋もれる（序列があり、基準が町ジムより高い）
+  // 金満ジムだけが埋もれる
   assert.strictEqual(byKey.rich.hasRank, true);
-  // D-039：序列はジム内の同じ級の仲間との順位。金満ジムは仲間が多くて強いので、埋もれやすい
-  assert.ok(byKey.rich.stable.mates > byKey.town.stable.mates, '金満ジムのほうが仲間が少ない');
-  assert.ok(byKey.rich.stable.level > byKey.town.stable.level, '金満ジムの仲間のほうが弱い');
+  // M7 の T-721（D-195 (1)）で町ジムの序列をなくした。序列と仲間（stable）を持つのは金満ジムだけ
+  assert.deepStrictEqual(Array.from(config.gyms).filter((g) => g.hasRank).map((g) => g.key), ['rich']);
+  assert.deepStrictEqual(Array.from(config.gyms).filter((g) => g.stable).map((g) => g.key), ['rich']);
+  // D-039：序列はジム内の同じ級の仲間との順位。金満ジムの仲間は、その段階の基準より強い
+  assert.ok(byKey.rich.stable.level > 0, '金満ジムの仲間が基準より弱い');
   // D-039：埋もれの痛さは練習の崖ではなく「埋もれやすさ」そのもの。
   // 金満ジムは器具が良いので、埋もれても練習は落ちきらない
   assert.ok(byKey.rich.training.buried >= byKey.rich.training.ace * 0.5, '埋もれの練習が崖になっている');
   assert.ok(byKey.rich.training.ace > byKey.town.training.ace, '金満ジムのエースの練習が町ジム以下');
   // 金満ジムはマッチメイクが強く、根性ジムは弱い（企画書「ジム」）
   assert.ok(byKey.rich.matchmaking > 1 && byKey.spirit.matchmaking < 1);
-  // 根性ジムは開眼が2倍で怪我も多い
-  assert.strictEqual(byKey.spirit.insight, 2.0);
+  // 根性ジムは開眼が2.5倍（M7 の T-721 で 2.0 から上げた）で怪我も多い
+  assert.strictEqual(byKey.spirit.insight, 2.5);
   assert.ok(byKey.spirit.injury > 1);
   // 科学ジムは練習がいちばんだが開眼しにくい
   assert.ok(byKey.science.insight < 1);

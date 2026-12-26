@@ -17,7 +17,7 @@ const PLAY_SEEDS = 120; // 通しプレイ（モードごと）。1000シード�
 
 const CALL_KEYS = ['chance', 'text', 'key', 'label'];
 const HEADLINER = 1.4; // 特殊能力「興行の目玉」の倍率（企画書「特殊能力」）
-const RATES = { town: 1.0, rich: 1.6, spirit: 0.8, science: 0.9, nomad: 0.7 }; // 企画書「ジム」のマッチメイク
+const RATES = { town: 1.0, rich: 1.6, spirit: 0.8, science: 0.9, nomad: 0.8 }; // 企画書「ジム」のマッチメイク（出稽古は M7 の T-721 で 0.7 から）
 const BY_RANK = { ace: 1.0, second: 0.95, buried: 0.45 }; // 企画書「ジム内の序列」（D-039）
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
@@ -88,7 +88,7 @@ test('E49：カードの能力は切り捨てて 0〜100、ランクは収めた
   }
 });
 
-test('E50・E51：ジムの候補の見込みは、町0.40・金満0.64・根性0.32・科学0.36・出稽古0.28（特殊能力なし）、埋もれは序列のあるジムだけ', () => {
+test('E50・E51：ジムの候補の見込みは、町0.40・金満0.64・根性0.32・科学0.36・出稽古0.32（特殊能力なし。出稽古は M7 の T-721 で0.28から）、埋もれは序列のあるジムだけ', () => {
   const got = {};
   const withPerk = {};
   for (let seed = 1; seed <= 40; seed += 1) {
@@ -102,15 +102,16 @@ test('E50・E51：ジムの候補の見込みは、町0.40・金満0.64・根性
     });
   }
   const chances = (box, f) => Object.fromEntries(config.gyms.map((g) => [g.key, f(box[g.key].titleCall)]));
-  assert.deepStrictEqual(chances(got, (t) => t.chance), { town: 0.4, rich: 0.64, spirit: 0.32, science: 0.36, nomad: 0.28 });
+  assert.deepStrictEqual(chances(got, (t) => t.chance), { town: 0.4, rich: 0.64, spirit: 0.32, science: 0.36, nomad: 0.32 });
   assert.deepStrictEqual(chances(got, (t) => t.label), { town: 'ふつう', rich: '組みやすい', spirit: '組みにくい', science: 'ふつう', nomad: '組みにくい' });
-  assert.deepStrictEqual(chances(got, (t) => t.buried && t.buried.chance), { town: 0.18, rich: 0.288, spirit: null, science: null, nomad: null });
-  assert.deepStrictEqual(chances(withPerk, (t) => t.chance), { town: 0.56, rich: 0.896, spirit: 0.448, science: 0.504, nomad: 0.392 });
+  assert.deepStrictEqual(chances(got, (t) => t.buried && t.buried.chance), { town: null, rich: 0.288, spirit: null, science: null, nomad: null });
+  assert.deepStrictEqual(chances(withPerk, (t) => t.chance), { town: 0.56, rich: 0.896, spirit: 0.448, science: 0.504, nomad: 0.448 });
   for (const g of config.gyms) {
     const c = got[g.key];
-    assert.deepStrictEqual(Object.keys(c).slice(-2), ['titleCall', 'trait']);
+    assert.deepStrictEqual(Object.keys(c).slice(-3), ['titleCall', 'trait', 'feature']); // feature は E54（M7 の T-721）
     assert.deepStrictEqual(Object.keys(c.titleCall), CALL_KEYS.concat('buried'));
     assert.strictEqual(c.trait, g.trait);
+    assert.strictEqual(c.feature, g.feature);
     assert.strictEqual(c.note, g.note);
     assert.deepStrictEqual(copyOf(c.stars), copyOf(g.stars));
   }
@@ -216,14 +217,15 @@ test('通しプレイの全部の手：カードの7能力・声の見込み・�
           // E51：移籍の候補
           if (st.phase === 'transfer') {
             const cur = v.current;
-            const ranked = cur.gym === 'town' || cur.gym === 'rich';
-            assert.deepStrictEqual(Object.keys(cur), ['at', 'gym', 'label', 'name', 'titleCall', 'trait'], where);
+            const ranked = cur.gym === 'rich'; // 町の序列は M7 の T-721 でなくした
+            assert.deepStrictEqual(Object.keys(cur), ['at', 'gym', 'label', 'name', 'titleCall', 'trait', 'feature'], where);
             assert.deepStrictEqual(
               copyOf(cur.titleCall),
               Object.assign(callOf(zone(st, cur.gym, null)), { buried: ranked ? callOf(zone(st, cur.gym, 'buried')) : null }),
               where
             );
             assert.strictEqual(cur.trait, config.gyms.find((g) => g.key === cur.gym).trait, where);
+            assert.strictEqual(cur.feature, config.gyms.find((g) => g.key === cur.gym).feature, where);
             seen.transfer += 1;
             if (ranked) seen.transferRanked += 1;
           }

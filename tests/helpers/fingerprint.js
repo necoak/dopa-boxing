@@ -125,6 +125,14 @@
 //      いまの state からは一通りに決まらないので戻さない。海外の選手に一度も当たらないシードの指紋は前のまま。当たるシードだけ、
 //      名前と国のほかが全部の手で同じことを前の写しと比べて確かめてから取り直した（日本人になった相手の名前は前と同じ）
 
+// T-721（M7。docs/api.md 7節 E53〜E55。D-195 (1)）では、測る前に下の toBeforeT721*（足した項目を除く）をかける。state に足した項目はない：
+//   a. fightStarted から venue を除く
+//   b. view から、局面 gym の choices[].feature、局面 transfer の current.feature、局面 promote の current.venue、局面 titleChoice の
+//      choices[].venue を除く（nextFight は toBeforeT512View が丸ごと除く）
+//   c. 科学ジムの早見え（E55）で変わる state.boxer.ceilingSeen・view.abilities[].potential は、toBeforeT705* が除く
+// 足すだけの段では、48本の指紋は全部前のまま。ジムの値を変えた段（a〜d）は足す前の形に戻せないので、段ごとに前の写しと1手ずつ比べて
+// 変わらないはずの範囲を確かめてから取り直した（tests/engine/text-tables.test.js・additions.test.js のコメント）
+
 // M6 の T-603 でモードを2つにした（docs/backlog.md M6 の「指紋の取り直しの共通の決まり」の a）。
 // seed % 3 の選び方は残し、もと easy だった seed % 3 == 1 も接待（veryEasy）にする
 const MODES = ['normal', 'veryEasy', 'veryEasy'];
@@ -467,6 +475,24 @@ function toBeforeT708View(Dopa, copy) {
   return copy;
 }
 
+// イベントの並びを T-721 の前の形に戻す（写しを返す）。上の T-721 の a
+function toBeforeT721Events(Dopa, events) {
+  const copy = JSON.parse(J(events));
+  for (const ev of copy) if (ev.type === 'fightStarted') delete ev.venue;
+  return copy;
+}
+
+// view（の写し）を T-721 の前の形に戻す。上の T-721 の b
+function toBeforeT721View(Dopa, copy) {
+  for (const row of copy.choices || []) {
+    if (copy.phase === 'gym') delete row.feature;
+    if (copy.phase === 'titleChoice') delete row.venue;
+  }
+  if (copy.phase === 'transfer') delete copy.current.feature;
+  if (copy.phase === 'promote') delete copy.current.venue;
+  return copy;
+}
+
 // 先輩に選べる保存の記録を作る（先輩なしで通しプレイし、保存される選手を count 人まで）
 function makeSaved(Dopa, count, fromSeed) {
   const saved = [];
@@ -490,12 +516,12 @@ function fingerprint(Dopa, seed, saved) {
   let steps = 0;
   const first = Dopa.engine.create({ seed, mode: MODES[seed % MODES.length], saved: saved || [] });
   const viewBefore = (st) =>
-    toBeforeT706View(Dopa, toBeforeT705View(Dopa, toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, toBeforeT708View(Dopa, stripView(Dopa.engine.view(st))))))), st)));
+    toBeforeT706View(Dopa, toBeforeT705View(Dopa, toBeforeT606View(Dopa, toBeforeT512View(Dopa, toBeforeT307View(Dopa, toBeforeT224View(Dopa, toBeforeT222View(Dopa, toBeforeT708View(Dopa, toBeforeT721View(Dopa, stripView(Dopa.engine.view(st)))))))), st)));
   hView = fnv(J(viewBefore(first)), hView);
   playNoBack(Dopa, seed, saved, (before, action, out) => {
     steps += 1;
     hEvents = fnv(
-      J(toBeforeT606Events(Dopa, toBeforeT512Events(Dopa, toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, toBeforeT708Events(Dopa, out.events))))), { before, action })) +
+      J(toBeforeT606Events(Dopa, toBeforeT512Events(Dopa, toBeforeT421Events(Dopa, toBeforeT227Events(Dopa, toBeforeT222Events(Dopa, toBeforeT708Events(Dopa, toBeforeT721Events(Dopa, out.events)))))), { before, action })) +
         '|' + out.state.rng,
       hEvents
     );
@@ -536,4 +562,6 @@ module.exports = {
   toBeforeT708Events,
   toBeforeT708State,
   toBeforeT708View,
+  toBeforeT721Events,
+  toBeforeT721View,
 };

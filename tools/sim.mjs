@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ドパ拳 バランス検証（T-116）。
 //
-//   node tools/sim.mjs                     既定の人数で回し、不変条件 I1〜I23 の合否を出す（M6。docs/game-design.md 16節）
+//   node tools/sim.mjs                     既定の人数で回し、不変条件 I1〜I25 の合否を出す（docs/game-design.md 16節。I7・I24・I25 は D-195 (2)・D-197 (2)）
 //   node tools/sim.mjs --n 4000            基準の集合の人数
 //   node tools/sim.mjs --quick             少ない人数で素早く見る（形の確認用）
 //   node tools/sim.mjs --rows              集合ごとの生の数字も出す
@@ -159,6 +159,41 @@ const strongSeniors = run({ mode: 'veryEasy', seniorBonus: 0.225 }, N_REF);
 // 足りない分を足す。ほかの集合のシードを動かさないように、いちばん最後に回す
 const veryEasyUpMain = sets.veryEasyUp.concat(run({ mode: 'veryEasy', seniorBonus: 0, policy: 'moveUp' }, N * (I10_MAIN_SCALE - 1)));
 
+// I7・I24・I25（M7 の T-721。D-195 (2)）：同じ選手（同じシード）を5つのジムに入れて比べる。「ふつうの遊び方」（mixed）・先輩なし・
+// 勧告は受ける・移籍は断る。1ジム1モードにつき基準の人数。ほかの集合のシードを動かさないように、いちばん最後に回す
+// 引退時の特殊能力の数（マイナスの能力を除く）とドパゾーンで回した期の数は、Dopa.sim の行にはない（本番の1枚を大きくしない）ので、
+// 回しているあいだだけ engine.apply を包んで数える（結果は変わらない）
+function runSame(options, n) {
+  const { apply } = Dopa.engine;
+  let state = null;
+  let zoneTerms = 0;
+  Dopa.engine.apply = function (st, action) {
+    const out = apply(st, action);
+    state = out.state;
+    if (action.type === 'spin' && state.zone.active) zoneTerms += 1;
+    return out;
+  };
+  try {
+    const rows = [];
+    for (let i = 0; i < n; i += 1) {
+      zoneTerms = 0;
+      const row = sim.playOne(Object.assign({}, options, { seed: seedCursor + i }));
+      rows.push(Object.assign(row, { perkCount: state.perks.filter((k) => !Dopa.perk.isMinus(k)).length, zoneTerms }));
+    }
+    return rows;
+  } finally {
+    Dopa.engine.apply = apply;
+  }
+}
+const tSame = Date.now();
+const sameGym = {};
+for (const mode of MODE_KEYS) {
+  sameGym[mode] = {};
+  for (const g of config.gyms) sameGym[mode][g.key] = runSame({ mode, seniorBonus: 0, policy: 'mixed', gym: g.key }, N);
+  seedCursor += N * 2;
+}
+const sameElapsed = ((Date.now() - tSame) / 1000).toFixed(1);
+
 const stats = {};
 for (const key of Object.keys(sets)) stats[key] = sim.stats(sets[key]);
 const classStats = {};
@@ -170,7 +205,7 @@ for (const key of Object.keys(byGym)) gymStats[key] = sim.stats(byGym[key]);
 const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
 
 // ---------------------------------------------------------------------------
-// 不変条件（docs/game-design.md「不変条件」。I1〜I17）
+// 不変条件（docs/game-design.md「不変条件」。I1〜I25）
 // ---------------------------------------------------------------------------
 const checks = [];
 function check(id, label, ok, actual, target) {
@@ -272,7 +307,46 @@ if (recEnough) {
   unmeasured('I6', '根性ジムは回復力60以上の選手で獲得率が最高', gymKeys.map((k) => k + ' n=' + recRates[k].n).join(' / '), '根性ジムが5ジム中最高', '回復力60以上の人数が足りない（--n を増やす）');
 }
 
-// I7：科学ジムと町ジムに、どこかの帯で3ポイント以上の差
+// I7（M7 の T-721 で替えた。D-195 (2)。前は「科学ジムと町ジムに、どこかの帯で3ポイント以上の差」）：同じ選手を5つのジムに入れたとき、
+// 町の世界王座率が4位以下、王座率が5ジムの中央値 −3ポイント以上（両モード）
+const same = {};
+for (const mode of MODE_KEYS) {
+  same[mode] = {};
+  for (const key of gymKeys) {
+    const rows = sameGym[mode][key];
+    const rate = (sel, f) => (sel.length ? sel.filter(f).length / sel.length : 0);
+    // 始めの総合（入門のとき。どのジムでも同じ）が上位2割の選手。境と同じ値の選手も入れる
+    const starts = rows.map((r) => r.initialTotal).sort((a, b) => a - b);
+    const top = rows.filter((r) => r.initialTotal >= starts[Math.floor(starts.length * 0.8)]);
+    const low = rows.filter((r) => r.initialTotal <= starts[Math.floor(starts.length * 0.3)]);
+    same[mode][key] = {
+      n: rows.length,
+      title: rate(rows, (r) => r.title),
+      pacificUp: rate(rows, (r) => r.pacificTitle || r.worldTitle),
+      world: rate(rows, (r) => r.worldTitle),
+      total: util.average(rows.map((r) => r.total)),
+      perks: util.average(rows.map((r) => r.perkCount)),
+      zone: util.average(rows.map((r) => r.zoneTerms)),
+      ds: rate(rows, (r) => r.ending === 'doctorStop'),
+      topN: top.length,
+      topWorld: rate(top, (r) => r.worldTitle),
+      lowTitle: rate(low, (r) => r.title),
+    };
+  }
+}
+const sameOf = (mode, field) => gymKeys.map((k) => same[mode][k][field]);
+const sameText = (mode, field, fmt) => gymKeys.map((k) => k + ' ' + fmt(same[mode][k][field])).join(' / ');
+const townRank = (mode) => 1 + sameOf(mode, 'world').filter((v) => v > same[mode].town.world).length;
+const townGap = (mode) => (same[mode].town.title - sim.median(sameOf(mode, 'title'))) * 100;
+check(
+  'I7',
+  '町ジムは頂点が遠いが、王座は取れる（同じ選手を5ジムに入れて）',
+  MODE_KEYS.every((m) => townRank(m) >= 4 && townGap(m) >= -3),
+  MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' 世界 ' + pct(same[m].town.world) + '（' + townRank(m) + '位）・王座 ' + pct(same[m].town.title) + '（中央値との差 ' + num(townGap(m)) + 'pt）').join('、'),
+  '両モードとも、町の世界王座率が4位以下 かつ 王座率が中央値 −3pt以上'
+);
+
+// 前の I7（科学ジムと町ジムの帯ごとの差）は参考の行に残す
 const scienceBands = bandRates(byGym.science);
 const townBands = bandRates(byGym.town);
 let maxGap = Math.abs(gymStats.science.titleRate - gymStats.town.titleRate) * 100;
@@ -286,7 +360,6 @@ for (const band of ['high', 'mid', 'low']) {
     gapWhere = band;
   }
 }
-check('I7', '科学ジムと町ジムに差がある', maxGap >= 3, num(maxGap) + 'pt（' + gapWhere + '）', 'どこかの帯で3pt以上');
 
 // I8：上位0.1%で「天才型 × 金満ジムのエース」の割合が、全体の10倍以上
 const pool = sets.normal9.concat(sets.normal, sets.moveUp, sets.mixed, sets.moveUp15);
@@ -593,9 +666,43 @@ if (i23Measured) {
   unmeasured('I23', i23Label, '-', '±5ポイント以内', '試合が' + I23_MIN + '以上ある帯がない');
 }
 
+// I24（M7 の T-721。D-195 (2)・D-197 (2)）：1番のジム。同じ選手を5つのジムに入れたとき、両モードで、根性が引退時の特殊能力の数、
+// 科学が引退時の総合、出稽古がドパゾーンの期の数で1番。金満は接待の世界王座率と、接待の始めの総合が上位2割の選手の世界王座率で1番
+// （通常の上位2割は参考の行）
+const FIRSTS = [
+  ['spirit', 'perks', '特殊能力', num, MODE_KEYS],
+  ['science', 'total', '総合', num, MODE_KEYS],
+  ['nomad', 'zone', 'ゾーンの期', num, MODE_KEYS],
+  ['rich', 'world', '世界', pct, ['veryEasy']],
+  ['rich', 'topWorld', '上位2割の世界', pct, ['veryEasy']],
+];
+const firsts = [];
+for (const [key, field, label, fmt, modes] of FIRSTS) {
+  for (const m of modes) {
+    const second = Math.max(...gymKeys.filter((k) => k !== key).map((k) => same[m][k][field]));
+    const by = gymKeys.find((k) => k !== key && same[m][k][field] === second);
+    const own = same[m][key][field];
+    firsts.push({ ok: own > second, text: Dopa.save.modeLabel(m) + 'の' + label + ' ' + key + ' ' + fmt(own) + (own > second ? ' > ' : ' ≦ ') + by + ' ' + fmt(second) });
+  }
+}
+check('I24', '1番のジム（根性＝特殊能力、科学＝総合、出稽古＝ゾーンの期、金満＝接待の世界と上位2割の世界）', firsts.every((x) => x.ok), firsts.map((x) => x.text).join('、'), 'どれも5ジムで1番');
+
+// I25（M7 の T-721。D-195 (2)）：外れのジムがない。5ジムの王座率の最高と最低の差が、通常10・接待18ポイント以内
+const I25_MAX = { normal: 10, veryEasy: 18 };
+const titleSpread = (m) => (Math.max(...sameOf(m, 'title')) - Math.min(...sameOf(m, 'title'))) * 100;
+check(
+  'I25',
+  '外れのジムがない（同じ選手を5ジムに入れたときの王座率の最高−最低）',
+  MODE_KEYS.every((m) => titleSpread(m) <= I25_MAX[m]),
+  MODE_KEYS.map((m) => Dopa.save.modeLabel(m) + ' ' + num(titleSpread(m)) + 'pt（' + sameText(m, 'title', pct) + '）').join('、'),
+  '通常10pt・接待18pt以内'
+);
+
 // 参考の行（合否に入れない。docs/backlog.md M6 の主な設計 H の「参考の行」）
 const refs = [];
 const ref = (label, actual, target) => refs.push([label, actual, target || '']);
+ref('科学ジムと町ジムの差がいちばん大きい帯（前の I7。ジムごとの集合）', num(maxGap) + 'pt（' + gapWhere + '）');
+ref('始めの総合が上位2割の選手の世界王座率（通常。同じ選手を5ジムに）', sameText('normal', 'topWorld', pct) + '（' + same.normal.town.topN + '人）', '参考（D-197 (2)）');
 for (const mode of MODE_KEYS) {
   const rows = sets[mode];
   ref(
@@ -766,7 +873,7 @@ function pad(text, to) {
 
 process.stdout.write(
   'ドパ拳 バランス検証（基準の集合 ' + N + '人 × ' + Object.keys(sets).length + '、階級ごと ' + N_CLASS + '人 × 14、ジムごと ' + N_GYM + '人 × ' + config.gyms.length +
-    '、スタイルごと ' + N_STYLE + '人 × ' + MODE_KEYS.length * config.styles.length + '、参考 ' + N_REF + '人、I10 の主 ' + veryEasyUpMain.length + '人／' + elapsed + '秒）\n\n'
+    '、スタイルごと ' + N_STYLE + '人 × ' + MODE_KEYS.length * config.styles.length + '、参考 ' + N_REF + '人、I10 の主 ' + veryEasyUpMain.length + '人、同じ選手を5ジムに ' + N + '人 × ' + MODE_KEYS.length * gymKeys.length + '（' + sameElapsed + '秒）／' + elapsed + '秒）\n\n'
 );
 
 if (N < RECOMMENDED_N) {
@@ -795,6 +902,19 @@ process.stdout.write(
 for (const c of unknown) process.stdout.write('  ' + c.id + ': ' + c.note + '\n');
 
 process.stdout.write('\n参考の行（合否に入れない）\n\n' + table(refs, ['項目', '実測', '目安・注']) + '\n');
+
+for (const m of MODE_KEYS) {
+  process.stdout.write('\n同じ選手を5つのジムに入れたとき（' + Dopa.save.modeLabel(m) + '・先輩なし・ふつうの遊び方。1ジム ' + N + '人、上位2割 ' + same[m].town.topN + '人。I7・I24・I25）\n\n');
+  process.stdout.write(
+    table(
+      gymKeys.map((k) => {
+        const s = same[m][k];
+        return [Dopa.gym.get(k).label, pct(s.title), pct(s.pacificUp), pct(s.world), num(s.total), num(s.perks), num(s.zone), pct(s.ds), pct(s.topWorld), pct(s.lowTitle)];
+      }),
+      ['ジム', '王座', '環太平洋以上', '世界', '総合', '特殊能力', 'ゾーンの期', 'DS', '上位2割の世界', '下位3割の王座']
+    ) + '\n'
+  );
+}
 
 if (args.rows) {
   process.stdout.write('\n## 集合ごとの数字\n\n');

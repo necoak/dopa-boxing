@@ -251,8 +251,9 @@
       rounds: kind.rounds,
       big: true,
     }).value;
-    // モードの補正は本番の試合と同じ口（Dopa.fight.modeOffset。M6 の T-604b）
-    const win = Dopa.util.logistic(own - (kind.opponent + wall + Dopa.fight.modeOffset(mode, titleKind)), Dopa.config.fight.logisticScale);
+    // モードの補正（Dopa.fight.modeOffset。M6 の T-604b）と、地元開催・敵地（Dopa.fight.venueOffset。M7 の T-721）は本番の試合と同じ口
+    const offset = Dopa.fight.modeOffset(mode, titleKind) + Dopa.fight.venueOffset(st.gym.key, titleKind);
+    const win = Dopa.util.logistic(own - (kind.opponent + wall + offset), Dopa.config.fight.logisticScale);
     return Dopa.util.round(Math.max(challenge, 0.01) * win, 3);
   };
 

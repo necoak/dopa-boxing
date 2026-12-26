@@ -85,6 +85,7 @@
       defenses: c.defenses,
       ranked: c.ranked,
       rankPos: c.rankPos,
+      gymKey: st.gym.key,
       gymRank: st.gym.rank,
       shift: st.boxer.shift,
       mode,
@@ -179,11 +180,19 @@
     return Object.assign({ inRange: now > 0 }, call);
   };
 
-  // ジムの候補と移籍の titleCall・trait（E51）。chance は序列なし、buried は序列のあるジムだけ
+  // 地元開催・敵地（docs/api.md 7節 E53。M7 の T-721）：その試合の { key, label } か null。いまのジムと、防衛戦なら持っている王座で決まる。
+  // 補正が負なら地元開催、正なら敵地、0 なら null（数は出さない）
+  outlook.venue = function (st, kindKey) {
+    const offset = Dopa.fight.venueOffset(st.gym.key, kindKey, st.career.title);
+    const key = offset < 0 ? 'home' : 'away';
+    return offset ? { key, label: Dopa.config.fight.venues[key] } : null;
+  };
+
+  // ジムの候補と移籍の titleCall・trait（E51）・feature（E54）。chance は序列なし、buried は序列のあるジムだけ
   outlook.gymOutlook = function (st, gymKey) {
     const def = Dopa.gym.get(gymKey);
     const buried = def.hasRank ? outlook.titleCallAt(st, gymKey, 'buried') : null;
-    return { titleCall: Object.assign(outlook.titleCallAt(st, gymKey, null), { buried }), trait: def.trait };
+    return { titleCall: Object.assign(outlook.titleCallAt(st, gymKey, null), { buried }), trait: def.trait, feature: def.feature };
   };
 
   // 対戦カードの自分の試合力（Dopa.fight.ownPower）。zoneActive は view（練習の前）では false、
@@ -460,7 +469,7 @@
     if (condition && condition.noFight) return null;
     if (!isPro(st)) {
       const tour = config.amateur.tournaments[st.term % config.amateur.tournaments.length];
-      return { kind: 'amateur', label: tour.label, rounds: null, titleAtStake: null, stakes: [], big: false, opponent: null, card: null };
+      return { kind: 'amateur', label: tour.label, rounds: null, titleAtStake: null, stakes: [], big: false, opponent: null, card: null, venue: null };
     }
     const kindKey = Dopa.career.fightKindFor(st);
     const kind = Dopa.fight.kind(kindKey);
@@ -473,7 +482,7 @@
     // 対戦カード（docs/api.md 7節 E43。M6 の T-606）：自分は今の能力（ゾーンなし・相手のスタイルの相性は入れる）。
     // 相手が決まっていない state では null
     const card = outlook.card(st, mode, stakes);
-    return { kind: kindKey, label: kind.label, rounds: kind.rounds, titleAtStake, stakes, big: outlook.isBig(stakes), opponent, card };
+    return { kind: kindKey, label: kind.label, rounds: kind.rounds, titleAtStake, stakes, big: outlook.isBig(stakes), opponent, card, venue: outlook.venue(st, kindKey) };
   };
 
   // =========================================================================

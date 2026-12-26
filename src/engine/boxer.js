@@ -171,17 +171,19 @@
     return Math.min(v, config.abilityCap);
   };
 
-  // 天井が分かる条件（企画書3節。docs/api.md 7節 E48。T-705）。境は config.ceilings.reveal。小数のまま比べる
-  function revealed(st, key) {
-    const { within, from } = Dopa.config.ceilings.reveal;
+  // 天井が分かる条件（企画書3節。docs/api.md 7節 E48。T-705）。境は config.ceilings.reveal。小数のまま比べる。
+  // early は、残りの境を替えるジムの行（科学ジムの reveal。E55。M7 の T-721）
+  function revealed(st, key, early) {
+    const { within, from } = { ...Dopa.config.ceilings.reveal, ...early };
     return boxer.ceilingOf(st, key) - st.abilities[key] <= within || st.abilities[key] >= from;
   }
 
   // 天井が分かった印（能力のキー → 分かったときの state.spins）を付ける。操作 spin の終わりにだけ呼ぶ。
-  // 入れ物 state.boxer.ceilingSeen は最初の1つが分かったときに作る。一度付けた印は消さない・書き換えない
+  // 入れ物 state.boxer.ceilingSeen は最初の1つが分かったときに作る。一度付けた印は消さない・書き換えない。
+  // 境は、いまのジムに reveal があればそれを使う（E55。ここだけ。potentialOf は共通の境のまま）
   boxer.noteCeilings = function (st) {
     for (const key of Dopa.config.abilityKeys) {
-      if (!revealed(st, key)) continue;
+      if (!revealed(st, key, Dopa.gym.get(st.gym.key).reveal)) continue;
       const seen = st.boxer.ceilingSeen || (st.boxer.ceilingSeen = {});
       if (seen[key] === undefined) seen[key] = st.spins;
     }

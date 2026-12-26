@@ -286,33 +286,37 @@
   // stable: ジム内の「同じ級の仲間」（D-039。人数・強さの中心・ばらつき）
   // insight: 開眼（特殊能力）の倍率。matchmaking: 王座挑戦とランキング戦の声がかかる確率の倍率
   // injury: 怪我の抽選の倍率。evaluation: 評価への補正
-  // trait: ひとことの特徴（14文字以内。docs/api.md 7節 E51。M7 の T-706。候補と移籍の画面が今のジムと並べる）
+  // trait: ひとことの特徴（14文字以内。docs/api.md 7節 E51・E54。候補と移籍の画面が今のジムと並べる）
+  // feature: そのジムだけのこと（26文字以内。E54。M7 の T-721）
+  // titleVenue: 地元開催と敵地（E53。王座のキー → 王座戦・防衛戦の相手の試合力の補正。負が地元開催、正が敵地。ないジムは補正なし）
   const gyms = [
     {
       key: 'town',
       label: '町ジム',
       nameSuffixes: ['ボクシングジム', 'ジム'],
       always: true, // 候補に必ず1つ出る
-      hasRank: true,
-      // ジム内の「同じ級の仲間」（D-039）。mates 人、強さの中心は段階の基準 + level、
-      // ばらつきは ±spread の三角分布。自分より強い仲間の数で序列が決まる
-      stable: { mates: 3, level: -8, spread: 10 },
-      training: { ace: 1.1, second: 1.0, buried: 0.9 },
+      // 序列はない（D-195 (1)。M7 の T-721。前は仲間3人〔中心は基準−8〕で、引退時に99%がエースになり、王座戦を含む全試合で相手 −2 が付いた）
+      hasRank: false,
+      training: { ace: 1.1 }, // 一律（序列のないジムは ace だけを使う。Dopa.gym.trainingRate）
+      titleVenue: { domestic: -2.5, pacific: 0.5, world: 1.5 },
       insight: 1.0,
       matchmaking: 1.0,
-      injury: 1.0,
+      injury: 0.85, // M7 の T-721 で 1.0 から下げた（D-195 (1)）
       evaluation: 0,
-      stars: { training: 2, insight: 2, matchmaking: 2, safety: 2 },
-      note: '近所の小さなジム。会長はまじめ。全部ふつうの安全な受け皿',
-      trait: 'くせがなく安定',
+      stars: { training: 2, insight: 2, matchmaking: 2, safety: 3 },
+      note: '近所の小さなジム。会長はまじめ。怪我が少なく、国内では頼れる',
+      trait: '国内は地元、世界は敵地',
+      feature: '国内王座戦は地元開催。環太平洋と世界は敵地',
     },
     {
       key: 'rich',
       label: '金満ジム',
       nameSuffixes: ['プロモーション', 'スポーツジム'],
       hasRank: true,
+      // ジム内の「同じ級の仲間」（D-039）。mates 人、強さの中心は段階の基準 + level、
+      // ばらつきは ±spread の三角分布。自分より強い仲間の数で序列が決まる
       // 所属が多く、しかも強い。エースは遠いが、埋もれても練習そのものは良い（D-039）
-      stable: { mates: 7, level: 10, spread: 10 },
+      stable: { mates: 7, level: 7, spread: 10 }, // level は M7 の T-721 で 10 から下げた（埋もれを減らす。D-195 (1)）
       training: { ace: 1.4, second: 1.2, buried: 1.0 },
       insight: 0.9,
       matchmaking: 1.6,
@@ -320,7 +324,8 @@
       evaluation: 3,
       stars: { training: 3, insight: 2, matchmaking: 3, safety: 3 },
       note: '金があり、スター選手も何人もいる。器具も興行も最高。ただし他の選手に埋もれやすい',
-      trait: '興行に強い。埋もれに注意',
+      trait: 'エースなら世界が近い',
+      feature: 'ジムの中で序列が付く。エースは相手を選べる',
     },
     {
       key: 'spirit',
@@ -332,7 +337,7 @@
       // 15前後なので練習倍率が下限の0.7に張り付き、回復力が伸びないまま終わる悪循環になった。
       // 怪我とマッチメイクも、2.0 と 0.6 では王座にまったく届かなかったので緩めた
       trainingByRecovery: { base: 1.0, at: 25, perPoint: 0.021, min: 0.75, max: 1.9 },
-      insight: 2.0,
+      insight: 2.5, // M7 の T-721 で 2.0 から上げた（D-195 (1)）
       matchmaking: 0.8,
       injury: 1.4,
       evaluation: 0,
@@ -340,7 +345,8 @@
       // 練習の★がないときの言い方（docs/api.md 7節 E10。T-220。view.choices[].trainingNote）
       trainingNote: '回復力次第',
       note: '頑固な老会長のジム。金はないが王者も出している。開花が期待できるが、怪我が多くマッチメイクが弱い',
-      trait: '開花も怪我も多い',
+      trait: '特殊能力がよく付く',
+      feature: '回復力が高いほど、練習がよく伸びる',
     },
     {
       key: 'science',
@@ -350,14 +356,18 @@
       // T-117 で 1.3 から 1.15 に下げた（I6：根性ジムが5ジム中最高にならなかった）。M6 の T-607 で 1.15 から 1.17 にした
       // （I7：1.15 では科学ジムと町ジムの差が帯によって 2.7pt〔3pt 未満〕に落ちるシードがあった。1.2 では科学ジムが全体で町ジムより +9pt と開きすぎ、
       // 回復力60以上で根性ジムとの差も 4pt まで詰まる）
-      training: { ace: 1.17, second: 1.17, buried: 1.17 },
+      training: { ace: 1.17 },
       insight: 0.5,
       matchmaking: 0.9,
       injury: 0.6,
       evaluation: 1,
+      // 伸びしろの早見え（docs/api.md 7節 E55。D-195 (1)。M7 の T-721）：このジムにいるあいだ、スピンの終わりの見直しで使う残りの境
+      // （共通は ceilings.reveal の within 10）。情報だけで、乱数・能力・試合は変わらない
+      reveal: { within: 25 },
       stars: { training: 3, insight: 1, matchmaking: 2, safety: 3 },
       note: 'データとマシンで作る新興ジム。練習の伸びは最高だが、歴史がなく開花しにくい',
-      trait: '安定して伸びる。開花は少ない',
+      trait: 'いちばん伸びて怪我が少ない',
+      feature: '伸びしろと秘めた力が、ほかのジムより早く分かる',
     },
     {
       key: 'nomad',
@@ -367,20 +377,23 @@
       // 毎期の当たり年の抽選（企画書「出稽古ジムの当たり年」）
       // label は抽選の中身の文、tag は抽選結果の短い言い方（docs/api.md 7節 E17。T-222。
       // gymLottery のイベントと state.gym.lottery・view.gym.lottery に写す）
+      // 大当たりと外れは M7 の T-721 で 15%・1.8倍と40%・0.5倍から変えた（練習の平均 0.92 → 1.00倍。D-195 (1)）
       lottery: [
-        { key: 'jackpot', label: '名トレーナーが出稽古に来た', tag: '大当たり', rate: 0.15, training: 1.8, enterZone: true },
+        { key: 'jackpot', label: '名トレーナーが出稽古に来た', tag: '大当たり', rate: 0.18, training: 1.9, enterZone: true },
         { key: 'normal', label: 'ふつうの期', tag: 'ふつう', rate: 0.45, training: 1.0 },
-        { key: 'miss', label: '会長が興行で大損した', tag: '外れ', rate: 0.40, training: 0.5 },
+        { key: 'miss', label: '会長が興行で大損した', tag: '外れ', rate: 0.37, training: 0.55 },
       ],
-      insight: 2.0,
-      matchmaking: 0.7,
-      injury: 1.3,
+      // 開花・マッチメイク・怪我は M7 の T-721 で 2.0・0.7・1.3 から変えた（D-195 (1)）
+      insight: 1.5,
+      matchmaking: 0.8,
+      injury: 1.1,
       evaluation: 0,
-      stars: { training: null, insight: 3, matchmaking: 1, safety: 2 },
+      stars: { training: null, insight: 2, matchmaking: 1, safety: 2 },
       // 練習の★がないときの言い方（docs/api.md 7節 E10。T-220。view.choices[].trainingNote）
       trainingNote: '毎期抽選',
       note: '会長が興行で当てたり大損したりする。毎期「当たり年」の抽選。ギャンブル',
-      trait: '毎期が運だめし',
+      trait: '当たり年は大きく伸びる',
+      feature: '毎期の練習が当たり外れ。大当たりはドパゾーンへ',
     },
   ];
 
@@ -539,6 +552,8 @@
     // domestic は A級の試合と、国内王座を目指すあいだのランキング戦・再起戦。国内の王座戦・防衛戦とC級・B級は全員日本人（表にない）。
     // 名前の素材と国名は src/engine/fight.js
     overseas: { japanShare: { domestic: 0.85, pacific: 0.3, world: 0 } },
+    // 地元開催と敵地の言葉（docs/api.md 7節 E53。D-195 (1)。M7 の T-721）。補正の値はジムの titleVenue（負なら home、正なら away）
+    venues: { home: '地元開催', away: '敵地' },
     defenseOpponentPerCount: 1.5, // 防衛戦：相手の試合力に「通算の防衛回数 × 1.5」
     // 釣り合う相手（企画書8節「相手の決め方」。D-149 (1)。M6 の回10b）。試合の種類のキー → { weight（重み）, bias（ずらし） }。
     // ゆらぎを足す前の相手の試合力 B に weight ×（自分の試合力 ＋ bias − B）を足す。自分の試合力は相手を決める時点
@@ -1140,7 +1155,8 @@
       // 回10c（T-607 の2回目）：国内 −12 → −11（国内王座戦の相手を 77→76 にしたぶん。接待の国内王座戦の相手は 65 のまま）、
       // 世界 −2 → −2.5（D-149 (3) の幅の端。I10 の主〔接待のオールA以上の世界35%以上〕を保つため。釣り合う相手・技の率・連敗の数のあと、
       // −2 では別のシードの組で 33.9%）
-      opponentOffsetByKind: { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -11, titlePacific: -6, titleWorld: -2.5, defense: 0 },
+      // M7 の T-721 の合わせ込み：世界 −2.5 → −3.25（町ジムの世界が敵地になり、I10 の主が 33.7% に下がったため。D-195 (1)）
+      opponentOffsetByKind: { c4: -6, b6: -3, rankingBout: 0, titleDomestic: -11, titlePacific: -6, titleWorld: -3.25, defense: 0 },
       injuryRate: 0.5,
       severeInjury: false, // 重傷（ドクターストップ）が出ない（ユーザーの指示、2026-12-08）
       proTestTotal: 20, // T-117 で 30 から下げた（役の確率を下げたぶん、18歳の総合が上がらない）

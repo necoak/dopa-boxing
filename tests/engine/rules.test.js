@@ -365,10 +365,13 @@ test('根性ジムの練習倍率は回復力で決まり、上限と下限で�
 test('序列は、ジム内の同じ級の仲間との順位で決まる（D-039）', () => {
   const stage = 'highschool';
   // 仲間の強さの中心ちょうどなら、仲間ひとりに勝つ確率は五分
-  const level = Dopa.gym.mateLevel('town', stage);
-  assert.ok(Math.abs(Dopa.gym.mateBeatChance('town', level, stage) - 0.5) < 1e-9);
+  // （M7 の T-721 で町ジムの序列をなくしたので、序列のあるジムは金満だけ）
+  const ranked = Array.from(config.gyms).filter((g) => g.hasRank).map((g) => g.key);
+  assert.deepStrictEqual(ranked, ['rich']);
+  const level = Dopa.gym.mateLevel('rich', stage);
+  assert.ok(Math.abs(Dopa.gym.mateBeatChance('rich', level, stage) - 0.5) < 1e-9);
   // 強くなるほどエースも二番手以上も取りやすい（単調）
-  for (const key of ['town', 'rich']) {
+  for (const key of ranked) {
     const base = Dopa.gym.mateLevel(key, stage);
     for (const d of [-10, -5, 0, 5, 10]) {
       const ace = Dopa.gym.aceChance(key, base + d, stage);
@@ -378,9 +381,8 @@ test('序列は、ジム内の同じ級の仲間との順位で決まる（D-039
       assert.ok(ace < Dopa.gym.aceChance(key, base + d + 5, stage), '強くしてもエースが近づかない');
     }
   }
-  // 仲間が多くて強い金満ジムのほうが、同じ総合ではエースが遠い
-  const t = Dopa.gym.mateLevel('town', stage);
-  assert.ok(Dopa.gym.aceChance('rich', t + 10, stage) < Dopa.gym.aceChance('town', t + 10, stage));
+  // 仲間が多くて強いので、仲間の中心と同じ強さではエースはまれ（7人全員に勝つ確率）
+  assert.ok(Math.abs(Dopa.gym.aceChance('rich', level, stage) - Math.pow(0.5, config.gyms.find((g) => g.key === 'rich').stable.mates)) < 1e-9);
 });
 
 test('序列は級が上がるまで動かない（毎期引き直さない。D-039）', () => {
@@ -404,7 +406,7 @@ test('埋もれは、練習の崖ではなくマッチメイクの後回しに�
 });
 
 test('序列のないジムは rank が null で、全員エース扱いの倍率になる', () => {
-  for (const key of ['spirit', 'science', 'nomad']) {
+  for (const key of ['town', 'spirit', 'science', 'nomad']) {
     assert.strictEqual(Dopa.gym.judgeRank(Dopa.rng.create(1), key, 50, 'a', null, false), null);
     assert.strictEqual(Dopa.gym.aceChance(key, 0, 'a'), 1);
   }
