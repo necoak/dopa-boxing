@@ -100,6 +100,15 @@ function words() {
   add('config.career.comebackLabel', config.career && config.career.comebackLabel);
   add('config.outlook.stripLabels.boost', config.outlook && config.outlook.stripLabels && config.outlook.stripLabels.boost);
   for (const p of config.perks.rare || []) add('config.perks.rare ' + p.key, p.label);
+  // M7（T-705・T-706。docs/api.md 7節 E48〜E51）：分からない伸びしろの字と分かった期の印、王座戦の声の見出し・言い方・段の言葉、
+  // ジムのひとことの特徴。unknownLabel は1文字なので、長さの足切り（add）を通さずに入れる
+  const unknown = config.ceilings && config.ceilings.unknownLabel;
+  if (typeof unknown === 'string' && unknown && !w.has(unknown)) w.set(unknown, 'config.ceilings.unknownLabel');
+  add('config.ceilings.freshLabel', config.ceilings && config.ceilings.freshLabel);
+  const call = (config.outlook && config.outlook.titleCall) || {};
+  for (const f of ['title', 'about']) add('config.outlook.titleCall.' + f, call[f]);
+  for (const b of call.bands || []) add('config.outlook.titleCall.bands ' + b.key, b.label);
+  for (const g of config.gyms || []) add('config.gyms ' + g.key + ' の trait', g.trait);
   return w;
 }
 
@@ -122,6 +131,27 @@ const ALLOW = [
 ];
 const allowed = (file, s) => ALLOW.some((a) => a[0] === file && a[1] === s);
 
+// その行だけの例外 [ファイル, 文字列, 行の中の目印, 理由]。目印のある行がちょうど1つでなければ落ちる。
+// 「？」は伸びしろの「まだ分からない」（config.ceilings.unknownLabel）のほかの意味でも使うので、ファイル全体は外さない
+// （T-709 が同じファイルに伸びしろの「？」を直に書いたら見つける）
+const ALLOW_LINES = [
+  ['screen-practice.js', '？', "class: 'pr-reel-blank'", 'まだ回していないリールの窓の字（伸びしろではない）'],
+  ['screen-practice.js', '？', "masked ? '？' : times(parts[key])", '伸びの内訳の、成長型が判明する前の行（伸びしろではない）'],
+  ['selftest-practice.js', '？', "if (rate !== '？' ||", '上の行の期待値'],
+];
+
+// 例外の行から、その文字列だけを消した中身
+function withoutAllowedLines(file, src) {
+  let lines = src.split('\n');
+  for (const [f, word, mark] of ALLOW_LINES) {
+    if (f !== file) continue;
+    const hits = lines.filter((l) => l.includes(mark));
+    assert.equal(hits.length, 1, `${file}：例外の目印「${mark}」の行がちょうど1つない（画面が変わったら、この例外も直す）`);
+    lines = lines.map((l) => (l.includes(mark) ? l.split(`'${word}'`).join("''") : l));
+  }
+  return lines.join('\n');
+}
+
 function files() {
   return fs.readdirSync(UI_DIR).filter((f) => f.endsWith('.js'));
 }
@@ -139,6 +169,9 @@ test('config の言葉が読めている（この検査が空振りしない）'
     assert.ok(w.has(must), `config から「${must}」が読めない（M6 の回17b の言葉。config の書き方が変わった？）`);
   }
   assert.ok(!w.has('ランキング'), '「ランキング」は一般語なので入れない（D-157 の宿題）');
+  for (const must of ['？', '上限が見えた', '王座戦の声', '組みやすい', '組みにくい', 'ふつう', 'くせがなく安定', '興行に強い。埋もれに注意', '開花も怪我も多い', '安定して伸びる。開花は少ない', '毎期が運だめし']) {
+    assert.ok(w.has(must), `config から「${must}」が読めない（M7 の T-705・T-706 の言葉。config の書き方が変わった？）`);
+  }
   for (const must of ['エース', '二番手', '埋もれ', '相手を選べる', '不利な相手', 'ふつうの相手', '国内ランカー', 'ランカーに届かず', '回復力次第', '毎期抽選', 'マッチメイク', '国内の層', '世界の壁', 'レア', 'マイナス']) {
     assert.ok(w.has(must), `config から「${must}」が読めない（config の書き方が変わった？）`);
   }
@@ -149,7 +182,7 @@ test('src/ui/ に、config にある言葉の表がない（文字列リテラ�
   const found = [];
   for (const f of files()) {
     const src = fs.readFileSync(path.join(UI_DIR, f), 'utf8');
-    for (const s of literals(src)) if (w.has(s) && !allowed(f, s)) found.push(`${f}：「${s}」（${w.get(s)} と同じ）`);
+    for (const s of literals(withoutAllowedLines(f, src))) if (w.has(s) && !allowed(f, s)) found.push(`${f}：「${s}」（${w.get(s)} と同じ）`);
   }
   assert.deepEqual(found, [], '画面に言葉の表を持っている。config（view）から引く：\n' + found.join('\n'));
 });
@@ -184,6 +217,12 @@ test('この検査の検出力：HEAD の T-207 までの画面にあった表�
     "el('span', { text: '下馬評' })",
     "if (line === 'guard') return '守り';",
     "const tag = reel.overflow ? 'あふれ' : 'MAX';",
+    // M7 の言葉
+    "const text = a.potential ? a.potential.rank : '？';",
+    "if (a.potential.fresh) tag.textContent = '上限が見えた';",
+    "const BAND = { easy: '組みやすい', hard: '組みにくい' };",
+    "el('h2', { text: '王座戦の声' })",
+    "const TRAIT = { town: 'くせがなく安定' };",
   ];
   for (const code of bad) {
     const hit = literals(code).some((s) => w.has(s));
