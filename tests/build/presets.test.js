@@ -330,7 +330,7 @@ test('T-206：見本の保存した選手（20人）を作る時間（読み込�
 
 // ---- T-207 ジム選択と、序列の発表 ----
 
-test('T-207 の見本：gym は町ジム・金満ジム、special は根性ジム・出稽古ジム、confirm は金満ジムを構え、town-confirm は町ジムにも確認', () => {
+test('T-207 の見本：gym は町ジム・金満ジム、special は根性ジム・出稽古ジム、confirm は金満ジムを構え、town-confirm は町・金満・出稽古で金満ジムだけに確認', () => {
   const Dopa = load();
   const P = Dopa.ui.presets;
   const keys = P.list().map((x) => x.key);
@@ -367,8 +367,9 @@ test('T-207 の見本：gym は町ジム・金満ジム、special は根性ジ�
   assert.deepEqual(plain(Dopa.engine.view(cf.state)), plain(vg), 'gym:confirm は gym と同じ状態（構えは画面だけが持つ）');
 
   const tc = Dopa.engine.view(built('town-confirm').state);
-  assert.equal(of(tc, 'town').needsConfirm, true, '町ジムにも確認が要る');
-  assert.ok(tc.choices.some((c) => !c.needsConfirm), '確認の要らないジムがある（いちばん下に置く）');
+  // 序列があるのは金満ジムだけなので、確認が要るのも金満ジムだけ（D-195 (1)。T-722）
+  assert.deepEqual(plain(tc.choices.map((c) => c.key)).sort(), ['nomad', 'rich', 'town'], '町・金満・出稽古が候補');
+  assert.deepEqual(plain(tc.choices.filter((c) => c.needsConfirm).map((c) => c.key)), ['rich'], '確認が要るのは金満ジムだけ');
 });
 
 test('T-207 の見本：gymrank はエース、second は二番手、buried は埋もれ（序列のある金満ジムの序列の発表。D-195 (1)）', () => {

@@ -630,7 +630,8 @@
     draft: { armed: 'rich' },
     expect: expectTownRich,
   });
-  // 町ジムにも確認が要る選手（まれ。2000シードで20）。金満ジムにも要るので、確認の要らないのは出稽古ジムだけ
+  // 町ジム・金満ジム・出稽古ジムが候補。確認が要るのは金満ジムだけで、ほかの2つには要らない（T-207。T-722 で狙いを替えた：
+  // 町ジムに序列がなくなり〔D-195 (1)〕、「町ジムにも確認が要る」選手はどのシードでも作れない。名前は基準画像とテストのために残した）
   define('gym', 'town-confirm', {
     seed: 13,
     mode: 'normal',
@@ -639,8 +640,8 @@
     expect: (view) => {
       const keys = gymKeys(view).slice().sort().join(',');
       if (keys !== 'nomad,rich,town') return '候補が ' + keys + '（狙いは町ジム・金満ジム・出稽古ジム）';
-      if (!gymOf(view, 'town').needsConfirm || !gymOf(view, 'rich').needsConfirm) return '町ジムか金満ジムに確認が要りません';
-      return gymOf(view, 'nomad').needsConfirm ? '出稽古ジムに確認が要ります' : true;
+      if (!gymOf(view, 'rich').needsConfirm) return '金満ジムに確認が要りません';
+      return gymOf(view, 'town').needsConfirm || gymOf(view, 'nomad').needsConfirm ? '町ジムか出稽古ジムに確認が要ります' : true;
     },
   });
   // 「前回と同じ設定で」で始めたゲーム（T-309。data.last）：gym と同じ候補で、前回のジムの種類が根性ジム（主ボタンでない、
