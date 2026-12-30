@@ -51,8 +51,10 @@ function load() {
 const has = (events, type) => (events || []).some((e) => e && e.type === type);
 const inherits = (view) => !!(view && view.current && view.current.inherited && view.current.inherited.length);
 
-// 主ボタンの道の操作（tests/e2e/seeds/primary.mjs の PRIMARY と同じ決め方。three なら先輩を候補の先頭3人まで連れる）
-function pick(view, acts, three) {
+// 主ボタンの道の操作（tests/e2e/seeds/primary.mjs の PRIMARY と同じ決め方。three なら先輩を候補の先頭3人まで連れる。
+// gym は候補にあれば選ぶジム。序列の発表は金満ジム〔config.gyms の hasRank〕だけに出るので〔D-195 (1)〕、序列を見る検査は RANK_GYM を渡す）
+const RANK_GYM = 'rich';
+function pick(view, acts, three, gym) {
   const find = (t) => acts.find(t) || null;
   const key = (list, k) => (list || []).find((x) => x && x.key === k) || null;
   switch (view.phase) {
@@ -73,7 +75,7 @@ function pick(view, acts, three) {
     case 'gym': {
       const ch = (view.choices || []).filter((x) => find((a) => a.type === 'chooseGym' && a.gym === x.key));
       const town = key(ch, 'town');
-      const b = town && !town.needsConfirm ? town : ch.find((x) => !x.needsConfirm);
+      const b = (gym && key(ch, gym)) || (town && !town.needsConfirm ? town : ch.find((x) => !x.needsConfirm));
       return find((a) => a.type === 'chooseGym' && a.gym === b.key);
     }
     case 'term':
@@ -97,14 +99,14 @@ function pick(view, acts, three) {
 
 // シードを結果まで進行（game.act）で歩く。spin は画面と同じく練習の止まったリールに寄り道してから proceed する。
 // 返すもの：序列の発表・受け継いだ節目を描いた行（carried はイベントにきっかけがなかった〔持ち越しで着いた〕か）
-function play(page, seed, three, records) {
+function play(page, seed, three, records, gym) {
   const { Dopa, shown } = page;
   const game = Dopa.ui.game;
   let data = game.frame(Dopa.engine.create({ seed, saved: three ? records : [] }), []);
   const rows = [];
   for (let i = 0; i < 4000 && data.state.phase !== 'result'; i++) {
     const before = data.state.phase;
-    const action = pick(data.view, data.actions, three);
+    const action = pick(data.view, data.actions, three, gym);
     assert.ok(action, `シード ${seed}：局面 ${before} の操作がない`);
     const from = shown.length;
     if (before === 'term') {
@@ -130,23 +132,25 @@ function play(page, seed, three, records) {
   return rows;
 }
 
-test('序列の発表は、知らせ（proTest・injury）の「次へ」で着いたときも cued が真（主ボタンの道。D-120）', () => {
+// 金満ジムの道で、序列の発表の前に出ることのある知らせ（立場は級が上がった期・階級を変えた期にも決め直すので、proTest・injury のほかもある）
+const NOTICES = ['proTest', 'injury', 'promote', 'milestone', 'classChange', 'transfer', 'titleChoice', 'advice'];
+test('序列の発表は、知らせ（proTest・injury など）の「次へ」で着いたときも cued が真（主ボタンの道で、ジムは金満ジム。D-120）', () => {
   const page = load();
   let all = 0;
   let carried = 0;
   for (let seed = 1; seed <= 130; seed++) {
-    for (const row of play(page, seed, false, [])) {
+    for (const row of play(page, seed, false, [], RANK_GYM)) {
       if (row.name !== 'gymrank') continue;
       all++;
       if (row.carried) {
         carried++;
-        assert.ok(['proTest', 'injury'].includes(row.before), `シード ${seed}：${row.before} のあと`);
+        assert.ok(NOTICES.includes(row.before), `シード ${seed}：${row.before} のあと`);
       }
       assert.equal(row.cued, true, `シード ${seed}：${row.before} のあとの序列の発表で cued が偽`);
     }
   }
   assert.ok(all > 200, `序列の発表の数 ${all}`);
-  // シード 51・83（proTest のあと）・91・115・119（injury のあと）。e2e の数え（1〜300 で12回）の一部
+  // 1〜130 で 216回中65回（シード 3・9・15〔proTest のあと〕・104〔injury のあと〕など。T-722 で町ジムの道から選び直した）
   assert.ok(carried >= 5, `持ち越しで着いた序列の発表の数 ${carried}`);
   assert.deepEqual(page.errors, []);
 });
@@ -203,7 +207,7 @@ test('プロテスト・昇格は、知らせ（milestone・injury）の「次�
 test('ドクターストップと勇退のきっかけは、着いた data のイベントにある（持ち越さない。cued は1回だけ真。T-409）', () => {
   const page = load();
   const game = page.Dopa.ui.game;
-  // injury:stop と同じ道（シード23）で、ドクターストップの spin のあと、画面と同じく injury へ寄り道する
+  // injury:stop と同じ道で、ドクターストップの spin のあと、画面と同じく injury へ寄り道する
   const P = page.Dopa.ui.presets;
   const stop = P.build('injury', 'stop', { seed: 1 });
   const stopEv = stop.events.filter((e) => e.type === 'injury' && e.effect === 'retire')[0];
@@ -230,7 +234,7 @@ function walkToNotice(page, seed) {
   const game = Dopa.ui.game;
   let data = game.frame(Dopa.engine.create({ seed, saved: [] }), []);
   for (let i = 0; i < 4000 && data.state.phase !== 'result'; i++) {
-    const action = pick(data.view, data.actions, false);
+    const action = pick(data.view, data.actions, false, RANK_GYM);
     const res = Dopa.engine.apply(data.state, action);
     const notice = ['proTest', 'injury'].includes(data.state.phase);
     if (notice && res.state.phase === 'rankAnnounce' && !has(res.events, 'rankAnnounced')) return { data, action };
@@ -246,8 +250,8 @@ function walkToNotice(page, seed) {
 test('同じ data の描き直し・proceed での描き直し・live でない data では cued が偽', () => {
   const page = load();
   const game = page.Dopa.ui.game;
-  const hit = walkToNotice(page, 51);
-  assert.ok(hit, 'シード51 で proTest のあとの序列の発表に着かない');
+  const hit = walkToNotice(page, 3);
+  assert.ok(hit, 'シード3 で proTest のあとの序列の発表に着かない');
   game.act(hit.data, hit.action);
   const row = page.top();
   assert.equal(row.name, 'gymrank');
@@ -268,7 +272,7 @@ test('同じ data の描き直し・proceed での描き直し・live でない 
 });
 
 test('toTitle・begin のあとは古い持ち越しが残らない（同じ状態から「次へ」で着いても cued が偽）', () => {
-  for (const seed of [51, 115]) {
+  for (const seed of [3, 104]) {
     for (const reset of ['none', 'toTitle', 'begin']) {
       const page = load();
       const game = page.Dopa.ui.game;
@@ -284,22 +288,22 @@ test('toTitle・begin のあとは古い持ち越しが残らない（同じ状�
 });
 
 test('当たる画面が待ち行列から消えたきっかけは捨てる（3回目のプロテスト不合格で引退し、後ろの序列の発表が出ない）', () => {
-  // シード1196（主ボタンの道）：3回目に落ちた期の spin で待ち行列が [proTest, rankAnnounce] になり、proTest の「次へ」で引退する。
+  // シード3570（主ボタンの道で、ジムは金満ジム。T-722 でシード1196から）：3回目に落ちた期の spin で待ち行列が [proTest, rankAnnounce] になり、proTest の「次へ」で引退する。
   // 持ち越した rankAnnounced は result に着いたときに捨てる。捨てずに残ると、次に知らせの「次へ」で着いた序列の発表
-  // （下ではシード51の、持ち越しのない着き方）で、古いきっかけで動いてしまう
+  // （下ではシード3の、持ち越しのない着き方）で、古いきっかけで動いてしまう
   const page = load();
   const game = page.Dopa.ui.game;
-  const rows = play(page, 1196, false, []);
+  const rows = play(page, 3570, false, [], RANK_GYM);
   assert.equal(game.current().state.phase, 'result');
   assert.ok(rows.every((r) => r.name !== 'gymrank' || r.cued), '序列の発表はみな cued');
   const other = load();
-  const hit = walkToNotice(other, 51);
+  const hit = walkToNotice(other, 3);
   const state = JSON.parse(JSON.stringify(hit.data.state));
   const action = JSON.parse(JSON.stringify(hit.action));
   // 持ち越しのないページで、同じ状態から（live でない data から）「次へ」：きっかけはない
   game.act(game.frame(state, []), action);
   assert.equal(page.top().name, 'gymrank');
-  assert.equal(page.top().cued, false, 'シード1196 の古いきっかけが残っている');
+  assert.equal(page.top().cued, false, 'シード3570 の古いきっかけが残っている');
   // 一度下ろしたきっかけは二度付かない：持ち越しで着いたあと、同じ状態から着き直しても付かない
   other.Dopa.ui.game.act(hit.data, hit.action);
   assert.equal(other.top().cued, true);

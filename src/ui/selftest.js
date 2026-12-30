@@ -212,6 +212,34 @@
   };
   ui.registerSelfTest('値の抜けがない（undefined・NaN など）', function (ctx) { return ui.holeResult(ctx.root); });
 
+  // 高校を出たあとの言葉（T-727。D-198 (5)。docs/api.md 7節 E58）：「高4」以上の期の呼び方は、画面のどこにも（読み上げの文字も）出ない。
+  // いまの級（[data-class]）は、高校を出たら「高校」（config.outlook.ladderLabels.highschool）にならない（道のりの済んだ段・経歴・成長型の表は別）
+  var BAD_TERM = /高\s*(?:[4-9]|[1-9]\d)/;
+  ui.schoolProblems = function (root, data) {
+    var bad = [];
+    if (!root) return ['#app がありません'];
+    if (BAD_TERM.test(root.textContent)) bad.push('文字に「' + BAD_TERM.exec(root.textContent)[0] + '」');
+    var nodes = root.querySelectorAll('[aria-label], [title], [alt]');
+    for (var i = 0; i < nodes.length; i++) {
+      ['aria-label', 'title', 'alt'].forEach(function (name) {
+        var hit = BAD_TERM.exec(nodes[i].getAttribute(name) || '');
+        if (hit) bad.push(nodes[i].tagName.toLowerCase() + ' の ' + name + ' に「' + hit[0] + '」');
+      });
+    }
+    var config = Dopa.config;
+    if (data && data.state && data.state.term >= config.career.highschoolTerms) {
+      var school = config.outlook.ladderLabels.highschool;
+      var cls = root.querySelectorAll('[data-class]');
+      for (var j = 0; j < cls.length; j++) {
+        if (cls[j].textContent.trim() === school) bad.push('高校を出たあとの級が「' + school + '」');
+      }
+    }
+    return bad;
+  };
+  ui.registerSelfTest('高校を出たあとに「高4」と「高校」の級が出ない', function (ctx) {
+    return listResult(ui.schoolProblems(ctx.root, ui.game && ui.game.current()), '出ていない');
+  });
+
   ui.registerSelfTest('横スクロールなし', function () {
     var sw = document.documentElement.scrollWidth;
     var vw = window.innerWidth;

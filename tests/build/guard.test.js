@@ -1,6 +1,6 @@
 'use strict';
 // 連打の守り（T-702。D-188 (2)）。src/ui/timing.js の guard と、src/ui/game.js の entering() を node で読んで確かめる。
-// 時計（performance.now）と setTimeout は試験の側で進める。画面の中の動き（早送り・タップの捨て方）は skip.test.js と e2e の【動き】が見る（T-707・T-720）。
+// 時計（performance.now）と setTimeout は試験の側で進める。画面の中の動き（スキップ・タップの捨て方）は skip.test.js と e2e の【動き】が見る（T-707・T-720）。
 // - guard('verdict') は 800ms、guard('enter') は 250ms。境ちょうどで明ける。押しっぱなしは HOLD_RATE、動きを減らす設定でも短くしない
 // - 倍率（setScale）は 1 までしかかけない（0 なら守りなし、2 や 100 でも延びない）
 // - entering() は、別の画面から替わったときだけ数え始める。同じ画面の描き直し（スピンの前 ⇔ 止まったリール）では数え直さない

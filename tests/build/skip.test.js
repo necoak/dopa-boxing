@@ -1,12 +1,12 @@
 'use strict';
 // 試合とリールを、うっかり飛ばさない（T-720。D-195 (3)）。検査用の1枚を動きを減らさずに開き、進行が描いた画面で確かめる：
-// - 試合：演出のあいだ「次へ」は見えず、押しても（隠れた要素に click が直接届いても）何も起きない。「早送り」があり、押すと決着まで
+// - 試合：演出のあいだ「次へ」は見えず、押しても（隠れた要素に click が直接届いても）何も起きない。「スキップ」があり、押すと決着まで
 //   （王座に挑む試合は演出を終えた形まで）進み、画面は移らない。決着から 800ms で「次へ」が出て1回で進む
 // - 主ボタンの場所を 100ms おきに連打しても、決着までの長さが何も押さない回と同じ
 // - 演出が終わったあとの DOM は、演出なしで描いたものと同じ
-// - アマの大会には「早送り」がなく、「次へ」は 800ms で出る
-// - 「早送り」の見た目（回13e3）：字は 13px 以上（ボタンの文字の下限。K8・企画書 U6）、見える札の中に収まり、押せる範囲は 44px 以上で、
-//   ほかの字に重ならない。見本には早送りが出ない（共通の自己テストが見ない）ので、本物の演出のあいだずっと、大きさと長い名前を変えて見る
+// - アマの大会には「スキップ」がなく、「次へ」は 800ms で出る
+// - 「スキップ」の見た目（回13e3）：字は 13px 以上（ボタンの文字の下限。K8・企画書 U6）、見える札の中に収まり、押せる範囲は 44px 以上で、
+//   ほかの字に重ならない。見本にはスキップが出ない（共通の自己テストが見ない）ので、本物の演出のあいだずっと、大きさと長い名前を変えて見る
 // - 止まったリール：途中のタップは止め切るだけ（まだの停止の音は、いちばん大きい格の1回だけ）。止め切ってから 500ms は進まない
 // 見本（?screen=）の側は、共通の自己テストとスクリーンショットが見る。Chrome がない環境では skip（合格ではない）。
 
@@ -20,7 +20,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHOT = path.join(ROOT, 'tools', 'shot.mjs');
 
-// ページの中で動かす。want は確かめる試合の名前の並び。looks は「早送り」の見た目だけを見る（名前は8文字どうし）
+// ページの中で動かす。want は確かめる試合の名前の並び。looks は「スキップ」の見た目だけを見る（名前は8文字どうし）
 async function inPage(want, looks) {
   const VERDICT = 800;
   const REELS = 500;
@@ -110,7 +110,7 @@ async function inPage(want, looks) {
       if (out.end === null && !node.hasAttribute('data-fx')) out.end = t;
       if (out.next === null && visible(next)) out.next = t;
       if (out.gone === null && !skipOf(node)) out.gone = t;
-      if (out.end !== null && skipOf(node)) out.odd.add('演出が終わったのに早送りが残る');
+      if (out.end !== null && skipOf(node)) out.odd.add('演出が終わったのにスキップが残る');
       if (JSON.stringify(next.getBoundingClientRect()) !== place) out.odd.add('主ボタンの場所が動いた');
     };
     const mo = new MutationObserver(look);
@@ -125,7 +125,7 @@ async function inPage(want, looks) {
   };
   const near = (a, b) => a !== null && b !== null && a >= b - 2 && a <= b + LATE;
 
-  // 「早送り」の見た目の問題（今の1コマ）
+  // 「スキップ」の見た目の問題（今の1コマ）
   function skipLookProblems(node, b) {
     const out = ui.labelSizeProblems(node, 13).bad.filter((s) => s.includes('fi-skip'));
     const cs = getComputedStyle(b);
@@ -170,11 +170,11 @@ async function inPage(want, looks) {
       for (let b = skipOf(node); b && node.isConnected; b = skipOf(node)) {
         const stage = node.getAttribute('data-fx');
         stages.add(stage);
-        for (const s of skipLookProblems(node, b)) bad.add(`${name}：早送り（段 ${stage}）：${s}`);
+        for (const s of skipLookProblems(node, b)) bad.add(`${name}：スキップ（段 ${stage}）：${s}`);
         n++;
         await sleep(60);
       }
-      check(n > 20 && stages.has('rounds') && (stages.has('card') || stages.has('stakes')), `${name}：早送りを見ていない（${n}回・${Array.from(stages)}）`);
+      check(n > 20 && stages.has('rounds') && (stages.has('card') || stages.has('stakes')), `${name}：スキップを見ていない（${n}回・${Array.from(stages)}）`);
       check(!bad.size, Array.from(bad).join(' ／ '));
       notes.push(`${name} ${n}回・段 ${Array.from(stages).join(',')}`);
     }
@@ -192,11 +192,11 @@ async function inPage(want, looks) {
     if (amateur) check(near(quiet.next, VERDICT), `${name}：次へが 800ms で出ない（${quiet.next}）`);
     else check(near(quiet.next, stops ? Math.max(quiet.verdict + VERDICT, quiet.end) : quiet.verdict + VERDICT), `${name}：次へが出る時が違う（決着 ${quiet.verdict}・終わり ${quiet.end}・次へ ${quiet.next}）`);
     await until(() => quiet.end !== null, 10000);
-    if (amateur) check(!skipOf(node), `${name}：早送りがある`);
+    if (amateur) check(!skipOf(node), `${name}：スキップがある`);
     else {
       for (const s of quiet.odd) check(false, `${name}：${s}`);
-      // 早送りは、ふつうの試合では決着まで、王座に挑む試合では演出が終わるまである
-      check(near(quiet.gone, (stops ? quiet.end : quiet.verdict) - 20), `${name}：早送りの消える時が違う（${quiet.gone}）`);
+      // スキップは、ふつうの試合では決着まで、王座に挑む試合では演出が終わるまである
+      check(near(quiet.gone, (stops ? quiet.end : quiet.verdict) - 20), `${name}：スキップの消える時が違う（${quiet.gone}）`);
     }
     // 演出が終わった DOM は、演出なしで描いたものと同じ（自動で進む印 data-auto のほか）
     const html = node.outerHTML.replace(' data-auto=""', '');
@@ -232,26 +232,26 @@ async function inPage(want, looks) {
     notes.push(`${name} 決着${Math.round(quiet.verdict)}→${Math.round(mash.verdict)}・見えた${Math.round(mash.left - mash.verdict)}`);
     if (amateur) continue;
 
-    // (3) 早送り：替わってすぐは効かない。押すと決着（王座に挑む試合は演出を終えた形）。続けて押しても 800ms は進まない
+    // (3) スキップ：替わってすぐは効かない。押すと決着（王座に挑む試合は演出を終えた形）。続けて押しても 800ms は進まない
     node = await open(c);
     const w = watch(node);
     const b = skipOf(node);
     const box = b.getBoundingClientRect();
-    check(box.width >= 44 && box.height >= 44 && !!b.getAttribute('aria-label'), `${name}：早送りの大きさか読み上げの名前`);
+    check(box.width >= 44 && box.height >= 44 && !!b.getAttribute('aria-label'), `${name}：スキップの大きさか読み上げの名前`);
     const stage = node.getAttribute('data-fx');
     press(b);
-    check(b.isConnected && node.getAttribute('data-fx') === stage, `${name}：替わってすぐの早送りが効いた`);
+    check(b.isConnected && node.getAttribute('data-fx') === stage, `${name}：替わってすぐのスキップが効いた`);
     await until(() => !game.entering(), 1000);
     const at = now() - w.t0;
     press(b);
-    check(node.isConnected && resultShown(node) && !skipOf(node), `${name}：早送りで決着にならない`);
-    if (stops) check(!node.hasAttribute('data-fx'), `${name}：早送りで演出が終わらない`);
+    check(node.isConnected && resultShown(node) && !skipOf(node), `${name}：スキップで決着にならない`);
+    if (stops) check(!node.hasAttribute('data-fx'), `${name}：スキップで演出が終わらない`);
     while (node.isConnected && now() - w.t0 < at + 3000) {
       tapAt(box.left + box.width / 2, box.top + box.height / 2);
       if (node.isConnected) tapAt(r.left + r.width / 2, r.top + r.height / 2);
       await sleep(40);
     }
-    check(near(w.next, at + VERDICT) && w.left !== null && w.left >= at + VERDICT - 2, `${name}：早送りのあと次へが 800ms で出ない（${w.next - at}）`);
+    check(near(w.next, at + VERDICT) && w.left !== null && w.left >= at + VERDICT - 2, `${name}：スキップのあと次へが 800ms で出ない（${w.next - at}）`);
   }
 
   // ---- 止まったリール ----
@@ -352,7 +352,7 @@ async function run(want, mutate, looks) {
 }
 const noChrome = (r) => r.status === 2 && /Chrome が見つかりません/.test(r.out);
 
-test('T-720：試合は「早送り」でだけ飛ばせ、「次へ」は決着から 800ms で出る。リールの途中のタップは止め切るだけで、500ms は進まない', async (t) => {
+test('T-720：試合は「スキップ」でだけ飛ばせ、「次へ」は決着から 800ms で出る。リールの途中のタップは止め切るだけで、500ms は進まない', async (t) => {
   const r = await run(['判定の試合', '世界王座戦の勝ち', 'アマの大会', 'リール']);
   if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
   assert.equal(r.status, 0, r.out.slice(-3000));
@@ -373,7 +373,7 @@ test('T-720 の検出力：「次へ」を隠さない1枚・止め切ってか�
 });
 
 const LOOK_SIZES = '390x844,360x640,360x560,320x568';
-test('「早送り」の字は 13px 以上で札に収まり、押せる範囲は 44px 以上、演出のどの段でもほかの字に重ならない（名前は8文字どうし）', async (t) => {
+test('「スキップ」の字は 13px 以上で札に収まり、押せる範囲は 44px 以上、演出のどの段でもほかの字に重ならない（名前は8文字どうし）', async (t) => {
   for (const [looks, pages] of [[{ sizes: LOOK_SIZES }, 4], [{ sizes: '393x852', safe: '59,34' }, 1]]) {
     const r = await run(['世界王座戦の勝ち', 'KO勝ち'], null, looks);
     if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
@@ -382,11 +382,11 @@ test('「早送り」の字は 13px 以上で札に収まり、押せる範囲�
   }
 });
 
-test('「早送り」の見た目の検出力：字が 12px の1枚・字が札より大きい1枚は不合格になる', async (t) => {
+test('「スキップ」の見た目の検出力：字が 12px の1枚・字が札より大きい1枚は不合格になる', async (t) => {
   for (const [size, word] of [['var(--fs-min)', '12px'], ['20px', '字が札からはみ出す']]) {
     const r = await run(['KO勝ち'], (html) => {
       const rule = /(\.fi-skip\s*\{[^}]*font-size:\s*)var\(--fs-label\)/g;
-      assert.equal((html.match(rule) || []).length, 1, '早送りの字の大きさの指定が検査用の1枚にちょうど1つない');
+      assert.equal((html.match(rule) || []).length, 1, 'スキップの字の大きさの指定が検査用の1枚にちょうど1つない');
       return html.replace(rule, `$1${size}`);
     }, { sizes: '360x640' });
     if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');

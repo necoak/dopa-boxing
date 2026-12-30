@@ -1092,25 +1092,37 @@
 .rg-s { stroke: #ffffcc; stroke-width: 340; stroke-dasharray: 9 63; stroke-linecap: butt; }
 .rg-x { fill: #ffffcc; stroke: #ff9922; stroke-width: 3; }
 
-/* ---- 早送り（T-720。D-195 (3)。data-action="skip"）----
+/* ---- スキップ（T-720・T-728。D-195 (3)。data-action="skip"）----
    進行が描いたプロの試合の演出のあいだだけ、見出しの行の右端に足す（position:absolute。ほかの要素の位置は変わらない）。
    重ね（z-index 2）・カットイン（4）・舞台より前。押せる範囲は 44px 以上で、見える丸い札はその中（透明な縁のぶん小さい）。
-   上は舞台の名前の行の下から始める（相手の名前に重ならない）。見出しを位置の基準にするのは「早送り」か舞台があるあいだだけ
-   （いつも基準にすると、大一番の見出しの光が前後の行の上に出て、止まった形が変わる） */
+   上は舞台の名前の行の下から始める（相手の名前に重ならない）。見出しを位置の基準にするのは「スキップ」か舞台があるあいだだけ
+   （いつも基準にすると、大一番の見出しの光が前後の行の上に出て、止まった形が変わる）。
+   押すものだと分かるように、濃い縁と厚み（下の縁を太く）を付ける。押すと沈む。右の先へ飛ぶ印は形だけの疑似要素（読み上げに出ない） */
 .fi-skip {
   position: absolute;
   top: 22px;
   right: 0;
   z-index: 5;
-  min-width: 58px;
+  width: 84px;
   height: 46px;
   padding: 0;
   border: solid transparent;
   border-width: 9px 4px;
   border-radius: 18px;
   background: #ffffff padding-box;
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 -4px 0 var(--ink);
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-label);
   font-weight: 800;
 }
+.fi-skip::after {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 3px;
+  background: currentColor;
+  clip-path: polygon(0 0, 70% 45%, 70% 0, 100% 0, 100% 100%, 70% 100%, 70% 55%, 0 100%);
+}
+.fi-skip:active { box-shadow: inset 0 0 0 2px var(--ink); }

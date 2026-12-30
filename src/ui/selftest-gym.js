@@ -68,11 +68,15 @@
     const data = dataOf();
     if (!data) return NO_STATE;
     const shown = [];
+    const plain = [];
     for (const c of data.view.choices) {
       const card = q(ctx.root, '[data-gym="' + c.key + '"]');
       const chance = card && q(card, '[data-chance]');
       if (c.aceChance === null) {
         if (chance) return c.key + '（序列なし）に目安が出ています';
+        // 目安の場所には、序列なしの札か、回復力での練習の倍率が入る（候補に序列のあるジムがない組もある。D-195 (1)）
+        if (!card || !q(card, '[data-norank], [data-recovery-rate]')) return c.key + '（序列なし）に、目安の代わりの行がありません';
+        plain.push(c.label);
         continue;
       }
       if (!chance) return c.key + ' に目安がありません';
@@ -85,7 +89,7 @@
       if (text(q(chance, '.gy-info-value')) !== wantInfo) return c.key + ' の目安の言い方が「' + text(q(chance, '.gy-info-value')) + '」（config の立場の名前で ' + wantInfo + '）';
       shown.push(c.label + ' ' + ace + '・' + second);
     }
-    return shown.length ? ok(shown.join(' / ')) : '目安がひとつもありません';
+    return shown.length + plain.length === data.view.choices.length ? ok(shown.concat(plain.map((x) => x + ' 序列なし')).join(' / ')) : '目安を見ていないカードがあります';
   });
 
   // 確認の要るカードだけが2回押し。いちばん下は確認の要らないカードで主ボタン（町ジムに確認が要らなければ町ジム）

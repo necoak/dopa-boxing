@@ -347,7 +347,9 @@ test('T-207 の見本：gym は町ジム・金満ジム、special は根性ジ�
   assert.ok(of(vg, 'town') && of(vg, 'rich'), '町ジムと金満ジムが候補');
   assert.equal(of(vg, 'town').needsConfirm, false, '町ジムに確認は要らない（町ジムがいちばん下）');
   assert.equal(of(vg, 'rich').needsConfirm, true, '金満ジムには確認が要る');
-  assert.ok(of(vg, 'town').aceChance !== null && of(vg, 'rich').aceChance !== null, '序列のあるジムに目安');
+  // 序列があるのは金満ジムだけ（D-195 (1)。町ジムは一律の伸びで、目安がない）
+  assert.equal(of(vg, 'town').aceChance, null, '町ジムに目安はない');
+  assert.equal(typeof of(vg, 'rich').aceChance, 'number', '序列のある金満ジムに目安');
   assert.equal(g.draft, null);
   // 戻る（先輩選択へ）と、候補の全部を選ぶ操作が出せる
   const acts = Dopa.engine.actions(g.state);
@@ -369,13 +371,13 @@ test('T-207 の見本：gym は町ジム・金満ジム、special は根性ジ�
   assert.ok(tc.choices.some((c) => !c.needsConfirm), '確認の要らないジムがある（いちばん下に置く）');
 });
 
-test('T-207 の見本：gymrank はエース、second は二番手、buried は埋もれ（ジムを決めた直後の序列の発表）', () => {
+test('T-207 の見本：gymrank はエース、second は二番手、buried は埋もれ（序列のある金満ジムの序列の発表。D-195 (1)）', () => {
   const Dopa = load();
   const P = Dopa.ui.presets;
   const gymView = Dopa.engine.view(P.build('gym', null, { seed: SEED }).state);
   const cases = [
-    [null, 'ace', 'town'],
-    ['second', 'second', 'town'],
+    [null, 'ace', 'rich'],
+    ['second', 'second', 'rich'],
     ['buried', 'buried', 'rich'],
   ];
   for (const [preset, rank, gym] of cases) {
@@ -394,7 +396,7 @@ test('T-207 の見本：gymrank はエース、second は二番手、buried は�
     assert.equal(typeof v.gym.trainingRate, 'number');
     assert.ok(Dopa.config.gymRank[rank], `config.gymRank.${rank}`);
   }
-  // gymrank と gymrank:buried は gym と同じ選手（町ジムと金満ジムを選んだ先）
+  // gymrank と gymrank:buried は gym と同じ選手（金満ジムを選んだ先。buried は決めた直後、既定は立場が上がった期）
   assert.equal(Dopa.engine.view(P.build('gymrank', null, { seed: SEED }).state).boxer.name, gymView.boxer.name);
   assert.equal(Dopa.engine.view(P.build('gymrank', 'buried', { seed: SEED }).state).boxer.name, gymView.boxer.name);
   // 埋もれだけが「試合が組まれない期」を持つ（画面はあるときだけ出す）
@@ -1622,6 +1624,20 @@ test('T-408 の見本：created:drawing・created:genius-gold・gymrank:announce
   assert.ok(view(ih).current.inherited.length > 0, '受け継いだ特殊能力がある');
   for (const x of view(ih).current.inherited) assert.ok(x.from, '先輩の名前がある');
   assert.deepEqual(plain(view(ih)), plain(view(P.build('milestone', 'many', { seed: SEED }))), 'milestone:many と同じ節目');
+});
+
+test('T-727 の見本：practice:retake はプロテストを受け直す期のスピンの前（19歳 春・練習生。次の目標はプロテスト）', () => {
+  const Dopa = load();
+  const b = Dopa.ui.presets.build('practice', 'retake', { seed: SEED });
+  const v = Dopa.engine.view(b.state);
+  assert.equal(v.phase, 'term');
+  assert.equal(v.condition.noFight, 'retake');
+  assert.ok(Dopa.engine.actions(b.state).some((x) => x.type === 'spin'), 'スピンできる');
+  assert.equal(b.state.term, Dopa.config.career.highschoolTerms, '高校を出た最初の期');
+  assert.equal(v.boxer.label, `${v.boxer.age}歳 春`);
+  assert.equal(v.career.classLabel, Dopa.config.career.traineeLabel);
+  assert.equal(v.goal.key, 'proTest');
+  assert.equal(v.goal.ladder[0].label, Dopa.config.career.traineeLabel);
 });
 
 // 知らせの演出（2）（T-409）：場面 doctorStop・honor・reveal・rise は timing の1か所にあり、動きを減らす設定では短い（0）。

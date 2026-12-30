@@ -241,33 +241,31 @@
   // tests/build/presets.test.js が、全員が保存される引退をし、狙った最高位と引退の形になることを確かめる）。
   // 階級は適性のうち軽いほう、先輩なし、ジムは最初の候補。モードは通常。シードは見本の選手（1・2・14・266）と重ねない（選手の id を分ける）。
   // 先頭5人（seniors:three・book:some）：8文字の名前の勇退した環太平洋王者、勇退した国内王者、ランカー、王座なし、年齢の上限まで続けた国内王者。
-  // 1人目は王座を失ったあとに勧告を受けて引退する（policy climb）。T-522（回47a。D-182 (1)・D-184 (1)）で、元王者もふつうの勧告を受けるときに
-  // 勇退の条件を満たしていれば勇退になったので、引退の形が advised から honorable に変わった（回47b。シードはそのまま）。
-  // T-505 で5・18・19人目のシードを探し直した（107→206、105→100、264→113。T-501 の値の直しで最高位か引退の形が表の狙いと変わったため）
-  // T-608（M6）で1・2・5・9・10・11・15・16・17・19・20人目を探し直した（117→165、223→148、206→105、104→106、112→119、171→104、156→114、
-  // 293→116、109→130、113→115、128→103。M6 の育ち方〔素質の天井〕と試合の作り直しで、最高位か引退の形が変わったか、ドクターストップで止まったため）。
-  // 先頭5人の狙いはそのまま。2人目は seniors:three の相性がばらけるように、ライト級のボクサー（階級が1つ以内）を選んだ。
-  // 特殊能力5つは10人目（もとは2人目）。5人目は評価 S（book:delete の構え〔先頭5人で評価がいちばん高く、いちばん新しい〕）
+  // 2人目は seniors:three の相性がばらけるように、ライト級のボクサー（階級が1つ以内）。4人目はスタイルも階級も離れた選手。
+  // 特殊能力5つは5・16人目、なしは4人目など、マイナス能力は18人目。5人目は評価 S（book:delete の構え〔先頭5人で評価がいちばん高く、いちばん新しい〕）。
+  // M7 の T-722 で 1・2・3・4・5・6・9・10・11・13・18・19人目を探し直した（T-721 のジムの作り直しと T-730 で、最高位か引退の形が変わったため。
+  // 前は 165・148・126・101・105・142・106・119・104・134・100・115）。1・7・15人目は評価 S（seniors:uncapped）
+  // 2人目（前は148）は、必殺技3つの札が幅360の名鑑のカードからはみ出すので替えた。10人目も、技の札が短い選手にした（T-722 の報告）
   const SENIOR_PLANS = [
-    { seed: 165, style: 'fighter', policy: 'climb', longName: true, bestTitle: 'pacific', ending: 'honorable' },
-    { seed: 148, style: 'boxer', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
-    { seed: 126, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
-    { seed: 101, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
-    { seed: 105, style: 'boxerFighter', policy: 'refuse', bestTitle: 'domestic', ending: 'ageLimit' },
-    { seed: 142, style: 'boxer', policy: 'climb', bestTitle: 'pacific', ending: 'advised' },
+    { seed: 317, style: 'fighter', policy: 'climb', longName: true, bestTitle: 'pacific', ending: 'honorable' },
+    { seed: 321, style: 'boxer', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+    { seed: 111, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
+    { seed: 117, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
+    { seed: 109, style: 'boxerFighter', policy: 'refuse', bestTitle: 'domestic', ending: 'ageLimit' },
+    { seed: 138, style: 'boxer', policy: 'climb', bestTitle: 'pacific', ending: 'advised' },
     { seed: 102, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
     { seed: 118, style: 'boxer', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
-    { seed: 106, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
-    { seed: 119, style: 'boxer', policy: 'refuse', bestTitle: 'domestic', ending: 'gymLeft' },
-    { seed: 104, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
+    { seed: 128, style: 'boxerFighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
+    { seed: 160, style: 'boxer', policy: 'refuse', bestTitle: 'domestic', ending: 'gymLeft' },
+    { seed: 120, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
     { seed: 204, style: 'fighter', policy: 'retire', bestTitle: 'ranked', ending: 'advised' },
-    { seed: 134, style: 'boxerFighter', policy: 'refuse', bestTitle: 'none', ending: 'gymLeft' },
+    { seed: 171, style: 'boxerFighter', policy: 'refuse', bestTitle: 'none', ending: 'gymLeft' },
     { seed: 198, style: 'fighter', policy: 'retire', bestTitle: 'none', ending: 'advised' },
     { seed: 114, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
     { seed: 116, style: 'boxerFighter', policy: 'climb', bestTitle: 'pacific', ending: 'advised' },
     { seed: 130, style: 'boxer', policy: 'retire', bestTitle: 'none', ending: 'advised' },
-    { seed: 100, style: 'fighter', policy: 'refuse', bestTitle: 'ranked', ending: 'gymLeft' },
-    { seed: 115, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
+    { seed: 135, style: 'fighter', policy: 'refuse', bestTitle: 'ranked', ending: 'gymLeft' },
+    { seed: 107, style: 'fighter', policy: 'retire', bestTitle: 'domestic', ending: 'honorable' },
     { seed: 103, style: 'boxerFighter', policy: 'refuse', bestTitle: 'ranked', ending: 'gymLeft' },
   ];
 
@@ -531,10 +529,10 @@
     },
   });
   // 合計の上限がない（M6 の T-612。D-142 (4)。docs/api.md 7節 M6-3）：seniors:full と同じ20人から、評価 S の3人を選んだところ。
-  // 選ぶのは表の1・15・7人目（8文字の名前の環太平洋王者・ジムの看板を持つ国内王者・国内王者。どれも同じスタイル）で、
+  // 選ぶのは表の1・15・7人目（8文字の名前の環太平洋王者・国内王者・ジムの看板を持つ国内王者。どれも同じスタイル）で、
   // 3人が一覧の最初の画面に見えるように、保存の並びの先頭に置く（ほかの17人はそのあとに表の順）。
   // 合計（試しにかけた先の view.seniorBonus）が前の上限 15% を超える（tests/build/presets.test.js が確かめる）。
-  // いちばん合計が大きい組の1つで、合計の字が長くなる形（「+21.9%」）
+  // いちばん合計が大きい組の1つで、合計の字が長くなる形
   const UNCAPPED_SENIORS = [0, 14, 6];
   define('seniors', 'uncapped', {
     seed: 1,
@@ -660,44 +658,35 @@
     },
   });
 
-  // 序列の発表：ジムを決めた直後（入門の期の初め）
+  // 序列の発表：ジムを決めた直後（入門の期の初め）か、立場が変わった期
   const rankIs = (rank) => (view) => {
     const got = view.current && view.current.rank;
     return (got === rank && view.gym.rank === rank) || '立場が ' + got + '（狙いは ' + rank + '）';
   };
-  // gym と同じ選手が町ジムに決めて、エース
-  define('gymrank', null, {
-    seed: GYM_TOWN_RICH.seed,
-    mode: 'normal',
-    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'town' }]),
-    until: { phase: 'rankAnnounce' },
-    expect: rankIs('ace'),
-  });
-  // 町ジムで二番手（ミドル級の選手）
-  define('gymrank', 'second', {
-    seed: 2,
-    mode: 'normal',
-    steps: toGym('middle').concat([{ type: 'chooseGym', gym: 'town' }]),
-    until: { phase: 'rankAnnounce' },
-    expect: rankIs('second'),
-  });
-  // gym と同じ選手が金満ジムに決めて、埋もれ
-  define('gymrank', 'buried', {
-    seed: GYM_TOWN_RICH.seed,
-    mode: 'normal',
-    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'rich' }]),
-    until: { phase: 'rankAnnounce' },
-    expect: rankIs('buried'),
-  });
-  // 立場の札が出る途中（T-408。段 announce。gymrank〔既定〕と同じ選手の、町ジムのエース）
-  define('gymrank', 'announce', {
-    seed: GYM_TOWN_RICH.seed,
-    mode: 'normal',
-    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'town' }]),
-    until: { phase: 'rankAnnounce' },
-    draft: { fx: { stage: 'announce' } },
-    expect: rankIs('ace'),
-  });
+  // 序列があるのは金満ジムだけ（D-195 (1)。T-722 で4つとも金満ジムに）。入門のときは、ほぼ全員が埋もれから始まる（400シードで二番手1人・
+  // エース0人）ので、エースと二番手は立場が上がった期の発表で見せる
+  const toRank = (seed, weightClass, rank, extra) =>
+    Object.assign(
+      {
+        seed: seed,
+        mode: 'normal',
+        steps: toGym(weightClass).concat([
+          { type: 'chooseGym', gym: 'rich' },
+          { repeat: advance, until: (view) => view.phase === 'rankAnnounce' && view.gym.rank === rank, max: 20 },
+        ]),
+        until: { phase: 'rankAnnounce' },
+        expect: rankIs(rank),
+      },
+      extra || {}
+    );
+  // gym と同じ選手が金満ジムに入り、高3春にエースになった
+  define('gymrank', null, toRank(GYM_TOWN_RICH.seed, GYM_TOWN_RICH.weightClass, 'ace'));
+  // 高2秋に二番手になった（ミドル級の選手）
+  define('gymrank', 'second', toRank(2, 'middle', 'second'));
+  // gym と同じ選手が金満ジムに決めた直後（入門の期の初め）で、埋もれ
+  define('gymrank', 'buried', toRank(GYM_TOWN_RICH.seed, GYM_TOWN_RICH.weightClass, 'buried'));
+  // 立場の札が出る途中（T-408。段 announce。gymrank〔既定〕と同じ、エースになった期）
+  define('gymrank', 'announce', toRank(GYM_TOWN_RICH.seed, GYM_TOWN_RICH.weightClass, 'ace', { draft: { fx: { stage: 'announce' } } }));
 
   // ---- 練習 practice（T-208）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
@@ -707,11 +696,11 @@
   const reelsOf = (events) => (events || []).filter((ev) => ev.type === 'reelStopped');
   const tierIndex = (key) => Dopa.config.reel.tiers.findIndex((t) => t.key === key);
 
-  // gymrank と同じ選手（シード34・ファイター・ライト級・町ジムのエース）が、序列の発表から次へ進んだ高1春
+  // gymrank と同じ選手（シード34・ファイター・ライト級）が金満ジムに入り、序列の発表（埋もれ）から次へ進んだ高1春
   define('practice', null, {
     seed: GYM_TOWN_RICH.seed,
     mode: 'normal',
-    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'town' }, { type: 'next' }]),
+    steps: toGym(GYM_TOWN_RICH.weightClass).concat([{ type: 'chooseGym', gym: 'rich' }, { type: 'next' }]),
     until: { phase: 'term' },
     expect: (view, events) => {
       if (view.boxer.term !== 0 || view.career.classKey !== 'highschool') return '高1春ではありません（' + view.boxer.label + '）';
@@ -723,8 +712,7 @@
   // プロの選手のスピンの直後。計測が出る期（7本とも計測の数字がある）で、大以上の役を含む。
   // 見た目の幅のため、「！」の役（大・特大）と「！！」の役（超特大以上）と伸びなしを1本ずつ以上含む期まで進める。
   // T-209・T-210 の帯とリールまわりの状態（ランカー・王座・無敗・劣化・怪我・ドパゾーン・当たり年）は含まない期にする。
-  // シード5のファイターがミドル級で町ジムに入り、スピンを続けた（プロ転向の階級の変更は「変えない」）。21歳秋の A級で、級の名前がいちばん長い。
-  // T-608 でシード70から探し直した（M6 の育ち方と試合の作り直しで、シード70は狙いの期に着く前に引退するようになった）
+  // シード111のファイターがミドル級で町ジムに入り、スピンを続けた（プロ転向の階級の変更は「変えない」）。22歳春の A級で、級の名前がいちばん長い（T-722 でシード5から）
   const stoppedPro = (view, events) => {
     if (view.phase !== 'term' || !view.career || view.career.classKey === 'highschool') return false;
     const reels = reelsOf(events);
@@ -744,7 +732,7 @@
     return view.abilities.every((ab) => ab.delta >= 0) && view.abilities.some((ab) => ab.delta > 0);
   };
   define('practice', 'stopped', {
-    seed: 5,
+    seed: 111,
     mode: 'normal',
     steps: toGym('middle').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: stoppedShowcase, max: 80 }]),
     until: { phase: 'term' },
@@ -802,19 +790,18 @@
       extra || {}
     );
 
-  // 負けのある国内ランカー（シード3・ミドル級。9勝2敗 うち4KO・3連勝・3位で「挑戦圏」）。スピンの前、自分でやめられる
+  // 負けのある国内ランカー（シード3・ミドル級。25歳春、4勝7敗 うち1KO・5位。T-721 のあとも同じシードで届く）。スピンの前、自分でやめられる
   define('practice', 'ranker', toPractice(3, 'middle', rankerShowcase, 80));
-  // 国内王座を保持している（シード78・ミドル級。25歳春、9勝2敗・通算防衛2回。距離の段階は「王者」。T-608 でシード36から探し直した。
-  // T-505 でシード228から探し直した：T-501 の値の直しで、シード228は狙いの状態〔負けのある防衛した王者で、ドパゾーン・当たり年・怪我・年齢の印のない期〕に着かないまま引退するようになった）
-  define('practice', 'champion', toPractice(78, 'middle', championShowcase, 80));
-  // 5戦以上して無敗のプロ（シード29・バンタム級。22歳春、6勝0敗・ランカー8位。T-608 でシード9から）。帯の色が変わる
-  define('practice', 'undefeated', toPractice(29, 'bantam', undefeatedShowcase, 80));
-  // 劣化が始まった選手のスピンの直後（シード117・バンタム級。31歳春で「下り坂」。4つの能力が下がった。T-505 でシード94から探し直した：
-  // T-501 の値の直しで、シード94は28歳秋に1つだけ下がる期で止まるようになり、劣化の見た目が薄くなったため。狙い〔declineShowcase〕は変えていない。
+  // 国内王座を保持している（シード2・ミドル級。25歳秋、12勝1敗・通算防衛4回。距離の段階は「王者」。T-722 でシード78から）
+  define('practice', 'champion', toPractice(2, 'middle', championShowcase, 80));
+  // 5戦以上して無敗のプロ（シード99・バンタム級。22歳春、6勝0敗・ランカー8位。T-722 でシード29から）。帯の色が変わる
+  define('practice', 'undefeated', toPractice(99, 'bantam', undefeatedShowcase, 80));
+  // 劣化が始まった選手のスピンの直後（シード129・バンタム級。33歳春で「下り坂」。4つの能力が下がった。T-722 でシード117から探し直した：
+  // T-721 のあと、シード117は2つしか下がらない期で止まり、劣化の見た目が薄くなったため。狙い〔declineShowcase〕は変えていない。
   // 王座を持ったまま年を重ねた選手。王座のない選手は、劣化で能力が下がる前に引退勧告を断りきれずに離れる）
-  define('practice', 'decline', toPractice(117, 'bantam', declineShowcase, 120, { draft: { stopped: true } }));
-  // 軽い怪我の次の期、スピンの前（シード15・ライト級。21歳秋、A級。T-608 でシード1から）。帯の下に怪我の知らせ
-  define('practice', 'hurt', toPractice(15, 'light', hurtShowcase, 80));
+  define('practice', 'decline', toPractice(129, 'bantam', declineShowcase, 120, { draft: { stopped: true } }));
+  // 軽い怪我の次の期、スピンの前（シード24・ライト級。24歳春、A級。T-722 でシード15から）。帯の下に怪我の知らせ
+  define('practice', 'hurt', toPractice(24, 'light', hurtShowcase, 80));
 
   // ---- 練習 practice のリールまわりの状態（T-210）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
@@ -856,8 +843,8 @@
     if (reels.some((r) => !r.metric || r.metric.text === null)) return false;
     return reels.some((r) => tierIndex(r.tier) >= tierIndex('huge'));
   };
-  // シード14・ライト級・町ジム（25歳春、ドパゾーン1期目）。無敗の帯の色（T-209）と見分けがつくよう、負けのある期
-  define('practice', 'zone', toPracticeAt('town', 14, 'light', zoneShowcase, 80, { draft: { stopped: true } }));
+  // シード17・ライト級・町ジム（23歳春、ドパゾーン1期目。T-722 でシード14から）。無敗の帯の色（T-209）と見分けがつくよう、負けのある期
+  define('practice', 'zone', toPracticeAt('town', 17, 'light', zoneShowcase, 80, { draft: { stopped: true } }));
 
   // 「伸び×」を押して内訳を開いたところ（開いているのは画面だけの状態なので draft.detail）。スピンの前（前の期の結果が残っている）。
   // 成長型が判明したプロで、1.0 でない倍率が5つ以上（行がいちばん多い見本）。接待モードにして、モードの行も出す
@@ -867,14 +854,14 @@
     if (!view.boxer.growthType || !parts) return false;
     return Object.keys(parts).filter((k) => k !== 'total' && parts[k] !== 1).length >= 5;
   };
-  // シード916・ミドル級・町ジム・接待（27歳春、A級。成長型・ジムと序列・モード・怪我・信頼の5行）。
+  // シード916・ミドル級・町ジム・接待（26歳春、A級。倍率の行が5つ以上）。
   // T-608 でシード37から探し直し、モードを easy（M6 でなくなった。読み替えに頼らない）から veryEasy（いまの接待）にした
   define('practice', 'detail', toPracticeAt('town', 916, 'middle', detailShowcase, 80, { mode: 'veryEasy', draft: { detail: true } }));
   // 成長型が判明する前（高校）に内訳を開いたところ。成長型の行は倍率ではなく「？」（M2 の「PM が決めたこと」12）。
-  // practice と同じ選手（シード34・ライト級・町ジムのエース）が1回スピンした高1秋
+  // practice と同じ選手（シード34・ライト級・金満ジム）が1回スピンした高1秋
   const detailHiddenShowcase = (view, events) =>
     afterSpin(view, events) && quiet(view, events) && !pro(view) && view.boxer.growthType === null && !!growthPartsOf(events);
-  define('practice', 'detail-hidden', toPracticeAt('town', GYM_TOWN_RICH.seed, GYM_TOWN_RICH.weightClass, detailHiddenShowcase, 10, { draft: { detail: true } }));
+  define('practice', 'detail-hidden', toPracticeAt('rich', GYM_TOWN_RICH.seed, GYM_TOWN_RICH.weightClass, detailHiddenShowcase, 10, { draft: { detail: true } }));
   // 内訳に、合計に入らない添えの行（ドパゾーンと80以上の半減。config.growthExtras。T-223）が2行とも出るところ。
   // その期がドパゾーンの中（zoneEnter か zoneContinue）で、80以上の半減がかかったリールがある。スピンの前（detail と同じ形）。
   // 成長型が判明したプロで、当たり年・試合なし・怪我・階級変更・移籍の期ではない。接待モードにして、倍率の行も4つ出す
@@ -886,17 +873,28 @@
     if (!view.boxer.growthType || c.injury || c.noFight || c.classChange || c.transfer || !growthPartsOf(events)) return false;
     return zoneOf(events) && halvedOf(events);
   };
-  // シード11・ミドル級・町ジム・接待（26歳秋、A級。成長型・ジムと序列・モード・怪我の4行と、ドパゾーン・80以上の半減）。
-  // T-608 でシード33から探し直し、モードを easy から veryEasy（いまの接待）にした
-  define('practice', 'detail-extra', toPracticeAt('town', 11, 'middle', detailExtraShowcase, 80, { mode: 'veryEasy', draft: { detail: true } }));
+  // シード80・ミドル級・町ジム・接待（21歳秋、A級。倍率の4行と、ドパゾーン・80以上の半減。T-722 でシード11から）
+  define('practice', 'detail-extra', toPracticeAt('town', 80, 'middle', detailExtraShowcase, 80, { mode: 'veryEasy', draft: { detail: true } }));
 
   // 試合が組まれなかった期のスピンの直後（理由は前の期の重い怪我）。計測の数字も出ない（企画書 V6）
   const noFightShowcase = (view, events) => {
     const nf = noFightOf(events);
     return afterSpin(view, events) && !!nf && nf.reason === 'injury' && !view.zone.active && !lotteryOf(events) && plainBand(view);
   };
-  // シード10・ミドル級・町ジム（25歳春、A級。T-608 でシード2から）
-  define('practice', 'nofight', toPracticeAt('town', 10, 'middle', noFightShowcase, 120, { draft: { stopped: true } }));
+  // シード1・ミドル級・町ジム（23歳秋、A級。T-722 でシード10から）
+  define('practice', 'nofight', toPracticeAt('town', 1, 'middle', noFightShowcase, 120, { draft: { stopped: true } }));
+
+  // 1回目のプロテストに落ちて、もう一度受けると答えたあとの、受け直しの期のスピンの前（T-727。D-198 (5)）：高校を出ているので、期の呼び方は
+  // 「19歳 春」、級は「練習生」（config.career.traineeLabel）。次の目標はプロテスト。シード13・ライト級・町ジム
+  define('practice', 'retake', Object.assign(toPracticeAt('town', 13, 'light', (view) => view.phase === 'term' && view.condition.noFight === 'retake', 40), {
+    expect: (view) => {
+      const career = Dopa.config.career;
+      if (view.condition.noFight !== 'retake') return 'プロテストを受け直す期ではありません';
+      if (view.career.classLabel !== career.traineeLabel) return '級が「' + view.career.classLabel + '」（' + career.traineeLabel + ' ではない）';
+      if (view.boxer.label.indexOf(view.boxer.age + '歳') !== 0) return '期の呼び方が「' + view.boxer.label + '」';
+      return true;
+    },
+  }));
 
   // 出稽古ジムの大当たりの期のスピンの直後（大当たりはドパゾーンにも入る）。試合は組まれた期。
   // 伸びの倍率の合計（「伸び×」）が1を超える期（大当たりなのに合計が1を下回ると読み違えるので。D-063 (3)。T-223 で選び直した）
@@ -906,8 +904,8 @@
     const parts = growthPartsOf(events);
     return !view.condition.injury && !view.condition.noFight && !!parts && parts.total > 1;
   };
-  // シード2・ウェルター級・出稽古ジム（20歳秋、A級。T-608 でシード11から）
-  define('practice', 'lottery', toPracticeAt('nomad', 2, 'welter', lotteryShowcase, 80, { draft: { stopped: true } }));
+  // シード1・ウェルター級・出稽古ジム（20歳秋、A級。T-722 でシード2から）
+  define('practice', 'lottery', toPracticeAt('nomad', 1, 'welter', lotteryShowcase, 80, { draft: { stopped: true } }));
 
   // 帯と知らせがいちばん多い状態（足した見本。幅320・高さ560でも1画面に収まるかを見る）：王座を持ち、年齢の印があり、
   // 「自分でやめる」が出せて、重い怪我の次の期（怪我の知らせと「今期は試合なし」）で、ドパゾーン中。スピンの前
@@ -916,15 +914,15 @@
     const c = view.condition;
     return view.phase === 'term' && !!view.career.title && !!view.boxer.agingLabel && !!c.injury && c.noFight === 'injury' && view.zone.active;
   };
-  // シード507・ミドル級・町ジム（32歳春、国内王者、下り坂。T-608 でシード41から。重い怪我〔mid〕の次の期を選んだ）
-  define('practice', 'crowded', toPracticeAt('town', 507, 'middle', crowdedShowcase, 80));
+  // シード26・ウェルター級・町ジム（29歳秋、国内王者、下り坂。T-722 でシード507から。重い怪我〔mid〕の次の期を選んだ）
+  define('practice', 'crowded', toPracticeAt('town', 26, 'welter', crowdedShowcase, 80));
 
   // ---- 練習 practice の演出の途中（T-401。docs/api.md 9節「演出（M4）」）----
   // 演出の途中で止めた見た目は、書き付けの draft.fx（{ stage, step }）で描く（時間で動かない。K3）。
   // spinning と big-stop は同じ期（同じ状態）の、止まった本数だけが違う2枚：プロの計測が出る期で、上の段の左から3本は
   // 大より下の役（止まっても目立たない）、4本目から6本目のどこかに超特大以上の役がある。帯は practice:stopped と同じ形
   // （ランカー・王座・年齢の印・ドパゾーン・怪我・当たり年なし、負けあり、劣化なし）。
-  // シード4・ミドル級・町ジム（22歳春、A級。小・小・中・中・超特大・小・大）
+  // シード295・ミドル級・町ジム（23歳秋、A級。小・中・小・大・超特大・小・超特大。T-722 でシード4から）
   const firstFrom = (events, fromKey) => reelsOf(events).findIndex((r) => tierIndex(r.tier) >= tierIndex(fromKey));
   const fxReelsShowcase = (view, events) => {
     if (!stoppedPro(view, events)) return false;
@@ -937,7 +935,7 @@
     return big >= 3 && sup >= 3 && sup <= Dopa.config.abilityKeys.length - 2;
   };
   const fxReels = (draft) => ({
-    seed: 4,
+    seed: 295,
     mode: 'normal',
     steps: toGym('middle').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: fxReelsShowcase, max: 80 }]),
     until: { phase: 'term' },
@@ -949,8 +947,8 @@
   // 超特大以上のリールが止まった瞬間（段 reels。その1本までが止まり、その1本が格ごとの止まり方で光る）
   define('practice', 'big-stop', fxReels((view, events) => ({ stopped: true, fx: { stage: 'reels', step: firstFrom(events, Dopa.config.reel.superFrom) + 1 } })));
   // ドパゾーンに入った期（zoneEnter）の、ゾーンに入る光の途中（段 zone。リールはまだ1本も止まっていない）。
-  // practice:zone と同じ期（シード14・ライト級・町ジム、25歳春、ドパゾーン1期目）
-  define('practice', 'zone-in', toPracticeAt('town', 14, 'light', zoneShowcase, 80, {
+  // practice:zone と同じ期（シード17・ライト級・町ジム、23歳春、ドパゾーン1期目）
+  define('practice', 'zone-in', toPracticeAt('town', 17, 'light', zoneShowcase, 80, {
     draft: { stopped: true, fx: { stage: 'zone' } },
     expect: (view, events) => (zoneShowcase(view, events) && events.some((ev) => ev.type === 'zoneEnter')) || 'ドパゾーンに入った期のスピンの直後ではありません',
   }));
@@ -958,7 +956,8 @@
   // ---- 練習 practice のドパ級の窓（T-505。D-133 (5)）----
   // ドパ級（config.reel.tiers のいちばん上の格）の窓の絵（左右3つずつのグローブ・大きな炎・上の角の星・強い光の筋）と伸びの行が
   // 見える、スピンの直後。計測が出る期のプロ。シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
-  // シード33・ライト級・町ジム（23歳春。パンチ力がドパ級で +15.5、回復力が超特大。ドパゾーン・王座・怪我・年齢の印なし）
+  // シード321・ライト級・町ジム（23歳春。ドパゾーン・王座・怪我・年齢の印なし。T-722 でシード33から：T-721 のあと、シード33は
+  // 28歳の王者〔下り坂〕の期で止まるようになったため）
   const dopaTierKey = () => Dopa.config.reel.tiers[Dopa.config.reel.tiers.length - 1].key;
   const dopaShowcase = (view, events) => {
     if (!afterSpin(view, events) || !pro(view)) return false;
@@ -966,7 +965,7 @@
     if (reels.some((r) => !r.metric || r.metric.text === null)) return false;
     return reels.some((r) => r.tier === dopaTierKey());
   };
-  define('practice', 'dopa', toPracticeAt('town', 33, 'light', dopaShowcase, 120, {
+  define('practice', 'dopa', toPracticeAt('town', 321, 'light', dopaShowcase, 120, {
     draft: { stopped: true },
     expect: (view, events) => dopaShowcase(view, events) || 'ドパ級の窓のある、計測が出る期のスピンの直後ではありません',
   }));
@@ -978,7 +977,7 @@
   const stakeOf = (view, key) => (view.nextFight && view.nextFight.stakes ? view.nextFight.stakes.filter((s) => s.key === key)[0] : null) || null;
   // 次の期が王座戦（目標が「王座を獲る」で、次の試合が大一番の王座戦）。指名挑戦者
   const bigFightShowcase = (view) => termReady(view) && !!view.goal && view.goal.key === 'titleFight' && !!view.nextFight && view.nextFight.big && !!stakeOf(view, 'title') && view.progress.stage === Dopa.config.career.ranking.stages[3];
-  // シード5・ウェルター級・町ジム（24歳秋、指名挑戦者。次は国内王座戦〔勝てば王者〕。T-608 でシード3から）
+  // シード5・ウェルター級・町ジム（25歳秋、指名挑戦者。次は国内王座戦〔勝てば王者〕。T-608 でシード3から）
   define('practice', 'bigfight', toPracticeAt('town', 5, 'welter', bigFightShowcase, 80, {
     expect: (view) => bigFightShowcase(view) || '次の期が王座戦（大一番）のスピンの前ではありません',
   }));
@@ -989,8 +988,8 @@
     const wins = view.goal && view.goal.steps.filter((s) => s.kind === 'wins')[0];
     return !!st && !st.koOnly && !!wins && wins.have === 2;
   };
-  // シード4・ミドル級・町ジム（20歳春、C級。その級での勝ち2つ・KO 勝ち1つ。T-608 でシード2から）
-  define('practice', 'promote-bout', toPracticeAt('town', 4, 'middle', promoteBoutShowcase, 80, {
+  // シード20・ミドル級・町ジム（20歳春、C級。その級での勝ち2つ・KO 勝ち1つ。promote と同じ選手。T-722 でシード4から）
+  define('practice', 'promote-bout', toPracticeAt('town', 20, 'middle', promoteBoutShowcase, 80, {
     expect: (view) => promoteBoutShowcase(view) || 'C級で勝ち2つの、勝てば昇格の試合の前ではありません',
   }));
   // ピンチがいちばん多い状態：次に負けると勧告のおそれ（pinch）と、勧告の年齢まであと1〜2期・勧告をあと1回断るとジムを離れる
@@ -1026,8 +1025,8 @@
     const keys = r.events.map((ev) => ev.key);
     return !!r.fight && !!r.rank && r.rank.before !== r.rank.after && r.events.length >= 3 && keys.indexOf('ranked') >= 0 && keys.indexOf('injury') >= 0 && r.top.length === Dopa.config.outlook.recapTop;
   };
-  // シード151・バンタム級・出稽古ジム（25歳春。前の期のまとめに試合・圏外→10位・ランカー入り・怪我。T-608 でシード9から）
-  define('practice', 'recap', toPracticeAt('nomad', 151, 'bantam', recapShowcase, 80, {
+  // シード751・ミドル級・出稽古ジム（19歳秋。前の期のまとめに試合・圏外→10位・ランカー入り・怪我2つ・ドパゾーン。T-722 でシード151から）
+  define('practice', 'recap', toPracticeAt('nomad', 751, 'middle', recapShowcase, 80, {
     expect: (view) => recapShowcase(view) || '前の期のまとめに、試合・順位の動き・ランカー入りと怪我を含む3つ以上の出来事がそろったスピンの前ではありません',
   }));
   // 縦にいちばん込んだスピンの前（T-513 の差し戻し2）：帯の下の行（年齢の印）・ピンチの1行・怪我の知らせ・帯の4行目・大一番の予告
@@ -1050,9 +1049,9 @@
     expect: (view, events) => maxShowcase(view, events) || 'あふれが2つある、計測が出る期のスピンの直後ではありません',
   }));
   // skill-gained：その期の終わりに必殺技を覚えた（skillGained）次の期のスピンの前で、技が3つ（名前の長い超フルスイングを含む）。
-  // シード12・フライ級・町ジム・接待（27歳秋。上り調子を覚えて、超フルスイング・超タフネス・上り調子）
+  // シード197・フライ級・町ジム・接待（28歳春。超フルスイング・超タフネス・上り調子。T-722 でシード12から）
   const skillShowcase = (view, events) => termReady(view) && events.some((ev) => ev.type === 'skillGained') && view.skills.length >= 3;
-  define('practice', 'skill-gained', toPracticeAt('town', 12, 'fly', skillShowcase, 120, {
+  define('practice', 'skill-gained', toPracticeAt('town', 197, 'fly', skillShowcase, 120, {
     mode: 'veryEasy',
     expect: (view, events) => skillShowcase(view, events) || '必殺技を覚えた期のスピンの前（技3つ）ではありません',
   }));
@@ -1065,10 +1064,10 @@
     expect: (view) => buriedNoFightShowcase(view) || '埋もれで試合なしと決まった期のスピンの前ではありません',
   }));
   // comeback：王座戦に負けたあとの再起戦のあいだ（view.goal.comeback）で、挑戦圏にいて目標が「王座挑戦の声」のスピンの前。
-  // 帯の4行目に「再起戦 あと1勝」（挑戦の声の%は出さない）。シード16・ミドル級・町ジム（24歳春、A級。次はランキング戦 4:6）
+  // 帯の4行目に「再起戦 あと1勝」（挑戦の声の%は出さない）。シード124・ミドル級・町ジム（24歳秋、A級。次はランキング戦。T-722 でシード16から）
   const comebackShowcase = (view) =>
     termReady(view) && !!view.goal && !!view.goal.comeback && view.goal.key === 'challenge' && !!view.nextFight && !!view.nextFight.card && !view.condition.noFight && !view.condition.injury;
-  define('practice', 'comeback', toPracticeAt('town', 16, 'middle', comebackShowcase, 80, {
+  define('practice', 'comeback', toPracticeAt('town', 124, 'middle', comebackShowcase, 80, {
     expect: (view) => comebackShowcase(view) || '再起戦のあいだで、目標が王座挑戦の声のスピンの前ではありません',
   }));
 
@@ -1092,55 +1091,56 @@
     until: until,
   });
 
-  // プロのふつうの試合（6回戦）に判定で勝った。ダウンのあるラウンドを含む（シード112・ミドル級。B級、4勝0敗で A級へ昇格。
-  // T-608 でシード3から：fight:rounds の出ている2行にダウンが要るので、1・2R にダウンのある試合を選んだ）
+  // プロのふつうの試合（6回戦）に判定で勝った。ダウンのあるラウンドを含む（シード488・ライト級。20歳秋、B級、3勝0敗で A級へ昇格。
+  // T-722 でシード112から：fight:rounds の出ている2行にダウンが要るので、1R にダウンのある試合を選んだ。下馬評が
+  // 「9:1 → 9割超 圧倒的に有利」の試合は、対戦カードの札が幅360・390で両側の戦力に重なるので避けた〔T-722 の報告〕）
   const fightShowcase = fightOf('b6', (started, result, events) =>
     !started.titleAtStake && result.result === 'decisionWin' && events.some((ev) => ev.type === 'fightRound' && (ev.own.down || ev.opponent.down)));
-  define('fight', null, toFight(112, 'middle', fightShowcase, 80));
+  define('fight', null, toFight(488, 'light', fightShowcase, 80));
 
   // アマの大会で「全国ベスト8」（プロテスト免除のライセンスが付く段）。相手とラウンドの行はない（シード2・ミドル級。高校、拳聖旗）
   const amateurShowcase = fightOf('amateur', (started, result) => !started.opponent && result.result === 'nationalBest8' && !!result.license);
   define('fight', 'amateur', toFight(2, 'middle', amateurShowcase, 20));
 
   // ランカーが、王座の懸からない試合で KO負けか TKO負けして、ランキングが下がった
-  // （シード91・ライト級。20歳秋、ランキング戦の9Rに KO負け、順位が3つ下がって10位。T-608 でシード26から：M6 の試合で
-  // シード26は2R の KO負けになり、ラウンドの行が2つで、幅390 の縦の空きが上限を越えた。もとの見本と同じ9R まで行く試合を選んだ）
+  // （シード69・ミドル級。24歳春、ランキング戦の9Rに KO負け、順位が3つ下がって8位。T-722 でシード91から：早い回で終わる試合は
+  // ラウンドの行が少なく、幅390 の縦の空きが上限を越えるので、もとの見本と同じ9R まで行く試合を選んだ）
   const koLossShowcase = fightOf(null, (started, result) =>
     !!started.opponent && !started.titleAtStake && (result.result === 'koLoss' || result.result === 'tkoLoss') && result.rankDelta < 0);
-  define('fight', 'ko-loss', toFight(91, 'light', koLossShowcase, 80));
+  define('fight', 'ko-loss', toFight(69, 'middle', koLossShowcase, 80));
 
-  // 国内王座戦に勝った（王座に挑む試合なので、結果を出したところで止まる。シード2・ミドル級。7RにTKO勝ち）
+  // 国内王座戦に勝った（王座に挑む試合なので、結果を出したところで止まる。シード2・ミドル級。8RにKO勝ち）
   const titleWinShowcase = fightOf(null, (started, result, events) =>
     started.kind === titleFightKinds()[0] && events.some((ev) => ev.type === 'titleWon'));
   define('fight', 'title-win', toFight(2, 'middle', titleWinShowcase, 80));
 
   // 防衛戦に12Rの判定で勝った（ラウンドの行がいちばん多い）。3度目以上の防衛で、ダウンのあるラウンドを含む
-  // （シード2・ミドル級。title-win と同じ選手の6度目の防衛。相手は「力の差がある」。T-501 の値の直しで、8度目・「強敵」から変わった）
+  // （シード84・ミドル級。30歳春、6度目の防衛。T-722 でシード2から：T-721 のあと、シード2には12Rの判定でダウンのある防衛戦がない）
   const defenseShowcase = fightOf('defense', (started, result, events) => {
     const defended = events.filter((ev) => ev.type === 'titleDefended')[0];
     return result.result === 'decisionWin' && result.rounds === started.rounds && !!defended && defended.defenses >= 3 &&
       events.some((ev) => ev.type === 'fightRound' && (ev.own.down || ev.opponent.down));
   });
-  define('fight', 'defense', toFight(2, 'middle', defenseShowcase, 200));
+  define('fight', 'defense', toFight(84, 'middle', defenseShowcase, 200));
 
   // ---- 試合 fight の演出の途中（T-402。docs/api.md 9節「演出（M4）」）----
   // 演出の途中で止めた見た目は、書き付けの draft.fx（{ stage, step }）で描く（時間で動かない。K3）。
-  // rounds：fight（既定）と同じ試合（シード112・ミドル級。6回戦の判定勝ち、1・2R にダウン）の、ラウンドの行が2行出たところ
+  // rounds：fight（既定）と同じ試合（シード488・ライト級。6回戦の判定勝ち、1R にダウン）の、ラウンドの行が2行出たところ
   // （段 rounds。決着と伸びはまだ伏せている）
-  define('fight', 'rounds', Object.assign(toFight(112, 'middle', fightShowcase, 80), { draft: { fx: { stage: 'rounds', step: 2 } } }));
+  define('fight', 'rounds', Object.assign(toFight(488, 'light', fightShowcase, 80), { draft: { fx: { stage: 'rounds', step: 2 } } }));
   // ko-win：王座の懸からないプロの試合に KO勝ちし、ランキングが上がった。決着の前のラウンドにも相手のダウンがある
-  // （シード5・ミドル級。23歳秋、ランキング戦の8Rに KO勝ち、順位が3つ上がって7位。T-608 でシード26から）。段 ko（決着の光の途中）
+  // （シード1・ミドル級。25歳春、ランキング戦の8Rに KO勝ち、順位が3つ上がって7位。T-722 でシード5から）。段 ko（決着の光の途中）
   const koWinShowcase = fightOf(null, (started, result, events) =>
     !!started.opponent && !started.titleAtStake && result.result === 'koWin' && result.rankDelta > 0 &&
     events.some((ev) => ev.type === 'fightRound' && ev.round < result.rounds && ev.opponent.down));
-  define('fight', 'ko-win', Object.assign(toFight(5, 'middle', koWinShowcase, 80), { draft: { fx: { stage: 'ko' } } }));
+  define('fight', 'ko-win', Object.assign(toFight(1, 'middle', koWinShowcase, 80), { draft: { fx: { stage: 'ko' } } }));
 
   // ---- 試合 fight の王座戦の勝利・防衛の演出の途中（T-407。docs/api.md 9節「演出（M4）」）----
-  // belt：fight:title-win と同じ試合（シード2・ミドル級。国内王座戦の7RにTKO勝ち）の、ベルトを巻く場面（段 belt）。
+  // belt：fight:title-win と同じ試合（シード2・ミドル級。国内王座戦の8RにKO勝ち）の、ベルトを巻く場面（段 belt）。
   // KO・TKO勝ちの王座戦なので、本物のプレイでは光（段 ko）のあとに出る（D-113）
   define('fight', 'belt', Object.assign(toFight(2, 'middle', titleWinShowcase, 80), { draft: { fx: { stage: 'belt' } } }));
-  // defended：fight:defense と同じ試合（シード2・ミドル級。6度目の防衛、12Rの判定勝ち）の、防衛の演出（段 defended）
-  define('fight', 'defended', Object.assign(toFight(2, 'middle', defenseShowcase, 200), { draft: { fx: { stage: 'defended' } } }));
+  // defended：fight:defense と同じ試合（シード84・ミドル級。6度目の防衛、12Rの判定勝ち）の、防衛の演出（段 defended）
+  define('fight', 'defended', Object.assign(toFight(84, 'middle', defenseShowcase, 200), { draft: { fx: { stage: 'defended' } } }));
 
   // ---- 試合 fight の懸かるもの・大一番・負けられない一戦（T-514。D-138 (b)(c)。docs/api.md 7節 E38）----
   // シードは node で探した（toFight と同じ進め方。バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）
@@ -1149,45 +1149,44 @@
     const row = Dopa.config.fight.results.filter((r) => r.key === result.result)[0];
     return row ? row.outcome : null;
   };
-  // stakes：fight:title-win と同じ試合（シード2・ミドル級。国内王座戦の7RにTKO勝ち。大一番）の、ラウンドの前の予告の段
+  // stakes：fight:title-win と同じ試合（シード2・ミドル級。国内王座戦の8RにKO勝ち。大一番）の、ラウンドの前の予告の段
   // （相手と懸かるもの「勝てば王者」を大きく出したところ。ラウンドの行・決着はまだ出ていない。帯は試合前の値）
   define('fight', 'stakes', Object.assign(toFight(2, 'middle', titleWinShowcase, 80), { draft: { fx: { stage: 'stakes' } } }));
-  // promote-win：勝てば昇格の試合（大一番）に勝って昇格した（シード2・ミドル級。20歳秋、C級の4回戦で3RにKO勝ち、B級へ。
+  // promote-win：勝てば昇格の試合（大一番）に勝って昇格した（シード20・ミドル級。20歳秋、C級の4回戦で3RにKO勝ち、B級へ。T-722 でシード2から。
   // promote〔既定〕と同じ昇格の期）
   const promoteWinShowcase = fightOf(null, (started, result, events) =>
     !!started.opponent && started.big === true && stakeKeys(started).indexOf('promote') >= 0 && outcomeOf(result) === 'win' && events.some((ev) => ev.type === 'promoted'));
-  define('fight', 'promote-win', toFight(2, 'middle', promoteWinShowcase, 80));
-  // big-loss：王座戦（大一番）に負けた（シード5・ミドル級。25歳秋、国内王座戦に12Rの判定負け。「王座ならず」。T-608 でシード3から）
+  define('fight', 'promote-win', toFight(20, 'middle', promoteWinShowcase, 80));
+  // big-loss：王座戦（大一番）に負けた（シード10・ミドル級。23歳秋、国内王座戦に12Rの判定負け。「王座ならず」。T-722 でシード5から）
   const bigLossShowcase = fightOf(null, (started, result) =>
     !!started.opponent && started.big === true && stakeKeys(started).indexOf('title') >= 0 && outcomeOf(result) === 'loss');
-  define('fight', 'big-loss', toFight(5, 'middle', bigLossShowcase, 80));
-  // pinch：負けられない一戦（懸かるものに勧告のおそれ。大一番ではない）に負けた（シード47・ライト級〔T-608 でシード10から〕。26歳秋、ランキング戦に
+  define('fight', 'big-loss', toFight(10, 'middle', bigLossShowcase, 80));
+  // pinch：負けられない一戦（懸かるものに勧告のおそれ。大一番ではない）に負けた（シード26・ライト級〔T-722 でシード47から〕。26歳春、ランキング戦に
   // 10Rの判定負け。懸かるものは「勝てば挑戦圏」と「負けると引退勧告のおそれ」の2つ。このあと勧告の知らせ）
   const pinchFightShowcase = fightOf(null, (started, result) => {
     const keys = stakeKeys(started);
     return !!started.opponent && !started.big && keys.indexOf('adviceRisk') >= 0 && keys.length >= 2 && outcomeOf(result) === 'loss';
   });
-  define('fight', 'pinch', toFight(47, 'light', pinchFightShowcase, 80));
+  define('fight', 'pinch', toFight(26, 'light', pinchFightShowcase, 80));
   // crowded-stakes：いちばん込み合う試合（M5 の回14 の差し戻し。T-514 の8）。懸かるものが2つ（「勝てば王者」と「負けると引退勧告の
-  // おそれ」）の大一番の国内王座戦で、12R まで行に出て（12R の TKO勝ち）、ダウンのある行が4つ、相手の名前が4文字、新王者の札
-  // （シード413・ミドル級。29歳秋、12R の TKO勝ち、ダウンのある行2つ、相手の名前が4文字。勝ったあとの局面は王者の選択 titleChoice。
-  // T-608 でシード17から：M6 の試合では、ダウンが2つ以上で12R まで行く王座戦の勝ちに、引退勧告に着く4文字の相手のものがなかった）。
+  // おそれ」）の大一番の国内王座戦で、12R まで行に出て（12R の TKO勝ち）、ダウンのある行が2つ、相手の名前が4文字、新王者の札
+  // （シード78・ミドル級。30歳春、王座の奪い返し。勝ったあとの局面は王者の選択 titleChoice。T-722 でシード413から）。
   // 幅320×568 で、懸かるものと相手が2行に折れ、結果の箱が大きくなる形
   const crowdedStakesShowcase = fightOf(null, (started, result, events) => {
     const keys = stakeKeys(started);
     return !!started.opponent && started.big === true && keys.indexOf('title') >= 0 && keys.indexOf('adviceRisk') >= 0 &&
       events.filter((ev) => ev.type === 'fightRound').length >= 12 && events.some((ev) => ev.type === 'titleWon');
   });
-  define('fight', 'crowded-stakes', toFight(413, 'middle', crowdedStakesShowcase, 80));
+  define('fight', 'crowded-stakes', toFight(78, 'middle', crowdedStakesShowcase, 80));
 
   // ---- 試合 fight の対戦カード・必殺技・番狂わせ・ゲージ（T-610。D-142 (5)〜(8)。docs/api.md 7節 M6-5・M6-7・E44・E45）----
   // シードは node で探した（toFight と同じ進め方。バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）
   const roundsOf = (events) => events.filter((ev) => ev.type === 'fightRound');
-  // card：fight（既定）と同じ試合（シード112・ミドル級。6回戦の判定勝ち）の、ラウンドの前の対戦カードの段（段 card。大一番でない
-  // ふつうの試合。両者の名前・スタイル・戦力・下馬評〔練習の前 7:3 → 8:2〕・攻守体の棒・解説の一言。ラウンドの行と決着はまだ）
-  define('fight', 'card', Object.assign(toFight(112, 'middle', fightShowcase, 80), { draft: { fx: { stage: 'card' } } }));
+  // card：fight（既定）と同じ試合（シード488・ライト級。6回戦の判定勝ち）の、ラウンドの前の対戦カードの段（段 card。大一番でない
+  // ふつうの試合。両者の名前・スタイル・戦力・下馬評・攻守体の棒・解説の一言。ラウンドの行と決着はまだ）
+  define('fight', 'card', Object.assign(toFight(488, 'light', fightShowcase, 80), { draft: { fx: { stage: 'card' } } }));
   // skill：自分の必殺技が出たラウンドのカットイン（段 skill）。大一番でない試合で、技がその行の起きたことの先頭に出て、
-  // その行が2行目以降・最後の2行より前（シード1・ミドル級。ランキング戦10R の判定勝ち、3R に「高速パンチ」。下馬評 5:5）
+  // その行が2行目以降・最後の2行より前（シード1・ミドル級。ランキング戦の8R に TKO勝ち）
   const skillRowOf = (events) => {
     const rows = roundsOf(events);
     for (let i = 1; i < rows.length - 1; i++) {
@@ -1199,12 +1198,12 @@
   const skillShowcaseFight = fightOf(null, (started, result, events) => !!started.opponent && !started.big && !started.titleAtStake && skillRowOf(events) > 0);
   define('fight', 'skill', Object.assign(toFight(1, 'middle', skillShowcaseFight, 80), { draft: { fx: { stage: 'skill', step: 3 } } }));
   // upset：番狂わせ（下馬評で不利のまま勝った。決着のあとの一言 fightResult.comment の key が upset）。演出のない見た目
-  // （シード44・ミドル級。10回戦の8R に KO勝ち。下馬評は練習の前 2:8 → 3:7）
+  // （シード44・ミドル級。19歳秋、6回戦の判定勝ち）
   const upsetShowcase = fightOf(null, (started, result) => !!started.opponent && !!result.comment && result.comment.key === 'upset' && outcomeOf(result) === 'win');
   define('fight', 'upset', toFight(44, 'middle', upsetShowcase, 80));
   // gauges-low：体力・スタミナが減った終盤（演出のない見た目。ゲージは最後の行の終わりの値）。大一番でない10R 以上の試合で、
   // 最後の行の終わりに自分の体力が30以下・スタミナがスタミナ切れの線（config.fight.bout.gassedBelow）未満、相手のスタミナも線未満・体力50以下
-  // （シード50・ミドル級。10回戦の判定負け。10R の終わりに 自分 24/11/0・相手 43/16/94）
+  // （シード1160・ウェルター級。22歳秋、ランキング戦の10R 判定負け。T-722 でシード50から）
   const lowShowcase = fightOf(null, (started, result, events) => {
     const rows = roundsOf(events);
     if (started.big || rows.length < 10) return false;
@@ -1212,12 +1211,12 @@
     const gassed = Dopa.config.fight.bout.gassedBelow;
     return r.own.hp <= 30 && r.own.stamina < gassed && r.opponent.stamina < gassed && r.opponent.hp <= 50;
   });
-  define('fight', 'gauges-low', toFight(50, 'middle', lowShowcase, 80));
+  define('fight', 'gauges-low', toFight(1160, 'welter', lowShowcase, 80));
 
   // ---- 知らせ（1）：プロテスト protest・昇格とランキング promote・節目のまとめ milestone（T-212）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・適性のうち軽い階級・町ジムで advance（上）で進め、狙った局面に初めて着いたところで止める
-  // （milestone:many だけは先輩を連れて出稽古ジム）。知らせの中身は view.current（待ち行列の先頭のデータ）
+  // （milestone:many だけは先輩を連れる）。知らせの中身は view.current（待ち行列の先頭のデータ）
   const toNotice = (seed, weightClass, phase, test, max) => ({
     seed: seed,
     mode: 'normal',
@@ -1226,8 +1225,8 @@
     expect: (view) => test(view.current, view),
   });
 
-  // プロテストを受けて合格（アマの実績の免除ではない）。C級（4回戦）から始まる（シード12・バンタム級。高3秋のスピンの直後）
-  const PROTEST_PASS = toNotice(12, 'bantam', 'proTest', (c) => (c.passed && !c.exempt && c.startClass === 'c') || '受けて合格ではありません', 20);
+  // プロテストを受けて合格（アマの実績の免除ではない）。C級（4回戦）から始まる（シード21・バンタム級。高3秋のスピンの直後。T-722 でシード12から）
+  const PROTEST_PASS = toNotice(21, 'bantam', 'proTest', (c) => (c.passed && !c.exempt && c.startClass === 'c') || '受けて合格ではありません', 20);
   define('protest', null, PROTEST_PASS);
   // 合格の札が出る途中（T-409。段 reveal。protest〔既定〕と同じ受けて合格）：札の前の溜め（札の言葉と項目の表はまだ伏せてある）
   define('protest', 'reveal', Object.assign({}, PROTEST_PASS, { draft: { fx: { stage: 'reveal' } } }));
@@ -1257,14 +1256,15 @@
     expect: lastProTest,
   });
 
-  // 級の昇格（C級 → B級）。fight の見本（title-win・defense）と同じ選手（シード2・ミドル級。20歳秋、3勝0敗 うち2KO）
-  const PROMOTE_CLASS = toNotice(2, 'middle', 'promote', (c) => (c.kind === 'class' && c.from === 'c' && c.to === 'b') || 'C級からB級への昇格ではありません', 40);
+  // 級の昇格（C級 → B級）。fight:promote-win と同じ期（シード20・ミドル級。20歳秋、3勝0敗 うち2KO。T-722 でシード2から：T-721 のあと、
+  // シード2は全国ベスト8の免除で A級から始まり、C級を通らない）
+  const PROMOTE_CLASS = toNotice(20, 'middle', 'promote', (c) => (c.kind === 'class' && c.from === 'c' && c.to === 'b') || 'C級からB級への昇格ではありません', 40);
   define('promote', null, PROMOTE_CLASS);
   // 昇格の札が上がる途中（T-409。段 rise。promote〔既定〕と同じ C級 → B級）
   define('promote', 'rise', Object.assign({}, PROMOTE_CLASS, { draft: { fx: { stage: 'rise' } } }));
-  // 国内ランカー入り（10位から。同じ選手の21歳秋）
+  // 国内ランカー入り（10位から。fight:title-win と同じ選手〔シード2・ミドル級〕の20歳春）
   define('promote', 'ranked', toNotice(2, 'middle', 'promote', (c) => (c.kind === 'ranked' && c.rankPos === Dopa.config.career.ranking.entryPosition) || 'ランカー入りではありません', 60));
-  // 国内王座への挑戦の声（同じ選手の26歳秋、ランキング1位。次の期の国内王座戦は fight:title-win）
+  // 国内王座への挑戦の声（同じ選手の22歳春、ランキング1位。次の期の国内王座戦は fight:title-win）
   define('promote', 'challenge', toNotice(2, 'middle', 'promote', (c) => (c.kind === 'challenge' && c.title === Dopa.config.career.titles[0].key) || '国内王座への挑戦の声ではありません', 80));
 
   // 節目のまとめで1件だけ：プロテスト合格のときの成長型の判明（克服・開眼・継承はない。同じ選手の19歳春、早熟）
@@ -1272,19 +1272,24 @@
   define('milestone', null, toNotice(2, 'middle', 'milestone', (c) =>
     (c.at === 'proTestPass' && !!c.growthType && milestoneCount(c) === 1) || 'プロテスト合格の成長型の判明だけではありません', 30));
   // 3件以上（いちばん多い見本）：先輩を3人連れた選手（seniors:three と同じ保存5人の、1・2・3人目）が出稽古ジムに入り、
-  // プロテスト合格の節目で、克服・開眼・継承（2人から）・成長型の判明の5件がそろった（シード142・ライト級）
+  // プロテスト合格の節目で、克服・開眼・継承（2人から）・成長型の判明の5件がそろった（シード12749・ミドル級。20歳春。T-722 で
+  // シード142・ライト級から：克服・開眼・継承がそろう節目はまれなので、そろわない節目は「次へ」で送る。4件だと幅430で縦の空きが上限を越える）
   const MILESTONE_MANY = {
-    seed: 142,
+    seed: 12749,
     mode: 'normal',
     saved: () => seniorRecords(5),
     steps: [
       { type: 'createBoxer', style: 'fighter' },
       { type: 'next' },
-      { type: 'chooseWeightClass', weightClass: 'light' },
+      { type: 'chooseWeightClass', weightClass: 'middle' },
       // 先輩の id は保存した選手（seniorRecords）の id。先輩選択のカードの並び（view.choices）から取る
       { repeat: (view) => ({ type: 'chooseSeniors', ids: [0, 1, 2].map((i) => view.choices[i].id) }), until: (view) => view.phase !== 'seniors', max: 1 },
       { type: 'chooseGym', gym: 'nomad' },
-      { repeat: advance, until: (view) => view.phase === 'milestone', max: 30 },
+      {
+        repeat: advance,
+        until: (view) => view.phase === 'milestone' && view.current.overcome.length > 0 && view.current.gained.length > 0 && view.current.inherited.length > 0,
+        max: 60,
+      },
     ],
     until: { phase: 'milestone' },
     expect: (view) => {
@@ -1304,12 +1309,12 @@
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。
   // どの見本も、ファイター・先輩なし・町ジムで advance（上。移籍の話は断る）で進め、狙った状態に初めて着いたところで止める。
 
-  // 重い怪我（mid）の知らせ。プロのランカーで、次の期は試合がない（シード10・ミドル級。24歳秋、A級、ランキング10位。T-608 でシード2から）
-  define('injury', null, toNotice(10, 'middle', 'injury', (c, view) =>
+  // 重い怪我（mid）の知らせ。プロのランカーで、次の期は試合がない（シード30・ミドル級。24歳春、A級、ランキング10位。T-722 でシード10から）
+  define('injury', null, toNotice(30, 'middle', 'injury', (c, view) =>
     (c.severity === 'mid' && view.career.classKey !== 'highschool' && view.career.ranked && !view.career.title && view.condition.noFight === 'injury') ||
     'プロのランカーの重い怪我（次の期は試合なし）ではありません', 40));
 
-  // ドクターストップ（severe）。KO負けの試合のあとに出た（シード2127・ミニマム級。22歳春、A級。国内王座戦の9R に KO負け。T-608 でシード23から）。
+  // ドクターストップ（severe）。KO負けの試合のあとに出た（シード594・ミニマム級。22歳秋、A級。10回戦の8R に KO負け。T-722 でシード2127から）。
   // ドクターストップは局面 injury に入らずに引退する（局面は result）。画面は spin のイベント（injury の effect が retire）から
   // injury の画面を描く（進行では、試合の画面のあとに Dopa.ui.game.doctorStop を見て寄り道する）。止める条件は局面ではなくイベント
   const doctorStopOf = (events) => (events || []).filter((ev) => ev.type === 'injury' && ev.effect === 'retire')[0] || null;
@@ -1319,7 +1324,7 @@
     return view.phase === 'result' && view.ending === 'doctorStop' && !!hurt && hurt.at === 'fight' && !!result && result.result === 'koLoss';
   };
   const INJURY_STOP = {
-    seed: 2127,
+    seed: 594,
     mode: 'normal',
     steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: (view, events) => view.phase === 'result' || stopShowcase(view, events), max: 60 }]),
     until: stopShowcase,
@@ -1331,18 +1336,19 @@
   define('injury', 'stop-fade', Object.assign({}, INJURY_STOP, { draft: { fx: { stage: 'doctorStop' } } }));
 
   // 練習中の重い怪我（T-225。導入の文が試合のあとと違う）。ランキング10位で、下がれないので順位は動かない（view.current.rankDelta が0。
-  // ランキングの行が出ない形。D-069 (2)）。次の期は試合がない（シード233・ライト級。21歳秋、A級。T-608 でシード16から。動いたあとの順位〔rankAfter〕がいまの順位の10位と同じ期を選んだ）
-  define('injury', 'training', toNotice(233, 'light', 'injury', (c, view) =>
+  // ランキングの行が出ない形。D-069 (2)）。次の期は試合がない（シード706・ライト級。23歳秋、A級。T-722 でシード233から。動いたあとの順位〔rankAfter〕がいまの順位の10位と同じ期を選んだ）
+  define('injury', 'training', toNotice(706, 'light', 'injury', (c, view) =>
     (c.severity === 'mid' && c.at === 'training' && c.rankDelta === 0 && view.career.classKey !== 'highschool' && view.career.ranked && !view.career.title &&
       view.condition.noFight === 'injury') ||
     '練習中の重い怪我（10位で順位が動かない）ではありません', 40));
 
-  // 移籍の話（プロ転向のとき）。誘ってきたのは序列のある金満ジム（シード1・ライト級。19歳春）
-  define('transfer', null, toNotice(1, 'light', 'transfer', (c) =>
+  // 移籍の話（プロ転向のとき）。町ジムから、誘ってきたのは序列のある金満ジム（シード292・ライト級。19歳春。T-722 でシード1から：
+  // T-730〔D-200〕で、いまより練習が伸びるジムからだけ話が来る。金満ジムの話は、エースの見込みが高い選手にだけ来る）
+  define('transfer', null, toNotice(292, 'light', 'transfer', (c) =>
     (c.at === 'proDebut' && c.gym === 'rich') || 'プロ転向のときの金満ジムからの移籍の話ではありません', 20));
   // 根性ジムからの移籍の話（A級への昇格のとき。T-520）。練習の★の代わりに言葉（config.gyms の trainingNote「回復力次第」）が入り、
-  // ★4項目の欄がいちばん広くなる形（シード22・ライト級。19歳。いまのジムは町ジム）
-  define('transfer', 'spirit', toNotice(22, 'light', 'transfer', (c) =>
+  // ★4項目の欄がいちばん広くなる形（シード10・ライト級。19歳秋。いまのジムは町ジム。T-722 でシード22から）
+  define('transfer', 'spirit', toNotice(10, 'light', 'transfer', (c) =>
     (c.at === 'classA' && c.gym === 'spirit') || 'A級への昇格のときの根性ジムからの移籍の話ではありません', 20));
 
   // ---- 王座を獲ったあとの選択 titlechoice・引退勧告 advice（T-214）----
@@ -1363,13 +1369,13 @@
       extra || {}
     );
   const choiceKeys = (view) => view.choices.map((c) => c.key).join(',');
-  // 国内王者で、勇退の条件も満たす（選択肢4つ。最多）。fight:title-win・defense と同じ選手（シード2・ミドル級・町ジム）の28歳秋、
-  // 通算の防衛3回。次の防衛戦は「力の差がある」、上の王座（環太平洋）戦の目安は低い
+  // 国内王者で、勇退の条件も満たす（選択肢4つ。最多）。fight:title-win・defense と同じ選手（シード2・ミドル級・町ジム）の24歳春、
+  // 通算の防衛3回
   const titleChoiceFour = (view) =>
     (view.phase === 'titleChoice' && view.career.title === Dopa.config.career.titles[0].key && choiceKeys(view) === 'defend,moveUp,changeClass,retire') ||
     '国内王者で選択肢が4つ（防衛・返上して上へ・階級を変える・勇退）ではありません';
   define('titlechoice', null, toStop(2, 'middle', 'town', titleChoiceFour, 200));
-  // 勇退の条件を満たさない王者（選択肢3つ。勇退がない）。同じ選手が国内王座を獲った期（27歳春、防衛0回）
+  // 勇退の条件を満たさない王者（選択肢3つ。勇退がない）。同じ選手が国内王座を獲った期（22歳秋、防衛0回）
   const titleChoiceThree = (view) =>
     (view.phase === 'titleChoice' && view.career.title === Dopa.config.career.titles[0].key && choiceKeys(view) === 'defend,moveUp,changeClass') ||
     '国内王者で選択肢が3つ（勇退がない）ではありません';
@@ -1379,18 +1385,18 @@
 
   // 引退勧告の見本は、トレーナーのせりふの言い方が分かれるように、ジムの種類を見本ごとに変えた（町・根性・金満・科学）
   const adviceOf = (test, why) => (view) => (view.phase === 'advice' && test(view.current)) || why;
-  // 1回目の勧告（断った回数0、言い切らない）。シード26・ミドル級・町ジムの26歳秋（T-608 でシード3から）。理由は年齢と王座
+  // 1回目の勧告（断った回数0、言い切らない）。シード4・ミドル級・町ジムの26歳秋（T-722 でシード26から）。理由は年齢と王座
   const adviceFirst = adviceOf((c) => !c.champion && c.refusals === 0 && !c.hopeless && !c.leavesIfRefused, '1回目の勧告（言い切らない）ではありません');
-  define('advice', null, toStop(26, 'middle', 'town', adviceFirst, 200));
+  define('advice', null, toStop(4, 'middle', 'town', adviceFirst, 200));
   // 2回断ったあとの勧告（次に断るとジムを離れて引退）。理由が2つ（いちばん文字が多い）で、言い切らない（シード77・バンタム級・根性ジム。27歳）
   const adviceLast = adviceOf(
     (c) => !c.champion && c.refusals === Dopa.config.career.advice.maxRefusals - 1 && c.leavesIfRefused && !c.hopeless && c.reasons.length >= 2,
     '2回断ったあとの勧告（理由2つ、言い切らない）ではありません'
   );
   define('advice', 'last', toStop(77, 'bantam', 'spirit', adviceLast, 200));
-  // 見込みが2期続けて低い（「もう挑戦の声はかからない」と言い切る）1回目の勧告（シード5・ミドル級・金満ジム。26歳）
+  // 見込みが2期続けて低い（「もう挑戦の声はかからない」と言い切る）1回目の勧告（シード30・ミドル級・金満ジム。26歳秋。T-722 でシード5から）
   const adviceHopeless = adviceOf((c) => !c.champion && c.hopeless && c.refusals === 0, '言い切る1回目の勧告ではありません');
-  define('advice', 'hopeless', toStop(5, 'middle', 'rich', adviceHopeless, 200));
+  define('advice', 'hopeless', toStop(30, 'middle', 'rich', adviceHopeless, 200));
   // 30歳を過ぎた王者への勧告（受ければ勇退。断ってもジムを離れない）。国内王者で通算の防衛6回（シード25・ミドル級・科学ジム。30歳秋。T-608 でシード16から）。
   // T-505 でシード1から探し直した：T-501 の値の直しで、シード1は王座に届かないまま27歳でジムを離れるようになった
   const adviceChampion = adviceOf((c) => !!c.champion && !c.leavesIfRefused && !c.hopeless, '王者への勧告ではありません');
@@ -1417,7 +1423,7 @@
   });
   const champion = (key) => Dopa.config.career.titles.some((t) => t.key === key);
 
-  // 勇退：titlechoice と同じ選手（シード2・ミドル級・町ジム。28歳秋の国内王者、通算の防衛3回）が「勇退する」を選んだ
+  // 勇退：titlechoice と同じ選手（シード2・ミドル級・町ジム。24歳春の国内王者、通算の防衛3回）が「勇退する」を選んだ
   const honorShowcase = endedAs('honorable', (r, view, events) => {
     const ev = retiredOf(events);
     if (!ev || ev.ending !== 'honorable') return '最後の操作のイベントに勇退の retired がありません';
@@ -1431,16 +1437,16 @@
   // 結果カードの既定：honor と同じ状態（王座経験者が勇退した。称号は勇退・国内王者など。二つ名あり）
   const resultDefault = toEnd(2, 'middle', 'town', titleChoiceFour, 200, { type: 'titleAction', choice: 'retire' }, honorShowcase);
   define('result', null, resultDefault);
-  // 王座に届かず、引退勧告を受けた（advice:hopeless と同じ選手。シード5・ミドル級・金満ジム。26歳、最高位は国内ランカー、防衛0回）
+  // 王座に届かず、引退勧告を受けた（advice:hopeless と同じ選手。シード30・ミドル級・金満ジム。26歳秋、最高位は国内ランカー、防衛0回）
   define(
     'result',
     'plain',
-    toEnd(5, 'middle', 'rich', adviceHopeless, 200, { type: 'answer', yes: true }, endedAs('advised', (r) =>
+    toEnd(30, 'middle', 'rich', adviceHopeless, 200, { type: 'answer', yes: true }, endedAs('advised', (r) =>
       (!champion(r.bestTitle) && r.defenses === 0 && r.saved && !r.fights.some((f) => f.titleAtStake)) || '王座に届かない（王座戦も防衛もない）勧告の引退ではありません'))
   );
-  // ドクターストップ（injury:stop と同じ状態。シード2127・ミニマム級・町ジム。22歳春、KO負けの試合のあと）。称号「無念」、名鑑に残らない
+  // ドクターストップ（injury:stop と同じ状態。シード594・ミニマム級・町ジム。22歳秋、KO負けの試合のあと）。称号「無念」、名鑑に残らない
   define('result', 'stop', {
-    seed: 2127,
+    seed: 594,
     mode: 'normal',
     steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: advance, until: (view, events) => view.phase === 'result' || stopShowcase(view, events), max: 60 }]),
     until: stopShowcase,
@@ -1504,10 +1510,10 @@
     }),
   });
 
-  // 必殺技を3つ持った選手（T-613）：シード333・ファイター・ミニマム級・町ジムの通常。勇退できるときに勇退（retirePolicy の retire）。
+  // 必殺技を3つ持った選手（T-613）：シード105・ファイター・ミニマム級・町ジムの通常（T-722 でシード333から）。勇退できるときに勇退（retirePolicy の retire）。
   // 攻撃・守り・メンタルが1つずつで、「超」の付く技（超フルスイング）がある
   define('result', 'skills', {
-    seed: 333,
+    seed: 105,
     mode: 'normal',
     steps: toGym('minimum').concat([{ type: 'chooseGym', gym: 'town' }, { repeat: retirePolicy('retire'), until: (view) => view.phase === 'result', max: 400 }]),
     until: { phase: 'result' },
