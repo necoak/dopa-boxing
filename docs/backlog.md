@@ -4454,6 +4454,7 @@ D-195 (1)(2)。形と始めの値は `docs/api.md` 7節の **E53・E54・E55**�
 - **宿題（dev-ui）**：名鑑の必殺技3つの札が、合計17文字の組で幅344・360 のカードからはみ出す／試合の行「相手ダウン ★超フルスイング」が 360×800 で6px はみ出す／序列の発表の「エースは、級が上がるまで外れない」を「一度取れば外れない」に（`src/ui/screen-gymrank.js`。D-184 (5)・D-200）
 - **宿題（e2e。T-707・T-726）**：`flow.e2e.mjs` の `flow gym confirm`・`GYM_CHOICES` と `phrases.e2e.mjs` の `town-confirm` は古い期待のまま。`targets.json` に `practice:retake` がない
 - **宿題（Chrome のある所で）**：skip の54件、shot の全部、`rush` の754ms の揺れ
+- **宿題（PO）**：`.claude/agents/`（pmo・qa・dev-engine）の「I1〜I23」を「I1〜I25」に。企画書16節・`docs/dev-plan.md`・`tests/static/guards.test.js` は直した
 - 所見：金満ジムからの移籍の誘いは話の約0.2%で、ほぼ来ない。見本 `transfer` の既定（町→金満）は実際にはまず見ない組
 
 **次の回13h（dev-ui）に渡すこと**
