@@ -24,7 +24,7 @@
     const mode = config.modes.find((m) => m.key === st.mode);
     const rolled = Dopa.boxer.rollCeilings(seed, { mode, style, growthType, genius, abilities: st.abilities });
     for (const key of config.abilityKeys) {
-      if (Dopa.boxer.potentialOf(state, key)) continue;
+      if (!st.boxer.ceilings || Dopa.boxer.potentialOf(state, key)) continue; // 天井のない前の形の state は、そのまま（上限は abilityCap）
       // 「まだ分からない」こと自体は見えているので、残りが分かる境より大きい天井にする
       const floor = Math.ceil(st.abilities[key] + config.ceilings.reveal.within);
       st.boxer.ceilings[key] = Math.min(config.abilityCap, Math.max(rolled[key], floor));
@@ -65,12 +65,11 @@
 
   // おすすめと理由。良し悪しの行（better）と、点の差（移る − 残る）から
   function adviceOf(f, rows, score) {
-    const key = score >= f.adviceAt ? 'offer' : score <= -f.adviceAt ? 'now' : 'same';
-    const says = (list) => list.sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).map((r) => r.say);
-    const order = (side) => says(rows.filter((r) => r.better === side));
-    let [plus, minus] = key === 'now' ? [order('now'), order('offer')] : [order('offer'), order('now')];
-    // どの行も境に届かず、点を足し合わせて決まったとき：いちばん効いた行を理由にする
-    if (key !== 'same' && !plus.length) plus = says(rows.filter((r) => r.score * score > 0)).slice(0, 1);
+    const order = (side) => rows.filter((r) => r.better === side).sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).map((r) => r.say);
+    let key = score >= f.adviceAt ? 'offer' : score <= -f.adviceAt ? 'now' : 'same';
+    // 小さな差の足し合わせだけで境を越え、画面に見える違いで良い行が1つもないときは、勧めない（理由を言えない）
+    if (key !== 'same' && !order(key).length) key = 'same';
+    const [plus, minus] = key === 'now' ? [order('now'), order('offer')] : [order('offer'), order('now')];
     const main = plus.slice(0, f.reasonMax);
     const parts = main.length ? [main.join(f.join)].concat(minus.slice(0, 1)) : minus.slice(0, 1);
     const reason = parts.length ? f.reasonLead[key] + parts.join(f.but) : f.even;

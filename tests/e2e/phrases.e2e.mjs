@@ -105,7 +105,8 @@ const BUNDLE_C_CHOOSE = [
 const BUNDLE_C_NOTICE = [
   { screen: 'milestone', preset: 'many', text: '.ms-note' },
   { screen: 'milestone', preset: 'inherit', text: '.ms-note' },
-  ...[null, 'spirit'].map((preset) => ({ screen: 'transfer', preset, text: '.tr-note, .tr-confirm-note', plain: '.tr-reason', confirm: { note: '.tr-confirm-note', text: /^もう一度押すと、.+に移る$/ } })),
+  // T-729（D-201）で作り直した形：おすすめの理由・見込みのことわり・注意の文が行を詰める形。話が来たわけ（.tr-reason）は短い1行で、箱に分けない
+  ...[null, 'spirit', 'stay', 'rich'].map((preset) => ({ screen: 'transfer', preset, text: '.tr-advice-reason, .tr-note, .tr-confirm-note', confirm: { note: '.tr-confirm-note', text: /^もう一度押すと、.+に移る$/ } })),
   ...[null, 'three', 'confirm'].map((preset) => ({ screen: 'titlechoice', preset, text: '.tc-note', confirm: { note: '.tc-note', text: /^もう一度押すと、.+/ } })),
   ...[null, 'last', 'hopeless', 'champion'].map((preset) => ({ screen: 'advice', preset, text: '.ad-note', plain: preset === 'hopeless' ? '.ad-hopeless, .ad-reason-text' : '.ad-reason-text', confirm: { note: '.ad-note', text: /^もう一度押すと、引退する/ } })),
   { screen: 'honor', preset: null, plain: '.hn-farewell' },

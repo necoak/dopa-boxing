@@ -24,12 +24,12 @@
 // 主ボタンだけを押し続けても「あきらめる」は押されない。T-213：ドクターストップは、試合のあと（fight）か試合のない期の止まったリールのあとに
 // 怪我の知らせ injury（stop の形）を挟み、「次へ」で結果カードへ。重い怪我は injury（notice の形）で「次へ」→ 次の期の practice、
 // 軽い怪我では injury を出さない、injury と transfer は自分では進まない、部位の言い方（決まった語 INJURY_WORDS と、まだあれば config.injury.labels・イベントの note）を出さない、
-// transfer の「断って残る」（主ボタン）→ 次の画面でジムはそのまま、「移籍する」（上の段）は2回押しで移る、主ボタンだけでは「移籍する」を押さない。
+// transfer の「いまのジムに残る」（主ボタン）→ 次の画面でジムはそのまま、「移籍する」（上の段）は2回押しで移る、主ボタンだけでは「移籍する」を押さない。
 // T-225：重い怪我の知らせの導入の文は怪我をした時（view.current.at・ドクターストップはイベントの at）で出し分け、ランキングの行は
 // view.current.rankDelta が0でないときだけ（動いたあとの順位は出さない）。3回目のプロテスト不合格は、引退の知らせと「次へ」だけで、
 // 「次へ」で結果カード（本物の起動でも、もう一度受けるを2回続けて3回目に落ちると着く）。protest・injury の主ボタンと「あきらめる」は、
 // 1回押したら画面が替わるまで、もう一度押しても操作をかけない（rejected のときは止めを外す）。
-// T-226：transfer の「断って残る」と「移籍する」（2回目）も、1回押したら画面が替わるまで操作をかけない（rejected のときは止めを外す）。
+// T-226：transfer の「いまのジムに残る」と「移籍する」（2回目）も、1回押したら画面が替わるまで操作をかけない（rejected のときは止めを外す）。
 // 試合の相手の呼び方・アマのライセンスの言い方・結果の色は config から出る（fight:defense は「指名挑戦者」、fight:amateur は「プロテスト免除」）。
 // 節目のまとめの時期の名前と並びは config.growthStages で、折れるなら区切りの所（「ランカー／以降」）だけ。
 // T-214：王座を獲ったあとの選択 titlechoice の「防衛戦に出る」（主ボタン）→ 次の期の practice（次の期は防衛戦）、「返上して上の王座へ」は
@@ -64,10 +64,10 @@ import { PAGE, SHORT_SCREENS, SHORT_VIEWPORT, guard, waitReady } from './support
 // gym の主ボタンのジムに序列があれば（view.choices の aceChance が null でない）、gym のあとに gymrank を通る（T-207）。
 // 1期目からは練習（practice。T-208）を通り、そのあとは practice と、試合（fight。T-211。試合のある期だけ）と、序列の発表のし直し（gymrank）と、
 // T-212 の知らせ（プロテスト protest・昇格とランキング promote・節目のまとめ milestone）と、昇格のあとの階級の変更（classchange。主ボタンは「変えない」）と、
-// T-213 の怪我の知らせ（injury）・移籍の話（transfer。主ボタンは「断って残る」）だけを通る。
+// T-213 の怪我の知らせ（injury）・移籍の話（transfer。主ボタンは「いまのジムに残る」）だけを通る。
 // どのシードも高校の6期のあとプロテスト（protest）を通る。
 // 着く「準備中」の局面（phase）はシードごとに違う（T-212 の回33 で4つの環境とも同じ着き先を確かめた：引退勧告 advice、
-// 王座を獲ったあとの選択 titleChoice、移籍の話 transfer。T-213 の回35 で transfer に画面ができ、シード42 は「断って残る」で先へ進んで
+// 王座を獲ったあとの選択 titleChoice、移籍の話 transfer。T-213 の回35 で transfer に画面ができ、シード42 は「いまのジムに残る」で先へ進んで
 // titleChoice に着く。T-214 で titlechoice・advice に画面ができ、主ボタン〔防衛戦に出る・断って続ける〕で先へ進むので、どのシードも
 // 結果カード result に着く〔T-215 から本物の画面。それまでは「準備中」〕。引退の形 ending もシードごとに決まる：3回目の勧告を断ってジムを離れた gymLeft か、
 // 年齢上限 ageLimit。T-214 の回43 で4つの環境とも同じ着き先を確かめた。勇退ではないので honor は通らない）
@@ -465,7 +465,7 @@ for (const seed of SEEDS) {
     expect.soft({ armed: r.giveUps.armed, primary: r.giveUps.primary }, `主ボタンだけを押したときの「あきらめる」（出ていた回数 ${r.giveUps.seen}）`).toEqual({ armed: 0, primary: 0 });
     // T-210：主ボタンだけでは伸びの内訳を開かない（「伸び×」は押せるボタンとして何度も出るが、主ボタンにならず、開かない）
     expect.soft({ open: r.details.open, primary: r.details.primary }, '主ボタンだけを押したときの伸びの内訳').toEqual({ open: 0, primary: 0 });
-    // T-213：主ボタンだけでは「移籍する」（2回押し）を押さない（移籍の話では「断って残る」が主ボタン）。怪我の知らせの出方は injuryRule
+    // T-213：主ボタンだけでは「移籍する」（2回押し）を押さない（移籍の話では「いまのジムに残る」が主ボタン）。怪我の知らせの出方は injuryRule
     expect.soft({ armed: r.transfers.armed, primary: r.transfers.primary }, `主ボタンだけを押したときの「移籍する」（出ていた回数 ${r.transfers.seen}）`).toEqual({ armed: 0, primary: 0 });
     expect.soft(injuryRule(r), `${where}：怪我の知らせの出方`).toEqual([]);
     expect.soft(injuryTextRule(r), `${where}：怪我の知らせの導入の文とランキングの行（T-225）`).toEqual([]);
@@ -3724,7 +3724,6 @@ const readTransfer = (browser) => browser.evaluate(() => {
   const cur = globalThis.Dopa.ui.game.current();
   const view = cur ? cur.view : null;
   const c = view && view.phase === 'transfer' && view.current ? view.current : null;
-  const def = c ? cfg.gyms.find((g) => g.key === c.gym) : null;
   const attr = (sel, name) => { const n = app.querySelector(sel); return n ? n.getAttribute(name) : null; };
   const text = (sel) => { const n = app.querySelector(sel); return n ? n.textContent : null; };
   const prim = Array.from(app.querySelectorAll('[data-primary]'));
@@ -3733,7 +3732,10 @@ const readTransfer = (browser) => browser.evaluate(() => {
   const tb = app.querySelector('[data-action="transfer"]');
   const tr = tb ? tb.getBoundingClientRect() : null;
   const note = app.querySelector('[data-confirm-note]');
-  const wantStars = def ? cfg.gymStars.map((x) => x.key).filter((k) => def.stars && k in def.stars) : [];
+  // T-729（D-201）：左がいまのジム、右が誘ってきたジム。欄ごとに [左右, 種類のキー, 種類の名前, 名前, ひとこと]
+  const heads = Array.from(app.querySelectorAll('[data-gym]')).map((n) => [n.getAttribute('data-side'), n.getAttribute('data-gym'), ...['[data-kind]', '[data-gym-name]', '[data-trait]'].map((q) => n.querySelector(q).textContent)]);
+  const changes = (side) => Array.from(app.querySelectorAll(`[data-changes="${side}"] [data-change]`)).map((n) => [n.getAttribute('data-change'), n.textContent]);
+  const compare = (side) => c.compare.filter((r) => r.better === side).map((r) => [r.key, r.label + r.offer]);
   return {
     screen: app.getAttribute('data-screen'),
     unknown: app.getAttribute('data-screen-unknown'),
@@ -3747,30 +3749,22 @@ const readTransfer = (browser) => browser.evaluate(() => {
     wantRate: cfg.gymTransfer.trainingRate,
     current: c ? { at: c.at, gym: c.gym, name: c.name, label: c.label } : null,
     shown: {
-      currentGym: attr('[data-current-gym]', 'data-current-gym'),
       reason: attr('[data-reason]', 'data-reason'),
-      offer: attr('[data-offer]', 'data-offer'),
-      name: text('[data-gym-name]'),
-      kind: text('[data-kind]'),
-      note: text('[data-note]'),
-      stars: Array.from(app.querySelectorAll('[data-star]')).map((n) => n.getAttribute('data-star')),
-      counts: Array.from(app.querySelectorAll('[data-star]')).map((n) => { const v = n.querySelector('[data-star-count]'); return v ? v.getAttribute('data-star-count') : n.querySelector('[data-star-word]') ? 'word' : '?'; }),
-      trainingRate: attr('[data-training-rate]', 'data-training-rate'),
-      rankReset: attr('[data-rank-reset]', 'data-rank-reset'),
-      refuse: !!app.querySelector('[data-refuse-note]'),
+      class: text('[data-state] [data-class]'),
+      record: text('[data-state] [data-record]'),
+      abilities: Array.from(app.querySelectorAll('[data-state] [data-ability]')).map((n) => [n.getAttribute('data-ability'), n.querySelector('[data-value]').textContent, n.querySelector('[data-rank]').textContent]),
+      heads,
+      offerChanges: changes('offer'),
+      nowChanges: changes('now'),
     },
     want: c ? {
-      currentGym: view.gym ? view.gym.key : null,
       reason: c.at,
-      offer: c.gym,
-      name: c.name,
-      kind: c.label,
-      note: def ? def.note : null,
-      stars: wantStars,
-      counts: wantStars.map((k) => (def.stars[k] === null ? 'word' : String(def.stars[k]))),
-      trainingRate: String(cfg.gymTransfer.trainingRate),
-      rankReset: def && def.hasRank ? 'yes' : 'no',
-      refuse: true,
+      class: view.career.classLabel,
+      record: globalThis.Dopa.ui.seniorCard.recordText(view.career.record),
+      abilities: [['total', String(view.total), view.totalRank], ...view.abilities.map((a) => [a.key, String(a.value), a.rank])],
+      heads: [['now', c.now.gym, c.now.label, c.now.name, c.now.trait], ['offer', c.gym, c.label, c.name, c.trait]],
+      offerChanges: compare('offer'),
+      nowChanges: compare('now'),
     } : null,
     primary: prim.length === 1 ? prim[0].getAttribute('data-action') : `${prim.length}個`,
     primaryLast: below === 0,
@@ -3783,16 +3777,64 @@ const readTransfer = (browser) => browser.evaluate(() => {
   };
 });
 
-// 見本 transfer（プロ転向のとき、金満ジムの誘い）を開いたところ（完了条件3）：中身は view.current と config の値。
-// 主ボタンは「断って残る」（data-action="stay"）でいちばん下。「移籍する」は2回押し（data-confirm）で、構えておらず、主ボタンではなく、上の段
+// 移籍の話の動きのテストが開く見本：transfer:rich（プロ転向のとき、金満ジムの誘い）。T-729 で既定の見本が根性ジム（序列なし）に
+// 替わったので、移ったあとに序列の発表（gymrank）を通るこの見本に替えた（前の既定の見本と同じシード）
+const TRANSFER_OPEN = `${PAGE}?screen=transfer&preset=rich`;
+
+// 見込み（E60）が出そろうまで待つ。途中は進み具合の字が変わり続けるので、「押しても画面が変わらない」「待っても変わらない」の確かめが
+// 効かない。返すのは、画面に出たおすすめ・行・札と、Dopa.engine.forecast から作った「こうなるはず」
+async function readForecast(browser, where, { timeoutMs = 30_000 } = {}) {
+  const until = Date.now() + timeoutMs;
+  const key = () => browser.evaluate(() => { const n = document.querySelector('#app [data-advice]'); return n ? n.getAttribute('data-advice') : null; });
+  let now = await key();
+  while (now === 'running' && Date.now() < until) {
+    await pause(50);
+    now = await key();
+  }
+  expect(['offer', 'now', 'same'].includes(now), `${where}：見込みが ${timeoutMs / 1000} 秒で出そろわない（data-advice=${now}）`).toBe(true);
+  return browser.evaluate(() => {
+    const app = document.getElementById('app');
+    const D = globalThis.Dopa;
+    const job = D.engine.forecast(D.ui.game.current().state);
+    job.run(job.total);
+    const f = job.view();
+    const text = (sel) => { const n = app.querySelector(sel); return n ? n.textContent : null; };
+    const side = (r, k) => (r.better === k ? '▲' : '') + r[k].text;
+    return {
+      shown: {
+        advice: app.querySelector('[data-advice]').getAttribute('data-advice'),
+        label: text('[data-advice-label]'),
+        reason: text('[data-advice-reason]'),
+        note: text('[data-forecast-note]'),
+        rows: Array.from(app.querySelectorAll('[data-forecast] [data-row]')).map((n) => [n.getAttribute('data-row'), n.getAttribute('data-better'), ...['now', 'offer'].map((k) => n.querySelector(`[data-side="${k}"]`).textContent)]),
+        advised: Array.from(app.querySelectorAll('[data-advised]')).map((n) => n.getAttribute('data-action')),
+        tags: app.querySelectorAll('[data-advised-tag]').length,
+      },
+      want: {
+        advice: f.advice.key,
+        label: f.advice.label,
+        reason: f.advice.reason,
+        note: f.note,
+        rows: f.rows.map((r) => [r.key, r.better, side(r, 'now'), side(r, 'offer')]),
+        advised: { offer: ['transfer'], now: ['stay'], same: [] }[f.advice.key],
+        tags: f.advice.key === 'same' ? 0 : 1,
+      },
+    };
+  });
+}
+
+// 見本 transfer:rich を開き、見込みが出そろったところ（完了条件3・4〜7）：中身は view・config・Dopa.engine.forecast の値。
+// 主ボタンは「いまのジムに残る」（data-action="stay"）でいちばん下。「移籍する」は2回押し（data-confirm）で、構えておらず、主ボタンではなく、上の段
 async function openTransfer(app, browser, name) {
-  await app.open(`${PAGE}?screen=transfer`);
+  await app.open(TRANSFER_OPEN);
   await waitReady(browser);
+  const f = await readForecast(browser, name);
+  expect.soft(f.shown, `${name}：見込みとおすすめ（Dopa.engine.forecast のまま。E60）`).toEqual(f.want);
   const t = await readTransfer(browser);
   expect.soft({ screen: t.screen, phase: t.phase, primary: t.primary, last: t.primaryLast, move: t.move, noteArmed: t.note && t.note.armed }, `${name}：開いた transfer`).toEqual({
     screen: 'transfer', phase: 'transfer', primary: 'stay', last: true, move: { confirm: true, armed: false, primary: false, above: true }, noteArmed: false,
   });
-  expect.soft(t.shown, `${name}：移籍の話の中身（view.current と config）`).toEqual(t.want);
+  expect.soft(t.shown, `${name}：移籍の話の中身（view のまま）`).toEqual(t.want);
   expect.soft({ at: t.current && t.current.at, gym: t.current && t.current.gym }, `${name}：見本の話（プロ転向のときの金満ジム）`).toEqual({ at: 'proDebut', gym: 'rich' });
   return t;
 }
@@ -3806,14 +3848,14 @@ test('flow transfer still', async ({ app, browser }) => {
   expect.soft([...now.problems, ...net]).toEqual([]);
 });
 
-// T-213 の完了条件3【動き】：「断って残る」（主ボタン）→ 次の画面（シード1 では次の期の practice、スピンの前）。ジムは変わらず、移籍した期の状態もない
+// T-213 の完了条件3【動き】：「いまのジムに残る」（主ボタン）→ 次の画面（次の期の practice、スピンの前）。ジムは変わらず、移籍した期の状態もない
 test('flow transfer stay', async ({ app, browser }) => {
   const net = await guard(browser);
-  const t0 = await openTransfer(app, browser, '断って残る');
+  const t0 = await openTransfer(app, browser, 'いまのジムに残る');
   await mark(browser);
-  await tap(browser, '#app [data-primary][data-action="stay"]', '「断って残る」');
+  await tap(browser, '#app [data-primary][data-action="stay"]', '「いまのジムに残る」');
   const t1 = await readTransfer(browser);
-  expect.soft({ screen: t1.screen, step: t1.step, phase: t1.phase, term: t1.term, gym: t1.gym, condTransfer: t1.condTransfer, condRate: t1.condRate, same: t1.same }, '「断って残る」を押したあと').toEqual({
+  expect.soft({ screen: t1.screen, step: t1.step, phase: t1.phase, term: t1.term, gym: t1.gym, condTransfer: t1.condTransfer, condRate: t1.condRate, same: t1.same }, '「いまのジムに残る」を押したあと').toEqual({
     screen: 'practice', step: 'ready', phase: 'term', term: t0.term, gym: t0.gym, condTransfer: null, condRate: 1, same: false,
   });
   const now = await look(browser);
@@ -3856,7 +3898,7 @@ test('flow transfer move', async ({ app, browser }) => {
 test('flow transfer armed fit', async ({ app, browser }) => {
   const net = await guard(browser);
   const problems = [];
-  await app.open(`${PAGE}?screen=transfer`);
+  await app.open(TRANSFER_OPEN);
   await waitReady(browser);
   const vp = await browser.evaluate(() => `${innerWidth}x${innerHeight}`);
   const sizes = [null];
@@ -3882,8 +3924,42 @@ test('flow transfer armed fit', async ({ app, browser }) => {
   expect.soft([...problems, ...net]).toEqual([]);
 });
 
-// T-213 の完了条件3・K7：主ボタンだけを押し続けても「移籍する」は押されない。見本 transfer から主ボタンだけを押し続け、
-// 「準備中」か上限まで進む。最初の1回は「断って残る」で、次の画面は次の期の practice（移籍しない）
+// T-729 の完了条件6・7【動き】：見込みを試している途中（data-advice="running"）でもボタンは押せて、押せば次の画面へ進み、試すのをやめる
+// （少し待っても例外がなく、画面が移籍の話に戻らない）。残るのがおすすめの見本 transfer:stay では、札が主ボタン「いまのジムに残る」に付き、
+// 2つのボタンの位置は見込みが出る前と同じ
+test('flow transfer running', async ({ app, browser }) => {
+  const net = await guard(browser);
+  const problems = [];
+  await app.open(`${PAGE}?screen=transfer`);
+  await waitReady(browser);
+  // 試し終わる前に押すため、開き直しと押すのを1つの処理で行う（Dopa.ui.show で同じ data を描き直すと、試すのも始めから）
+  const r = await browser.evaluate(() => {
+    const ui = globalThis.Dopa.ui;
+    const app = document.getElementById('app');
+    ui.show('transfer', ui.game.current(), null);
+    const before = app.querySelector('[data-advice]').getAttribute('data-advice');
+    app.querySelector('[data-primary][data-action="stay"]').click();
+    return { before, screen: app.getAttribute('data-screen'), phase: ui.game.current().state.phase };
+  });
+  expect.soft(r, '試している途中の「いまのジムに残る」').toEqual({ before: 'running', screen: 'practice', phase: 'term' });
+  await pause(STILL_MS);
+  expect.soft((await readTransfer(browser)).screen, '試している途中で画面が替わったあと').toBe('practice');
+  problems.push(...(await look(browser)).problems);
+
+  await app.open(`${PAGE}?screen=transfer&preset=stay`);
+  await waitReady(browser);
+  const rects = () => browser.evaluate(() => ['stay', 'transfer'].map((k) => { const b = document.querySelector(`#app [data-action="${k}"]`).getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); }));
+  const b0 = await rects();
+  const f = await readForecast(browser, 'transfer:stay');
+  expect.soft(f.shown, 'transfer:stay の見込みとおすすめ').toEqual(f.want);
+  expect.soft(f.shown.advised, 'transfer:stay の札のボタン').toEqual(['stay']);
+  expect.soft(await rects(), '見込みが出たあとの2つのボタンの位置と大きさ（出る前と同じ）').toEqual(b0);
+  problems.push(...(await look(browser)).problems);
+  expect.soft([...problems, ...net]).toEqual([]);
+});
+
+// T-213 の完了条件3・K7：主ボタンだけを押し続けても「移籍する」は押されない。見本 transfer:rich から主ボタンだけを押し続け、
+// 「準備中」か上限まで進む。最初の1回は「いまのジムに残る」で、次の画面は次の期の practice（移籍しない）
 test('flow primary from transfer', async ({ app, browser }) => {
   const net = await guard(browser);
   const t0 = await openTransfer(app, browser, '主ボタンだけ');
@@ -3903,15 +3979,15 @@ test('flow primary from transfer', async ({ app, browser }) => {
 
 // ---- T-226 試合・節目・移籍の画面を T-224 の言葉に切り替える ----
 
-// T-226 の完了条件5【動き】：移籍の話の「断って残る」（主ボタン）と「移籍する」（2回目）は、1回押したら画面が替わるまで、
+// T-226 の完了条件5【動き】：移籍の話の「いまのジムに残る」（主ボタン）と「移籍する」（2回目）は、1回押したら画面が替わるまで、
 // もう一度押しても操作をかけない（injury の「次へ」と同じ形）。ページの中で、押す前に取っておいたボタンを続けて click し
 // （間に描き直しを待たない。2回目からは描き直しで外れたボタンを押すことになる）、Dopa.ui.game.act が呼ばれた回数を数える
 // （数えるだけで、本物の act をそのまま呼ぶ。確かめのあと元に戻す）。並び：
-//   stay2       「断って残る」を2回 → act は1回、次の期の practice（ジムはそのまま）
+//   stay2       「いまのジムに残る」を2回 → act は1回、次の期の practice（ジムはそのまま）
 //   move3       「移籍する」を3回 → 1回目は構えるだけ、2回目で移る（act は1回）、3回目は何もしない
-//   armStay2    「移籍する」で構えてから「断って残る」を2回 → act は1回、ジムはそのまま
-//   stayThenMove「断って残る」のあとに、構えた「移籍する」を押す → act は1回（断ったまま。移らない）
-//   moveThenStay「移籍する」2回目のあとに「断って残る」を押す → act は1回（移ったまま）
+//   armStay2    「移籍する」で構えてから「いまのジムに残る」を2回 → act は1回、ジムはそのまま
+//   stayThenMove「いまのジムに残る」のあとに、構えた「移籍する」を押す → act は1回（断ったまま。移らない）
+//   moveThenStay「移籍する」2回目のあとに「いまのジムに残る」を押す → act は1回（移ったまま）
 const TRANSFER_PRESS = [
   { name: 'stay2', presses: ['stay', 'stay'], acts: 1, phase: 'term', moved: false },
   { name: 'move3', presses: ['transfer', 'transfer', 'transfer'], acts: 1, phase: 'rankAnnounce', moved: true },
@@ -3923,7 +3999,7 @@ test('flow transfer double', async ({ app, browser }) => {
   const net = await guard(browser);
   const problems = [];
   for (const t of TRANSFER_PRESS) {
-    await app.open(`${PAGE}?screen=transfer`);
+    await app.open(TRANSFER_OPEN);
     await waitReady(browser);
     await setScale(browser, 100); // 移ったあとの gymrank を自動では進ませない
     const r = await browser.evaluate((presses) => {
@@ -3976,17 +4052,17 @@ test('flow transfer double', async ({ app, browser }) => {
 
 // T-226 の完了条件5【動き】：rejected が返ったら（画面は変わらない）止めを外し、もう一度押せば操作をかける。
 // エンジンが rejected を返す場面は見本にないので、Dopa.ui.game.act を1回目だけ { ok: false } を返す形に差し替える
-// （画面の止めの確かめ。エンジンには触れない。確かめのあと元に戻す）。「断って残る」は 押す（rejected）→ 押す で進む。
+// （画面の止めの確かめ。エンジンには触れない。確かめのあと元に戻す）。「いまのジムに残る」は 押す（rejected）→ 押す で進む。
 // 「移籍する」は 構える → 押す（rejected。構えは残る）→ 押す で移る
 const TRANSFER_REJECT = [
-  { name: '断って残る', presses: ['stay', 'stay'], phase: 'term', moved: false },
+  { name: 'いまのジムに残る', presses: ['stay', 'stay'], phase: 'term', moved: false },
   { name: '移籍する', presses: ['transfer', 'transfer', 'transfer'], phase: 'rankAnnounce', moved: true },
 ];
 test('flow transfer rejected unlock', async ({ app, browser }) => {
   const net = await guard(browser);
   const problems = [];
   for (const t of TRANSFER_REJECT) {
-    await app.open(`${PAGE}?screen=transfer`);
+    await app.open(TRANSFER_OPEN);
     await waitReady(browser);
     await setScale(browser, 100);
     const r = await browser.evaluate((presses) => {

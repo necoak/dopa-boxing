@@ -181,7 +181,8 @@ const read = (browser) => browser.evaluate(() => {
 });
 
 // ページの中で待つ（行き来の回数を減らす）。needChange なら、まず #app が最後に読んだとき（read が控える window.__dopaSeen）から
-// 描き変わるのを待つ。そのあと、タップなしで進む所（[data-auto]）がなく、#app と描いた画面の数が 15ms あけて2回続けて同じになるまで待つ。
+// 描き変わるのを待つ。そのあと、タップなしで進む所（[data-auto]）も、見込みを試している途中（移籍の話の [data-advice="running"]。T-729。
+// 進み具合の字が変わり続ける）もなく、#app と描いた画面の数が 15ms あけて2回続けて同じになるまで待つ。
 // 返すのは 'settled'（落ち着いた）・'unchanged'（描き変わらない）・'timeout'（落ち着かない）
 const waitInPage = (browser, needChange) => browser.evaluate(async ({ needChange: change, ms }) => {
   const app = document.getElementById('app');
@@ -193,7 +194,7 @@ const waitInPage = (browser, needChange) => browser.evaluate(async ({ needChange
   }
   let last = null;
   while (performance.now() < until) {
-    const auto = !!app.querySelector('[data-auto]');
+    const auto = !!app.querySelector('[data-auto], [data-advice="running"]');
     const now = `${(window.__dopaShown || []).length}|${app.outerHTML}`;
     if (!auto && now === last) return 'settled';
     last = auto ? null : now;
@@ -455,7 +456,8 @@ const DETOURS = [
     },
   },
   {
-    name: 'transfer', what: '移籍する', seed: 5, end: 'gymLeft',
+    // T-729 の検証：D-200（T-730）などで話の来るシードが変わり、シード5 は移籍の話を通らない。シード1（search.mjs の候補の1番目）に替えた
+    name: 'transfer', what: '移籍する', seed: 1, end: 'gymLeft',
     at: (n) => n.screen === 'transfer',
     go: async (browser, rec, now) => {
       const to = now.offer;

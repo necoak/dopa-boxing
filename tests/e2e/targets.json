@@ -173,6 +173,10 @@
  },
  {
   "screen": "practice",
+  "preset": "retake"
+ },
+ {
+  "screen": "practice",
   "preset": "lottery"
  },
  {
@@ -378,6 +382,14 @@
  {
   "screen": "transfer",
   "preset": "spirit"
+ },
+ {
+  "screen": "transfer",
+  "preset": "stay"
+ },
+ {
+  "screen": "transfer",
+  "preset": "rich"
  },
  {
   "screen": "titlechoice",

@@ -26,7 +26,8 @@
 
   const now = () => (global.performance || Date).now();
 
-  // 見込みを小分けに回す。each(済んだ回, 全部の回) を区切りごとに呼び、終われば done(見込み)。alive() が偽なら（画面が替わった）やめる
+  // 見込みを小分けに回す。each(済んだ回, 全部の回) を区切りごとに呼び、終われば done(見込み)。例外が出たら done(null)。
+  // alive() が偽なら（画面が替わった）やめる
   function runForecast(job, each, done, alive) {
     let release;
     ui.screenBusy = new Promise((r) => (release = r));
@@ -39,10 +40,13 @@
           if (end) done(job.view());
           else each(job.done(), job.total);
         }
-      } finally {
-        if (end) release();
+      } catch (e) {
+        // 見込みはおまけ。出せなくても、移るか残るかは決められるようにする
+        end = true;
+        done(null);
       }
-      if (!end) global.setTimeout(step, 0);
+      if (end) release();
+      else global.setTimeout(step, 0);
     }
     global.setTimeout(step, 0);
   }
@@ -182,6 +186,12 @@
       job,
       paint,
       (out) => {
+        if (!out) {
+          advice.setAttribute('data-advice', 'failed');
+          adviceLabel.textContent = f.failed;
+          adviceReason.textContent = '';
+          return;
+        }
         advice.setAttribute('data-advice', out.advice.key);
         adviceLabel.textContent = out.advice.label;
         adviceReason.replaceChildren(...says(out.advice.reason));

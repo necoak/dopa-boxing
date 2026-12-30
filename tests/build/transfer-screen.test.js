@@ -134,3 +134,73 @@ test('T-729：試している途中でも決められる。残るは1回、移�
   one(s.app, 'data-action', 'stay').click();
   assert.deepEqual(JSON.parse(JSON.stringify(s.acts)), [{ type: 'answer', yes: true }]);
 });
+
+// ---- T-729 の検証（qa）で足したもの ----
+
+test('T-729（検証）：戦績・左右のジムの種類と名前とひとこと・棒の長さ・ことわりが、それぞれ自分の側の値', () => {
+  for (const preset of [null, 'stay', 'rich']) {
+    const s = open(preset);
+    const v = s.data.view;
+    assert.equal(one(s.app, 'data-record').textContent, s.Dopa.ui.seniorCard.recordText(v.career.record));
+    assert.ok(one(s.app, 'data-record').textContent, '戦績が空');
+    const heads = s.app.all('data-gym').map((n) => [n.getAttribute('data-side'), n.getAttribute('data-gym'), ...['data-kind', 'data-gym-name', 'data-trait'].map((k) => one(n, k).textContent)]);
+    const c = v.current;
+    assert.deepEqual(heads, [['now', c.now.gym, c.now.label, c.now.name, c.now.trait], ['offer', c.gym, c.label, c.name, c.trait]]);
+    assert.notEqual(c.now.trait, c.trait);
+    while (s.timers.length) s.timers.shift()();
+    const job = s.Dopa.engine.forecast(s.data.state);
+    job.run(job.total);
+    const f = job.view();
+    assert.equal(one(s.app, 'data-forecast-note').textContent, f.note);
+    const byClass = (n, cls) => { const out = []; const walk = (x) => { for (const y of x.children) { if ((y.getAttribute('class') || '').split(' ').includes(cls)) out.push(y); walk(y); } }; walk(n); return out; };
+    let differ = 0;
+    s.app.all('data-row').forEach((n, i) => {
+      const row = f.rows[i];
+      for (const side of ['now', 'offer']) {
+        const bars = byClass(one(n, 'data-side', side), 'tr-bar-fill').map((b) => b.getAttribute('style'));
+        assert.deepEqual(bars, row.kind === 'rate' ? ['width:' + Math.round(row[side].value * 100) + '%'] : [], row.key + ' ' + side);
+      }
+      if (row.kind === 'rate' && Math.round(row.now.value * 100) !== Math.round(row.offer.value * 100)) differ += 1;
+    });
+    assert.ok(differ, '左右の棒の長さが同じ行しかない（確かめになっていない）');
+  }
+});
+
+test('T-729（検証）：画面が外れたあとのボタンは何もしない。rejected なら止めを外し、もう一度押せる', () => {
+  let s = open(null);
+  const stay = one(s.app, 'data-action', 'stay');
+  const go = one(s.app, 'data-action', 'transfer');
+  go.click(); // 構える
+  s.app.textContent = ''; // 画面が替わった
+  stay.click();
+  go.click();
+  assert.deepEqual(s.acts, []);
+
+  for (const action of ['stay', 'transfer']) {
+    s = open(null);
+    let calls = 0;
+    s.Dopa.ui.game.act = () => { calls += 1; return { ok: calls > 1 }; };
+    const b = one(s.app, 'data-action', action);
+    if (action === 'transfer') b.click();
+    b.click(); // rejected
+    b.click(); // 通る
+    b.click(); // もうかけない
+    assert.equal(calls, 2, action);
+  }
+});
+
+test('T-729：試している途中に例外が出ても、画面は止まらない（出せなかったと言い、ボタンは押せる）', async () => {
+  const s = open(null);
+  const { apply } = s.Dopa.engine;
+  s.timers.shift()();
+  s.Dopa.engine.apply = () => { throw new Error('わざと'); };
+  while (s.timers.length) s.timers.shift()();
+  s.Dopa.engine.apply = apply;
+  await s.Dopa.ui.screenBusy;
+  const box = one(s.app, 'data-advice');
+  assert.equal(box.getAttribute('data-advice'), 'failed');
+  assert.equal(box.textContent, s.Dopa.config.gymTransfer.forecast.failed);
+  assert.equal(s.app.all('data-advised').length, 0);
+  one(s.app, 'data-action', 'stay').click();
+  assert.equal(s.acts.length, 1);
+});

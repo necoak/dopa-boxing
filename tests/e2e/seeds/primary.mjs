@@ -68,7 +68,7 @@ export const PRIMARY = {
   },
   // screen-classchange.js：「変えない」（cancel）
   classChange: (v, acts) => find(acts, (a) => a.type === 'cancel'),
-  // screen-transfer.js：「断って残る」（answer の no）
+  // screen-transfer.js：「いまのジムに残る」（answer の no）
   transfer: (v, acts) => find(acts, (a) => a.type === 'answer' && a.yes === false),
   // screen-titlechoice.js：「防衛戦に出る」（view.choices に defend があって、titleAction の defend）
   titleChoice: (v, acts) => (findKey(v.choices, 'defend') ? find(acts, (a) => a.type === 'titleAction' && a.choice === 'defend') : null),

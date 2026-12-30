@@ -122,7 +122,7 @@ function words() {
   const forecast = (config.gymTransfer && config.gymTransfer.forecast) || {};
   for (const r of forecast.rows || []) for (const f of ['label', 'up', 'down']) add('config.gymTransfer.forecast.rows ' + r.key + ' の ' + f, r[f]);
   for (const f of ['text', 'advice', 'head']) for (const [k, v] of Object.entries(forecast[f] || {})) if (k !== 'percent') add('config.gymTransfer.forecast.' + f + '.' + k, v);
-  for (const f of ['running', 'advised', 'even']) add('config.gymTransfer.forecast.' + f, forecast[f]);
+  for (const f of ['running', 'failed', 'advised', 'even']) add('config.gymTransfer.forecast.' + f, forecast[f]);
   return w;
 }
 
