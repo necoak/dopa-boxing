@@ -24,7 +24,7 @@ const NO_CHROME = 2;
 const TALL = '390x844';
 const SHORT = '360x640';
 
-const SCREENS = ['protest', 'milestone', 'injury', 'gymrank', 'honor', 'transfer', 'advice', 'titlechoice', 'classchange'];
+const SCREENS = ['protest', 'milestone', 'injury', 'gymrank', 'honor', 'advice', 'titlechoice', 'classchange'];
 // 引退に向かう画面の見本（目標の欄を出さない）。見本の名前は tools/shot.mjs の表の言い方
 const NO_GOAL = ['honor', 'honor-walk', 'injury-stop', 'injury-stop-fade', 'protest-last', 'advice-last'];
 

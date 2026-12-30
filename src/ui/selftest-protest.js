@@ -19,13 +19,13 @@
 
   const dataOf = () => ui.phaseData('proTest', true);
 
-  // ---- 知らせの画面の目標の1行（T-515a・T-515b。D-138 (e)。parts.noticeGoal）。T-515a の5画面と T-515b の4画面に同じ項目を置く
-  // （ここにまとめて書く。項目の名前は T-515a の5画面と T-515b の4画面で分ける）----
+  // ---- 知らせの画面の目標の1行（T-515a・T-515b。D-138 (e)。parts.noticeGoal）。T-515a の5画面と T-515b の3画面に同じ項目を置く（移籍の話は M7 の T-729 で目標の欄を外した）
+  // （ここにまとめて書く。項目の名前は T-515a の5画面と T-515b の3画面で分ける）----
   // 目標の欄（data-notice-goal）は高さ 700 以上だけ見え、それより低い画面では見えない（見た目を変えない）。引退に向かう画面
   // （勇退・ドクターストップ・3回目の不合格・断ると引退になる勧告〔advice の last の形〕）には置かない。ほかの画面は、画面が
   // parts.noticeGoal に渡すはずの目標（protest は主ボタンで進んだ先の view.goal〔goalAfter〕、ほかは view.goal）を読み、
   // それがあれば欄があり、言い方（data-goal）・距離・道のりがその目標のとおり（ui.goalPanelCheck）。なければ欄がない（T-518）
-  const goalScreens = { protest: 'a', milestone: 'a', injury: 'a', gymrank: 'a', honor: 'a', transfer: 'b', advice: 'b', titlechoice: 'b', classchange: 'b' };
+  const goalScreens = { protest: 'a', milestone: 'a', injury: 'a', gymrank: 'a', honor: 'a', advice: 'b', titlechoice: 'b', classchange: 'b' };
   // 画面が渡すはずの目標（状態が読めなければ undefined）
   const goalWant = (screen) => {
     const g = ui.game;

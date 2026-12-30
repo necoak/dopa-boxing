@@ -1,7 +1,7 @@
 'use strict';
 // K5（docs/backlog.md M2「共通の完了条件」。T-203 の検証で足した。持ち主：qa）：
 // `src/ui/` が使うエンジン側の名前は、docs/api.md 2節にあるものだけ。
-//   - Dopa.engine の create・apply・view・actions・suggestName
+//   - Dopa.engine の create・apply・view・actions・suggestName・forecast（移籍の見込み。7節 E60。D-201）
 //   - Dopa.config の読み取り
 //   - Dopa.save
 //   - Dopa.ui（画面の側の名前空間。自分自身）
@@ -24,7 +24,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const UI_DIR = path.join(ROOT, 'src', 'ui');
 
 const ALLOWED_DOPA = ['ui', 'engine', 'config', 'save'];
-const ALLOWED_ENGINE = ['create', 'apply', 'view', 'actions', 'suggestName'];
+const ALLOWED_ENGINE = ['create', 'apply', 'view', 'actions', 'suggestName', 'forecast'];
 const FORBIDDEN_FIELDS = ['evaluation'];
 // ファイルごとに足して許す Dopa.sim の口（D-095 (1)）。ここに書いたファイルの、書いた口だけ
 const SIM_ALLOWED = { 'screen-sim.js': ['many', 'stats'] };

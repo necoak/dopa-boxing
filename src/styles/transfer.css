@@ -1,200 +1,330 @@
-/* ジムの移籍の話の画面（T-213。src/ui/screen-transfer.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
-   話が来たわけの1行、誘ってきたジムのカード（押せない。ジム選択のカードと同じ並び：名前と種類の札、ひとこと、★4項目）、項目の表。
-   上の段に「移籍する」（2回押し）と注意の文、いちばん下に「断って残る」。動きはない（M4）。 */
+/* ジムの移籍の話の画面（T-213。M7 の T-729 で作り直した。D-201。src/ui/screen-transfer.js）。形は知らせの画面の共通（src/styles/parts.css の .nt-*）。
+   上から、いまの状態（級・戦績・総合と7能力）、おすすめ、残ると／移るとの見込みの表（左がいまのジム、右が誘ってきたジム）、
+   良くなること・悪くなること、注意の文、「移籍する」（2回押し）、「いまのジムに残る」。
+   高さで出すものを増やす（低い画面で1画面に収めるため）：
+     ふつう   いまの状態・おすすめ・ジムの種類と名前・見込みの行
+     640 以上 ジムのひとこと・割合の棒・見込みのことわり
+     700 以上 良くなること・悪くなること（項目の名前）
+     760 以上 誘いの理由・良くなること・悪くなることの値
+   行はどれも決まった高さ（line-height）なので、高さはたし算で分かる：360×560 で中身は約 310px（空きは約 320px） */
 
 .nt-transfer {
   background: radial-gradient(ellipse 80% 40% at 50% 0%, #eef4fb 0%, var(--canvas) 70%);
 }
-
 .nt-transfer .nt-body {
-  gap: 8px;
+  gap: 5px;
+  padding: 4px 0;
 }
 
-/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
+.tr-reason,
+.tr-note,
+.tr-changes,
+.tr-trait,
+.tr-bar { display: none; }
+
 .tr-reason {
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-label);
   font-weight: 700;
-  line-height: 1.45;
-  text-wrap: pretty;
+  line-height: 18px;
 }
 
-/* 誘ってきたジムのカード（押せない） */
-.tr-card {
+/* ---- いまの状態 ---- */
+.tr-state {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 8px 12px 8px;
-  border: 2px solid var(--line);
-  border-radius: 12px;
-  background: var(--canvas);
 }
-
-.tr-top {
+.tr-career {
   display: flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  min-width: 0;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  line-height: 18px;
 }
-
-/* 名前の入れ物（T-521）：札の左までの残りの幅をとる（札は右に寄ったまま）。入れ物の幅（100cqw）で名前の字を決める */
-.tr-name-box {
+.tr-abs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px 2px;
+}
+.tr-ab {
   display: flex;
-  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
   min-width: 0;
-  container-type: inline-size;
 }
-
-.tr-name {
-  --tr-name-fs: 17px;
-  flex: 0 0 auto;
-  font-size: var(--tr-name-fs);
-  font-weight: 900;
-  line-height: 1.3;
+/* 項目名は13px（U6）。いちばん長い「ディフェンス」が幅320の4列（約73px）に入るように、字の間だけ詰める */
+.tr-ab-name {
+  color: var(--ink-weak);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: -0.08em;
+  line-height: 14px;
   white-space: nowrap;
 }
+.tr-ab-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+}
+.tr-ab-num {
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+.tr-ab .created-rank {
+  width: 18px;
+  font-size: var(--fs-min);
+  line-height: 16px;
+}
+.tr-ab-total {
+  border-radius: 6px;
+  background: var(--bg);
+}
+.tr-ab-total .tr-ab-name { color: var(--ink); font-weight: 900; }
 
+/* ---- おすすめ ---- */
+.tr-advice {
+  padding: 5px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+.tr-advice-label {
+  display: block;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 20px;
+}
+/* 理由は2行まで。試している途中と終わったあとで高さが変わらない */
+.tr-advice-reason {
+  min-height: 34px;
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
+}
+.tr-advice[data-advice="offer"] { border-color: var(--red); background: #fdf2f4; }
+.tr-advice[data-advice="offer"] .tr-advice-label { color: var(--red); }
+.tr-advice[data-advice="now"] { border-color: var(--blue); background: #eff5fc; }
+.tr-advice[data-advice="now"] .tr-advice-label { color: var(--blue); }
+/* 試している途中：左から塗りが進む */
+.tr-advice[data-advice="running"] {
+  background: linear-gradient(90deg, #e3ebf4 var(--tr-run, 0%), var(--canvas) var(--tr-run, 0%));
+  color: var(--ink-weak);
+}
+
+/* ---- 残ると／移ると ---- */
+.tr-gyms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tr-gym {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tr-gym-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+}
+.tr-gym-head {
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 18px;
+  white-space: nowrap;
+}
 /* ジムの種類の札（ジム選択の画面と同じ色。白い文字に対して 4.5:1 以上） */
 .tr-kind {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: 999px;
   background: var(--ink-weak);
   color: #ffffff;
   font-size: var(--fs-label);
   font-weight: 800;
-  line-height: 22px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.tr-gym-town .tr-kind { background: var(--blue); }
+.tr-gym-rich .tr-kind { background: #8a5e08; }
+.tr-gym-spirit .tr-kind { background: var(--red); }
+.tr-gym-science .tr-kind { background: var(--win); }
+.tr-gym-nomad .tr-kind { background: #6a4c93; }
+
+/* 名前（いちばん長い10字まで1行。省略記号・2行は使わない。T-521・D-179）：「入れ物の幅÷文字数」まで字を縮める。
+   幅320の10字は約13px。文字数は画面が --tr-len で渡す。min()・cqw の効かない古いブラウザでは 13px のまま */
+.tr-name-box {
+  min-width: 0;
+  container-type: inline-size;
+}
+.tr-name {
+  display: block;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 20px;
+  white-space: nowrap;
+}
+@supports (font-size: max(1px, min(2px, 1cqw))) {
+  .tr-name { font-size: max(var(--fs-label), min(17px, calc(100cqw / var(--tr-len, 99) - 1px))); }
+}
+.tr-trait {
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  letter-spacing: -0.02em;
+  line-height: 16px;
   white-space: nowrap;
 }
 
-.tr-card-town .tr-kind { background: var(--blue); }
-.tr-card-rich .tr-kind { background: #8a5e08; }
-.tr-card-spirit .tr-kind { background: var(--red); }
-.tr-card-science .tr-kind { background: var(--win); }
-.tr-card-nomad .tr-kind { background: #6a4c93; }
-
-/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
-.tr-note {
-  margin: 0;
-  color: var(--ink-weak);
-  font-size: var(--fs-label);
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-
-/* ★4項目：4つの列。項目名の下に★。
-   列は中身の幅（max-content）で、列の間は別の列（minmax(下限, --tr-gap)）にする（T-520）。カードに余裕があれば間は --tr-gap
-   （前の column-gap と同じ位置）、練習の★の代わりに言葉の入るジム（根性ジム「回復力次第」など）でカードが足りないときだけ、
-   間が下限まで縮んで4つの列がカードに収まる（前は列が中身より細くなって「マッチメイク」が欄からはみ出した）。
-   項目は config.gymStars の4つ（どのジムも4つそろう）。5つ目以降は置かない */
-.tr-stars {
-  --tr-gap: 14px;
-  --tr-gap-min: 6px;
+.tr-rows { border-top: 1px solid var(--line); }
+.tr-row {
   display: grid;
-  grid-template-columns:
-    max-content minmax(var(--tr-gap-min), var(--tr-gap)) max-content minmax(var(--tr-gap-min), var(--tr-gap))
-    max-content minmax(var(--tr-gap-min), var(--tr-gap)) max-content;
-  justify-content: start;
-  padding: 2px 0 0;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  border-bottom: 1px solid var(--line);
 }
-
-.tr-star {
-  display: flex;
-  flex-direction: column;
-  grid-row: 1;
-  min-width: 0;
-}
-.tr-star:nth-child(1) { grid-column: 1; }
-.tr-star:nth-child(2) { grid-column: 3; }
-.tr-star:nth-child(3) { grid-column: 5; }
-.tr-star:nth-child(4) { grid-column: 7; }
-
-.tr-star-name {
+.tr-row-name {
   color: var(--ink-weak);
   font-size: var(--fs-label);
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 18px;
+  text-align: center;
   white-space: nowrap;
 }
-
-.tr-star-value {
-  font-size: 15px;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+.tr-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
 }
-
-.tr-star-on { color: var(--gold); }
-.tr-star-off { color: var(--line); }
-
-.tr-star-word {
-  color: var(--ink);
-  font-size: var(--fs-label);
-  font-weight: 800;
+.tr-side-text {
+  font-size: var(--fs-body);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
   line-height: 18px;
   white-space: nowrap;
 }
-
-.tr-facts .nt-fact {
-  padding: 5px 2px;
+.tr-good .tr-side-text { color: var(--win); }
+.tr-bar {
+  width: 80%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.tr-side-now .tr-bar { transform: scaleX(-1); }
+.tr-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink-weak);
+}
+.tr-good .tr-bar-fill { background: var(--win); }
+.tr-note {
+  margin: 3px 0 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-min);
+  line-height: 16px;
+  text-align: center;
 }
 
-/* 上の段の注意の文。構えて文が替わっても高さが変わらないよう2行ぶんを取る */
-/* 文は parts.phrases の小箱（T-506d）。語の途中で折れないのは小箱の形で守るので、word-break: auto-phrase は外した */
+/* ---- 良くなること・悪くなること ---- */
+.tr-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  padding: 2px 0;
+}
+.tr-items { display: contents; }
+.tr-change-head {
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.tr-change-offer .tr-change-head { color: var(--win); }
+.tr-change-now .tr-change-head { color: var(--lose); }
+.tr-item {
+  font-size: var(--fs-label);
+  line-height: 19px;
+  white-space: nowrap;
+}
+.tr-item b { display: none; margin-left: 4px; }
+
+/* ---- ボタン ---- */
+.nt-transfer .nt-upper { gap: 5px; margin-bottom: 8px; }
+/* 注意の文は1行（いちばん長い名前でも幅320で入る） */
 .tr-confirm-note {
-  min-height: calc(var(--fs-label) * 1.45 * 2);
+  min-height: 19px;
   margin: 0;
   color: var(--ink-weak);
   font-size: var(--fs-label);
-  line-height: 1.45;
-  text-wrap: pretty;
+  line-height: 19px;
+  text-align: center;
+}
+.tr-confirm-note[data-armed-text] { color: var(--lose); font-weight: 700; }
+
+/* 「移籍する」と「いまのジムに残る」は同じ見た目。おすすめが出たら、そのほうだけを赤く塗る */
+.nt-transfer .nt-sub,
+.nt-transfer .nt-next {
+  gap: 8px;
+  height: 48px;
+  border: 2px solid var(--line);
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.nt-transfer .nt-next:active { background: var(--bg); }
+.nt-transfer [data-advised]:not([data-armed]) { border-color: var(--red); background: var(--red); color: #ffffff; }
+.nt-transfer [data-advised]:not([data-armed]):active { background: #a32840; }
+.nt-transfer .nt-sub[data-armed] { border-color: var(--lose); background: #fbefef; color: var(--lose); }
+.tr-advised {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--red);
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 20px;
 }
 
-.tr-confirm-note[data-armed-text] {
-  color: var(--lose);
-  font-weight: 700;
+/* 幅320・344 の半分の欄（146px・152px）に、いちばん長いひとこと（13字）が入るように */
+@media (max-width: 350px) {
+  .tr-trait { letter-spacing: -0.08em; }
 }
 
-@media (max-width: 340px) {
-  .tr-card { padding-left: 10px; padding-right: 10px; }
-  .tr-stars { --tr-gap: 10px; }
+@media (min-height: 640px) {
+  .tr-trait { display: block; }
+  .tr-bar { display: block; }
+  .tr-row { height: 26px; }
+  .tr-note { display: block; }
 }
-
-/* 高さに余裕があるとき（高さ 700 以上。T-515b の縦の配り。D-138 (e)）：要素の間とカードの上下の余白を高さの割合（vh）で広げる。
-   高さ 800 以上で余白をもう少し広げ、字を大きくするのは高さ 800 以上で幅 350 以上のときだけ（幅320・高さ700 でも1画面に収める） */
 @media (min-height: 700px) {
-  .nt-transfer .nt-body { gap: 2vh; }
-  .tr-card { gap: 1vh; padding: 2vh 12px; }
-  .nt-transfer .nt-fact { padding: 1vh 2px; }
+  .tr-changes { display: block; }
+}
+@media (min-height: 760px) {
+  .tr-reason { display: block; }
+  .tr-item b { display: inline; }
 }
 @media (min-height: 800px) {
-  .tr-card { padding: 2.6vh 14px; }
-  .nt-transfer .nt-fact { padding: 1.3vh 2px; }
+  .tr-row { height: 30px; }
+  .tr-ab-num { font-size: 18px; }
+  .tr-abs { gap: 6px 2px; }
+  .tr-advice { padding: 8px 12px; }
 }
-@media (min-height: 800px) and (min-width: 350px) {
-  .tr-reason { font-size: var(--fs-body); }
-  .tr-name { --tr-name-fs: 22px; }
-  .tr-kind { font-size: var(--fs-body); line-height: 26px; }
-  .tr-note { font-size: var(--fs-body); line-height: 1.45; }
-  .nt-transfer .nt-fact-name { font-size: var(--fs-body); }
-  .nt-transfer .nt-fact-value { font-size: 18px; }
-}
-/* ---- 長いジム名の字（T-521。D-179・D-180）----
-   誘ってきたジムの名前の字を、文字数に合わせて縮める。大きさは「今の大きさ」（--tr-name-fs。17px、高さ 800 以上・幅 350 以上で 22px）と
-   「入れ物の幅÷文字数」の小さい方で、17px（高さ 800 未満の名前の字）より小さくしない。だから、入る名前は今の大きさのまま。
-   省略記号・切り落とし・2行は使わない。文字数は画面が名前の span に置く --tr-len（ないときは大きな数にして、いちばん小さい 17px）。
-   入れ物（.tr-name-box）は札の左のすき間までの幅なので、札の言葉の長さ（3〜5字）によらない。1文字ごとに 1px を引く（太字の合成で
-   字の送りが増える WebKit のぶん。対戦カードの --mc-len と同じ）。出稽古ジムの10字は 360×800 で約18px、375×812 で約19.6px。
-   min()・max()・cqw の効かない古いブラウザでは @supports で外れて今の大きさのまま */
-@supports (font-size: max(1px, min(2px, 1cqw))) {
-  .tr-name { font-size: max(17px, min(var(--tr-name-fs), calc(100cqw / var(--tr-len, 99) - 1px))); }
-}
-
-/* ★4項目の字は幅 385 以上だけ大きくする（幅360・375 では1行の4列に入らない） */
 @media (min-height: 800px) and (min-width: 385px) {
-  .tr-star-name { font-size: var(--fs-body); }
-  .tr-star-value { font-size: 19px; }
-  .tr-star-word { font-size: var(--fs-body); }
+  .tr-ab-name { letter-spacing: -0.02em; }
+  .tr-advice-label { font-size: 20px; line-height: 24px; }
+  .tr-side-text { font-size: 17px; }
 }

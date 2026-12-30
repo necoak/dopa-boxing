@@ -114,10 +114,15 @@ function words() {
   for (const [k, v] of Object.entries((config.fight && config.fight.venues) || {})) add('config.fight.venues.' + k, v);
   add('config.career.traineeLabel', config.career && config.career.traineeLabel);
   const compare = (config.gymTransfer && config.gymTransfer.compare) || {};
-  // 「序列」（labels.rank）は、いまの画面（screen-gym.js・screen-transfer.js）が見出しに使う一般語なので入れない。
-  // 「決め直し」（redo）は、移籍の画面が view.current.compare を読むようになる T-729（回13j3）の検証で足す（いまの画面は自分で書いている）
+  // 「序列」（labels.rank）は、いまの画面（screen-gym.js）が見出しに使う一般語なので入れない。
   for (const [k, v] of Object.entries(compare.labels || {})) if (k !== 'rank') add('config.gymTransfer.compare.labels.' + k, v);
   for (const k of ['offer', 'now', 'change']) add('config.gymTransfer.compare.headings.' + k, compare.headings && compare.headings[k]);
+  add('config.gymTransfer.compare.redo', compare.redo);
+  // T-729（E60。D-201）：移籍の見込みの行の名前と理由、おすすめの言葉、列の頭、試している途中
+  const forecast = (config.gymTransfer && config.gymTransfer.forecast) || {};
+  for (const r of forecast.rows || []) for (const f of ['label', 'up', 'down']) add('config.gymTransfer.forecast.rows ' + r.key + ' の ' + f, r[f]);
+  for (const f of ['text', 'advice', 'head']) for (const [k, v] of Object.entries(forecast[f] || {})) if (k !== 'percent') add('config.gymTransfer.forecast.' + f + '.' + k, v);
+  for (const f of ['running', 'advised', 'even']) add('config.gymTransfer.forecast.' + f, forecast[f]);
   return w;
 }
 

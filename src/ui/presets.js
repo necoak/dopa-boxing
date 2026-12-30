@@ -1343,14 +1343,17 @@
       view.condition.noFight === 'injury') ||
     '練習中の重い怪我（10位で順位が動かない）ではありません', 40));
 
-  // 移籍の話（プロ転向のとき）。町ジムから、誘ってきたのは序列のある金満ジム（シード292・ライト級。19歳春。T-722 でシード1から：
-  // T-730〔D-200〕で、いまより練習が伸びるジムからだけ話が来る。金満ジムの話は、エースの見込みが高い選手にだけ来る）
-  define('transfer', null, toNotice(292, 'light', 'transfer', (c) =>
-    (c.at === 'proDebut' && c.gym === 'rich') || 'プロ転向のときの金満ジムからの移籍の話ではありません', 20));
-  // 根性ジムからの移籍の話（A級への昇格のとき。T-520）。練習の★の代わりに言葉（config.gyms の trainingNote「回復力次第」）が入り、
-  // ★4項目の欄がいちばん広くなる形（シード10・ライト級。19歳秋。いまのジムは町ジム。T-722 でシード22から）
-  define('transfer', 'spirit', toNotice(10, 'light', 'transfer', (c) =>
-    (c.at === 'classA' && c.gym === 'spirit') || 'A級への昇格のときの根性ジムからの移籍の話ではありません', 20));
+  // 移籍の話（M7 の T-729 で選び直した。いまのジムはどれも町ジム・ライト級）。見込みとおすすめ（Dopa.engine.forecast）は state から決まる。
+  // 既定：プロ転向のとき、根性ジムから。おすすめは「移る」で、見込みの行が5つとも出る（シード112。19歳春）
+  const toTransfer = (seed, at, gym) =>
+    toNotice(seed, 'light', 'transfer', (c) => (c.at === at && c.gym === gym) || at + ' のときの ' + gym + ' からの移籍の話ではありません', 20);
+  define('transfer', null, toTransfer(112, 'proDebut', 'spirit'));
+  // A級への昇格のとき、根性ジムから（シード10。19歳秋）
+  define('transfer', 'spirit', toTransfer(10, 'classA', 'spirit'));
+  // おすすめが「残る」：A級への昇格のとき、科学ジムから（シード75）
+  define('transfer', 'stay', toTransfer(75, 'classA', 'science'));
+  // 序列のある金満ジムから：プロ転向のとき（シード292。19歳春。金満ジムの話は、エースの見込みが高い選手にだけ来る。D-200）
+  define('transfer', 'rich', toTransfer(292, 'proDebut', 'rich'));
 
   // ---- 王座を獲ったあとの選択 titlechoice・引退勧告 advice（T-214）----
   // シードは node で探した（バランスの値を動かしたら探し直す。tests/build/presets.test.js が落ちる）。

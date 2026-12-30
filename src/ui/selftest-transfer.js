@@ -1,16 +1,16 @@
 'use strict';
-// ジムの移籍の話の画面だけの自己テスト（T-213）。検査用の1枚（dist/index.test.html）にだけ入る。
+// ジムの移籍の話の画面だけの自己テスト（T-213。M7 の T-729 で画面と一緒に作り直した）。検査用の1枚（dist/index.test.html）にだけ入る。
 // 全画面に共通の項目は src/ui/selftest.js、登録口は src/ui/testapi.js。
-// 正は view（Dopa.ui.game.current() の data.view。view.current）と config。画面がそれをそのまま出しているかを見る。
+// 正は view（Dopa.ui.game.current() の data.view。view.current）と Dopa.engine.forecast と config。画面がそれをそのまま出しているかを見る。
 // DOM を書き換える確かめ（ボタンを押すなど）はしない（撮る画像が変わるため。押したときの動きは e2e が確かめる）。
 // ただし文の折れの項目（T-506d）だけは、2回押しのボタンを1回押して構えた注意の文を見て、見たあとすぐ押す前に戻す（ui.phraseArmed）。
-// 長いジム名の項目（T-521）は、カードの写しを見えない所に置いて測り、すぐ消す（画面のカードそのものは書き換えない）。
+// 長いジム名の項目（T-521）は、ジムの欄の写しを見えない所に置いて測り、すぐ消す（画面そのものは書き換えない）。
+// 見込みは画面が小分けに回す（ui.screenBusy）。自己テストはそれが終わってから始まる。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = Dopa.ui,
     text = ui.textOf,
-    findKey = ui.findKey,
     test = (name, fn) => ui.registerSelfTest(name, fn, { screen: 'transfer' }),
     ok = ui.ok,
     NO_STATE = ui.NO_STATE,
@@ -19,164 +19,125 @@
 
   const dataOf = () => ui.phaseData('transfer', true);
 
-  // 誘ってきたジム：名前と種類は view.current、★4項目は config.gymStars の名前と順で config.gyms の stars（★がないジムは trainingNote）
-  test('移籍の話：誘ってきたジムの名前・種類・★4項目が view と config のまま', function (ctx) {
+  test('移籍の話：いまの状態（級・戦績・総合と7能力）が view のまま', function (ctx) {
+    const data = dataOf();
+    if (!data) return NO_STATE;
+    const v = data.view;
+    const box = q(ctx.root, '[data-state]');
+    if (!box) return 'いまの状態の欄がありません';
+    if (text(q(box, '[data-class]')) !== v.career.classLabel) return '級が「' + text(q(box, '[data-class]')) + '」';
+    if (text(q(box, '[data-record]')) !== ui.seniorCard.recordText(v.career.record)) return '戦績が「' + text(q(box, '[data-record]')) + '」';
+    const want = [['total', v.total, v.totalRank]].concat(v.abilities.map((a) => [a.key, a.value, a.rank]));
+    const got = qa(box, '[data-ability]').map((n) => [n.getAttribute('data-ability'), text(q(n, '[data-value]')), text(q(n, '[data-rank]'))]);
+    if (JSON.stringify(got) !== JSON.stringify(want.map((w) => [w[0], String(w[1]), w[2]]))) return '総合・能力が view と違います: ' + JSON.stringify(got);
+    if (text(q(ctx.root, '[data-age]')) !== v.boxer.label) return '年齢が view.boxer.label と違います';
+    return ok(text(q(box, '[data-class]')) + '・総合 ' + v.total);
+  });
+
+  test('移籍の話：左がいまのジム、右が誘ってきたジム（種類・名前・ひとことが view のまま）', function (ctx) {
     const data = dataOf();
     if (!data) return NO_STATE;
     const c = data.view.current;
-    const def = findKey(Dopa.config.gyms, c.gym);
-    if (!def) return 'ジムが config にありません: ' + c.gym;
-    const card = q(ctx.root, '[data-offer]');
-    if (!card || card.getAttribute('data-offer') !== c.gym) return 'カードの目印が view.current.gym と違います';
-    if (text(q(card, '[data-gym-name]')) !== c.name) return 'ジムの名前が「' + text(q(card, '[data-gym-name]')) + '」（view は ' + c.name + '）';
-    if (text(q(card, '[data-kind]')) !== c.label) return '種類が view.current.label と違います';
-    if (text(q(card, '[data-note]')) !== def.note) return 'ひとことが config.gyms の note と違います';
-    const items = qa(card, '[data-star]');
-    const want = Dopa.config.gymStars.filter((s) => s.key in def.stars);
-    if (items.length !== want.length) return '★の項目が ' + items.length + '個（config から ' + want.length + '個）';
-    for (let i = 0; i < want.length; i++) {
-      const item = items[i];
-      if (item.getAttribute('data-star') !== want[i].key) return '★の並びが config.gymStars と違います';
-      if (text(q(item, '[data-label]')) !== want[i].label) return '★の項目名が config.gymStars と違います: ' + want[i].key;
-      const n = def.stars[want[i].key];
-      if (n === null) {
-        if (text(q(item, '[data-star-word]')) !== def.trainingNote) return '★のないジムの言い方が config.gyms の trainingNote と違います';
-      } else {
-        const v = q(item, '[data-star-count]');
-        if (!v || v.getAttribute('data-star-count') !== String(n)) return '★の数が config と違います: ' + want[i].key;
-        const on = q(v, '.tr-star-on');
-        if (!on || text(on) !== '★'.repeat(n)) return '★の数の見た目が違います: ' + want[i].key;
+    const heads = qa(ctx.root, '[data-gym]');
+    if (heads.length !== 2) return 'ジムの欄が ' + heads.length + '個';
+    const want = [['now', c.now], ['offer', c]];
+    for (let i = 0; i < 2; i++) {
+      const [side, g] = want[i];
+      const n = heads[i];
+      if (n.getAttribute('data-side') !== side || n.getAttribute('data-gym') !== g.gym) return side + ' のジムが違います';
+      if (text(q(n, '[data-kind]')) !== g.label || text(q(n, '[data-gym-name]')) !== g.name || text(q(n, '[data-trait]')) !== g.trait) return side + ' の種類・名前・ひとことが view と違います: ' + text(n);
+    }
+    if (!(heads[0].getBoundingClientRect().right <= heads[1].getBoundingClientRect().left + 0.5)) return '左右に並んでいません';
+    return ok(c.now.name + ' → ' + c.name);
+  });
+
+  test('移籍の話：見込みとおすすめが Dopa.engine.forecast のまま（E60）', function (ctx) {
+    const data = dataOf();
+    if (!data) return NO_STATE;
+    const job = Dopa.engine.forecast(data.state);
+    job.run(job.total);
+    const f = job.view();
+    const box = q(ctx.root, '[data-advice]');
+    if (!box) return 'おすすめの欄がありません';
+    if (box.getAttribute('data-advice') !== f.advice.key) return 'おすすめが ' + box.getAttribute('data-advice') + '（見込みは ' + f.advice.key + '）';
+    if (text(q(box, '[data-advice-label]')) !== f.advice.label || text(q(box, '[data-advice-reason]')) !== f.advice.reason) return 'おすすめの言葉が違います: ' + text(box);
+    const rows = qa(ctx.root, '[data-row]');
+    if (rows.map((r) => r.getAttribute('data-row')).join() !== f.rows.map((r) => r.key).join()) return '行が違います: ' + rows.length;
+    for (let i = 0; i < rows.length; i++) {
+      const r = f.rows[i];
+      if (rows[i].getAttribute('data-better') !== r.better) return r.key + ' の良し悪しが違います';
+      if (text(q(rows[i], '.tr-row-name')) !== r.label) return r.key + ' の名前が違います';
+      for (const side of ['now', 'offer']) {
+        const got = text(q(rows[i], '[data-side="' + side + '"]'));
+        const want = (r.better === side ? '▲' : '') + r[side].text;
+        if (got !== want) return r.key + ' の ' + side + ' が「' + got + '」（' + want + '）';
       }
     }
-    if (card.matches('button') || card.closest('button')) return 'カードが押せるボタンになっています';
-    return ok(c.name + '（' + c.label + '）');
+    const tags = qa(ctx.root, '[data-advised]').map((n) => n.getAttribute('data-action')).join();
+    const want = { offer: 'transfer', now: 'stay', same: '' }[f.advice.key];
+    if (tags !== want) return 'おすすめの印のボタンが「' + tags + '」（' + want + '）';
+    return ok(f.advice.label + '（' + f.advice.reason + '）');
   });
 
-  // ★4項目の欄（T-520）：どの項目も、中身（項目名・★・言葉。文字の箱で測る）の右端が自分の列を越えず、次の列に重ならず、
-  // カードの内側（枠と余白の内側）に収まる。練習の★の代わりに言葉の入るジム（根性ジム「回復力次第」・出稽古ジム「毎期抽選」）で
-  // 列が中身より細くなる形を見る（共通の「はみ出しなし」は中身の幅を整数で比べるので、1px 未満の差と列の重なりを見ない）
-  const STAR_SLACK_PX = 0.5;
-  test('移籍の話：★4項目の名前・★・言葉が列とカードに収まる（T-520）', function (ctx) {
-    const card = q(ctx.root, '[data-offer]');
-    const stars = card && q(card, '[data-stars]');
-    if (!stars) return '★の欄がありません';
-    const cs = getComputedStyle(card);
-    const cr = card.getBoundingClientRect();
-    const innerL = cr.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
-    const innerR = cr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
-    const range = document.createRange();
-    const bad = [];
-    let prevRight = null;
-    let room = Infinity;
-    for (const item of qa(stars, '[data-star]')) {
-      const key = item.getAttribute('data-star');
-      const col = item.getBoundingClientRect();
-      range.selectNodeContents(item);
-      const box = range.getBoundingClientRect();
-      room = Math.min(room, innerR - box.right);
-      if (box.right > col.right + STAR_SLACK_PX) bad.push(key + ' 中身の右端が列を ' + (box.right - col.right).toFixed(1) + 'px 越える');
-      if (box.right > innerR + STAR_SLACK_PX) bad.push(key + ' 中身の右端がカードの内側を ' + (box.right - innerR).toFixed(1) + 'px 越える');
-      if (box.left < innerL - STAR_SLACK_PX) bad.push(key + ' 中身の左端がカードの内側より左');
-      if (prevRight !== null && col.left < prevRight - STAR_SLACK_PX) bad.push(key + ' 前の列の中身に ' + (prevRight - col.left).toFixed(1) + 'px 重なる');
-      prevRight = box.right;
-    }
-    if (bad.length) return bad.join('、');
-    return ok(card.getAttribute('data-offer') + '・カードの右の残り ' + room.toFixed(1) + 'px');
-  });
-
-  // 長いジム名（T-521。D-179・D-180）：5つのジムそれぞれのいちばん長い名前（頭2字＋config.gyms の nameSuffixes のいちばん長いもの）と
-  // 種類の札で、名前の全部の字がカードの内側に見え、札と重ならない（名前の字の箱の右端 ≦ 札の左端）、字は 17px 以上で1行、省略も隠しもしない。
-  // 見本に出る名前に頼らない（見本は1つのジムの1つの名前しか出ない）。撮る画像を変えないよう、カードの写しを同じ幅で見えない所
-  // （position:absolute・visibility:hidden）に置いて測り、すぐ消す（selftest.js の文字の幅の測りと同じ考え）。
-  // 写しの名前には、画面と同じく文字数（--tr-len）を置く。画面がほんとうに置いているかは、いまのカードの名前の字が同じ名前と札の写しと
-  // 同じ大きさかで見る（置き忘れると CSS は 17px にするので、今の大きさの名前でも字が違って気づく）。
-  // 頭はエンジン（src/engine/gym.js の PREFIX。外から読めない）のいちばん長い2字に合わせた決まりの字
-  const LONG_HEAD = '青嵐';
-  const NAME_MIN_PX = 17;
-  const NAME_SLACK_PX = 0.5;
-  const charLen = (s) => Array.from(s || '').length;
-  function longestGymName(def) {
-    let best = '';
-    for (const s of def.nameSuffixes || []) if (charLen(s) > charLen(best)) best = s;
-    return LONG_HEAD + best;
-  }
-  function measureLongName(card, def, name, kind) {
-    const probe = card.cloneNode(true);
-    probe.className = 'tr-card tr-card-' + def.key;
-    probe.removeAttribute('data-offer');
-    probe.setAttribute('aria-hidden', 'true');
-    probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;box-sizing:border-box;width:' + card.getBoundingClientRect().width + 'px';
-    const n = q(probe, '[data-gym-name]');
-    const k = q(probe, '[data-kind]');
-    n.textContent = name;
-    n.style.setProperty('--tr-len', String(charLen(name)));
-    k.textContent = kind;
-    card.parentNode.insertBefore(probe, card.nextSibling);
-    try {
-      const cs = getComputedStyle(probe);
-      const pr = probe.getBoundingClientRect();
-      const innerL = pr.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
-      const innerR = pr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
-      const range = document.createRange();
-      range.selectNodeContents(n);
-      const box = range.getBoundingClientRect();
-      const lines = Array.from(range.getClientRects()).filter((r) => r.width > 0);
-      const kb = k.getBoundingClientRect();
-      const ns = getComputedStyle(n);
-      const fs = parseFloat(ns.fontSize);
-      const bad = [];
-      const gap = kb.left - box.right;
-      if (gap < -NAME_SLACK_PX) bad.push('札に ' + (-gap).toFixed(1) + 'px 重なる');
-      if (box.right > innerR + NAME_SLACK_PX) bad.push('カードの内側を右へ ' + (box.right - innerR).toFixed(1) + 'px 越える');
-      if (box.left < innerL - NAME_SLACK_PX) bad.push('カードの内側より左');
-      if (fs < NAME_MIN_PX - 0.01) bad.push('字が ' + fs.toFixed(1) + 'px（' + NAME_MIN_PX + 'px より小さい）');
-      if (lines.length !== 1 || box.height > fs * 2) bad.push('1行でない');
-      if (ns.textOverflow === 'ellipsis' || ns.overflowX !== 'visible') bad.push('省略か隠しがある');
-      return { key: def.key, name: name, gap: gap, fs: fs, bad: bad };
-    } finally {
-      probe.remove();
-    }
-  }
-  test('移籍の話：どのジムのいちばん長い名前もカードに収まり札と重ならない（T-521）', function (ctx) {
-    const card = q(ctx.root, '[data-offer]');
-    const real = card && q(card, '[data-gym-name]');
-    if (!real || !q(card, '[data-kind]')) return 'ジムの名前か種類の札がありません';
-    const rows = Dopa.config.gyms.map((def) => measureLongName(card, def, longestGymName(def), def.label));
-    const bad = rows.filter((r) => r.bad.length).map((r) => r.key + '「' + r.name + '」' + r.bad.join('・'));
-    if (bad.length) return bad.join('、');
-    // いまのカードの名前の字が、同じ名前と札の写しと同じ大きさ（画面が写しと同じ形で文字数〔--tr-len〕を置いている）
-    const def0 = findKey(Dopa.config.gyms, card.getAttribute('data-offer')) || Dopa.config.gyms[0];
-    const same = measureLongName(card, def0, text(real), text(q(card, '[data-kind]')));
-    const realFs = parseFloat(getComputedStyle(real).fontSize);
-    if (Math.abs(realFs - same.fs) > 0.01) return 'いまのカードの名前の字が ' + realFs.toFixed(2) + 'px（同じ名前の写しは ' + same.fs.toFixed(2) + 'px。--tr-len は「' + real.style.getPropertyValue('--tr-len') + '」）';
-    return ok(rows.map((r) => r.key + ' ' + charLen(r.name) + '字 ' + r.fs.toFixed(1) + 'px あき' + r.gap.toFixed(1)).join('・'));
-  });
-
-  // いまのジム（選手の1行。view.gym）と、項目の表：移った期の練習の伸び（config.gymTransfer.trainingRate）、序列（config.gyms の hasRank）、断ったら
-  test('移籍の話：練習の伸び・序列・断ったときが config のとおり', function (ctx) {
+  test('移籍の話：良くなること・悪くなることが view.current.compare のまま（高さ700以上だけ見える）', function (ctx) {
     const data = dataOf();
     if (!data) return NO_STATE;
-    const c = data.view.current;
-    const def = findKey(Dopa.config.gyms, c.gym);
-    const cur = q(ctx.root, '[data-current-gym]');
-    if (!cur || cur.getAttribute('data-current-gym') !== data.view.gym.key || text(cur).indexOf(data.view.gym.name) < 0) return 'いまのジムが view.gym と違います';
-    const rate = Dopa.config.gymTransfer.trainingRate;
-    const tr = q(ctx.root, '[data-training-rate]');
-    if (!tr || Number(tr.getAttribute('data-training-rate')) !== rate || text(tr).indexOf(String(rate)) < 0) return '練習の伸びが config.gymTransfer.trainingRate と違います（' + text(tr) + '）';
-    const rank = q(ctx.root, '[data-rank-reset]');
-    if (!rank || rank.getAttribute('data-rank-reset') !== (def && def.hasRank ? 'yes' : 'no')) return '序列の行が config.gyms の hasRank と違います';
-    if (!q(ctx.root, '[data-refuse-note]')) return '断ったときの行がありません';
-    const reason = q(ctx.root, '[data-reason]');
-    if (!reason || reason.getAttribute('data-reason') !== c.at || !text(reason)) return '話が来たわけが view.current.at と違います';
-    // 文は config.gymTransfer.reasonLabels の at のキー（ないときは none。T-308。画面に文の表を持たない）
-    const labels = Dopa.config.gymTransfer.reasonLabels;
-    const wantReason = Object.prototype.hasOwnProperty.call(labels, c.at) ? labels[c.at] : labels.none;
-    if (text(reason) !== wantReason) return '話が来たわけが「' + text(reason) + '」（config.gymTransfer.reasonLabels は ' + wantReason + '）';
-    return ok(text(tr) + '・序列 ' + text(rank));
+    const got = [];
+    for (const side of ['offer', 'now']) {
+      const box = q(ctx.root, '[data-changes="' + side + '"]');
+      if (!box) return side + ' の欄がありません';
+      const want = data.view.current.compare.filter((r) => r.better === side);
+      const items = qa(box, '[data-change]');
+      if (items.map((n) => n.getAttribute('data-change')).join() !== want.map((r) => r.key).join()) return side + ' の項目が違います';
+      for (let i = 0; i < want.length; i++) if (text(items[i]) !== want[i].label + want[i].offer) return want[i].key + ' が「' + text(items[i]) + '」';
+      if (ui.isShown(box) !== ui.area().height >= ui.verticalGapFrom) return '高さ ' + ui.area().height + ' で' + (ui.isShown(box) ? '見えています' : '見えていません');
+      got.push(want.length);
+    }
+    return ok('良くなる ' + got[0] + '・悪くなる ' + got[1]);
   });
 
-  // ボタン：「断って残る」（answer no）が主ボタンでいちばん下、「移籍する」（answer yes）は2回押しで主ボタンの上
-  test('移籍の話：断って残るが主ボタンでいちばん下、移籍するは上の段で2回押し', function (ctx) {
+  // 長いジム名（T-521。D-179・D-180）：5つのジムそれぞれのいちばん長い名前（頭2字＋config.gyms の nameSuffixes のいちばん長いもの）が、
+  // 半分の幅の欄に1行で全部見え（はみ出さない・省略しない・隠さない）、13px 以上。見本に出る名前に頼らない。
+  // 頭はエンジン（src/engine/gym.js の PREFIX。外から読めない）のいちばん長い2字に合わせた決まりの字
+  const LONG_HEAD = '青嵐';
+  const SLACK_PX = 0.5;
+  test('移籍の話：どのジムのいちばん長い名前も欄に1行で収まる（T-521）', function (ctx) {
+    const col = q(ctx.root, '[data-side="offer"][data-gym]');
+    if (!col) return 'ジムの欄がありません';
+    const out = [];
+    for (const def of Dopa.config.gyms) {
+      const long = LONG_HEAD + def.nameSuffixes.reduce((a, b) => (Array.from(b).length > Array.from(a).length ? b : a), '');
+      const probe = col.cloneNode(true);
+      probe.removeAttribute('data-gym');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;width:' + col.getBoundingClientRect().width + 'px';
+      const n = q(probe, '[data-gym-name]');
+      n.textContent = long;
+      n.style.setProperty('--tr-len', String(Array.from(long).length));
+      q(probe, '[data-kind]').textContent = def.label;
+      q(probe, '[data-trait]').textContent = def.trait;
+      col.parentNode.appendChild(probe);
+      try {
+        const right = probe.getBoundingClientRect().right;
+        const range = document.createRange();
+        for (const sel of ['[data-gym-name]', '[data-kind]', '[data-trait]']) {
+          const node = q(probe, sel);
+          range.selectNodeContents(node);
+          const b = range.getBoundingClientRect();
+          if (b.right > right + SLACK_PX) return def.key + ' の' + sel + 'が ' + (b.right - right).toFixed(1) + 'px はみ出します';
+        }
+        const fs = parseFloat(getComputedStyle(n).fontSize);
+        if (fs < 13 - 0.01) return def.key + ' の名前が ' + fs + 'px';
+        out.push(def.key + ' ' + fs.toFixed(1) + 'px');
+      } finally {
+        probe.remove();
+      }
+    }
+    return ok(out.join('・'));
+  });
+
+  // ボタン：「いまのジムに残る」（answer no）が主ボタンの場所（いちばん下）、「移籍する」（answer yes）は2回押しでその上。大きさは同じ
+  test('移籍の話：残るがいちばん下、移籍するは上の段で2回押し。2つは同じ大きさ', function (ctx) {
     const data = dataOf();
     if (!data) return NO_STATE;
     const has = (yes) => data.actions.some((a) => a.type === 'answer' && a.yes === yes);
@@ -184,25 +145,24 @@
     const primary = ui.primaryOne(ctx.root);
     if (typeof primary === 'string') return primary;
     const p = primary[0];
-    if (p.getAttribute('data-action') !== 'stay' || text(p) !== '断って残る') return '主ボタンが「' + text(p) + '」';
+    const word = (b) => text(b.firstElementChild);
+    if (p.getAttribute('data-action') !== 'stay' || word(p) !== 'いまのジムに残る') return '主ボタンが「' + text(p) + '」';
     const go = q(ctx.root, '[data-action="transfer"]');
-    if (!go) return '移籍するがありません';
+    if (!go || word(go) !== '移籍する') return '移籍するがありません';
     if (!go.hasAttribute('data-confirm')) return '移籍するが2回押しではありません';
     if (go.hasAttribute('data-primary')) return '移籍するが主ボタンです';
-    if (go.getBoundingClientRect().bottom > p.getBoundingClientRect().top + 1) return '移籍するが主ボタンより下にあります';
+    const [a, b] = [go.getBoundingClientRect(), p.getBoundingClientRect()];
+    if (a.bottom > b.top + 1) return '移籍するが主ボタンより下にあります';
+    if (Math.abs(a.width - b.width) > 1 || Math.abs(a.height - b.height) > 1) return '2つのボタンの大きさが違います';
     if (!q(ctx.root, '[data-confirm-note]')) return '2回押しの注意の文がありません';
     if (q(ctx.root, '[data-action="back"]')) return '戻るがあります';
-    const below = ui.belowProblem(ctx.root, p, '主ボタン');
-    if (below) return below;
-    return ok('主ボタン「' + text(p) + '」・上の段「' + text(go) + '」');
+    return ui.belowProblem(ctx.root, p, '主ボタン') || ok('主ボタン「' + text(p) + '」・上の段「' + text(go) + '」');
   });
 
-  // 誘いの理由（ふつうの形）・ジムのひとこと・2回押しの注意の文（行を詰める形）は、語のまとまりの小箱のあいだでだけ折れる
-  // （T-506d。D-172 (2)）。注意の文は「移籍する」を1回押して構えた文も見て、もとに戻す
-  test('移籍：理由・ひとこと・注意の文が語の切れ目でだけ折れる（T-506d）', (ctx) =>
+  // おすすめの理由と2回押しの注意の文は、語のまとまりの小箱のあいだでだけ折れる（T-506d。D-172 (2)）。注意の文は構えた文も見て、もとに戻す
+  test('移籍：理由・注意の文が語の切れ目でだけ折れる（T-506d）', (ctx) =>
     ui.allOk([
-      () => ui.phraseText(ctx.root, '.tr-reason'),
-      () => ui.phraseFill(ctx.root, '.tr-note'),
+      () => ui.phraseFill(ctx.root, '.tr-advice-reason'),
       () => ui.phraseFill(ctx.root, '.tr-confirm-note'),
       () => ui.phraseArmed(ctx.root, '.tr-confirm-note', ui.phraseFill),
     ]));

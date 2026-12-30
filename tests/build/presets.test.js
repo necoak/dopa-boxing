@@ -900,12 +900,12 @@ test('T-212 の見本：protest・exempt・fail、promote・ranked・challenge�
   assert.ok(count > 1, '件数がいちばん多い見本');
 });
 
-test('T-213 の見本：injury は重い怪我の知らせ、stop は KO負けのあとのドクターストップ、transfer はプロ転向の移籍の話（本物のエンジンで、シードと操作の並びから）', () => {
+test('T-213 の見本：injury は重い怪我の知らせ、stop は KO負けのあとのドクターストップ、transfer:rich はプロ転向の移籍の話（本物のエンジンで、シードと操作の並びから）', () => {
   const Dopa = load();
   const P = Dopa.ui.presets;
   const C = Dopa.config;
   const keys = P.list().map((x) => x.key);
-  for (const want of ['injury', 'injury:stop', 'transfer']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
+  for (const want of ['injury', 'injury:stop', 'transfer:rich']) assert.ok(keys.includes(want), `${want} の書き付けがない`);
   const get = (screen, preset) => {
     const b = P.build(screen, preset, { seed: SEED });
     assert.equal(b.draft, null, `${screen}:${preset}：画面だけの状態はない`);
@@ -946,8 +946,8 @@ test('T-213 の見本：injury は重い怪我の知らせ、stop は KO負け�
   assert.ok(retired && retired.ending === 'doctorStop' && retired.saved === false, '名鑑に残らない引退');
   assert.equal(C.career.endings.find((e) => e.key === 'doctorStop').saved, false);
 
-  // transfer：プロ転向のときの移籍の話。誘ってきたのは序列のある金満ジム。answer の yes・no がある
-  x = get('transfer', null);
+  // transfer:rich：プロ転向のときの移籍の話。誘ってきたのは序列のある金満ジム。answer の yes・no がある
+  x = get('transfer', 'rich');
   assert.equal(x.v.phase, 'transfer');
   assert.equal(x.c.at, 'proDebut');
   assert.equal(x.c.gym, 'rich');
@@ -966,24 +966,32 @@ test('T-213 の見本：injury は重い怪我の知らせ、stop は KO負け�
   assert.equal(Dopa.engine.view(yes.state).condition.transfer.trainingRate, C.gymTransfer.trainingRate);
 });
 
-test('T-520 の見本：transfer:spirit は A級への昇格のときの根性ジムからの移籍の話（練習の★の代わりに言葉が入る。本物のエンジンで）', () => {
+test('T-729 の見本：transfer は移るのがおすすめ、transfer:stay は残るのがおすすめ、transfer:spirit は A級への昇格のとき（本物のエンジンで）', () => {
   const Dopa = load();
   const P = Dopa.ui.presets;
-  const C = Dopa.config;
-  assert.ok(P.list().some((x) => x.key === 'transfer:spirit'), 'transfer:spirit の書き付けがない');
-  for (const longName of [false, true]) {
-    const b = P.build('transfer', 'spirit', { seed: SEED, longName });
-    assert.equal(b.draft, null, '画面だけの状態はない');
-    const v = Dopa.engine.view(b.state);
-    assert.equal(v.phase, 'transfer');
-    assert.equal(v.current.at, 'classA');
-    assert.equal(v.current.gym, 'spirit');
-    const def = C.gyms.find((g) => g.key === 'spirit');
-    assert.equal(v.current.label, def.label);
-    assert.equal(def.stars.training, null, '練習の★がないジム（★の欄に言葉が入る）');
-    assert.ok(def.trainingNote, '練習の★の代わりの言葉がある');
-    assert.notEqual(v.gym.key, v.current.gym, 'いまのジムとは別のジム');
-    assert.deepEqual(plain(Dopa.engine.actions(b.state)), [{ type: 'answer', yes: true }, { type: 'answer', yes: false }]);
+  const WANT = [
+    [null, 'proDebut', 'spirit', 'offer'],
+    ['spirit', 'classA', 'spirit', null],
+    ['stay', 'classA', 'science', 'now'],
+    ['rich', 'proDebut', 'rich', null],
+  ];
+  for (const [preset, at, gym, advice] of WANT) {
+    assert.ok(P.list().some((x) => x.key === 'transfer' + (preset ? ':' + preset : '')), `transfer:${preset} の書き付けがない`);
+    for (const longName of [false, true]) {
+      const b = P.build('transfer', preset, { seed: SEED, longName });
+      assert.equal(b.draft, null, '画面だけの状態はない');
+      const v = Dopa.engine.view(b.state);
+      assert.equal(v.phase, 'transfer');
+      assert.equal(v.current.at, at);
+      assert.equal(v.current.gym, gym);
+      assert.equal(v.gym.key, 'town');
+      assert.deepEqual(plain(Dopa.engine.actions(b.state)), [{ type: 'answer', yes: true }, { type: 'answer', yes: false }]);
+      if (longName || !advice) continue;
+      const job = Dopa.engine.forecast(b.state);
+      job.run(job.total);
+      assert.equal(job.view().advice.key, advice, `transfer:${preset} のおすすめ`);
+      if (!preset) assert.equal(job.view().rows.length, Dopa.config.gymTransfer.forecast.rows.length, '既定の見本は、見込みの行が全部出る');
+    }
   }
 });
 

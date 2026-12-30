@@ -494,6 +494,45 @@
       usual: 'ふつう',
       early: '早い',
     },
+    // 残った場合と移った場合の見込み（docs/api.md 7節 E60。D-201）。いまの選手から引退までを、残る・移るでそれぞれ runs 回、
+    // 自動プレイの「ふつうの遊び方」（policy）で試して数える。乱数は state の乱数から作る別の流れ（salt）で、ゲームの乱数は進めない。
+    //   rows     : 見込みの行（並びは画面の並び）。kind は rate（割合）・band（まん中の半分の幅）。step は、違うとみなす差（rate は割合、band は平均の差）。
+    //              weight はおすすめの点（1点＝王座に届く割合 1pt ぶん）への重み（rate は 100 倍してから、band は平均の差に掛ける）。
+    //              up・down は、移ると増える・減るときの言い方、good は多いほうが良いか
+    //   band     : 幅の両端（小さいほうからの割合）
+    //   roundTo  : 割合の丸め。few 以下は text.few、many 以上は text.many
+    //   adviceAt : おすすめの点の差がこれ以上なら「移る」、これ以下（負）なら「残る」。あいだは「どちらでも」
+    forecast: {
+      runs: 200,
+      salt: 0x5bd1e995,
+      policy: { policy: 'mixed', advice: 'accept' },
+      band: [0.25, 0.75],
+      roundTo: 0.05,
+      few: 0.02,
+      many: 0.98,
+      adviceAt: 4,
+      rows: [
+        { key: 'title', label: '王座に届く', kind: 'rate', good: true, step: 0.03, weight: 1, up: '王座に届きやすくなる', down: '王座から遠のく' },
+        { key: 'world', label: '世界王座に届く', kind: 'rate', good: true, step: 0.03, weight: 1, up: '世界王座が近づく', down: '世界王座から遠のく' },
+        { key: 'total', label: '引退時の総合', kind: 'band', good: true, step: 1, weight: 1.5, up: 'もっと伸びる', down: '伸びが小さくなる' },
+        { key: 'perks', label: '特殊能力の数', kind: 'band', good: true, step: 0.3, weight: 0, up: '特殊能力が増える', down: '特殊能力が減る' },
+        { key: 'stop', label: 'ドクターストップ', kind: 'rate', good: false, step: 0.02, weight: 1, up: 'ドクターストップが増える', down: 'ドクターストップが減る' },
+      ],
+      text: { few: 'ほぼない', many: 'ほぼ確実', about: '約', percent: '%', range: '〜' },
+      // おすすめ（key は offer〔移る〕・now〔残る〕・same〔どちらでも〕）。文は reasonLead ＋ 主な理由（reasonMax 個まで）＋ but ＋ 反対の理由1つ。
+      // even は、どちらの理由もないときの文
+      advice: { offer: '移るのがおすすめ', now: '残るのがおすすめ', same: 'どちらでも大きな差はない' },
+      reasonLead: { offer: '', now: '移ると、', same: '移ると、' },
+      reasonMax: 2,
+      join: '、',
+      but: '。ただ、',
+      even: '好みで選んでよい',
+      // 画面の言葉：見出し・左右の列の頭・試している途中・ことわり（{n} は回数）
+      head: { now: '残ると', offer: '移ると' },
+      running: 'この先を試しています',
+      advised: 'おすすめ', // おすすめのボタンの札
+      note: 'それぞれ引退まで{n}回試した見込み。実際はぶれる',
+    },
   };
 
   // =========================================================================

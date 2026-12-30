@@ -1,113 +1,136 @@
 'use strict';
-// ジムの移籍の話の画面（企画書6節「ジムの移籍」「ジム選択の画面」・17節。画面一覧には行がない。T-213）。
+// ジムの移籍の話の画面（企画書6節「ジムの移籍」・17節。T-213。M7 の T-729 で作り直した。D-201）。
 // プレイ中の画面（360×560 でも1画面に収める）。知らせの画面の形（Dopa.ui.parts.notice。見出し・中身・上の段・いちばん下に主ボタン）。
-// 中身は view.current（待ち行列の先頭のデータ。エンジンの局面 transfer）：{ at, gym, label, name }。
-//   - 選手の1行：名前と、いまのジム（view.gym.name）
-//   - 話が来たわけ（view.current.at。proDebut はプロ転向、classA は A級への昇格）。文は config.gymTransfer.reasonLabels の at のキー（ないときは none）
-//   - 誘ってきたジムのカード（押せない）：名前（view.current.name）、種類（view.current.label）、ひとこと（config.gyms の note）、
-//     ★4項目（項目の名前と並びは config.gymStars、★の数は config.gyms の stars。練習の★がないジムは config.gyms の trainingNote）。
-//     ★の数の上限は config.gyms の★の最大（ジム選択の画面と同じ）
-//   - 項目の表：移った期の練習の伸び（config.gymTransfer.trainingRate）、序列（誘ってきたジムが序列のある
-//     ジム〔config.gyms の hasRank〕なら「決め直し」、ないなら「なし」）、断ったら（何も失わない）
-//   - ボタン：「断って残る」（主ボタン、いちばん下。answer no）。「移籍する」（上の段、2回押し。parts.confirmGroup。answer yes）。
-//     1回目で構えて、上の注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
-// 【動き】どちらを押しても game.act で次の画面へ進む（待ち行列の次の画面か、次の期の練習）。タップなしでは進まない。
-//   操作をかけるのは1回だけ（T-226）：「断って残る」か「移籍する」（2回目）で一度かけたら、画面が替わるまでもう一度押しても
-//   かけない。画面がもう入れ替わっていたら何もしない。rejected が返ったら（画面は変わらない）止めを外す（injury の「次へ」と同じ形）
+// 上から：いまの状態 → おすすめ → 残ると／移るとの見込み → 良くなること・悪くなること → ボタン。
+//   - 選手の1行：名前と、年齢・季節（view.boxer.label）
+//   - 話が来たわけ（view.current.at）。文は config.gymTransfer.reasonLabels の at のキー（ないときは none）。高さ 760 以上だけ
+//   - いまの状態：級と戦績（view.career）、総合と7能力の値とランク（view.total・view.abilities）
+//   - 見込み：Dopa.engine.forecast(data.state)（docs/api.md 7節 E60）。いまの選手で、残る・移るをそれぞれ引退まで何回も試した結果。
+//     重いので小分けに回し（ui.screenBusy）、終わるまでは「…」と進み具合を出す。回しているあいだもボタンは押せる。
+//     左がいまのジム、右が誘ってきたジム（種類・名前・ひとこと〔trait〕）。良いほうの値に印（▲）を付ける（色だけに頼らない）
+//   - 良くなること・悪くなること：view.current.compare（E59）の better が offer・now の行。値は誘いのジムの値。高さ 700 以上だけ（値は 760 以上）
+//   - ボタン：「いまのジムに残る」（主ボタンの場所。いちばん下。answer no）。「移籍する」（上の段、2回押し。parts.confirmGroup。answer yes）。
+//     2つは同じ見た目で、見込みが出たら、おすすめのほうだけを赤く塗って「おすすめ」の札を付ける（場所は動かさない）
+// 【動き】どちらを押しても game.act で次の画面へ進む。タップなしでは進まない。
+//   操作をかけるのは1回だけ（T-226）：一度かけたら、画面が替わるまでもう一度押してもかけない。rejected が返ったら止めを外す
 //
-// 言葉と数は view と config から取る（D-059。画面に言葉の表を持たない）。確率・判定を計算し直さない（K5）。
-// 【T-515b】縦の配り（高さ 700 以上。D-138 (e)）：選手の1行の下に目標の1行（parts.noticeGoal）、ジムのカードと項目の表を大きくし、
-//   要素の間を高さに合わせて広げる（src/styles/transfer.css）
+// 言葉と数は view・config・forecast から取る（D-059。画面に言葉の表を持たない）。確率・良し悪し・おすすめを画面で計算し直さない（K5）。
 // 状態（data）：src/ui/game.js の { state, view, actions, events }。見本は src/ui/presets.js の表から作る。
 
 (function (global) {
   const Dopa = (global.Dopa = global.Dopa || {});
   const ui = (Dopa.ui = Dopa.ui || {});
 
-  function findKey(list, key) {
-    for (const x of list || []) if (x.key === key) return x;
-    return null;
-  }
+  const CHUNK_MS = 24; // 見込みを続けて回す長さ（ミリ秒）。これを越えたら手を離す（画面を止めない）
+  const SIDES = ['now', 'offer'];
 
-  // ★の数の上限（config.gyms の★の最大。画面に数を書かない。ジム選択の画面と同じ）
-  function starMax(config) {
-    let max = 0;
-    for (const g of config.gyms) for (const k of Object.keys(g.stars || {})) if (g.stars[k] > max) max = g.stars[k];
-    return max;
-  }
+  const now = () => (global.performance || Date).now();
 
-  // 倍率の書き方（0.8 → 「×0.8」。小数2桁まで。見せ方の丸めだけ）
-  function times(rate) {
-    return '×' + String(Number(Number(rate).toFixed(2)));
-  }
-
-  // 誘ってきたジムのカード（押せない）
-  function gymCard(config, c, def) {
-    const el = ui.parts.el;
-    const label = ui.parts.label;
-    const max = starMax(config);
-    const stars = el('div', { class: 'tr-stars', 'data-stars': '' });
-    const own = (def && def.stars) || {};
-    for (const item of config.gymStars) {
-      if (!(item.key in own)) continue;
-      const n = own[item.key];
-      const value =
-        n === null
-          ? el('span', { class: 'tr-star-word', 'data-star-word': '', 'data-nowrap': '', text: (def && def.trainingNote) || '—' })
-          : el('span', { class: 'tr-star-value', 'data-star-count': String(n), 'data-nowrap': '', 'aria-label': n + '/' + max }, [
-              el('span', { class: 'tr-star-on', text: '★'.repeat(n) }),
-              el('span', { class: 'tr-star-off', text: '★'.repeat(Math.max(0, max - n)) }),
-            ]);
-      stars.appendChild(el('div', { class: 'tr-star', 'data-star': item.key }, [label(item.label, { class: 'tr-star-name', 'data-nowrap': '' }), value]));
+  // 見込みを小分けに回す。each(済んだ回, 全部の回) を区切りごとに呼び、終われば done(見込み)。alive() が偽なら（画面が替わった）やめる
+  function runForecast(job, each, done, alive) {
+    let release;
+    ui.screenBusy = new Promise((r) => (release = r));
+    function step() {
+      let end = !alive();
+      try {
+        if (!end) {
+          const from = now();
+          while (!(end = job.run(1)) && now() - from < CHUNK_MS);
+          if (end) done(job.view());
+          else each(job.done(), job.total);
+        }
+      } finally {
+        if (end) release();
+      }
+      if (!end) global.setTimeout(step, 0);
     }
-    return el('div', { class: 'tr-card tr-card-' + (c.gym || ''), 'data-offer': c.gym || '' }, [
-      el('div', { class: 'tr-top' }, [
-        // 名前は入れ物（.tr-name-box）に入れ、文字数（--tr-len）を置く。CSS が字を「入れ物の幅÷文字数」まで縮める（T-521。
-        // 出稽古ジムの10字の名前が札の下に隠れないように。手本は対戦カードの --mc-len）
-        el('span', { class: 'tr-name-box' }, [
-          el('span', { class: 'tr-name', 'data-gym-name': '', 'data-nowrap': '', style: '--tr-len:' + (Array.from(c.name || '').length || 1), text: c.name || '' }),
-        ]),
-        label(c.label || '', { class: 'tr-kind', 'data-kind': '', 'data-nowrap': '' }),
-      ]),
-      // ひとことは parts.phrases の行を詰める形（T-506d。WebKit で「器具も興｜行も」のように語の途中で折らない。D-172 (2)）
-      el('p', { class: 'tr-note', 'data-note': '' }, [ui.parts.phrases((def && def.note) || '', { class: 'phrases-fill' })]),
-      stars,
-    ]);
+    global.setTimeout(step, 0);
   }
 
   function render(root, data, ctx) {
     const el = ui.parts.el;
     const label = ui.parts.label;
     const game = ui.game;
-    const config = ctx.config;
+    const words = ctx.config.gymTransfer;
+    const f = words.forecast;
     const view = data.view;
     const c = view.current || {};
-    const def = findKey(config.gyms, c.gym);
+    const says = (t) => [ui.parts.phrases(t, { class: 'phrases-fill' })];
+    const len = (s) => '--tr-len:' + (Array.from(s || '').length || 1);
 
-    const lead = [
-      el('span', { class: 'nt-who', 'data-name': '', text: (view.boxer && view.boxer.name) || '' }),
-      el('span', { class: 'nt-where tr-current', 'data-current-gym': (view.gym && view.gym.key) || '', 'data-nowrap': '', text: 'いま ' + ((view.gym && view.gym.name) || '') }),
-    ];
+    // ---- いまの状態 ----
+    const cell = (key, name, value, rank) =>
+      el('div', { class: 'tr-ab' + (key === 'total' ? ' tr-ab-total' : ''), 'data-ability': key }, [
+        label(name, { class: 'tr-ab-name', 'data-nowrap': '' }),
+        el('span', { class: 'tr-ab-value' }, [
+          el('span', { class: 'tr-ab-num', 'data-value': '', text: String(value) }),
+          el('span', { class: 'created-rank created-rank-' + rank, 'data-rank': '', text: rank }),
+        ]),
+      ]);
+    const state = el('div', { class: 'tr-state', 'data-state': '' }, [
+      el('div', { class: 'tr-career' }, [
+        el('span', { 'data-class': view.career.classKey, 'data-nowrap': '', text: view.career.classLabel }),
+        el('span', { 'data-record': '', 'data-nowrap': '', text: ui.seniorCard.recordText(view.career.record) }),
+      ]),
+      el('div', { class: 'tr-abs' }, [cell('total', '総合', view.total, view.totalRank)].concat(view.abilities.map((a) => cell(a.key, a.label, a.value, a.rank)))),
+    ]);
 
-    const fact = (name, value, attrs) =>
-      el('div', { class: 'nt-fact' }, [label(name, { class: 'nt-fact-name', 'data-nowrap': '' }), el('span', Object.assign({ class: 'nt-fact-value', 'data-nowrap': '', text: value }, attrs || {}))]);
+    // ---- おすすめ（見込みが出るまでは進み具合） ----
+    const adviceLabel = el('strong', { class: 'tr-advice-label', 'data-advice-label': '', 'data-nowrap': '', text: f.running });
+    const adviceReason = el('p', { class: 'tr-advice-reason', 'data-advice-reason': '' });
+    const advice = el('div', { class: 'tr-advice', 'data-advice': 'running', role: 'status' }, [adviceLabel, adviceReason]);
 
-    const facts = [
-      fact('移った期の' + config.outlook.stripLabels.boost, times(config.gymTransfer.trainingRate), { 'data-training-rate': String(config.gymTransfer.trainingRate) }),
-      fact('序列', def && def.hasRank ? '決め直し' : 'なし', { 'data-rank-reset': def && def.hasRank ? 'yes' : 'no' }),
-      fact('断ったら', '何も失わない', { 'data-refuse-note': '' }),
-    ];
+    // ---- 残ると／移ると ----
+    const gyms = { now: c.now || {}, offer: { gym: c.gym, label: c.label, name: c.name, trait: c.trait } };
+    const heads = SIDES.map((side) => {
+      const g = gyms[side];
+      return el('div', { class: 'tr-gym tr-gym-' + (g.gym || ''), 'data-gym': g.gym || '', 'data-side': side }, [
+        el('span', { class: 'tr-gym-top' }, [label(f.head[side], { class: 'tr-gym-head', 'data-nowrap': '' }), label(g.label || '', { class: 'tr-kind', 'data-kind': '', 'data-nowrap': '' })]),
+        // 名前は入れ物の幅÷文字数まで字を縮める（T-521。省略記号・2行は使わない）
+        el('span', { class: 'tr-name-box' }, [el('span', { class: 'tr-name', 'data-gym-name': '', 'data-nowrap': '', style: len(g.name), text: g.name || '' })]),
+        el('span', { class: 'tr-trait', 'data-trait': '', 'data-nowrap': '', text: g.trait || '' }),
+      ]);
+    });
+    const table = el('div', { class: 'tr-rows', 'data-forecast': '' });
+    const side = (row, key) => {
+      const v = row[key];
+      const good = row.better === key;
+      return el('span', { class: 'tr-side tr-side-' + key + (good ? ' tr-good' : ''), 'data-side': key }, [
+        el('span', { class: 'tr-side-text', 'data-nowrap': '', text: (good ? '▲' : '') + v.text }),
+        row.kind === 'rate' ? el('span', { class: 'tr-bar', 'aria-hidden': 'true' }, [el('span', { class: 'tr-bar-fill', style: 'width:' + Math.round(v.value * 100) + '%' })]) : null,
+      ].filter(Boolean));
+    };
+    const paintRows = (rows) =>
+      table.replaceChildren(
+        ...rows.map((r) => el('div', { class: 'tr-row', 'data-row': r.key, 'data-better': r.better || '' }, [side(r, 'now'), label(r.label, { class: 'tr-row-name', 'data-nowrap': '' }), side(r, 'offer')]))
+      );
+    const waiting = { text: '…', value: 0 };
+    paintRows(f.rows.map((r) => ({ key: r.key, label: r.label, kind: r.kind, now: waiting, offer: waiting })));
+    const note = el('p', { class: 'tr-note', 'data-forecast-note': '' }, says(f.note.replace('{n}', f.runs)));
+
+    // ---- 良くなること・悪くなること ----
+    const heading = words.compare.headings;
+    const change = (key) => {
+      const rows = (c.compare || []).filter((r) => r.better === key);
+      const items = rows.map((r) => el('span', { class: 'tr-item', 'data-change': r.key }, [el('span', { text: r.label }), el('b', { text: r.offer })]));
+      return el('div', { class: 'tr-change tr-change-' + key, 'data-changes': key }, [
+        label(heading[key], { class: 'tr-change-head', 'data-nowrap': '' }),
+        el('div', { class: 'tr-items' }, items.length ? items : [el('span', { class: 'tr-item', text: heading.none })]),
+      ]);
+    };
 
     const body = [
-      // 誘いの理由は短い1行なので parts.phrases のふつうの形（T-506d。読点のあとで折る。中は語のまとまりの小箱）
-      el('p', { class: 'tr-reason', 'data-reason': c.at || '' }, [ui.parts.phrases(ui.parts.keyLabel(config.gymTransfer.reasonLabels, c.at))]),
-      gymCard(config, c, def),
-      el('div', { class: 'nt-facts tr-facts', 'data-facts': '' }, facts),
+      // 誘いの理由は短い1行（高さ 760 以上だけ）
+      el('p', { class: 'tr-reason', 'data-reason': c.at || '', 'data-nowrap': '', text: ui.parts.keyLabel(words.reasonLabels, c.at) }),
+      state,
+      advice,
+      el('div', { class: 'tr-table' }, [el('div', { class: 'tr-gyms' }, heads), table, note]),
+      el('div', { class: 'tr-changes' }, [change('offer'), change('now')]),
     ];
 
+    // ---- ボタン ----
     const go = game.find(data, (a) => a.type === 'answer' && a.yes === true);
     const stay = game.find(data, (a) => a.type === 'answer' && a.yes === false);
-
     // 操作をかけるのは1回だけ（画面がもう入れ替わっていたら何もしない。rejected なら止めを外す）。wrap は下で作る
     let done = false;
     let wrap = null;
@@ -117,38 +140,61 @@
       const res = game.act(data, action);
       if (!res.ok) done = false;
     }
-
     const upper = [];
+    let move = null;
     if (go) {
-      // 注意の文は、企画書にもエンジンにもない規則を足さない言い方にする（D-069 (1)）
-      // 注意の文は parts.phrases の行を詰める形（T-506d。構えたときの文も同じ形。欄は2行ぶんの高さ）
-      const says = (t) => [ui.parts.phrases(t, { class: 'phrases-fill' })];
-      const note = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '' }, says('移るとジムが変わる。2回押して決める'));
-      const button = el('button', { type: 'button', class: 'nt-sub', 'data-action': 'transfer' }, [el('span', { 'data-nowrap': '', text: '移籍する' })]);
-      // 2回押しの組。1回目で構えて注意の文を替える（文の欄は2行ぶんの高さを取ってあるので、画面の高さは変わらない）
+      const confirm = el('p', { class: 'tr-confirm-note', 'data-confirm-note': '' }, says('移籍は2回押して決める。残れば何も失わない'));
+      move = el('button', { type: 'button', class: 'nt-sub', 'data-action': 'transfer' }, [el('span', { 'data-nowrap': '', text: '移籍する' })]);
+      // 2回押しの組。1回目で構えて注意の文を替える（文の欄の高さは変わらない）
       const group = ui.parts.confirmGroup(() => {
-        note.replaceChildren(...says('もう一度押すと、' + (c.name || '') + 'に移る'));
-        note.setAttribute('data-armed-text', '');
+        confirm.replaceChildren(...says('もう一度押すと、' + (c.name || '') + 'に移る'));
+        confirm.setAttribute('data-armed-text', '');
       });
-      group.add(button, () => answer(go), true);
-      upper.push(note, button);
+      group.add(move, () => answer(go), true);
+      upper.push(confirm, move);
     }
 
     const n = ui.parts.notice({
       name: 'transfer',
       title: '移籍の話',
-      lead: lead,
-      // 目標の1行（T-515b。高さ 700 以上だけ見せる。どちらを選んでも目標は同じ）
-      goal: ui.parts.noticeGoal(view.goal, config),
+      lead: [
+        el('span', { class: 'nt-who', 'data-name': '', text: (view.boxer && view.boxer.name) || '' }),
+        el('span', { class: 'nt-where', 'data-age': '', 'data-nowrap': '', text: (view.boxer && view.boxer.label) || '' }),
+      ],
       body: body,
       upper: upper,
-      primaryText: '断って残る',
+      primaryText: 'いまのジムに残る',
       primaryAction: 'stay',
     });
     wrap = n.wrap;
     n.primary.addEventListener('click', () => answer(stay));
     root.appendChild(n.wrap);
-    ui.parts.watchLadder(n.wrap); // 目標の欄の道のり（T-515b）
+
+    // ---- 見込みを出す ----
+    const job = Dopa.engine.forecast(data.state);
+    if (!job) return;
+    const paint = (count, total) => {
+      adviceReason.textContent = count + ' / ' + total;
+      advice.style.setProperty('--tr-run', (count / total) * 100 + '%');
+    };
+    paint(0, job.total);
+    runForecast(
+      job,
+      paint,
+      (out) => {
+        advice.setAttribute('data-advice', out.advice.key);
+        adviceLabel.textContent = out.advice.label;
+        adviceReason.replaceChildren(...says(out.advice.reason));
+        note.replaceChildren(...says(out.note));
+        paintRows(out.rows);
+        const pick = { offer: move, now: n.primary }[out.advice.key];
+        if (pick) {
+          pick.setAttribute('data-advised', '');
+          pick.appendChild(el('span', { class: 'tr-advised', 'data-advised-tag': '', 'data-nowrap': '', text: f.advised }));
+        }
+      },
+      () => wrap.isConnected
+    );
   }
 
   ui.addScreen('transfer', {

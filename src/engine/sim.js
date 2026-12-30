@@ -246,6 +246,8 @@
     return out;
   }
 
+  // 自動プレイの1手。Dopa.engine.forecast（移籍の見込み。src/engine/forecast.js）も、同じこの選び方を使う（高校を出たあとは pick を引かない）
+  sim.decide = decide;
   function decide(st, o, pick) {
     switch (st.phase) {
       case 'mode':
