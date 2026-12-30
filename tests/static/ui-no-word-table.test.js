@@ -109,6 +109,15 @@ function words() {
   for (const f of ['title', 'about']) add('config.outlook.titleCall.' + f, call[f]);
   for (const b of call.bands || []) add('config.outlook.titleCall.bands ' + b.key, b.label);
   for (const g of config.gyms || []) add('config.gyms ' + g.key + ' の trait', g.trait);
+  // M7（T-721・T-727・T-729。E53・E54・E58・E59）：そのジムだけのこと、地元開催・敵地、受け直しの期の級、移籍の見比べの行の名前・見出し・値の字
+  for (const g of config.gyms || []) add('config.gyms ' + g.key + ' の feature', g.feature);
+  for (const [k, v] of Object.entries((config.fight && config.fight.venues) || {})) add('config.fight.venues.' + k, v);
+  add('config.career.traineeLabel', config.career && config.career.traineeLabel);
+  const compare = (config.gymTransfer && config.gymTransfer.compare) || {};
+  // 「序列」（labels.rank）は、いまの画面（screen-gym.js・screen-transfer.js）が見出しに使う一般語なので入れない。
+  // 「決め直し」（redo）は、移籍の画面が view.current.compare を読むようになる T-729（回13j3）の検証で足す（いまの画面は自分で書いている）
+  for (const [k, v] of Object.entries(compare.labels || {})) if (k !== 'rank') add('config.gymTransfer.compare.labels.' + k, v);
+  for (const k of ['offer', 'now', 'change']) add('config.gymTransfer.compare.headings.' + k, compare.headings && compare.headings[k]);
   return w;
 }
 
@@ -169,8 +178,8 @@ test('config の言葉が読めている（この検査が空振りしない）'
     assert.ok(w.has(must), `config から「${must}」が読めない（M6 の回17b の言葉。config の書き方が変わった？）`);
   }
   assert.ok(!w.has('ランキング'), '「ランキング」は一般語なので入れない（D-157 の宿題）');
-  for (const must of ['？', '上限が見えた', '王座戦の声', '組みやすい', '組みにくい', 'ふつう', 'くせがなく安定', '興行に強い。埋もれに注意', '開花も怪我も多い', '安定して伸びる。開花は少ない', '毎期が運だめし']) {
-    assert.ok(w.has(must), `config から「${must}」が読めない（M7 の T-705・T-706 の言葉。config の書き方が変わった？）`);
+  for (const must of ['？', '上限が見えた', '王座戦の声', '組みやすい', '組みにくい', 'ふつう', '国内は地元、世界は敵地', 'エースなら世界が近い', '特殊能力がよく付く', 'いちばん伸びて怪我が少ない', '当たり年は大きく伸びる', '国内王座戦は地元開催。環太平洋と世界は敵地', '地元開催', '敵地', '練習生', '移ると良くなること', '移ると悪くなること', '怪我のしやすさ']) {
+    assert.ok(w.has(must), `config から「${must}」が読めない（M7 の言葉。config の書き方が変わった？）`);
   }
   for (const must of ['エース', '二番手', '埋もれ', '相手を選べる', '不利な相手', 'ふつうの相手', '国内ランカー', 'ランカーに届かず', '回復力次第', '毎期抽選', 'マッチメイク', '国内の層', '世界の壁', 'レア', 'マイナス']) {
     assert.ok(w.has(must), `config から「${must}」が読めない（config の書き方が変わった？）`);
@@ -222,7 +231,12 @@ test('この検査の検出力：HEAD の T-207 までの画面にあった表�
     "if (a.potential.fresh) tag.textContent = '上限が見えた';",
     "const BAND = { easy: '組みやすい', hard: '組みにくい' };",
     "el('h2', { text: '王座戦の声' })",
-    "const TRAIT = { town: 'くせがなく安定' };",
+    // 言葉は M7 の T-721 で替わった（E54）。地元・敵地（E53）、受け直しの期の級（E58）、移籍の見比べ（E59）も
+    "const TRAIT = { town: '国内は地元、世界は敵地' };",
+    "const FEATURE = { rich: 'ジムの中で序列が付く。エースは相手を選べる' };",
+    "const VENUE = { home: '地元開催', away: '敵地' };",
+    "if (term >= 6) cls.textContent = '練習生';",
+    "el('h2', { text: '移ると良くなること' })",
   ];
   for (const code of bad) {
     const hit = literals(code).some((s) => w.has(s));

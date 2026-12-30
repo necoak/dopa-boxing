@@ -249,7 +249,7 @@ test('CSS：タップする場所の最小は 44px、文字の最小は 12px（�
   }
 });
 
-test('自己テスト：全画面に共通の15項目が登録されている（消えていない。T-203 で主ボタン・13px、T-513 で縦の空き、M6 の回22b で値の抜けを足した）', () => {
+test('自己テスト：全画面に共通の16項目が登録されている（消えていない。T-203 で主ボタン・13px、T-513 で縦の空き、M6 の回22b で値の抜け、T-727 で「高4」を足した）', () => {
   const code = read('src', 'ui', 'selftest.js');
   const names = [...code.matchAll(/ui\.registerSelfTest\('([^']+)',\s*function/g)].map((m) => m[1]);
   assert.deepEqual(names, [
@@ -258,6 +258,8 @@ test('自己テスト：全画面に共通の15項目が登録されている（
     '画面が描かれた',
     // M6 の回22b（D-161 (4)）：値の抜けの検査を全画面に共通にした
     '値の抜けがない（undefined・NaN など）',
+    // T-727（D-198 (5)。E58）：高校を出たあとに「高4」以上の期の呼び方と「高校」の級が出ない
+    '高校を出たあとに「高4」と「高校」の級が出ない',
     '横スクロールなし',
     '縦に1画面に収まる',
     'はみ出しなし',
@@ -275,6 +277,9 @@ test('自己テスト：全画面に共通の15項目が登録されている（
   // 共通の項目は、画面を絞らない（{ screen } を付けると、その画面でしか動かない）
   assert.ok(!/registerSelfTest\([^;]*\{\s*screen\s*:/.test(code.replace(/\/\/.*$/gm, '')), 'selftest.js の共通の項目に screen の絞り込みがある');
   assert.match(code, /var EPSILON_PX = 1;/, '誤差の許し（EPSILON_PX）は 1px');
+  // 「高4」の検査が拾う字（高4〜高9 と2桁）と、読み上げの名前も見ること（減らしていない。T-727）
+  assert.ok(code.includes('var BAD_TERM = /高\\s*(?:[4-9]|[1-9]\\d)/;'), '「高4」の検査が拾う字（BAD_TERM）が変わっている');
+  assert.ok(code.includes("querySelectorAll('[aria-label], [title], [alt]')"), '「高4」の検査が、読み上げの名前を見ていない');
   // 値の抜けの検査が拾う言葉（減らしていない）
   assert.ok(code.includes('var HOLE_WORDS = /\\bundefined\\b|\\bNaN\\b|\\bnull\\b|\\bInfinity\\b|\\[object [A-Za-z]+\\]/;'), '値の抜けで拾う言葉（HOLE_WORDS）が変わっている');
 });

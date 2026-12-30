@@ -590,7 +590,7 @@ test('階級は作成のときに ±1 から選べ、プロ転向のときに変
 });
 
 // ---------------------------------------------------------------------------
-// ジム：根性ジムは回復力が高いほど練習が伸びる。序列があるのは町ジムと金満ジムだけ
+// ジム：根性ジムは回復力が高いほど練習が伸びる。序列があるのは金満ジムだけ（D-195 (1)）
 // ---------------------------------------------------------------------------
 
 function startInGym(gymKey, seed, mode) {
@@ -635,21 +635,24 @@ test('根性ジムは、回復力が高いほど練習が伸びる（同じ乱�
   assert.ok(rows[0].rate < 1.1, '回復力が低いのに、町ジムのエース以上に伸びる');
 });
 
-test('ジム内の序列（エース・二番手・埋もれ）があるのは町ジムと金満ジムだけ。金満ジムのほうが埋もれやすい（D-039）', () => {
+test('ジム内の序列（エース・二番手・埋もれ）があるのは金満ジムだけ。金満ジムは仲間が強くて埋もれやすい（D-039・D-195 (1)）', () => {
+  // D-195 (1)（M7 の T-721）で町ジムの序列をなくした。ほかのジムは全員がエースの扱い（確率1・立場は null）
   for (const g of Dopa.config.gyms) {
-    const hasRank = g.key === 'town' || g.key === 'rich';
+    const hasRank = g.key === 'rich';
     assert.strictEqual(!!g.hasRank, hasRank, g.label + ' の序列の有無が違う');
     if (!hasRank) {
       assert.strictEqual(Dopa.gym.judgeRank(Dopa.rng.create(1), g.key, 50, 'a', null, false), null);
     }
   }
-  // 同じ総合なら、金満ジムのほうが埋もれやすい（仲間が多くて強い）
+  // 同じ総合なら、エースを取りにくいのは金満ジムだけ（仲間が多くて強い）。その段階の基準ちょうどの総合では、半分も二番手に届かない
   const stage = 'a';
   const total = Dopa.config.gymRank.thresholdByStage[stage];
-  assert.ok(
-    Dopa.gym.aceChance('rich', total, stage) < Dopa.gym.aceChance('town', total, stage),
-    '同じ総合で金満ジムのほうがエースを取りやすい'
-  );
+  for (const g of Dopa.config.gyms.filter((x) => x.key !== 'rich')) {
+    assert.strictEqual(Dopa.gym.aceChance(g.key, total, stage), 1, g.label + ' は全員がエースの扱い');
+  }
+  assert.ok(Dopa.gym.aceChance('rich', total, stage) < 0.1, '基準ちょうどの総合で、金満ジムのエースを取りやすい');
+  assert.ok(Dopa.gym.secondOrBetterChance('rich', total, stage) < 0.5, '基準ちょうどの総合で、金満ジムで埋もれにくい');
+  assert.ok(Dopa.gym.aceChance('rich', total + 20, stage) > 0.5, '基準を大きく越えても、金満ジムのエースが遠い');
   // 埋もれの痛さは、練習の崖ではなくマッチメイクの後回し（上位から先に試合が組まれる）
   const rich = Dopa.gym.get('rich');
   assert.ok(rich.training.buried >= rich.training.ace * 0.5, '埋もれの練習が崖になっている');

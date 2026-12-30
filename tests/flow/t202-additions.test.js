@@ -74,7 +74,11 @@ test('E1：目安は、本番の相手（makeOpponent）の試合力の平均と
   let checked = 0;
   let worst = 0;
   let withSkills = 0;
-  for (const st of titleChoices.slice(0, 12)) {
+  // 地元開催・敵地（E53。M7 の T-721）：町ジムの選手の国内の防衛（home）と、上の王座への挑戦（away）がどちらも標本に入るように、
+  // はじめの12人に、町ジムの選手を先頭から8人足す（序列・補正のないジムだけだと、補正の抜けを見つけられない）
+  const venues = { home: 0, away: 0, none: 0 };
+  const sample = titleChoices.slice(0, 12).concat(titleChoices.slice(12).filter((st) => st.gym.key === 'town').slice(0, 8));
+  for (const st of sample) {
     const c = st.career;
     const mode = Dopa.util.find(config.modes, st.mode);
     const view = Dopa.engine.view(st);
@@ -102,6 +106,7 @@ test('E1：目安は、本番の相手（makeOpponent）の試合力の平均と
           defenses: c.defenses,
           ranked: c.ranked,
           rankPos: c.rankPos,
+          gymKey: st.gym.key,
           gymRank: st.gym.rank,
           shift: st.boxer.shift,
           mode,
@@ -113,6 +118,11 @@ test('E1：目安は、本番の相手（makeOpponent）の試合力の平均と
       const expected = Dopa.util.logistic(own + skills * config.fight.oddsPerSkill - sum / N, config.fight.logisticScale);
       worst = Math.max(worst, Math.abs(expected - ch.chance));
       checked += 1;
+      // 画面の言葉（venue）が、本番の相手に入る補正と合う：町の国内は地元開催、町の環太平洋・世界は敵地、ほかのジムは null
+      const at = ch.key === 'defend' ? c.title : ch.title;
+      const want = st.gym.key !== 'town' ? null : at === 'domestic' ? 'home' : 'away';
+      assert.strictEqual(ch.venue ? ch.venue.key : null, want, st.gym.key + ' ' + at + ' の venue');
+      venues[want || 'none'] += 1;
       if (skills > 0) {
         // 技の分が入っている（足さない勝率とは違う）
         const plainChance = Dopa.util.logistic(own - sum / N, config.fight.logisticScale);
@@ -125,6 +135,7 @@ test('E1：目安は、本番の相手（makeOpponent）の試合力の平均と
   }
   assert.ok(checked >= 12, '確かめた目安が少ない: ' + checked);
   assert.ok(config.fight.oddsPerSkill > 0, '下馬評の技の係数がない');
+  assert.ok(venues.home >= 3 && venues.away >= 3 && venues.none >= 3, '地元開催・敵地・ふつうのどれかの標本が少ない: ' + JSON.stringify(venues));
   assert.ok(withSkills > 0, '必殺技を持つ選手の目安を確かめられていない');
   // ゆらぎ（opponentJitter）は左右対称なので、平均は基準に収まる。標本のばらつきぶんだけ許す
   assert.ok(worst < 0.02, '目安と本番の相手から出した勝率が離れている: ' + worst);

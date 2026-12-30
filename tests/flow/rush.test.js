@@ -1,7 +1,7 @@
 'use strict';
 // 連打で試合を飛ばさないこと（持ち主：qa。T-702 の完了条件1〜3・6 を、T-720 の完了条件5・8・9 の決まりに直した。D-188 (2)・D-195 (3)）と、
 // 知らせ・選ぶ画面と結果カードの14画面が読まれないまま通り過ぎないこと（T-719 の完了条件1・3・5・6・8・10。D-189 (3)・D-193 (2)）。
-// T-720 で替わった決まり（前は「途中のタップで決着まで早送り」）：試合はどこを押しても飛ばない（飛ばせるのは「早送り」だけ）。
+// T-720 で替わった決まり（前は「途中のタップで決着までスキップ」）：試合はどこを押しても飛ばない（飛ばせるのは「スキップ」だけ）。
 // 止まったリールは、途中のタップで止め切るだけで、止まってから 500ms は進まない。
 //
 // 画面のゲート（shot の既定と tools/check.mjs）は動きを減らす設定で止まった形を見るだけで、試合の画面の「次へ」と練習の
@@ -27,7 +27,7 @@ const NO_CHROME = 2; // tools/shot.mjs の「Chrome がない・道具の失敗�
 async function inPage(only) {
   const SHOWN_MIN = 800;
   const HALT = 500;
-  const SAME = 100; // 「決着まで同じ」の許し（ミリ秒。早送りされると秒の単位で早くなる）
+  const SAME = 100; // 「決着まで同じ」の許し（ミリ秒。スキップされると秒の単位で早くなる）
   const { ui, engine: E, config } = globalThis.Dopa;
   const game = ui.game;
   const app = document.getElementById('app');
@@ -185,7 +185,7 @@ async function inPage(only) {
     check(w.left !== null && w.left - w.verdict > 2000, '何も押さない：決着を今の長さ見せて、自動で次へ進む');
   }
 
-  // (3) 替わってすぐは何も受け付けない（試合）。途中のタップは何もしない。「早送り」でだけ決着まで進み、画面は移らない。
+  // (3) 替わってすぐは何も受け付けない（試合）。途中のタップは何もしない。「スキップ」でだけ決着まで進み、画面は移らない。
   // 「すぐ」は画面を移した直後に押す（機械が遅くても 250ms の境にかからない。境そのものは tests/build/guard.test.js）
   if (runs('enter')) {
     const node = await open(fightCase['ふつうの試合']());
@@ -194,7 +194,7 @@ async function inPage(only) {
     tap();
     const b = skipIn(node);
     if (b) click(b);
-    check(same() && node.getAttribute('data-fx') === before && (!b || b.isConnected), '試合に替わってすぐのタップは何もしない（早送りも）');
+    check(same() && node.getAttribute('data-fx') === before && (!b || b.isConnected), '試合に替わってすぐのタップは何もしない（スキップも）');
   }
   if (runs('skip')) {
     for (const name of ['ふつうの試合', '世界王座戦']) {
@@ -208,24 +208,24 @@ async function inPage(only) {
       click(node);
       check(node.isConnected && node.getAttribute('data-fx') !== null && !resultShown(node) && !!stage, `${name}：400ms のタップで決着まで飛ばない`);
       const b = skipIn(node);
-      check(!!b && !!b.getAttribute('aria-label') && b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44, `${name}：早送りがあり、読み上げの名前があって 44px 以上`);
+      check(!!b && !!b.getAttribute('aria-label') && b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44, `${name}：スキップがあり、読み上げの名前があって 44px 以上`);
       if (!b) continue;
       b.focus();
-      check(document.activeElement === b, `${name}：早送りにキーボードの焦点が当たる`);
+      check(document.activeElement === b, `${name}：スキップにキーボードの焦点が当たる`);
       const skipPlace = center(b);
-      check(document.elementFromPoint(...skipPlace) === b, `${name}：早送りがいちばん手前`);
+      check(document.elementFromPoint(...skipPlace) === b, `${name}：スキップがいちばん手前`);
       click(b);
       const at = now();
-      check(node.isConnected && resultShown(node) && !skipIn(node), `${name}：早送りで決着まで進み、画面は移らず、早送りは消える`);
-      if (stops) check(!node.hasAttribute('data-fx'), `${name}：早送りで演出を終えた形になる`);
-      // 早送りを押した指で続けて押しても、800ms より前に「次へ」は効かない
+      check(node.isConnected && resultShown(node) && !skipIn(node), `${name}：スキップで決着まで進み、画面は移らず、スキップは消える`);
+      if (stops) check(!node.hasAttribute('data-fx'), `${name}：スキップで演出を終えた形になる`);
+      // スキップを押した指で続けて押しても、800ms より前に「次へ」は効かない
       while (node.isConnected && now() - at < SHOWN_MIN - 100) {
         tapAt(skipPlace);
         if (node.isConnected) tapAt(place);
         if (node.isConnected) tap();
         await sleep(40);
       }
-      check(node.isConnected, `${name}：早送りのあと 800ms より前に進まない`);
+      check(node.isConnected, `${name}：スキップのあと 800ms より前に進まない`);
       await sleep(Math.max(0, at + SHOWN_MIN + 200 - now()));
       check(node.isConnected ? visible(node.querySelector('[data-primary]')) : !stops, `${name}：決着から1000msで「次へ」が見える`);
       if (node.isConnected) tap();
@@ -509,7 +509,7 @@ test('連打しても決着は0.8秒見える。替わってすぐのタップ�
 });
 
 // 検出力（T-720）：どれも上の確かめが落ちる。
-// a. 途中のタップで決着まで早送りする形（T-720 の前の形）に戻し、入れ替わりの守りと止め切ってからの守りを外した1枚
+// a. 途中のタップで決着までスキップする形（T-720 の前の形）に戻し、入れ替わりの守りと止め切ってからの守りを外した1枚
 // b. 止まったリールの途中のタップで、止め切らずに次へ進む形に戻した1枚
 test('連打の検出力：守りを外した1枚は不合格になる', async (t) => {
   const cases = [

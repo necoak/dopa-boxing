@@ -1,11 +1,11 @@
 'use strict';
-// 試合の「早送り」の見た目（持ち主：qa。T-720。K8・企画書 U6「ボタンの文字は13px以上」）。
+// 試合の「スキップ」の見た目（持ち主：qa。T-720。K8・企画書 U6「ボタンの文字は13px以上」）。
 //
-// 「早送り」は演出が動いているあいだだけ出る。見本（?screen=）には出ないので、共通の自己テストも画面の撮影も見ない
+// 「スキップ」は演出が動いているあいだだけ出る。見本（?screen=）には出ないので、共通の自己テストも画面の撮影も見ない
 // （回13e は、字が 12px のまま全部のゲートを通った）。ここでは検査用の1枚を開き、進行が描いた試合を実際の速さで見て、
-// 早送りが出ているあいだ約 50ms ごとに次を確かめる：
+// スキップが出ているあいだ約 50ms ごとに次を確かめる：
 // - 字が 13px 以上（共通の ui.labelSizeProblems と、計算後の字の大きさの両方）
-// - 押せる範囲が縦横 44px 以上で、安全領域の内側にあり、まん中・四辺の近く・四隅の内側を指で押すと早送りに届く（画面が替わって 250ms のあとから）
+// - 押せる範囲が縦横 44px 以上で、安全領域の内側にあり、まん中・四辺の近く・四隅の内側を指で押すとスキップに届く（画面が替わって 250ms のあとから）
 // - 見える札の下に、ほかの字（名前・ラウンド・ゲージ・帯・予告）が見えていない
 // 試合は3つ（王座戦のKO勝ち・4回戦・KO負け）。自分の名前は8文字の見本、王座戦の相手は海外の8文字。
 // 指は作った座標の当たり判定（本物の指ではない）。Chrome がない環境では skip（合格ではない）。
@@ -97,7 +97,7 @@ async function inPage() {
       const at = [[0.5, 0.5], [0.5, 0.05], [0.5, 0.95], [0.05, 0.5], [0.95, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]];
       for (const [fx, fy] of at) {
         const hit = document.elementFromPoint(box.left + box.width * fx, box.top + box.height * fy);
-        if (hit !== b) out.push(`(${fx},${fy}) を押すと早送りでなく ${hit && (hit.className || hit.tagName)} に届く`);
+        if (hit !== b) out.push(`(${fx},${fy}) を押すとスキップでなく ${hit && (hit.className || hit.tagName)} に届く`);
       }
     }
     // 見える札（透明な縁の内側）の下に、ほかの字が見えていないか。札を一時的に隠して、重なる所のいちばん手前を読む
@@ -142,7 +142,7 @@ async function inPage() {
       n++;
       await sleep(50);
     }
-    if (n <= 20 || !stages.has('rounds')) fails.push(`${label}：早送りを見ていない（${n}回・${Array.from(stages)}）`);
+    if (n <= 20 || !stages.has('rounds')) fails.push(`${label}：スキップを見ていない（${n}回・${Array.from(stages)}）`);
     if (bad.size) fails.push(`${label}：${Array.from(bad).join('・')}`);
     notes.push(`${label} ${n}回・段 ${Array.from(stages).join(',')}`);
   }
@@ -177,7 +177,7 @@ async function run(sizes, safe, mutate) {
 const noChrome = (r) => r.status === NO_CHROME && /Chrome が見つかりません/.test(r.out);
 const passed = (r, pages) => assert.equal((r.out.match(/skip-button: 3試合を確かめた/g) || []).length, pages, `ページの中の確かめが走っていない\n${r.out.slice(-3000)}`);
 
-test('T-720：進行が描いた試合の「早送り」は、字が13px以上・押せる範囲が44px以上で手前にあり、ほかの字に重ならない', async (t) => {
+test('T-720：進行が描いた試合の「スキップ」は、字が13px以上・押せる範囲が44px以上で手前にあり、ほかの字に重ならない', async (t) => {
   for (const [sizes, safe, pages] of [['390x844,320x568,360x560,344x882', null, 4], ['393x852', '59,34', 1]]) {
     const r = await run(sizes, safe);
     if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
@@ -187,10 +187,10 @@ test('T-720：進行が描いた試合の「早送り」は、字が13px以上�
 });
 
 // 検出力：字を 12px（回13e で差し戻した形の var(--fs-min)）に戻した1枚、押せる範囲を小さくした1枚、舞台の名前の行まで上げた1枚は落ちる
-test('T-720 の「早送り」の検出力：字が12px・押せる範囲が44pxに足りない・字に重なる1枚は不合格になる', async (t) => {
+test('T-720 の「スキップ」の検出力：字が12px・押せる範囲が44pxに足りない・字に重なる1枚は不合格になる', async (t) => {
   const font = await run('360x640', null, (html) => {
     const rule = /(\.fi-skip\s*\{[^}]*font-size:\s*)var\(--fs-label\)/g;
-    assert.equal((html.match(rule) || []).length, 1, '早送りの字の大きさの指定が検査用の1枚にちょうど1つない。形が変わったら、この確かめも直す');
+    assert.equal((html.match(rule) || []).length, 1, 'スキップの字の大きさの指定が検査用の1枚にちょうど1つない。形が変わったら、この確かめも直す');
     return html.replace(rule, '$1var(--fs-min)');
   });
   if (noChrome(font)) return t.skip('Chrome がないので確かめていない（合格ではない）');

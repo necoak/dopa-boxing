@@ -40,6 +40,23 @@ function simLike(st, acts) {
   return null;
 }
 
+// 金満ジムで始める通しプレイ（埋もれの期を見るため。M7 の回13i）。序列があるのは金満ジムだけ（D-195 (1)）で、移籍で金満へ行く埋もれの人も
+// いなくなった（D-200）ので、ふつうの通しプレイでは埋もれの期が少ない。候補に金満があれば必ず選ぶ。ほかの選び方は同じ
+const RICH_FROM = 3151;
+const RICH_TO = 3300;
+let richCache = null;
+function collectRich() {
+  if (richCache) return richCache;
+  richCache = [];
+  const decide = (st, acts) => (st.phase === 'gym' && acts.find((a) => a.type === 'chooseGym' && a.gym === 'rich')) || null;
+  for (const mode of MODES) {
+    for (let seed = RICH_FROM; seed <= RICH_TO; seed += 1) {
+      playGame(Dopa, seed, mode, (before, action, out) => richCache.push({ mode, seed, before, action, out, where: '金満 ' + mode + ':' + seed + ' term=' + before.term }), { decide });
+    }
+  }
+  return richCache;
+}
+
 // 通しプレイを1回だけ回して集める
 let cache = null;
 function collect() {
@@ -510,9 +527,10 @@ test('(6) 予告の相手は試合の相手と同じ（名前・スタイル・�
 test('(6) 埋もれの試合なしは前の期に決まっている：予告（view.condition.noFight が buried）があれば、nextFight は null でスピンの結果も buried。25% 前後', () => {
   let buriedTerms = 0;
   let announced = 0;
-  for (const s of collect().steps) {
+  for (const s of collect().steps.concat(collectRich())) {
     if (s.action.type !== 'spin' || s.before.phase !== 'term') continue;
     if (s.before.career.classKey === 'highschool' || s.before.gym.rank !== 'buried') continue;
+    assert.strictEqual(s.before.gym.key, 'rich', s.where + ' 金満ジムでないのに埋もれ（D-195 (1)）');
     const v = Dopa.engine.view(s.before);
     const result = s.out.events.find((e) => e.type === 'fightResult' && e.result === 'noFight');
     if (v.condition.noFight === 'buried') {
@@ -524,7 +542,7 @@ test('(6) 埋もれの試合なしは前の期に決まっている：予告（v
     }
     if (!v.condition.noFight || v.condition.noFight === 'buried') buriedTerms += 1;
   }
-  assert.ok(buriedTerms > 100, '埋もれの期が少ない: ' + buriedTerms);
+  assert.ok(buriedTerms > 400, '埋もれの期が少ない: ' + buriedTerms);
   const rate = announced / buriedTerms;
   assert.ok(rate > 0.15 && rate < 0.35, '埋もれの試合なしの割合は25%前後（D-144 (12)）: ' + rate + ' (' + announced + '/' + buriedTerms + ')');
 });

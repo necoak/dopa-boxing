@@ -173,8 +173,10 @@ test('E36〜E40：4つの項目は、局面と career が合うときだけ値�
     }
     if (view.nextFight) {
       seen.nextFight += 1;
-      // M6（api.md E37・M6-6・E43）：opponent（相手の名前・スタイル。アマの大会は null）と card（対戦カード。アマの大会は null）が足された
-      same(keysOf(view.nextFight), ['big', 'card', 'kind', 'label', 'opponent', 'rounds', 'stakes', 'titleAtStake'], where);
+      // M6（api.md E37・M6-6・E43）：opponent（相手の名前・スタイル。アマの大会は null）と card（対戦カード。アマの大会は null）が足された。
+      // M7 の T-721（E53）：いちばん後ろに venue（地元開催・敵地か null）
+      same(keysOf(view.nextFight), ['big', 'card', 'kind', 'label', 'opponent', 'rounds', 'stakes', 'titleAtStake', 'venue'], where);
+      assert.strictEqual(Object.keys(view.nextFight).pop(), 'venue', where + ' venue がいちばん後ろでない');
       assert.strictEqual(typeof view.nextFight.big, 'boolean', where);
       for (const k of view.nextFight.stakes) assert.ok(STAKES_KEYS.includes(k.key) && typeof k.label === 'string', where + ' ' + J(k));
       // big は、懸かるものに王座戦・昇格・ランカー入りのどれかがあるとき（api.md E37）
@@ -423,6 +425,8 @@ test('E37・E38：nextFight が null でない期の spin は必ずプロなら 
       assert.strictEqual(next.big, false, where);
       assert.strictEqual(next.card, null, where + ' アマの大会に対戦カード');
       assert.strictEqual(next.opponent, null, where + ' アマの大会に相手の名前');
+      // E53：アマは鍵があって null
+      assert.ok(next.venue === null && 'venue' in started && started.venue === null, where + ' アマの大会に venue の値がある・鍵がない');
       seen.amateur += 1;
       continue;
     }
@@ -433,9 +437,10 @@ test('E37・E38：nextFight が null でない期の spin は必ずプロなら 
     // 予告の相手の名前・スタイルが、試合の相手と同じ（相手は前の期の終わりに決まる。M6-6）
     assert.strictEqual(started.opponent.name, next.opponent.name, where + ' 予告と試合の相手の名前');
     assert.strictEqual(started.opponent.style, next.opponent.style, where + ' 予告と試合の相手のスタイル');
-    // 項目の並び：stakes・big のあとに gauges（M6-5）・card（M6-8）がいちばん後ろ
+    // 項目の並び：stakes・big のあとに gauges（M6-5）・card（M6-8）、venue（E53。M7 の T-721）がいちばん後ろ
     const ks = Object.keys(started);
-    same(ks.slice(-4), ['stakes', 'big', 'gauges', 'card'], where + ' ' + ks.join(','));
+    same(ks.slice(-5), ['stakes', 'big', 'gauges', 'card', 'venue'], where + ' ' + ks.join(','));
+    same(started.venue, next.venue, where + ' 予告と試合の venue');
     seen.pro += 1;
   }
   assert.ok(seen.pro > 1500 && seen.amateur > 100 && seen.none > 50 && seen.buried > 5, J(seen));
@@ -444,7 +449,22 @@ test('E37・E38：nextFight が null でない期の spin は必ずプロなら 
 test('E37：王座戦（title）は勝てば王座を獲る、防衛（defense）は勝つか引き分けで防衛が1つ増える、昇格・ランカー入りは勝てば期の終わりに必ずそうなる', () => {
   const s = scan();
   const seen = { title: 0, defense: 0, defenseDraw: 0, promote: 0, promoteKo: 0, ranked: 0 };
-  for (const { where, view, events, out } of s.spins) {
+  // 防衛戦の引き分けは約 0.05%（1200プレイ・3977試合で2つ）と少なく、通しプレイだけでは標本に入らないことがある（M7 の T-721 のあと0件）。
+  // 防衛戦の期は、試合の種（state.nextBout.seed。相手は同じ）だけを替えて 25回ずつやり直した形も、同じ条件で確かめる（数は決めて回す）
+  const AGAIN = 25;
+  const rows = s.spins.slice();
+  const again = Dopa.rng.create(20261230);
+  for (const { where, view, before, action } of s.spins) {
+    if (!view.nextFight || view.nextFight.kind !== 'defense') continue;
+    for (let i = 0; i < AGAIN; i += 1) {
+      const st = JSON.parse(J(before));
+      assert.ok(Number.isInteger(st.nextBout.seed), where + ' 試合の種が整数でない');
+      st.nextBout.seed = again.int(0x7fffffff);
+      const out = Dopa.engine.apply(st, action);
+      rows.push({ where: where + ' 種を替えた' + (i + 1) + '回目', view, events: out.events, out });
+    }
+  }
+  for (const { where, view, events, out } of rows) {
     if (!view.nextFight || !view.nextFight.stakes.length) continue;
     const fr = events.find((e) => e.type === 'fightResult' && e.record);
     if (!fr) continue;
@@ -477,7 +497,7 @@ test('E37：王座戦（title）は勝てば王座を獲る、防衛（defense�
       }
     }
   }
-  for (const key of Object.keys(seen)) assert.ok(seen[key] > (key === 'defenseDraw' ? 0 : 5), key + ' が出た場面が少ない: ' + J(seen));
+  for (const key of Object.keys(seen)) assert.ok(seen[key] > 5, key + ' が出た場面が少ない: ' + J(seen));
 });
 
 // ---------------------------------------------------------------------------

@@ -2,12 +2,12 @@
 // 試合の「次へ」がいつまでも出ない道がないこと（持ち主：qa。T-720。D-195 (3)）。
 //
 // T-720 で「次へ」は演出のあいだ隠れるので、出し忘れると遊びが止まる。ここでは検査用の1枚を開き、進行が描いた試合で、
-// ふつうでない道を通しても「次へ」が出て1回で進み（または自動で進み）、「早送り」が残らないことを見る：
-// - 早送りを、対戦カード・予告・ラウンド・KO の光・ベルトの場面の、それぞれの段で押す
+// ふつうでない道を通しても「次へ」が出て1回で進み（または自動で進み）、「スキップ」が残らないことを見る：
+// - スキップを、対戦カード・予告・ラウンド・KO の光・ベルトの場面の、それぞれの段で押す
 // - 演出の途中で画面の大きさが変わる（resize）
 // - ほかのアプリへ移って戻る（ページが隠れ、タイマーがまとめて遅れて届く）
-// - 動きを減らす設定（早送りはなく、「次へ」は 800ms で出る）
-// - 画面を指で押して、試合を30回続けて通す（早送りと「次へ」だけで進む）
+// - 動きを減らす設定（スキップはなく、「次へ」は 800ms で出る）
+// - 画面を指で押して、試合を30回続けて通す（スキップと「次へ」だけで進む）
 // 指は作った PointerEvent と click（本物の指ではない）。時計の遅れは setTimeout の書き換えと、処理の塞ぎで代える。
 // Chrome がない環境では skip（合格ではない）。
 
@@ -23,7 +23,7 @@ const PAGE = path.join(ROOT, 'dist', 'index.test.html');
 const SHOT = path.join(ROOT, 'tools', 'shot.mjs');
 const NO_CHROME = 2;
 
-// ページの中で動かす。reduced が真なら、動きを減らす設定の側だけを見る。only が真なら、早送りの段だけ（検出力の確かめを短くする）
+// ページの中で動かす。reduced が真なら、動きを減らす設定の側だけを見る。only が真なら、スキップの段だけ（検出力の確かめを短くする）
 async function inPage(reduced, only) {
   // 「次へ」は決着から 800ms。出るまでの待ちの上限は、それに時計の遅れの許しを足した値
   const WAIT = 1600;
@@ -85,13 +85,13 @@ async function inPage(reduced, only) {
     game.proceed({ state: c.res.state, events: c.res.events }, { screen: 'fight' });
     return fight();
   }
-  // 「次へ」が出るのを待ち、「早送り」が残らないこと・1回で進むことを見る。自動で進んだ試合はそれでよい
+  // 「次へ」が出るのを待ち、「スキップ」が残らないこと・1回で進むことを見る。自動で進んだ試合はそれでよい
   async function finishes(node, label) {
     const stops = node.hasAttribute('data-stop');
     await until(() => !node.isConnected || visible(nextIn(node)), WAIT);
     if (!node.isConnected) return check(!stops, `${label}：止まる画面が勝手に進んだ`);
     check(visible(nextIn(node)), `${label}：「次へ」が出ない`);
-    check(!skipIn(node), `${label}：「次へ」が出たのに「早送り」が残る`);
+    check(!skipIn(node), `${label}：「次へ」が出たのに「スキップ」が残る`);
     click(nextIn(node));
     check(!node.isConnected, `${label}：「次へ」が1回で進まない`);
   }
@@ -112,7 +112,7 @@ async function inPage(reduced, only) {
     for (const [name, c] of [['王座戦', koWinTitle()], ['4回戦', c4()], ['アマの大会', amateur()]]) {
       const node = await open(c);
       const t0 = now();
-      check(!skipIn(node), `動きを減らす・${name}：早送りがある`);
+      check(!skipIn(node), `動きを減らす・${name}：スキップがある`);
       check(!visible(nextIn(node)), `動きを減らす・${name}：描いた直後に「次へ」が見える`);
       await until(() => visible(nextIn(node)), WAIT);
       const at = now() - t0;
@@ -122,29 +122,29 @@ async function inPage(reduced, only) {
     return { ok: fails.length === 0, text: fails.length ? '不合格：' + fails.join(' ／ ') : `next-appears(reduced): ${done}件を確かめた` };
   }
 
-  // (1) 早送りを、それぞれの段で押す。王座戦の KO 勝ちは card/stakes・rounds・ko・belt を全部通る
+  // (1) スキップを、それぞれの段で押す。王座戦の KO 勝ちは card/stakes・rounds・ko・belt を全部通る
   for (const stage of ['stakes', 'rounds', 'ko', 'belt']) {
     const node = await open(koWinTitle());
     await until(() => node.getAttribute('data-fx') === stage && !game.entering(), 20000);
     const b = skipIn(node);
-    check(node.getAttribute('data-fx') === stage && !!b, `早送りの段 ${stage}：その段に早送りがない`);
+    check(node.getAttribute('data-fx') === stage && !!b, `スキップの段 ${stage}：その段にスキップがない`);
     if (b) click(b);
-    check(!node.hasAttribute('data-fx') && !skipIn(node), `早送りの段 ${stage}：演出が終わらない・早送りが残る`);
-    await finishes(node, `早送りの段 ${stage}`);
+    check(!node.hasAttribute('data-fx') && !skipIn(node), `スキップの段 ${stage}：演出が終わらない・スキップが残る`);
+    await finishes(node, `スキップの段 ${stage}`);
   }
   {
     const node = await open(c4());
     await until(() => node.getAttribute('data-fx') === 'card' && !game.entering(), 5000);
     const b = skipIn(node);
-    check(!!b, '早送りの段 card：早送りがない');
+    check(!!b, 'スキップの段 card：スキップがない');
     if (b) click(b);
-    await finishes(node, '早送りの段 card');
+    await finishes(node, 'スキップの段 card');
   }
 
   if (only) return { ok: fails.length === 0, text: fails.length ? '不合格：' + fails.join(' ／ ') : `next-appears: ${done}件を確かめた` };
 
-  // (2) 演出の途中で画面の大きさが変わる（resize を何度も送る）。早送りしない道と、する道
-  for (const [name, c, press] of [['王座戦', koWinTitle(), false], ['4回戦', c4(), false], ['王座戦の早送り', koWinTitle(), true]]) {
+  // (2) 演出の途中で画面の大きさが変わる（resize を何度も送る）。スキップしない道と、する道
+  for (const [name, c, press] of [['王座戦', koWinTitle(), false], ['4回戦', c4(), false], ['王座戦のスキップ', koWinTitle(), true]]) {
     const node = await open(c);
     for (let i = 0; i < 8 && node.isConnected; i++) {
       window.dispatchEvent(new Event('resize'));
@@ -179,7 +179,7 @@ async function inPage(reduced, only) {
     window.setTimeout = real;
   }
 
-  // (4) 指で押して試合を30回続けて通す。試合は「早送り」と「次へ」、練習は「スピン」。ほかの画面はエンジンの操作で進める
+  // (4) 指で押して試合を30回続けて通す。試合は「スキップ」と「次へ」、練習は「スピン」。ほかの画面はエンジンの操作で進める
   {
     let seed = 7;
     const start = () => game.proceed({ state: E.create({ seed: seed++, mode: 'veryEasy' }), events: [] });
@@ -233,8 +233,8 @@ async function inPage(reduced, only) {
       game.act(data, data.state.phase === 'mode' ? acts.find((a) => a.mode === 'veryEasy') : pick(data.state, acts));
     }
     check(fights >= 30, `30試合：${fights}試合までしか進まない（${Math.round((now() - t0) / 1000)}秒。画面 ${app.getAttribute('data-screen')}）`);
-    check(skipped >= 10, `30試合：早送りを押せた試合が少ない（${skipped}）`);
-    notes.push(`${fights}試合・うち止まる${stops}・早送り${skipped}`);
+    check(skipped >= 10, `30試合：スキップを押せた試合が少ない（${skipped}）`);
+    notes.push(`${fights}試合・うち止まる${stops}・スキップ${skipped}`);
   }
 
   return { ok: fails.length === 0, text: (fails.length ? '不合格：' + fails.join(' ／ ') : `next-appears: ${done}件を確かめた`) + `（${notes.join('、')}）` };
@@ -271,22 +271,22 @@ async function run(motion, mutate, only) {
 
 const noChrome = (r) => r.status === NO_CHROME && /Chrome が見つかりません/.test(r.out);
 
-test('T-720：早送りの段・resize・隠れて戻る・時計の遅れ・30試合のどれでも、「次へ」が出て進み、早送りが残らない', async (t) => {
+test('T-720：スキップの段・resize・隠れて戻る・時計の遅れ・30試合のどれでも、「次へ」が出て進み、スキップが残らない', async (t) => {
   const r = await run('normal');
   if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
   assert.equal(r.status, 0, r.out.slice(-3000));
   assert.match(r.out, /next-appears: \d+件を確かめた/, 'ページの中の確かめが走っていない');
 });
 
-test('T-720：動きを減らす設定では早送りがなく、「次へ」は 800ms で出て1回で進む', async (t) => {
+test('T-720：動きを減らす設定ではスキップがなく、「次へ」は 800ms で出て1回で進む', async (t) => {
   const r = await run('reduce');
   if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
   assert.equal(r.status, 0, r.out.slice(-3000));
   assert.match(r.out, /next-appears\(reduced\): \d+件を確かめた/, 'ページの中の確かめが走っていない');
 });
 
-// 検出力：早送りを押したあとに「次へ」を出し忘れる1枚（止まる画面で onVerdict を呼ばず、演出の終わりの知らせもない）は落ちる
-test('T-720 の「次へ」の出し忘れの検出力：早送りのあと出さない1枚は不合格になる', async (t) => {
+// 検出力：スキップを押したあとに「次へ」を出し忘れる1枚（止まる画面で onVerdict を呼ばず、演出の終わりの知らせもない）は落ちる
+test('T-720 の「次へ」の出し忘れの検出力：スキップのあと出さない1枚は不合格になる', async (t) => {
   const r = await run('normal', (html) => {
     const from = 'cues.settle();onVerdict()});';
     assert.equal(html.split(from).length, 2, `書き換える字（${from}）が検査用の1枚にちょうど1つない。形が変わったら、この確かめも直す`);
@@ -294,5 +294,5 @@ test('T-720 の「次へ」の出し忘れの検出力：早送りのあと出�
   }, true);
   if (noChrome(r)) return t.skip('Chrome がないので確かめていない（合格ではない）');
   assert.equal(r.status, 1, `不合格にならない\n${r.out.slice(-3000)}`);
-  assert.ok(r.out.includes('早送りの段 stakes：「次へ」が出ない'), `「次へ」が出ない、で落ちない\n${r.out.slice(-3000)}`);
+  assert.ok(r.out.includes('スキップの段 stakes：「次へ」が出ない'), `「次へ」が出ない、で落ちない\n${r.out.slice(-3000)}`);
 });
